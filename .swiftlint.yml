@@ -1,0 +1,31 @@
+included:
+  - Sources
+  - Tests
+  - App
+excluded:
+  - .build
+opt_in_rules:
+  - closure_spacing
+  - contains_over_filter_is_empty
+  - empty_count
+  - explicit_init
+  - fatal_error_message
+  - first_where
+  - force_unwrapping
+  - implicitly_unwrapped_optional
+  - last_where
+  - redundant_nil_coalescing
+  - sorted_first_last
+  - unneeded_parentheses_in_closure_argument
+disabled_rules:
+  - todo
+  - trailing_comma
+line_length:
+  warning: 120
+  error: 140
+  ignores_urls: true
+identifier_name:
+  min_length: 1
+  allowed_symbols: ["_"]
+force_unwrapping:
+  severity: warning

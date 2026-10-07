@@ -1,0 +1,33 @@
+# xcodegen manifest for the app shell. `make xcodeproj` generates Msgr.xcodeproj (gitignored).
+name: Msgr
+options:
+  bundleIdPrefix: app.msgr
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  Msgr:
+    path: .
+targets:
+  Msgr:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        createIntermediateGroups: true
+    dependencies:
+      - package: Msgr
+        products: [MsgrCore, MsgrDesign, MsgrAppShell]
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        PRODUCT_BUNDLE_IDENTIFIER: app.msgr.ios
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: msgr
+        # Without this the app launches in legacy compatibility scaling (a 320x480 window).
+        UILaunchScreen: {}
+        # The app uses only Apple-provided + LibSignalClient crypto; export compliance is handled at submission.
+        ITSAppUsesNonExemptEncryption: false
