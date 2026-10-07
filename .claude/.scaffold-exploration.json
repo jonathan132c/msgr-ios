@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "head_sha": "b4ca8fecba458f7749bbb4b203273988f01eb77d",
+  "exploration": {
+    "project_name": "msgr-ios",
+    "description": "The native iOS (iPhone, iOS 17+) SwiftUI client for msgr, a Signal-style end-to-end-encrypted private messenger, built as a downward-only SwiftPM module stack (MsgrCore <- MsgrDesign <- MsgrAppShell) with a thin xcodegen-generated app target; currently at milestone M0 (foundations), with LibSignalClient-based cryptography to land after M0.",
+    "primary_language": "Swift",
+    "tech_stack": [
+      "Swift 6.0 (swift-tools-version 6.0, SWIFT_STRICT_CONCURRENCY=complete)",
+      "SwiftUI",
+      "Observation",
+      "Swift Concurrency",
+      "Swift Package Manager (multi-target library package, platforms iOS 17 / macOS 14)",
+      "XCTest",
+      "xcodegen (project.yml -> Msgr.xcodeproj, never committed)",
+      "SwiftLint (--strict, .swiftlint.yml)",
+      "SwiftFormat (.swiftformat)",
+      "GNU Make (Makefile gate)",
+      "LibSignalClient (planned post-M0 for message cryptography; AGPL-3.0)",
+      "Keychain (ThisDeviceOnly) for device credentials (stated posture)"
+    ],
+    "quality_gate": {
+      "commands": [
+        "swift build",
+        "swift test",
+        "swiftlint lint --strict",
+        "swiftformat --lint .",
+        "make gate"
+      ],
+      "test_runner": "swift test (XCTest)",
+      "linter": "swiftlint lint --strict; swiftformat --lint .",
+      "type_checker": "swift build (Swift 6 compiler, strict concurrency)"
+    },
+    "source_layout": "msgr-ios/\n├── Package.swift            # SwiftPM manifest: MsgrCore, MsgrDesign, MsgrAppShell libraries + MsgrCoreTests; encodes the downward-only dependency graph\n├── project.yml              # xcodegen manifest for the iOS app target (bundle id app.msgr.ios, iOS 17, Swift 6 strict concurrency, Info.plist keys)\n├── Makefile                 # build/test/lint/format/xcodeproj targets; `make gate` is THE gate\n├── .swiftlint.yml           # SwiftLint rules (strict, force_unwrapping, line length 120/140)\n├── .swiftformat             # SwiftFormat rules (Swift 6.0, indent 4, maxwidth 120, header strip)\n├── .gitignore               # ignores .build, generated *.xcodeproj, App/Info.plist\n├── App/                     # thin @main entry (MsgrApp.swift) that only shows ShellView; Info.plist is generated\n├── Sources/\n│   ├── MsgrCore/            # pure value types and invariants (BuildInfo, DeviceName); no dependencies\n│   ├── MsgrDesign/          # design tokens: MsgrColor palette (hex source of truth), MsgrFont family names\n│   └── MsgrAppShell/        # app shell root view (ShellView); later navigation + composition root\n├── Tests/\n│   └── MsgrCoreTests/       # XCTest suites for MsgrCore (BuildInfoTests, DeviceNameTests)\n└── docs/\n    └── signal-blueprint.md  # Signal features/algorithms/protocol build guide used as the build reference",
+    "domains": [
+      {
+        "name": "core-model",
+        "description": "MsgrCore: pure value types and invariants with NO dependencies (BuildInfo, DeviceName; later the protocol/session and contact model). Hotspots: Sources/MsgrCore/DeviceName.swift (trim + 50-char cap + nil-on-blank invariant, score 13) and Sources/MsgrCore/BuildInfo.swift (single source of the marketing version, dotted triple). Owns its XCTest suite under Tests/MsgrCoreTests. This is the bottom of the dependency graph and the future home of security-sensitive session/identity types: it must never import SwiftUI, MsgrDesign, or MsgrAppShell.",
+        "paths": [
+          "Sources/MsgrCore/",
+          "Tests/MsgrCoreTests/"
+        ]
+      },
+      {
+        "name": "design-system",
+        "description": "MsgrDesign: design tokens as Swift constants — the MsgrColor palette (hex values are the design source of truth; nothing outside Tokens.swift spells a color) and MsgrFont family names (Bricolage Grotesque display, Hanken Grotesk body, JetBrains Mono mono). Hotspot: Sources/MsgrDesign/Tokens.swift (highest-churn file, score 28) — review every palette/font change against the design source and check no new Color literal appears elsewhere. May depend only on MsgrCore.",
+        "paths": [
+          "Sources/MsgrDesign/"
+        ]
+      },
+      {
+        "name": "app-shell",
+        "description": "The UI shell: Sources/MsgrAppShell (ShellView, later navigation + composition root) plus the thin @main entry App/MsgrApp.swift, which must stay thin (it shows ShellView and nothing else). Hotspots: Sources/MsgrAppShell/ShellView.swift (score 14) and App/MsgrApp.swift (score 11). Colors/fonts must come from MsgrDesign tokens only. Future sensitive screens (conversations, linking, recovery) must block screenshots/screen recording — weakening that is a security review.",
+        "paths": [
+          "Sources/MsgrAppShell/",
+          "App/"
+        ]
+      },
+      {
+        "name": "build-and-gate",
+        "description": "Build configuration and the gate that enforces the module layering, toolchain and style invariants. Hotspot: Package.swift (score 27) — it ENCODES the downward-only dependency graph (Core <- Design <- AppShell), the iOS 17 / macOS 14 platform floor (macOS build keeps swift test simulator-free), and the Swift 6 tools version; any new target or dependency edge (especially a third-party UI framework or LibSignalClient, which is AGPL-3.0) needs explicit scrutiny. Also project.yml (xcodegen app target: bundle id, Swift 6 strict concurrency, Info.plist keys incl. UILaunchScreen and ITSAppUsesNonExemptEncryption), Makefile (`make gate`; absent lint/format tools skip, never fail), .swiftlint.yml/.swiftformat (style rules), and .gitignore (keeps generated Msgr.xcodeproj and App/Info.plist out of git). Note: README states CI runs `swift build && swift test` on macos-latest, but no .github/workflows exists yet.",
+        "paths": [
+          "Package.swift",
+          "project.yml",
+          "Makefile",
+          ".swiftlint.yml",
+          ".swiftformat",
+          ".gitignore",
+          ".github/"
+        ]
+      }
+    ],
+    "key_invariants": [
+      "Module dependencies only point DOWN: MsgrCore (no deps) <- MsgrDesign <- MsgrAppShell <- App. MsgrCore never imports SwiftUI or any other package module; enforced by Package.swift target dependencies.",
+      "No third-party UI frameworks; message cryptography comes only from LibSignalClient (post-M0) — never a hand-rolled reimplementation of X3DH/PQXDH/Double Ratchet/Sesame.",
+      "All message content is end-to-end encrypted on device by LibSignalClient; the server only ever sees ciphertext and routing metadata.",
+      "Device credentials (identity keys, registration, auth tokens) live only in the Keychain with a ThisDeviceOnly accessibility class — never in UserDefaults, never in iCloud backups.",
+      "The local database is encrypted at rest with a key held in the Keychain.",
+      "Screenshots and screen recording are blocked on sensitive screens (conversations, linking, recovery). Anything weakening a security-posture rule is a security review, not a code review.",
+      "Every package also builds for macOS (platforms iOS 17 / macOS 14) so `swift build` / `swift test` run on any Mac and on the hosted CI runner without a simulator.",
+      "Msgr.xcodeproj and App/Info.plist are generated from project.yml by xcodegen and must never be committed or hand-edited; change project.yml instead.",
+      "Design tokens: hex values in Sources/MsgrDesign/Tokens.swift are the design source of truth; nothing outside that file spells a color.",
+      "BuildInfo.version is the single statement of the marketing version and must be a dotted numeric triple (pinned by BuildInfoTests).",
+      "DeviceName is trimmed of surrounding whitespace, rejected (nil) when blank, and capped at DeviceName.maxLength = 50 characters (pinned by DeviceNameTests).",
+      "App/MsgrApp.swift stays a thin @main entry that only shows ShellView.",
+      "Swift 6 language mode with complete strict concurrency; public value types are Sendable.",
+      "`make gate` is THE gate (swift build, swift test, swiftlint --strict, swiftformat --lint); absent lint/format tools are skipped, never failed.",
+      "Divergence to watch: README says CI runs `swift build && swift test` on macos-latest, but the repo has no .github/workflows yet.",
+      "Licensing: linking LibSignalClient puts the combined work under AGPL-3.0; 'Signal' name/branding must not be used (msgr has its own branding)."
+    ],
+    "conventions": [
+      "One SwiftPM library target per responsibility, named Msgr<Area>; each new package documents its responsibility in Package.swift and README.",
+      "Namespaces as caseless `public enum` holding `public static let` constants (BuildInfo, MsgrColor, MsgrFont).",
+      "Validated value types use a failable `init?(_ raw:)` that normalizes input and returns nil on invalid; stored property `value`; conform to Equatable, Hashable, Sendable.",
+      "Every public type has a `///` doc comment explaining why/what invariant it holds; M0 placeholders note what lands later.",
+      "Tests are XCTest `final class <Type>Tests: XCTestCase` with `func test<Behavior>()` names, importing the module under test directly; invariants (limits, formats) are asserted explicitly.",
+      "SwiftUI views are `public struct ... : View` with an explicit `public init() {}` when exported from a package.",
+      "Formatting: 4-space indent, max width 120 (lint warn 120 / error 140), wrap arguments and collections before-first, no explicit `self`, file headers stripped; trailing commas allowed.",
+      "No force unwrapping (SwiftLint opt-in force_unwrapping) and no implicitly unwrapped optionals; fatalError requires a message.",
+      "Imports sorted alphabetically (e.g. `import MsgrAppShell` before `import SwiftUI`).",
+      "Generated artifacts (Xcode project, Info.plist) are produced via `make xcodeproj` from project.yml, never edited by hand."
+    ],
+    "entry_points": [
+      "App/MsgrApp.swift — @main SwiftUI App (WindowGroup { ShellView() })",
+      "Sources/MsgrAppShell/ShellView.swift — public root view of the app shell",
+      "Package.swift — SwiftPM products MsgrCore, MsgrDesign, MsgrAppShell",
+      "make gate / make build / make test / make lint / make format / make format-check / make xcodeproj",
+      "project.yml — xcodegen app target `Msgr` (bundle id app.msgr.ios)"
+    ],
+    "has_first_class_js": false
+  }
+}

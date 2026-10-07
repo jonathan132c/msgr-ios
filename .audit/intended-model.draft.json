@@ -1,0 +1,23 @@
+{
+  "allowed": {
+    "app": [],
+    "msgrappshell": [],
+    "msgrcore": [],
+    "msgrdesign": []
+  },
+  "modules": {
+    "app": [
+      "App/"
+    ],
+    "msgrappshell": [
+      "Sources/MsgrAppShell/"
+    ],
+    "msgrcore": [
+      "Sources/MsgrCore/"
+    ],
+    "msgrdesign": [
+      "Sources/MsgrDesign/"
+    ]
+  },
+  "note": "Draft seeded from OBSERVED static dependencies \u2014 they include today's illegal edges; prune what should NOT be allowed. Co-change was deliberately not used."
+}

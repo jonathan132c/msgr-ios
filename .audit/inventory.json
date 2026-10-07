@@ -1,0 +1,193 @@
+{
+  "counts": {
+    "build": 0,
+    "commits": 2,
+    "coupling_pairs": 0,
+    "coupling_skipped_commits": 0,
+    "files": 13,
+    "generated": 0,
+    "hidden_coupling": 0,
+    "hidden_coupling_unassessable": 0,
+    "hotspots": 6,
+    "source": 6,
+    "static_edges": 0,
+    "test": 2,
+    "vendor": 5
+  },
+  "coupling": [],
+  "files": [
+    {
+      "kind": "vendor",
+      "lang": "c",
+      "loc": 0,
+      "path": ".build/arm64-apple-macosx/debug/MsgrAppShell.build/include/MsgrAppShell-Swift.h"
+    },
+    {
+      "kind": "vendor",
+      "lang": "c",
+      "loc": 0,
+      "path": ".build/arm64-apple-macosx/debug/MsgrCore.build/include/MsgrCore-Swift.h"
+    },
+    {
+      "kind": "vendor",
+      "lang": "c",
+      "loc": 0,
+      "path": ".build/arm64-apple-macosx/debug/MsgrDesign.build/include/MsgrDesign-Swift.h"
+    },
+    {
+      "kind": "vendor",
+      "lang": "c",
+      "loc": 0,
+      "path": ".build/arm64-apple-macosx/debug/MsgrPackageTests.build/include/MsgrPackageTests-Swift.h"
+    },
+    {
+      "kind": "vendor",
+      "lang": "swift",
+      "loc": 0,
+      "path": ".build/arm64-apple-macosx/debug/MsgrPackageTests.derived/runner.swift"
+    },
+    {
+      "kind": "source",
+      "lang": "swift",
+      "loc": 11,
+      "path": "App/MsgrApp.swift"
+    },
+    {
+      "kind": "source",
+      "lang": "swift",
+      "loc": 27,
+      "path": "Package.swift"
+    },
+    {
+      "kind": "source",
+      "lang": "swift",
+      "loc": 14,
+      "path": "Sources/MsgrAppShell/ShellView.swift"
+    },
+    {
+      "kind": "source",
+      "lang": "swift",
+      "loc": 4,
+      "path": "Sources/MsgrCore/BuildInfo.swift"
+    },
+    {
+      "kind": "source",
+      "lang": "swift",
+      "loc": 13,
+      "path": "Sources/MsgrCore/DeviceName.swift"
+    },
+    {
+      "kind": "source",
+      "lang": "swift",
+      "loc": 28,
+      "path": "Sources/MsgrDesign/Tokens.swift"
+    },
+    {
+      "kind": "test",
+      "lang": "swift",
+      "loc": 0,
+      "path": "Tests/MsgrCoreTests/BuildInfoTests.swift"
+    },
+    {
+      "kind": "test",
+      "lang": "swift",
+      "loc": 0,
+      "path": "Tests/MsgrCoreTests/DeviceNameTests.swift"
+    }
+  ],
+  "git_log_source": "git",
+  "hidden_coupling": [],
+  "hotspots": [
+    {
+      "authors": 1,
+      "commits": 1,
+      "lang": "swift",
+      "loc": 28,
+      "path": "Sources/MsgrDesign/Tokens.swift",
+      "primary_author": "Jonathan",
+      "score": 28
+    },
+    {
+      "authors": 1,
+      "commits": 1,
+      "lang": "swift",
+      "loc": 27,
+      "path": "Package.swift",
+      "primary_author": "Jonathan",
+      "score": 27
+    },
+    {
+      "authors": 1,
+      "commits": 1,
+      "lang": "swift",
+      "loc": 14,
+      "path": "Sources/MsgrAppShell/ShellView.swift",
+      "primary_author": "Jonathan",
+      "score": 14
+    },
+    {
+      "authors": 1,
+      "commits": 1,
+      "lang": "swift",
+      "loc": 13,
+      "path": "Sources/MsgrCore/DeviceName.swift",
+      "primary_author": "Jonathan",
+      "score": 13
+    },
+    {
+      "authors": 1,
+      "commits": 1,
+      "lang": "swift",
+      "loc": 11,
+      "path": "App/MsgrApp.swift",
+      "primary_author": "Jonathan",
+      "score": 11
+    },
+    {
+      "authors": 1,
+      "commits": 1,
+      "lang": "swift",
+      "loc": 4,
+      "path": "Sources/MsgrCore/BuildInfo.swift",
+      "primary_author": "Jonathan",
+      "score": 4
+    }
+  ],
+  "params": {
+    "mega_commit_files": 50,
+    "min_support": 2
+  },
+  "static": {
+    "counts": {
+      "ambiguous": {},
+      "edges": 0,
+      "external": {},
+      "unresolved": {}
+    },
+    "edge_support": {
+      "swift": false
+    },
+    "edges": {},
+    "files": {},
+    "swift_modules": {
+      "App/MsgrApp.swift": [
+        "MsgrAppShell",
+        "SwiftUI"
+      ],
+      "Package.swift": [
+        "PackageDescription"
+      ],
+      "Sources/MsgrAppShell/ShellView.swift": [
+        "MsgrDesign",
+        "SwiftUI"
+      ],
+      "Sources/MsgrCore/DeviceName.swift": [
+        "Foundation"
+      ],
+      "Sources/MsgrDesign/Tokens.swift": [
+        "SwiftUI"
+      ]
+    }
+  },
+  "v": 2
+}
