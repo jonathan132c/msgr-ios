@@ -45,12 +45,17 @@ public enum MsgrFont {
 
     #if canImport(UIKit)
         /// The UIKit face behind `scaled(_:size:)`: the named face when it is registered (else the system face),
-        /// passed through `UIFontMetrics.default` so it tracks Dynamic Type.
-        public static func scaledUIFont(_ name: String, size: CGFloat) -> UIFont {
+        /// passed through `UIFontMetrics.default` so it tracks Dynamic Type. `traits` defaults to the current
+        /// trait collection; tests pass an explicit content size category.
+        public static func scaledUIFont(
+            _ name: String,
+            size: CGFloat,
+            compatibleWith traits: UITraitCollection? = nil
+        ) -> UIFont {
             let base = UIFont(name: name, size: size)
                 ?? familyFont(name, size: size)
                 ?? UIFont.systemFont(ofSize: size)
-            return UIFontMetrics.default.scaledFont(for: base)
+            return UIFontMetrics.default.scaledFont(for: base, compatibleWith: traits)
         }
 
         private static func familyFont(_ family: String, size: CGFloat) -> UIFont? {

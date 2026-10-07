@@ -43,11 +43,16 @@ final class BundledFontTests: XCTestCase {
         XCTAssertEqual(MsgrFont.scaledUIFont(MsgrFont.mono, size: 12).familyName, MsgrFont.mono)
     }
 
+    /// Pins the helper itself: at the default category the design size is kept, at an accessibility category
+    /// `MsgrFont.scaledUIFont` grows it — and still draws the bundled face, not a system fallback.
     func testScaledHonoursDynamicType() {
+        let standard = UITraitCollection(preferredContentSizeCategory: .large)
         let large = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraLarge)
-        let base = UIFont(name: MsgrFont.bodyRegular, size: 15) ?? .systemFont(ofSize: 15)
-        let scaled = UIFontMetrics.default.scaledFont(for: base, compatibleWith: large)
-        XCTAssertGreaterThan(scaled.pointSize, base.pointSize)
+        let atStandard = MsgrFont.scaledUIFont(MsgrFont.bodyRegular, size: 15, compatibleWith: standard)
+        let atLarge = MsgrFont.scaledUIFont(MsgrFont.bodyRegular, size: 15, compatibleWith: large)
+        XCTAssertEqual(atStandard.pointSize, 15, accuracy: 0.01)
+        XCTAssertGreaterThan(atLarge.pointSize, atStandard.pointSize)
+        XCTAssertEqual(atLarge.fontName, MsgrFont.bodyRegular)
     }
 
     private static func label(identifiedBy identifier: String, in view: UIView) -> UILabel? {
