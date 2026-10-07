@@ -1,23 +1,27 @@
 # msgr-ios
 
-The native iOS (iPhone, iOS 17+) SwiftUI client for msgr, a Signal-style end-to-end-encrypted private messenger, built as a downward-only SwiftPM module stack (MsgrCore <- MsgrDesign <- MsgrAppShell) with a thin xcodegen-generated app target; currently at milestone M0 (foundations), with LibSignalClient-based cryptography to land after M0.
+The native iOS (iPhone, iOS 17+) SwiftUI client for msgr, a Signal-style end-to-end-encrypted private messenger, built as a downward-only SwiftPM module stack (MsgrCore <- {MsgrDesign, MsgrAPI} <- MsgrAppShell) with a thin xcodegen-generated app target; currently at milestone M0 (foundations), with LibSignalClient-based cryptography to land after M0.
 
 ## Project Layout
 ```
 msgr-ios/
-├── Package.swift            # SwiftPM manifest: MsgrCore, MsgrDesign, MsgrAppShell libraries + MsgrCoreTests; encodes the downward-only dependency graph
-├── project.yml              # xcodegen manifest for the iOS app target (bundle id app.msgr.ios, iOS 17, Swift 6 strict concurrency, Info.plist keys)
+├── Package.swift            # SwiftPM manifest: MsgrCore, MsgrDesign, MsgrAPI, MsgrAppShell libraries + MsgrCoreTests, MsgrAPITests; encodes the downward-only dependency graph
+├── project.yml              # xcodegen manifest: app target (bundle id app.msgr.ios, iOS 17, Swift 6 strict concurrency, Info.plist keys, UIAppFonts, MSGR_BASE_URL) + MsgrAppTests/MsgrUITests
 ├── Makefile                 # build/test/lint/format/xcodeproj targets; `make gate` is THE gate
 ├── .swiftlint.yml           # SwiftLint rules (strict, force_unwrapping, line length 120/140)
 ├── .swiftformat             # SwiftFormat rules (Swift 6.0, indent 4, maxwidth 120, header strip)
 ├── .gitignore               # ignores .build, generated *.xcodeproj, App/Info.plist
-├── App/                     # thin @main entry (MsgrApp.swift) that only shows ShellView; Info.plist is generated
+├── App/                     # thin @main entry (MsgrApp.swift) that only shows ShellView; Fonts/ (OFL faces + licences); Info.plist is generated
+├── AppTests/, UITests/      # app-hosted font tests + simulator UI tests (project.yml only; `make uitest`)
+├── scripts/                 # check_info_plist.sh — the gate's ATS / MSGR_BASE_URL assertion
 ├── Sources/
 │   ├── MsgrCore/            # pure value types and invariants (BuildInfo, DeviceName); no dependencies
-│   ├── MsgrDesign/          # design tokens: MsgrColor palette (hex source of truth), MsgrFont family names
-│   └── MsgrAppShell/        # app shell root view (ShellView); later navigation + composition root
+│   ├── MsgrDesign/          # design tokens: MsgrColor palette (hex source of truth), MsgrFont names + scaled(_:size:), MsgrMetric sizes
+│   ├── MsgrAPI/             # MsgrClient (non-logging URLSession wrapper), wire Codable types, MsgrAPIError, MsgrBaseURL
+│   └── MsgrAppShell/        # ShellView (four-tab TabView), placeholder tab screens, AppEnvironment composition root
 ├── Tests/
-│   └── MsgrCoreTests/       # XCTest suites for MsgrCore (BuildInfoTests, DeviceNameTests)
+│   ├── MsgrCoreTests/       # XCTest suites for MsgrCore (BuildInfoTests, DeviceNameTests)
+│   └── MsgrAPITests/        # XCTest suites for MsgrAPI over a stubbed URLProtocol (auth, error mapping, wire types, base URL)
 └── docs/
     └── signal-blueprint.md  # Signal features/algorithms/protocol build guide used as the build reference
 ```
@@ -35,7 +39,7 @@ msgr-ios/
 - Generated artifacts (Xcode project, Info.plist) are produced via `make xcodeproj` from project.yml, never edited by hand.
 
 ## Key Invariants — Never Break These
-- Module dependencies only point DOWN: MsgrCore (no deps) <- MsgrDesign <- MsgrAppShell <- App. MsgrCore never imports SwiftUI or any other package module; enforced by Package.swift target dependencies.
+- Module dependencies only point DOWN: MsgrCore (no deps) <- {MsgrDesign, MsgrAPI} <- MsgrAppShell <- App; MsgrDesign and MsgrAPI never import each other. MsgrCore never imports SwiftUI or any other package module; enforced by Package.swift target dependencies.
 - No third-party UI frameworks; message cryptography comes only from LibSignalClient (post-M0) — never a hand-rolled reimplementation of X3DH/PQXDH/Double Ratchet/Sesame.
 - All message content is end-to-end encrypted on device by LibSignalClient; the server only ever sees ciphertext and routing metadata.
 - Device credentials (identity keys, registration, auth tokens) live only in the Keychain with a ThisDeviceOnly accessibility class — never in UserDefaults, never in iCloud backups.
@@ -48,8 +52,10 @@ msgr-ios/
 - DeviceName is trimmed of surrounding whitespace, rejected (nil) when blank, and capped at DeviceName.maxLength = 50 characters (pinned by DeviceNameTests).
 - App/MsgrApp.swift stays a thin @main entry that only shows ShellView.
 - Swift 6 language mode with complete strict concurrency; public value types are Sendable.
-- `make gate` is THE gate (swift build, swift test, swiftlint --strict, swiftformat --lint); absent lint/format tools are skipped, never failed.
-- CI is `.github/workflows/claude-quality-gate.yml` (`swift build && swift test` on macos-latest); `make gate` adds the lint/format legs locally.
+- `make gate` is THE gate (swift build, swift test, swiftlint --strict, swiftformat --lint, plist-check); absent tools are skipped, never failed, but a present tool's failure fails the gate.
+- CI is `.github/workflows/claude-quality-gate.yml` on macos-latest: `swift build && swift test`, then swiftlint --strict, swiftformat --lint and the Info.plist check as REQUIRED legs (CI installs the tools).
+- MsgrAPI never logs a request/response body, an Authorization header or an aci-bearing URL; MSGR_BASE_URL must be https:// and ATS stays strict (no NSAllowsArbitraryLoads, no exception domains).
+- UI and app-hosted test targets live only in project.yml, never Package.swift, so `swift test` stays simulator-free.
 - Licensing: linking LibSignalClient puts the combined work under AGPL-3.0; 'Signal' name/branding must not be used (msgr has its own branding).
 
 <!-- BEGIN gantry (generated inventory — kept in sync by /scaffold-bootstrap & /scaffold-update; do not hand-edit between these markers) -->

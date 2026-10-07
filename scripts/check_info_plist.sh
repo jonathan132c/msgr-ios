@@ -1,0 +1,45 @@
+#!/bin/sh
+# Asserts the generated Info.plist keeps App Transport Security strict and an https:// MSGR_BASE_URL.
+#
+#   sh scripts/check_info_plist.sh [plist] [resolved MSGR_BASE_URL]
+#
+# Fails (exit 1) when the plist has NSAllowsArbitraryLoads (any variant) or NSExceptionDomains anywhere, or when
+# MSGR_BASE_URL is missing or does not begin with https://. A `$(SETTING)` value is resolved through
+# `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument supplies the resolved value.
+set -eu
+
+plist=${1:-App/Info.plist}
+fail() {
+    echo "plist-check: FAIL: $*" >&2
+    exit 1
+}
+
+[ -f "$plist" ] || fail "$plist not found (run make xcodeproj)"
+xml=$(plutil -convert xml1 -o - "$plist") || fail "$plist is not a readable plist"
+
+case $xml in
+*"<key>NSAllowsArbitraryLoads"*) fail "$plist contains NSAllowsArbitraryLoads; ATS must stay strict" ;;
+esac
+case $xml in
+*"<key>NSExceptionDomains</key>"*) fail "$plist contains NSExceptionDomains; ATS must stay strict" ;;
+esac
+
+url=$(plutil -extract MSGR_BASE_URL raw -o - "$plist" 2>/dev/null) || fail "$plist has no MSGR_BASE_URL key"
+case $url in
+'$('*')')
+    setting=${url#'$('}
+    setting=${setting%')'}
+    if [ $# -ge 2 ]; then
+        url=$2
+    else
+        url=$(xcodebuild -project Msgr.xcodeproj -target Msgr -showBuildSettings 2>/dev/null |
+            sed -n "s/^ *$setting = //p" | head -n 1)
+    fi
+    ;;
+esac
+case $url in
+https://?*) ;;
+*) fail "MSGR_BASE_URL must begin with https:// (resolved to '$url')" ;;
+esac
+
+echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url)"

@@ -1,0 +1,261 @@
+import Foundation
+
+/// The one HTTP client every msgr route call goes through: a `URLSession` wrapper over the `/v1` wire contract.
+///
+/// Invariants:
+/// - Every device-auth route carries `Authorization: Basic base64("<aci>.<deviceId>:<password>")`; calling one
+///   on a client built without a `DeviceCredential` throws `.missingCredential` and sends nothing. Routes the
+///   contract marks `none` never carry the header, even when a credential is present.
+/// - Every request carries `Content-Type: application/json`.
+/// - Failures surface as `MsgrAPIError`, mapped from the status code (see that type).
+/// - The client never logs: no request or response body, no `Authorization` header and no URL (whose path
+///   segments can carry an aci) is written anywhere. There is deliberately no logging call in this module.
+///
+/// `baseURL` is the server root (`MSGR_BASE_URL`); the client appends `/v1/...` itself.
+public struct MsgrClient: Sendable {
+    public let baseURL: URL
+    public let credential: DeviceCredential?
+    private let session: URLSession
+
+    public init(baseURL: URL, credential: DeviceCredential? = nil, session: URLSession = .shared) {
+        self.baseURL = baseURL
+        self.credential = credential
+        self.session = session
+    }
+
+    // MARK: - Registration (no auth)
+
+    /// `POST /registration/session`.
+    public func createRegistrationSession(number: String) async throws(MsgrAPIError) -> RegistrationSession {
+        try await send(
+            .post,
+            ["registration", "session"],
+            auth: .none,
+            body: RegistrationSessionRequest(number: number)
+        )
+    }
+
+    /// `POST /registration/session/{id}/code`: asks the server to send a verification code.
+    public func requestVerificationCode(sessionId: String, transport: String = "sms") async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(
+            .post,
+            ["registration", "session", sessionId, "code"],
+            auth: .none,
+            body: VerificationCodeRequest(transport: transport)
+        )
+    }
+
+    /// `PUT /registration/session/{id}/verify`.
+    public func verifyCode(sessionId: String, code: String) async throws(MsgrAPIError) -> VerifyCodeResponse {
+        try await send(
+            .put,
+            ["registration", "session", sessionId, "verify"],
+            auth: .none,
+            body: VerifyCodeRequest(code: code)
+        )
+    }
+
+    /// `POST /registration`. A locked number without (or with a wrong) PIN throws `.locked(timeRemaining:)`.
+    public func register(_ request: RegistrationRequest) async throws(MsgrAPIError) -> RegistrationResponse {
+        try await send(.post, ["registration"], auth: .none, body: request)
+    }
+
+    // MARK: - Keys (device auth)
+
+    /// `PUT /keys`.
+    public func uploadPreKeys(_ upload: PreKeyUpload) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.put, ["keys"], auth: .device, body: upload)
+    }
+
+    /// `GET /keys/count`.
+    public func preKeyCount() async throws(MsgrAPIError) -> PreKeyCount {
+        try await send(.get, ["keys", "count"], auth: .device)
+    }
+
+    /// `GET /keys/{aci}/{deviceId}`, or every device (`*`) when `deviceId` is nil.
+    public func preKeyBundle(aci: String, deviceId: Int? = nil) async throws(MsgrAPIError) -> PreKeyBundle {
+        try await send(.get, ["keys", aci, deviceId.map(String.init) ?? "*"], auth: .device)
+    }
+
+    // MARK: - Messages (device auth)
+
+    /// `PUT /messages/{aci}`. A device-list mismatch throws `.mismatchedDevices` (409) or `.staleDevices` (410).
+    public func sendMessages(to aci: String, batch: OutgoingMessageBatch) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.put, ["messages", aci], auth: .device, body: batch)
+    }
+
+    /// `GET /messages`: pending envelopes, oldest first.
+    public func fetchMessages() async throws(MsgrAPIError) -> IncomingEnvelopeList {
+        try await send(.get, ["messages"], auth: .device)
+    }
+
+    /// `DELETE /messages/{guid}`: acknowledges one envelope so the server drops it.
+    public func acknowledgeMessage(guid: String) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.delete, ["messages", guid], auth: .device)
+    }
+
+    // MARK: - Accounts (device auth)
+
+    /// `PUT /accounts/push`.
+    public func setPushToken(_ request: PushTokenRequest) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.put, ["accounts", "push"], auth: .device, body: request)
+    }
+
+    /// `DELETE /accounts/push`.
+    public func clearPushToken() async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.delete, ["accounts", "push"], auth: .device)
+    }
+
+    /// `PUT /accounts/username/reserve`.
+    public func reserveUsername(nickname: String) async throws(MsgrAPIError) -> UsernameReserveResponse {
+        try await send(
+            .put,
+            ["accounts", "username", "reserve"],
+            auth: .device,
+            body: UsernameReserveRequest(nickname: nickname)
+        )
+    }
+
+    /// `PUT /accounts/username/confirm`.
+    public func confirmUsername(reservationToken: String) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(
+            .put,
+            ["accounts", "username", "confirm"],
+            auth: .device,
+            body: UsernameConfirmRequest(reservationToken: reservationToken)
+        )
+    }
+
+    /// `DELETE /accounts/username`.
+    public func deleteUsername() async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.delete, ["accounts", "username"], auth: .device)
+    }
+
+    /// `GET /accounts/username/{usernameHash}`: the aci the username points at, or nil on 404.
+    public func lookupUsername(hash: String) async throws(MsgrAPIError) -> String? {
+        do throws(MsgrAPIError) {
+            let found: UsernameLookupResponse = try await send(.get, ["accounts", "username", hash], auth: .device)
+            return found.aci
+        } catch .http(status: 404, body: _) {
+            return nil
+        }
+    }
+
+    // MARK: - Transport
+
+    enum Method: String {
+        case get = "GET"
+        case post = "POST"
+        case put = "PUT"
+        case delete = "DELETE"
+    }
+
+    enum RouteAuth {
+        case none
+        case device
+    }
+
+    /// Builds the request for one route. Each path segment is percent-encoded on its own, so an id can never
+    /// inject a `/` and reach a different route.
+    func makeRequest(
+        _ method: Method,
+        _ path: [String],
+        auth: RouteAuth,
+        body: Data? = nil
+    ) throws(MsgrAPIError) -> URLRequest {
+        var url = baseURL.appending(component: "v1")
+        for segment in path {
+            url = url.appending(component: segment)
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = method.rawValue
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if auth == .device {
+            guard let credential else { throw .missingCredential }
+            request.setValue(credential.authorizationHeaderValue, forHTTPHeaderField: "Authorization")
+        }
+        request.httpBody = body
+        return request
+    }
+
+    private func send<Response: Decodable>(
+        _ method: Method,
+        _ path: [String],
+        auth: RouteAuth,
+        body: some Encodable
+    ) async throws(MsgrAPIError) -> Response {
+        let data: Data
+        do {
+            data = try MsgrWire.makeEncoder().encode(body)
+        } catch {
+            // Every request type is a plain struct of strings, ints and Data; encoding cannot fail in practice.
+            preconditionFailure("MsgrAPI request body failed to encode")
+        }
+        return try await perform(makeRequest(method, path, auth: auth, body: data))
+    }
+
+    private func send<Response: Decodable>(
+        _ method: Method,
+        _ path: [String],
+        auth: RouteAuth
+    ) async throws(MsgrAPIError) -> Response {
+        try await perform(makeRequest(method, path, auth: auth))
+    }
+
+    private func perform<Response: Decodable>(_ request: URLRequest) async throws(MsgrAPIError) -> Response {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch let error as URLError {
+            throw .transport(error)
+        } catch {
+            throw .transport(URLError(.unknown))
+        }
+        guard let http = response as? HTTPURLResponse else {
+            throw .transport(URLError(.badServerResponse))
+        }
+        guard (200 ..< 300).contains(http.statusCode) else {
+            throw Self.error(
+                status: http.statusCode,
+                body: data,
+                retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After")
+            )
+        }
+        if Response.self == EmptyBody.self, let empty = EmptyBody() as? Response {
+            return empty
+        }
+        do {
+            return try MsgrWire.makeDecoder().decode(Response.self, from: data)
+        } catch {
+            throw .undecodableResponse(status: http.statusCode)
+        }
+    }
+
+    /// Maps a non-2xx response to its `MsgrAPIError` case. A payload-bearing status whose body does not match
+    /// the contract falls back to `.http` instead of inventing a payload.
+    static func error(status: Int, body: Data, retryAfterHeader: String?) -> MsgrAPIError {
+        let decoder = MsgrWire.makeDecoder()
+        switch status {
+        case 401:
+            return .unauthorized
+        case 423:
+            guard let locked = try? decoder.decode(LockedBody.self, from: body) else { break }
+            return .locked(timeRemaining: locked.timeRemaining)
+        case 409:
+            guard let mismatched = try? decoder.decode(MismatchedDevices.self, from: body) else { break }
+            return .mismatchedDevices(mismatched)
+        case 410:
+            guard let stale = try? decoder.decode(StaleDevices.self, from: body) else { break }
+            return .staleDevices(stale)
+        case 429:
+            let fromBody = (try? decoder.decode(RateLimitedBody.self, from: body))?.retryAfter
+            let fromHeader = retryAfterHeader.flatMap { Int64($0.trimmingCharacters(in: .whitespaces)) }
+            return .rateLimited(retryAfter: fromBody ?? fromHeader)
+        default:
+            break
+        }
+        return .http(status: status, body: body)
+    }
+}
