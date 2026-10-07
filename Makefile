@@ -1,4 +1,11 @@
-.PHONY: build test lint format format-check xcodeproj gate
+.PHONY: build test lint format format-check xcodeproj plist-check uitest gate
+
+# Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
+# acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
+# override, e.g. `make uitest SIMULATOR="iPhone 16" IOS_VERSION=18.5` or a full `DESTINATION=...`.
+SIMULATOR ?= iPhone 15
+IOS_VERSION ?= 17.5
+DESTINATION ?= platform=iOS Simulator,name=$(SIMULATOR),OS=$(IOS_VERSION)
 
 build:
 	swift build
@@ -19,7 +26,22 @@ format-check:
 xcodeproj:
 	xcodegen generate
 
-# What CI runs, plus the local-only lint/format legs (absent tools are skipped, never failed).
+# Regenerates App/Info.plist and asserts ATS stays strict and MSGR_BASE_URL is https:// (skipped without xcodegen).
+plist-check:
+	@if command -v xcodegen >/dev/null; then \
+		xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist; \
+	else echo "skip: xcodegen not installed"; fi
+
+# App-hosted font tests + UI tests on a simulator — the gate's last leg: the shell/screen criteria live here and
+# `swift test` cannot reach them (no app bundle, no fonts registered, no launched app).
+uitest: xcodeproj
+	xcodebuild test -project Msgr.xcodeproj -scheme Msgr -destination '$(DESTINATION)'
+
+# THE gate. CI runs the same legs with the tools installed; locally an absent tool is skipped, never failed —
+# but a present tool's failure always fails the gate. `uitest` is never skipped: a Mac without the simulator
+# runtime is a red gate, not a green one.
 gate: build test
-	@command -v swiftlint >/dev/null && swiftlint lint --strict || echo "skip: swiftlint not installed"
-	@command -v swiftformat >/dev/null && swiftformat --lint . || echo "skip: swiftformat not installed"
+	@if command -v swiftlint >/dev/null; then swiftlint lint --strict; else echo "skip: swiftlint not installed"; fi
+	@if command -v swiftformat >/dev/null; then swiftformat --lint .; else echo "skip: swiftformat not installed"; fi
+	@$(MAKE) --no-print-directory plist-check
+	@$(MAKE) --no-print-directory uitest

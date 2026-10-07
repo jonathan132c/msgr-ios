@@ -7,16 +7,22 @@ options:
 packages:
   Msgr:
     path: .
+settings:
+  base:
+    # The server root; surfaced to the app as the MSGR_BASE_URL Info.plist key and refused at launch unless
+    # it is https:// (MsgrBaseURL). Override per configuration or on the xcodebuild command line.
+    MSGR_BASE_URL: https://chat.msgr.app
 targets:
   Msgr:
     type: application
     platform: iOS
     sources:
+      # App/ includes App/Fonts/: the OFL faces (and their licence texts) are copied into the bundle root.
       - path: App
         createIntermediateGroups: true
     dependencies:
       - package: Msgr
-        products: [MsgrCore, MsgrDesign, MsgrAppShell]
+        products: [MsgrCore, MsgrDesign, MsgrAPI, MsgrAppShell]
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -31,3 +37,60 @@ targets:
         UILaunchScreen: {}
         # The app uses only Apple-provided + LibSignalClient crypto; export compliance is handled at submission.
         ITSAppUsesNonExemptEncryption: false
+        # Read by MsgrBaseURL at launch; a non-https value is a fatal error naming this key.
+        MSGR_BASE_URL: $(MSGR_BASE_URL)
+        # App Transport Security stays at Apple's strict default: there is deliberately NO
+        # NSAppTransportSecurity dictionary — no NSAllowsArbitraryLoads, no exception domains.
+        # `make plist-check` (part of `make gate`) fails if either ever appears in the generated Info.plist.
+        # The bundled faces (App/Fonts/), at the weights the design uses; names are bundle-root file names.
+        UIAppFonts:
+          - BricolageGrotesque-Medium.ttf
+          - BricolageGrotesque-Bold.ttf
+          - HankenGrotesk-Regular.ttf
+          - HankenGrotesk-Medium.ttf
+          - HankenGrotesk-SemiBold.ttf
+          - JetBrainsMono-Medium.ttf
+  # App-hosted unit tests: run inside Msgr.app so the bundled fonts are registered. Kept out of Package.swift
+  # so `swift test` stays simulator-free.
+  MsgrAppTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: AppTests/MsgrAppTests
+    dependencies:
+      - target: Msgr
+      - package: Msgr
+        products: [MsgrAppShell, MsgrDesign]
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        PRODUCT_BUNDLE_IDENTIFIER: app.msgr.ios.apptests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Msgr.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Msgr
+        BUNDLE_LOADER: $(TEST_HOST)
+  # UI tests drive the launched app on a simulator (`make uitest`). Kept out of Package.swift and out of
+  # `make gate` so neither needs a simulator.
+  MsgrUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests/MsgrUITests
+    dependencies:
+      - target: Msgr
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        PRODUCT_BUNDLE_IDENTIFIER: app.msgr.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Msgr
+schemes:
+  Msgr:
+    build:
+      targets:
+        Msgr: all
+    test:
+      targets:
+        - MsgrAppTests
+        - MsgrUITests

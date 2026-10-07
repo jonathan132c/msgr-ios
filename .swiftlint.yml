@@ -2,6 +2,8 @@ included:
   - Sources
   - Tests
   - App
+  - AppTests
+  - UITests
 excluded:
   - .build
 opt_in_rules:
