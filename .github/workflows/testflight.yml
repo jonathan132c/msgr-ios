@@ -1,0 +1,60 @@
+# Nightly TestFlight upload from the self-hosted Mac runner (hosted macOS minutes bill at 10x; one nightly
+# archive per app would burn the free tier in about a week). Signing is automatic and cloud-managed through an
+# App Store Connect API key, so the runner holds no certificate or profile — Xcode mints what it needs.
+#
+# Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 of the .p8). Variable: APPLE_TEAM_ID.
+# One-time prerequisite in App Store Connect: an app record for bundle id app.msgr.ios.
+# Build number = this workflow's run number; the marketing version stays what project.yml/xcodegen set.
+name: TestFlight
+
+on:
+  schedule:
+    - cron: '0 9 * * *'   # 02:00 Pacific
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: [self-hosted, macOS, nightly]
+    timeout-minutes: 90
+    env:
+      PROJECT: Msgr.xcodeproj
+      SCHEME: Msgr
+      TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Credentials present
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          test -n "$TEAM_ID" && test -n "$ASC_KEY_ID" && test -n "$ASC_ISSUER_ID" && test -n "$ASC_KEY_P8" \
+            || { echo '::error::set vars.APPLE_TEAM_ID and secrets ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8'; exit 1; }
+          printf '%s' "$ASC_KEY_P8" | base64 -d > "$RUNNER_TEMP/AuthKey.p8"
+          sed "s/__TEAM_ID__/$TEAM_ID/" .github/testflight/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
+      - name: Generate project
+        run: xcodegen generate --quiet
+      - name: Archive
+        run: |
+          xcodebuild archive -quiet -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            -skipPackagePluginValidation -skipMacroValidation \
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+      - name: Upload to TestFlight
+        run: |
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Scrub
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/app.xcarchive" "$RUNNER_TEMP/export"
