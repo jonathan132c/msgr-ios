@@ -3,7 +3,7 @@
 # App Store Connect API key, so the runner holds no certificate or profile — Xcode mints what it needs.
 #
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 of the .p8). Variable: APPLE_TEAM_ID.
-# One-time prerequisite in App Store Connect: an app record for bundle id app.msgr.ios.
+# One-time prerequisite in App Store Connect: an app record for bundle id com.jonathanecole.msgr ("msgr Private Messenger", created 2026-10-08; app.msgr.ios is taken by another team).
 # Build number = this workflow's run number; the marketing version stays what project.yml/xcodegen set.
 name: TestFlight
 

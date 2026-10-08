@@ -1,7 +1,7 @@
 # xcodegen manifest for the app shell. `make xcodeproj` generates Msgr.xcodeproj (gitignored).
 name: Msgr
 options:
-  bundleIdPrefix: app.msgr
+  bundleIdPrefix: com.jonathanecole
   deploymentTarget:
     iOS: "17.0"
 packages:
@@ -27,7 +27,7 @@ targets:
       base:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
-        PRODUCT_BUNDLE_IDENTIFIER: app.msgr.ios
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
     info:
       path: App/Info.plist
@@ -65,7 +65,7 @@ targets:
       base:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
-        PRODUCT_BUNDLE_IDENTIFIER: app.msgr.ios.apptests
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.apptests
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: $(BUILT_PRODUCTS_DIR)/Msgr.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Msgr
         BUNDLE_LOADER: $(TEST_HOST)
@@ -82,7 +82,7 @@ targets:
       base:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
-        PRODUCT_BUNDLE_IDENTIFIER: app.msgr.ios.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Msgr
 schemes:

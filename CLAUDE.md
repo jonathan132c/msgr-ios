@@ -6,7 +6,7 @@ The native iOS (iPhone, iOS 17+) SwiftUI client for msgr, a Signal-style end-to-
 ```
 msgr-ios/
 ├── Package.swift            # SwiftPM manifest: MsgrCore, MsgrDesign, MsgrAPI, MsgrAppShell libraries + MsgrCoreTests, MsgrAPITests; encodes the downward-only dependency graph
-├── project.yml              # xcodegen manifest: app target (bundle id app.msgr.ios, iOS 17, Swift 6 strict concurrency, Info.plist keys, UIAppFonts, MSGR_BASE_URL) + MsgrAppTests/MsgrUITests
+├── project.yml              # xcodegen manifest: app target (bundle id com.jonathanecole.msgr, iOS 17, Swift 6 strict concurrency, Info.plist keys, UIAppFonts, MSGR_BASE_URL) + MsgrAppTests/MsgrUITests
 ├── Makefile                 # build/test/lint/format/xcodeproj targets; `make gate` is THE gate
 ├── .swiftlint.yml           # SwiftLint rules (strict, force_unwrapping, line length 120/140)
 ├── .swiftformat             # SwiftFormat rules (Swift 6.0, indent 4, maxwidth 120, header strip)
