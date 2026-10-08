@@ -1,4 +1,4 @@
-.PHONY: build test lint format format-check xcodeproj plist-check uitest gate
+.PHONY: build test lint lint-selftest format format-check xcodeproj plist-check uitest gate
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -15,6 +15,10 @@ test:
 
 lint:
 	swiftlint lint --strict
+
+# Proves the lint leg can fail: plants a force_cast, expects swiftlint --strict to reject it.
+lint-selftest:
+	bash scripts/lint-selftest.sh
 
 format:
 	swiftformat .
@@ -38,10 +42,12 @@ uitest: xcodeproj
 	xcodebuild test -project Msgr.xcodeproj -scheme Msgr -destination '$(DESTINATION)'
 
 # THE gate. CI runs the same legs with the tools installed; locally an absent tool is skipped, never failed —
-# but a present tool's failure always fails the gate. `uitest` is never skipped: a Mac without the simulator
+# but a present tool's failure always fails the gate. `lint-selftest` proves the swiftlint leg can go red.
+# `uitest` is never skipped: a Mac without the simulator
 # runtime is a red gate, not a green one.
 gate: build test
 	@if command -v swiftlint >/dev/null; then swiftlint lint --strict; else echo "skip: swiftlint not installed"; fi
+	@bash scripts/lint-selftest.sh
 	@if command -v swiftformat >/dev/null; then swiftformat --lint .; else echo "skip: swiftformat not installed"; fi
 	@$(MAKE) --no-print-directory plist-check
 	@$(MAKE) --no-print-directory uitest

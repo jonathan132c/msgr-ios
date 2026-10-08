@@ -52,8 +52,8 @@ msgr-ios/
 - DeviceName is trimmed of surrounding whitespace, rejected (nil) when blank, and capped at DeviceName.maxLength = 50 characters (pinned by DeviceNameTests).
 - App/MsgrApp.swift stays a thin @main entry that only shows ShellView.
 - Swift 6 language mode with complete strict concurrency; public value types are Sendable.
-- `make gate` is THE gate (swift build, swift test, swiftlint --strict, swiftformat --lint, plist-check); absent tools are skipped, never failed, but a present tool's failure fails the gate.
-- CI is `.github/workflows/claude-quality-gate.yml` on macos-latest: `swift build && swift test`, then swiftlint --strict, swiftformat --lint and the Info.plist check as REQUIRED legs (CI installs the tools).
+- `make gate` is THE gate (swift build, swift test, swiftlint --strict, scripts/lint-selftest.sh proving that leg can fail, swiftformat --lint, plist-check); absent tools are skipped, never failed, but a present tool's failure fails the gate.
+- CI is `.github/workflows/claude-quality-gate.yml` on macos-latest: `swift build && swift test`, then swiftlint --strict + its lint-selftest, swiftformat --lint and the Info.plist check as REQUIRED legs (CI installs the tools).
 - MsgrAPI never logs a request/response body, an Authorization header or an aci-bearing URL; MSGR_BASE_URL must be https:// and ATS stays strict (no NSAllowsArbitraryLoads, no exception domains).
 - UI and app-hosted test targets live only in project.yml, never Package.swift, so `swift test` stays simulator-free.
 - Licensing: linking LibSignalClient puts the combined work under AGPL-3.0; 'Signal' name/branding must not be used (msgr has its own branding).
@@ -62,12 +62,12 @@ msgr-ios/
 
 ## Quality Gate
 ```bash
-make gate   # swift build, swift test, then swiftlint --strict and swiftformat --lint (skipped when absent)
+make gate   # swift build, swift test, then swiftlint --strict (+ its lint-selftest) and swiftformat --lint (skipped when absent)
 ```
 Run `/quality-gate` to run the full gate automatically.
 
 ## Custom Skills
-- `/quality-gate` — Use when checking that a change is ready to commit or ship: runs msgr-ios's gate (swift build, swift test, swiftlint --strict, swiftformat --lint) via make gate.
+- `/quality-gate` — Use when checking that a change is ready to commit or ship: runs msgr-ios's gate (swift build, swift test, swiftlint --strict + lint-selftest, swiftformat --lint) via make gate.
 - `/run-xcodeproj` — Use when regenerating the Xcode project (Msgr.xcodeproj) and App/Info.plist from project.yml with xcodegen.
 - `/run-format` — Use when applying SwiftFormat to the whole tree (rewrites files in place).
 

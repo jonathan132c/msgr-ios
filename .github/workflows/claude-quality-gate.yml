@@ -36,6 +36,8 @@ jobs:
         run: brew install swiftlint swiftformat xcodegen
       - name: SwiftLint (strict, required)
         run: swiftlint lint --strict
+      - name: SwiftLint self-test (the strict leg rejects a planted force_cast)
+        run: bash scripts/lint-selftest.sh
       - name: SwiftFormat (lint, required)
         run: swiftformat --lint .
       - name: Info.plist check (ATS strict, https MSGR_BASE_URL)
