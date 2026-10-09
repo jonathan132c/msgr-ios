@@ -1,7 +1,8 @@
 # msgr-ios
 
 The native iOS app for **msgr**, a Signal-style end-to-end-encrypted private messenger. Swift 6,
-SwiftUI, Observation, Swift Concurrency; message cryptography via LibSignalClient (lands after M0).
+SwiftUI, Observation, Swift Concurrency; all cryptography via LibSignalClient (the
+`jonathan132c/libsignal-client-swift` wrapper, pinned `exact: "0.105.0"`).
 No third-party UI frameworks. iPhone, iOS 17+.
 
 ## Layout
@@ -10,14 +11,19 @@ Swift packages, one per responsibility. Dependencies only point down.
 
 | Package | Responsibility |
 | --- | --- |
-| `MsgrCore` | Pure value types and invariants (`BuildInfo`, `DeviceName`; later the session and contact model). No dependencies. |
+| `MsgrCore` | Pure value types and invariants (`BuildInfo`, `DeviceName`, `E164` + the `CallingCode` table, `PhoneNumberFormatter`, `VerificationCode`, `RegistrationLockPin`; later the session and contact model). No dependencies. |
 | `MsgrDesign` | Design tokens as Swift constants: the `MsgrColor` palette, the `MsgrFont` family and face names (Bricolage Grotesque display, Hanken Grotesk body, JetBrains Mono mono) with the Dynamic Type helper `MsgrFont.scaled(_:size:)`, and `MsgrMetric` sizes. |
 | `MsgrAPI` | The HTTP client for the server's `/v1` wire contract: `MsgrClient` (one authenticated, non-logging `URLSession` wrapper; HTTP Basic `<aci>.<deviceId>:<password>` on device-auth routes), the `Codable` wire types (ms-epoch `Int64` timestamps, base64 `Data`), typed `MsgrAPIError`, and the https-only `MSGR_BASE_URL` check. Depends on `MsgrCore` only. |
-| `MsgrAppShell` | The app shell: `ShellView` (the four tabs Chats, Calls, Stories, Settings) and the composition root (`AppEnvironment`). |
+| `MsgrSecurity` | The Keychain: `MsgrKeychain` (SecItem generic passwords), the `KeychainStoring` protocol it shares with `InMemoryKeychain`, and the `KeychainItem` account names and byte formats. Foundation + Security only. |
+| `MsgrRegistration` | Registration as pure logic: `RegistrationMachine` (number → code → `POST /registration`, the registration-lock PIN detour, resend countdowns), LibSignalClient key generation, `DeviceNameCipher`, and `CredentialStore` (the atomic Keychain write and launch routing). Depends on `MsgrCore`, `MsgrAPI`, `MsgrSecurity` and LibSignalClient — the only target that links it. No SwiftUI. |
+| `MsgrAppShell` | The app shell: `ShellView` (the launch router: registration while no device credential exists, else `MainTabView` with the four tabs Chats, Calls, Stories, Settings), the registration screens, and the composition root (`AppEnvironment`). |
 | `App/` | `MsgrApp.swift`, the thin `@main` entry, and `Fonts/` (the OFL font files + licences, registered under `UIAppFonts`); the Xcode project is generated from `project.yml` (`make xcodeproj`) and never committed. |
-| `AppTests/`, `UITests/` | App-hosted font tests and simulator UI tests; targets defined only in `project.yml` (`make uitest`), never in `Package.swift`, so `swift test` stays simulator-free. |
+| `Tests/` | `swift test` suites: `MsgrCoreTests`, `MsgrAPITests`, `MsgrSecurityTests`, `MsgrRegistrationTests` (the machine over a route-scripted `URLProtocol` stub and an in-memory keychain). |
+| `AppTests/`, `UITests/` | App-hosted font and real-Keychain attribute tests and simulator UI tests; targets defined only in `project.yml` (`make uitest`), never in `Package.swift`, so `swift test` stays simulator-free. |
 
-Every package also builds for macOS, so `swift build` / `swift test` run on any Mac with no simulator.
+Every package also builds for macOS, so `swift build` / `swift test` run on any Mac with no simulator. The
+LibSignalClient xcframework carries macOS arm64, iOS and iOS-simulator slices only, so `swift test` needs an
+Apple-silicon Mac (CI's `macos-latest` is one). Manual end-to-end steps live in `docs/manual-tests.md`.
 
 ## The gate
 
@@ -44,7 +50,21 @@ non-`https` value is a fatal error at launch naming the key.
   sees ciphertext and routing metadata.
 - Device credentials (identity keys, registration, auth tokens) live only in the Keychain with the
   `ThisDeviceOnly` accessibility class — never in UserDefaults, never in iCloud backups.
+- Every Keychain item is written with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly`,
+  `kSecAttrSynchronizable = false` and the data-protection keychain, re-asserted on every write (delete then add).
+- Registration stores `identityKeyPair`, `registrationId` and `deviceCredential` all or none, the credential
+  LAST as the commit marker; a credential without its keys is treated as corrupt, deleted, and registration restarts.
+- The registration-lock PIN lives in memory only (a `SecureField`, cleared on submit) and is never a Keychain item.
+- The phone number, verification code and PIN never reach a log: `MsgrSecurity`, `MsgrRegistration` and the
+  registration screens have no logging call, enforced by the `no_logging_of_secrets` SwiftLint rule (proved red by
+  `scripts/lint-selftest.sh`), and their values' `description`s are redacted.
+- The UI-test keychain launch argument (`-msgr-ui-test-keychain`) is compiled only into DEBUG builds.
 - The local database is encrypted at rest with a key held in the Keychain.
 - Screenshots and screen recording are blocked on sensitive screens (conversations, linking, recovery).
 
 Anything that weakens one of these is a security review, not a code review.
+
+## Licence
+
+msgr links LibSignalClient, which is AGPL-3.0-only, so the combined work is distributed under AGPL-3.0. msgr has
+its own branding; the Signal name and marks are not used.

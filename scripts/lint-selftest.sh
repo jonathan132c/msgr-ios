@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Proves the lint leg of `make gate` can go red (MSGR-33 AC6): plant a force_cast under Sources/,
 # run the SAME command the leg runs (no path argument — an explicit path bypasses `included:`),
-# require the plant's own line to carry `(force_cast)`, remove the plant. Skips (exit 0) without
-# swiftlint, like the lint leg itself — a skipped step proves nothing and the output says so.
+# require the plant's own line to carry `(force_cast)`, remove the plant. Then the same for the
+# MSGR-4.2-IOS `no_logging_of_secrets` custom rule: a `print(` planted under Sources/MsgrRegistration
+# must be flagged. Skips (exit 0) without swiftlint, like the lint leg itself — a skipped step proves
+# nothing and the output says so.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 if ! command -v swiftlint >/dev/null; then
@@ -10,17 +12,30 @@ if ! command -v swiftlint >/dev/null; then
   exit 0
 fi
 plant=Sources/MsgrCore/LintSelftestPlant.swift
-if [ -e "$plant" ]; then
-  echo "refusing: $plant already exists"
-  exit 2
-fi
-trap 'rm -f "$plant"' EXIT
+log_plant=Sources/MsgrRegistration/LintSelftestLogPlant.swift
+for f in "$plant" "$log_plant"; do
+  if [ -e "$f" ]; then
+    echo "refusing: $f already exists"
+    exit 2
+  fi
+done
+trap 'rm -f "$plant" "$log_plant"' EXIT
 printf 'let lintSelftestPlant = 1 as Any as! Int\n' > "$plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$plant:" | grep -q '(force_cast)'; then
   echo "ok: swiftlint --strict rejects a force_cast under Sources/"
 else
   echo "FAIL: swiftlint --strict did not flag force_cast in $plant"
+  printf '%s\n' "$out"
+  exit 1
+fi
+rm -f "$plant"
+printf 'func lintSelftestLogPlant() {\n    print("x")\n}\n' > "$log_plant"
+out=$(swiftlint lint --strict --quiet 2>&1)
+if printf '%s\n' "$out" | grep -F "/$log_plant:" | grep -q '(no_logging_of_secrets)'; then
+  echo "ok: swiftlint --strict rejects a print( under Sources/MsgrRegistration"
+else
+  echo "FAIL: swiftlint --strict did not flag no_logging_of_secrets in $log_plant"
   printf '%s\n' "$out"
   exit 1
 fi

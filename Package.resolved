@@ -1,0 +1,15 @@
+{
+  "originHash" : "daeffe7ec7d9f08b2f2cf7efc39aac1d357044abb387ca89fdc1e58fe4d5346d",
+  "pins" : [
+    {
+      "identity" : "libsignal-client-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jonathan132c/libsignal-client-swift",
+      "state" : {
+        "revision" : "9349136f50ad8315e0ef1ef53855be4e6db46e6b",
+        "version" : "0.105.0"
+      }
+    }
+  ],
+  "version" : 3
+}

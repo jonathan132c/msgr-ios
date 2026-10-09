@@ -1,28 +1,34 @@
 # msgr-ios
 
-The native iOS (iPhone, iOS 17+) SwiftUI client for msgr, a Signal-style end-to-end-encrypted private messenger, built as a downward-only SwiftPM module stack (MsgrCore <- {MsgrDesign, MsgrAPI} <- MsgrAppShell) with a thin xcodegen-generated app target; currently at milestone M0 (foundations), with LibSignalClient-based cryptography to land after M0.
+The native iOS (iPhone, iOS 17+) SwiftUI client for msgr, a Signal-style end-to-end-encrypted private messenger, built as a downward-only SwiftPM module stack (MsgrCore <- {MsgrDesign, MsgrAPI, MsgrSecurity} <- MsgrRegistration <- MsgrAppShell) with a thin xcodegen-generated app target; registration (MSGR-4.2-IOS) links LibSignalClient for key generation.
 
 ## Project Layout
 ```
 msgr-ios/
-├── Package.swift            # SwiftPM manifest: MsgrCore, MsgrDesign, MsgrAPI, MsgrAppShell libraries + MsgrCoreTests, MsgrAPITests; encodes the downward-only dependency graph
+├── Package.swift            # SwiftPM manifest: MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrAppShell libraries + their test targets; LibSignalClient pinned exact 0.105.0; encodes the downward-only dependency graph
+├── Package.resolved         # committed; CI's .build cache key hashes it
 ├── project.yml              # xcodegen manifest: app target (bundle id com.jonathanecole.msgr, iOS 17, Swift 6 strict concurrency, Info.plist keys, UIAppFonts, MSGR_BASE_URL) + MsgrAppTests/MsgrUITests
 ├── Makefile                 # build/test/lint/format/xcodeproj targets; `make gate` is THE gate
-├── .swiftlint.yml           # SwiftLint rules (strict, force_unwrapping, line length 120/140)
+├── .swiftlint.yml           # SwiftLint rules (strict, force_unwrapping, line length 120/140, no_logging_of_secrets custom rule)
 ├── .swiftformat             # SwiftFormat rules (Swift 6.0, indent 4, maxwidth 120, header strip)
 ├── .gitignore               # ignores .build, generated *.xcodeproj, App/Info.plist
 ├── App/                     # thin @main entry (MsgrApp.swift) that only shows ShellView; Fonts/ (OFL faces + licences); Info.plist is generated
-├── AppTests/, UITests/      # app-hosted font tests + simulator UI tests (project.yml only; `make uitest`)
-├── scripts/                 # check_info_plist.sh — the gate's ATS / MSGR_BASE_URL assertion
+├── AppTests/, UITests/      # app-hosted font + real-Keychain attribute tests, simulator UI tests (project.yml only; `make uitest`)
+├── scripts/                 # check_info_plist.sh (ATS / MSGR_BASE_URL assertion), lint-selftest.sh (proves force_cast and no_logging_of_secrets go red)
 ├── Sources/
-│   ├── MsgrCore/            # pure value types and invariants (BuildInfo, DeviceName); no dependencies
+│   ├── MsgrCore/            # pure value types and invariants (BuildInfo, DeviceName, E164/CallingCode, PhoneNumberFormatter, VerificationCode, RegistrationLockPin); no dependencies
 │   ├── MsgrDesign/          # design tokens: MsgrColor palette (hex source of truth), MsgrFont names + scaled(_:size:), MsgrMetric sizes
 │   ├── MsgrAPI/             # MsgrClient (non-logging URLSession wrapper), wire Codable types, MsgrAPIError, MsgrBaseURL
-│   └── MsgrAppShell/        # ShellView (four-tab TabView), placeholder tab screens, AppEnvironment composition root
+│   ├── MsgrSecurity/        # MsgrKeychain (SecItem, WhenUnlockedThisDeviceOnly, non-synchronizable), KeychainStoring, InMemoryKeychain, KeychainItem
+│   ├── MsgrRegistration/    # RegistrationMachine, RegistrationState/Failure, LibSignalClient key material, DeviceNameCipher, CredentialStore (atomic write, launch state)
+│   └── MsgrAppShell/        # ShellView (launch router), MainTabView (four tabs), Registration/ screens, placeholder tab screens, AppEnvironment, DEBUG-only UITestLaunchMode
 ├── Tests/
-│   ├── MsgrCoreTests/       # XCTest suites for MsgrCore (BuildInfoTests, DeviceNameTests)
-│   └── MsgrAPITests/        # XCTest suites for MsgrAPI over a stubbed URLProtocol (auth, error mapping, wire types, base URL)
+│   ├── MsgrCoreTests/       # XCTest suites for MsgrCore (BuildInfo, DeviceName, E164, PhoneNumberFormatter, SecretValue)
+│   ├── MsgrAPITests/        # XCTest suites for MsgrAPI over a stubbed URLProtocol (auth, error mapping, wire types, base URL)
+│   ├── MsgrSecurityTests/   # Keychain query attributes, InMemoryKeychain contract
+│   └── MsgrRegistrationTests/ # the machine over RouteStubURLProtocol (per-route FIFO), credential store atomicity, resend, cipher
 └── docs/
+    ├── manual-tests.md      # manual end-to-end steps (register against a local msgr-server)
     └── signal-blueprint.md  # Signal features/algorithms/protocol build guide used as the build reference
 ```
 
@@ -39,18 +45,21 @@ msgr-ios/
 - Generated artifacts (Xcode project, Info.plist) are produced via `make xcodeproj` from project.yml, never edited by hand.
 
 ## Key Invariants — Never Break These
-- Module dependencies only point DOWN: MsgrCore (no deps) <- {MsgrDesign, MsgrAPI} <- MsgrAppShell <- App; MsgrDesign and MsgrAPI never import each other. MsgrCore never imports SwiftUI or any other package module; enforced by Package.swift target dependencies.
-- No third-party UI frameworks; message cryptography comes only from LibSignalClient (post-M0) — never a hand-rolled reimplementation of X3DH/PQXDH/Double Ratchet/Sesame.
+- Module dependencies only point DOWN: MsgrCore (no deps) <- {MsgrDesign, MsgrAPI, MsgrSecurity} <- MsgrRegistration <- MsgrAppShell <- App; MsgrDesign, MsgrAPI and MsgrSecurity never import each other; LibSignalClient is linked only by MsgrRegistration (AppShell never imports it); MsgrRegistration never imports SwiftUI. MsgrCore never imports SwiftUI or any other package module; enforced by Package.swift target dependencies.
+- No third-party UI frameworks; all cryptography comes only from LibSignalClient (the jonathan132c/libsignal-client-swift wrapper, never signalapp/libsignal directly) — never another crypto library, never a hand-rolled primitive or reimplementation of X3DH/PQXDH/Double Ratchet/Sesame.
 - All message content is end-to-end encrypted on device by LibSignalClient; the server only ever sees ciphertext and routing metadata.
-- Device credentials (identity keys, registration, auth tokens) live only in the Keychain with a ThisDeviceOnly accessibility class — never in UserDefaults, never in iCloud backups.
+- Device credentials (identity keys, registration, auth tokens) live only in the Keychain with a ThisDeviceOnly accessibility class — never in UserDefaults, never in iCloud backups. MsgrKeychain writes every item WhenUnlockedThisDeviceOnly, non-synchronizable, in the data-protection keychain.
+- CredentialStore writes identityKeyPair, registrationId, then deviceCredential LAST (all or none); a credential without its keys is corrupt, deleted, and registration restarts. The registration-lock PIN is never stored.
+- The phone number, verification code and PIN never reach os_log/print or an error description: no logging call in MsgrSecurity, MsgrRegistration or MsgrAppShell/Registration (SwiftLint no_logging_of_secrets), RegistrationFailure never wraps MsgrAPIError, and E164/VerificationCode/RegistrationLockPin redact their descriptions.
 - The local database is encrypted at rest with a key held in the Keychain.
 - Screenshots and screen recording are blocked on sensitive screens (conversations, linking, recovery). Anything weakening a security-posture rule is a security review, not a code review.
-- Every package also builds for macOS (platforms iOS 17 / macOS 14) so `swift build` / `swift test` run on any Mac and on the hosted CI runner without a simulator.
+- Every package also builds for macOS (platforms iOS 17 / macOS 14) so `swift build` / `swift test` run on any Apple-silicon Mac and on the hosted CI runner without a simulator (the LibSignalClient xcframework has a macOS arm64 slice only).
 - Msgr.xcodeproj and App/Info.plist are generated from project.yml by xcodegen and must never be committed or hand-edited; change project.yml instead.
 - Design tokens: hex values in Sources/MsgrDesign/Tokens.swift are the design source of truth; nothing outside that file spells a color.
 - BuildInfo.version is the single statement of the marketing version and must be a dotted numeric triple (pinned by BuildInfoTests).
 - DeviceName is trimmed of surrounding whitespace, rejected (nil) when blank, and capped at DeviceName.maxLength = 50 characters (pinned by DeviceNameTests).
-- App/MsgrApp.swift stays a thin @main entry that only shows ShellView.
+- App/MsgrApp.swift stays a thin @main entry that only shows ShellView; ShellView is the launch router (registration while CredentialStore.launchState() is .needsRegistration, MainTabView otherwise).
+- The UI-test keychain seam (`-msgr-ui-test-keychain empty|registered`, UITestLaunchMode) is compiled only under `#if DEBUG`; Release always uses MsgrKeychain.
 - Swift 6 language mode with complete strict concurrency; public value types are Sendable.
 - `make gate` is THE gate (swift build, swift test, swiftlint --strict, scripts/lint-selftest.sh proving that leg can fail, swiftformat --lint, plist-check); absent tools are skipped, never failed, but a present tool's failure fails the gate.
 - CI is `.github/workflows/claude-quality-gate.yml` on macos-latest: `swift build && swift test`, then swiftlint --strict + its lint-selftest, swiftformat --lint and the Info.plist check as REQUIRED legs (CI installs the tools).
