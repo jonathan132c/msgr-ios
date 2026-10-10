@@ -31,3 +31,19 @@ identifier_name:
   allowed_symbols: ["_"]
 force_unwrapping:
   severity: warning
+custom_rules:
+  # MSGR-4.2-IOS: the phone number, verification code, PIN and key material must never reach a log. The modules that
+  # handle them have no logging call at all; this pins it. scripts/lint-selftest.sh proves the rule can go red.
+  no_logging_of_secrets:
+    name: "No logging in secret-handling code"
+    included:
+      - "Sources/MsgrSecurity/.*\\.swift"
+      - "Sources/MsgrRegistration/.*\\.swift"
+      - "Sources/MsgrAppShell/Registration/.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in MsgrSecurity, MsgrRegistration or the registration screens: numbers, codes, PINs and keys never reach a log."
+    severity: error

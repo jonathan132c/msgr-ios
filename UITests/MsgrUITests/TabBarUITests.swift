@@ -1,6 +1,7 @@
 import XCTest
 
-/// Launches the generated app on a simulator and checks the shell against the Main artboard's bottom bar.
+/// Launches the generated app on a simulator and checks the shell against the Main artboard's bottom bar. The app
+/// launches with the DEBUG-only seeded keychain (`-msgr-ui-test-keychain registered`) so it routes past registration.
 final class TabBarUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -8,7 +9,7 @@ final class TabBarUITests: XCTestCase {
 
     @MainActor
     func testTabBarShowsExactlyChatsCallsStoriesSettingsInOrder() {
-        let app = XCUIApplication()
+        let app = Self.registeredApp()
         app.launch()
 
         let tabBar = app.tabBars.firstMatch
@@ -23,7 +24,7 @@ final class TabBarUITests: XCTestCase {
 
     @MainActor
     func testChatsIsSelectedAtLaunchAndEachTabShowsItsTitle() {
-        let app = XCUIApplication()
+        let app = Self.registeredApp()
         app.launch()
 
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats title never appeared")
@@ -31,5 +32,12 @@ final class TabBarUITests: XCTestCase {
             app.tabBars.buttons["tab-\(tab)"].tap()
             XCTAssertTrue(app.staticTexts["title-\(tab)"].waitForExistence(timeout: 5), "\(tab) title never appeared")
         }
+    }
+
+    @MainActor
+    private static func registeredApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "registered"]
+        return app
     }
 }

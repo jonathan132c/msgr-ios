@@ -24,7 +24,8 @@ targets:
         createIntermediateGroups: true
     dependencies:
       - package: Msgr
-        products: [MsgrCore, MsgrDesign, MsgrAPI, MsgrAppShell]
+        products: [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrAppShell]
+    # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -68,7 +69,8 @@ targets:
           - HankenGrotesk-Medium.ttf
           - HankenGrotesk-SemiBold.ttf
           - JetBrainsMono-Medium.ttf
-  # App-hosted unit tests: run inside Msgr.app so the bundled fonts are registered. Kept out of Package.swift
+  # App-hosted unit tests: run inside Msgr.app so the bundled fonts are registered and the real (data-protection)
+  # Keychain is reachable — KeychainAttributeTests reads back what MsgrKeychain wrote. Kept out of Package.swift
   # so `swift test` stays simulator-free.
   MsgrAppTests:
     type: bundle.unit-test
@@ -78,7 +80,7 @@ targets:
     dependencies:
       - target: Msgr
       - package: Msgr
-        products: [MsgrAppShell, MsgrDesign]
+        products: [MsgrAppShell, MsgrDesign, MsgrSecurity]
     settings:
       base:
         SWIFT_VERSION: "6.0"
