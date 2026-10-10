@@ -1,5 +1,6 @@
 import Foundation
 import MsgrAPI
+import MsgrChatsFeature
 import MsgrCore
 import MsgrProtocol
 import MsgrRegistration
@@ -15,13 +16,26 @@ import MsgrStorage
 /// the key, before any screen or request exists. The keychain is the real `MsgrKeychain`; only a DEBUG build honours
 /// the UI-test launch argument that swaps in an in-memory one (`UITestLaunchMode`). A registered device gets its
 /// prekey lifecycle (`makePreKeySetup`): the encrypted database, the protocol store and an authenticated `MsgrClient`
-/// behind a `PreKeyManager`.
+/// behind a `PreKeyManager`, and its chat list (`makeChatList`) over the same database.
+///
+/// The encrypted database is opened ONCE per process (`LaunchDatabase`) and shared, keeping the one-`DatabaseQueue`
+/// invariant. In a DEBUG UI-test launch it is a throwaway SQLCipher file in a fresh temporary directory, keyed through
+/// the in-memory keychain and optionally seeded (`-msgr-ui-test-chats`), so a UI test never touches the real
+/// `msgr.sqlite` or the real Keychain.
 struct AppEnvironment: Sendable {
     let baseURL: URL
     let keychain: any KeychainStoring
+    let database: LaunchDatabase
 
     /// Built on first access (the first `ShellView`), exactly once.
-    static let launch = AppEnvironment(baseURL: MsgrBaseURL.requireFromMainBundle(), keychain: makeKeychain())
+    static let launch: AppEnvironment = {
+        let keychain = makeKeychain()
+        return AppEnvironment(
+            baseURL: MsgrBaseURL.requireFromMainBundle(),
+            keychain: keychain,
+            database: makeDatabase(keychain: keychain)
+        )
+    }()
 
     /// An unauthenticated client for the registration routes; device-auth routes need a credential.
     var registrationClient: MsgrClient {
@@ -55,13 +69,41 @@ struct AppEnvironment: Sendable {
         #endif
         let baseURL = baseURL
         let keychain = keychain
+        let launchDatabase = database
         return PreKeySetupModel {
-            let database = try MsgrDatabase.open(at: MsgrDatabase.defaultURL(), keychain: keychain)
+            let database = try launchDatabase.database()
             return PreKeyManager(
                 store: MsgrSignalProtocolStore(database: database, keychain: keychain),
                 client: MsgrClient(baseURL: baseURL, credential: credential)
             )
         }
+    }
+
+    /// The Chats tab's model over the shared database. Its store factory opens the database on the tab's first
+    /// appearance and makes sure the pinned Note to Self conversation exists (so it is there from the first launch);
+    /// a failure leaves the list in `.failed`, retried when the tab reappears. A DEBUG chat-fixture launch pins the
+    /// clock to the fixture's date so the row times read as the artboard.
+    @MainActor
+    func makeChatList() -> ChatListModel {
+        let launchDatabase = database
+        let makeStore: @Sendable () throws(MsgrStorageError) -> ConversationStore = {
+            let store = try ConversationStore(database: launchDatabase.database())
+            try store.ensureNoteToSelf()
+            return store
+        }
+        #if DEBUG
+            if UITestLaunchMode.chatsFixture() != nil {
+                let calendar = UITestLaunchMode.fixtureCalendar
+                let now = ChatListFixture.artboardNow(calendar: calendar)
+                return ChatListModel(
+                    makeStore: makeStore,
+                    now: { now },
+                    calendar: calendar,
+                    locale: Locale(identifier: "en_US_POSIX")
+                )
+            }
+        #endif
+        return ChatListModel(makeStore: makeStore)
     }
 
     /// The name sent (encrypted) at registration: the device model ("iPhone"); the user can rename it later.
@@ -76,6 +118,19 @@ struct AppEnvironment: Sendable {
             preconditionFailure("the fallback device name is not blank")
         }
         return fallback
+    }
+
+    private static func makeDatabase(keychain: any KeychainStoring) -> LaunchDatabase {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return LaunchDatabase { () throws(MsgrStorageError) in
+                    try UITestLaunchMode.openSeededDatabase(keychain: keychain)
+                }
+            }
+        #endif
+        return LaunchDatabase { () throws(MsgrStorageError) in
+            try MsgrDatabase.open(at: MsgrDatabase.defaultURL(), keychain: keychain)
+        }
     }
 
     private static func makeKeychain() -> any KeychainStoring {

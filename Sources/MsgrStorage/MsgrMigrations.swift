@@ -7,7 +7,12 @@ import GRDB
 /// opaque `serialize()` bytes; nothing here models a record's fields.
 enum MsgrMigrations {
     /// The identifiers, in application order.
-    static let identifiers = ["v1_protocol_stores", "v2_conversations_messages", "v3_prekey_state"]
+    static let identifiers = [
+        "v1_protocol_stores",
+        "v2_conversations_messages",
+        "v3_prekey_state",
+        "v4_chat_list",
+    ]
 
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
@@ -109,6 +114,35 @@ enum MsgrMigrations {
                 base_key BLOB NOT NULL,
                 PRIMARY KEY (kyber_id, signed_pre_key_id, base_key)
             );
+            """)
+        }
+        migrator.registerMigration("v4_chat_list") { db in
+            // MSGR-4.5-IOS: the chat list. `folders` are the user's chat folders (Work, Family, …), ordered by
+            // `position`, names unique case-insensitively; the existing `conversations.folder` column holds a
+            // `folders.id` (nil = no folder). `draft` is the unsent composer text the row previews as "Draft: …";
+            // `message_request` = 1 marks a conversation from someone the user has not accepted yet — it is counted
+            // into the request row and never listed. At most one note-to-self conversation and one direct
+            // conversation per aci exist (partial unique indexes). `messages_bump_conversation` moves a conversation's
+            // `last_message_at` forward on ANY insert into `messages`, so every writer re-orders the list without
+            // knowing about it. Timestamps are ms-epoch, the v3 / PreKeyClock convention.
+            try db.execute(sql: """
+            CREATE TABLE folders (
+                id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                position INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            ALTER TABLE conversations ADD COLUMN draft TEXT;
+            ALTER TABLE conversations ADD COLUMN message_request INTEGER NOT NULL DEFAULT 0;
+            CREATE UNIQUE INDEX conversations_one_note_to_self ON conversations(kind) WHERE kind = 'noteToSelf';
+            CREATE UNIQUE INDEX conversations_direct_aci ON conversations(recipient_aci) WHERE kind = 'direct';
+            CREATE INDEX conversations_list_order ON conversations(pinned, last_message_at);
+            CREATE TRIGGER messages_bump_conversation AFTER INSERT ON messages
+            BEGIN
+                UPDATE conversations
+                SET last_message_at = MAX(COALESCE(last_message_at, 0), NEW.timestamp)
+                WHERE id = NEW.conversation_id;
+            END;
             """)
         }
         return migrator

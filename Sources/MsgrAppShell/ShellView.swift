@@ -1,3 +1,4 @@
+import MsgrChatsFeature
 import MsgrDesign
 import MsgrRegistration
 import SwiftUI
@@ -12,10 +13,12 @@ import SwiftUI
 /// A registered device also owns its prekey lifecycle (`PreKeySetupModel`, MSGR-4.4-IOS): registration completion
 /// starts the initial upload before the tabs show, a later launch resumes an unfinished one, and every return to the
 /// foreground runs `rotateIfNeeded`. While the initial upload is outstanding a non-blocking "Finishing setup…" banner
-/// sits over the tabs; a refused identity replaces the tabs with the Re-register screen.
+/// sits over the tabs; a refused identity replaces the tabs with the Re-register screen. It also owns the Chats tab's
+/// `ChatListModel` (MSGR-4.5-IOS), built when the device is registered, over the same shared database.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
+    @State private var chatList: ChatListModel?
     @Environment(\.scenePhase) private var scenePhase
 
     public init() {
@@ -25,6 +28,7 @@ public struct ShellView: View {
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
             _preKeySetup = State(initialValue: environment.makePreKeySetup(credential: credential))
+            _chatList = State(initialValue: environment.makeChatList())
         }
     }
 
@@ -36,6 +40,7 @@ public struct ShellView: View {
                     let setup = AppEnvironment.launch.makePreKeySetup(credential: credential)
                     setup?.start()
                     preKeySetup = setup
+                    chatList = AppEnvironment.launch.makeChatList()
                     route = .registered(credential)
                 }
             case .registered:
@@ -43,10 +48,12 @@ public struct ShellView: View {
                     ReregisterRequiredView {
                         AppEnvironment.launch.credentialStore.clear()
                         preKeySetup = nil
+                        chatList?.stop()
+                        chatList = nil
                         route = .needsRegistration
                     }
                 } else {
-                    MainTabView()
+                    MainTabView(chatList: chatList)
                         .overlay(alignment: .top) {
                             if preKeySetup?.state == .finishing {
                                 FinishingSetupBanner()

@@ -2,7 +2,8 @@
 // msgr-ios — the native iOS app for msgr, a Signal-style end-to-end-encrypted private messenger.
 //
 // One library per responsibility, a dependency graph that only points DOWN
-// (Core ← {Design, API, Security} ← {Registration, Storage} ← Protocol ← AppShell), and no third-party UI frameworks.
+// (Core ← {Design, API, Security} ← {Registration, Storage} ← {Protocol, ChatsFeature} ← AppShell), and no third-party
+// UI frameworks.
 // Every package also builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI
 // runner) without a simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
 // UI tests and app-hosted tests live only in project.yml, never here, so `swift test` stays simulator-free.
@@ -28,6 +29,7 @@ let package = Package(
         .library(name: "MsgrRegistration", targets: ["MsgrRegistration"]),
         .library(name: "MsgrStorage", targets: ["MsgrStorage"]),
         .library(name: "MsgrProtocol", targets: ["MsgrProtocol"]),
+        .library(name: "MsgrChatsFeature", targets: ["MsgrChatsFeature"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
     ],
     dependencies: [
@@ -45,7 +47,8 @@ let package = Package(
         .target(name: "MsgrCore"),
         .testTarget(name: "MsgrCoreTests", dependencies: ["MsgrCore"]),
 
-        // Design tokens (colors, type, sizes) as Swift constants, plus the Dynamic Type font helper.
+        // Design tokens (colors, type, sizes, avatar tints) as Swift constants, the Dynamic Type font helper, and
+        // the one shared screen-title component (MsgrScreenTitle) every screen draws its h1 with.
         .target(name: "MsgrDesign", dependencies: ["MsgrCore"]),
 
         // The HTTP client for the msgr server's /v1 wire contract: MsgrClient (one authenticated,
@@ -130,6 +133,28 @@ let package = Package(
             ]
         ),
 
+        // The Chats tab (MSGR-4.5-IOS): ChatListModel (@Observable, macOS-buildable) over ConversationStore's live
+        // observation, the pure ChatRowPresenter, ChatListStyle (every visual value, mapped to MsgrDesign tokens), the
+        // chat list views and the new-message / new-folder sheets. Deliberately NO MsgrAPI (search can never reach the
+        // network), no GRDB and no LibSignalClient: storage is reached only through MsgrStorage's public API.
+        .target(
+            name: "MsgrChatsFeature",
+            dependencies: [
+                "MsgrCore",
+                "MsgrDesign",
+                "MsgrStorage",
+            ]
+        ),
+        .testTarget(
+            name: "MsgrChatsFeatureTests",
+            dependencies: [
+                "MsgrChatsFeature",
+                "MsgrDesign",
+                "MsgrStorage",
+                "MsgrSecurity",
+            ]
+        ),
+
         // The app shell: ShellView (launch router between registration and the four-tab navigation), the
         // registration screens, the prekey setup banner, and the composition root. Never imports LibSignalClient.
         .target(
@@ -142,6 +167,7 @@ let package = Package(
                 "MsgrRegistration",
                 "MsgrStorage",
                 "MsgrProtocol",
+                "MsgrChatsFeature",
             ]
         ),
     ]

@@ -1,3 +1,4 @@
+import MsgrChatsFeature
 import MsgrDesign
 import SwiftUI
 
@@ -6,13 +7,17 @@ import SwiftUI
 ///
 /// The selected tab tints `MsgrColor.accent`, unselected tabs `MsgrColor.muted`; the system tab bar keeps every item at
 /// least `MsgrMetric.minHitTarget` tall.
+///
+/// `chatList` is the Chats tab's model (`AppEnvironment.makeChatList`); nil renders the Chats header over an empty
+/// list.
 struct MainTabView: View {
+    let chatList: ChatListModel?
     @State private var selection: MsgrTab = .chats
 
     var body: some View {
         TabView(selection: $selection) {
             ForEach(MsgrTab.allCases) { tab in
-                tab.screen
+                tab.screen(chatList: chatList)
                     .background(TabBarIdentifiers())
                     .tabItem {
                         Label(tab.title, systemImage: tab.systemImage)
@@ -60,9 +65,9 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     }
 
     @MainActor @ViewBuilder
-    var screen: some View {
+    func screen(chatList: ChatListModel?) -> some View {
         switch self {
-        case .chats: ChatsView()
+        case .chats: ChatsView(model: chatList)
         case .calls: CallsView()
         case .stories: StoriesView()
         case .settings: SettingsView()

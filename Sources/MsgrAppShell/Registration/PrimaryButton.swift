@@ -61,7 +61,7 @@ struct RegistrationScreenLayout<Content: View, Actions: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MsgrMetric.screenPadding) {
-            ScreenTitle(text: title, identifier: "title-\(identifier)")
+            MsgrScreenTitle(text: title, identifier: "title-\(identifier)")
                 .frame(minHeight: MsgrMetric.headerHeight, alignment: .leading)
             Text(message)
                 .font(MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.bodySize))

@@ -1,0 +1,286 @@
+import Foundation
+import GRDB
+
+/// The chat list's reads and writes over the encrypted database (MSGR-4.5-IOS): conversations, their folders, the
+/// note-to-self conversation, and a live `chatList` observation.
+///
+/// Invariants:
+/// - Every read and write goes through the one `MsgrDatabase.queue`; no GRDB type crosses this API.
+/// - At most one note-to-self conversation (`ensureNoteToSelf` is idempotent) and one direct conversation per aci
+///   (`openOrCreateDirectConversation` is idempotent); both are also enforced by v4 partial unique indexes.
+/// - Folder names are trimmed, never blank, and unique case-insensitively.
+/// - Message requests are never listed, only counted.
+/// - Search runs locally in SQL (LIKE with `%`, `_` and `\` escaped); nothing here touches the network.
+/// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
+public final class ConversationStore: Sendable {
+    /// The note-to-self conversation's fixed id.
+    public static let noteToSelfID = "note-to-self"
+    /// The note-to-self conversation's title.
+    public static let noteToSelfTitle = "Note to Self"
+
+    private let database: MsgrDatabase
+    /// Where observation snapshots are delivered; consumers hop to their own actor.
+    private let observationQueue = DispatchQueue(label: "msgr.storage.chat-list-observation")
+
+    public init(database: MsgrDatabase) {
+        self.database = database
+    }
+
+    // MARK: - Writes
+
+    /// Creates the pinned note-to-self conversation unless one exists. Called at every launch of a registered device.
+    public func ensureNoteToSelf() throws(MsgrStorageError) {
+        try write { db in
+            try db.execute(
+                sql: """
+                INSERT OR IGNORE INTO conversations (id, kind, title, pinned) VALUES (?, 'noteToSelf', ?, 1)
+                """,
+                arguments: [Self.noteToSelfID, Self.noteToSelfTitle]
+            )
+        }
+    }
+
+    /// The id of the direct conversation with `aci`, creating it (untitled) when none exists. `aci` must be a UUID; it
+    /// is stored lowercased. Throws `.invalidAci` for anything else.
+    @discardableResult
+    public func openOrCreateDirectConversation(aci: String) throws(MsgrStorageError) -> String {
+        guard let uuid = UUID(uuidString: aci.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw .invalidAci
+        }
+        let normalized = uuid.uuidString.lowercased()
+        return try write { db in
+            if let existing = try String.fetchOne(
+                db,
+                sql: "SELECT id FROM conversations WHERE kind = 'direct' AND recipient_aci = ?",
+                arguments: [normalized]
+            ) {
+                return existing
+            }
+            let id = UUID().uuidString.lowercased()
+            try db.execute(
+                sql: "INSERT INTO conversations (id, kind, recipient_aci) VALUES (?, 'direct', ?)",
+                arguments: [id, normalized]
+            )
+            return id
+        }
+    }
+
+    /// Inserts `conversation`. Throws `.writeFailed` when its id, or the note-to-self or direct-aci uniqueness, is
+    /// already taken.
+    public func insertConversation(_ conversation: NewConversation) throws(MsgrStorageError) {
+        try write { db in
+            try db.execute(
+                sql: """
+                INSERT INTO conversations
+                    (id, kind, recipient_aci, title, unread_count, pinned, folder, draft, message_request)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                arguments: [
+                    conversation.id,
+                    conversation.kind.rawValue,
+                    conversation.recipientAci,
+                    conversation.title,
+                    conversation.unreadCount,
+                    conversation.pinned ? 1 : 0,
+                    conversation.folderID,
+                    conversation.draft,
+                    conversation.isMessageRequest ? 1 : 0,
+                ]
+            )
+        }
+    }
+
+    /// Writes one message row. Synchronous and callable from any thread: it runs on the one database queue, and the v4
+    /// trigger moves the conversation's `last_message_at` forward, so every `chatList` observer sees the new preview.
+    public func insertMessage(_ message: NewMessage) throws(MsgrStorageError) {
+        try write { db in
+            try db.execute(
+                sql: """
+                INSERT INTO messages (id, conversation_id, sender_aci, timestamp, body, kind)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                arguments: [
+                    message.id,
+                    message.conversationID,
+                    message.senderAci,
+                    message.timestamp,
+                    message.body,
+                    message.kind.rawValue,
+                ]
+            )
+        }
+    }
+
+    /// Creates a folder at the end of the chip row. `name` is trimmed; a blank name is `.invalidFolderName`, a name an
+    /// existing folder already has (case-insensitively) is `.folderNameTaken`.
+    @discardableResult
+    public func createFolder(name: String, createdAt: Date = Date()) throws(MsgrStorageError) -> ChatFolder {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw .invalidFolderName }
+        return try write { db in
+            let taken = try Bool.fetchOne(
+                db,
+                sql: "SELECT EXISTS (SELECT 1 FROM folders WHERE name = ? COLLATE NOCASE)",
+                arguments: [trimmed]
+            ) ?? false
+            if taken {
+                throw MsgrStorageError.folderNameTaken
+            }
+            let position = try Int.fetchOne(db, sql: "SELECT COALESCE(MAX(position) + 1, 0) FROM folders") ?? 0
+            let folder = ChatFolder(id: UUID().uuidString.lowercased(), name: trimmed, position: position)
+            try db.execute(
+                sql: "INSERT INTO folders (id, name, position, created_at) VALUES (?, ?, ?, ?)",
+                arguments: [folder.id, folder.name, folder.position, Self.milliseconds(createdAt)]
+            )
+            return folder
+        }
+    }
+
+    /// Files `conversationID` under `folderID`, or removes it from any folder when `folderID` is nil. Throws
+    /// `.writeFailed` when the conversation or the folder does not exist.
+    public func assign(conversationID: String, toFolder folderID: String?) throws(MsgrStorageError) {
+        try write { db in
+            if let folderID {
+                let exists = try Bool.fetchOne(
+                    db,
+                    sql: "SELECT EXISTS (SELECT 1 FROM folders WHERE id = ?)",
+                    arguments: [folderID]
+                ) ?? false
+                guard exists else { throw MsgrStorageError.writeFailed }
+            }
+            try db.execute(
+                sql: "UPDATE conversations SET folder = ? WHERE id = ?",
+                arguments: [folderID, conversationID]
+            )
+            guard db.changesCount == 1 else { throw MsgrStorageError.writeFailed }
+        }
+    }
+
+    // MARK: - Reads
+
+    /// The chat list for `query`, read once.
+    public func snapshot(_ query: ChatListQuery) throws(MsgrStorageError) -> ChatListSnapshot {
+        do {
+            return try database.queue.read { db in try Self.fetchSnapshot(db, query) }
+        } catch {
+            throw .readFailed
+        }
+    }
+
+    /// The chat list for `query`, now and after every committed change to conversations, messages or folders (GRDB
+    /// `ValueObservation`, duplicates removed), from any writer on any thread. The stream ends with `.readFailed` if a
+    /// read fails; cancelling the consuming task stops the observation.
+    public func chatList(_ query: ChatListQuery) -> AsyncThrowingStream<ChatListSnapshot, any Error> {
+        let observation = ValueObservation
+            .tracking { db in try Self.fetchSnapshot(db, query) }
+            .removeDuplicates()
+        let queue = database.queue
+        let scheduler = observationQueue
+        return AsyncThrowingStream { continuation in
+            let cancellable = observation.start(
+                in: queue,
+                scheduling: .async(onQueue: scheduler),
+                onError: { _ in continuation.finish(throwing: MsgrStorageError.readFailed) },
+                onChange: { snapshot in continuation.yield(snapshot) }
+            )
+            continuation.onTermination = { _ in cancellable.cancel() }
+        }
+    }
+
+    // MARK: - SQL
+
+    private static func fetchSnapshot(_ db: Database, _ query: ChatListQuery) throws -> ChatListSnapshot {
+        let folders = try Row.fetchAll(db, sql: "SELECT id, name, position FROM folders ORDER BY position, id")
+            .map { ChatFolder(id: $0["id"], name: $0["name"], position: $0["position"]) }
+        let requestCount = try Int.fetchOne(
+            db,
+            sql: "SELECT count(*) FROM conversations WHERE message_request = 1"
+        ) ?? 0
+        return try ChatListSnapshot(entries: fetchEntries(db, query), folders: folders, requestCount: requestCount)
+    }
+
+    /// The listed conversations: never message requests, filtered by `query`, pinned first, then newest first with
+    /// message-less conversations last, then by id. `latest_body` is the newest message's body (ties: last inserted).
+    private static func fetchEntries(_ db: Database, _ query: ChatListQuery) throws -> [ChatListEntry] {
+        let (filter, arguments) = predicates(for: query)
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+            SELECT * FROM (
+                SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
+                    (SELECT m.body FROM messages m WHERE m.conversation_id = c.id
+                     ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_body
+                FROM conversations c
+                WHERE c.message_request = 0
+            )
+            \(filter)
+            ORDER BY pinned DESC, last_message_at IS NULL, last_message_at DESC, id
+            """,
+            arguments: arguments
+        )
+        return try rows.map { row in
+            guard let kind = ConversationKind(rawValue: row["kind"]) else { throw MsgrStorageError.corruptRecord }
+            return ChatListEntry(
+                id: row["id"],
+                kind: kind,
+                title: row["title"],
+                unreadCount: row["unread_count"],
+                pinned: row["pinned"],
+                folderID: row["folder"],
+                lastMessageAt: row["last_message_at"],
+                latestBody: row["latest_body"],
+                draft: row["draft"]
+            )
+        }
+    }
+
+    /// The `WHERE` clause (or "") and its arguments for `query`'s unread, folder and search filters.
+    private static func predicates(for query: ChatListQuery) -> (String, StatementArguments) {
+        var predicates: [String] = []
+        var arguments: StatementArguments = []
+        if query.unreadOnly {
+            predicates.append("unread_count > 0")
+        }
+        if let folderID = query.folderID {
+            predicates.append("folder = ?")
+            arguments += [folderID]
+        }
+        let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !search.isEmpty {
+            let pattern = "%" + escapeLike(search) + "%"
+            predicates.append(
+                "(title LIKE ? ESCAPE '\\' OR latest_body LIKE ? ESCAPE '\\' OR draft LIKE ? ESCAPE '\\')"
+            )
+            arguments += [pattern, pattern, pattern]
+        }
+        return (predicates.isEmpty ? "" : "WHERE " + predicates.joined(separator: " AND "), arguments)
+    }
+
+    /// `text` with LIKE's wildcards and the escape character escaped, so it matches only itself.
+    static func escapeLike(_ text: String) -> String {
+        var escaped = ""
+        for character in text {
+            if character == "\\" || character == "%" || character == "_" {
+                escaped.append("\\")
+            }
+            escaped.append(character)
+        }
+        return escaped
+    }
+
+    static func milliseconds(_ date: Date) -> Int64 {
+        Int64((date.timeIntervalSince1970 * 1000).rounded())
+    }
+
+    /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
+    /// `.writeFailed`.
+    private func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+        do {
+            return try database.queue.write(body)
+        } catch let error as MsgrStorageError {
+            throw error
+        } catch {
+            throw .writeFailed
+        }
+    }
+}
