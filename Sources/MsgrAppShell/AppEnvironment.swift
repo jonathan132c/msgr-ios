@@ -1,6 +1,7 @@
 import Foundation
 import MsgrAPI
 import MsgrChatsFeature
+import MsgrConversationFeature
 import MsgrCore
 import MsgrProtocol
 import MsgrRegistration
@@ -16,7 +17,8 @@ import MsgrStorage
 /// the key, before any screen or request exists. The keychain is the real `MsgrKeychain`; only a DEBUG build honours
 /// the UI-test launch argument that swaps in an in-memory one (`UITestLaunchMode`). A registered device gets its
 /// prekey lifecycle (`makePreKeySetup`): the encrypted database, the protocol store and an authenticated `MsgrClient`
-/// behind a `PreKeyManager`, and its chat list (`makeChatList`) over the same database.
+/// behind a `PreKeyManager`, its chat list (`makeChatList`) and its conversation screens (`makeConversation`) over the
+/// same database.
 ///
 /// The encrypted database is opened ONCE per process (`LaunchDatabase`) and shared, keeping the one-`DatabaseQueue`
 /// invariant. In a DEBUG UI-test launch it is a throwaway SQLCipher file in a fresh temporary directory, keyed through
@@ -104,6 +106,50 @@ struct AppEnvironment: Sendable {
             }
         #endif
         return ChatListModel(makeStore: makeStore)
+    }
+
+    /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
+    /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use. A
+    /// DEBUG UI-test launch gets no-op messaging (it never reaches a server) and, with the conversation fixture, the
+    /// fixture's clock and calendar, so times read 13:58 / 14:02 / 14:06 and Mara's typing row stays up. Receiving over
+    /// the network (EnvelopeProcessor fed by a transport) is MSGR-4.7-IOS.
+    @MainActor
+    func makeConversation(conversationID: String, credential: DeviceCredential) -> ConversationModel {
+        let launchDatabase = database
+        let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore = {
+            try MessageStore(database: launchDatabase.database())
+        }
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                guard UITestLaunchMode.chatsFixture() == .conversation else {
+                    return ConversationModel(
+                        conversationID: conversationID,
+                        makeStore: makeStore,
+                        messaging: NoopConversationMessaging()
+                    )
+                }
+                let calendar = UITestLaunchMode.fixtureCalendar
+                let now = ConversationFixture.artboardNow(calendar: calendar)
+                return ConversationModel(
+                    conversationID: conversationID,
+                    makeStore: makeStore,
+                    messaging: NoopConversationMessaging(),
+                    now: { now },
+                    calendar: calendar,
+                    locale: Locale(identifier: "en_US_POSIX")
+                )
+            }
+        #endif
+        return ConversationModel(
+            conversationID: conversationID,
+            makeStore: makeStore,
+            messaging: LiveConversationMessaging(
+                database: launchDatabase,
+                keychain: keychain,
+                baseURL: baseURL,
+                credential: credential
+            )
+        )
     }
 
     /// The name sent (encrypted) at registration: the device model ("iPhone"); the user can rename it later.

@@ -142,7 +142,8 @@ public struct NewConversation: Equatable, Sendable {
 }
 
 /// A message row to insert (`ConversationStore.insertMessage`). Inserting one moves its conversation's
-/// `last_message_at` forward (the v4 `messages_bump_conversation` trigger).
+/// `last_message_at` forward (the v4 `messages_bump_conversation` trigger). The v5 fields default to a received,
+/// unacknowledged, unquoted row, so the chat-list writers are unchanged.
 public struct NewMessage: Equatable, Sendable {
     public var id: String
     public var conversationID: String
@@ -152,6 +153,18 @@ public struct NewMessage: Equatable, Sendable {
     public var body: String?
     public var kind: MessageKind
     public var senderAci: String?
+    /// Received or sent (v5).
+    public var direction: MessageDirection
+    /// See `MessageStatus`; nil = pending (outgoing) or not yet acknowledged (incoming).
+    public var status: MessageStatus?
+    /// The envelope guid it arrived in, or nil.
+    public var guid: String?
+    /// The quoted message's timestamp, author aci and text, or nil when it quotes nothing.
+    public var quoteTimestamp: Int64?
+    public var quoteAuthorAci: String?
+    public var quoteText: String?
+    /// Set on a system row that stands for an unsupported content document.
+    public var systemType: SystemMessageType?
 
     public init(
         id: String,
@@ -159,7 +172,14 @@ public struct NewMessage: Equatable, Sendable {
         timestamp: Int64,
         body: String?,
         kind: MessageKind = .text,
-        senderAci: String? = nil
+        senderAci: String? = nil,
+        direction: MessageDirection = .incoming,
+        status: MessageStatus? = nil,
+        guid: String? = nil,
+        quoteTimestamp: Int64? = nil,
+        quoteAuthorAci: String? = nil,
+        quoteText: String? = nil,
+        systemType: SystemMessageType? = nil
     ) {
         self.id = id
         self.conversationID = conversationID
@@ -167,5 +187,12 @@ public struct NewMessage: Equatable, Sendable {
         self.body = body
         self.kind = kind
         self.senderAci = senderAci
+        self.direction = direction
+        self.status = status
+        self.guid = guid
+        self.quoteTimestamp = quoteTimestamp
+        self.quoteAuthorAci = quoteAuthorAci
+        self.quoteText = quoteText
+        self.systemType = systemType
     }
 }

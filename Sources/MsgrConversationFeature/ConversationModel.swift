@@ -1,0 +1,248 @@
+import Foundation
+import MsgrCore
+import MsgrStorage
+import Observation
+
+/// The conversation screen's state (MSGR-4.6-IOS): the header, the message rows and the peer's typing row, kept live
+/// by `MessageStore.conversation` (GRDB `ValueObservation` inside MsgrStorage), plus the composer's draft and quote.
+///
+/// Invariants:
+/// - Read receipts: while the screen is visible AND the app is active, every change to the set of unread incoming
+///   texts calls `messaging.conversationViewed` once (the messaging layer applies the Read receipts preference).
+/// - Typing: composer changes run through `TypingThrottle` (started at most every 10 s, stopped after 5 s idle, on send
+///   and when the draft is cleared); an incoming `started` shows for 15 s, then clears even without a `stopped`.
+/// - Nothing here reaches the network or logs: sending goes through the injected `ConversationMessaging`.
+/// - The store is opened lazily by the injected factory on `start()`; a failure is `.failed`, retried by the next
+///   `start()`.
+@Observable
+@MainActor
+public final class ConversationModel {
+    /// Where the screen is.
+    public enum Phase: Equatable, Sendable {
+        case loading
+        case ready
+        case failed
+    }
+
+    /// The quote the composer will send, as the quote bar shows it.
+    public struct QuoteDraft: Equatable, Sendable {
+        public let messageID: String
+        public let author: String
+        public let text: String
+    }
+
+    public let conversationID: String
+    public private(set) var phase: Phase = .loading
+    public private(set) var header = ConversationHeaderContent(
+        name: "",
+        initials: "",
+        tintIndex: 0,
+        isVerified: false,
+        subtitle: ""
+    )
+    public private(set) var rows: [ConversationRow] = []
+    /// "Mara is typing" while the peer's last `started` is under 15 s old; nil otherwise.
+    public private(set) var typingText: String?
+    /// The reply the next send quotes (set by swiping a bubble), or nil.
+    public private(set) var quote: QuoteDraft?
+
+    /// The composer's text. Changing it drives the outgoing typing indicator.
+    public var draft = "" {
+        didSet {
+            if draft != oldValue {
+                composerChanged()
+            }
+        }
+    }
+
+    /// Whether the conversation is on screen (set by the view's appear / disappear).
+    public var isVisible = false {
+        didSet { reportViewedIfNeeded() }
+    }
+
+    /// Whether the app is in the foreground (fed from `scenePhase`).
+    public var isAppActive = false {
+        didSet { reportViewedIfNeeded() }
+    }
+
+    /// Whether Send is offered instead of Record voice message: the draft has non-blank text.
+    public var canSend: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore
+    @ObservationIgnored private let messaging: any ConversationMessaging
+    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    @ObservationIgnored private let presenter: ConversationPresenter
+    @ObservationIgnored private var observation: Task<Void, Never>?
+    @ObservationIgnored private var typingExpiry: Task<Void, Never>?
+    @ObservationIgnored private var idleStop: Task<Void, Never>?
+    @ObservationIgnored private var throttle = TypingThrottle()
+    @ObservationIgnored private var snapshot: ConversationSnapshot?
+    @ObservationIgnored private var reportedUnread: Set<String> = []
+
+    /// `makeStore` opens the encrypted store; `messaging` sends; `now`, `calendar` and `locale` format times and drive
+    /// the typing schedule; `sleep` waits out the 5 s idle and 15 s incoming-typing windows (tests inject one).
+    public init(
+        conversationID: String,
+        makeStore: @escaping @Sendable () throws(MsgrStorageError) -> MessageStore,
+        messaging: any ConversationMessaging,
+        now: @escaping @Sendable () -> Date = { Date() },
+        calendar: Calendar = .autoupdatingCurrent,
+        locale: Locale = .autoupdatingCurrent,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.conversationID = conversationID
+        self.makeStore = makeStore
+        self.messaging = messaging
+        self.now = now
+        self.sleep = sleep
+        presenter = ConversationPresenter(calendar: calendar, locale: locale)
+    }
+
+    // MARK: - Lifecycle
+
+    /// Opens the store and starts observing the conversation. Idempotent while an observation runs.
+    public func start() {
+        guard observation == nil else { return }
+        let store: MessageStore
+        do {
+            store = try makeStore()
+        } catch {
+            phase = .failed
+            return
+        }
+        let stream = store.conversation(conversationID)
+        observation = Task { [weak self] in
+            do {
+                for try await snapshot in stream {
+                    guard !Task.isCancelled, let self else { return }
+                    apply(snapshot)
+                }
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                phase = .failed
+                observation = nil
+            }
+        }
+    }
+
+    /// Stops observing and every pending timer (the screen went away).
+    public func stop() {
+        observation?.cancel()
+        observation = nil
+        typingExpiry?.cancel()
+        typingExpiry = nil
+        idleStop?.cancel()
+        idleStop = nil
+    }
+
+    // MARK: - Composer
+
+    /// Quotes `messageID` in the next send (swipe right on a bubble). Ignored for a system row or an unknown id.
+    public func quote(messageID: String) {
+        guard let row = rows.first(where: { $0.id == messageID }), row.isQuotable else { return }
+        let author = row.kind == .outgoing ? ConversationPresenter.selfName : header.name
+        quote = QuoteDraft(messageID: row.id, author: author, text: row.text)
+    }
+
+    /// Drops the pending quote (the quote bar's clear button).
+    public func clearQuote() {
+        quote = nil
+    }
+
+    /// Sends the draft (trimmed) with the pending quote, then clears both. A blank draft sends nothing.
+    public func send() {
+        let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return }
+        let quoteID = quote?.messageID
+        let stop = throttle.messageSent(at: now())
+        idleStop?.cancel()
+        quote = nil
+        draft = ""
+        let messaging = messaging
+        let conversationID = conversationID
+        Task {
+            if let stop {
+                try? await messaging.sendTyping(stop, conversationID: conversationID)
+            }
+            try? await messaging.sendText(conversationID: conversationID, body: body, quoteMessageID: quoteID)
+        }
+    }
+
+    private func composerChanged() {
+        let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
+        if let action {
+            sendTyping(action)
+        }
+        idleStop?.cancel()
+        guard !draft.isEmpty else { return }
+        let sleep = sleep
+        idleStop = Task { [weak self] in
+            guard await (try? sleep(.seconds(TypingThrottle.idleStop))) != nil, !Task.isCancelled else { return }
+            guard let self, let action = throttle.tick(at: now()) else { return }
+            sendTyping(action)
+        }
+    }
+
+    private func sendTyping(_ action: TypingAction) {
+        let messaging = messaging
+        let conversationID = conversationID
+        Task { try? await messaging.sendTyping(action, conversationID: conversationID) }
+    }
+
+    // MARK: - Snapshot
+
+    private func apply(_ snapshot: ConversationSnapshot) {
+        self.snapshot = snapshot
+        header = presenter.header(for: snapshot)
+        rows = presenter.rows(for: snapshot)
+        if let quoted = quote, !rows.contains(where: { $0.id == quoted.messageID }) {
+            quote = nil
+        }
+        phase = .ready
+        refreshTyping()
+        reportViewedIfNeeded()
+    }
+
+    /// Shows or clears the typing row for the latest snapshot, and schedules the 15 s expiry.
+    private func refreshTyping() {
+        typingExpiry?.cancel()
+        typingExpiry = nil
+        guard let since = snapshot?.typingSince else {
+            typingText = nil
+            return
+        }
+        let start = Date(timeIntervalSince1970: TimeInterval(since) / 1000)
+        let current = now()
+        guard TypingThrottle.isIncomingVisible(since: start, now: current) else {
+            typingText = nil
+            return
+        }
+        typingText = ConversationPresenter.typingText(name: header.name)
+        let remaining = max(TypingThrottle.incomingDisplay - current.timeIntervalSince(start), 0)
+        let sleep = sleep
+        typingExpiry = Task { [weak self] in
+            guard await (try? sleep(.milliseconds(Int64((remaining * 1000).rounded(.up))))) != nil,
+                  !Task.isCancelled
+            else { return }
+            self?.refreshTyping()
+        }
+    }
+
+    /// Calls `conversationViewed` when visible, active and the unread set changed since the last call.
+    private func reportViewedIfNeeded() {
+        guard isVisible, isAppActive, let snapshot else { return }
+        let unread = Set(
+            snapshot.messages
+                .filter { $0.direction == .incoming && $0.kind == .text && $0.status != .read }
+                .map(\.id)
+        )
+        guard !unread.isEmpty, unread != reportedUnread else { return }
+        reportedUnread = unread
+        let messaging = messaging
+        let conversationID = conversationID
+        Task { try? await messaging.conversationViewed(conversationID: conversationID) }
+    }
+}

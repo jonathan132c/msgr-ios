@@ -1,0 +1,263 @@
+import Foundation
+import GRDB
+
+/// Where one envelope came from, as `MessageStore.apply` records it.
+struct EnvelopeSource {
+    let guid: String
+    /// The sender's aci, lowercased.
+    let aci: String
+    let deviceId: Int
+    /// ms-epoch.
+    let receivedAt: Int64
+}
+
+/// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
+struct DuplicateEnvelope: Error {}
+
+/// `MessageStore`'s SQL: every statement runs inside a transaction the public API opened on the one database queue.
+extension MessageStore {
+    // MARK: - Apply
+
+    static func apply(
+        _ content: IncomingContent,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        switch content {
+        case let .text(timestamp, body, quote):
+            try applyText(timestamp: timestamp, body: body, quote: quote, from: source, db: db)
+        case let .receipt(type, timestamps):
+            try applyReceipt(type, timestamps: timestamps, from: source, db: db)
+        case let .typing(started):
+            try applyTyping(started: started, from: source, db: db)
+        case let .unsupported(timestamp):
+            try applyUnsupported(timestamp: timestamp, from: source, db: db)
+        }
+    }
+
+    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state.
+    private static func applyText(
+        timestamp: Int64,
+        body: String,
+        quote: QuoteReference?,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        let conversationID = try directConversation(db, creatingFor: source.aci)
+        let id = UUID().uuidString.lowercased()
+        try insert(
+            db,
+            NewMessage(
+                id: id,
+                conversationID: conversationID,
+                timestamp: timestamp,
+                body: body,
+                senderAci: source.aci,
+                direction: .incoming,
+                guid: source.guid,
+                quoteTimestamp: quote?.timestamp,
+                quoteAuthorAci: quote?.authorAci?.lowercased(),
+                quoteText: quote?.text
+            ),
+            senderDeviceId: source.deviceId
+        )
+        try db.execute(
+            sql: "UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?",
+            arguments: [conversationID]
+        )
+        try db.execute(sql: "DELETE FROM conversation_typing WHERE conversation_id = ?", arguments: [conversationID])
+        return .storedText(messageID: id, conversationID: conversationID)
+    }
+
+    /// Raises the matching outgoing rows of the sender's conversation, forward only.
+    private static func applyReceipt(
+        _ type: ReceiptType,
+        timestamps: [Int64],
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        guard let conversationID = try directConversation(db, of: source.aci) else { return .ignored }
+        guard !timestamps.isEmpty else { return .receiptApplied(updated: 0) }
+        let target: MessageStatus = type == .read ? .read : .delivered
+        let lower = type == .read ? "('sent', 'delivered')" : "('sent')"
+        var arguments: StatementArguments = [target.rawValue, conversationID]
+        arguments += StatementArguments(timestamps)
+        try db.execute(
+            sql: """
+            UPDATE messages SET status = ?
+            WHERE conversation_id = ? AND direction = 'outgoing' AND (status IS NULL OR status IN \(lower))
+                AND timestamp IN (\(placeholders(timestamps.count)))
+            """,
+            arguments: arguments
+        )
+        return .receiptApplied(updated: db.changesCount)
+    }
+
+    /// Sets (`started`, at the receive time) or clears the sender's conversation typing state.
+    private static func applyTyping(
+        started: Bool,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        guard let conversationID = try directConversation(db, of: source.aci) else { return .ignored }
+        if started {
+            try db.execute(
+                sql: """
+                INSERT INTO conversation_typing (conversation_id, updated_at) VALUES (?, ?)
+                ON CONFLICT (conversation_id) DO UPDATE SET updated_at = excluded.updated_at
+                """,
+                arguments: [conversationID, source.receivedAt]
+            )
+        } else {
+            try db.execute(
+                sql: "DELETE FROM conversation_typing WHERE conversation_id = ?",
+                arguments: [conversationID]
+            )
+        }
+        return .typingApplied
+    }
+
+    /// Keeps an unsupported document as a system row.
+    private static func applyUnsupported(
+        timestamp: Int64,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        let conversationID = try directConversation(db, creatingFor: source.aci)
+        let id = UUID().uuidString.lowercased()
+        try insert(
+            db,
+            NewMessage(
+                id: id,
+                conversationID: conversationID,
+                timestamp: timestamp,
+                body: nil,
+                kind: .system,
+                senderAci: source.aci,
+                direction: .incoming,
+                guid: source.guid,
+                systemType: .unsupported
+            ),
+            senderDeviceId: source.deviceId
+        )
+        return .storedUnsupported(messageID: id)
+    }
+
+    // MARK: - Rows
+
+    /// The direct conversation with `aci` (lowercased), or nil.
+    static func directConversation(_ db: Database, of aci: String) throws -> String? {
+        try String.fetchOne(
+            db,
+            sql: "SELECT id FROM conversations WHERE kind = 'direct' AND recipient_aci = ?",
+            arguments: [aci]
+        )
+    }
+
+    /// The direct conversation with `aci` (lowercased), created untitled when none exists.
+    static func directConversation(_ db: Database, creatingFor aci: String) throws -> String {
+        if let existing = try directConversation(db, of: aci) {
+            return existing
+        }
+        let id = UUID().uuidString.lowercased()
+        try db.execute(
+            sql: "INSERT INTO conversations (id, kind, recipient_aci) VALUES (?, 'direct', ?)",
+            arguments: [id, aci]
+        )
+        return id
+    }
+
+    static func conversationExists(_ db: Database, _ id: String) throws -> Bool {
+        try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM conversations WHERE id = ?)", arguments: [id]) ?? false
+    }
+
+    static func insert(_ db: Database, _ message: NewMessage, senderDeviceId: Int? = nil) throws {
+        try db.execute(
+            sql: """
+            INSERT INTO messages (
+                id, conversation_id, guid, sender_aci, sender_device_id, timestamp, body, status, quote_timestamp,
+                quote_author_aci, quote_text, kind, direction, system_type
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            arguments: [
+                message.id,
+                message.conversationID,
+                message.guid,
+                message.senderAci,
+                senderDeviceId,
+                message.timestamp,
+                message.body,
+                message.status?.rawValue,
+                message.quoteTimestamp,
+                message.quoteAuthorAci,
+                message.quoteText,
+                message.kind.rawValue,
+                message.direction.rawValue,
+                message.systemType?.rawValue,
+            ]
+        )
+    }
+
+    // MARK: - Snapshot
+
+    static func fetchSnapshot(_ db: Database, _ conversationID: String) throws -> ConversationSnapshot? {
+        guard let conversation = try Row.fetchOne(
+            db,
+            sql: "SELECT id, title, timer_seconds FROM conversations WHERE id = ?",
+            arguments: [conversationID]
+        ) else { return nil }
+        let typingSince = try Int64.fetchOne(
+            db,
+            sql: "SELECT updated_at FROM conversation_typing WHERE conversation_id = ?",
+            arguments: [conversationID]
+        )
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+            SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
+                m.quote_text,
+                (m.quote_author_aci IS NOT NULL AND m.quote_author_aci = c.recipient_aci) AS quote_by_peer
+            FROM messages m JOIN conversations c ON c.id = m.conversation_id
+            WHERE m.conversation_id = ?
+            ORDER BY m.timestamp, m.rowid
+            """,
+            arguments: [conversationID]
+        )
+        return try ConversationSnapshot(
+            id: conversation["id"],
+            title: conversation["title"],
+            isVerified: false,
+            timerSeconds: conversation["timer_seconds"],
+            typingSince: typingSince,
+            messages: rows.map(message(from:))
+        )
+    }
+
+    /// One `ConversationMessage` from a `fetchSnapshot` row; the quote author is resolved to me / peer, never an aci.
+    private static func message(from row: Row) throws -> ConversationMessage {
+        guard let direction = MessageDirection(rawValue: row["direction"]),
+              let kind = MessageKind(rawValue: row["kind"])
+        else { throw MsgrStorageError.corruptRecord }
+        let systemRaw: String? = row["system_type"]
+        let statusRaw: String? = row["status"]
+        let quoteTimestamp: Int64? = row["quote_timestamp"]
+        let quoteByPeer: Bool = row["quote_by_peer"]
+        return ConversationMessage(
+            id: row["id"],
+            direction: direction,
+            kind: kind,
+            systemType: systemRaw.flatMap(SystemMessageType.init(rawValue:)),
+            timestamp: row["timestamp"],
+            body: row["body"],
+            status: statusRaw.flatMap(MessageStatus.init(rawValue:)),
+            quote: quoteTimestamp.map { _ in
+                QuotePreview(author: quoteByPeer ? .peer : .me, text: row["quote_text"])
+            }
+        )
+    }
+
+    static func placeholders(_ count: Int) -> String {
+        Array(repeating: "?", count: count).joined(separator: ", ")
+    }
+}

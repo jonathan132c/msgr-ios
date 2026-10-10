@@ -1,0 +1,169 @@
+import Foundation
+import LibSignalClient
+import MsgrAPI
+import MsgrStorage
+
+/// What processing one envelope did.
+public enum EnvelopeOutcome: Equatable, Sendable {
+    /// The envelope guid was already processed; nothing was decrypted or written.
+    case duplicate
+    /// A text was stored as `messageID`; `deliveryReceiptSent` is false when the delivery receipt could not be
+    /// submitted (the message is still stored; the row stays unacknowledged).
+    case storedText(messageID: String, deliveryReceiptSent: Bool)
+    /// A receipt, typing indicator or unsupported document was applied (see `IncomingApplyOutcome`).
+    case applied(IncomingApplyOutcome)
+}
+
+/// Decrypts and applies incoming envelopes (MSGR-4.6-IOS). Delivery over the network arrives with MSGR-4.7-IOS; this
+/// takes an `IncomingEnvelope` however it was fetched.
+///
+/// Invariants:
+/// - A guid already in `processed_envelopes` returns `.duplicate` BEFORE decrypting: a second decrypt of the same
+///   ciphertext would fail on the advanced ratchet, and a replay must be a no-op, not an error.
+/// - `prekey` envelopes go through `signalDecryptPreKey`, `ciphertext` through `signalDecrypt`, both over the
+///   MSGR-4.3-IOS stores; any other type is `.unsupportedEnvelopeType`. The plaintext is unpadded and parsed as a
+///   `ContentDocument`; an unknown kind becomes an Unsupported system row, never dropped.
+/// - The message / receipt / typing write and the guid's `processed_envelopes` row are ONE transaction
+///   (`MessageStore.apply`). Decryption commits its own session writes first (LibSignalClient never runs inside a
+///   database transaction here), so a crash between the two loses that one message: its redelivery fails to decrypt.
+/// - After a text commits, a delivery receipt goes back to the sender (never gated on a preference); a receipt that
+///   fails is reported, not thrown, because the message itself is stored.
+/// - An actor; nothing here logs.
+public actor EnvelopeProcessor {
+    let store: MsgrSignalProtocolStore
+    let messages: MessageStore
+    let sender: MessageSender
+    let clock: PreKeyClock
+    let localAci: String
+    let localDeviceId: Int
+    private let context = NullContext()
+
+    /// `localAci` / `localDeviceId` are this device's credential identifiers (the address envelopes are encrypted to).
+    public init(
+        store: MsgrSignalProtocolStore,
+        messages: MessageStore,
+        sender: MessageSender,
+        localAci: String,
+        localDeviceId: Int,
+        clock: PreKeyClock = .system
+    ) {
+        self.store = store
+        self.messages = messages
+        self.sender = sender
+        self.localAci = localAci.lowercased()
+        self.localDeviceId = localDeviceId
+        self.clock = clock
+    }
+
+    /// Decrypts `envelope`, applies its content in one transaction, and acknowledges a text with a delivery receipt.
+    public func process(_ envelope: IncomingEnvelope) async throws(EnvelopeFailure) -> EnvelopeOutcome {
+        if try storage({ try messages.isProcessed(guid: envelope.guid) }) {
+            return .duplicate
+        }
+        let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
+        let local = try address(localAci, localDeviceId)
+        let plaintext = try decrypt(envelope, from: source, to: local)
+        let content = Self.content(ContentDocument.decode(ContentPadding.unpad(plaintext)), envelope: envelope)
+        let applied = try storage {
+            try messages.apply(
+                content,
+                guid: envelope.guid,
+                sourceAci: envelope.sourceAci,
+                sourceDeviceId: envelope.sourceDeviceId,
+                receivedAt: Int64(clamping: clock.nowMilliseconds)
+            )
+        }
+        switch applied {
+        case .duplicate:
+            return .duplicate
+        case let .storedText(messageID, _):
+            guard case let .text(timestamp, _, _) = content else { return .applied(applied) }
+            let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
+            return .storedText(messageID: messageID, deliveryReceiptSent: sent)
+        default:
+            return .applied(applied)
+        }
+    }
+
+    /// Sends the delivery receipt for one stored text and marks the row delivered; false when either step failed.
+    private func acknowledge(messageID: String, timestamp: Int64, to aci: String) async -> Bool {
+        do {
+            try await sender.sendReceipt(.delivery, timestamps: [timestamp], to: aci)
+            try messages.markIncomingDelivered(messageIDs: [messageID])
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    private func decrypt(
+        _ envelope: IncomingEnvelope,
+        from source: ProtocolAddress,
+        to local: ProtocolAddress
+    ) throws(EnvelopeFailure) -> Data {
+        do {
+            switch envelope.type {
+            case "prekey":
+                return try signalDecryptPreKey(
+                    message: PreKeySignalMessage(bytes: envelope.content),
+                    from: source,
+                    localAddress: local,
+                    sessionStore: store,
+                    identityStore: store,
+                    preKeyStore: store,
+                    signedPreKeyStore: store,
+                    kyberPreKeyStore: store,
+                    context: context
+                )
+            case "ciphertext":
+                return try signalDecrypt(
+                    message: SignalMessage(bytes: envelope.content),
+                    from: source,
+                    to: local,
+                    sessionStore: store,
+                    identityStore: store,
+                    context: context
+                )
+            default:
+                throw EnvelopeFailure.unsupportedEnvelopeType
+            }
+        } catch let failure as EnvelopeFailure {
+            throw failure
+        } catch {
+            throw .decryptionFailed
+        }
+    }
+
+    /// What `document` means for storage; an unsupported document without a timestamp of its own takes the envelope's.
+    static func content(_ document: ContentDocument, envelope: IncomingEnvelope) -> IncomingContent {
+        switch document {
+        case let .text(timestamp, body, quote):
+            .text(
+                timestamp: timestamp,
+                body: body,
+                quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) }
+            )
+        case let .receipt(type, timestamps):
+            .receipt(type, timestamps: timestamps)
+        case let .typing(action, _):
+            .typing(started: action == .started)
+        case let .unsupported(timestamp):
+            .unsupported(timestamp: timestamp ?? envelope.timestamp)
+        }
+    }
+
+    private func address(_ name: String, _ deviceId: Int) throws(EnvelopeFailure) -> ProtocolAddress {
+        guard let id = UInt32(exactly: deviceId), let address = try? ProtocolAddress(name: name, deviceId: id) else {
+            throw .invalidEnvelope
+        }
+        return address
+    }
+
+    private func storage<T>(_ body: () throws -> T) throws(EnvelopeFailure) -> T {
+        do {
+            return try body()
+        } catch {
+            throw .storage
+        }
+    }
+}

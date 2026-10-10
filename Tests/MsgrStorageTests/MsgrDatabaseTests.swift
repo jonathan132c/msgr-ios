@@ -28,7 +28,7 @@ final class MsgrDatabaseTests: XCTestCase {
 
         XCTAssertEqual(
             database.migrationsAppliedAtOpen,
-            ["v1_protocol_stores", "v2_conversations_messages", "v3_prekey_state", "v4_chat_list"]
+            ["v1_protocol_stores", "v2_conversations_messages", "v3_prekey_state", "v4_chat_list", "v5_conversation"]
         )
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)
         XCTAssertEqual(try database.migrate(), [], "a second migration run must apply nothing")
@@ -112,6 +112,50 @@ final class MsgrDatabaseTests: XCTestCase {
                 MsgrMigrations.identifiers.sorted()
             )
         }
+    }
+
+    /// MSGR-4.6-IOS: a version-4 database holding the chat list upgrades to v5 keeping every row; existing messages
+    /// read as incoming, unquoted and not system-typed, and the receive tables start empty.
+    func testAVersion4DatabaseUpgradesToTheConversationSchemaKeepingMessages() throws {
+        let queue = try DatabaseQueue(path: databaseURL().path)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v4_chat_list")
+        try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO conversations (id, kind, title, unread_count) VALUES ('c1', 'direct', 'Ada', 2);
+            INSERT INTO messages (id, conversation_id, timestamp, body, status, kind)
+            VALUES ('m1', 'c1', 5, 'hello', 'read', 'text');
+            """)
+        }
+
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.read { db in
+            let row = try XCTUnwrap(try Row.fetchOne(db, sql: "SELECT * FROM messages WHERE id = 'm1'"))
+            XCTAssertEqual(row["body"] as String?, "hello")
+            XCTAssertEqual(row["status"] as String?, "read")
+            XCTAssertEqual(row["direction"] as String?, "incoming")
+            XCTAssertNil(row["quote_text"] as String?)
+            XCTAssertNil(row["system_type"] as String?)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT unread_count FROM conversations WHERE id = 'c1'"), 2)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM processed_envelopes"), 0)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM conversation_typing"), 0)
+            XCTAssertEqual(
+                try MsgrMigrations.migrator.appliedIdentifiers(db).sorted(),
+                MsgrMigrations.identifiers.sorted()
+            )
+        }
+        // The new CHECK constraints hold.
+        XCTAssertThrowsError(try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO messages (id, conversation_id, timestamp, kind, direction) VALUES ('m2', 'c1', 6, 'text', 'up')
+            """)
+        })
+        XCTAssertThrowsError(try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO messages (id, conversation_id, timestamp, kind, system_type)
+            VALUES ('m3', 'c1', 6, 'system', 'x')
+            """)
+        })
     }
 
     /// The system `sqlite3` binary (Apple's SQLite, no SQLCipher), when present, also refuses the file.

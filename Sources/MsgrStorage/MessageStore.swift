@@ -1,0 +1,275 @@
+import Foundation
+import GRDB
+
+/// The conversation screen's and the message pipeline's reads and writes over the encrypted database (MSGR-4.6-IOS):
+/// outgoing rows and their status, the one-transaction apply of a decrypted envelope, read state, and a live
+/// `conversation` observation.
+///
+/// Invariants:
+/// - Every read and write goes through the one `MsgrDatabase.queue`; no GRDB type crosses this API, and nothing here
+///   calls LibSignalClient (decryption happens before `apply`, outside any transaction).
+/// - `apply` is ONE transaction: the envelope guid goes into `processed_envelopes` first, so a replay finds it taken
+///   and the whole transaction rolls back (`.duplicate`) — the message, receipt or typing write and the guid row
+///   commit together or not at all.
+/// - Status only moves forward (`MessageStatus`): a receipt never lowers a row, and `markSent` only lifts a pending
+/// one.
+/// - A content document of an unknown kind is stored as an Unsupported system row, never dropped.
+/// - Acis are stored lowercased and never leave through the screen's API (`ConversationSnapshot`); quote authors are
+///   resolved to `.me` / `.peer` in SQL.
+/// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
+public final class MessageStore: Sendable {
+    private let database: MsgrDatabase
+    /// Where observation snapshots are delivered; consumers hop to their own actor.
+    private let observationQueue = DispatchQueue(label: "msgr.storage.conversation-observation")
+
+    public init(database: MsgrDatabase) {
+        self.database = database
+    }
+
+    // MARK: - Sending
+
+    /// The peer aci of `conversationID` (a direct conversation), lowercased. Throws `.conversationNotFound` when the
+    /// conversation does not exist or has no peer (note to self, a group before group sending lands).
+    public func recipientAci(conversationID: String) throws(MsgrStorageError) -> String {
+        let aci: String? = try read { db in
+            try Row.fetchOne(
+                db,
+                sql: "SELECT recipient_aci FROM conversations WHERE id = ? AND kind = 'direct'",
+                arguments: [conversationID]
+            )?["recipient_aci"]
+        }
+        guard let aci else { throw .conversationNotFound }
+        return aci
+    }
+
+    /// Inserts a pending outgoing text (status NULL) and returns its id. `timestamp` is the content and batch timestamp
+    /// the peer's receipts will name.
+    @discardableResult
+    public func insertOutgoing(
+        conversationID: String,
+        body: String,
+        quote: QuoteReference?,
+        timestamp: Int64
+    ) throws(MsgrStorageError) -> String {
+        let id = UUID().uuidString.lowercased()
+        try write { db in
+            guard try Self.conversationExists(db, conversationID) else { throw MsgrStorageError.conversationNotFound }
+            try Self.insert(
+                db,
+                NewMessage(
+                    id: id,
+                    conversationID: conversationID,
+                    timestamp: timestamp,
+                    body: body,
+                    direction: .outgoing,
+                    quoteTimestamp: quote?.timestamp,
+                    quoteAuthorAci: quote?.authorAci?.lowercased(),
+                    quoteText: quote?.text
+                )
+            )
+        }
+        return id
+    }
+
+    /// The server accepted `messageID`: a pending row becomes `sent`; a row already further on is left alone.
+    public func markSent(messageID: String) throws(MsgrStorageError) {
+        try write { db in
+            guard try Bool.fetchOne(
+                db,
+                sql: "SELECT EXISTS (SELECT 1 FROM messages WHERE id = ?)",
+                arguments: [messageID]
+            ) ?? false else { throw MsgrStorageError.messageNotFound }
+            try db.execute(
+                sql: "UPDATE messages SET status = 'sent' WHERE id = ? AND status IS NULL",
+                arguments: [messageID]
+            )
+        }
+    }
+
+    /// What a reply quoting `messageID` carries: its timestamp, its author (nil for this device's own message) and
+    /// text.
+    public func quoteReference(messageID: String) throws(MsgrStorageError) -> QuoteReference {
+        let reference: QuoteReference? = try read { db in
+            guard let row = try Row.fetchOne(
+                db,
+                sql: """
+                SELECT m.timestamp, m.body, m.direction, COALESCE(m.sender_aci, c.recipient_aci) AS author
+                FROM messages m JOIN conversations c ON c.id = m.conversation_id
+                WHERE m.id = ?
+                """,
+                arguments: [messageID]
+            ) else { return nil }
+            let direction: String = row["direction"]
+            return QuoteReference(
+                timestamp: row["timestamp"],
+                authorAci: direction == MessageDirection.outgoing.rawValue ? nil : row["author"],
+                text: row["body"]
+            )
+        }
+        guard let reference else { throw .messageNotFound }
+        return reference
+    }
+
+    // MARK: - Receiving
+
+    /// Whether the envelope `guid` was already applied (checked BEFORE decrypting: a second decrypt would fail on the
+    /// advanced ratchet).
+    public func isProcessed(guid: String) throws(MsgrStorageError) -> Bool {
+        try read { db in
+            try Bool.fetchOne(
+                db,
+                sql: "SELECT EXISTS (SELECT 1 FROM processed_envelopes WHERE guid = ?)",
+                arguments: [guid]
+            ) ?? false
+        }
+    }
+
+    /// Applies one decrypted envelope from `sourceAci` in ONE transaction, recording `guid` in `processed_envelopes`:
+    /// - `.text`: finds or creates the direct conversation, inserts an incoming row, bumps the unread count and clears
+    ///   the peer's typing state;
+    /// - `.receipt`: raises the matching outgoing rows of the sender's conversation, forward only;
+    /// - `.typing`: sets (`started`, at `receivedAt`) or clears (`stopped`) the sender's conversation typing state;
+    /// - `.unsupported`: inserts an Unsupported system row.
+    /// A guid already recorded is `.duplicate` and writes nothing. A receipt or typing indicator from an aci with no
+    /// conversation (or a sender that is not a UUID) records only the guid (`.ignored`).
+    @discardableResult
+    public func apply(
+        _ content: IncomingContent,
+        guid: String,
+        sourceAci: String,
+        sourceDeviceId: Int,
+        receivedAt: Int64
+    ) throws(MsgrStorageError) -> IncomingApplyOutcome {
+        do {
+            return try database.queue.write { db in
+                do {
+                    try db.execute(
+                        sql: "INSERT INTO processed_envelopes (guid, processed_at) VALUES (?, ?)",
+                        arguments: [guid, receivedAt]
+                    )
+                } catch let error as DatabaseError where error.resultCode == .SQLITE_CONSTRAINT {
+                    throw DuplicateEnvelope()
+                }
+                guard let aci = UUID(uuidString: sourceAci).map({ $0.uuidString.lowercased() }) else {
+                    return .ignored
+                }
+                let source = EnvelopeSource(guid: guid, aci: aci, deviceId: sourceDeviceId, receivedAt: receivedAt)
+                return try Self.apply(content, from: source, db: db)
+            }
+        } catch is DuplicateEnvelope {
+            return .duplicate
+        } catch let error as MsgrStorageError {
+            throw error
+        } catch {
+            throw .writeFailed
+        }
+    }
+
+    /// This device submitted its delivery receipt for these incoming rows: unacknowledged rows become `delivered`.
+    public func markIncomingDelivered(messageIDs: [String]) throws(MsgrStorageError) {
+        guard !messageIDs.isEmpty else { return }
+        try write { db in
+            try db.execute(
+                sql: """
+                UPDATE messages SET status = 'delivered'
+                WHERE direction = 'incoming' AND status IS NULL AND id IN (\(Self.placeholders(messageIDs.count)))
+                """,
+                arguments: StatementArguments(messageIDs)
+            )
+        }
+    }
+
+    /// Every incoming text in `conversationID` not yet marked read, oldest first: what a read receipt names.
+    public func unreadIncoming(conversationID: String) throws(MsgrStorageError) -> [UnreadIncoming] {
+        try read { db in
+            try Row.fetchAll(
+                db,
+                sql: """
+                SELECT m.id, COALESCE(m.sender_aci, c.recipient_aci) AS sender, m.timestamp
+                FROM messages m JOIN conversations c ON c.id = m.conversation_id
+                WHERE m.conversation_id = ? AND m.direction = 'incoming' AND m.kind = 'text'
+                    AND m.status IS NOT 'read'
+                ORDER BY m.timestamp, m.rowid
+                """,
+                arguments: [conversationID]
+            ).compactMap { row in
+                guard let sender: String = row["sender"] else { return nil }
+                return UnreadIncoming(id: row["id"], senderAci: sender, timestamp: row["timestamp"])
+            }
+        }
+    }
+
+    /// The user viewed `conversationID`: `messageIDs` become `read` and the conversation's unread count clears.
+    public func markRead(conversationID: String, messageIDs: [String]) throws(MsgrStorageError) {
+        try write { db in
+            if !messageIDs.isEmpty {
+                try db.execute(
+                    sql: """
+                    UPDATE messages SET status = 'read'
+                    WHERE conversation_id = ? AND direction = 'incoming'
+                        AND id IN (\(Self.placeholders(messageIDs.count)))
+                    """,
+                    arguments: StatementArguments([conversationID] + messageIDs)
+                )
+            }
+            try db.execute(sql: "UPDATE conversations SET unread_count = 0 WHERE id = ?", arguments: [conversationID])
+        }
+    }
+
+    // MARK: - Reads
+
+    /// The conversation screen's content, read once. Throws `.conversationNotFound` for an unknown id.
+    public func snapshot(conversationID: String) throws(MsgrStorageError) -> ConversationSnapshot {
+        let snapshot = try read { db in try Self.fetchSnapshot(db, conversationID) }
+        guard let snapshot else { throw .conversationNotFound }
+        return snapshot
+    }
+
+    /// The conversation's content now and after every committed change to its messages, typing state or row (GRDB
+    /// `ValueObservation`, duplicates removed), from any writer on any thread. The stream ends with `.readFailed` if a
+    /// read fails and `.conversationNotFound` if the conversation is gone; cancelling the consuming task stops it.
+    public func conversation(_ conversationID: String) -> AsyncThrowingStream<ConversationSnapshot, any Error> {
+        let observation = ValueObservation
+            .tracking { db in try Self.fetchSnapshot(db, conversationID) }
+            .removeDuplicates()
+        let queue = database.queue
+        let scheduler = observationQueue
+        return AsyncThrowingStream { continuation in
+            let cancellable = observation.start(
+                in: queue,
+                scheduling: .async(onQueue: scheduler),
+                onError: { _ in continuation.finish(throwing: MsgrStorageError.readFailed) },
+                onChange: { snapshot in
+                    if let snapshot {
+                        continuation.yield(snapshot)
+                    } else {
+                        continuation.finish(throwing: MsgrStorageError.conversationNotFound)
+                    }
+                }
+            )
+            continuation.onTermination = { _ in cancellable.cancel() }
+        }
+    }
+
+    private func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+        do {
+            return try database.queue.read(body)
+        } catch let error as MsgrStorageError {
+            throw error
+        } catch {
+            throw .readFailed
+        }
+    }
+
+    /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
+    /// `.writeFailed`.
+    private func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+        do {
+            return try database.queue.write(body)
+        } catch let error as MsgrStorageError {
+            throw error
+        } catch {
+            throw .writeFailed
+        }
+    }
+}

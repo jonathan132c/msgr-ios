@@ -1,0 +1,150 @@
+import MsgrDesign
+import SwiftUI
+
+/// Every visual value the conversation screen draws with, by semantic role, each mapped to a MsgrDesign token
+/// (design/msgr/Conversation.dc.html). Views read colors, faces and sizes ONLY through here, so a design-system swap is
+/// a change to this one file (or to Tokens.swift), and `ConversationStyleTests` pins the values the acceptance
+/// criteria name. No literal color or size is spelled here.
+///
+/// Deliberate deviations from the artboard, following the ticket:
+/// - the header avatar is 36 pt (the artboard draws 40) and takes the conversation's chat-list tint
+///   (`AvatarMonogram.tintIndex`), so a chat looks the same in the list and in the header;
+/// - the trailing composer button is Record voice message (inert until MSGR-5.5-IOS) while the draft is empty and
+///   Send once there is text — the artboard shows only the empty state;
+/// - a quote bar above the composer shows the reply being written (swipe-to-quote needs one; the artboard has none);
+/// - elements owned by other tickets are not rendered: the pinned-message bar, the voice note, the view-once photo,
+///   the reaction chip, the "Edited ·" prefix and the timer subtitle (MSGR-5.3-IOS).
+enum ConversationStyle {
+    // MARK: Screen
+
+    static let screenBackground = MsgrColor.background
+    static let minHitTarget = MsgrMetric.minHitTarget
+    static let iconSize = MsgrMetric.iconSize
+
+    // MARK: Header
+
+    static let headerHeight = MsgrMetric.conversationHeaderHeight
+    static let headerInset = MsgrMetric.conversationHeaderInset
+    static let headerGap = MsgrMetric.conversationHeaderGap
+    static let headerForeground = MsgrColor.text
+    static let avatarSize = MsgrMetric.conversationAvatarSize
+    static let avatarCornerRadius = MsgrMetric.conversationAvatarCornerRadius
+    static let avatarTextSize = MsgrMetric.conversationAvatarTextSize
+    static let nameSize = MsgrMetric.rowNameSize
+    static let titleGap = MsgrMetric.conversationTitleGap
+    static let titleLineGap = MsgrMetric.conversationTitleLineGap
+    static let verified = MsgrColor.accent
+    static let verifiedIconSize = MsgrMetric.verifiedIconSize
+    static let subtitle = MsgrColor.muted
+    static let subtitleSize = MsgrMetric.captionSize
+    static let subtitleIconSize = MsgrMetric.subtitleIconSize
+    static let subtitleIconGap = MsgrMetric.subtitleIconGap
+
+    // MARK: Message list
+
+    static let messageSpacing = MsgrMetric.messageSpacing
+    static let listHorizontalPadding = MsgrMetric.messageListHorizontalPadding
+    static let listTopPadding = MsgrMetric.messageListTopPadding
+    static let listBottomPadding = MsgrMetric.messageListBottomPadding
+    static let bubbleMaxWidth = MsgrMetric.bubbleMaxWidth
+    static let bubbleCornerRadius = MsgrMetric.bubbleCornerRadius
+    static let bubbleTailRadius = MsgrMetric.bubbleTailRadius
+    static let bodySize = MsgrMetric.bodySize
+    static let statusSize = MsgrMetric.statusSize
+
+    // Incoming: left, `surface2`, the time beneath at the trailing edge.
+    static let incomingFill = MsgrColor.surface2
+    static let incomingText = MsgrColor.text
+    static let incomingTime = MsgrColor.muted
+    static let incomingVerticalPadding = MsgrMetric.incomingBubbleVerticalPadding
+    static let incomingHorizontalPadding = MsgrMetric.incomingBubbleHorizontalPadding
+    static let incomingSpacing = MsgrMetric.incomingBubbleSpacing
+
+    // Outgoing: right, `accent` with `onAccent` text, the status line in `onAccentMuted`.
+    static let outgoingFill = MsgrColor.accent
+    static let outgoingText = MsgrColor.onAccent
+    static let outgoingStatus = MsgrColor.onAccentMuted
+    static let outgoingPadding = MsgrMetric.outgoingBubblePadding
+    static let outgoingBottomPadding = MsgrMetric.outgoingBubbleBottomPadding
+    static let outgoingTextInset = MsgrMetric.outgoingTextInset
+    static let outgoingSpacing = MsgrMetric.outgoingBubbleSpacing
+
+    // The quoted-reply block inside a bubble (and the quote bar above the composer).
+    static let quoteOnAccentFill = MsgrColor.quoteOnAccent
+    static let quoteOnSurfaceFill = MsgrColor.surface
+    static let quoteCornerRadius = MsgrMetric.quoteCornerRadius
+    static let quoteVerticalPadding = MsgrMetric.quoteVerticalPadding
+    static let quoteHorizontalPadding = MsgrMetric.quoteHorizontalPadding
+    static let quoteSpacing = MsgrMetric.quoteSpacing
+    static let quoteSize = MsgrMetric.captionSize
+
+    // System and typing rows: muted 13 pt; system rows centred with the timer glyph.
+    static let systemText = MsgrColor.muted
+    static let systemSize = MsgrMetric.captionSize
+    static let systemIconSize = MsgrMetric.subtitleIconSize
+    static let systemIconGap = MsgrMetric.systemRowIconGap
+    static let typingText = MsgrColor.muted
+
+    /// How far a bubble must be dragged right before it becomes the quote.
+    static let swipeToQuoteDistance = MsgrMetric.minHitTarget
+
+    // MARK: Composer
+
+    static let composerTopPadding = MsgrMetric.composerTopPadding
+    static let composerHorizontalPadding = MsgrMetric.composerHorizontalPadding
+    static let composerBottomPadding = MsgrMetric.composerBottomPadding
+    static let composerGap = MsgrMetric.composerGap
+    static let composerCornerRadius = MsgrMetric.composerCornerRadius
+    static let composerFieldPadding = MsgrMetric.composerFieldPadding
+    static let attachmentFill = MsgrColor.surface
+    static let attachmentForeground = MsgrColor.text
+    static let fieldFill = MsgrColor.surface
+    static let fieldText = MsgrColor.text
+    static let placeholder = MsgrColor.muted
+    static let sendFill = MsgrColor.accent
+    static let sendForeground = MsgrColor.onAccent
+    /// The Send / Record voice message button: 44 pt square.
+    static let sendButtonSize = MsgrMetric.minHitTarget
+
+    // MARK: Type
+
+    static func tint(index: Int) -> MsgrAvatarTint {
+        let tints = MsgrColor.avatarTints
+        return tints[((index % tints.count) + tints.count) % tints.count]
+    }
+
+    /// Message bodies (Hanken 400, 15 pt).
+    static var bodyFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: bodySize)
+    }
+
+    /// The header name (Hanken 600, 16 pt).
+    static var nameFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: nameSize)
+    }
+
+    /// The avatar initials (Hanken 600, 14 pt).
+    static var avatarFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: avatarTextSize)
+    }
+
+    /// Subtitle, system and typing rows (Hanken 400, 13 pt).
+    static var captionFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: systemSize)
+    }
+
+    /// Bubble times and status lines (Hanken 400, 12 pt).
+    static var statusFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: statusSize)
+    }
+
+    /// A quote's text (Hanken 400, 13 pt).
+    static var quoteFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: quoteSize)
+    }
+
+    /// A quote's author (Hanken 600, 13 pt).
+    static var quoteAuthorFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: quoteSize)
+    }
+}

@@ -1,0 +1,77 @@
+import MsgrCore
+import MsgrDesign
+import SwiftUI
+
+/// The conversation screen (MSGR-4.6-IOS), laid out as design/msgr/Conversation.dc.html top to bottom: the header, the
+/// bottom-anchored message list (system rows, bubbles, the typing row) and the composer. Every color, face and size
+/// comes from `ConversationStyle`.
+///
+/// It is registered as the sensitive `.conversation` screen (`msgrSensitiveScreen`) for MSGR-4.8-IOS's screenshot and
+/// recording blocking — which is NOT in force until that ticket lands. While on screen with the app active it lets the
+/// model report the conversation viewed (read receipts).
+public struct ConversationView: View {
+    @Bindable private var model: ConversationModel
+    private let onBack: @MainActor () -> Void
+
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    public init(model: ConversationModel, onBack: @escaping @MainActor () -> Void) {
+        self.model = model
+        self.onBack = onBack
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            ConversationHeader(content: model.header, onBack: onBack)
+            messageList
+            ComposerView(model: model)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(ConversationStyle.screenBackground.ignoresSafeArea())
+        .msgrSensitiveScreen(.conversation)
+        .onAppear {
+            model.start()
+            model.isAppActive = scenePhase == .active
+            model.isVisible = true
+        }
+        .onDisappear {
+            model.isVisible = false
+            model.stop()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            model.isAppActive = phase == .active
+        }
+    }
+
+    private var messageList: some View {
+        ScrollView {
+            LazyVStack(spacing: ConversationStyle.messageSpacing) {
+                ForEach(model.rows) { row in
+                    MessageBubbleView(row: row) {
+                        model.quote(messageID: row.id)
+                    }
+                }
+                if let typing = model.typingText {
+                    Text(typing)
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.typingText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("conversation-typing")
+                }
+                if model.phase == .failed {
+                    Text("This conversation could not be loaded.")
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.systemText)
+                        .accessibilityIdentifier("conversation-load-failed")
+                }
+            }
+            .padding(.top, ConversationStyle.listTopPadding)
+            .padding(.horizontal, ConversationStyle.listHorizontalPadding)
+            .padding(.bottom, ConversationStyle.listBottomPadding)
+        }
+        .defaultScrollAnchor(.bottom)
+        .scrollDismissesKeyboard(.interactively)
+        .accessibilityIdentifier("conversation-messages")
+    }
+}

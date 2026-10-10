@@ -1,0 +1,182 @@
+import Foundation
+import MsgrConversationFeature
+import MsgrCore
+import MsgrSecurity
+import MsgrStorage
+import XCTest
+
+/// MSGR-4.6-IOS: `ConversationModel` over a real encrypted temp database seeded with the Conversation artboard
+/// (`ConversationFixture`), a recording messaging fake, a hand-moved clock and a hand-released sleeper. Every wait is
+/// on
+/// the model's own observed change or the fake's recorded call, bounded at 1 s.
+@MainActor
+final class ConversationModelTests: XCTestCase {
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return calendar
+    }()
+
+    private var directory: URL?
+    private var messages: MessageStore?
+    private var conversations: ConversationStore?
+    private var model: ConversationModel?
+    private let messaging = RecordingMessaging()
+    private let sleeper = ManualSleeper()
+    private let clock = TestNow(ConversationFixture.artboardNow(calendar: calendar))
+
+    override func setUp() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ConversationModelTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        self.directory = directory
+        let database = try MsgrDatabase.open(
+            at: directory.appendingPathComponent(MsgrDatabase.fileName),
+            keychain: InMemoryKeychain()
+        )
+        let messages = MessageStore(database: database)
+        let conversations = ConversationStore(database: database)
+        try ConversationFixture.seed(conversations: conversations, messages: messages, calendar: Self.calendar)
+        self.messages = messages
+        self.conversations = conversations
+        let clock = clock
+        model = ConversationModel(
+            conversationID: ConversationFixture.conversationID,
+            makeStore: { messages },
+            messaging: messaging,
+            now: { clock.now },
+            calendar: Self.calendar,
+            locale: Locale(identifier: "en_US_POSIX"),
+            sleep: sleeper.sleeper
+        )
+    }
+
+    override func tearDown() async throws {
+        model?.stop()
+        model = nil
+        sleeper.cancelAll()
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func started() async throws -> ConversationModel {
+        let model = try XCTUnwrap(model)
+        model.start()
+        await waitUntil("the seeded conversation loads") { model.phase == .ready && model.rows.count == 4 }
+        return model
+    }
+
+    private func waitForCalls(_ description: String, _ condition: @escaping ([RecordingMessaging.Call]) -> Bool) async {
+        let expectation = expectation(description: description)
+        messaging.fulfill(expectation, when: condition)
+        await fulfillment(of: [expectation], timeout: 1)
+    }
+
+    // MARK: - The artboard
+
+    func testTheSeededArtboardShowsHeaderBubblesQuoteStatusAndTyping() async throws {
+        let model = try await started()
+
+        XCTAssertEqual(model.header.name, "Mara Okafor")
+        XCTAssertEqual(model.header.initials, "MO")
+        XCTAssertFalse(model.header.isVerified)
+        XCTAssertEqual(model.header.subtitle, "")
+        XCTAssertEqual(model.rows.map(\.kind), [.system, .incoming, .outgoing, .incoming])
+        XCTAssertEqual(model.rows[0].text, "You set disappearing messages to 1 week")
+        XCTAssertEqual(model.rows[1].caption, "13:58")
+        XCTAssertEqual(model.rows[2].text, "Yes, reading it now. Sending notes tonight.")
+        XCTAssertEqual(model.rows[2].quoteAuthor, "Mara Okafor")
+        XCTAssertEqual(model.rows[2].quoteText, "Did the draft agreement come through?")
+        XCTAssertEqual(model.rows[2].caption, "14:02 · Read")
+        XCTAssertEqual(model.rows[3].caption, "14:06")
+        XCTAssertEqual(model.typingText, "Mara is typing")
+        XCTAssertFalse(model.canSend)
+    }
+
+    func testABackgroundWriteReRendersTheList() async throws {
+        let model = try await started()
+        let messages = try XCTUnwrap(messages)
+        DispatchQueue.global().async {
+            _ = try? messages.apply(
+                .text(timestamp: 1, body: "late", quote: nil),
+                guid: "late",
+                sourceAci: ConversationFixture.peerAci,
+                sourceDeviceId: 1,
+                receivedAt: 2
+            )
+        }
+        await waitUntil("the background insert appears") { model.rows.count == 5 }
+        XCTAssertNil(model.typingText, "a text from the peer clears their typing row")
+    }
+
+    // MARK: - Read receipts
+
+    func testViewedIsReportedOnceWhileVisibleAndActiveAndNotWhileInactive() async throws {
+        let model = try await started()
+
+        model.isVisible = true
+        model.draft = "probe"
+        await waitForCalls("the probe's typing started") { $0.contains(.typing(.started)) }
+        XCTAssertFalse(messaging.calls.contains(.viewed), "viewed while the app was inactive")
+
+        model.isAppActive = true
+        await waitForCalls("viewed") { $0.contains(.viewed) }
+        model.isVisible = false
+        model.isVisible = true
+        model.send()
+        await waitForCalls("the probe's text") { $0.contains(.text(body: "probe", quoteMessageID: nil)) }
+        XCTAssertEqual(messaging.calls.filter { $0 == .viewed }.count, 1, "the same unread set was reported twice")
+    }
+
+    // MARK: - Composer
+
+    func testSwipeQuotesAndSendClearsDraftAndQuoteAndStopsTyping() async throws {
+        let model = try await started()
+
+        model.quote(messageID: ConversationFixture.questionID)
+        XCTAssertEqual(model.quote?.author, "Mara Okafor")
+        XCTAssertEqual(model.quote?.text, "Did the draft agreement come through?")
+        model.quote(messageID: ConversationFixture.systemID)
+        XCTAssertEqual(model.quote?.messageID, ConversationFixture.questionID, "a system row cannot be quoted")
+
+        model.draft = "On it"
+        XCTAssertTrue(model.canSend)
+        await waitForCalls("typing started") { $0 == [.typing(.started)] }
+        model.send()
+
+        XCTAssertEqual(model.draft, "")
+        XCTAssertNil(model.quote)
+        await waitForCalls("the quoted text and typing stopped") { calls in
+            calls.contains(.typing(.stopped))
+                && calls.contains(.text(body: "On it", quoteMessageID: ConversationFixture.questionID))
+        }
+        XCTAssertEqual(messaging.calls.filter { $0 == .typing(.stopped) }.count, 1)
+    }
+
+    func testTypingStopsAfterFiveIdleSeconds() async throws {
+        let model = try await started()
+        let parked = expectation(description: "the 5 s idle timer")
+        sleeper.fulfill(parked, whenParked: .seconds(5))
+
+        model.draft = "x"
+        await fulfillment(of: [parked], timeout: 1)
+        clock.advance(seconds: 5)
+        sleeper.release(.seconds(5))
+
+        await waitForCalls("typing stopped") { $0 == [.typing(.started), .typing(.stopped)] }
+    }
+
+    func testIncomingTypingClearsAfterFifteenSeconds() async throws {
+        let parked = expectation(description: "the 15 s typing expiry")
+        sleeper.fulfill(parked, whenParked: .milliseconds(15000))
+        let model = try await started()
+        XCTAssertEqual(model.typingText, "Mara is typing")
+        await fulfillment(of: [parked], timeout: 1)
+
+        clock.advance(seconds: 15)
+        sleeper.release(.milliseconds(15000))
+
+        await waitUntil("the typing row clears") { model.typingText == nil }
+    }
+}

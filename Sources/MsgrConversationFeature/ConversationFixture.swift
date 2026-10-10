@@ -1,0 +1,113 @@
+#if DEBUG
+    import Foundation
+    import MsgrStorage
+
+    /// DEBUG builds only: the Conversation artboard (design/msgr/Conversation.dc.html) as seed data, written through
+    /// `ConversationStore` and `MessageStore` like any other writer. Shared by the XCTests and the
+    /// `-msgr-ui-test-chats conversation` UI-test launch, so both assert against the same rows. Compiled out of
+    /// Release.
+    ///
+    /// The direct conversation `mara-okafor` ("Mara Okafor", pinned) holds, oldest first: the system row "You set
+    /// disappearing messages to 1 week", the incoming "Did the draft agreement come through?" at 13:58 (read), the
+    /// outgoing "Yes, reading it now. Sending notes tonight." at 14:02 quoting it (status read), and the incoming "Call
+    /// me
+    /// when you're free" at 14:06 (unread); Mara started typing at `artboardNow` (14:07). The artboard's pinned bar,
+    /// voice note, view-once photo and reaction belong to other tickets and are not seeded.
+    public enum ConversationFixture {
+        /// The conversation's id (the same as the chat-list fixture's Mara row).
+        public static let conversationID = "mara-okafor"
+        /// Mara's (made-up) aci; it never reaches the screen.
+        public static let peerAci = "8b0f5a7e-3c2d-4e61-9f8a-1d2c3b4a5e6f"
+        public static let title = "Mara Okafor"
+        public static let systemID = "mara-okafor-system"
+        public static let questionID = "mara-okafor-1358"
+        public static let replyID = "mara-okafor-1402"
+        public static let callMeID = "mara-okafor-1406"
+
+        /// Wednesday 7 October 2026, 14:07 in `calendar`'s time zone: when Mara's typing indicator arrived.
+        public static func artboardNow(calendar: Calendar) -> Date {
+            at(calendar, hour: 14, minute: 7)
+        }
+
+        /// Writes the artboard conversation into an empty database.
+        public static func seed(
+            conversations: ConversationStore,
+            messages: MessageStore,
+            calendar: Calendar
+        ) throws(MsgrStorageError) {
+            try conversations.insertConversation(
+                NewConversation(
+                    id: conversationID,
+                    kind: .direct,
+                    title: title,
+                    recipientAci: peerAci,
+                    unreadCount: 1,
+                    pinned: true
+                )
+            )
+            for row in artboardMessages(calendar: calendar) {
+                try conversations.insertMessage(row)
+            }
+            try messages.apply(
+                .typing(started: true),
+                guid: "fixture-typing",
+                sourceAci: peerAci,
+                sourceDeviceId: 1,
+                receivedAt: milliseconds(artboardNow(calendar: calendar))
+            )
+        }
+
+        /// The four artboard rows, oldest first.
+        private static func artboardMessages(calendar: Calendar) -> [NewMessage] {
+            let question = milliseconds(at(calendar, hour: 13, minute: 58))
+            return [
+                NewMessage(
+                    id: systemID,
+                    conversationID: conversationID,
+                    timestamp: milliseconds(at(calendar, hour: 13, minute: 50)),
+                    body: "You set disappearing messages to 1 week",
+                    kind: .system,
+                    direction: .outgoing
+                ),
+                NewMessage(
+                    id: questionID,
+                    conversationID: conversationID,
+                    timestamp: question,
+                    body: "Did the draft agreement come through?",
+                    senderAci: peerAci,
+                    status: .read
+                ),
+                NewMessage(
+                    id: replyID,
+                    conversationID: conversationID,
+                    timestamp: milliseconds(at(calendar, hour: 14, minute: 2)),
+                    body: "Yes, reading it now. Sending notes tonight.",
+                    direction: .outgoing,
+                    status: .read,
+                    quoteTimestamp: question,
+                    quoteAuthorAci: peerAci,
+                    quoteText: "Did the draft agreement come through?"
+                ),
+                NewMessage(
+                    id: callMeID,
+                    conversationID: conversationID,
+                    timestamp: milliseconds(at(calendar, hour: 14, minute: 6)),
+                    body: "Call me when you're free",
+                    senderAci: peerAci
+                ),
+            ]
+        }
+
+        private static func milliseconds(_ date: Date) -> Int64 {
+            Int64((date.timeIntervalSince1970 * 1000).rounded())
+        }
+
+        private static func at(_ calendar: Calendar, hour: Int, minute: Int) -> Date {
+            let components = DateComponents(year: 2026, month: 10, day: 7, hour: hour, minute: minute)
+            guard let date = calendar.date(from: components) else {
+                preconditionFailure("the artboard date is valid in every Gregorian calendar")
+            }
+            return date
+        }
+    }
+#endif

@@ -2,8 +2,9 @@
 // msgr-ios — the native iOS app for msgr, a Signal-style end-to-end-encrypted private messenger.
 //
 // One library per responsibility, a dependency graph that only points DOWN
-// (Core ← {Design, API, Security} ← {Registration, Storage} ← {Protocol, ChatsFeature} ← AppShell), and no third-party
-// UI frameworks.
+// (Core ← {Design, API, Security} ← {Registration, Storage} ← {Protocol, ChatsFeature, ConversationFeature} ←
+// AppShell),
+// and no third-party UI frameworks.
 // Every package also builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI
 // runner) without a simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
 // UI tests and app-hosted tests live only in project.yml, never here, so `swift test` stays simulator-free.
@@ -30,6 +31,7 @@ let package = Package(
         .library(name: "MsgrStorage", targets: ["MsgrStorage"]),
         .library(name: "MsgrProtocol", targets: ["MsgrProtocol"]),
         .library(name: "MsgrChatsFeature", targets: ["MsgrChatsFeature"]),
+        .library(name: "MsgrConversationFeature", targets: ["MsgrConversationFeature"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
     ],
     dependencies: [
@@ -111,10 +113,15 @@ let package = Package(
         // The protocol lifecycle over the stores and the client: PreKeyManager (MSGR-4.4-IOS) generates, stores and
         // uploads one-time EC, one-time Kyber, signed and last-resort Kyber prekeys, rotates the signed prekey every
         // 48 h, refills the server pools below 10 and prunes stale records, with ids from a persisted monotonic
-        // counter. Never imports MsgrRegistration or SwiftUI; no logging (SwiftLint no_logging_in_protocol).
+        // counter. MSGR-4.6-IOS adds the message path: the canonical ContentDocument + 160-byte ContentPadding,
+        // MessageSender (session setup from GET /keys, signalEncrypt per device, PUT /messages with one 409/410 retry,
+        // receipts and typing gated on PrivacyPreferences), EnvelopeProcessor (decrypt, then ONE MessageStore
+        // transaction with the processed_envelopes guid) and ReadReceiptCoordinator. Never imports MsgrRegistration or
+        // SwiftUI; no logging (SwiftLint no_logging_in_protocol).
         .target(
             name: "MsgrProtocol",
             dependencies: [
+                "MsgrCore",
                 "MsgrStorage",
                 "MsgrAPI",
                 "MsgrSecurity",
@@ -155,6 +162,31 @@ let package = Package(
             ]
         ),
 
+        // The conversation screen (MSGR-4.6-IOS): ConversationModel (@Observable, macOS-buildable) over MessageStore's
+        // live observation, the pure ConversationPresenter, ConversationStyle (every visual value, mapped to MsgrDesign
+        // tokens) and the header / bubble / composer views. Sending, receipts and typing go through the
+        // ConversationMessaging seam the app shell fills with MsgrProtocol, so this target links NO MsgrAPI,
+        // MsgrProtocol,
+        // GRDB or LibSignalClient — like ChatsFeature it reaches storage only through MsgrStorage's public API.
+        .target(
+            name: "MsgrConversationFeature",
+            dependencies: [
+                "MsgrCore",
+                "MsgrDesign",
+                "MsgrStorage",
+            ]
+        ),
+        .testTarget(
+            name: "MsgrConversationFeatureTests",
+            dependencies: [
+                "MsgrConversationFeature",
+                "MsgrDesign",
+                "MsgrStorage",
+                "MsgrSecurity",
+                "MsgrCore",
+            ]
+        ),
+
         // The app shell: ShellView (launch router between registration and the four-tab navigation), the
         // registration screens, the prekey setup banner, and the composition root. Never imports LibSignalClient.
         .target(
@@ -168,6 +200,7 @@ let package = Package(
                 "MsgrStorage",
                 "MsgrProtocol",
                 "MsgrChatsFeature",
+                "MsgrConversationFeature",
             ]
         ),
     ]

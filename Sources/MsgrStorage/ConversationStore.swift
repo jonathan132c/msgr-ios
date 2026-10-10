@@ -96,16 +96,26 @@ public final class ConversationStore: Sendable {
         try write { db in
             try db.execute(
                 sql: """
-                INSERT INTO messages (id, conversation_id, sender_aci, timestamp, body, kind)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO messages (
+                    id, conversation_id, guid, sender_aci, timestamp, body, status, quote_timestamp,
+                    quote_author_aci, quote_text, kind, direction, system_type
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 arguments: [
                     message.id,
                     message.conversationID,
+                    message.guid,
                     message.senderAci,
                     message.timestamp,
                     message.body,
+                    message.status?.rawValue,
+                    message.quoteTimestamp,
+                    message.quoteAuthorAci,
+                    message.quoteText,
                     message.kind.rawValue,
+                    message.direction.rawValue,
+                    message.systemType?.rawValue,
                 ]
             )
         }
