@@ -47,3 +47,16 @@ custom_rules:
       - string
     message: "No logging in MsgrSecurity, MsgrRegistration or the registration screens: numbers, codes, PINs and keys never reach a log."
     severity: error
+  # MSGR-4.3-IOS: protocol records, identity keys, addresses and acis never reach a log. MsgrStorage has no logging call
+  # at all (a superset of "no Data/aci argument" that a regex can enforce). scripts/lint-selftest.sh proves it goes red.
+  no_logging_in_storage:
+    name: "No logging in MsgrStorage"
+    included:
+      - "Sources/MsgrStorage/.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in MsgrStorage: record bytes, keys, addresses and acis never reach a log."
+    severity: error

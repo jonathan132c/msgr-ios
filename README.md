@@ -1,8 +1,9 @@
 # msgr-ios
 
 The native iOS app for **msgr**, a Signal-style end-to-end-encrypted private messenger. Swift 6,
-SwiftUI, Observation, Swift Concurrency; all cryptography via LibSignalClient (the
-`jonathan132c/libsignal-client-swift` wrapper, pinned `exact: "0.105.0"`).
+SwiftUI, Observation, Swift Concurrency; all message cryptography via LibSignalClient (the
+`jonathan132c/libsignal-client-swift` wrapper, pinned `exact: "0.105.0"`); the local database is encrypted at rest
+by SQLCipher (the `duckduckgo/GRDB.swift` fork, pinned `exact: "3.0.0"`).
 No third-party UI frameworks. iPhone, iOS 17+.
 
 ## Layout
@@ -15,10 +16,11 @@ Swift packages, one per responsibility. Dependencies only point down.
 | `MsgrDesign` | Design tokens as Swift constants: the `MsgrColor` palette, the `MsgrFont` family and face names (Bricolage Grotesque display, Hanken Grotesk body, JetBrains Mono mono) with the Dynamic Type helper `MsgrFont.scaled(_:size:)`, and `MsgrMetric` sizes. |
 | `MsgrAPI` | The HTTP client for the server's `/v1` wire contract: `MsgrClient` (one authenticated, non-logging `URLSession` wrapper; HTTP Basic `<aci>.<deviceId>:<password>` on device-auth routes), the `Codable` wire types (ms-epoch `Int64` timestamps, base64 `Data`), typed `MsgrAPIError`, and the https-only `MSGR_BASE_URL` check. Depends on `MsgrCore` only. |
 | `MsgrSecurity` | The Keychain: `MsgrKeychain` (SecItem generic passwords), the `KeychainStoring` protocol it shares with `InMemoryKeychain`, and the `KeychainItem` account names and byte formats. Foundation + Security only. |
-| `MsgrRegistration` | Registration as pure logic: `RegistrationMachine` (number → code → `POST /registration`, the registration-lock PIN detour, resend countdowns), LibSignalClient key generation, `DeviceNameCipher`, and `CredentialStore` (the atomic Keychain write and launch routing). Depends on `MsgrCore`, `MsgrAPI`, `MsgrSecurity` and LibSignalClient — the only target that links it. No SwiftUI. |
+| `MsgrRegistration` | Registration as pure logic: `RegistrationMachine` (number → code → `POST /registration`, the registration-lock PIN detour, resend countdowns), LibSignalClient key generation, `DeviceNameCipher`, and `CredentialStore` (the atomic Keychain write and launch routing). Depends on `MsgrCore`, `MsgrAPI`, `MsgrSecurity` and LibSignalClient. No SwiftUI. |
+| `MsgrStorage` | Encrypted local storage: `MsgrDatabase` (`Application Support/msgr.sqlite` under SQLCipher, keyed from the Keychain `dbKey`, forward-only GRDB migrations for the protocol stores, conversations and messages) and `MsgrSignalProtocolStore` (LibSignalClient's identity, session, prekey, signed-prekey, Kyber-prekey and sender-key stores over those tables, records kept as `serialize()` bytes, a changed identity untrusted for sending until re-trusted). Depends on `MsgrSecurity`, GRDB (with SQLCipher) and LibSignalClient. No SwiftUI, no logging. |
 | `MsgrAppShell` | The app shell: `ShellView` (the launch router: registration while no device credential exists, else `MainTabView` with the four tabs Chats, Calls, Stories, Settings), the registration screens, and the composition root (`AppEnvironment`). |
 | `App/` | `MsgrApp.swift`, the thin `@main` entry, and `Fonts/` (the OFL font files + licences, registered under `UIAppFonts`); the Xcode project is generated from `project.yml` (`make xcodeproj`) and never committed. |
-| `Tests/` | `swift test` suites: `MsgrCoreTests`, `MsgrAPITests`, `MsgrSecurityTests`, `MsgrRegistrationTests` (the machine over a route-scripted `URLProtocol` stub and an in-memory keychain). |
+| `Tests/` | `swift test` suites: `MsgrCoreTests`, `MsgrAPITests`, `MsgrSecurityTests`, `MsgrRegistrationTests` (the machine over a route-scripted `URLProtocol` stub and an in-memory keychain), `MsgrStorageTests` (the encrypted database on a temp path with an in-memory keychain, and a two-party LibSignalClient session over two stores). |
 | `AppTests/`, `UITests/` | App-hosted font and real-Keychain attribute tests and simulator UI tests; targets defined only in `project.yml` (`make uitest`), never in `Package.swift`, so `swift test` stays simulator-free. |
 
 Every package also builds for macOS, so `swift build` / `swift test` run on any Mac with no simulator. The
@@ -60,7 +62,11 @@ non-`https` value is a fatal error at launch naming the key.
   registration screens have no logging call, enforced by the `no_logging_of_secrets` SwiftLint rule (proved red by
   `scripts/lint-selftest.sh`), and their values' `description`s are redacted.
 - The UI-test keychain launch argument (`-msgr-ui-test-keychain`) is compiled only into DEBUG builds.
-- The local database is encrypted at rest with a key held in the Keychain.
+- The local database is encrypted at rest with a key held in the Keychain: SQLCipher keyed from the 32-byte `dbKey`
+  (created once with `SecRandomCopyBytes`), `cipher_memory_security` on, and on iOS the file is
+  `completeUntilFirstUserAuthentication`. A missing `dbKey` with an existing `msgr.sqlite` is the fatal
+  `MsgrStorageError.keyMissingForExistingDatabase`, never a silent re-create. `MsgrStorage` has no logging call
+  (`no_logging_in_storage`, proved red by `scripts/lint-selftest.sh`).
 - Screenshots and screen recording are blocked on sensitive screens (conversations, linking, recovery).
 
 Anything that weakens one of these is a security review, not a code review.

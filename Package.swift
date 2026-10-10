@@ -2,14 +2,18 @@
 // msgr-ios — the native iOS app for msgr, a Signal-style end-to-end-encrypted private messenger.
 //
 // One library per responsibility, a dependency graph that only points DOWN
-// (Core ← {Design, API, Security} ← Registration ← AppShell), and no third-party UI frameworks. Every package also
-// builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI runner) without a
-// simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
+// (Core ← {Design, API, Security} ← {Registration, Storage} ← AppShell), and no third-party UI frameworks. Every
+// package also builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI runner)
+// without a simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
 // UI tests and app-hosted tests live only in project.yml, never here, so `swift test` stays simulator-free.
 //
 // LibSignalClient (the jonathan132c/libsignal-client-swift wrapper: Signal's unmodified Swift sources over a
 // prebuilt SignalFfi.xcframework) is THE protocol implementation for the whole app and the only crypto
-// dependency. Only MsgrRegistration links it today. Linking it puts the combined work under AGPL-3.0.
+// dependency for messages. MsgrRegistration and MsgrStorage link it. Linking it puts the combined work under
+// AGPL-3.0.
+//
+// SQLCipher (inside the duckduckgo/GRDB.swift fork's prebuilt GRDB.xcframework) is the database-at-rest cipher ONLY:
+// it encrypts msgr.sqlite pages and is never used for message cryptography. Only MsgrStorage links it.
 import PackageDescription
 
 let package = Package(
@@ -22,12 +26,17 @@ let package = Package(
         .library(name: "MsgrAPI", targets: ["MsgrAPI"]),
         .library(name: "MsgrSecurity", targets: ["MsgrSecurity"]),
         .library(name: "MsgrRegistration", targets: ["MsgrRegistration"]),
+        .library(name: "MsgrStorage", targets: ["MsgrStorage"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
     ],
     dependencies: [
         // The wrapper tag equals the libsignal tag it was built from. Never add signalapp/libsignal directly: its
         // manifest lives at swift/Package.swift and links a locally cargo-built libsignal_ffi.
         .package(url: "https://github.com/jonathan132c/libsignal-client-swift", exact: "0.105.0"),
+        // GRDB 7.4.1 + SQLCipher 4.7.0 as one prebuilt GRDB.xcframework (iOS, iOS-sim, macOS); its only product is
+        // `GRDB`. Upstream GRDB's SwiftPM package has no SQLCipher product, and this fork's v6.x tags are plain GRDB
+        // WITHOUT SQLCipher — never use them (MsgrDatabaseTests' cipher_version assertion catches the swap).
+        .package(url: "https://github.com/duckduckgo/GRDB.swift", exact: "3.0.0"),
     ],
     targets: [
         // Pure value types and invariants (BuildInfo, DeviceName, E164, VerificationCode, RegistrationLockPin,
@@ -69,6 +78,28 @@ let package = Package(
                 "MsgrSecurity",
                 "MsgrAPI",
                 "MsgrCore",
+                .product(name: "LibSignalClient", package: "libsignal-client-swift"),
+            ]
+        ),
+
+        // Encrypted local storage: MsgrDatabase opens Application Support/msgr.sqlite under SQLCipher keyed from the
+        // Keychain dbKey (created once, never re-created while the file exists), forward-only GRDB migrations, and
+        // MsgrSignalProtocolStore — LibSignalClient's six protocol stores over those tables, records kept as
+        // serialize() bytes. No SwiftUI, no logging (SwiftLint no_logging_in_storage); builds and tests on macOS.
+        .target(
+            name: "MsgrStorage",
+            dependencies: [
+                "MsgrSecurity",
+                .product(name: "GRDB", package: "GRDB.swift"),
+                .product(name: "LibSignalClient", package: "libsignal-client-swift"),
+            ]
+        ),
+        .testTarget(
+            name: "MsgrStorageTests",
+            dependencies: [
+                "MsgrStorage",
+                "MsgrSecurity",
+                .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]
         ),
