@@ -1,0 +1,127 @@
+import Foundation
+@testable import MsgrConversationFeature
+import MsgrStorage
+import XCTest
+
+/// The pure formatting: times, status lines, quote authors, the typing row and system rows.
+final class ConversationPresenterTests: XCTestCase {
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return calendar
+    }()
+
+    private let presenter = ConversationPresenter(
+        calendar: calendar,
+        locale: Locale(identifier: "en_US_POSIX"),
+        tintCount: 5
+    )
+
+    private func at(_ hour: Int, _ minute: Int) -> Int64 {
+        let date = Self.calendar.date(from: DateComponents(year: 2026, month: 10, day: 7, hour: hour, minute: minute))
+        return Int64((date ?? Date()).timeIntervalSince1970 * 1000)
+    }
+
+    private func message(
+        _ direction: MessageDirection,
+        kind: MessageKind = .text,
+        system: SystemMessageType? = nil,
+        body: String? = "b",
+        status: MessageStatus? = nil,
+        quote: QuotePreview? = nil
+    ) -> ConversationMessage {
+        ConversationMessage(
+            id: "m",
+            direction: direction,
+            kind: kind,
+            systemType: system,
+            timestamp: at(14, 2),
+            body: body,
+            status: status,
+            quote: quote
+        )
+    }
+
+    func testTheStatusLineFollowsTheStatus() {
+        XCTAssertEqual(ConversationPresenter.statusLine(time: "14:02", status: nil), "14:02")
+        XCTAssertEqual(ConversationPresenter.statusLine(time: "14:02", status: .sent), "14:02 · Sent")
+        XCTAssertEqual(ConversationPresenter.statusLine(time: "14:02", status: .delivered), "14:02 · Delivered")
+        XCTAssertEqual(ConversationPresenter.statusLine(time: "14:02", status: .read), "14:02 · Read")
+    }
+
+    func testIncomingRowsCarryTheirTimeAndOutgoingTheirStatus() {
+        let incoming = presenter.row(for: message(.incoming, status: .read), peerName: "Mara Okafor")
+        XCTAssertEqual(incoming.kind, .incoming)
+        XCTAssertEqual(incoming.caption, "14:02", "an incoming row shows only its time")
+        let outgoing = presenter.row(for: message(.outgoing, status: .read), peerName: "Mara Okafor")
+        XCTAssertEqual(outgoing.kind, .outgoing)
+        XCTAssertEqual(outgoing.caption, "14:02 · Read")
+    }
+
+    func testQuoteAuthorsAreYouOrThePeersName() {
+        let peer = presenter.row(
+            for: message(.outgoing, quote: QuotePreview(author: .peer, text: "Did it come?")),
+            peerName: "Mara Okafor"
+        )
+        XCTAssertEqual(peer.quoteAuthor, "Mara Okafor")
+        XCTAssertEqual(peer.quoteText, "Did it come?")
+        let mine = presenter.row(
+            for: message(.incoming, quote: QuotePreview(author: .me, text: nil)),
+            peerName: "Mara Okafor"
+        )
+        XCTAssertEqual(mine.quoteAuthor, "You")
+        XCTAssertEqual(mine.quoteText, "")
+        XCTAssertNil(presenter.row(for: message(.incoming), peerName: "Mara").quoteAuthor)
+    }
+
+    func testSystemRowsShowTheirTextOrUnsupported() {
+        let timer = presenter.row(
+            for: message(.outgoing, kind: .system, body: "You set disappearing messages to 1 week"),
+            peerName: "Mara"
+        )
+        XCTAssertEqual(timer.kind, .system)
+        XCTAssertEqual(timer.text, "You set disappearing messages to 1 week")
+        XCTAssertEqual(timer.caption, "")
+        XCTAssertFalse(timer.isQuotable)
+        let unsupported = presenter.row(
+            for: message(.incoming, kind: .system, system: .unsupported, body: nil),
+            peerName: "Mara"
+        )
+        XCTAssertEqual(unsupported.text, "Unsupported message")
+    }
+
+    func testTheTypingRowUsesTheFirstName() {
+        XCTAssertEqual(ConversationPresenter.typingText(name: "Mara Okafor"), "Mara is typing")
+        XCTAssertEqual(ConversationPresenter.typingText(name: "Dad"), "Dad is typing")
+    }
+
+    func testTheHeaderMatchesTheChatRow() {
+        let header = presenter.header(for: ConversationSnapshot(
+            id: "mara-okafor",
+            title: " Mara Okafor ",
+            isVerified: false,
+            timerSeconds: nil,
+            typingSince: nil,
+            messages: []
+        ))
+        XCTAssertEqual(header.name, "Mara Okafor")
+        XCTAssertEqual(header.initials, "MO")
+        XCTAssertEqual(header.tintIndex, AvatarMonogramProbe.chatRowTint, "the header tint differs from the chat row's")
+        XCTAssertFalse(header.isVerified)
+        XCTAssertEqual(header.subtitle, "", "no timer subtitle before MSGR-5.3-IOS")
+        let untitled = presenter.header(for: ConversationSnapshot(
+            id: "x",
+            title: nil,
+            isVerified: false,
+            timerSeconds: nil,
+            typingSince: nil,
+            messages: []
+        ))
+        XCTAssertEqual(untitled.name, "Unknown")
+    }
+}
+
+/// The chat list's tint for `mara-okafor` (`ChatRowPresenter.tintIndex`, pinned in MsgrCore's AvatarMonogramTests).
+private enum AvatarMonogramProbe {
+    static let chatRowTint = 4
+}

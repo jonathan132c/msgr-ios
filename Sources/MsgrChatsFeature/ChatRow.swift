@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 import MsgrDesign
 import MsgrStorage
 
@@ -100,26 +101,16 @@ public struct ChatRowPresenter: Sendable {
         return trimmed.isEmpty ? unknownName : trimmed
     }
 
-    /// The first letters of the first two words, or the first two letters of a single word, uppercased.
+    /// The first letters of the first two words, or the first two letters of a single word, uppercased
+    /// (`AvatarMonogram.initials(for:)`, shared with the conversation header).
     public static func initials(for name: String) -> String {
-        let words = name.split(whereSeparator: \.isWhitespace)
-        let letters = if words.count >= 2 {
-            String(words[0].prefix(1)) + String(words[1].prefix(1))
-        } else {
-            String(words.first?.prefix(2) ?? "")
-        }
-        return letters.uppercased()
+        AvatarMonogram.initials(for: name)
     }
 
-    /// A stable index in `0 ..< count`: 64-bit FNV-1a over the id's UTF-8 bytes (never `hashValue`, which is seeded
-    /// per process), so a conversation keeps its tint across launches.
+    /// A stable index in `0 ..< count` (`AvatarMonogram.tintIndex(for:count:)`: FNV-1a over the id, never
+    /// `hashValue`), so a conversation keeps its tint across launches and screens.
     public static func tintIndex(for id: String, count: Int) -> Int {
-        var hash: UInt64 = 0xCBF2_9CE4_8422_2325
-        for byte in id.utf8 {
-            hash ^= UInt64(byte)
-            hash = hash &* 0x0000_0100_0000_01B3
-        }
-        return Int(hash % UInt64(max(count, 1)))
+        AvatarMonogram.tintIndex(for: id, count: count)
     }
 
     /// "Draft: <draft>" when a non-blank draft exists, else the latest body, else "".

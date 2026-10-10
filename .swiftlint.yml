@@ -73,3 +73,16 @@ custom_rules:
       - string
     message: "No logging in MsgrProtocol: prekeys, signatures, key ids and credentials never reach a log."
     severity: error
+  # MSGR-4.6-IOS: message bodies, quotes and drafts live in the conversation screen's state; MsgrConversationFeature has
+  # no logging call at all. scripts/lint-selftest.sh proves it goes red.
+  no_logging_in_conversation:
+    name: "No logging in MsgrConversationFeature"
+    included:
+      - "Sources/MsgrConversationFeature/.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in MsgrConversationFeature: message bodies, quotes and drafts never reach a log."
+    severity: error

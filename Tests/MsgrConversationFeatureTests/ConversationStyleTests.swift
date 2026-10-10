@@ -1,0 +1,65 @@
+@testable import MsgrConversationFeature
+import MsgrDesign
+import SwiftUI
+import XCTest
+
+/// The deterministic leg of the screen criterion: the roles the ticket names resolve to the design's values
+/// (design/msgr/Conversation.dc.html). The simulator leg (ConversationUITests) checks the rendered screen.
+final class ConversationStyleTests: XCTestCase {
+    private func assertColor(
+        _ color: Color,
+        _ hex: UInt32,
+        opacity: Float = 1,
+        _ role: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let resolved = color.resolve(in: EnvironmentValues())
+        let expected = [(hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF].map { Float($0) / 255 }
+        let actual = [resolved.red, resolved.green, resolved.blue]
+        for (channel, (want, got)) in zip(["red", "green", "blue"], zip(expected, actual)) {
+            XCTAssertEqual(got, want, accuracy: 0.5 / 255, "\(role) \(channel)", file: file, line: line)
+        }
+        XCTAssertEqual(resolved.opacity, opacity, accuracy: 0.001, "\(role) opacity", file: file, line: line)
+    }
+
+    func testIncomingBubblesAreSurface2WithMutedTimes() {
+        assertColor(ConversationStyle.incomingFill, 0x1F262A, "incomingFill")
+        assertColor(ConversationStyle.incomingText, 0xEEF1EC, "incomingText")
+        assertColor(ConversationStyle.incomingTime, 0x9BA7A6, "incomingTime")
+    }
+
+    func testOutgoingBubblesAreAccentWithOnAccentText() {
+        assertColor(ConversationStyle.outgoingFill, 0xC8F169, "outgoingFill")
+        assertColor(ConversationStyle.outgoingText, 0x111A00, "outgoingText")
+        assertColor(ConversationStyle.outgoingStatus, 0x2E3D0A, "outgoingStatus")
+        assertColor(ConversationStyle.quoteOnAccentFill, 0x111A00, opacity: 0.12, "quoteOnAccentFill")
+    }
+
+    func testSystemAndTypingRowsAreMuted() {
+        assertColor(ConversationStyle.systemText, 0x9BA7A6, "systemText")
+        assertColor(ConversationStyle.typingText, 0x9BA7A6, "typingText")
+        XCTAssertEqual(ConversationStyle.systemSize, 13)
+    }
+
+    func testEveryControlIsAtLeast44PointsAndTheSendButtonIs44() {
+        XCTAssertEqual(ConversationStyle.sendButtonSize, 44)
+        XCTAssertGreaterThanOrEqual(ConversationStyle.minHitTarget, 44)
+        assertColor(ConversationStyle.sendFill, 0xC8F169, "sendFill")
+        assertColor(ConversationStyle.fieldFill, 0x171C1F, "fieldFill")
+        assertColor(ConversationStyle.attachmentFill, 0x171C1F, "attachmentFill")
+    }
+
+    func testGeometryMatchesTheArtboardAndTheTicket() {
+        XCTAssertEqual(ConversationStyle.headerHeight, 56)
+        XCTAssertEqual(ConversationStyle.avatarSize, 36, "the ticket's 36 pt avatar")
+        XCTAssertEqual(ConversationStyle.avatarCornerRadius, 13)
+        XCTAssertEqual(ConversationStyle.bubbleMaxWidth, 280)
+        XCTAssertEqual(ConversationStyle.bubbleCornerRadius, 20)
+        XCTAssertEqual(ConversationStyle.bubbleTailRadius, 6)
+        XCTAssertEqual(ConversationStyle.messageSpacing, 10)
+        XCTAssertEqual(ConversationStyle.composerCornerRadius, 15)
+        XCTAssertEqual(ConversationStyle.composerBottomPadding, 24)
+        XCTAssertEqual(ConversationStyle.statusSize, 12)
+    }
+}

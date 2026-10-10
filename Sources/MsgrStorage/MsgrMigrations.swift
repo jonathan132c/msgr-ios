@@ -12,6 +12,7 @@ enum MsgrMigrations {
         "v2_conversations_messages",
         "v3_prekey_state",
         "v4_chat_list",
+        "v5_conversation",
     ]
 
     static var migrator: DatabaseMigrator {
@@ -143,6 +144,34 @@ enum MsgrMigrations {
                 SET last_message_at = MAX(COALESCE(last_message_at, 0), NEW.timestamp)
                 WHERE id = NEW.conversation_id;
             END;
+            """)
+        }
+        migrator.registerMigration("v5_conversation") { db in
+            // MSGR-4.6-IOS: the conversation screen and the encrypted send/receive path. `processed_envelopes` holds
+            // every envelope guid the EnvelopeProcessor applied — its primary key makes a replayed envelope a no-op in
+            // the same transaction that applied it. `messages.direction` tells sent from received (existing rows are
+            // the chat-list fixture's received previews, hence the 'incoming' default). `messages.status`: on an
+            // outgoing row NULL = pending, 'sent' = the server accepted it, then 'delivered' / 'read' from the peer's
+            // receipts; on an incoming row it is what THIS device acknowledged ('delivered' once its delivery receipt
+            // was submitted, 'read' once viewed). Status only moves forward. `quote_text` is the quoted message's text
+            // (the v2 quote_timestamp / quote_author_aci identify it); `system_type` = 'unsupported' marks a content
+            // document of an unknown kind, stored as a system row instead of being dropped. `conversation_typing` is
+            // the peer's live "is typing" state (ms-epoch time the `started` arrived). `messages_receipt_match` is the
+            // index a receipt's (conversation, outgoing, timestamp) match uses.
+            try db.execute(sql: """
+            CREATE TABLE processed_envelopes (
+                guid TEXT PRIMARY KEY NOT NULL,
+                processed_at INTEGER NOT NULL
+            );
+            ALTER TABLE messages ADD COLUMN direction TEXT NOT NULL DEFAULT 'incoming'
+                CHECK (direction IN ('incoming', 'outgoing'));
+            ALTER TABLE messages ADD COLUMN quote_text TEXT;
+            ALTER TABLE messages ADD COLUMN system_type TEXT CHECK (system_type IS NULL OR system_type = 'unsupported');
+            CREATE TABLE conversation_typing (
+                conversation_id TEXT PRIMARY KEY NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX messages_receipt_match ON messages(conversation_id, direction, timestamp);
             """)
         }
         return migrator

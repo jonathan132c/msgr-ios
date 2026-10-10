@@ -1,0 +1,345 @@
+import Foundation
+import LibSignalClient
+import MsgrAPI
+import MsgrCore
+import MsgrStorage
+
+/// Encrypts and submits content documents to one peer's devices (MSGR-4.6-IOS): texts, delivery / read receipts and
+/// typing indicators.
+///
+/// Invariants:
+/// - Every byte that leaves is LibSignalClient ciphertext: the canonical document (`ContentDocument.encoded()`),
+///   padded to the next 160-byte multiple (`ContentPadding`), encrypted per device with `signalEncrypt`.
+/// - A device without a usable session gets one from `GET /keys/{aci}/*` (or `/{id}` after a 409 / 410) through
+///   `processPreKeyBundle`, which verifies the bundle's signatures and refuses a changed, unverified identity
+///   (`.untrustedIdentity`, never auto-trusted).
+/// - `CiphertextMessage.messageType` maps `.preKey` to envelope type `prekey` and `.whisper` to `ciphertext`; anything
+///   else is `.encryptionFailed`. `destinationRegistrationId` comes from the session record.
+/// - 409 (`missingDevices` / `extraDevices`) and 410 (`staleDevices`) earn exactly ONE retry: extra and stale sessions
+///   are archived, the missing and stale devices' bundles fetched one by one, and the document re-encrypted for the
+///   new device set; a second refusal is `.deviceListRejected`.
+/// - A text's row is inserted (pending) before it is submitted and marked `sent` only after a 2xx; its timestamp is
+///   both the content and the batch timestamp, strictly increasing per sender, so receipts name exactly it.
+/// - Read receipts and typing indicators are gated on `preferences()` (MSGR-4.8-IOS; on by default); delivery receipts
+///   never are.
+/// - An actor, so encrypt-and-submit rounds never interleave their session writes. Nothing here logs.
+public actor MessageSender {
+    let store: MsgrSignalProtocolStore
+    let messages: MessageStore
+    let client: MsgrClient
+    let clock: PreKeyClock
+    let preferences: @Sendable () -> PrivacyPreferences
+    private let context = NullContext()
+    private var lastTimestamp: Int64 = 0
+
+    /// `client` must carry this device's credential: its aci and device id are the local protocol address, and
+    /// `/keys` and `/messages` are device-auth routes.
+    public init(
+        store: MsgrSignalProtocolStore,
+        messages: MessageStore,
+        client: MsgrClient,
+        clock: PreKeyClock = .system,
+        preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults }
+    ) {
+        self.store = store
+        self.messages = messages
+        self.client = client
+        self.clock = clock
+        self.preferences = preferences
+    }
+
+    // MARK: - Public API
+
+    /// Stores `body` as a pending outgoing message in `conversationID`, quoting `quoteMessageID` when given, submits it
+    /// to every device of the peer and marks it `sent`. Returns the message id. On a failure the row stays pending.
+    @discardableResult
+    public func sendText(
+        conversationID: String,
+        body: String,
+        quoteMessageID: String? = nil
+    ) async throws(MessageSendFailure) -> String {
+        let local = try localAddress()
+        let recipient = try storage {
+            try messages.recipientAci(conversationID: conversationID)
+        }
+        var quote: QuoteReference?
+        if let quoteMessageID {
+            let reference = try storage {
+                try messages.quoteReference(messageID: quoteMessageID)
+            }
+            quote = QuoteReference(
+                timestamp: reference.timestamp,
+                authorAci: reference.authorAci ?? local.name,
+                text: reference.text
+            )
+        }
+        let timestamp = nextTimestamp()
+        let id = try storage {
+            try messages.insertOutgoing(conversationID: conversationID, body: body, quote: quote, timestamp: timestamp)
+        }
+        let document = ContentDocument.text(
+            timestamp: timestamp,
+            body: body,
+            quote: quote.map {
+                ContentDocument.Quote(
+                    timestamp: $0.timestamp,
+                    authorAci: $0.authorAci ?? local.name,
+                    text: $0.text ?? ""
+                )
+            }
+        )
+        try await submit(document, timestamp: timestamp, to: recipient)
+        try storage { try messages.markSent(messageID: id) }
+        return id
+    }
+
+    /// Sends a receipt for the peer's messages with `timestamps` to `aci`. Returns false without sending anything when
+    /// `timestamps` is empty or it is a read receipt and Read receipts is off; delivery receipts are always sent.
+    @discardableResult
+    public func sendReceipt(
+        _ type: ReceiptType,
+        timestamps: [Int64],
+        to aci: String
+    ) async throws(MessageSendFailure) -> Bool {
+        guard !timestamps.isEmpty else { return false }
+        if type == .read, !preferences().readReceipts {
+            return false
+        }
+        let timestamp = nextTimestamp()
+        try await submit(.receipt(type, timestamps: timestamps), timestamp: timestamp, to: aci)
+        return true
+    }
+
+    /// Sends a typing indicator to `aci`. Returns false without sending anything when Typing indicators is off.
+    @discardableResult
+    public func sendTyping(_ action: TypingAction, to aci: String) async throws(MessageSendFailure) -> Bool {
+        guard preferences().typingIndicators else { return false }
+        let timestamp = nextTimestamp()
+        try await submit(.typing(action, timestamp: timestamp), timestamp: timestamp, to: aci)
+        return true
+    }
+
+    // MARK: - Submission
+
+    /// Encrypts `document` for every device of `aci` and submits one `PUT /messages/{aci}` batch, with the single
+    /// 409 / 410 retry.
+    func submit(_ document: ContentDocument, timestamp: Int64, to aci: String) async throws(MessageSendFailure) {
+        try await submit(encoded: document.encoded(), timestamp: timestamp, to: aci)
+    }
+
+    /// `submit` for already-encoded document bytes (internal: tests send documents this build would never write).
+    func submit(encoded: Data, timestamp: Int64, to aci: String) async throws(MessageSendFailure) {
+        let local = try localAddress()
+        let recipient = aci.lowercased()
+        let plaintext = ContentPadding.pad(encoded)
+        var devices = try activeDevices(recipient)
+        if devices.isEmpty {
+            try await establishSessions(recipient, deviceId: nil, local: local)
+            devices = try activeDevices(recipient)
+        }
+        guard !devices.isEmpty else { throw .noDevices }
+
+        var retried = false
+        while true {
+            let batch = try encrypt(plaintext, to: recipient, devices: devices, timestamp: timestamp, local: local)
+            guard let error = await rejection(of: batch, to: recipient) else { return }
+            guard !retried else { throw Self.finalFailure(error) }
+            retried = true
+            try await correctDeviceList(after: error, recipient: recipient, local: local)
+            devices = try activeDevices(recipient)
+            guard !devices.isEmpty else { throw .noDevices }
+        }
+    }
+
+    /// Submits `batch`; nil when the server accepted it, else why it did not.
+    private func rejection(of batch: OutgoingMessageBatch, to recipient: String) async -> MsgrAPIError? {
+        do throws(MsgrAPIError) {
+            try await client.sendMessages(to: recipient, batch: batch)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    /// Applies a 409 / 410 to the local sessions before the one retry: extra and stale sessions are archived, missing
+    /// and stale devices get a fresh session from `GET /keys/{aci}/{id}`. Any other error ends the send.
+    private func correctDeviceList(
+        after error: MsgrAPIError,
+        recipient: String,
+        local: ProtocolAddress
+    ) async throws(MessageSendFailure) {
+        switch error {
+        case let .mismatchedDevices(mismatch):
+            for deviceId in mismatch.extraDevices {
+                try archive(recipient, deviceId: deviceId)
+            }
+            for deviceId in mismatch.missingDevices {
+                try await establishSessions(recipient, deviceId: deviceId, local: local)
+            }
+        case let .staleDevices(stale):
+            for deviceId in stale.staleDevices {
+                try archive(recipient, deviceId: deviceId)
+                try await establishSessions(recipient, deviceId: deviceId, local: local)
+            }
+        default:
+            throw Self.finalFailure(error)
+        }
+    }
+
+    /// What a submission error means once no retry is left.
+    private static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
+        switch error {
+        case .mismatchedDevices, .staleDevices: .deviceListRejected
+        case .missingCredential: .missingCredential
+        default: .network
+        }
+    }
+}
+
+// MARK: - Encryption and sessions
+
+extension MessageSender {
+    /// The batch for `devices`: one ciphertext per device, in device order, all carrying `timestamp`.
+    private func encrypt(
+        _ plaintext: Data,
+        to recipient: String,
+        devices: [UInt32],
+        timestamp: Int64,
+        local: ProtocolAddress
+    ) throws(MessageSendFailure) -> OutgoingMessageBatch {
+        let now = clock.now()
+        let messages = try devices.map { deviceId throws(MessageSendFailure) in
+            let address = try address(recipient, deviceId)
+            let ciphertext: CiphertextMessage
+            let registrationId: UInt32
+            do {
+                ciphertext = try signalEncrypt(
+                    message: plaintext,
+                    for: address,
+                    localAddress: local,
+                    sessionStore: store,
+                    identityStore: store,
+                    now: now,
+                    context: context
+                )
+                guard let session = try store.loadSession(for: address, context: context) else {
+                    throw MessageSendFailure.encryptionFailed
+                }
+                registrationId = try session.remoteRegistrationId()
+            } catch let failure as MessageSendFailure {
+                throw failure
+            } catch SignalError.untrustedIdentity {
+                throw .untrustedIdentity
+            } catch {
+                throw .encryptionFailed
+            }
+            let type: String
+            switch ciphertext.messageType {
+            case .preKey:
+                type = "prekey"
+            case .whisper:
+                type = "ciphertext"
+            default:
+                throw .encryptionFailed
+            }
+            return OutgoingMessageBatch.Message(
+                destinationDeviceId: Int(deviceId),
+                destinationRegistrationId: Int(registrationId),
+                type: type,
+                content: ciphertext.serialize()
+            )
+        }
+        return OutgoingMessageBatch(timestamp: timestamp, messages: messages)
+    }
+
+    /// Fetches `GET /keys/{aci}/{deviceId}` (every device when nil) and starts a session from each served bundle.
+    private func establishSessions(
+        _ recipient: String,
+        deviceId: Int?,
+        local: ProtocolAddress
+    ) async throws(MessageSendFailure) {
+        let served: MsgrAPI.PreKeyBundle
+        do throws(MsgrAPIError) {
+            served = try await client.preKeyBundle(aci: recipient, deviceId: deviceId)
+        } catch .http(status: 404, body: _) {
+            throw .noDevices
+        } catch .missingCredential {
+            throw .missingCredential
+        } catch {
+            throw .network
+        }
+        let now = clock.now()
+        for (id, bundle) in try WireBundle.bundles(from: served) {
+            do {
+                try processPreKeyBundle(
+                    bundle,
+                    for: address(recipient, id),
+                    ourAddress: local,
+                    sessionStore: store,
+                    identityStore: store,
+                    now: now,
+                    context: context
+                )
+            } catch let failure as MessageSendFailure {
+                throw failure
+            } catch SignalError.untrustedIdentity {
+                throw .untrustedIdentity
+            } catch {
+                throw .invalidBundle
+            }
+        }
+    }
+
+    // MARK: - Helpers
+
+    /// The peer's devices holding a usable session, ascending.
+    private func activeDevices(_ recipient: String) throws(MessageSendFailure) -> [UInt32] {
+        let now = clock.now()
+        return try storage { try store.activeSessionDeviceIds(for: recipient, now: now) }
+    }
+
+    private func archive(_ recipient: String, deviceId: Int) throws(MessageSendFailure) {
+        guard let id = UInt32(exactly: deviceId) else { throw .deviceListRejected }
+        let address = try address(recipient, id)
+        try storage { try store.archiveSession(for: address) }
+    }
+
+    /// This device's protocol address: the credential's aci, lowercased, and its device id.
+    private func localAddress() throws(MessageSendFailure) -> ProtocolAddress {
+        guard let credential = client.credential, let deviceId = UInt32(exactly: credential.deviceId) else {
+            throw .missingCredential
+        }
+        do {
+            return try ProtocolAddress(name: credential.aci.lowercased(), deviceId: deviceId)
+        } catch {
+            throw .missingCredential
+        }
+    }
+
+    private func address(_ name: String, _ deviceId: UInt32) throws(MessageSendFailure) -> ProtocolAddress {
+        do {
+            return try ProtocolAddress(name: name, deviceId: deviceId)
+        } catch {
+            throw .deviceListRejected
+        }
+    }
+
+    /// The clock's milliseconds, strictly above every timestamp this sender handed out, so two documents never share
+    /// one (a receipt names a message by its timestamp).
+    private func nextTimestamp() -> Int64 {
+        let now = Int64(clamping: clock.nowMilliseconds)
+        lastTimestamp = max(now, lastTimestamp + 1)
+        return lastTimestamp
+    }
+
+    /// Runs one store call, passing `.conversationNotFound` through and mapping anything else to `.storage`.
+    private func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
+        do {
+            return try body()
+        } catch MsgrStorageError.conversationNotFound {
+            throw .conversationNotFound
+        } catch {
+            throw .storage
+        }
+    }
+}

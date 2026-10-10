@@ -14,6 +14,11 @@ public enum MsgrColor {
     public static let accent = Color(hex: 0xC8F169)
     public static let onAccent = Color(hex: 0x111A00)
     public static let warn = Color(hex: 0xFFB199)
+    /// The outgoing bubble's status line ("14:02 · Read") on `accent` (design/msgr/Conversation.dc.html, `#2E3D0A`).
+    public static let onAccentMuted = Color(hex: 0x2E3D0A)
+    /// The quoted-reply block inside an outgoing bubble: `onAccent` at 12 % over `accent`
+    /// (design/msgr/Conversation.dc.html, `rgba(17,26,0,0.12)`).
+    public static let quoteOnAccent = Color(hex: 0x111A00).opacity(0.12)
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation
@@ -187,6 +192,83 @@ public enum MsgrMetric {
     public static let hairline: CGFloat = 1
     /// Dash and gap length of the New folder button's dashed border.
     public static let dashLength: CGFloat = 3
+
+    // MARK: Conversation (design/msgr/Conversation.dc.html)
+
+    /// Height of the conversation header.
+    public static let conversationHeaderHeight: CGFloat = 56
+    /// Horizontal inset of the conversation header.
+    public static let conversationHeaderInset: CGFloat = 8
+    /// Gap between the header's back button, avatar, name block and call buttons.
+    public static let conversationHeaderGap: CGFloat = 8
+    /// Side of the header's initials avatar: the ticket's 36 pt (the artboard draws 40).
+    public static let conversationAvatarSize: CGFloat = 36
+    /// Corner radius of the header's avatar tile.
+    public static let conversationAvatarCornerRadius: CGFloat = 13
+    /// The header avatar's initials (Hanken 600).
+    public static let conversationAvatarTextSize: CGFloat = 14
+    /// Gap between the header name and its Verified mark.
+    public static let conversationTitleGap: CGFloat = 6
+    /// Gap between the header name line and its subtitle.
+    public static let conversationTitleLineGap: CGFloat = 1
+    /// Side of the header's Verified check.
+    public static let verifiedIconSize: CGFloat = 16
+    /// Side of the timer glyph in the header subtitle and system rows.
+    public static let subtitleIconSize: CGFloat = 14
+    /// Gap between the timer glyph and its text (header subtitle).
+    public static let subtitleIconGap: CGFloat = 4
+    /// Gap between the timer glyph and its text (system rows).
+    public static let systemRowIconGap: CGFloat = 6
+    /// The widest a message bubble grows.
+    public static let bubbleMaxWidth: CGFloat = 280
+    /// A bubble's rounded corners.
+    public static let bubbleCornerRadius: CGFloat = 20
+    /// A bubble's tail corner (top leading incoming, top trailing outgoing).
+    public static let bubbleTailRadius: CGFloat = 6
+    /// Vertical padding inside an incoming bubble.
+    public static let incomingBubbleVerticalPadding: CGFloat = 10
+    /// Horizontal padding inside an incoming bubble.
+    public static let incomingBubbleHorizontalPadding: CGFloat = 14
+    /// Gap between an incoming bubble's body and its time.
+    public static let incomingBubbleSpacing: CGFloat = 4
+    /// Padding inside an outgoing bubble (top, leading and trailing).
+    public static let outgoingBubblePadding: CGFloat = 8
+    /// Bottom padding inside an outgoing bubble.
+    public static let outgoingBubbleBottomPadding: CGFloat = 10
+    /// Horizontal inset of an outgoing bubble's body and status line.
+    public static let outgoingTextInset: CGFloat = 6
+    /// Gap between an outgoing bubble's quote, body and status line.
+    public static let outgoingBubbleSpacing: CGFloat = 6
+    /// Corner radius of a quoted-reply block.
+    public static let quoteCornerRadius: CGFloat = 14
+    /// Vertical padding inside a quoted-reply block.
+    public static let quoteVerticalPadding: CGFloat = 8
+    /// Horizontal padding inside a quoted-reply block.
+    public static let quoteHorizontalPadding: CGFloat = 10
+    /// Gap between a quote's author and its text.
+    public static let quoteSpacing: CGFloat = 2
+    /// Gap between two rows of the message list.
+    public static let messageSpacing: CGFloat = 10
+    /// Horizontal padding of the message list.
+    public static let messageListHorizontalPadding: CGFloat = 16
+    /// Top padding of the message list.
+    public static let messageListTopPadding: CGFloat = 16
+    /// Bottom padding of the message list.
+    public static let messageListBottomPadding: CGFloat = 12
+    /// A bubble's time or status line.
+    public static let statusSize: CGFloat = 12
+    /// Corner radius of the composer's buttons and message field.
+    public static let composerCornerRadius: CGFloat = 15
+    /// Top padding of the composer row.
+    public static let composerTopPadding: CGFloat = 8
+    /// Horizontal padding of the composer row.
+    public static let composerHorizontalPadding: CGFloat = 12
+    /// Bottom padding of the composer row.
+    public static let composerBottomPadding: CGFloat = 24
+    /// Gap between the composer's controls.
+    public static let composerGap: CGFloat = 8
+    /// Horizontal padding inside the message field.
+    public static let composerFieldPadding: CGFloat = 14
 }
 
 extension Color {

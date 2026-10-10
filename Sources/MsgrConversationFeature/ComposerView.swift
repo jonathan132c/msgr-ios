@@ -1,0 +1,145 @@
+import MsgrDesign
+import SwiftUI
+
+/// The composer row (design/msgr/Conversation.dc.html): Add attachment, the Message field, then the 44 pt accent
+/// button — Record voice message while the draft is empty, Send once there is text. Attachment and voice recording are
+/// present but inert until MSGR-5.5-IOS. Above it, the reply being written (`quote`) with a 44 pt clear button.
+///
+/// The field sets `textContentType(.none)`, so no AutoFill or other system text service is offered message text.
+struct ComposerView: View {
+    @Bindable var model: ConversationModel
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(spacing: ConversationStyle.composerGap) {
+            if let quote = model.quote {
+                quoteBar(quote)
+            }
+            HStack(spacing: ConversationStyle.composerGap) {
+                tileButton(systemName: "plus", label: "Add attachment", identifier: "conversation-add-attachment") {}
+                field
+                if model.canSend {
+                    sendButton(systemName: "arrow.up", label: "Send", identifier: "conversation-send") {
+                        model.send()
+                    }
+                } else {
+                    sendButton(
+                        systemName: "mic",
+                        label: "Record voice message",
+                        identifier: "conversation-record-voice"
+                    ) {}
+                }
+            }
+        }
+        .padding(.top, ConversationStyle.composerTopPadding)
+        .padding(.horizontal, ConversationStyle.composerHorizontalPadding)
+        .padding(.bottom, ConversationStyle.composerBottomPadding)
+    }
+
+    private var field: some View {
+        TextField(
+            "Message",
+            text: $model.draft,
+            prompt: Text("Message").foregroundStyle(ConversationStyle.placeholder),
+            axis: .vertical
+        )
+        .lineLimit(1 ... 5)
+        .font(ConversationStyle.bodyFont)
+        .foregroundStyle(ConversationStyle.fieldText)
+        .tint(ConversationStyle.sendFill)
+        #if os(iOS)
+            .textContentType(.none)
+        #endif
+            .accessibilityLabel("Message")
+            .accessibilityIdentifier("conversation-composer")
+            .padding(.horizontal, ConversationStyle.composerFieldPadding)
+            .frame(minHeight: ConversationStyle.minHitTarget)
+            .background(
+                ConversationStyle.fieldFill,
+                in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
+            )
+    }
+
+    private func quoteBar(_ quote: ConversationModel.QuoteDraft) -> some View {
+        HStack(spacing: ConversationStyle.composerGap) {
+            VStack(alignment: .leading, spacing: ConversationStyle.quoteSpacing) {
+                Text(quote.author)
+                    .font(ConversationStyle.quoteAuthorFont)
+                Text(quote.text)
+                    .font(ConversationStyle.quoteFont)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(ConversationStyle.fieldText)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("conversation-quote-draft")
+            Button(action: model.clearQuote) {
+                Image(systemName: "xmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
+                    .foregroundStyle(ConversationStyle.placeholder)
+                    .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cancel reply")
+            .accessibilityIdentifier("conversation-quote-clear")
+        }
+        .padding(.leading, ConversationStyle.quoteHorizontalPadding)
+        .background(
+            ConversationStyle.quoteOnSurfaceFill,
+            in: RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous)
+        )
+    }
+
+    private func tileButton(
+        systemName: String,
+        label: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            glyph(systemName)
+                .foregroundStyle(ConversationStyle.attachmentForeground)
+                .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
+                .background(
+                    ConversationStyle.attachmentFill,
+                    in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func sendButton(
+        systemName: String,
+        label: String,
+        identifier: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            glyph(systemName)
+                .foregroundStyle(ConversationStyle.sendForeground)
+                .frame(width: ConversationStyle.sendButtonSize, height: ConversationStyle.sendButtonSize)
+                .background(
+                    ConversationStyle.sendFill,
+                    in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func glyph(_ systemName: String) -> some View {
+        Image(systemName: systemName)
+            .resizable()
+            .scaledToFit()
+            .frame(width: ConversationStyle.iconSize, height: ConversationStyle.iconSize)
+    }
+}

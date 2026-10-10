@@ -1,0 +1,37 @@
+/// Why a send (a text, a receipt or a typing indicator) did not reach the server. Payload-free on purpose: no case
+/// carries a body, an aci, a key or an underlying error description, so it can be shown or reported without leaking.
+public enum MessageSendFailure: Error, Equatable, Sendable {
+    /// The client carries no device credential, so there is no local address to send from.
+    case missingCredential
+    /// The conversation does not exist or has no peer to send to.
+    case conversationNotFound
+    /// The peer's identity key changed and the user has not re-trusted it; nothing was encrypted to it.
+    case untrustedIdentity
+    /// The peer has no device to send to (no session and the server served no bundle).
+    case noDevices
+    /// A served prekey bundle did not parse or did not verify; no session was started from it.
+    case invalidBundle
+    /// The server refused the device list again after the one retry a 409 / 410 earns.
+    case deviceListRejected
+    /// The request did not complete (offline, a non-2xx status other than 409 / 410, an undecodable response).
+    case network
+    /// The encrypted database could not be read or written.
+    case storage
+    /// LibSignalClient could not encrypt (or produced a message type the envelope cannot carry).
+    case encryptionFailed
+}
+
+/// Why an incoming envelope could not be applied. Payload-free, like `MessageSendFailure`. A failed envelope is NOT
+/// recorded as processed, so a redelivery is tried again.
+public enum EnvelopeFailure: Error, Equatable, Sendable {
+    /// The envelope's type is neither `prekey` nor `ciphertext`.
+    case unsupportedEnvelopeType
+    /// The source aci or device id cannot form a protocol address.
+    case invalidEnvelope
+    /// LibSignalClient refused the ciphertext (a bad MAC, an unknown prekey, a replayed counter).
+    case decryptionFailed
+    /// The encrypted database could not be read or written.
+    case storage
+    /// The client carries no device credential, so there is no local address to decrypt to.
+    case missingCredential
+}

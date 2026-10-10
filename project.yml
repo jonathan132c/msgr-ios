@@ -25,7 +25,7 @@ targets:
     dependencies:
       - package: Msgr
         products:
-          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrAppShell]
+          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrConversationFeature, MsgrAppShell]
     # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
     settings:
       base:

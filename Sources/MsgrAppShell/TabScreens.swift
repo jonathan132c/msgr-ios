@@ -1,26 +1,77 @@
 import MsgrChatsFeature
+import MsgrConversationFeature
 import MsgrDesign
 import SwiftUI
 
-/// The Chats tab: the chat list (MSGR-4.5-IOS, `ChatListView`). `ShellView` passes the launch's `ChatListModel` and the
-/// tab starts observing it when it appears. The public `init()` has no model: it renders the header and an empty list
-/// without opening any database (the app-hosted `BundledFontTests` hosts it to read the rendered title's face).
+/// Builds the conversation screen's model for a conversation id (`AppEnvironment.makeConversation`).
+typealias ConversationFactory = @MainActor (String) -> ConversationModel
+
+/// The Chats tab: the chat list (MSGR-4.5-IOS, `ChatListView`) at the root of a navigation stack whose rows (and the
+/// New
+/// message sheet) push the conversation screen (MSGR-4.6-IOS) with the tab bar hidden; its Back button pops it.
+/// `ShellView` passes the launch's `ChatListModel` and the conversation factory, and the tab starts observing when it
+/// appears. The public `init()` has neither: it renders the header and an empty list without opening any database (the
+/// app-hosted `BundledFontTests` hosts it to read the rendered title's face), and a row opens nothing.
 public struct ChatsView: View {
     private let model: ChatListModel?
+    private let makeConversation: ConversationFactory?
+    @State private var path: [String] = []
 
     public init() {
         model = nil
+        makeConversation = nil
     }
 
-    init(model: ChatListModel?) {
+    init(model: ChatListModel?, makeConversation: ConversationFactory?) {
         self.model = model
+        self.makeConversation = makeConversation
     }
 
     public var body: some View {
-        ChatListView(model: model)
-            .task {
-                model?.start()
-            }
+        NavigationStack(path: $path) {
+            ChatListView(model: model, onOpen: open)
+                .task {
+                    model?.start()
+                }
+            #if os(iOS)
+                .toolbar(.hidden, for: .navigationBar)
+            #endif
+                .navigationDestination(for: String.self) { conversationID in
+                    if let makeConversation {
+                        ConversationScreen(conversationID: conversationID, makeModel: makeConversation) {
+                            if !path.isEmpty {
+                                path.removeLast()
+                            }
+                        }
+                    }
+                }
+        }
+    }
+
+    private func open(_ conversationID: String) {
+        guard makeConversation != nil else { return }
+        path.append(conversationID)
+    }
+}
+
+/// One pushed conversation: its model is built once per push (held in `@State`), and the system navigation and tab
+/// bars are hidden so the screen draws its own header edge to edge, as the artboard does.
+private struct ConversationScreen: View {
+    @State private var model: ConversationModel
+    private let onBack: @MainActor () -> Void
+
+    init(conversationID: String, makeModel: ConversationFactory, onBack: @escaping @MainActor () -> Void) {
+        _model = State(initialValue: makeModel(conversationID))
+        self.onBack = onBack
+    }
+
+    var body: some View {
+        ConversationView(model: model, onBack: onBack)
+        #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .tabBar)
+        #endif
+            .navigationBarBackButtonHidden(true)
     }
 }
 

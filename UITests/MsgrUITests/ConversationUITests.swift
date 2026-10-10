@@ -1,0 +1,112 @@
+import XCTest
+
+/// MSGR-4.6-IOS: the conversation screen against the Conversation artboard (design/msgr/Conversation.dc.html), on the
+/// DEBUG-only seeded launch: an in-memory keychain holding a registration and a throwaway encrypted database seeded
+/// with
+/// the artboard's chat (`-msgr-ui-test-chats conversation`, `ConversationFixture`), no-op messaging and a pinned clock.
+/// Opening it from the chat row also proves the chat list's `onOpen` seam. Nothing here reaches a server.
+final class ConversationUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer() {
+        let app = Self.openConversation()
+
+        let title = Self.element("conversation-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "the conversation never opened")
+        XCTAssertEqual(title.label, "Mara Okafor")
+
+        let quote = Self.element("conversation-quote", in: app)
+        XCTAssertTrue(quote.waitForExistence(timeout: 5), "no quoted reply block")
+        XCTAssertTrue(quote.label.contains("Mara Okafor"), quote.label)
+        XCTAssertTrue(quote.label.contains("Did the draft agreement come through?"), quote.label)
+
+        let reply = Self.element("message-body-mara-okafor-1402", in: app)
+        XCTAssertTrue(reply.waitForExistence(timeout: 5), "no outgoing reply")
+        XCTAssertEqual(reply.label, "Yes, reading it now. Sending notes tonight.")
+        XCTAssertLessThanOrEqual(quote.frame.maxY, reply.frame.minY, "the quote is not above the outgoing body")
+        let bubble = Self.element("message-bubble-mara-okafor-1402", in: app)
+        XCTAssertTrue(bubble.exists, "no outgoing bubble")
+        XCTAssertTrue(bubble.frame.contains(quote.frame), "the quote is not inside the outgoing bubble")
+
+        let status = Self.element("message-status-mara-okafor-1402", in: app)
+        XCTAssertTrue(status.exists, "no status line")
+        XCTAssertTrue(status.label.hasSuffix("Read"), status.label)
+
+        let typing = Self.element("conversation-typing", in: app)
+        XCTAssertTrue(typing.waitForExistence(timeout: 5), "no typing row")
+        XCTAssertEqual(typing.label, "Mara is typing")
+
+        let composer = app.textViews["conversation-composer"].exists
+            ? app.textViews["conversation-composer"]
+            : app.textFields["conversation-composer"]
+        XCTAssertTrue(composer.exists, "no composer field")
+        XCTAssertEqual(composer.placeholderValue, "Message")
+
+        let video = app.buttons["conversation-video-call"]
+        let voice = app.buttons["conversation-voice-call"]
+        XCTAssertTrue(video.exists && voice.exists, "the call buttons are missing")
+        XCTAssertFalse(video.isEnabled, "Video call is enabled before MSGR-8.3-IOS")
+        XCTAssertFalse(voice.isEnabled, "Voice call is enabled before MSGR-8.3-IOS")
+    }
+
+    @MainActor
+    func testEveryControlIsAtLeast44PointsAndTypingOffersSend() {
+        let app = Self.openConversation()
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 10))
+
+        for identifier in [
+            "conversation-back",
+            "conversation-video-call",
+            "conversation-voice-call",
+            "conversation-add-attachment",
+            "conversation-record-voice",
+        ] {
+            let button = app.buttons[identifier]
+            XCTAssertTrue(button.exists, identifier)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44, identifier)
+            XCTAssertGreaterThanOrEqual(button.frame.width, 44, identifier)
+        }
+
+        let composer = app.textViews["conversation-composer"].exists
+            ? app.textViews["conversation-composer"]
+            : app.textFields["conversation-composer"]
+        composer.tap()
+        composer.typeText("On my way")
+        let send = app.buttons["conversation-send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "Send never replaced Record voice message")
+        XCTAssertGreaterThanOrEqual(send.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(send.frame.width, 44)
+    }
+
+    @MainActor
+    func testBackReturnsToTheChatList() {
+        let app = Self.openConversation()
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(app.tabBars.firstMatch.isHittable, "the tab bar shows over the conversation")
+
+        app.buttons["conversation-back"].tap()
+
+        XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 5), "Back did not return to Chats")
+    }
+
+    // MARK: - Helpers
+
+    @MainActor
+    private static func openConversation() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation"]
+        app.launch()
+        let row = app.buttons["chat-row-mara-okafor"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
+        row.tap()
+        return app
+    }
+
+    @MainActor
+    private static func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+}

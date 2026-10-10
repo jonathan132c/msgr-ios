@@ -30,6 +30,10 @@ public enum MsgrStorageError: Error, Equatable, Sendable {
     /// A chat-list write (a folder, an assignment, a message, a conversation) failed in the database; the transaction
     /// was rolled back.
     case writeFailed
+    /// No conversation has the given id (or it has no peer to send to). Nothing was written.
+    case conversationNotFound
+    /// No message has the given id. Nothing was written.
+    case messageNotFound
     /// Reading the chat list failed in the database (the observation stops; the caller may restart it).
     case readFailed
 }

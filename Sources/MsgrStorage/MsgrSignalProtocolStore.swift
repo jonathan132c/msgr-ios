@@ -62,6 +62,33 @@ public final class MsgrSignalProtocolStore: Sendable {
         }
     }
 
+    /// The device ids of `name` (an aci, as the protocol address names it) that hold a session with a usable sending
+    /// chain at `now`, ascending: the devices a message can be encrypted to without fetching a bundle. The rows are
+    /// read
+    /// in one transaction; the records are parsed by LibSignalClient only after it ends.
+    public func activeSessionDeviceIds(for name: String, now: Date = Date()) throws -> [UInt32] {
+        let rows = try database.queue.write { db in
+            try Row.fetchAll(
+                db,
+                sql: "SELECT device_id, record FROM sessions WHERE address = ? ORDER BY device_id",
+                arguments: [name]
+            ).map { row -> (UInt32, Data) in (row["device_id"], row["record"]) }
+        }
+        return try rows.compactMap { deviceId, bytes in
+            try SessionRecord(bytes: bytes).hasCurrentState(now: now) ? deviceId : nil
+        }
+    }
+
+    /// Archives the current session state for `address` (a 409 extra device or a 410 stale one), so the next send
+    /// fetches a fresh bundle instead of encrypting to it. A no-op when no session is stored. Load and store are each
+    /// their own transaction; LibSignalClient runs between them, never inside one.
+    public func archiveSession(for address: ProtocolAddress) throws {
+        guard let bytes = try sessionBytes(for: address) else { return }
+        let record = try SessionRecord(bytes: bytes)
+        record.archiveCurrentState()
+        try storeSession(record, for: address, context: NullContext())
+    }
+
     /// One statement's single BLOB, read inside the write queue.
     private func recordBytes(sql: String, arguments: StatementArguments) throws -> Data? {
         try database.queue.write { db in try Data.fetchOne(db, sql: sql, arguments: arguments) }

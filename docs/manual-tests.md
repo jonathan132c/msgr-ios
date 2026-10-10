@@ -110,3 +110,30 @@ stub on every `swift test`; this is the live version.
 - Step 6 reports the test as passed, not skipped: `signedPreKey.signature` verifies against `identityKey` over the
   33-byte key, and `pqPreKey.signature` verifies over `0x08 || publicKey` (the key itself is 1568 bytes).
 - No key, aci or password appears in the Xcode console or the device log at any point.
+
+## MSGR-4.6-IOS — two-device text round trip
+
+Optional live check of the encrypted send / receive path against a real msgr-server with the MSGR-1.6-SERVER message
+routes. `MessageRoundTripTests`, `EnvelopeProcessorTests`, `MessageSenderDeviceMismatchTests` and
+`ReadReceiptPreferenceTests` prove the same path with two in-process identities on every `swift test`; this is the
+live version. Receiving needs the envelope transport of MSGR-4.7-IOS, so until it lands only the sending half and the
+server's view of it can be checked on a device.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" on two simulators (A and B, two numbers) and wait
+   until **Finishing setup…** disappears on both (each device's prekeys are published).
+2. Read B's aci as in step 2 of "MSGR-4.4-IOS — live prekey upload".
+3. On A (a DEBUG build): Chats → **New message** → paste B's aci into **Developer: ACI** → **Open**. The conversation
+   screen opens with B's header ("Unknown" until profiles land).
+4. Type `hello` and tap **Send**.
+5. On the server, read the queued envelope for B: `curl -s -u "$ACI_B.1:$PW_B" https://localhost:8443/v1/messages`.
+
+**Expected observation**
+
+- After step 4 the outgoing bubble shows its time, then `· Sent` once the server accepted the batch.
+- Step 5 lists one envelope from A of type `prekey` whose base64 `content` does not decode to anything containing
+  `hello`; the server log shows no message body.
+- Nothing typed in the composer appears in the Xcode console or the device log.
+- Screenshot / screen-recording blocking on the conversation screen is NOT expected yet: the screen is only registered
+  as sensitive (`.msgrSensitiveScreen(.conversation)`); MSGR-4.8-IOS adds the block.

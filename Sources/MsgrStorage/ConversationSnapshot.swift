@@ -1,0 +1,183 @@
+import Foundation
+
+/// Whether a message was received or sent. Mirrors the `messages.direction` CHECK constraint (v5).
+public enum MessageDirection: String, Equatable, Sendable {
+    case incoming
+    case outgoing
+}
+
+/// How far a message has got. Mirrors the `messages.status` CHECK constraint (v2); NULL in the column (nil here) means
+/// pending on an outgoing row and unacknowledged on an incoming one.
+///
+/// Invariant: status only moves forward, `sent < delivered < read`; a receipt never moves a row back.
+public enum MessageStatus: String, Equatable, Sendable, Comparable {
+    /// Outgoing only: the server accepted the batch.
+    case sent
+    /// Outgoing: the peer's device received it. Incoming: this device submitted its delivery receipt.
+    case delivered
+    /// Outgoing: the peer viewed it. Incoming: the user viewed it here.
+    case read
+
+    private var rank: Int {
+        switch self {
+        case .sent: 0
+        case .delivered: 1
+        case .read: 2
+        }
+    }
+
+    public static func < (lhs: MessageStatus, rhs: MessageStatus) -> Bool {
+        lhs.rank < rhs.rank
+    }
+}
+
+/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v5).
+public enum SystemMessageType: String, Equatable, Sendable {
+    /// A content document of a kind (or version) this build cannot show; kept, never dropped.
+    case unsupported
+}
+
+/// The two receipt kinds a peer sends back.
+public enum ReceiptType: String, Equatable, Sendable {
+    case delivery
+    case read
+}
+
+/// The quoted message an incoming or outgoing text refers to: its timestamp, its author's aci and its text. The aci
+/// stays inside storage and the protocol layer; the UI only ever gets `QuotePreview`.
+public struct QuoteReference: Equatable, Sendable {
+    public let timestamp: Int64
+    /// The quoted message's author; nil for a message this device sent (the sender fills in its own aci).
+    public let authorAci: String?
+    public let text: String?
+
+    public init(timestamp: Int64, authorAci: String?, text: String?) {
+        self.timestamp = timestamp
+        self.authorAci = authorAci
+        self.text = text
+    }
+}
+
+/// One decrypted, parsed content document, as `MessageStore.apply` writes it.
+public enum IncomingContent: Equatable, Sendable {
+    /// A text message: its content timestamp (what receipts name), its body and the quote it carries.
+    case text(timestamp: Int64, body: String, quote: QuoteReference?)
+    /// A delivery or read receipt for the sender's view of OUR outgoing messages with these timestamps.
+    case receipt(ReceiptType, timestamps: [Int64])
+    /// The peer started (true) or stopped (false) typing.
+    case typing(started: Bool)
+    /// A document of an unknown kind or version; stored as an Unsupported system row at `timestamp`.
+    case unsupported(timestamp: Int64)
+}
+
+/// What one `MessageStore.apply` did.
+public enum IncomingApplyOutcome: Equatable, Sendable {
+    /// The envelope guid was already processed; nothing was written.
+    case duplicate
+    /// A text was stored as message `messageID` in `conversationID`.
+    case storedText(messageID: String, conversationID: String)
+    /// An unsupported document was stored as system row `messageID`.
+    case storedUnsupported(messageID: String)
+    /// A receipt raised the status of `updated` outgoing rows (0 when none matched or all were already further on).
+    case receiptApplied(updated: Int)
+    /// The typing state of the sender's conversation was set or cleared.
+    case typingApplied
+    /// The sender has no conversation here (or is not a UUID), so a receipt or typing indicator was only recorded.
+    case ignored
+}
+
+/// One incoming text this device has not marked read: what a read receipt names.
+public struct UnreadIncoming: Equatable, Sendable {
+    public let id: String
+    public let senderAci: String
+    public let timestamp: Int64
+
+    public init(id: String, senderAci: String, timestamp: Int64) {
+        self.id = id
+        self.senderAci = senderAci
+        self.timestamp = timestamp
+    }
+}
+
+/// Who wrote a quoted message, resolved inside storage so no aci reaches the UI.
+public enum QuoteAuthor: Equatable, Sendable {
+    /// This account.
+    case me
+    /// The conversation's peer.
+    case peer
+}
+
+/// A quoted reply as the conversation screen shows it.
+public struct QuotePreview: Equatable, Sendable {
+    public let author: QuoteAuthor
+    public let text: String?
+
+    public init(author: QuoteAuthor, text: String?) {
+        self.author = author
+        self.text = text
+    }
+}
+
+/// One row of the conversation screen. Carries no aci.
+public struct ConversationMessage: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let direction: MessageDirection
+    public let kind: MessageKind
+    public let systemType: SystemMessageType?
+    /// ms-epoch.
+    public let timestamp: Int64
+    public let body: String?
+    public let status: MessageStatus?
+    public let quote: QuotePreview?
+
+    public init(
+        id: String,
+        direction: MessageDirection,
+        kind: MessageKind,
+        systemType: SystemMessageType?,
+        timestamp: Int64,
+        body: String?,
+        status: MessageStatus?,
+        quote: QuotePreview?
+    ) {
+        self.id = id
+        self.direction = direction
+        self.kind = kind
+        self.systemType = systemType
+        self.timestamp = timestamp
+        self.body = body
+        self.status = status
+        self.quote = quote
+    }
+}
+
+/// Everything the conversation screen renders, read in ONE database read. `messages` are oldest first (timestamp, then
+/// insertion order). Carries no aci or number.
+public struct ConversationSnapshot: Equatable, Sendable {
+    public let id: String
+    /// The display name, or nil when unknown.
+    public let title: String?
+    /// Whether the peer's safety number was verified. Always false until verification lands.
+    public let isVerified: Bool
+    /// The disappearing-message timer, or nil when off (MSGR-5.3-IOS sets it).
+    public let timerSeconds: Int?
+    /// When the peer's last `started` typing indicator arrived (ms-epoch), or nil when they are not typing.
+    public let typingSince: Int64?
+    public let messages: [ConversationMessage]
+
+    public init(
+        id: String,
+        title: String?,
+        isVerified: Bool,
+        timerSeconds: Int?,
+        typingSince: Int64?,
+        messages: [ConversationMessage]
+    ) {
+        self.id = id
+        self.title = title
+        self.isVerified = isVerified
+        self.timerSeconds = timerSeconds
+        self.typingSince = typingSince
+        self.messages = messages
+    }
+}

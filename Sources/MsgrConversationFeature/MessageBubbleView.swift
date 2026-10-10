@@ -1,0 +1,184 @@
+import MsgrDesign
+import SwiftUI
+
+/// One row of the message list (design/msgr/Conversation.dc.html): an incoming bubble (left, `surface2`, the time
+/// beneath), an outgoing bubble (right, `accent`, an optional quote block above the body and the status line below),
+/// or a centred, muted system line. Dragging a bubble right past `swipeToQuoteDistance` quotes it (`onQuote`);
+/// VoiceOver
+/// gets the same as a Reply action.
+struct MessageBubbleView: View {
+    let row: ConversationRow
+    let onQuote: () -> Void
+
+    @State private var dragOffset: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        switch row.kind {
+        case .system:
+            systemRow
+        case .incoming:
+            HStack(spacing: 0) {
+                bubble
+                Spacer(minLength: 0)
+            }
+        case .outgoing:
+            HStack(spacing: 0) {
+                Spacer(minLength: 0)
+                bubble
+            }
+        }
+    }
+
+    private var systemRow: some View {
+        HStack(spacing: ConversationStyle.systemIconGap) {
+            Image(systemName: "timer")
+                .resizable()
+                .scaledToFit()
+                .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
+                .accessibilityHidden(true)
+            Text(row.text)
+                .font(ConversationStyle.captionFont)
+                .multilineTextAlignment(.center)
+        }
+        .foregroundStyle(ConversationStyle.systemText)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("message-system-\(row.id)")
+    }
+
+    private var bubble: some View {
+        let outgoing = row.kind == .outgoing
+        return BubbleStack(spacing: outgoing ? ConversationStyle.outgoingSpacing : ConversationStyle.incomingSpacing) {
+            if let author = row.quoteAuthor {
+                quoteBlock(author: author, text: row.quoteText ?? "", onAccent: outgoing)
+                    .layoutValue(key: BubblePart.self, value: .fillsWidth)
+            }
+            Text(row.text)
+                .font(ConversationStyle.bodyFont)
+                .foregroundStyle(outgoing ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
+                .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
+                .accessibilityIdentifier("message-body-\(row.id)")
+            Text(row.caption)
+                .font(ConversationStyle.statusFont)
+                .foregroundStyle(outgoing ? ConversationStyle.outgoingStatus : ConversationStyle.incomingTime)
+                .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
+                .layoutValue(key: BubblePart.self, value: .trailing)
+                .accessibilityIdentifier(outgoing ? "message-status-\(row.id)" : "message-time-\(row.id)")
+        }
+        .padding(.top, outgoing ? ConversationStyle.outgoingPadding : ConversationStyle.incomingVerticalPadding)
+        .padding(
+            .bottom,
+            outgoing ? ConversationStyle.outgoingBottomPadding : ConversationStyle.incomingVerticalPadding
+        )
+        .padding(
+            .horizontal,
+            outgoing ? ConversationStyle.outgoingPadding : ConversationStyle.incomingHorizontalPadding
+        )
+        .background(outgoing ? ConversationStyle.outgoingFill : ConversationStyle.incomingFill, in: shape(outgoing))
+        .contentShape(shape(outgoing))
+        .frame(maxWidth: ConversationStyle.bubbleMaxWidth, alignment: outgoing ? .trailing : .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("message-bubble-\(row.id)")
+        .accessibilityAction(named: "Reply", onQuote)
+        .offset(x: dragOffset)
+        .simultaneousGesture(swipeToQuote)
+    }
+
+    private func quoteBlock(author: String, text: String, onAccent: Bool) -> some View {
+        VStack(alignment: .leading, spacing: ConversationStyle.quoteSpacing) {
+            Text(author)
+                .font(ConversationStyle.quoteAuthorFont)
+            Text(text)
+                .font(ConversationStyle.quoteFont)
+                .lineLimit(2)
+        }
+        .foregroundStyle(onAccent ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
+        .padding(.vertical, ConversationStyle.quoteVerticalPadding)
+        .padding(.horizontal, ConversationStyle.quoteHorizontalPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            onAccent ? ConversationStyle.quoteOnAccentFill : ConversationStyle.quoteOnSurfaceFill,
+            in: RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("conversation-quote")
+    }
+
+    /// 6 pt on the tail corner (top leading incoming, top trailing outgoing), 20 pt elsewhere.
+    private func shape(_ outgoing: Bool) -> UnevenRoundedRectangle {
+        let tail = ConversationStyle.bubbleTailRadius
+        let round = ConversationStyle.bubbleCornerRadius
+        return UnevenRoundedRectangle(
+            topLeadingRadius: outgoing ? round : tail,
+            bottomLeadingRadius: round,
+            bottomTrailingRadius: round,
+            topTrailingRadius: outgoing ? tail : round,
+            style: .continuous
+        )
+    }
+
+    private var swipeToQuote: some Gesture {
+        DragGesture(minimumDistance: ConversationStyle.composerGap * 2)
+            .onChanged { value in
+                dragOffset = min(max(value.translation.width, 0), ConversationStyle.swipeToQuoteDistance)
+            }
+            .onEnded { value in
+                if value.translation.width >= ConversationStyle.swipeToQuoteDistance {
+                    onQuote()
+                }
+                withAnimation(.snappy) { dragOffset = 0 }
+            }
+    }
+}
+
+/// How `BubbleStack` lays one part of a bubble out.
+private enum BubblePart: LayoutValueKey {
+    case leading
+    /// The time / status line, at the bubble's trailing edge.
+    case trailing
+    /// The quote block, stretched to the bubble's width.
+    case fillsWidth
+
+    static let defaultValue = BubblePart.leading
+}
+
+/// A bubble's column: as wide as its widest part (never wider than offered, so text wraps at the 280 pt cap), parts
+/// stacked top to bottom — the body leading, the caption trailing, the quote block stretched across.
+private struct BubbleStack: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        let sizes = measure(subviews, width: proposal.width)
+        let height = sizes.map(\.height).reduce(0, +) + spacing * CGFloat(max(sizes.count - 1, 0))
+        return CGSize(width: sizes.map(\.width).max() ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        var y = bounds.minY
+        for subview in subviews {
+            let part = subview[BubblePart.self]
+            let width = part == .fillsWidth ? bounds.width : nil
+            let size = subview.sizeThatFits(ProposedViewSize(width: width ?? bounds.width, height: nil))
+            let placedWidth = width ?? min(size.width, bounds.width)
+            let x = part == .trailing ? bounds.maxX - placedWidth : bounds.minX
+            subview.place(
+                at: CGPoint(x: x, y: y),
+                proposal: ProposedViewSize(width: placedWidth, height: size.height)
+            )
+            y += size.height + spacing
+        }
+    }
+
+    /// Each part's size within `width`; the quote block counts at its natural width (capped), not stretched.
+    private func measure(_ subviews: Subviews, width: CGFloat?) -> [CGSize] {
+        subviews.map { subview in
+            guard subview[BubblePart.self] == .fillsWidth else {
+                return subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            }
+            let natural = subview.sizeThatFits(.unspecified)
+            let capped = min(natural.width, width ?? natural.width)
+            return subview.sizeThatFits(ProposedViewSize(width: capped, height: nil))
+        }
+    }
+}

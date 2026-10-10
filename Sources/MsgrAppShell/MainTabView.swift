@@ -9,15 +9,16 @@ import SwiftUI
 /// least `MsgrMetric.minHitTarget` tall.
 ///
 /// `chatList` is the Chats tab's model (`AppEnvironment.makeChatList`); nil renders the Chats header over an empty
-/// list.
+/// list. `makeConversation` builds the screen a chat row opens (`AppEnvironment.makeConversation`); nil opens nothing.
 struct MainTabView: View {
     let chatList: ChatListModel?
+    let makeConversation: ConversationFactory?
     @State private var selection: MsgrTab = .chats
 
     var body: some View {
         TabView(selection: $selection) {
             ForEach(MsgrTab.allCases) { tab in
-                tab.screen(chatList: chatList)
+                tab.screen(chatList: chatList, makeConversation: makeConversation)
                     .background(TabBarIdentifiers())
                     .tabItem {
                         Label(tab.title, systemImage: tab.systemImage)
@@ -65,9 +66,9 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     }
 
     @MainActor @ViewBuilder
-    func screen(chatList: ChatListModel?) -> some View {
+    func screen(chatList: ChatListModel?, makeConversation: ConversationFactory?) -> some View {
         switch self {
-        case .chats: ChatsView(model: chatList)
+        case .chats: ChatsView(model: chatList, makeConversation: makeConversation)
         case .calls: CallsView()
         case .stories: StoriesView()
         case .settings: SettingsView()

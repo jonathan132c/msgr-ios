@@ -14,7 +14,8 @@ import SwiftUI
 /// starts the initial upload before the tabs show, a later launch resumes an unfinished one, and every return to the
 /// foreground runs `rotateIfNeeded`. While the initial upload is outstanding a non-blocking "Finishing setup…" banner
 /// sits over the tabs; a refused identity replaces the tabs with the Re-register screen. It also owns the Chats tab's
-/// `ChatListModel` (MSGR-4.5-IOS), built when the device is registered, over the same shared database.
+/// `ChatListModel` (MSGR-4.5-IOS), built when the device is registered, over the same shared database, and hands the
+/// Chats tab the factory for the conversation screen a row opens (MSGR-4.6-IOS).
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -53,7 +54,7 @@ public struct ShellView: View {
                         route = .needsRegistration
                     }
                 } else {
-                    MainTabView(chatList: chatList)
+                    MainTabView(chatList: chatList, makeConversation: conversationFactory)
                         .overlay(alignment: .top) {
                             if preKeySetup?.state == .finishing {
                                 FinishingSetupBanner()
@@ -71,5 +72,13 @@ public struct ShellView: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    /// The conversation screens for the registered credential (MSGR-4.6-IOS), or nil before registration.
+    private var conversationFactory: ConversationFactory? {
+        guard case let .registered(credential) = route else { return nil }
+        return { conversationID in
+            AppEnvironment.launch.makeConversation(conversationID: conversationID, credential: credential)
+        }
     }
 }
