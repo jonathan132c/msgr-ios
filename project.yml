@@ -11,7 +11,9 @@ settings:
   base:
     # The server root; surfaced to the app as the MSGR_BASE_URL Info.plist key and refused at launch unless
     # it is https:// (MsgrBaseURL). Override per configuration or on the xcodebuild command line.
-    MSGR_BASE_URL: https://chat.msgr.app
+    # The production host (msgr-server's deploy/.env MSGR_DOMAIN): sslip.io resolves the name to the host's
+    # static IP, so there is no domain to own.
+    MSGR_BASE_URL: https://chat.3-135-66-6.sslip.io
 targets:
   Msgr:
     type: application
@@ -28,11 +30,26 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr
-        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
+        # App Store upload validation: an iPhone-only portrait app. Without a device family the target
+        # builds for iPad too, and iPad multitasking demands all four orientations.
+        TARGETED_DEVICE_FAMILY: "1"
+        # App/Assets.xcassets/AppIcon.appiconset; actool writes CFBundleIconName into the built Info.plist.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The build number TestFlight requires to rise on every upload: testflight.yml passes
+        # CURRENT_PROJECT_VERSION=<run number>; the plist below reads it.
+        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0"
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: msgr
+        # xcodegen otherwise writes literal "1" / "1.0", ignoring the build settings, so every upload
+        # would carry build 1 and the second would be rejected as a duplicate.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        # Stated here, not as an INFOPLIST_KEY_ build setting: those are ignored once xcodegen writes its
+        # own plist, and upload validation rejects a bundle with no orientations.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # Without this the app launches in legacy compatibility scaling (a 320x480 window).
         UILaunchScreen: {}
         # The app uses only Apple-provided + LibSignalClient crypto; export compliance is handled at submission.
