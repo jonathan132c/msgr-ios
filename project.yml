@@ -38,7 +38,8 @@ targets:
         # The build number TestFlight requires to rise on every upload: testflight.yml passes
         # CURRENT_PROJECT_VERSION=<run number>; the plist below reads it.
         CURRENT_PROJECT_VERSION: "1"
-        MARKETING_VERSION: "1.0"
+        # Keep equal to BuildInfo.version (Sources/MsgrCore), the app's own statement of the same number.
+        MARKETING_VERSION: "0.1.0"
     info:
       path: App/Info.plist
       properties:

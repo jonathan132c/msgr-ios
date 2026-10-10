@@ -1,5 +1,6 @@
 #!/bin/sh
-# Asserts the generated Info.plist keeps App Transport Security strict and an https:// MSGR_BASE_URL.
+# Asserts the generated (source, not built) Info.plist keeps App Transport Security strict, an https://
+# MSGR_BASE_URL, and the two keys the TestFlight upload needs.
 #
 #   sh scripts/check_info_plist.sh [plist] [resolved MSGR_BASE_URL]
 #
