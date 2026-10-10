@@ -4,7 +4,8 @@
 # require the plant's own line to carry `(force_cast)`, remove the plant. Then the same for the
 # MSGR-4.2-IOS `no_logging_of_secrets` custom rule: a `print(` planted under Sources/MsgrRegistration
 # must be flagged. Then the MSGR-4.3-IOS `no_logging_in_storage` rule: a compilable `print(record)` planted under
-# Sources/MsgrStorage must be flagged. Skips (exit 0) without swiftlint, like the lint leg itself — a skipped step proves
+# Sources/MsgrStorage must be flagged. Then the MSGR-4.4-IOS `no_logging_in_protocol` rule: a compilable `print(record)`
+# planted under Sources/MsgrProtocol must be flagged. Skips (exit 0) without swiftlint, like the lint leg itself — a skipped step proves
 # nothing and the output says so.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -15,13 +16,14 @@ fi
 plant=Sources/MsgrCore/LintSelftestPlant.swift
 log_plant=Sources/MsgrRegistration/LintSelftestLogPlant.swift
 storage_plant=Sources/MsgrStorage/LintSelftestStoragePlant.swift
-for f in "$plant" "$log_plant" "$storage_plant"; do
+protocol_plant=Sources/MsgrProtocol/LintSelftestProtocolPlant.swift
+for f in "$plant" "$log_plant" "$storage_plant" "$protocol_plant"; do
   if [ -e "$f" ]; then
     echo "refusing: $f already exists"
     exit 2
   fi
 done
-trap 'rm -f "$plant" "$log_plant" "$storage_plant"' EXIT
+trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant"' EXIT
 printf 'let lintSelftestPlant = 1 as Any as! Int\n' > "$plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$plant:" | grep -q '(force_cast)'; then
@@ -48,6 +50,16 @@ if printf '%s\n' "$out" | grep -F "/$storage_plant:4:" | grep -q '(no_logging_in
   echo "ok: swiftlint --strict rejects a print(record) under Sources/MsgrStorage"
 else
   echo "FAIL: swiftlint --strict did not flag no_logging_in_storage in $storage_plant"
+  printf '%s\n' "$out"
+  exit 1
+fi
+rm -f "$storage_plant"
+printf 'import Foundation\n\nfunc lintSelftestProtocolPlant(_ record: Data) {\n    print(record)\n}\n' > "$protocol_plant"
+out=$(swiftlint lint --strict --quiet 2>&1)
+if printf '%s\n' "$out" | grep -F "/$protocol_plant:4:" | grep -q '(no_logging_in_protocol)'; then
+  echo "ok: swiftlint --strict rejects a print(record) under Sources/MsgrProtocol"
+else
+  echo "FAIL: swiftlint --strict did not flag no_logging_in_protocol in $protocol_plant"
   printf '%s\n' "$out"
   exit 1
 fi

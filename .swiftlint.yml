@@ -60,3 +60,16 @@ custom_rules:
       - string
     message: "No logging in MsgrStorage: record bytes, keys, addresses and acis never reach a log."
     severity: error
+  # MSGR-4.4-IOS: prekey private keys, signatures, key ids and the device credential never reach a log. MsgrProtocol has
+  # no logging call at all. scripts/lint-selftest.sh proves it goes red.
+  no_logging_in_protocol:
+    name: "No logging in MsgrProtocol"
+    included:
+      - "Sources/MsgrProtocol/.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in MsgrProtocol: prekeys, signatures, key ids and credentials never reach a log."
+    severity: error

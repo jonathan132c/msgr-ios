@@ -26,7 +26,10 @@ final class MsgrDatabaseTests: XCTestCase {
     func testMigrationsRunTwiceApplyNothingAndCipherVersionIsSet() throws {
         let database = try MsgrDatabase.open(at: databaseURL(), keychain: InMemoryKeychain())
 
-        XCTAssertEqual(database.migrationsAppliedAtOpen, ["v1_protocol_stores", "v2_conversations_messages"])
+        XCTAssertEqual(
+            database.migrationsAppliedAtOpen,
+            ["v1_protocol_stores", "v2_conversations_messages", "v3_prekey_state"]
+        )
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)
         XCTAssertEqual(try database.migrate(), [], "a second migration run must apply nothing")
 

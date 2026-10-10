@@ -11,6 +11,13 @@
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"
 
+        /// Whether the app was launched by a UI test. The shell then skips everything that would open the real
+        /// database or call the server (the prekey upload): the in-memory keychain holds no `dbKey` for the
+        /// simulator's `msgr.sqlite`, and a UI test must never reach the live host.
+        static func isActive(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            arguments.contains(argument)
+        }
+
         /// The in-memory keychain the launch arguments ask for, or nil to use the real one.
         static func keychain(arguments: [String] = ProcessInfo.processInfo.arguments) -> (any KeychainStoring)? {
             guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1) else {

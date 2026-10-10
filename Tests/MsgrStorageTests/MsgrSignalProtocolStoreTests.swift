@@ -172,6 +172,80 @@ final class MsgrSignalProtocolStoreTests: XCTestCase {
         }
     }
 
+    func testAOneTimeKyberPreKeyUsedTwiceThrows() throws {
+        let party = try makeParty()
+        let record = try kyberRecord(party, id: 7)
+        try party.store.storeKyberPreKey(record, id: 7, context: context)
+        let baseKey = PrivateKey.generate().publicKey
+
+        try party.store.markKyberPreKeyUsed(id: 7, signedPreKeyId: 1, baseKey: baseKey, context: context)
+        XCTAssertThrowsError(
+            try party.store.markKyberPreKeyUsed(
+                id: 7,
+                signedPreKeyId: 1,
+                baseKey: PrivateKey.generate().publicKey,
+                context: context
+            )
+        ) { error in
+            guard case SignalError.invalidMessage = error else { return XCTFail("unexpected \(error)") }
+        }
+        XCTAssertEqual(try party.store.isKyberPreKeyUsed(id: 7), true)
+    }
+
+    func testALastResortKyberPreKeyRefusesOnlyAReplayedBaseKeyAndStaysUnused() throws {
+        let party = try makeParty()
+        let record = try kyberRecord(party, id: 8)
+        try party.store.storeGeneratedPreKeys(
+            preKeys: [],
+            kyberPreKeys: [],
+            signed: nil,
+            lastResort: record,
+            identityKey: party.identity.publicKey.serialize()
+        )
+        let first = PrivateKey.generate().publicKey
+
+        try party.store.markKyberPreKeyUsed(id: 8, signedPreKeyId: 3, baseKey: first, context: context)
+        XCTAssertThrowsError(
+            try party.store.markKyberPreKeyUsed(id: 8, signedPreKeyId: 3, baseKey: first, context: context)
+        ) { error in
+            guard case let SignalError.invalidMessage(message) = error else { return XCTFail("unexpected \(error)") }
+            XCTAssertEqual(message, "reused base key")
+        }
+        XCTAssertNoThrow(
+            try party.store.markKyberPreKeyUsed(
+                id: 8,
+                signedPreKeyId: 3,
+                baseKey: PrivateKey.generate().publicKey,
+                context: context
+            )
+        )
+        XCTAssertNoThrow(
+            try party.store.markKyberPreKeyUsed(id: 8, signedPreKeyId: 4, baseKey: first, context: context),
+            "the same base key under a different signed prekey is a different triple"
+        )
+        XCTAssertEqual(try party.store.isKyberPreKeyUsed(id: 8), false, "a last-resort key was marked used")
+    }
+
+    func testMarkingAnUnknownKyberPreKeyThrowsInvalidKeyIdentifier() throws {
+        let party = try makeParty()
+        XCTAssertThrowsError(
+            try party.store.markKyberPreKeyUsed(
+                id: 99,
+                signedPreKeyId: 1,
+                baseKey: PrivateKey.generate().publicKey,
+                context: context
+            )
+        ) { error in
+            guard case SignalError.invalidKeyIdentifier = error else { return XCTFail("unexpected \(error)") }
+        }
+    }
+
+    private func kyberRecord(_ party: Party, id: UInt32) throws -> KyberPreKeyRecord {
+        let keyPair = KEMKeyPair.generate()
+        let signature = party.identity.privateKey.generateSignature(message: keyPair.publicKey.serialize())
+        return try KyberPreKeyRecord(id: id, timestamp: 42, keyPair: keyPair, signature: signature)
+    }
+
     func testMissingSessionsAreNilOrSessionNotFound() throws {
         let store = try makeParty().store
         let address = try remoteAddress()

@@ -8,13 +8,24 @@ import SwiftUI
 /// Creating it runs the launch checks once (`AppEnvironment.launch`: a non-https `MSGR_BASE_URL` is a fatal error),
 /// installs the tab bar style and reads `CredentialStore.launchState()` — which deletes a corrupt credential (one
 /// without its identity key pair) so registration restarts. It switches to the tabs when registration completes.
+///
+/// A registered device also owns its prekey lifecycle (`PreKeySetupModel`, MSGR-4.4-IOS): registration completion
+/// starts the initial upload before the tabs show, a later launch resumes an unfinished one, and every return to the
+/// foreground runs `rotateIfNeeded`. While the initial upload is outstanding a non-blocking "Finishing setup…" banner
+/// sits over the tabs; a refused identity replaces the tabs with the Re-register screen.
 public struct ShellView: View {
     @State private var route: LaunchState
+    @State private var preKeySetup: PreKeySetupModel?
+    @Environment(\.scenePhase) private var scenePhase
 
     public init() {
         let environment = AppEnvironment.launch
         TabBarStyle.install()
-        _route = State(initialValue: environment.credentialStore.launchState())
+        let route = environment.credentialStore.launchState()
+        _route = State(initialValue: route)
+        if case let .registered(credential) = route {
+            _preKeySetup = State(initialValue: environment.makePreKeySetup(credential: credential))
+        }
     }
 
     public var body: some View {
@@ -22,10 +33,34 @@ public struct ShellView: View {
             switch route {
             case .needsRegistration:
                 RegistrationRootView { credential in
+                    let setup = AppEnvironment.launch.makePreKeySetup(credential: credential)
+                    setup?.start()
+                    preKeySetup = setup
                     route = .registered(credential)
                 }
             case .registered:
-                MainTabView()
+                if preKeySetup?.state == .reregisterRequired {
+                    ReregisterRequiredView {
+                        AppEnvironment.launch.credentialStore.clear()
+                        preKeySetup = nil
+                        route = .needsRegistration
+                    }
+                } else {
+                    MainTabView()
+                        .overlay(alignment: .top) {
+                            if preKeySetup?.state == .finishing {
+                                FinishingSetupBanner()
+                            }
+                        }
+                        .task {
+                            preKeySetup?.start()
+                        }
+                }
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                preKeySetup?.rotateIfNeeded()
             }
         }
         .preferredColorScheme(.dark)

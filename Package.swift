@@ -2,15 +2,15 @@
 // msgr-ios — the native iOS app for msgr, a Signal-style end-to-end-encrypted private messenger.
 //
 // One library per responsibility, a dependency graph that only points DOWN
-// (Core ← {Design, API, Security} ← {Registration, Storage} ← AppShell), and no third-party UI frameworks. Every
-// package also builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI runner)
-// without a simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
+// (Core ← {Design, API, Security} ← {Registration, Storage} ← Protocol ← AppShell), and no third-party UI frameworks.
+// Every package also builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI
+// runner) without a simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
 // UI tests and app-hosted tests live only in project.yml, never here, so `swift test` stays simulator-free.
 //
 // LibSignalClient (the jonathan132c/libsignal-client-swift wrapper: Signal's unmodified Swift sources over a
 // prebuilt SignalFfi.xcframework) is THE protocol implementation for the whole app and the only crypto
-// dependency for messages. MsgrRegistration and MsgrStorage link it. Linking it puts the combined work under
-// AGPL-3.0.
+// dependency for messages. MsgrRegistration, MsgrStorage and MsgrProtocol link it; MsgrAppShell never imports it.
+// Linking it puts the combined work under AGPL-3.0.
 //
 // SQLCipher (inside the duckduckgo/GRDB.swift fork's prebuilt GRDB.xcframework) is the database-at-rest cipher ONLY:
 // it encrypts msgr.sqlite pages and is never used for message cryptography. Only MsgrStorage links it.
@@ -27,6 +27,7 @@ let package = Package(
         .library(name: "MsgrSecurity", targets: ["MsgrSecurity"]),
         .library(name: "MsgrRegistration", targets: ["MsgrRegistration"]),
         .library(name: "MsgrStorage", targets: ["MsgrStorage"]),
+        .library(name: "MsgrProtocol", targets: ["MsgrProtocol"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
     ],
     dependencies: [
@@ -104,11 +105,44 @@ let package = Package(
             ]
         ),
 
+        // The protocol lifecycle over the stores and the client: PreKeyManager (MSGR-4.4-IOS) generates, stores and
+        // uploads one-time EC, one-time Kyber, signed and last-resort Kyber prekeys, rotates the signed prekey every
+        // 48 h, refills the server pools below 10 and prunes stale records, with ids from a persisted monotonic
+        // counter. Never imports MsgrRegistration or SwiftUI; no logging (SwiftLint no_logging_in_protocol).
+        .target(
+            name: "MsgrProtocol",
+            dependencies: [
+                "MsgrStorage",
+                "MsgrAPI",
+                "MsgrSecurity",
+                .product(name: "LibSignalClient", package: "libsignal-client-swift"),
+            ]
+        ),
+        .testTarget(
+            name: "MsgrProtocolTests",
+            dependencies: [
+                "MsgrProtocol",
+                "MsgrStorage",
+                "MsgrSecurity",
+                "MsgrAPI",
+                .product(name: "GRDB", package: "GRDB.swift"),
+                .product(name: "LibSignalClient", package: "libsignal-client-swift"),
+            ]
+        ),
+
         // The app shell: ShellView (launch router between registration and the four-tab navigation), the
-        // registration screens, and the composition root.
+        // registration screens, the prekey setup banner, and the composition root. Never imports LibSignalClient.
         .target(
             name: "MsgrAppShell",
-            dependencies: ["MsgrCore", "MsgrDesign", "MsgrAPI", "MsgrSecurity", "MsgrRegistration"]
+            dependencies: [
+                "MsgrCore",
+                "MsgrDesign",
+                "MsgrAPI",
+                "MsgrSecurity",
+                "MsgrRegistration",
+                "MsgrStorage",
+                "MsgrProtocol",
+            ]
         ),
     ]
 )
