@@ -14,6 +14,29 @@ public enum MsgrColor {
     public static let accent = Color(hex: 0xC8F169)
     public static let onAccent = Color(hex: 0x111A00)
     public static let warn = Color(hex: 0xFFB199)
+
+    /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
+    /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation
+    /// picks one by a stable hash of its id, so the same chat keeps its tint across launches.
+    public static let avatarTints: [MsgrAvatarTint] = [
+        MsgrAvatarTint(background: Color(hex: 0x2B3A1C), foreground: accent),
+        MsgrAvatarTint(background: surface2, foreground: text),
+        MsgrAvatarTint(background: Color(hex: 0x3A2A1C), foreground: warn),
+        MsgrAvatarTint(background: Color(hex: 0x1C2F3A), foreground: Color(hex: 0x9BD3F5)),
+        MsgrAvatarTint(background: Color(hex: 0x2E1F3A), foreground: Color(hex: 0xD8B4F5)),
+    ]
+}
+
+/// One avatar tint: the tile `background` and the initials / icon `foreground` drawn on it. Values live only in
+/// `MsgrColor.avatarTints`.
+public struct MsgrAvatarTint: Sendable {
+    public let background: Color
+    public let foreground: Color
+
+    public init(background: Color, foreground: Color) {
+        self.background = background
+        self.foreground = foreground
+    }
 }
 
 /// Font family names and the PostScript names of the bundled faces. The OFL files ship in the app target
@@ -81,6 +104,89 @@ public enum MsgrMetric {
     public static let screenPadding: CGFloat = 20
     /// Height of the title row.
     public static let headerHeight: CGFloat = 48
+
+    // MARK: Chat list (design/msgr/Main.dc.html)
+
+    /// Height of a conversation row.
+    public static let rowHeight: CGFloat = 68
+    /// Side of a conversation row's avatar.
+    public static let avatarSize: CGFloat = 48
+    /// The avatar's corner radius: half its side, a circle (the ticket's "48 pt circular initials avatar").
+    public static let avatarCornerRadius: CGFloat = avatarSize / 2
+    /// Gap between a row's avatar and its text, and between the request row's icon and its text.
+    public static let rowSpacing: CGFloat = 12
+    /// A conversation's name (Hanken 600).
+    public static let rowNameSize: CGFloat = 16
+    /// Secondary copy: row times, the unread badge, the request subtitle.
+    public static let captionSize: CGFloat = 13
+    /// Height (and minimum width) of the unread badge pill.
+    public static let badgeSize: CGFloat = 22
+    /// Height of the search field.
+    public static let searchFieldHeight: CGFloat = 44
+    /// Corner radius of the search field.
+    public static let searchCornerRadius: CGFloat = 16
+    /// Height of a folder chip (its hit area is still `minHitTarget`).
+    public static let chipHeight: CGFloat = 36
+    /// Corner radius of a folder chip: a capsule.
+    public static let chipCornerRadius: CGFloat = 18
+    /// Gap between chips.
+    public static let chipSpacing: CGFloat = 8
+    /// Side of the header's Camera and More options buttons.
+    public static let headerButtonSize: CGFloat = 44
+    /// Corner radius of the header buttons.
+    public static let headerButtonCornerRadius: CGFloat = 14
+    /// Side of a header or row icon.
+    public static let iconSize: CGFloat = 22
+    /// Height of the message-request row.
+    public static let requestRowHeight: CGFloat = 56
+    /// Corner radius of the message-request row.
+    public static let requestRowCornerRadius: CGFloat = 16
+    /// Side of the message-request row's icon tile.
+    public static let requestIconSize: CGFloat = 40
+    /// Corner radius of the message-request row's icon tile.
+    public static let requestIconCornerRadius: CGFloat = 13
+    /// Side of the New message floating button.
+    public static let fabSize: CGFloat = 56
+    /// Corner radius of the New message floating button.
+    public static let fabCornerRadius: CGFloat = 20
+    /// Gap between the New message button and the tab bar.
+    public static let fabBottomInset: CGFloat = 16
+    /// Gap above the search field and above the chip row.
+    public static let sectionSpacing: CGFloat = 14
+    /// Gap below the chip row.
+    public static let chipRowBottomSpacing: CGFloat = 10
+    /// Horizontal padding inside a chip.
+    public static let chipHorizontalPadding: CGFloat = 16
+    /// Horizontal padding inside the search field.
+    public static let searchHorizontalPadding: CGFloat = 14
+    /// Gap between the search field's magnifier and its text.
+    public static let searchIconSpacing: CGFloat = 10
+    /// Side of the search field's magnifier.
+    public static let searchIconSize: CGFloat = 20
+    /// Gap between the header's buttons.
+    public static let headerButtonSpacing: CGFloat = 4
+    /// Outer horizontal margin of the message-request row.
+    public static let requestRowInset: CGFloat = 12
+    /// Inner horizontal padding of the message-request row.
+    public static let requestRowPadding: CGFloat = 8
+    /// Gap below the message-request row.
+    public static let requestRowBottomSpacing: CGFloat = 4
+    /// Side of small glyphs: the request row's chevron, the New folder plus.
+    public static let smallIconSize: CGFloat = 18
+    /// Side of the floating button's pencil.
+    public static let fabIconSize: CGFloat = 24
+    /// Gap between a row's name line and its preview line.
+    public static let rowTextSpacing: CGFloat = 3
+    /// Horizontal padding inside the unread badge.
+    public static let badgePadding: CGFloat = 6
+    /// Gap between the message-request row's two lines.
+    public static let requestTextSpacing: CGFloat = 2
+    /// Height of the message-request row's chevron.
+    public static let chevronSize: CGFloat = 12
+    /// Width of a 1 px border (chips, the New folder button).
+    public static let hairline: CGFloat = 1
+    /// Dash and gap length of the New folder button's dashed border.
+    public static let dashLength: CGFloat = 3
 }
 
 extension Color {

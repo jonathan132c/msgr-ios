@@ -1,0 +1,171 @@
+import Foundation
+
+/// What a conversation is. Mirrors the `conversations.kind` CHECK constraint (v2).
+public enum ConversationKind: String, Equatable, Sendable {
+    case direct
+    case group
+    case noteToSelf
+}
+
+/// What kind of row a message is. Mirrors the `messages.kind` CHECK constraint (v2).
+public enum MessageKind: String, Equatable, Sendable {
+    case text
+    case system
+}
+
+/// Which conversations the chat list shows (MSGR-4.5-IOS).
+///
+/// Invariants: message requests are never listed (they are counted into `ChatListSnapshot.requestCount`);
+/// `search` is matched locally, case-insensitively (ASCII), as a literal substring of the title, the latest message
+/// body or the draft — `%`, `_` and `\` are escaped, so a search for `%` matches only a literal percent sign.
+public struct ChatListQuery: Equatable, Sendable {
+    /// Only conversations with `unread_count > 0`.
+    public var unreadOnly: Bool
+    /// Only conversations in this folder (`folders.id`); nil for every folder.
+    public var folderID: String?
+    /// The search text; blank (after trimming) means no search.
+    public var search: String
+
+    public init(unreadOnly: Bool = false, folderID: String? = nil, search: String = "") {
+        self.unreadOnly = unreadOnly
+        self.folderID = folderID
+        self.search = search
+    }
+}
+
+/// One conversation as the chat list needs it. Deliberately carries no recipient aci or number: a row can never show
+/// one because it never receives one.
+public struct ChatListEntry: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let kind: ConversationKind
+    /// The display name; nil when unknown (a direct conversation opened by aci before a profile is fetched).
+    public let title: String?
+    public let unreadCount: Int
+    public let pinned: Bool
+    /// The `folders.id` the conversation is filed under, or nil.
+    public let folderID: String?
+    /// The newest message's timestamp, ms-epoch; nil before the first message.
+    public let lastMessageAt: Int64?
+    /// The newest message's plaintext body (read from the encrypted store), or nil.
+    public let latestBody: String?
+    /// The unsent composer text, or nil.
+    public let draft: String?
+
+    public init(
+        id: String,
+        kind: ConversationKind,
+        title: String?,
+        unreadCount: Int,
+        pinned: Bool,
+        folderID: String?,
+        lastMessageAt: Int64?,
+        latestBody: String?,
+        draft: String?
+    ) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.unreadCount = unreadCount
+        self.pinned = pinned
+        self.folderID = folderID
+        self.lastMessageAt = lastMessageAt
+        self.latestBody = latestBody
+        self.draft = draft
+    }
+}
+
+/// A user chat folder (Work, Family, …). Names are unique case-insensitively; `position` orders the chip row.
+public struct ChatFolder: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let name: String
+    public let position: Int
+
+    public init(id: String, name: String, position: Int) {
+        self.id = id
+        self.name = name
+        self.position = position
+    }
+}
+
+/// Everything the chat list renders, read in ONE database read so the rows, folders and request count always agree.
+/// `entries` are ordered pinned first, then newest `lastMessageAt` first (conversations without a message last), then
+/// by id; `folders` by position.
+public struct ChatListSnapshot: Equatable, Sendable {
+    public let entries: [ChatListEntry]
+    public let folders: [ChatFolder]
+    /// How many conversations are pending message requests (never in `entries`).
+    public let requestCount: Int
+
+    public init(entries: [ChatListEntry], folders: [ChatFolder], requestCount: Int) {
+        self.entries = entries
+        self.folders = folders
+        self.requestCount = requestCount
+    }
+}
+
+/// A conversation to insert (`ConversationStore.insertConversation`). The receive path and group creation build these;
+/// so does the DEBUG chat-list fixture.
+public struct NewConversation: Equatable, Sendable {
+    public var id: String
+    public var kind: ConversationKind
+    public var title: String?
+    /// The peer's aci, for a direct conversation; never shown in the list.
+    public var recipientAci: String?
+    public var unreadCount: Int
+    public var pinned: Bool
+    public var folderID: String?
+    public var draft: String?
+    /// A pending message request: counted, never listed.
+    public var isMessageRequest: Bool
+
+    public init(
+        id: String,
+        kind: ConversationKind,
+        title: String?,
+        recipientAci: String? = nil,
+        unreadCount: Int = 0,
+        pinned: Bool = false,
+        folderID: String? = nil,
+        draft: String? = nil,
+        isMessageRequest: Bool = false
+    ) {
+        self.id = id
+        self.kind = kind
+        self.title = title
+        self.recipientAci = recipientAci
+        self.unreadCount = unreadCount
+        self.pinned = pinned
+        self.folderID = folderID
+        self.draft = draft
+        self.isMessageRequest = isMessageRequest
+    }
+}
+
+/// A message row to insert (`ConversationStore.insertMessage`). Inserting one moves its conversation's
+/// `last_message_at` forward (the v4 `messages_bump_conversation` trigger).
+public struct NewMessage: Equatable, Sendable {
+    public var id: String
+    public var conversationID: String
+    /// ms-epoch.
+    public var timestamp: Int64
+    /// The decrypted plaintext body, or nil (an attachment-only message).
+    public var body: String?
+    public var kind: MessageKind
+    public var senderAci: String?
+
+    public init(
+        id: String,
+        conversationID: String,
+        timestamp: Int64,
+        body: String?,
+        kind: MessageKind = .text,
+        senderAci: String? = nil
+    ) {
+        self.id = id
+        self.conversationID = conversationID
+        self.timestamp = timestamp
+        self.body = body
+        self.kind = kind
+        self.senderAci = senderAci
+    }
+}

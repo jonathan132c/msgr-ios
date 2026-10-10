@@ -21,4 +21,15 @@ public enum MsgrStorageError: Error, Equatable, Sendable {
     /// Reserving prekey ids would pass `Int32.max`, the largest key id the server stores. Nothing was reserved; ids are
     /// never wrapped, because a wrapped id would reuse one already published.
     case preKeyIdSpaceExhausted
+    /// A folder name that is blank after trimming whitespace. Nothing was written.
+    case invalidFolderName
+    /// A folder with that name (compared case-insensitively) already exists. Nothing was written.
+    case folderNameTaken
+    /// The string given as an aci is not a UUID. Nothing was written.
+    case invalidAci
+    /// A chat-list write (a folder, an assignment, a message, a conversation) failed in the database; the transaction
+    /// was rolled back.
+    case writeFailed
+    /// Reading the chat list failed in the database (the observation stops; the caller may restart it).
+    case readFailed
 }

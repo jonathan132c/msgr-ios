@@ -1,0 +1,117 @@
+import Foundation
+@testable import MsgrChatsFeature
+import MsgrStorage
+import XCTest
+
+/// The pure row formatting: names, initials, tints, time labels, previews, badges and VoiceOver labels.
+final class ChatRowPresenterTests: XCTestCase {
+    private static let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        return calendar
+    }()
+
+    private let presenter = ChatRowPresenter(
+        now: ChatListFixture.artboardNow(calendar: calendar),
+        calendar: calendar,
+        locale: Locale(identifier: "en_US_POSIX"),
+        tintCount: 5
+    )
+
+    private func at(_ daysAgo: Int, _ hour: Int, _ minute: Int) -> Int64 {
+        let day = Self.calendar.startOfDay(for: presenter.now)
+        let shifted = Self.calendar.date(byAdding: .day, value: -daysAgo, to: day) ?? day
+        let date = Self.calendar.date(bySettingHour: hour, minute: minute, second: 0, of: shifted) ?? shifted
+        return Int64(date.timeIntervalSince1970 * 1000)
+    }
+
+    private func entry(
+        id: String = "c",
+        kind: ConversationKind = .direct,
+        title: String? = "Mara Okafor",
+        unread: Int = 0,
+        pinned: Bool = false,
+        at: Int64? = nil,
+        body: String? = nil,
+        draft: String? = nil
+    ) -> ChatListEntry {
+        ChatListEntry(
+            id: id,
+            kind: kind,
+            title: title,
+            unreadCount: unread,
+            pinned: pinned,
+            folderID: nil,
+            lastMessageAt: at,
+            latestBody: body,
+            draft: draft
+        )
+    }
+
+    func testInitials() {
+        XCTAssertEqual(ChatRowPresenter.initials(for: "Mara Okafor"), "MO")
+        XCTAssertEqual(ChatRowPresenter.initials(for: "Tenants Union"), "TU")
+        XCTAssertEqual(ChatRowPresenter.initials(for: "jonas  reyes lal"), "JR")
+        XCTAssertEqual(ChatRowPresenter.initials(for: "Family"), "FA")
+        XCTAssertEqual(ChatRowPresenter.initials(for: "Q"), "Q")
+    }
+
+    func testTintIndexIsAStableFNV1aHashInRange() {
+        // FNV-1a 64 of "a" is 0xAF63DC4C8601EC8C; mod 5 = 3. Pinned so a change to the hash (or a switch to the
+        // per-process-seeded hashValue) goes red.
+        XCTAssertEqual(ChatRowPresenter.tintIndex(for: "a", count: 5), Int(UInt64(0xAF63_DC4C_8601_EC8C) % 5))
+        for id in ["mara-okafor", "dad", "family", UUID().uuidString] {
+            let index = ChatRowPresenter.tintIndex(for: id, count: 5)
+            XCTAssertTrue((0 ..< 5).contains(index))
+            XCTAssertEqual(index, ChatRowPresenter.tintIndex(for: id, count: 5))
+        }
+    }
+
+    func testTimeLabels() {
+        XCTAssertEqual(presenter.timeLabel(for: entry(at: at(0, 14, 6))), "14:06")
+        XCTAssertEqual(presenter.timeLabel(for: entry(at: at(0, 0, 1))), "00:01")
+        XCTAssertEqual(presenter.timeLabel(for: entry(at: at(1, 23, 59))), "Yesterday")
+        XCTAssertEqual(presenter.timeLabel(for: entry(at: at(2, 9, 0))), "Mon")
+        XCTAssertEqual(presenter.timeLabel(for: entry(at: at(6, 9, 0))), "Thu")
+        XCTAssertEqual(presenter.timeLabel(for: entry(at: at(7, 9, 0))), "30 Sep")
+        XCTAssertEqual(presenter.timeLabel(for: entry(at: nil)), "")
+    }
+
+    func testPinnedNoteToSelfReadsPinned() {
+        let note = entry(kind: .noteToSelf, title: "Note to Self", pinned: true, at: at(0, 9, 30))
+        XCTAssertEqual(presenter.timeLabel(for: note), "Pinned")
+        XCTAssertTrue(presenter.row(for: note).isNoteToSelf)
+        XCTAssertEqual(presenter.timeLabel(for: entry(pinned: true, at: at(0, 14, 6))), "14:06", "only note to self")
+    }
+
+    func testDraftTakesPrecedenceOverTheLatestBody() {
+        XCTAssertEqual(presenter.row(for: entry(body: "See you", draft: "I can cover")).preview, "Draft: I can cover")
+        XCTAssertEqual(presenter.row(for: entry(body: "See you", draft: "  ")).preview, "See you")
+        XCTAssertEqual(presenter.row(for: entry(body: nil)).preview, "")
+    }
+
+    func testBadgeAndVoiceOverLabel() {
+        let unread = presenter.row(for: entry(unread: 2, at: at(0, 14, 6), body: "Call me"))
+        XCTAssertEqual(unread.badgeText, "2")
+        XCTAssertTrue(unread.isUnread)
+        XCTAssertEqual(unread.accessibilityLabel, "Mara Okafor, 14:06, 2 unread")
+
+        let read = presenter.row(for: entry(title: "Dad", at: at(0, 11, 15)))
+        XCTAssertNil(read.badgeText)
+        XCTAssertEqual(read.accessibilityLabel, "Dad, 11:15")
+    }
+
+    func testAnUntitledConversationIsUnknownAndNeverShowsDigits() {
+        let row = presenter.row(for: entry(title: nil, unread: 0, at: nil, body: nil))
+        XCTAssertEqual(row.name, "Unknown")
+        XCTAssertEqual(row.accessibilityLabel, "Unknown")
+        XCTAssertEqual(presenter.row(for: entry(title: "   ")).name, "Unknown")
+        XCTAssertNil(row.name.rangeOfCharacter(from: .decimalDigits))
+    }
+
+    func testRequestCopy() {
+        XCTAssertEqual(ChatRowPresenter.requestTitle(count: 1), "1 message request")
+        XCTAssertEqual(ChatRowPresenter.requestTitle(count: 3), "3 message requests")
+        XCTAssertEqual(ChatRowPresenter.requestSubtitle, "Accept, block or report before they see anything")
+    }
+}

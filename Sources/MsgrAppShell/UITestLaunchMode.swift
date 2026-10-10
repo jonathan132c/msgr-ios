@@ -1,21 +1,80 @@
 #if DEBUG
     import Foundation
     import MsgrAPI
+    import MsgrChatsFeature
     import MsgrRegistration
     import MsgrSecurity
+    import MsgrStorage
 
     /// DEBUG builds only: lets a UI test pick the app's keychain with a launch argument, so it can show registration
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
-    /// without touching the simulator's real Keychain. The whole file is compiled out of Release, so no launch
-    /// argument can bypass `MsgrKeychain` in a shipped build.
+    /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
+    /// `artboard-no-request` or `empty`) in a throwaway database. The whole file is compiled out of Release, so no
+    /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"
+        static let chatsArgument = "-msgr-ui-test-chats"
 
-        /// Whether the app was launched by a UI test. The shell then skips everything that would open the real
-        /// database or call the server (the prekey upload): the in-memory keychain holds no `dbKey` for the
-        /// simulator's `msgr.sqlite`, and a UI test must never reach the live host.
+        /// What the UI-test database is seeded with.
+        enum ChatsFixture: String {
+            /// The Main artboard's seven conversations, two folders and one message request.
+            case artboard
+            /// The same, without the message request.
+            case artboardNoRequest = "artboard-no-request"
+            /// Nothing but Note to Self.
+            case empty
+        }
+
+        /// The calendar the chat fixture is seeded and formatted in: Gregorian in the simulator's time zone.
+        static var fixtureCalendar: Calendar {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .current
+            return calendar
+        }
+
+        /// Whether the app was launched by a UI test. The shell then never opens the real database or calls the server:
+        /// it builds no prekey lifecycle (no `PreKeyManager`, no client), and the chat list's database is a throwaway
+        /// SQLCipher file in a fresh temporary directory (`openSeededDatabase`), never the simulator's `msgr.sqlite`.
         static func isActive(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
             arguments.contains(argument)
+        }
+
+        /// The chat fixture the launch arguments ask for, or nil.
+        static func chatsFixture(arguments: [String] = ProcessInfo.processInfo.arguments) -> ChatsFixture? {
+            guard let index = arguments.firstIndex(of: chatsArgument), arguments.indices.contains(index + 1) else {
+                return nil
+            }
+            return ChatsFixture(rawValue: arguments[index + 1])
+        }
+
+        /// Opens a NEW encrypted database in a fresh temporary directory, keyed through `keychain` (the in-memory one),
+        /// and seeds it with the requested chat fixture. Never touches `MsgrDatabase.defaultURL()`.
+        static func openSeededDatabase(
+            keychain: any KeychainStoring,
+            arguments: [String] = ProcessInfo.processInfo.arguments
+        ) throws(MsgrStorageError) -> MsgrDatabase {
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("msgr-ui-test-\(UUID().uuidString)", isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            } catch {
+                throw .couldNotOpenDatabase
+            }
+            let database = try MsgrDatabase.open(
+                at: directory.appendingPathComponent(MsgrDatabase.fileName, isDirectory: false),
+                keychain: keychain
+            )
+            let fixture = chatsFixture(arguments: arguments)
+            if fixture == .artboard || fixture == .artboardNoRequest {
+                let calendar = fixtureCalendar
+                try ChatListFixture.seedArtboard(
+                    into: ConversationStore(database: database),
+                    now: ChatListFixture.artboardNow(calendar: calendar),
+                    calendar: calendar,
+                    includeRequest: fixture == .artboard
+                )
+            }
+            return database
         }
 
         /// The in-memory keychain the launch arguments ask for, or nil to use the real one.

@@ -28,7 +28,7 @@ final class MsgrDatabaseTests: XCTestCase {
 
         XCTAssertEqual(
             database.migrationsAppliedAtOpen,
-            ["v1_protocol_stores", "v2_conversations_messages", "v3_prekey_state"]
+            ["v1_protocol_stores", "v2_conversations_messages", "v3_prekey_state", "v4_chat_list"]
         )
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)
         XCTAssertEqual(try database.migrate(), [], "a second migration run must apply nothing")
@@ -80,6 +80,38 @@ final class MsgrDatabaseTests: XCTestCase {
         }
 
         try assertSystemSQLiteRejects(url)
+    }
+
+    /// MSGR-4.5-IOS: a version-3 database holding a conversation and its messages upgrades to v4 keeping them, with
+    /// the new columns defaulted (no draft, not a request) and the folders table empty.
+    func testAVersion3DatabaseUpgradesToTheChatListSchemaKeepingConversations() throws {
+        let queue = try DatabaseQueue(path: databaseURL().path)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v3_prekey_state")
+        try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO conversations (id, kind, title, unread_count, last_message_at)
+            VALUES ('c1', 'direct', 'Ada', 3, 5);
+            INSERT INTO messages (id, conversation_id, timestamp, body, kind)
+            VALUES ('m1', 'c1', 5, 'hello', 'text');
+            """)
+        }
+
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.read { db in
+            let row = try XCTUnwrap(try Row.fetchOne(db, sql: "SELECT * FROM conversations WHERE id = 'c1'"))
+            XCTAssertEqual(row["title"] as String?, "Ada")
+            XCTAssertEqual(row["unread_count"] as Int?, 3)
+            XCTAssertEqual(row["last_message_at"] as Int64?, 5)
+            XCTAssertNil(row["draft"] as String?)
+            XCTAssertEqual(row["message_request"] as Int?, 0)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM messages"), 1)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM folders"), 0)
+            XCTAssertEqual(
+                try MsgrMigrations.migrator.appliedIdentifiers(db).sorted(),
+                MsgrMigrations.identifiers.sorted()
+            )
+        }
     }
 
     /// The system `sqlite3` binary (Apple's SQLite, no SQLCipher), when present, also refuses the file.
