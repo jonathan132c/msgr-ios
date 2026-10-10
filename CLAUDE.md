@@ -13,7 +13,7 @@ msgr-ios/
 ├── .gitignore               # ignores .build, generated *.xcodeproj, App/Info.plist
 ├── App/                     # thin @main entry (MsgrApp.swift) that only shows ShellView; Fonts/ (OFL faces + licences); Info.plist is generated
 ├── AppTests/, UITests/      # app-hosted font tests + simulator UI tests (project.yml only; `make uitest`)
-├── scripts/                 # check_info_plist.sh — the gate's ATS / MSGR_BASE_URL assertion
+├── scripts/                 # check_info_plist.sh — the gate's ATS / MSGR_BASE_URL / TestFlight-upload-key assertion
 ├── Sources/
 │   ├── MsgrCore/            # pure value types and invariants (BuildInfo, DeviceName); no dependencies
 │   ├── MsgrDesign/          # design tokens: MsgrColor palette (hex source of truth), MsgrFont names + scaled(_:size:), MsgrMetric sizes
