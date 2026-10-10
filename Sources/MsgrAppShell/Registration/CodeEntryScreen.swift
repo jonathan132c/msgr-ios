@@ -34,7 +34,11 @@ struct CodeEntryScreen: View {
                     code = ""
                     Task { await machine.enterCode(verification) }
                 }
-                TextActionButton(title: "Use another number", identifier: "registration-start-over", isEnabled: true) {
+                TextActionButton(
+                    title: "Use another number",
+                    identifier: "registration-start-over",
+                    isEnabled: machine.state != .verifying
+                ) {
                     machine.startOver()
                 }
             }

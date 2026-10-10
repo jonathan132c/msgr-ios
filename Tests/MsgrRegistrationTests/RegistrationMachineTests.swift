@@ -112,6 +112,26 @@ final class RegistrationMachineTests: XCTestCase {
         XCTAssertTrue(server.requests.isEmpty)
     }
 
+    func testStartOverDuringAnInFlightVerifyDropsTheLateResult() async {
+        let server = Fixture.server(clock: TestClock())
+        let machine = Fixture.machine(server, keychain: InMemoryKeychain())
+        await machine.enterNumber(Fixture.number)
+        let arrived = expectation(description: "verify request reached the server")
+        server.hold(Fixture.verify) { arrived.fulfill() }
+
+        let verifying = Task { await machine.enterCode(Fixture.code) }
+        await fulfillment(of: [arrived], timeout: 5)
+        XCTAssertEqual(machine.state, .verifying)
+        machine.startOver()
+        server.release(Fixture.verify)
+        await verifying.value
+
+        XCTAssertEqual(machine.state, .enteringNumber, "a verify answered after start-over must not move the machine")
+        XCTAssertNil(machine.failure)
+        await machine.register()
+        XCTAssertTrue(server.requests(Fixture.register).isEmpty)
+    }
+
     func testFailureMappingNeverCarriesAResponseBody() {
         let echo = Data(#"{"number":"+15550101234"}"#.utf8)
         XCTAssertEqual(RegistrationMachine.failure(for: .http(status: 400, body: echo)), .server(status: 400))

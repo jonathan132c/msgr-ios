@@ -7,6 +7,7 @@ import Observation
 ///
 /// Invariants:
 /// - Each call acts only from the states its doc names; any other call is ignored (a double tap cannot fire twice).
+/// - A verify answered after `startOver()` is dropped: the late result never moves the machine.
 /// - The number, code and PIN are passed through to `MsgrClient` and never stored on the machine, never put in
 ///   `state` or `failure`, and never logged — this module has no logging call (a SwiftLint rule enforces it).
 /// - Key material is generated once per attempt and reused on a PIN resubmit; it is dropped when the attempt ends.
@@ -27,6 +28,8 @@ public final class RegistrationMachine {
     private let now: @Sendable () -> Date
     private var sessionId: String?
     private var material: RegistrationMaterial?
+    /// Bumped by every restart, so a response that outlived its attempt can tell.
+    private var attempt = 0
 
     public init(
         client: MsgrClient,
@@ -79,8 +82,10 @@ public final class RegistrationMachine {
         guard case let .awaitingCode(availableAt) = state, let sessionId else { return }
         failure = nil
         state = .verifying
+        let started = attempt
         do {
             let response = try await client.verifyCode(sessionId: sessionId, code: code.value)
+            guard attempt == started, state == .verifying else { return }
             if response.verified {
                 state = .verified
             } else {
@@ -88,6 +93,7 @@ public final class RegistrationMachine {
                 state = .awaitingCode(resendAvailableAt: availableAt)
             }
         } catch {
+            guard attempt == started, state == .verifying else { return }
             let mapped = Self.failure(for: error)
             if mapped == .sessionExpired {
                 restart(with: mapped)
@@ -207,6 +213,7 @@ public final class RegistrationMachine {
     }
 
     private func restart(with failure: RegistrationFailure?) {
+        attempt += 1
         sessionId = nil
         material = nil
         self.failure = failure

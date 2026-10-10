@@ -22,6 +22,8 @@ final class RouteStubURLProtocol: URLProtocol {
         private let lock = NSLock()
         private var queues: [String: [RouteResponse]] = [:]
         private var captured: [String: [URLRequest]] = [:]
+        private var holds: [String: @Sendable () -> Void] = [:]
+        private var parked: [String: @Sendable () -> Void] = [:]
 
         func enqueue(_ responses: [RouteResponse], key: String) {
             lock.withLock { queues[key, default: []].append(contentsOf: responses) }
@@ -42,6 +44,26 @@ final class RouteStubURLProtocol: URLProtocol {
         func requests(host: String) -> [URLRequest] {
             lock.withLock { captured[host] ?? [] }
         }
+
+        func hold(key: String, arrived: @escaping @Sendable () -> Void) {
+            lock.withLock { holds[key] = arrived }
+        }
+
+        /// Parks `deliver` when `key` is held (once) and signals the arrival; false when the route is not held.
+        func park(key: String, deliver: @escaping @Sendable () -> Void) -> Bool {
+            let arrived: (@Sendable () -> Void)? = lock.withLock {
+                guard let arrived = holds.removeValue(forKey: key) else { return nil }
+                parked[key] = deliver
+                return arrived
+            }
+            arrived?()
+            return arrived != nil
+        }
+
+        func release(key: String) {
+            let deliver = lock.withLock { parked.removeValue(forKey: key) }
+            deliver?()
+        }
     }
 
     private static let registry = Registry()
@@ -54,6 +76,17 @@ final class RouteStubURLProtocol: URLProtocol {
         /// Queues `responses` (in order) for `route`, e.g. `"POST /v1/registration"`.
         func on(_ route: String, _ responses: RouteResponse...) {
             RouteStubURLProtocol.registry.enqueue(responses, key: host + " " + route)
+        }
+
+        /// Holds the next request for `route` unanswered until `release(route)`; `arrived` runs once it is parked, so a
+        /// test waits on that signal (an expectation with a timeout), never a sleep.
+        func hold(_ route: String, arrived: @escaping @Sendable () -> Void) {
+            RouteStubURLProtocol.registry.hold(key: host + " " + route, arrived: arrived)
+        }
+
+        /// Answers the held request for `route` with its scripted response.
+        func release(_ route: String) {
+            RouteStubURLProtocol.registry.release(key: host + " " + route)
         }
 
         /// Every request the server saw, in arrival order.
@@ -96,7 +129,8 @@ final class RouteStubURLProtocol: URLProtocol {
         if recorded.httpBody == nil, let stream = request.httpBodyStream {
             recorded.httpBody = Self.drain(stream)
         }
-        guard let stub = Self.registry.record(recorded, host: host, key: host + " " + Self.route(of: request)),
+        let key = host + " " + Self.route(of: request)
+        guard let stub = Self.registry.record(recorded, host: host, key: key),
               let url = request.url,
               let response = HTTPURLResponse(
                   url: url,
@@ -108,9 +142,23 @@ final class RouteStubURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return
         }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: stub.body)
-        client?.urlProtocolDidFinishLoading(self)
+        let delivery = Delivery(loader: self, response: response, body: stub.body)
+        if !Self.registry.park(key: key, deliver: { delivery.deliver() }) {
+            delivery.deliver()
+        }
+    }
+
+    /// One response, deliverable now or after a held route is released.
+    private struct Delivery: @unchecked Sendable {
+        let loader: URLProtocol
+        let response: HTTPURLResponse
+        let body: Data
+
+        func deliver() {
+            loader.client?.urlProtocol(loader, didReceive: response, cacheStoragePolicy: .notAllowed)
+            loader.client?.urlProtocol(loader, didLoad: body)
+            loader.client?.urlProtocolDidFinishLoading(loader)
+        }
     }
 
     override func stopLoading() {}
