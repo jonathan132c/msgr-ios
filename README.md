@@ -33,7 +33,8 @@ make gate
 
 That is THE gate: `swift build`, `swift test`, `swiftlint lint --strict`, `swiftformat --lint .`, then
 `make plist-check` (regenerates `App/Info.plist` and asserts no `NSAllowsArbitraryLoads` / exception domains
-and an `https://` `MSGR_BASE_URL`). Locally an absent tool is skipped, never failed — but a present tool's
+and an `https://` `MSGR_BASE_URL`, plus the orientation list and build-number key the TestFlight upload
+needs). Locally an absent tool is skipped, never failed — but a present tool's
 failure fails the gate. CI (`.github/workflows/claude-quality-gate.yml`, `macos-latest`) runs
 `swift build && swift test` and installs the tools so the lint, format and plist legs are required there.
 `make uitest` runs the app-hosted and UI tests on an iOS 17 simulator (`SIMULATOR="iPhone 15" IOS_VERSION=17.5`

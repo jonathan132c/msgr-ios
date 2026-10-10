@@ -14,7 +14,7 @@ msgr-ios/
 ├── .gitignore               # ignores .build, generated *.xcodeproj, App/Info.plist
 ├── App/                     # thin @main entry (MsgrApp.swift) that only shows ShellView; Fonts/ (OFL faces + licences); Info.plist is generated
 ├── AppTests/, UITests/      # app-hosted font + real-Keychain attribute tests, simulator UI tests (project.yml only; `make uitest`)
-├── scripts/                 # check_info_plist.sh (ATS / MSGR_BASE_URL assertion), lint-selftest.sh (proves force_cast and no_logging_of_secrets go red)
+├── scripts/                 # check_info_plist.sh (ATS / MSGR_BASE_URL / TestFlight-upload-key assertion), lint-selftest.sh (proves force_cast and no_logging_of_secrets go red)
 ├── Sources/
 │   ├── MsgrCore/            # pure value types and invariants (BuildInfo, DeviceName, E164/CallingCode, PhoneNumberFormatter, VerificationCode, RegistrationLockPin); no dependencies
 │   ├── MsgrDesign/          # design tokens: MsgrColor palette (hex source of truth), MsgrFont names + scaled(_:size:), MsgrMetric sizes

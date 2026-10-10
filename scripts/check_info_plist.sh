@@ -1,11 +1,14 @@
 #!/bin/sh
-# Asserts the generated Info.plist keeps App Transport Security strict and an https:// MSGR_BASE_URL.
+# Asserts the generated (source, not built) Info.plist keeps App Transport Security strict, an https://
+# MSGR_BASE_URL, and the two keys the TestFlight upload needs.
 #
 #   sh scripts/check_info_plist.sh [plist] [resolved MSGR_BASE_URL]
 #
 # Fails (exit 1) when the plist has NSAllowsArbitraryLoads (any variant) or NSExceptionDomains anywhere, or when
-# MSGR_BASE_URL is missing or does not begin with https://. A `$(SETTING)` value is resolved through
-# `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument supplies the resolved value.
+# MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
+# or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload). A `$(SETTING)`
+# MSGR_BASE_URL is resolved through `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument
+# supplies the resolved value.
 set -eu
 
 plist=${1:-App/Info.plist}
@@ -42,4 +45,12 @@ https://?*) ;;
 *) fail "MSGR_BASE_URL must begin with https:// (resolved to '$url')" ;;
 esac
 
-echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url)"
+# What the nightly TestFlight upload needs from this plist: App Store Connect rejects a bundle with no
+# orientations, and a literal build number makes every upload after the first a duplicate.
+plutil -extract UISupportedInterfaceOrientations.0 raw -o - "$plist" >/dev/null 2>&1 ||
+    fail "$plist has no UISupportedInterfaceOrientations; TestFlight upload validation rejects the bundle"
+version=$(plutil -extract CFBundleVersion raw -o - "$plist" 2>/dev/null) || fail "$plist has no CFBundleVersion"
+[ "$version" = '$(CURRENT_PROJECT_VERSION)' ] ||
+    fail "CFBundleVersion must be \$(CURRENT_PROJECT_VERSION) so each TestFlight build number rises (got '$version')"
+
+echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url, orientations set, build number from the build setting)"
