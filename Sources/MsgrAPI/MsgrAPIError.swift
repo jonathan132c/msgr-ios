@@ -27,3 +27,13 @@ public enum MsgrAPIError: Error, Equatable, Sendable {
     /// A 2xx response whose body did not decode as the route's response type.
     case undecodableResponse(status: Int)
 }
+
+public extension MsgrAPIError {
+    /// The server's machine-readable error code (`ServerErrorEnvelope.error.code`) when this is `.http` and its body is
+    /// the error envelope; nil otherwise. The only way to tell apart statuses the server reuses, such as 409
+    /// `IDENTITY_KEY_MISMATCH` and 409 `PREKEY_POOL_FULL` on `PUT /keys`.
+    var serverErrorCode: String? {
+        guard case let .http(_, body) = self else { return nil }
+        return (try? MsgrWire.makeDecoder().decode(ServerErrorEnvelope.self, from: body))?.error.code
+    }
+}

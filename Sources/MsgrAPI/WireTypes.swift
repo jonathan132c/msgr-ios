@@ -143,6 +143,11 @@ public struct PreKey: Codable, Equatable, Sendable {
 
 /// A signed prekey (EC signed prekey, Kyber last-resort or Kyber one-time): the public key plus the identity
 /// key's signature over it. The server never verifies signatures; clients do.
+///
+/// On the wire an EC `publicKey` is libsignal's 33-byte serialized key and its signature is over those 33 bytes. A
+/// Kyber `publicKey` is the raw 1568-byte ML-KEM-1024 key: libsignal's 1569-byte `KEMPublicKey.serialize()` with its
+/// leading 0x08 type byte removed. A Kyber signature is over the 1569-byte form (0x08 || publicKey), never over the
+/// wire bytes, so a reader prepends 0x08 before building the `KEMPublicKey` or verifying.
 public struct SignedPreKey: Codable, Equatable, Sendable {
     public let keyId: Int
     public let publicKey: Data
@@ -155,7 +160,10 @@ public struct SignedPreKey: Codable, Equatable, Sendable {
     }
 }
 
-/// `PUT /keys` request: the device's full prekey upload.
+/// `PUT /keys` request: the device's prekey upload. `identityKey` is the 33-byte serialized identity public key (the
+/// server refuses a different one with 409 `IDENTITY_KEY_MISMATCH`); the signed and last-resort keys replace the
+/// stored ones; the one-time arrays are added to the pools (each capped at 100, else 409 `PREKEY_POOL_FULL`) and may
+/// be empty. Key encodings: see `SignedPreKey`.
 public struct PreKeyUpload: Codable, Equatable, Sendable {
     public let identityKey: Data
     public let signedPreKey: SignedPreKey
@@ -351,6 +359,19 @@ public struct UsernameLookupResponse: Codable, Equatable, Sendable {
     public init(aci: String) {
         self.aci = aci
     }
+}
+
+/// The server's error body, `{"error":{"code","message","requestId"}}`: `code` is the stable machine-readable reason
+/// (for example `IDENTITY_KEY_MISMATCH` or `PREKEY_POOL_FULL`, which share status 409 on `PUT /keys`).
+public struct ServerErrorEnvelope: Decodable, Equatable, Sendable {
+    /// The `error` object.
+    public struct Detail: Decodable, Equatable, Sendable {
+        public let code: String
+        public let message: String?
+        public let requestId: String?
+    }
+
+    public let error: Detail
 }
 
 /// 423 body: how long the registration lock still holds.

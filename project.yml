@@ -24,7 +24,7 @@ targets:
         createIntermediateGroups: true
     dependencies:
       - package: Msgr
-        products: [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrAppShell]
+        products: [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrAppShell]
     # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
     settings:
       base:

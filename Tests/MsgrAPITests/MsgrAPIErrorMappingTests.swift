@@ -85,4 +85,44 @@ final class MsgrAPIErrorMappingTests: XCTestCase {
         let aci = try await client.lookupUsername(hash: "abc")
         XCTAssertNil(aci)
     }
+
+    // MARK: Server error codes (MSGR-4.4-IOS: PUT /keys answers 409 for two different reasons)
+
+    /// Uploads an empty prekey batch against a stub answering `response` and returns the thrown error.
+    private func uploadError(for response: StubResponse) async -> MsgrAPIError? {
+        let (client, _) = StubURLProtocol.makeClient(responding: response, credential: credential)
+        let key = SignedPreKey(keyId: 1, publicKey: Data([5]), signature: Data([1]))
+        do throws(MsgrAPIError) {
+            try await client.uploadPreKeys(PreKeyUpload(
+                identityKey: Data([5]),
+                signedPreKey: key,
+                pqLastResortPreKey: key,
+                oneTimePreKeys: [],
+                pqOneTimePreKeys: []
+            ))
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    func testServerErrorCodeNamesAnIdentityKeyMismatch409() async {
+        let body = Data(#"{"error":{"code":"IDENTITY_KEY_MISMATCH","message":"m","requestId":"r"}}"#.utf8)
+        let error = await uploadError(for: StubResponse(status: 409, body: body))
+        XCTAssertEqual(error, .http(status: 409, body: body))
+        XCTAssertEqual(error?.serverErrorCode, "IDENTITY_KEY_MISMATCH")
+    }
+
+    func testServerErrorCodeNamesAPrekeyPoolFull409() async {
+        let body = Data(#"{"error":{"code":"PREKEY_POOL_FULL","message":"m","requestId":"r"}}"#.utf8)
+        let error = await uploadError(for: StubResponse(status: 409, body: body))
+        XCTAssertEqual(error?.serverErrorCode, "PREKEY_POOL_FULL")
+    }
+
+    func testServerErrorCodeIsNilWithoutTheEnvelope() async {
+        let notEnvelope = await uploadError(for: StubResponse(status: 409, body: Data("boom".utf8)))
+        XCTAssertNil(notEnvelope?.serverErrorCode)
+        XCTAssertNil(MsgrAPIError.unauthorized.serverErrorCode)
+        XCTAssertNil(MsgrAPIError.http(status: 500, body: Data(#"{"error":{}}"#.utf8)).serverErrorCode)
+    }
 }

@@ -18,4 +18,7 @@ public enum MsgrStorageError: Error, Equatable, Sendable {
     case identityMissing
     /// A stored row does not hold what its column promises (for example an unknown trust value).
     case corruptRecord
+    /// Reserving prekey ids would pass `Int32.max`, the largest key id the server stores. Nothing was reserved; ids are
+    /// never wrapped, because a wrapped id would reuse one already published.
+    case preKeyIdSpaceExhausted
 }

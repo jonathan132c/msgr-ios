@@ -230,17 +230,68 @@ extension MsgrSignalProtocolStore: KyberPreKeyStore {
         }
     }
 
-    /// Sets `used = 1`. Base-key replay tracking for last-resort keys is MSGR-4.4-IOS's (Kyber usage semantics).
+    /// Records that a session was established from Kyber prekey `id` (LibSignalClient calls this while processing a
+    /// PreKeySignalMessage):
+    /// - a one-time record (`last_resort = 0`) is marked `used = 1`; one already used throws
+    ///   `SignalError.invalidMessage("kyber prekey reused")`, because the server serves and pops each one-time key
+    /// once;
+    /// - a last-resort record (`last_resort = 1`) is shared by every sender, so it is never marked used; instead the
+    ///   triple (id, `signedPreKeyId`, `baseKey`) is recorded and a repeat throws
+    ///   `SignalError.invalidMessage("reused base key")`, as libsignal's in-memory store does.
+    /// An unknown id throws `invalidKeyIdentifier`.
     public func markKyberPreKeyUsed(
         id: UInt32,
-        signedPreKeyId _: UInt32,
-        baseKey _: PublicKey,
+        signedPreKeyId: UInt32,
+        baseKey: PublicKey,
         context _: StoreContext
     ) throws {
-        try database.queue.write { db in
+        let baseKeyBytes = baseKey.serialize()
+        let outcome: KyberUse = try database.queue.write { db in
+            guard let row = try Row.fetchOne(
+                db,
+                sql: "SELECT used, last_resort FROM kyber_pre_keys WHERE id = ?",
+                arguments: [id]
+            ) else { return .unknown }
+            let lastResort: Bool = row["last_resort"]
+            if lastResort {
+                let seen = try Bool.fetchOne(
+                    db,
+                    sql: """
+                    SELECT 1 FROM kyber_base_keys_seen WHERE kyber_id = ? AND signed_pre_key_id = ? AND base_key = ?
+                    """,
+                    arguments: [id, signedPreKeyId, baseKeyBytes]
+                ) ?? false
+                guard !seen else { return .reusedBaseKey }
+                try db.execute(
+                    sql: "INSERT INTO kyber_base_keys_seen (kyber_id, signed_pre_key_id, base_key) VALUES (?, ?, ?)",
+                    arguments: [id, signedPreKeyId, baseKeyBytes]
+                )
+                return .recorded
+            }
+            let used: Bool = row["used"]
+            guard !used else { return .reusedOneTime }
             try db.execute(sql: "UPDATE kyber_pre_keys SET used = 1 WHERE id = ?", arguments: [id])
+            return .recorded
+        }
+        switch outcome {
+        case .recorded:
+            return
+        case .unknown:
+            throw SignalError.invalidKeyIdentifier("no kyber prekey with this identifier")
+        case .reusedOneTime:
+            throw SignalError.invalidMessage("kyber prekey reused")
+        case .reusedBaseKey:
+            throw SignalError.invalidMessage("reused base key")
         }
     }
+}
+
+/// What one `markKyberPreKeyUsed` transaction found; the error is thrown after the write block commits or rolls back.
+private enum KyberUse {
+    case recorded
+    case unknown
+    case reusedOneTime
+    case reusedBaseKey
 }
 
 // MARK: SessionStore

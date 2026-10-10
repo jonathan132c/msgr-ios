@@ -63,3 +63,50 @@ gate run; this is the human-visible version.
   custom rule at the plant: `ManualLintPlant.swift:4:5: error: No logging in MsgrStorage Violation: No logging in
   MsgrStorage: record bytes, keys, addresses and acis never reach a log. (no_logging_in_storage)`.
 - After step 3, `swiftlint lint --strict` passes again.
+
+## MSGR-4.4-IOS — live prekey upload
+
+Proves the device publishes a full, correctly signed prekey set to a real msgr-server after registration, and that a
+second device fetches a bundle whose signatures verify. `PreKeyManagerInitialBatchTests` pins the same shape against a
+stub on every `swift test`; this is the live version.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" above (local msgr-server with
+   `VERIFICATION_SENDER=log`, caddy TLS on `localhost:8443`, simulator Keychain reset and root trust, a DEBUG build with
+   `MSGR_BASE_URL=https://localhost:8443`, register). Leave the app running and wait until the **Finishing setup…**
+   banner over the Chats tab disappears.
+2. Read this device's credential in Xcode's debugger (a DEBUG build; no product code exposes it): pause the app, then
+   `expr -l Swift -- import MsgrSecurity` and
+   `po String(decoding: try! MsgrKeychain().get(.deviceCredential)!, as: UTF8.self)`. It prints
+   `{"aci":"…","deviceId":1,"password":"…"}`. In a terminal: `export ACI=<aci> PW=<password>`. Resume the app.
+3. `curl -s -u "$ACI.1:$PW" https://localhost:8443/v1/keys/count`
+   (add `--cacert "<path to caddy root.crt>"` if the Mac does not trust the caddy root).
+4. Register a second device with curl (number `+15550101235`, a throwaway identity key and password):
+
+   ```sh
+   SID=$(curl -s -X POST https://localhost:8443/v1/registration/session -H 'Content-Type: application/json' \
+     -d '{"number":"+15550101235"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["sessionId"])')
+   curl -s -X POST "https://localhost:8443/v1/registration/session/$SID/code" -H 'Content-Type: application/json' \
+     -d '{"transport":"sms"}'
+   # read the 6-digit code for this session from the server log
+   curl -s -X PUT "https://localhost:8443/v1/registration/session/$SID/verify" -H 'Content-Type: application/json' \
+     -d '{"code":"<code>"}'
+   IK=$(python3 -c 'import base64,os; print(base64.b64encode(b"\x05" + os.urandom(32)).decode())')
+   PW2=$(python3 -c 'import base64,os; print(base64.b64encode(os.urandom(32)).decode())')
+   ACI2=$(curl -s -X POST https://localhost:8443/v1/registration -H 'Content-Type: application/json' \
+     -d "{\"sessionId\":\"$SID\",\"identityKey\":\"$IK\",\"registrationId\":42,\"device\":{\"name\":\"curl\",\"password\":\"$PW2\"}}" \
+     | python3 -c 'import json,sys; print(json.load(sys.stdin)["aci"])')
+   ```
+
+5. Fetch the first device's bundle as the second device:
+   `curl -s -u "$ACI2.1:$PW2" "https://localhost:8443/v1/keys/$ACI/1" > /tmp/bundle.json`.
+6. Verify it: `MSGR_LIVE_BUNDLE=/tmp/bundle.json swift test --filter LiveBundleVerificationTests`.
+
+**Expected observation**
+
+- Step 3 prints `{"oneTime":100,"pqOneTime":100}`.
+- Step 5's `/tmp/bundle.json` carries `identityKey` and one device with `signedPreKey`, `preKey` and `pqPreKey`.
+- Step 6 reports the test as passed, not skipped: `signedPreKey.signature` verifies against `identityKey` over the
+  33-byte key, and `pqPreKey.signature` verifies over `0x08 || publicKey` (the key itself is 1568 bytes).
+- No key, aci or password appears in the Xcode console or the device log at any point.

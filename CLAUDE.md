@@ -1,36 +1,38 @@
 # msgr-ios
 
-The native iOS (iPhone, iOS 17+) SwiftUI client for msgr, a Signal-style end-to-end-encrypted private messenger, built as a downward-only SwiftPM module stack (MsgrCore <- {MsgrDesign, MsgrAPI, MsgrSecurity} <- {MsgrRegistration, MsgrStorage} <- MsgrAppShell) with a thin xcodegen-generated app target; registration (MSGR-4.2-IOS) links LibSignalClient for key generation, and MsgrStorage (MSGR-4.3-IOS) holds the LibSignalClient protocol stores in a SQLCipher-encrypted database.
+The native iOS (iPhone, iOS 17+) SwiftUI client for msgr, a Signal-style end-to-end-encrypted private messenger, built as a downward-only SwiftPM module stack (MsgrCore <- {MsgrDesign, MsgrAPI, MsgrSecurity} <- {MsgrRegistration, MsgrStorage} <- MsgrProtocol <- MsgrAppShell) with a thin xcodegen-generated app target; registration (MSGR-4.2-IOS) links LibSignalClient for key generation, MsgrStorage (MSGR-4.3-IOS) holds the LibSignalClient protocol stores in a SQLCipher-encrypted database, and MsgrProtocol (MSGR-4.4-IOS) publishes and rotates the device's prekeys.
 
 ## Project Layout
 ```
 msgr-ios/
-├── Package.swift            # SwiftPM manifest: MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrAppShell libraries + their test targets; LibSignalClient pinned exact 0.105.0, duckduckgo/GRDB.swift (GRDB + SQLCipher) exact 3.0.0; encodes the downward-only dependency graph
+├── Package.swift            # SwiftPM manifest: MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrAppShell libraries + their test targets; LibSignalClient pinned exact 0.105.0, duckduckgo/GRDB.swift (GRDB + SQLCipher) exact 3.0.0; encodes the downward-only dependency graph
 ├── Package.resolved         # committed; CI's .build cache key hashes it
 ├── project.yml              # xcodegen manifest: app target (bundle id com.jonathanecole.msgr, iOS 17, Swift 6 strict concurrency, Info.plist keys, UIAppFonts, MSGR_BASE_URL) + MsgrAppTests/MsgrUITests
 ├── Makefile                 # build/test/lint/format/xcodeproj targets; `make gate` is THE gate
-├── .swiftlint.yml           # SwiftLint rules (strict, force_unwrapping, line length 120/140, no_logging_of_secrets and no_logging_in_storage custom rules)
+├── .swiftlint.yml           # SwiftLint rules (strict, force_unwrapping, line length 120/140, no_logging_of_secrets, no_logging_in_storage and no_logging_in_protocol custom rules)
 ├── .swiftformat             # SwiftFormat rules (Swift 6.0, indent 4, maxwidth 120, header strip)
 ├── .gitignore               # ignores .build, generated *.xcodeproj, App/Info.plist
 ├── App/                     # thin @main entry (MsgrApp.swift) that only shows ShellView; Fonts/ (OFL faces + licences); Info.plist is generated
 ├── AppTests/, UITests/      # app-hosted font + real-Keychain attribute tests, simulator UI tests (project.yml only; `make uitest`)
-├── scripts/                 # check_info_plist.sh (ATS / MSGR_BASE_URL / TestFlight-upload-key assertion), lint-selftest.sh (proves force_cast, no_logging_of_secrets and no_logging_in_storage go red)
+├── scripts/                 # check_info_plist.sh (ATS / MSGR_BASE_URL / TestFlight-upload-key assertion), lint-selftest.sh (proves force_cast, no_logging_of_secrets, no_logging_in_storage and no_logging_in_protocol go red)
 ├── Sources/
 │   ├── MsgrCore/            # pure value types and invariants (BuildInfo, DeviceName, E164/CallingCode, PhoneNumberFormatter, VerificationCode, RegistrationLockPin); no dependencies
 │   ├── MsgrDesign/          # design tokens: MsgrColor palette (hex source of truth), MsgrFont names + scaled(_:size:), MsgrMetric sizes
 │   ├── MsgrAPI/             # MsgrClient (non-logging URLSession wrapper), wire Codable types, MsgrAPIError, MsgrBaseURL
 │   ├── MsgrSecurity/        # MsgrKeychain (SecItem, WhenUnlockedThisDeviceOnly, non-synchronizable), KeychainStoring, InMemoryKeychain, KeychainItem
 │   ├── MsgrRegistration/    # RegistrationMachine, RegistrationState/Failure, LibSignalClient key material, DeviceNameCipher, CredentialStore (atomic write, launch state)
-│   ├── MsgrStorage/         # MsgrDatabase (SQLCipher msgr.sqlite keyed from Keychain dbKey, one DatabaseQueue), MsgrMigrations (forward-only), MsgrSignalProtocolStore (LibSignalClient's six stores), IdentityTrust, MsgrStorageError
-│   └── MsgrAppShell/        # ShellView (launch router), MainTabView (four tabs), Registration/ screens, placeholder tab screens, AppEnvironment, DEBUG-only UITestLaunchMode
+│   ├── MsgrStorage/         # MsgrDatabase (SQLCipher msgr.sqlite keyed from Keychain dbKey, one DatabaseQueue), MsgrMigrations (forward-only), MsgrSignalProtocolStore (LibSignalClient's six stores), PreKeyState (prekey_state row, id counter), IdentityTrust, MsgrStorageError
+│   ├── MsgrProtocol/        # PreKeyManager (initial batch, 48 h rotation, pool refill, prune), PreKeyFailure, KyberWireKey (1568-byte wire form), UploadBackoff, PreKeyClock
+│   └── MsgrAppShell/        # ShellView (launch router), MainTabView (four tabs), Registration/ screens, placeholder tab screens, PreKeySetupModel + FinishingSetupBanner/ReregisterRequiredView, AppEnvironment, DEBUG-only UITestLaunchMode
 ├── Tests/
 │   ├── MsgrCoreTests/       # XCTest suites for MsgrCore (BuildInfo, DeviceName, E164, PhoneNumberFormatter, SecretValue)
 │   ├── MsgrAPITests/        # XCTest suites for MsgrAPI over a stubbed URLProtocol (auth, error mapping, wire types, base URL)
 │   ├── MsgrSecurityTests/   # Keychain query attributes, InMemoryKeychain contract
 │   ├── MsgrRegistrationTests/ # the machine over RouteStubURLProtocol (per-route FIFO), credential store atomicity, resend, cipher
-│   └── MsgrStorageTests/    # encrypted database (migrations, ciphertext on disk, dbKey lifecycle), store round trips + identity trust, two-party session round trip
+│   ├── MsgrStorageTests/    # encrypted database (migrations, ciphertext on disk, dbKey lifecycle), store round trips + identity trust + Kyber usage, prekey_state, two-party session round trip
+│   └── MsgrProtocolTests/   # PreKeyManager over RouteStubURLProtocol (with a credential) + an injected clock and sleeper: upload shape/signatures, rotation, refill, crash re-run, backoff, wire-bundle sessions; env-gated LiveBundleVerificationTests
 └── docs/
-    ├── manual-tests.md      # manual end-to-end steps (register against a local msgr-server, the storage print lint rule)
+    ├── manual-tests.md      # manual end-to-end steps (register against a local msgr-server, the storage print lint rule, live prekey upload)
     └── signal-blueprint.md  # Signal features/algorithms/protocol build guide used as the build reference
 ```
 
@@ -47,13 +49,14 @@ msgr-ios/
 - Generated artifacts (Xcode project, Info.plist) are produced via `make xcodeproj` from project.yml, never edited by hand.
 
 ## Key Invariants — Never Break These
-- Module dependencies only point DOWN: MsgrCore (no deps) <- {MsgrDesign, MsgrAPI, MsgrSecurity} <- {MsgrRegistration, MsgrStorage} <- MsgrAppShell <- App; MsgrDesign, MsgrAPI and MsgrSecurity never import each other, nor do MsgrRegistration and MsgrStorage; LibSignalClient is linked only by MsgrRegistration and MsgrStorage (AppShell never imports it); GRDB/SQLCipher is linked only by MsgrStorage; MsgrRegistration and MsgrStorage never import SwiftUI. MsgrCore never imports SwiftUI or any other package module; enforced by Package.swift target dependencies.
+- Module dependencies only point DOWN: MsgrCore (no deps) <- {MsgrDesign, MsgrAPI, MsgrSecurity} <- {MsgrRegistration, MsgrStorage} <- MsgrProtocol <- MsgrAppShell <- App; MsgrDesign, MsgrAPI and MsgrSecurity never import each other, nor do MsgrRegistration and MsgrStorage; MsgrProtocol never imports MsgrRegistration or SwiftUI; LibSignalClient is linked only by MsgrRegistration, MsgrStorage and MsgrProtocol (AppShell never imports it); GRDB/SQLCipher is linked only by MsgrStorage; MsgrRegistration and MsgrStorage never import SwiftUI. MsgrCore never imports SwiftUI or any other package module; enforced by Package.swift target dependencies.
 - No third-party UI frameworks; all message cryptography comes only from LibSignalClient (the jonathan132c/libsignal-client-swift wrapper, never signalapp/libsignal directly) — never another crypto library, never a hand-rolled primitive or reimplementation of X3DH/PQXDH/Double Ratchet/Sesame. The single carve-out is SQLCipher (via the duckduckgo/GRDB.swift fork, exact 3.0.0), and only as the database-at-rest page cipher in MsgrStorage — never for message or key crypto.
 - All message content is end-to-end encrypted on device by LibSignalClient; the server only ever sees ciphertext and routing metadata.
 - Device credentials (identity keys, registration, auth tokens) live only in the Keychain with a ThisDeviceOnly accessibility class — never in UserDefaults, never in iCloud backups. MsgrKeychain writes every item WhenUnlockedThisDeviceOnly, non-synchronizable, in the data-protection keychain.
 - CredentialStore writes identityKeyPair, registrationId, then deviceCredential LAST (all or none); a credential without its keys is corrupt, deleted, and registration restarts. The registration-lock PIN is never stored.
 - The phone number, verification code and PIN never reach os_log/print or an error description: no logging call in MsgrSecurity, MsgrRegistration or MsgrAppShell/Registration (SwiftLint no_logging_of_secrets), RegistrationFailure never wraps MsgrAPIError, and E164/VerificationCode/RegistrationLockPin redact their descriptions.
 - The local database is encrypted at rest with a key held in the Keychain: SQLCipher keyed from the Keychain dbKey (32 bytes from SecRandomCopyBytes, created only when neither key nor file exists), cipher_memory_security ON, iOS file protection completeUntilFirstUserAuthentication. A missing dbKey with an existing msgr.sqlite throws MsgrStorageError.keyMissingForExistingDatabase and touches nothing — the key is never re-created; a Keychain read error is keychainUnavailable, never "no key". MsgrSignalProtocolStore stores records only as serialize() bytes, runs every method in the one GRDB write queue, and refuses a changed identity for sending until markIdentityTrusted. No logging call in MsgrStorage (SwiftLint no_logging_in_storage).
+- Prekeys (MSGR-4.4-IOS): every key id comes from the one monotonic `prekey_state.next_key_id` counter, reserved and committed BEFORE the key is generated, never reused and never wrapped past Int32.max (`preKeyIdSpaceExhausted`); the initial-upload, uploaded-signed and uploaded-last-resort markers are set only after a 2xx, so a crash re-runs idempotently. On the wire an EC key is its 33-byte serialize(); a Kyber key is the raw 1568 bytes (KEMPublicKey.serialize() minus its 0x08 type byte, `KyberWireKey` refuses anything else) and its signature is over 0x08 || key. A one-time Kyber record is marked used once (a second use throws); a last-resort one is never marked used but refuses a repeated (id, signed id, base key). 409 IDENTITY_KEY_MISMATCH is the fatal Re-register state; 409 PREKEY_POOL_FULL falls back to count-and-refill. No logging call in MsgrProtocol (SwiftLint no_logging_in_protocol). In a UI-test launch the shell builds no PreKeyManager (no database, no network).
 - Screenshots and screen recording are blocked on sensitive screens (conversations, linking, recovery). Anything weakening a security-posture rule is a security review, not a code review.
 - Every package also builds for macOS (platforms iOS 17 / macOS 14) so `swift build` / `swift test` run on any Apple-silicon Mac and on the hosted CI runner without a simulator (the LibSignalClient xcframework has a macOS arm64 slice only).
 - Msgr.xcodeproj and App/Info.plist are generated from project.yml by xcodegen and must never be committed or hand-edited; change project.yml instead.
