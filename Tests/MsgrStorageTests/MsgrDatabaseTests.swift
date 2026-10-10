@@ -1,0 +1,200 @@
+import Foundation
+import GRDB
+import LibSignalClient
+import MsgrSecurity
+@testable import MsgrStorage
+import XCTest
+
+final class MsgrDatabaseTests: XCTestCase {
+    private var directory: URL?
+
+    override func setUpWithError() throws {
+        directory = try Fixture.tempDirectory()
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func databaseURL() throws -> URL {
+        try Fixture.databaseURL(in: XCTUnwrap(directory))
+    }
+
+    /// AC1: the second migration run applies nothing, and SQLCipher (not the system SQLite) is linked.
+    func testMigrationsRunTwiceApplyNothingAndCipherVersionIsSet() throws {
+        let database = try MsgrDatabase.open(at: databaseURL(), keychain: InMemoryKeychain())
+
+        XCTAssertEqual(database.migrationsAppliedAtOpen, ["v1_protocol_stores", "v2_conversations_messages"])
+        XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)
+        XCTAssertEqual(try database.migrate(), [], "a second migration run must apply nothing")
+
+        let version = try XCTUnwrap(try database.cipherVersion(), "PRAGMA cipher_version is nil: SQLCipher not linked")
+        XCTAssertFalse(version.isEmpty)
+    }
+
+    func testReopeningAnExistingDatabaseAppliesNoMigration() throws {
+        let url = try databaseURL()
+        let keychain = InMemoryKeychain()
+        try MsgrDatabase.open(at: url, keychain: keychain).close()
+
+        let reopened = try MsgrDatabase.open(at: url, keychain: keychain)
+
+        XCTAssertEqual(reopened.migrationsAppliedAtOpen, [])
+    }
+
+    /// AC2: the file is ciphertext — no SQLite header — and plain SQLite cannot read it.
+    func testFileIsCiphertextAndPlainSQLiteCannotOpenIt() throws {
+        let url = try databaseURL()
+        let keychain = Fixture.registeredKeychain()
+        let database = try MsgrDatabase.open(at: url, keychain: keychain)
+        let store = MsgrSignalProtocolStore(database: database, keychain: keychain)
+        try store.storePreKey(PreKeyRecord(id: 7, privateKey: PrivateKey.generate()), id: 7, context: NullContext())
+        try database.close()
+
+        let handle = try FileHandle(forReadingFrom: url)
+        let header = try XCTUnwrap(try handle.read(upToCount: 16))
+        try handle.close()
+        XCTAssertEqual(header.count, 16)
+        XCTAssertNotEqual(header, Data("SQLite format 3\0".utf8), "the file starts with the plain SQLite header")
+
+        // Without a key, SQLCipher behaves exactly like plain SQLite.
+        var readonly = Configuration()
+        readonly.readonly = true
+        XCTAssertThrowsError(
+            try {
+                let plain = try DatabaseQueue(path: url.path, configuration: readonly)
+                _ = try plain.read { db in try Int.fetchOne(db, sql: "SELECT count(*) FROM sqlite_master") }
+            }()
+        ) { error in
+            let databaseError = error as? DatabaseError
+            XCTAssertEqual(databaseError?.resultCode, .SQLITE_NOTADB, "\(error)")
+            XCTAssertTrue(
+                databaseError?.message?.contains("file is not a database") ?? false,
+                "unexpected message: \(String(describing: databaseError?.message))"
+            )
+        }
+
+        try assertSystemSQLiteRejects(url)
+    }
+
+    /// The system `sqlite3` binary (Apple's SQLite, no SQLCipher), when present, also refuses the file.
+    private func assertSystemSQLiteRejects(_ url: URL) throws {
+        let sqlite = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        guard FileManager.default.isExecutableFile(atPath: sqlite.path) else { return }
+        let process = Process()
+        process.executableURL = sqlite
+        process.arguments = [url.path, "SELECT count(*) FROM sqlite_master;"]
+        let stderr = Pipe()
+        process.standardError = stderr
+        process.standardOutput = Pipe()
+        try process.run()
+        let output = stderr.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let message = String(bytes: output, encoding: .utf8) ?? ""
+        XCTAssertNotEqual(process.terminationStatus, 0)
+        XCTAssertTrue(message.contains("file is not a database"), message)
+    }
+
+    /// AC5: no dbKey + an existing file is fatal, and neither the file nor the Keychain is touched.
+    func testMissingKeyWithExistingFileThrowsAndLeavesTheFileUntouched() throws {
+        let url = try databaseURL()
+        try MsgrDatabase.open(at: url, keychain: InMemoryKeychain()).close()
+        let bytesBefore = try Data(contentsOf: url)
+        let modifiedBefore = try modificationDate(url)
+        let emptyKeychain = InMemoryKeychain()
+
+        do {
+            _ = try MsgrDatabase.open(at: url, keychain: emptyKeychain)
+            XCTFail("open succeeded without the key")
+        } catch {
+            XCTAssertEqual(error, .keyMissingForExistingDatabase)
+        }
+
+        XCTAssertEqual(try Data(contentsOf: url), bytesBefore, "the database file was modified")
+        XCTAssertEqual(try modificationDate(url), modifiedBefore)
+        XCTAssertEqual(emptyKeychain.accounts, [], "a new dbKey was minted over an existing database")
+        for suffix in ["-journal", "-wal", "-shm"] {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path + suffix), "\(suffix) sidecar appeared")
+        }
+    }
+
+    func testFreshDatabaseCreatesA32ByteKeyOnceAndReopenReusesIt() throws {
+        let url = try databaseURL()
+        let keychain = InMemoryKeychain()
+        try MsgrDatabase.open(at: url, keychain: keychain).close()
+        let key = try XCTUnwrap(try keychain.get(.dbKey))
+        XCTAssertEqual(key.count, MsgrDatabase.keyLength)
+        XCTAssertEqual(keychain.accounts, [KeychainItem.dbKey.rawValue])
+
+        let reopened = try MsgrDatabase.open(at: url, keychain: keychain)
+
+        XCTAssertEqual(try keychain.get(.dbKey), key, "reopening replaced the key")
+        XCTAssertNotNil(try reopened.cipherVersion())
+    }
+
+    func testAKeyThatIsNot32BytesIsRejected() throws {
+        let url = try databaseURL()
+        let keychain = InMemoryKeychain(seed: [KeychainItem.dbKey.rawValue: Data(repeating: 1, count: 16)])
+
+        do {
+            _ = try MsgrDatabase.open(at: url, keychain: keychain)
+            XCTFail("open accepted a 16-byte key")
+        } catch {
+            XCTAssertEqual(error, .invalidKey)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testAWrongKeyFailsAtOpen() throws {
+        let url = try databaseURL()
+        try MsgrDatabase.open(at: url, keychain: InMemoryKeychain()).close()
+        let wrong = InMemoryKeychain(seed: [KeychainItem.dbKey.rawValue: Data(repeating: 9, count: 32)])
+
+        do {
+            _ = try MsgrDatabase.open(at: url, keychain: wrong)
+            XCTFail("open accepted the wrong key")
+        } catch {
+            XCTAssertEqual(error, .couldNotOpenDatabase)
+        }
+    }
+
+    func testAKeychainReadFailureNeverMintsAKey() throws {
+        let url = try databaseURL()
+        let keychain = FailingKeychain()
+
+        do {
+            _ = try MsgrDatabase.open(at: url, keychain: keychain)
+            XCTFail("open succeeded with an unreadable Keychain")
+        } catch {
+            XCTAssertEqual(error, .keychainUnavailable)
+        }
+        XCTAssertEqual(keychain.writes, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    private func modificationDate(_ url: URL) throws -> Date? {
+        try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
+    }
+}
+
+/// A Keychain whose every read fails (as on a locked device); counts attempted writes.
+private final class FailingKeychain: KeychainStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var writeCount = 0
+
+    var writes: Int {
+        lock.withLock { writeCount }
+    }
+
+    func set(_: Data, account _: String) throws(KeychainError) {
+        lock.withLock { writeCount += 1 }
+    }
+
+    func get(account _: String) throws(KeychainError) -> Data? {
+        throw .unexpectedStatus(-25308)
+    }
+
+    func delete(account _: String) throws(KeychainError) {}
+}

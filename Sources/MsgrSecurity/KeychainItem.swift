@@ -11,6 +11,8 @@ public enum KeychainItem: String, CaseIterable, Sendable {
     case identityKeyPair
     /// The registration id (1...16380) as decimal UTF-8, e.g. "4711".
     case registrationId
-    /// 32 raw bytes: the local database key. Reserved for MSGR-4.3; nothing writes it yet.
+    /// 32 raw bytes from `SecRandomCopyBytes`: the SQLCipher key for `msgr.sqlite`. MsgrStorage's `MsgrDatabase`
+    /// creates it once, only when neither the key nor the database file exists, and never re-creates it while the file
+    /// exists. Not a registration item: `CredentialStore.clear()` leaves it alone.
     case dbKey
 }

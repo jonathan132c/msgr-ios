@@ -33,3 +33,33 @@ local TLS proxy whose root CA the simulator trusts.
   Stories, Settings) is visible.
 - After step 8 the app opens straight on the Chats tab; registration is not shown again.
 - Neither the number nor the code appears in the Xcode console or the device log.
+
+## MSGR-4.3-IOS — storage print lint rule
+
+Proves the `make gate` lint leg refuses a logging call in `MsgrStorage`, where record bytes, keys and addresses live
+(the `no_logging_in_storage` SwiftLint custom rule). `scripts/lint-selftest.sh` automates the same proof on every
+gate run; this is the human-visible version.
+
+**Actions**
+
+1. Add a `print(record)` under `Sources/MsgrStorage`: create `Sources/MsgrStorage/ManualLintPlant.swift` containing
+
+   ```swift
+   import Foundation
+
+   func manualLintPlant(_ record: Data) {
+       print(record)
+   }
+   ```
+
+   It must compile (a bare `print(record)` with no `record` in scope fails `swift build` first and never reaches the
+   lint leg).
+2. Run `make gate`.
+3. Revert: `rm Sources/MsgrStorage/ManualLintPlant.swift`, then `git status` shows a clean tree.
+
+**Expected observation**
+
+- `make gate` exits non-zero. `swift build` and `swift test` pass; the `swiftlint lint --strict` output names the
+  custom rule at the plant: `ManualLintPlant.swift:4:5: error: No logging in MsgrStorage Violation: No logging in
+  MsgrStorage: record bytes, keys, addresses and acis never reach a log. (no_logging_in_storage)`.
+- After step 3, `swiftlint lint --strict` passes again.

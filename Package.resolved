@@ -1,6 +1,15 @@
 {
-  "originHash" : "daeffe7ec7d9f08b2f2cf7efc39aac1d357044abb387ca89fdc1e58fe4d5346d",
+  "originHash" : "e55cc7ae3e392a5afaeb7563a9ce17bd0694e75d0825cea3e7714d9f05528298",
   "pins" : [
+    {
+      "identity" : "grdb.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/duckduckgo/GRDB.swift",
+      "state" : {
+        "revision" : "46098847eeabdb008f238bef5750a8e64097b6ed",
+        "version" : "3.0.0"
+      }
+    },
     {
       "identity" : "libsignal-client-swift",
       "kind" : "remoteSourceControl",
