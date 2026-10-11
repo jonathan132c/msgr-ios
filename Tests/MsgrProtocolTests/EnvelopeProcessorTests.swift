@@ -1,6 +1,7 @@
 import Foundation
 import MsgrAPI
 @testable import MsgrProtocol
+import MsgrSecurity
 @testable import MsgrStorage
 import XCTest
 
@@ -185,6 +186,34 @@ final class EnvelopeProcessorTests: XCTestCase {
         let again = try await bob.processor.process(garbage)
         XCTAssertEqual(again, .duplicate)
         XCTAssertTrue(bob.server.requests.isEmpty, "no receipt for an undecryptable envelope")
+    }
+
+    /// A store failure inside decryption (the identity key cannot be read from the Keychain, as on a locked device) is
+    /// transient: it throws `.storage`, records nothing and is never acked, so the same envelope still decrypts once
+    /// the Keychain is readable again. It must never become an acked Undecryptable row.
+    func testAKeychainFailureDuringDecryptionIsTransientAndTheEnvelopeStillDecryptsLater() async throws {
+        let pair = try await pair()
+        let (alice, bob, conversation) = (pair.alice, pair.bob, pair.conversation)
+        try await alice.sender.sendText(conversationID: conversation, body: "while locked")
+        let envelope = try MessagingFixture.lastEnvelope(from: alice, to: bob)
+        XCTAssertEqual(envelope.type, "prekey")
+        let account = KeychainItem.identityKeyPair.rawValue
+        try bob.party.keychain.delete(account: account)
+
+        do {
+            let outcome = try await bob.processor.process(envelope)
+            XCTFail("a Keychain failure was processed as \(outcome)")
+        } catch {
+            XCTAssertEqual(error, .storage)
+        }
+        XCTAssertFalse(try bob.messages.isProcessed(guid: envelope.guid), "a transient failure must not be recorded")
+        XCTAssertEqual(try ProtocolFixture.rows(bob.database, "SELECT count(*) FROM messages"), 0)
+
+        try bob.party.keychain.set(bob.party.identity.serialize(), account: account)
+        let retried = try await bob.processor.process(envelope)
+
+        guard case .storedText = retried else { return XCTFail("unexpected \(retried)") }
+        XCTAssertTrue(try bob.messages.isProcessed(guid: envelope.guid))
     }
 
     /// Reset secure session archives every session with the conversation's peer, so the next send starts a new one

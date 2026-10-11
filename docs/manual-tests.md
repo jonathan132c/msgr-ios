@@ -169,3 +169,14 @@ whose App ID `com.jonathanecole.msgr` has the Push Notifications capability.
 - Opening the app shows `wake test` in the conversation with the sender, and the sender's outgoing bubble moves on to
   `· Delivered`.
 - Nothing of the message body, the push token or an aci appears in the Xcode console or the device log.
+
+**Known limitation — a wake while the phone is locked does nothing (no data lost)**
+
+Every Keychain item is written `WhenUnlockedThisDeviceOnly`, so while the phone is locked the identity key, the
+registration and the device credential cannot be read. A push that cold-launches the app on a locked phone resolves no
+`DeliveryModel` (`CredentialStore.launchState()` reads `.needsRegistration` on any Keychain read error) and the
+delegate returns `.noData`. A push or socket frame reaching a still-running process while locked can decrypt nothing
+that needs the identity key: `EnvelopeProcessor` maps that store failure to the transient `.storage`, so the envelope
+is neither recorded nor acked and stays on the server. In both cases the next foreground drain after unlock delivers
+the message. Step 3 therefore leaves the phone UNLOCKED; whether to change the Keychain accessibility class is a
+security-posture decision for a human, not part of this ticket.

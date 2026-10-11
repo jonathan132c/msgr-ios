@@ -30,7 +30,9 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 ///   and is recorded as Undecryptable.
 /// - Poison-proof (MSGR-4.7-IOS): an envelope LibSignalClient refuses (`.decryptionFailed`) is NOT thrown; it is
 ///   applied as an Undecryptable system row with its guid, in one transaction, and returns
-///   `.applied(.storedUndecryptable)`, so the caller acks it and the queue moves on. Other failures still throw:
+///   `.applied(.storedUndecryptable)`, so the caller acks it and the queue moves on. A store callback failing inside
+///   decryption (`identityKeyPair()` reading a locked Keychain) is NOT a refusal: it throws `.storage`, never acked, so
+///   a message that can still be decrypted is never deleted from the server. Other failures still throw:
 ///   `.storage` / `.missingCredential` are transient (never ack them); `.unsupportedEnvelopeType` / `.invalidEnvelope`
 ///   are poison the caller records with `MessageStore.markProcessed` and acks.
 /// - After a text commits, a delivery receipt goes back to the sender (never gated on a preference); a receipt that
@@ -143,8 +145,14 @@ public actor EnvelopeProcessor {
             }
         } catch let failure as EnvelopeFailure {
             throw failure
-        } catch {
+        } catch is SignalError {
+            // LibSignalClient refused the ciphertext itself (bad MAC, unknown prekey, replayed counter): poison.
             throw .decryptionFailed
+        } catch {
+            // LibSignalClient rethrows a store callback's own error unchanged, so anything that is not a SignalError
+            // came from the stores (a Keychain read while the device is locked, a database failure). That is
+            // transient: the envelope must stay unrecorded and unacked so it still decrypts once the store recovers.
+            throw .storage
         }
     }
 

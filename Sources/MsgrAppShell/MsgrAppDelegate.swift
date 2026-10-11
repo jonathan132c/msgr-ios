@@ -35,6 +35,9 @@
             _ application: UIApplication,
             didReceiveRemoteNotification _: [AnyHashable: Any]
         ) async -> UIBackgroundFetchResult {
+            // On a LOCKED phone the WhenUnlockedThisDeviceOnly Keychain is unreadable, so a cold launch resolves no
+            // model and returns .noData; nothing is acked, and the next foreground drain delivers
+            // (docs/manual-tests.md).
             guard let delivery = DeliveryHub.resolve() else { return .noData }
             let backgroundTask = BackgroundTask(application: application)
             defer { backgroundTask.end() }
