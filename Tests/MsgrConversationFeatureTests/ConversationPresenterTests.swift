@@ -88,6 +88,25 @@ final class ConversationPresenterTests: XCTestCase {
             peerName: "Mara"
         )
         XCTAssertEqual(unsupported.text, "Unsupported message")
+        XCTAssertNil(unsupported.action, "an unsupported row offers no action")
+        XCTAssertNil(timer.action)
+    }
+
+    /// MSGR-4.7-IOS AC5: an envelope that failed to decrypt reads "Undecryptable message" and offers Reset secure
+    /// session; its (absent) body is never shown.
+    func testAnUndecryptableRowOffersResetSecureSession() {
+        let row = presenter.row(
+            for: message(.incoming, kind: .system, system: .undecryptable, body: nil),
+            peerName: "Mara"
+        )
+
+        XCTAssertEqual(row.kind, .system)
+        XCTAssertEqual(row.text, "Undecryptable message")
+        XCTAssertEqual(row.text, ConversationPresenter.undecryptableText)
+        XCTAssertEqual(row.action, .resetSecureSession)
+        XCTAssertEqual(row.caption, "")
+        XCTAssertFalse(row.isQuotable)
+        XCTAssertEqual(ConversationPresenter.resetSecureSessionTitle, "Reset secure session")
     }
 
     func testTheTypingRowUsesTheFirstName() {

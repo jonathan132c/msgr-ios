@@ -13,6 +13,9 @@ public protocol ConversationMessaging: Sendable {
     func conversationViewed(conversationID: String) async throws
     /// Tell the peer typing started or stopped (when Typing indicators is on).
     func sendTyping(_ action: TypingAction, conversationID: String) async throws
+    /// Reset secure session (offered on an Undecryptable row, MSGR-4.7-IOS): archive every session with the peer so
+    /// the next send starts fresh ones.
+    func resetSecureSession(conversationID: String) async throws
 }
 
 /// Messaging that does nothing: previews, the UI-test launch (which must never reach a server), and a shell without a
@@ -25,4 +28,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func conversationViewed(conversationID _: String) async throws {}
 
     public func sendTyping(_: TypingAction, conversationID _: String) async throws {}
+
+    public func resetSecureSession(conversationID _: String) async throws {}
 }

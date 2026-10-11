@@ -1,0 +1,174 @@
+import Foundation
+import MsgrAPI
+import MsgrConversationFeature
+import MsgrProtocol
+import MsgrStorage
+import Observation
+
+/// Posts the local "new message" notification. The live one is `LocalMessageNotifier` (iOS only); macOS builds get
+/// none. Implementations receive only a display title — never a body, an aci or a number.
+protocol NewMessageNotifying: Sendable {
+    /// Asks for alert / sound permission (once per process is enough; repeats are no-ops for the system).
+    func requestAuthorization() async
+    /// Shows "New message" under `title`.
+    func notify(title: String) async
+}
+
+/// Live delivery from the shell (MSGR-4.7-IOS): owns the registered device's `DeliveryCoordinator` — the websocket
+/// while the app is in the foreground, the `GET /messages` pull path on every connect and on a background push — and
+/// the APNs token's registration.
+///
+/// Invariants:
+/// - The coordinator is built lazily on the first trigger over the ONE shared database (`LaunchDatabase`); a failure
+///   to open is retried on the next trigger. A DEBUG UI-test launch builds no `DeliveryModel` at all (no network).
+/// - 4409 (another connection for this device) is terminal for the process: `state` becomes `.signedInElsewhere` and
+///   nothing reconnects.
+/// - A new text posts a local notification only while the app is not active; the notification carries the
+///   conversation's title (or "Unknown") and the literal "New message" — never the body.
+/// - The push token is sent hex-encoded with `PUT /accounts/push` and never logged; `signOut` deletes it
+///   (best-effort) and stops the coordinator. Nothing here logs.
+@Observable
+@MainActor
+final class DeliveryModel {
+    enum State: Equatable {
+        /// Connected, connecting or backing off; nothing to show.
+        case live
+        /// The server closed with 4409: this account is connected on another device. Shown as a banner.
+        case signedInElsewhere
+    }
+
+    /// What `makeCoordinator` built.
+    struct Parts: Sendable {
+        let coordinator: DeliveryCoordinator
+        let messages: MessageStore
+    }
+
+    /// The coordinator's callbacks, routed back to the model.
+    struct Hooks: Sendable {
+        let afterDrain: @Sendable () async -> Void
+        let onNewText: @Sendable (String) async -> Void
+        let onReplaced: @Sendable () async -> Void
+    }
+
+    private(set) var state: State = .live
+
+    /// The prekey lifecycle a drain hands rotation to (one `PreKeyManager` at a time); nil on a background launch.
+    @ObservationIgnored weak var preKeySetup: PreKeySetupModel?
+
+    @ObservationIgnored private let client: MsgrClient
+    @ObservationIgnored private let makeParts: @Sendable (Hooks) throws -> Parts
+    @ObservationIgnored private let notifier: (any NewMessageNotifying)?
+    @ObservationIgnored private let registerForPush: @MainActor () -> Void
+    @ObservationIgnored private var parts: Parts?
+    @ObservationIgnored private var isAppActive = false
+    @ObservationIgnored private var askedForNotifications = false
+
+    /// `client` carries the device credential (push token routes); `makeParts` opens the database and builds the
+    /// coordinator; `registerForPush` asks the system for an APNs token (UIKit only).
+    init(
+        client: MsgrClient,
+        makeParts: @escaping @Sendable (Hooks) throws -> Parts,
+        notifier: (any NewMessageNotifying)?,
+        registerForPush: @escaping @MainActor () -> Void = {}
+    ) {
+        self.client = client
+        self.makeParts = makeParts
+        self.notifier = notifier
+        self.registerForPush = registerForPush
+    }
+
+    // MARK: - Lifecycle
+
+    /// The app became active: connect (cancelling a pending background disconnect), and on the first call ask for
+    /// notification permission and an APNs token.
+    func foreground() {
+        isAppActive = true
+        if !askedForNotifications {
+            askedForNotifications = true
+            registerForPush()
+            if let notifier {
+                Task { await notifier.requestAuthorization() }
+            }
+        }
+        guard state == .live, let coordinator = resolve()?.coordinator else { return }
+        Task { await coordinator.enterForeground() }
+    }
+
+    /// The app entered the background: the socket closes after the 10 s grace.
+    func background() {
+        isAppActive = false
+        guard let coordinator = parts?.coordinator else { return }
+        Task { await coordinator.enterBackground() }
+    }
+
+    /// A content-available push arrived: run the pull path. True when it stored at least one new text.
+    func handlePush() async throws -> Bool {
+        guard let coordinator = resolve()?.coordinator else { throw DeliveryFailure.storage }
+        return try await !coordinator.drain().newTexts.isEmpty
+    }
+
+    /// Registers the APNs `token` with the server (`PUT /accounts/push`, idempotent); called on every launch and token
+    /// change. A failure is retried by the next launch.
+    func registerPushToken(_ token: Data) {
+        let request = PushTokenRequest(token: token.map { String(format: "%02x", $0) }.joined())
+        let client = client
+        Task { try? await client.setPushToken(request) }
+    }
+
+    /// Signing out (re-registering): unregister the push token (best-effort) and stop delivery for good.
+    func signOut() async {
+        try? await client.clearPushToken()
+        await parts?.coordinator.disconnect()
+        parts = nil
+        if DeliveryHub.current === self {
+            DeliveryHub.current = nil
+        }
+    }
+
+    // MARK: - Coordinator callbacks
+
+    private func resolve() -> Parts? {
+        if let parts {
+            return parts
+        }
+        let hooks = Hooks(
+            afterDrain: { [weak self] in await self?.drained() },
+            onNewText: { [weak self] messageID in await self?.newText(messageID: messageID) },
+            onReplaced: { [weak self] in await self?.replaced() }
+        )
+        parts = try? makeParts(hooks)
+        return parts
+    }
+
+    private func drained() {
+        preKeySetup?.rotateIfNeeded()
+    }
+
+    private func replaced() {
+        state = .signedInElsewhere
+    }
+
+    private func newText(messageID: String) async {
+        guard !isAppActive, let notifier, let messages = parts?.messages else { return }
+        let title = ConversationPresenter.name(try? messages.notificationTitle(messageID: messageID))
+        await notifier.notify(title: title)
+    }
+}
+
+/// The process's one `DeliveryModel`, reachable from the app delegate as well as `ShellView`: a content-available push
+/// can launch the app in the background before any scene exists, so the delegate builds it from the stored credential.
+@MainActor
+enum DeliveryHub {
+    static var current: DeliveryModel?
+
+    /// The current model, or one built from `CredentialStore.launchState()` when the device is registered; nil when it
+    /// is not (or in a UI-test launch).
+    static func resolve() -> DeliveryModel? {
+        if let current {
+            return current
+        }
+        let environment = AppEnvironment.launch
+        guard case let .registered(credential) = environment.credentialStore.launchState() else { return nil }
+        return environment.makeDelivery(credential: credential, preKeySetup: nil)
+    }
+}

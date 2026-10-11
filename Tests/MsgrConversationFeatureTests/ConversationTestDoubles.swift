@@ -10,6 +10,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case text(body: String, quoteMessageID: String?)
         case viewed
         case typing(TypingAction)
+        case resetSecureSession(conversationID: String)
     }
 
     private let lock = NSLock()
@@ -44,6 +45,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
 
     func sendTyping(_ action: TypingAction, conversationID _: String) async throws {
         record(.typing(action))
+    }
+
+    func resetSecureSession(conversationID: String) async throws {
+        record(.resetSecureSession(conversationID: conversationID))
     }
 
     private func record(_ call: Call) {

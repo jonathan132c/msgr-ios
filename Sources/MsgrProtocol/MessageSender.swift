@@ -119,6 +119,16 @@ public actor MessageSender {
         return true
     }
 
+    /// Reset secure session (MSGR-4.7-IOS, offered on an Undecryptable row): archives every stored session with the
+    /// peer of `conversationID`, so the next send fetches fresh bundles and starts new sessions. Runs on this actor, so
+    /// it never interleaves with an encrypt-and-submit round.
+    public func resetSecureSession(conversationID: String) throws(MessageSendFailure) {
+        let recipient = try storage {
+            try messages.recipientAci(conversationID: conversationID)
+        }
+        try storage { try store.archiveSessions(forName: recipient) }
+    }
+
     // MARK: - Submission
 
     /// Encrypts `document` for every device of `aci` and submits one `PUT /messages/{aci}` batch, with the single

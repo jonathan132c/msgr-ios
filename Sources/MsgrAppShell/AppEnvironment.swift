@@ -17,8 +17,8 @@ import MsgrStorage
 /// the key, before any screen or request exists. The keychain is the real `MsgrKeychain`; only a DEBUG build honours
 /// the UI-test launch argument that swaps in an in-memory one (`UITestLaunchMode`). A registered device gets its
 /// prekey lifecycle (`makePreKeySetup`): the encrypted database, the protocol store and an authenticated `MsgrClient`
-/// behind a `PreKeyManager`, its chat list (`makeChatList`) and its conversation screens (`makeConversation`) over the
-/// same database.
+/// behind a `PreKeyManager`, its chat list (`makeChatList`), its conversation screens (`makeConversation`) and its
+/// live delivery (`makeDelivery`, MSGR-4.7-IOS) over the same database.
 ///
 /// The encrypted database is opened ONCE per process (`LaunchDatabase`) and shared, keeping the one-`DatabaseQueue`
 /// invariant. In a DEBUG UI-test launch it is a throwaway SQLCipher file in a fresh temporary directory, keyed through
@@ -111,8 +111,8 @@ struct AppEnvironment: Sendable {
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
     /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use. A
     /// DEBUG UI-test launch gets no-op messaging (it never reaches a server) and, with the conversation fixture, the
-    /// fixture's clock and calendar, so times read 13:58 / 14:02 / 14:06 and Mara's typing row stays up. Receiving over
-    /// the network (EnvelopeProcessor fed by a transport) is MSGR-4.7-IOS.
+    /// fixture's clock and calendar, so times read 13:58 / 14:02 / 14:06 and Mara's typing row stays up. Receiving is
+    /// `makeDelivery` (MSGR-4.7-IOS), which writes into the same database the screen observes.
     @MainActor
     func makeConversation(conversationID: String, credential: DeviceCredential) -> ConversationModel {
         let launchDatabase = database
@@ -150,6 +150,72 @@ struct AppEnvironment: Sendable {
                 credential: credential
             )
         )
+    }
+
+    /// Live delivery for the registered `credential` (MSGR-4.7-IOS), or nil in a DEBUG UI-test launch (no network,
+    /// no socket, no push). There is ONE per process (`DeliveryHub.current`): a second call returns it, now handing
+    /// drains' prekey rotation to `preKeySetup`. The database, the protocol stack (store, MessageStore, MessageSender,
+    /// EnvelopeProcessor) and the socket are built on the model's first trigger.
+    @MainActor
+    func makeDelivery(credential: DeviceCredential, preKeySetup: PreKeySetupModel?) -> DeliveryModel? {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return nil
+            }
+        #endif
+        if let existing = DeliveryHub.current {
+            existing.preKeySetup = preKeySetup ?? existing.preKeySetup
+            return existing
+        }
+        let keychain = keychain
+        let launchDatabase = database
+        let client = MsgrClient(baseURL: baseURL, credential: credential)
+        let delivery = DeliveryModel(
+            client: client,
+            makeParts: { hooks in
+                let database = try launchDatabase.database()
+                let store = MsgrSignalProtocolStore(database: database, keychain: keychain)
+                let messages = MessageStore(database: database)
+                let processor = EnvelopeProcessor(
+                    store: store,
+                    messages: messages,
+                    sender: MessageSender(store: store, messages: messages, client: client),
+                    localAci: credential.aci,
+                    localDeviceId: credential.deviceId
+                )
+                let request = try client.webSocketRequest()
+                let coordinator = DeliveryCoordinator(
+                    processor: processor,
+                    messages: messages,
+                    client: client,
+                    makeSocket: { onEvent in MessageSocket(request: request, onEvent: onEvent) },
+                    afterDrain: hooks.afterDrain,
+                    onNewText: hooks.onNewText,
+                    onReplaced: hooks.onReplaced
+                )
+                return DeliveryModel.Parts(coordinator: coordinator, messages: messages)
+            },
+            notifier: Self.makeNotifier(),
+            registerForPush: Self.registerForPush
+        )
+        delivery.preKeySetup = preKeySetup
+        DeliveryHub.current = delivery
+        return delivery
+    }
+
+    private static func makeNotifier() -> (any NewMessageNotifying)? {
+        #if os(iOS)
+            LocalMessageNotifier()
+        #else
+            nil
+        #endif
+    }
+
+    @MainActor
+    private static func registerForPush() {
+        #if canImport(UIKit)
+            UIApplication.shared.registerForRemoteNotifications()
+        #endif
     }
 
     /// The name sent (encrypted) at registration: the device model ("iPhone"); the user can rename it later.

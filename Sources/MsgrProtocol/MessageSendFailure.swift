@@ -21,8 +21,10 @@ public enum MessageSendFailure: Error, Equatable, Sendable {
     case encryptionFailed
 }
 
-/// Why an incoming envelope could not be applied. Payload-free, like `MessageSendFailure`. A failed envelope is NOT
-/// recorded as processed, so a redelivery is tried again.
+/// Why an incoming envelope could not be applied. Payload-free, like `MessageSendFailure`. A thrown envelope is NOT
+/// recorded as processed. Since MSGR-4.7-IOS `EnvelopeProcessor.process` never throws `.decryptionFailed` (it records
+/// an Undecryptable row instead); `DeliveryCoordinator` acks `.unsupportedEnvelopeType` / `.invalidEnvelope` after
+/// `MessageStore.markProcessed` (poison) and leaves `.storage` / `.missingCredential` unacked for redelivery.
 public enum EnvelopeFailure: Error, Equatable, Sendable {
     /// The envelope's type is neither `prekey` nor `ciphertext`.
     case unsupportedEnvelopeType

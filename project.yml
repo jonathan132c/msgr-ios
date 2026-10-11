@@ -27,6 +27,12 @@ targets:
         products:
           [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrConversationFeature, MsgrAppShell]
     # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
+    # Push Notifications (MSGR-4.7-IOS): xcodegen generates App/Msgr.entitlements (gitignored, like Info.plist) with
+    # the APNs environment. The App ID must have the Push Notifications capability enabled for signing to succeed.
+    entitlements:
+      path: App/Msgr.entitlements
+      properties:
+        aps-environment: development
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -55,6 +61,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # Without this the app launches in legacy compatibility scaling (a 320x480 window).
         UILaunchScreen: {}
+        # MSGR-4.7-IOS: a content-available (silent) push wakes the app to run the GET /messages pull path.
+        UIBackgroundModes: [remote-notification]
         # The app uses only Apple-provided + LibSignalClient crypto; export compliance is handled at submission.
         ITSAppUsesNonExemptEncryption: false
         # Read by MsgrBaseURL at launch; a non-https value is a fatal error naming this key.

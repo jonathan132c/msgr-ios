@@ -129,6 +129,33 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(messaging.calls.filter { $0 == .viewed }.count, 1, "the same unread set was reported twice")
     }
 
+    // MARK: - Undecryptable
+
+    /// MSGR-4.7-IOS: an Undecryptable row appears with its Reset secure session action, and the action reaches the
+    /// messaging seam for this conversation.
+    func testAnUndecryptableRowOffersResetWhichReachesTheMessagingSeam() async throws {
+        let model = try await started()
+        let messages = try XCTUnwrap(messages)
+        DispatchQueue.global().async {
+            _ = try? messages.apply(
+                .undecryptable(timestamp: 1),
+                guid: "poison",
+                sourceAci: ConversationFixture.peerAci,
+                sourceDeviceId: 1,
+                receivedAt: 2
+            )
+        }
+        await waitUntil("the undecryptable row appears") { model.rows.contains { $0.action == .resetSecureSession } }
+        let row = try XCTUnwrap(model.rows.first { $0.action == .resetSecureSession })
+        XCTAssertEqual(row.text, "Undecryptable message")
+
+        model.resetSecureSession()
+
+        await waitForCalls("reset") {
+            $0.contains(.resetSecureSession(conversationID: ConversationFixture.conversationID))
+        }
+    }
+
     // MARK: - Composer
 
     func testSwipeQuotesAndSendClearsDraftAndQuoteAndStopsTyping() async throws {

@@ -299,6 +299,16 @@ public struct IncomingEnvelope: Codable, Equatable, Sendable {
     }
 }
 
+/// The frame the client sends on the live-delivery websocket once an envelope's processing has committed:
+/// `{"ack": "<guid>"}`. The server drops the envelope only on this ack; an unacked envelope is redelivered.
+public struct SocketAck: Codable, Equatable, Sendable {
+    public let ack: String
+
+    public init(ack: String) {
+        self.ack = ack
+    }
+}
+
 /// `GET /messages` response: up to 100 envelopes oldest-first, and whether more are queued.
 public struct IncomingEnvelopeList: Codable, Equatable, Sendable {
     public let messages: [IncomingEnvelope]

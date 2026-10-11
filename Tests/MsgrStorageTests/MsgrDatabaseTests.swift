@@ -28,7 +28,14 @@ final class MsgrDatabaseTests: XCTestCase {
 
         XCTAssertEqual(
             database.migrationsAppliedAtOpen,
-            ["v1_protocol_stores", "v2_conversations_messages", "v3_prekey_state", "v4_chat_list", "v5_conversation"]
+            [
+                "v1_protocol_stores",
+                "v2_conversations_messages",
+                "v3_prekey_state",
+                "v4_chat_list",
+                "v5_conversation",
+                "v6_undecryptable",
+            ]
         )
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)
         XCTAssertEqual(try database.migrate(), [], "a second migration run must apply nothing")

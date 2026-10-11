@@ -171,6 +171,13 @@ public final class ConversationModel {
         }
     }
 
+    /// Reset secure session (an Undecryptable row's button): fire-and-forget through the messaging seam, like typing.
+    public func resetSecureSession() {
+        let messaging = messaging
+        let conversationID = conversationID
+        Task { try? await messaging.resetSecureSession(conversationID: conversationID) }
+    }
+
     private func composerChanged() {
         let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
         if let action {

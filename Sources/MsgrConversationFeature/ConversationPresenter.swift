@@ -7,12 +7,18 @@ import MsgrStorage
 /// by `ConversationPresenter`.
 public struct ConversationRow: Equatable, Sendable, Identifiable {
     /// Where and how the row draws.
+    /// The one action a system row offers.
+    public enum SystemAction: Equatable, Sendable {
+        /// Archive the sessions with the peer (an Undecryptable row): "Reset secure session".
+        case resetSecureSession
+    }
+
     public enum Kind: Equatable, Sendable {
         /// A received text: left, on `surface2`, its time beneath.
         case incoming
         /// A sent text: right, on `accent`, its status line beneath.
         case outgoing
-        /// A centred, muted system line (timer changes, unsupported messages).
+        /// A centred, muted system line (timer changes, unsupported and undecryptable messages).
         case system
     }
 
@@ -26,6 +32,8 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public let quoteAuthor: String?
     /// The quoted text, when the row quotes a message.
     public let quoteText: String?
+    /// The button a system row offers (Reset secure session on an Undecryptable row); nil everywhere else.
+    public let action: SystemAction?
     /// Whether the row can be swiped to quote (texts only).
     public var isQuotable: Bool {
         kind != .system
@@ -61,6 +69,10 @@ public struct ConversationPresenter: Sendable {
     public static let selfName = "You"
     /// The system row an unsupported content document is stored as.
     public static let unsupportedText = "Unsupported message"
+    /// The system row an envelope that failed to decrypt is stored as (MSGR-4.7-IOS).
+    public static let undecryptableText = "Undecryptable message"
+    /// The button an Undecryptable row offers.
+    public static let resetSecureSessionTitle = "Reset secure session"
 
     public let calendar: Calendar
     public let locale: Locale
@@ -92,14 +104,19 @@ public struct ConversationPresenter: Sendable {
     public func row(for message: ConversationMessage, peerName: String) -> ConversationRow {
         let time = time(message.timestamp)
         if message.kind == .system {
-            let text = message.systemType == .unsupported ? Self.unsupportedText : (message.body ?? "")
+            let text = switch message.systemType {
+            case .unsupported: Self.unsupportedText
+            case .undecryptable: Self.undecryptableText
+            case nil: message.body ?? ""
+            }
             return ConversationRow(
                 id: message.id,
                 kind: .system,
                 text: text,
                 caption: "",
                 quoteAuthor: nil,
-                quoteText: nil
+                quoteText: nil,
+                action: message.systemType == .undecryptable ? .resetSecureSession : nil
             )
         }
         let outgoing = message.direction == .outgoing
@@ -109,7 +126,8 @@ public struct ConversationPresenter: Sendable {
             text: message.body ?? "",
             caption: outgoing ? Self.statusLine(time: time, status: message.status) : time,
             quoteAuthor: message.quote.map { $0.author == .me ? Self.selfName : peerName },
-            quoteText: message.quote.map { $0.text ?? "" }
+            quoteText: message.quote.map { $0.text ?? "" },
+            action: nil
         )
     }
 

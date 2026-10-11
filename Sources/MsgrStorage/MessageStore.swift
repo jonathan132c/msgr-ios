@@ -13,7 +13,8 @@ import GRDB
 ///   commit together or not at all.
 /// - Status only moves forward (`MessageStatus`): a receipt never lowers a row, and `markSent` only lifts a pending
 /// one.
-/// - A content document of an unknown kind is stored as an Unsupported system row, never dropped.
+/// - A content document of an unknown kind is stored as an Unsupported system row, never dropped; an envelope that
+///   failed to decrypt is stored as an Undecryptable one (MSGR-4.7-IOS): a poison envelope is processed, not retried.
 /// - Acis are stored lowercased and never leave through the screen's API (`ConversationSnapshot`); quote authors are
 ///   resolved to `.me` / `.peer` in SQL.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
@@ -129,7 +130,8 @@ public final class MessageStore: Sendable {
     ///   the peer's typing state;
     /// - `.receipt`: raises the matching outgoing rows of the sender's conversation, forward only;
     /// - `.typing`: sets (`started`, at `receivedAt`) or clears (`stopped`) the sender's conversation typing state;
-    /// - `.unsupported`: inserts an Unsupported system row.
+    /// - `.unsupported`: inserts an Unsupported system row;
+    /// - `.undecryptable`: inserts an Undecryptable system row (no body, no unread bump).
     /// A guid already recorded is `.duplicate` and writes nothing. A receipt or typing indicator from an aci with no
     /// conversation (or a sender that is not a UUID) records only the guid (`.ignored`).
     @discardableResult
@@ -162,6 +164,35 @@ public final class MessageStore: Sendable {
             throw error
         } catch {
             throw .writeFailed
+        }
+    }
+
+    /// Records `guid` as processed WITHOUT applying anything: for a poison envelope that can never be applied (its
+    /// source cannot form a protocol address, or its type is unknown), so the delivery path can acknowledge it and the
+    /// queue moves on. Returns false when the guid was already recorded.
+    @discardableResult
+    public func markProcessed(guid: String, receivedAt: Int64) throws(MsgrStorageError) -> Bool {
+        try write { db in
+            try db.execute(
+                sql: "INSERT OR IGNORE INTO processed_envelopes (guid, processed_at) VALUES (?, ?)",
+                arguments: [guid, receivedAt]
+            )
+            return db.changesCount > 0
+        }
+    }
+
+    /// The display title of `messageID`'s conversation, for a local new-message notification; nil when the message
+    /// is gone or its conversation is untitled. Deliberately returns only the title: never an aci, a number or a body.
+    public func notificationTitle(messageID: String) throws(MsgrStorageError) -> String? {
+        try read { db in
+            try String.fetchOne(
+                db,
+                sql: """
+                SELECT c.title FROM messages m JOIN conversations c ON c.id = m.conversation_id
+                WHERE m.id = ?
+                """,
+                arguments: [messageID]
+            )
         }
     }
 

@@ -55,7 +55,10 @@ let package = Package(
 
         // The HTTP client for the msgr server's /v1 wire contract: MsgrClient (one authenticated,
         // non-logging URLSession wrapper), the Codable wire types, typed MsgrAPIError, and the
-        // https-only MSGR_BASE_URL launch check. Foundation only — no UI, so it sits beside MsgrDesign.
+        // https-only MSGR_BASE_URL launch check. MSGR-4.7-IOS adds live delivery's transport: MessageSocket (an
+        // actor over URLSessionWebSocketTask, acks only after the handler committed, 1 s … 60 s ±20 % reconnects,
+        // 4409 terminal) and ReconnectBackoff. Foundation only — no UI, so it sits beside MsgrDesign; no logging
+        // (SwiftLint no_logging_in_api).
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
         .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI"]),
 
@@ -116,7 +119,9 @@ let package = Package(
         // counter. MSGR-4.6-IOS adds the message path: the canonical ContentDocument + 160-byte ContentPadding,
         // MessageSender (session setup from GET /keys, signalEncrypt per device, PUT /messages with one 409/410 retry,
         // receipts and typing gated on PrivacyPreferences), EnvelopeProcessor (decrypt, then ONE MessageStore
-        // transaction with the processed_envelopes guid) and ReadReceiptCoordinator. Never imports MsgrRegistration or
+        // transaction with the processed_envelopes guid) and ReadReceiptCoordinator. MSGR-4.7-IOS adds
+        // DeliveryCoordinator (the websocket and the GET /messages drain through one FIFO gate into EnvelopeProcessor;
+        // an undecryptable envelope becomes an Undecryptable row and is acked). Never imports MsgrRegistration or
         // SwiftUI; no logging (SwiftLint no_logging_in_protocol).
         .target(
             name: "MsgrProtocol",
@@ -188,7 +193,8 @@ let package = Package(
         ),
 
         // The app shell: ShellView (launch router between registration and the four-tab navigation), the
-        // registration screens, the prekey setup banner, and the composition root. Never imports LibSignalClient.
+        // registration screens, the prekey setup banner, live delivery (DeliveryModel, the APNs app delegate, the local
+        // notifier, all iOS-only pieces behind #if) and the composition root. Never imports LibSignalClient.
         .target(
             name: "MsgrAppShell",
             dependencies: [
