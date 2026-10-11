@@ -32,6 +32,8 @@ extension MessageStore {
             try applyTyping(started: started, from: source, db: db)
         case let .unsupported(timestamp):
             try applyUnsupported(timestamp: timestamp, from: source, db: db)
+        case let .undecryptable(timestamp):
+            try applyUndecryptable(timestamp: timestamp, from: source, db: db)
         }
     }
 
@@ -123,6 +125,27 @@ extension MessageStore {
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
+        let id = try insertSystemRow(.unsupported, timestamp: timestamp, from: source, db: db)
+        return .storedUnsupported(messageID: id)
+    }
+
+    /// Records an envelope that failed to decrypt as an Undecryptable system row (no body, no unread bump).
+    private static func applyUndecryptable(
+        timestamp: Int64,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        let id = try insertSystemRow(.undecryptable, timestamp: timestamp, from: source, db: db)
+        return .storedUndecryptable(messageID: id)
+    }
+
+    /// Inserts a body-less incoming system row of `type` in the sender's direct conversation (created when absent).
+    private static func insertSystemRow(
+        _ type: SystemMessageType,
+        timestamp: Int64,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> String {
         let conversationID = try directConversation(db, creatingFor: source.aci)
         let id = UUID().uuidString.lowercased()
         try insert(
@@ -136,11 +159,11 @@ extension MessageStore {
                 senderAci: source.aci,
                 direction: .incoming,
                 guid: source.guid,
-                systemType: .unsupported
+                systemType: type
             ),
             senderDeviceId: source.deviceId
         )
-        return .storedUnsupported(messageID: id)
+        return id
     }
 
     // MARK: - Rows

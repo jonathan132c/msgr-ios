@@ -116,8 +116,8 @@ stub on every `swift test`; this is the live version.
 Optional live check of the encrypted send / receive path against a real msgr-server with the MSGR-1.6-SERVER message
 routes. `MessageRoundTripTests`, `EnvelopeProcessorTests`, `MessageSenderDeviceMismatchTests` and
 `ReadReceiptPreferenceTests` prove the same path with two in-process identities on every `swift test`; this is the
-live version. Receiving needs the envelope transport of MSGR-4.7-IOS, so until it lands only the sending half and the
-server's view of it can be checked on a device.
+live version. Receiving on a device arrives with MSGR-4.7-IOS (the websocket and the `GET /messages` pull path):
+with it, B shows A's `hello` live while open, and "MSGR-4.7-IOS — APNs sandbox wake" checks the backgrounded case.
 
 **Actions**
 
@@ -137,3 +137,35 @@ server's view of it can be checked on a device.
 - Nothing typed in the composer appears in the Xcode console or the device log.
 - Screenshot / screen-recording blocking on the conversation screen is NOT expected yet: the screen is only registered
   as sensitive (`.msgrSensitiveScreen(.conversation)`); MSGR-4.8-IOS adds the block.
+
+## MSGR-4.7-IOS — APNs sandbox wake
+
+The one live-delivery path `swift test` cannot reach: a real APNs content-available push waking a backgrounded app.
+`MessageSocketTests` and `DeliveryCoordinatorTests` prove the websocket (acks after commit, 1 s / 2 s / 4 s reconnects,
+4409), the pull-path drain, cross-path idempotence and Undecryptable rows on every `swift test`; this is the device
+half. It needs a physical iPhone (the simulator cannot receive remote pushes from APNs) and an Apple developer team
+whose App ID `com.jonathanecole.msgr` has the Push Notifications capability.
+
+**Actions**
+
+1. Build the `Msgr` scheme (`make xcodeproj`, then Xcode) to a physical iPhone with the Push Notifications entitlement
+   (`aps-environment` = `development`, generated from project.yml), with `MSGR_BASE_URL` pointing at a local
+   msgr-server the phone can reach, and register the phone as in "MSGR-4.2-IOS — register against a local server".
+2. Configure that msgr-server so its APNs log sender is replaced by a real APNs sandbox sender: the team's `.p8` key,
+   its key id, the team id, topic `com.jonathanecole.msgr`, and the sandbox host `api.sandbox.push.apple.com`.
+   Restart the server and confirm in its log that the phone's `PUT /v1/accounts/push` landed (a token is stored for
+   the phone's device).
+3. On the phone, allow notifications when asked, then background the app with the Home gesture (do not force-quit
+   it) and wait at least 10 s, so the 10 s background grace has closed the websocket.
+4. From a second account — a simulator registered against the same server as in step 1 — open a conversation with the
+   phone's account and send `wake test`.
+
+**Expected observation**
+
+- Within 10 s of step 4 the phone shows a local notification whose title is the sender's name (or "Unknown" before
+  profiles land) and whose text is "New message" — the message body (`wake test`) appears nowhere in it.
+- The server log shows one APNs request for the phone carrying only `{"aps":{"content-available":1}}` (no alert, no
+  body, no sender).
+- Opening the app shows `wake test` in the conversation with the sender, and the sender's outgoing bubble moves on to
+  `· Delivered`.
+- Nothing of the message body, the push token or an aci appears in the Xcode console or the device log.

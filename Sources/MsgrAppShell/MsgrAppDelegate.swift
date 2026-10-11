@@ -1,0 +1,68 @@
+#if canImport(UIKit)
+    import Foundation
+    import UIKit
+
+    /// The app delegate the thin `@main` entry adapts (`@UIApplicationDelegateAdaptor`), for the APNs callbacks SwiftUI
+    /// has no scene-level hook for (MSGR-4.7-IOS). Every behaviour lives here, in the shell, behind `DeliveryHub`:
+    /// - launch: a registered device asks for its APNs token;
+    /// - a token (every launch and every change): `PUT /accounts/push`, idempotent on the server;
+    /// - a content-available push (no alert): the pull path inside a background task, completing `.newData` /
+    ///   `.noData`, or `.failed` when the drain could not finish. Every path completes, so iOS keeps waking the app.
+    /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
+    public final class MsgrAppDelegate: NSObject, UIApplicationDelegate {
+        public func application(
+            _ application: UIApplication,
+            didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
+        ) -> Bool {
+            if DeliveryHub.resolve() != nil {
+                application.registerForRemoteNotifications()
+            }
+            return true
+        }
+
+        public func application(
+            _: UIApplication,
+            didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+        ) {
+            DeliveryHub.resolve()?.registerPushToken(deviceToken)
+        }
+
+        public func application(_: UIApplication, didFailToRegisterForRemoteNotificationsWithError _: any Error) {
+            // No token (simulator, no entitlement, offline): the socket and the foreground drain still deliver.
+        }
+
+        public func application(
+            _ application: UIApplication,
+            didReceiveRemoteNotification _: [AnyHashable: Any]
+        ) async -> UIBackgroundFetchResult {
+            guard let delivery = DeliveryHub.resolve() else { return .noData }
+            let backgroundTask = BackgroundTask(application: application)
+            defer { backgroundTask.end() }
+            do {
+                return try await delivery.handlePush() ? .newData : .noData
+            } catch {
+                return .failed
+            }
+        }
+    }
+
+    /// One `beginBackgroundTask` / `endBackgroundTask` pair, ended exactly once (by the caller or by expiry).
+    @MainActor
+    private final class BackgroundTask {
+        private let application: UIApplication
+        private var identifier: UIBackgroundTaskIdentifier = .invalid
+
+        init(application: UIApplication) {
+            self.application = application
+            identifier = application.beginBackgroundTask(withName: "msgr.delivery.push") { [weak self] in
+                MainActor.assumeIsolated { self?.end() }
+            }
+        }
+
+        func end() {
+            guard identifier != .invalid else { return }
+            application.endBackgroundTask(identifier)
+            identifier = .invalid
+        }
+    }
+#endif

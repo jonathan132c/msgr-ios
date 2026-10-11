@@ -89,6 +89,15 @@ public final class MsgrSignalProtocolStore: Sendable {
         try storeSession(record, for: address, context: NullContext())
     }
 
+    /// Archives every stored device session of `name` (an aci) through `archiveSession(for:)`: Reset secure session
+    /// (MSGR-4.7-IOS), so the next send fetches fresh bundles. A no-op when none is stored.
+    public func archiveSessions(forName name: String) throws {
+        let sql = "SELECT device_id FROM sessions WHERE address = ? ORDER BY device_id"
+        for deviceId in try database.queue.write({ db in try UInt32.fetchAll(db, sql: sql, arguments: [name]) }) {
+            try archiveSession(for: ProtocolAddress(name: name, deviceId: deviceId))
+        }
+    }
+
     /// One statement's single BLOB, read inside the write queue.
     private func recordBytes(sql: String, arguments: StatementArguments) throws -> Data? {
         try database.queue.write { db in try Data.fetchOne(db, sql: sql, arguments: arguments) }

@@ -48,9 +48,11 @@ public struct ConversationView: View {
         ScrollView {
             LazyVStack(spacing: ConversationStyle.messageSpacing) {
                 ForEach(model.rows) { row in
-                    MessageBubbleView(row: row) {
-                        model.quote(messageID: row.id)
-                    }
+                    MessageBubbleView(
+                        row: row,
+                        onQuote: { model.quote(messageID: row.id) },
+                        onResetSession: { model.resetSecureSession() }
+                    )
                 }
                 if let typing = model.typingText {
                     Text(typing)

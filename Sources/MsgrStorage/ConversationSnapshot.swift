@@ -31,10 +31,13 @@ public enum MessageStatus: String, Equatable, Sendable, Comparable {
     }
 }
 
-/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v5).
+/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v6).
 public enum SystemMessageType: String, Equatable, Sendable {
     /// A content document of a kind (or version) this build cannot show; kept, never dropped.
     case unsupported
+    /// An envelope LibSignalClient could not decrypt (MSGR-4.7-IOS): recorded and acked so it cannot block the
+    /// queue; the row offers Reset secure session.
+    case undecryptable
 }
 
 /// The two receipt kinds a peer sends back.
@@ -68,6 +71,9 @@ public enum IncomingContent: Equatable, Sendable {
     case typing(started: Bool)
     /// A document of an unknown kind or version; stored as an Unsupported system row at `timestamp`.
     case unsupported(timestamp: Int64)
+    /// An envelope that failed to decrypt (MSGR-4.7-IOS); stored as an Undecryptable system row at the envelope's
+    /// `timestamp`. Carries nothing of the ciphertext.
+    case undecryptable(timestamp: Int64)
 }
 
 /// What one `MessageStore.apply` did.
@@ -78,6 +84,8 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case storedText(messageID: String, conversationID: String)
     /// An unsupported document was stored as system row `messageID`.
     case storedUnsupported(messageID: String)
+    /// An envelope that failed to decrypt was stored as Undecryptable system row `messageID`.
+    case storedUndecryptable(messageID: String)
     /// A receipt raised the status of `updated` outgoing rows (0 when none matched or all were already further on).
     case receiptApplied(updated: Int)
     /// The typing state of the sender's conversation was set or cleared.

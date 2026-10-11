@@ -95,4 +95,25 @@ final class MsgrClientAuthTests: XCTestCase {
         XCTAssertFalse("\(credential)".contains("p"))
         XCTAssertFalse(String(reflecting: credential).contains("A."))
     }
+
+    /// MSGR-4.7-IOS: the live-delivery upgrade request is `wss://host/v1/websocket` with the device Basic header.
+    func testWebSocketRequestIsWssV1WebsocketWithBasicAuth() throws {
+        let client = try MsgrClient(baseURL: XCTUnwrap(URL(string: "https://chat.example")), credential: credential)
+
+        let request = try client.webSocketRequest()
+
+        XCTAssertEqual(request.url?.absoluteString, "wss://chat.example/v1/websocket")
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Basic QS4xOnA=")
+    }
+
+    func testWebSocketRequestUsesWsOnlyForAnHttpBaseAndNeedsACredential() throws {
+        let loopback = try MsgrClient(baseURL: XCTUnwrap(URL(string: "http://127.0.0.1:8080")), credential: credential)
+        XCTAssertEqual(try loopback.webSocketRequest().url?.absoluteString, "ws://127.0.0.1:8080/v1/websocket")
+
+        let anonymous = try MsgrClient(baseURL: XCTUnwrap(URL(string: "https://chat.example")))
+        XCTAssertThrowsError(try anonymous.webSocketRequest()) { error in
+            XCTAssertEqual(error as? MsgrAPIError, .missingCredential)
+        }
+    }
 }

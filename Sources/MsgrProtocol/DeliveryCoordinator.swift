@@ -1,0 +1,271 @@
+import Foundation
+import MsgrAPI
+import MsgrStorage
+
+/// Why a pull-path drain stopped early. Payload-free, like `EnvelopeFailure`.
+public enum DeliveryFailure: Error, Equatable, Sendable {
+    /// `GET /messages` or `DELETE /messages/{guid}` did not complete (offline, a non-2xx, no credential).
+    case network
+    /// An envelope hit a transient failure (the database could not be written); it stays queued for redelivery.
+    case storage
+}
+
+/// What one drain applied.
+public struct DrainResult: Equatable, Sendable {
+    /// The ids of the incoming texts stored by this drain, in processing order.
+    public let newTexts: [String]
+
+    public init(newTexts: [String]) {
+        self.newTexts = newTexts
+    }
+}
+
+/// Live delivery (MSGR-4.7-IOS): owns the websocket's lifecycle and the `GET /messages` pull path, and feeds both into
+/// ONE `EnvelopeProcessor`.
+///
+/// Invariants:
+/// - Every envelope, from the socket or the pull path, goes through `handle`, which a FIFO gate serialises: exactly one
+///   envelope is processed at a time, so a guid delivered by both paths is decrypted once and is `.duplicate` the
+///   second time (the actor alone would not do — `process` suspends and the actor is reentrant).
+/// - An envelope is acked (socket `{"ack"}` / `DELETE /messages/{guid}`) only after its processing committed: a stored
+///   text, a receipt / typing / unsupported / undecryptable row, or a duplicate. Poison the processor throws
+///   (`.unsupportedEnvelopeType`, `.invalidEnvelope`) is recorded with `MessageStore.markProcessed` and acked so it
+///   cannot block the queue. A transient failure (`.storage`, `.missingCredential`) is never acked: it is redelivered.
+/// - Every socket connect runs a drain: `GET /messages` pages, each sorted stably by server timestamp, until
+///   `more == false` (or an empty page), DELETE after each handled envelope; then `afterDrain` (the shell's prekey
+///   rotation, so one `PreKeyManager` runs at a time). A drain already in flight is joined, never doubled.
+/// - Foreground connects; background disconnects after a 10 s grace (cancelled by a return to the foreground). Close
+///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
+/// - Nothing here logs; failures are payload-free.
+public actor DeliveryCoordinator {
+    /// Builds the socket with the coordinator's event handler; nil runs the pull path only.
+    public typealias SocketFactory = @Sendable (
+        _ onEvent: @escaping @Sendable (MessageSocketEvent) async -> Void
+    ) -> MessageSocket?
+
+    /// How long the socket stays up after the app enters the background.
+    public static let backgroundGrace: Duration = .seconds(10)
+
+    let processor: EnvelopeProcessor
+    let messages: MessageStore
+    let client: MsgrClient
+    let clock: PreKeyClock
+    private let makeSocket: SocketFactory
+    private let sleep: UploadBackoff.Sleeper
+    private let afterDrain: @Sendable () async -> Void
+    private let onNewText: @Sendable (String) async -> Void
+    private let onReplaced: @Sendable () async -> Void
+
+    private var socket: MessageSocket?
+    private var connected = false
+    /// True once the server closed with 4409.
+    public private(set) var isReplaced = false
+    private var grace: Task<Void, Never>?
+    private var drainInFlight: Task<Result<DrainResult, DeliveryFailure>, Never>?
+
+    private var gateBusy = false
+    private var gateWaiters: [CheckedContinuation<Void, Never>] = []
+
+    public init(
+        processor: EnvelopeProcessor,
+        messages: MessageStore,
+        client: MsgrClient,
+        makeSocket: @escaping SocketFactory = { _ in nil },
+        sleep: @escaping UploadBackoff.Sleeper = UploadBackoff.taskSleep,
+        clock: PreKeyClock = .system,
+        afterDrain: @escaping @Sendable () async -> Void = {},
+        onNewText: @escaping @Sendable (String) async -> Void = { _ in },
+        onReplaced: @escaping @Sendable () async -> Void = {}
+    ) {
+        self.processor = processor
+        self.messages = messages
+        self.client = client
+        self.makeSocket = makeSocket
+        self.sleep = sleep
+        self.clock = clock
+        self.afterDrain = afterDrain
+        self.onNewText = onNewText
+        self.onReplaced = onReplaced
+    }
+
+    // MARK: - Lifecycle
+
+    /// Starts the socket (each of its connects runs a drain). Without a socket it runs one drain. A no-op once
+    /// replaced or while connected.
+    public func connect() async {
+        guard !isReplaced, !connected else { return }
+        if socket == nil {
+            socket = makeSocket { [weak self] event in await self?.socketEvent(event) }
+        }
+        guard let socket else {
+            startDrain()
+            return
+        }
+        connected = true
+        await socket.start { [weak self] envelope in
+            await self?.handle(envelope) ?? .retryLater
+        }
+    }
+
+    /// Stops the socket.
+    public func disconnect() async {
+        grace?.cancel()
+        grace = nil
+        connected = false
+        await socket?.stop()
+    }
+
+    /// The app became active: cancel a pending background disconnect and connect if not connected.
+    public func enterForeground() async {
+        grace?.cancel()
+        grace = nil
+        await connect()
+    }
+
+    /// The app entered the background: disconnect after `backgroundGrace` unless the foreground returns first.
+    public func enterBackground() {
+        grace?.cancel()
+        let sleep = sleep
+        grace = Task { [weak self] in
+            do {
+                try await sleep(Self.backgroundGrace)
+            } catch {
+                return
+            }
+            await self?.graceElapsed()
+        }
+    }
+
+    private func graceElapsed() async {
+        guard grace != nil, !Task.isCancelled else { return }
+        grace = nil
+        connected = false
+        await socket?.stop()
+    }
+
+    private func socketEvent(_ event: MessageSocketEvent) async {
+        switch event {
+        case .connected:
+            startDrain()
+        case .disconnected:
+            break
+        case .replaced:
+            isReplaced = true
+            connected = false
+            await onReplaced()
+        }
+    }
+
+    private func startDrain() {
+        Task { _ = try? await self.drain() }
+    }
+
+    // MARK: - Pull path
+
+    /// `GET /messages` → process → `DELETE /messages/{guid}` until `more == false`, each page in server-timestamp
+    /// order; then `afterDrain`. A failed request or a transient envelope failure stops it (`DeliveryFailure`); what
+    /// was not deleted is fetched again by the next drain. A drain already running is joined.
+    @discardableResult
+    public func drain() async throws(DeliveryFailure) -> DrainResult {
+        let task: Task<Result<DrainResult, DeliveryFailure>, Never>
+        if let drainInFlight {
+            task = drainInFlight
+        } else {
+            task = Task { await self.runDrain() }
+            drainInFlight = task
+        }
+        let result = await task.value
+        if drainInFlight == task {
+            drainInFlight = nil
+        }
+        return try result.get()
+    }
+
+    private func runDrain() async -> Result<DrainResult, DeliveryFailure> {
+        var newTexts: [String] = []
+        while true {
+            let page: IncomingEnvelopeList
+            do {
+                page = try await client.fetchMessages()
+            } catch {
+                return .failure(.network)
+            }
+            for envelope in Self.timestampOrdered(page.messages) {
+                let handled = await process(envelope)
+                guard handled.decision == .ack else { return .failure(.storage) }
+                do {
+                    try await client.acknowledgeMessage(guid: envelope.guid)
+                } catch {
+                    return .failure(.network)
+                }
+                if let text = handled.newText {
+                    newTexts.append(text)
+                }
+            }
+            guard page.more, !page.messages.isEmpty else { break }
+        }
+        await afterDrain()
+        return .success(DrainResult(newTexts: newTexts))
+    }
+
+    /// The page sorted by server timestamp; envelopes with equal timestamps keep their page order.
+    static func timestampOrdered(_ envelopes: [IncomingEnvelope]) -> [IncomingEnvelope] {
+        envelopes.enumerated()
+            .sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
+            .map(\.element)
+    }
+
+    // MARK: - One envelope
+
+    /// Processes one envelope behind the FIFO gate and says whether it may be acked. The socket's frame handler.
+    public func handle(_ envelope: IncomingEnvelope) async -> SocketAckDecision {
+        await process(envelope).decision
+    }
+
+    private func process(_ envelope: IncomingEnvelope) async -> (decision: SocketAckDecision, newText: String?) {
+        await acquireGate()
+        let outcome = await apply(envelope)
+        releaseGate()
+        if let text = outcome.newText {
+            await onNewText(text)
+        }
+        return outcome
+    }
+
+    private func apply(_ envelope: IncomingEnvelope) async -> (decision: SocketAckDecision, newText: String?) {
+        do throws(EnvelopeFailure) {
+            let outcome = try await processor.process(envelope)
+            if case let .storedText(messageID, _) = outcome {
+                return (.ack, messageID)
+            }
+            return (.ack, nil)
+        } catch .unsupportedEnvelopeType, .invalidEnvelope {
+            // Poison: it can never be applied. Record the guid so a redelivery is a duplicate, then ack.
+            do {
+                try messages.markProcessed(guid: envelope.guid, receivedAt: Int64(clamping: clock.nowMilliseconds))
+                return (.ack, nil)
+            } catch {
+                return (.retryLater, nil)
+            }
+        } catch {
+            return (.retryLater, nil)
+        }
+    }
+
+    private func acquireGate() async {
+        guard gateBusy else {
+            gateBusy = true
+            return
+        }
+        await withCheckedContinuation { gateWaiters.append($0) }
+    }
+
+    /// Hands the gate to the longest waiter, or frees it.
+    private func releaseGate() {
+        if gateWaiters.isEmpty {
+            gateBusy = false
+        } else {
+            gateWaiters.removeFirst().resume()
+        }
+    }
+}

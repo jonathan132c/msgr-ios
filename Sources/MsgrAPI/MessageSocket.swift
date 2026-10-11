@@ -1,0 +1,228 @@
+import Foundation
+
+/// Where the live-delivery socket is.
+public enum MessageSocketState: Equatable, Sendable {
+    /// Never started.
+    case idle
+    /// Opening a connection (or waiting out a backoff before the next attempt).
+    case connecting
+    /// Connected; frames are being received.
+    case connected
+    /// The server closed with 4409: another connection for this device took over. Terminal; nothing reconnects.
+    case replaced
+    /// `stop()` ended it; `start` may run it again.
+    case stopped
+}
+
+/// What the socket tells its owner.
+public enum MessageSocketEvent: Equatable, Sendable {
+    /// A connection opened (each reconnect included): the owner drains anything missed with the pull path.
+    case connected
+    /// A connection ended for a reason that will be retried after a backoff.
+    case disconnected
+    /// The server closed with 4409 (signed in elsewhere); no further attempt is made.
+    case replaced
+}
+
+/// What the frame handler decided for one envelope.
+public enum SocketAckDecision: Equatable, Sendable {
+    /// The envelope's processing committed (or it was already processed, or it is poison that was recorded): ack it.
+    case ack
+    /// A transient failure: do NOT ack, drop the connection and back off, so the server redelivers it.
+    case retryLater
+}
+
+/// The live-delivery websocket (MSGR-4.7-IOS): `WS /v1/websocket` with the device credential in the upgrade request.
+///
+/// Invariants:
+/// - Frames are handled ONE at a time, in arrival order: each is decoded as an `IncomingEnvelope` (an undecodable frame
+///   is ignored) and handed to `handler`, and `{"ack": guid}` is sent ONLY after the handler returned `.ack` — i.e.
+///   after the processor's transaction committed. `.retryLater` sends nothing and reconnects after a backoff.
+/// - Close code 4409 (another connection for this device) is terminal: state `.replaced`, a `.replaced` event, no
+///   further attempt. Any other close, error or failed connect reconnects after
+///   `jitter(ReconnectBackoff.delay(afterFailures:))` — 1 s, 2 s, 4 s … 60 s — and a successfully handled frame resets
+///   the failure count.
+/// - URLSession answers the server's pings; this sends its own every `pingInterval`, and a failed ping ends the
+///   connection.
+/// - Frames carry acis and ciphertext: nothing here logs.
+public actor MessageSocket {
+    /// The close code the server uses when another connection for this device replaced this one.
+    public static let replacedCloseCode = 4409
+    /// The close code this client sends when it ends a connection itself.
+    static let normalCloseCode = 1000
+
+    public private(set) var state: MessageSocketState = .idle
+
+    private let request: URLRequest
+    private let connector: any WebSocketConnecting
+    private let sleep: ReconnectBackoff.Sleeper
+    private let jitter: ReconnectBackoff.Jitter
+    private let pingInterval: Duration?
+    private let onEvent: @Sendable (MessageSocketEvent) async -> Void
+
+    private var loop: Task<Void, Never>?
+    private var connection: (any WebSocketConnection)?
+    private var generation = 0
+    private var failures = 0
+
+    /// `request` is `MsgrClient.webSocketRequest()`. `sleep` waits out a reconnect delay (tests record it), `jitter`
+    /// spreads it (`ReconnectBackoff.noJitter` in tests); `pingInterval` nil sends no pings of its own.
+    public init(
+        request: URLRequest,
+        connector: any WebSocketConnecting = URLSessionWebSocketConnector(),
+        sleep: @escaping ReconnectBackoff.Sleeper = ReconnectBackoff.taskSleep,
+        jitter: @escaping ReconnectBackoff.Jitter = ReconnectBackoff.randomJitter,
+        pingInterval: Duration? = .seconds(30),
+        onEvent: @escaping @Sendable (MessageSocketEvent) async -> Void = { _ in }
+    ) {
+        self.request = request
+        self.connector = connector
+        self.sleep = sleep
+        self.jitter = jitter
+        self.pingInterval = pingInterval
+        self.onEvent = onEvent
+    }
+
+    /// Starts connecting and handling frames with `handler`. A no-op while running or once replaced.
+    public func start(handler: @escaping @Sendable (IncomingEnvelope) async -> SocketAckDecision) {
+        guard loop == nil, state != .replaced else { return }
+        generation += 1
+        failures = 0
+        let current = generation
+        state = .connecting
+        loop = Task { await self.run(generation: current, handler: handler) }
+    }
+
+    /// Ends the connection and the reconnect loop. `start` may run it again (unless replaced).
+    public func stop() {
+        generation += 1
+        loop?.cancel()
+        loop = nil
+        connection?.cancel(code: Self.normalCloseCode)
+        connection = nil
+        if state != .replaced {
+            state = .stopped
+        }
+    }
+
+    // MARK: - Loop
+
+    private enum ConnectionEnd {
+        case closed(code: Int?)
+        case retryLater
+    }
+
+    private func run(
+        generation current: Int,
+        handler: @escaping @Sendable (IncomingEnvelope) async -> SocketAckDecision
+    ) async {
+        while isCurrent(current) {
+            state = .connecting
+            let opened: any WebSocketConnection
+            do {
+                opened = try await connector.connect(request)
+            } catch {
+                guard await backOff(current) else { return }
+                continue
+            }
+            guard isCurrent(current) else {
+                opened.cancel(code: Self.normalCloseCode)
+                return
+            }
+            connection = opened
+            state = .connected
+            await onEvent(.connected)
+            let pinger = startPinging(opened)
+            let end = await receiveFrames(opened, generation: current, handler: handler)
+            pinger?.cancel()
+            opened.cancel(code: Self.normalCloseCode)
+            guard isCurrent(current) else { return }
+            connection = nil
+            if case .closed(Self.replacedCloseCode) = end {
+                state = .replaced
+                loop = nil
+                await onEvent(.replaced)
+                return
+            }
+            await onEvent(.disconnected)
+            guard await backOff(current) else { return }
+        }
+    }
+
+    /// Handles frames until the connection ends or a frame asks for a retry.
+    private func receiveFrames(
+        _ connection: any WebSocketConnection,
+        generation current: Int,
+        handler: @Sendable (IncomingEnvelope) async -> SocketAckDecision
+    ) async -> ConnectionEnd {
+        while isCurrent(current) {
+            let payload: Data
+            switch await connection.receive() {
+            case let .closed(code):
+                return .closed(code: code)
+            case let .text(text):
+                payload = Data(text.utf8)
+            case let .data(data):
+                payload = data
+            }
+            guard let envelope = try? MsgrWire.makeDecoder().decode(IncomingEnvelope.self, from: payload) else {
+                continue
+            }
+            guard await handler(envelope) == .ack else { return .retryLater }
+            guard isCurrent(current) else { return .closed(code: nil) }
+            do {
+                try await connection.send(text: Self.ackFrame(guid: envelope.guid))
+            } catch {
+                return .closed(code: nil)
+            }
+            failures = 0
+        }
+        return .closed(code: nil)
+    }
+
+    /// Counts one failure and sleeps its (jittered) delay; false when the loop should end instead.
+    private func backOff(_ current: Int) async -> Bool {
+        guard isCurrent(current) else { return false }
+        failures += 1
+        state = .connecting
+        do {
+            try await sleep(jitter(ReconnectBackoff.delay(afterFailures: failures)))
+        } catch {
+            return false
+        }
+        return isCurrent(current)
+    }
+
+    private func startPinging(_ connection: any WebSocketConnection) -> Task<Void, Never>? {
+        guard let pingInterval else { return nil }
+        return Task {
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: pingInterval)
+                    try await connection.sendPing()
+                } catch {
+                    if !Task.isCancelled {
+                        // A failed ping ends the connection; the pending receive returns `.closed` and reconnects.
+                        connection.cancel(code: Self.normalCloseCode)
+                    }
+                    return
+                }
+            }
+        }
+    }
+
+    private func isCurrent(_ current: Int) -> Bool {
+        current == generation && !Task.isCancelled
+    }
+
+    /// `{"ack":"<guid>"}`.
+    static func ackFrame(guid: String) -> String {
+        guard let data = try? MsgrWire.makeEncoder().encode(SocketAck(ack: guid)),
+              let text = String(data: data, encoding: .utf8)
+        else {
+            // A one-string struct always encodes; this is unreachable in practice.
+            preconditionFailure("SocketAck failed to encode")
+        }
+        return text
+    }
+}

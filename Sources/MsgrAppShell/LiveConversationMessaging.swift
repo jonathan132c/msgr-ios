@@ -55,6 +55,10 @@ actor LiveConversationMessaging: ConversationMessaging {
         try await parts.sender.sendTyping(action, to: aci)
     }
 
+    func resetSecureSession(conversationID: String) async throws {
+        try await resolve().sender.resetSecureSession(conversationID: conversationID)
+    }
+
     private func resolve() throws -> Parts {
         if let parts {
             return parts

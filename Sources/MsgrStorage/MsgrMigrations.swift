@@ -13,6 +13,7 @@ enum MsgrMigrations {
         "v3_prekey_state",
         "v4_chat_list",
         "v5_conversation",
+        "v6_undecryptable",
     ]
 
     static var migrator: DatabaseMigrator {
@@ -172,6 +173,53 @@ enum MsgrMigrations {
                 updated_at INTEGER NOT NULL
             );
             CREATE INDEX messages_receipt_match ON messages(conversation_id, direction, timestamp);
+            """)
+        }
+        migrator.registerMigration("v6_undecryptable") { db in
+            // MSGR-4.7-IOS: live delivery. An envelope that fails to decrypt is stored as an Undecryptable system row
+            // (`system_type` = 'undecryptable') and acked, so a poison envelope can never block the queue. SQLite
+            // cannot ALTER a CHECK constraint, so `messages` is rebuilt as `messages_v6` with the widened CHECK and
+            // every other column, default, FK (ON DELETE CASCADE) and UNIQUE kept as v2/v5 declared them. Rows are
+            // copied WITH their rowid, so the `ORDER BY timestamp, rowid` tie-breaks (the conversation screen, the chat
+            // list's latest message) keep their order. DROP TABLE takes the table's indexes and trigger with it, so
+            // `messages_conversation_timestamp` (v2), `messages_bump_conversation` (v4) and `messages_receipt_match`
+            // (v5) are recreated verbatim. GRDB defers foreign-key checks for the migration, so the rebuild is safe.
+            try db.execute(sql: """
+            CREATE TABLE messages_v6 (
+                id TEXT PRIMARY KEY NOT NULL,
+                conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                guid TEXT UNIQUE,
+                sender_aci TEXT,
+                sender_device_id INTEGER,
+                timestamp INTEGER NOT NULL,
+                body TEXT,
+                status TEXT CHECK (status IN ('sent', 'delivered', 'read')),
+                quote_timestamp INTEGER,
+                quote_author_aci TEXT,
+                expires_at INTEGER,
+                kind TEXT NOT NULL CHECK (kind IN ('text', 'system')),
+                direction TEXT NOT NULL DEFAULT 'incoming' CHECK (direction IN ('incoming', 'outgoing')),
+                quote_text TEXT,
+                system_type TEXT CHECK (system_type IS NULL OR system_type IN ('unsupported', 'undecryptable'))
+            );
+            INSERT INTO messages_v6 (
+                rowid, id, conversation_id, guid, sender_aci, sender_device_id, timestamp, body, status,
+                quote_timestamp, quote_author_aci, expires_at, kind, direction, quote_text, system_type
+            )
+            SELECT
+                rowid, id, conversation_id, guid, sender_aci, sender_device_id, timestamp, body, status,
+                quote_timestamp, quote_author_aci, expires_at, kind, direction, quote_text, system_type
+            FROM messages;
+            DROP TABLE messages;
+            ALTER TABLE messages_v6 RENAME TO messages;
+            CREATE INDEX messages_conversation_timestamp ON messages(conversation_id, timestamp);
+            CREATE INDEX messages_receipt_match ON messages(conversation_id, direction, timestamp);
+            CREATE TRIGGER messages_bump_conversation AFTER INSERT ON messages
+            BEGIN
+                UPDATE conversations
+                SET last_message_at = MAX(COALESCE(last_message_at, 0), NEW.timestamp)
+                WHERE id = NEW.conversation_id;
+            END;
             """)
         }
         return migrator

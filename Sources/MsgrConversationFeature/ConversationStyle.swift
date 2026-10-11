@@ -84,6 +84,10 @@ enum ConversationStyle {
     static let systemIconSize = MsgrMetric.subtitleIconSize
     static let systemIconGap = MsgrMetric.systemRowIconGap
     static let typingText = MsgrColor.muted
+    // The Reset secure session button an Undecryptable system row offers: accent text, at least 44 pt tall.
+    static let systemActionText = MsgrColor.accent
+    static let systemActionHeight = MsgrMetric.minHitTarget
+    static let systemActionSpacing = MsgrMetric.quoteSpacing
 
     /// How far a bubble must be dragged right before it becomes the quote.
     static let swipeToQuoteDistance = MsgrMetric.minHitTarget
@@ -141,6 +145,11 @@ enum ConversationStyle {
     /// A quote's text (Hanken 400, 13 pt).
     static var quoteFont: Font {
         MsgrFont.scaled(MsgrFont.bodyRegular, size: quoteSize)
+    }
+
+    /// A system row's action button (Hanken 600, 13 pt).
+    static var systemActionFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: systemSize)
     }
 
     /// A quote's author (Hanken 600, 13 pt).

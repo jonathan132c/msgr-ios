@@ -9,6 +9,8 @@ import SwiftUI
 struct MessageBubbleView: View {
     let row: ConversationRow
     let onQuote: () -> Void
+    /// Reset secure session, for a system row whose `action` offers it.
+    var onResetSession: () -> Void = {}
 
     @State private var dragOffset: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -31,8 +33,23 @@ struct MessageBubbleView: View {
     }
 
     private var systemRow: some View {
+        VStack(spacing: ConversationStyle.systemActionSpacing) {
+            systemLine
+            if row.action == .resetSecureSession {
+                Button(ConversationPresenter.resetSecureSessionTitle, action: onResetSession)
+                    .font(ConversationStyle.systemActionFont)
+                    .foregroundStyle(ConversationStyle.systemActionText)
+                    .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.systemActionHeight)
+                    .contentShape(Rectangle())
+                    .accessibilityIdentifier("message-reset-session-\(row.id)")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var systemLine: some View {
         HStack(spacing: ConversationStyle.systemIconGap) {
-            Image(systemName: "timer")
+            Image(systemName: row.action == .resetSecureSession ? "lock.trianglebadge.exclamationmark" : "timer")
                 .resizable()
                 .scaledToFit()
                 .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)

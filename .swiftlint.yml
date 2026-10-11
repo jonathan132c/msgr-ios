@@ -86,3 +86,16 @@ custom_rules:
       - string
     message: "No logging in MsgrConversationFeature: message bodies, quotes and drafts never reach a log."
     severity: error
+  # MSGR-4.7-IOS: websocket frames carry acis and ciphertext, upgrade requests carry the Authorization header and push
+  # tokens travel through PUT /accounts/push; MsgrAPI has no logging call at all. scripts/lint-selftest.sh proves it.
+  no_logging_in_api:
+    name: "No logging in MsgrAPI"
+    included:
+      - "Sources/MsgrAPI/.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in MsgrAPI: frames, acis, ciphertext, credentials and push tokens never reach a log."
+    severity: error

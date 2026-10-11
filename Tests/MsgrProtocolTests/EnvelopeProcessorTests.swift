@@ -153,4 +153,56 @@ final class EnvelopeProcessorTests: XCTestCase {
         }
         XCTAssertFalse(try bob.messages.isProcessed(guid: "g-call"))
     }
+
+    // MARK: - MSGR-4.7-IOS
+
+    /// AC5: an envelope LibSignalClient refuses is recorded as an Undecryptable system row and processed (so the
+    /// caller acks it); a redelivery is a duplicate and is never decrypted again.
+    func testAnUndecryptableEnvelopeStoresASystemRowAndRecordsTheGuid() async throws {
+        let root = try XCTUnwrap(directory)
+        let alice = try MessagingFixture.party("alice", in: root)
+        let bob = try MessagingFixture.party("bob", in: root)
+        let garbage = IncomingEnvelope(
+            guid: "g-poison",
+            type: "ciphertext",
+            sourceAci: alice.aci,
+            sourceDeviceId: alice.deviceId,
+            timestamp: 4242,
+            content: Data(repeating: 7, count: 64)
+        )
+
+        let outcome = try await bob.processor.process(garbage)
+
+        guard case let .applied(.storedUndecryptable(id)) = outcome else { return XCTFail("unexpected \(outcome)") }
+        let conversation = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
+        let message = try XCTUnwrap(bob.messages.snapshot(conversationID: conversation).messages.first)
+        XCTAssertEqual(message.id, id)
+        XCTAssertEqual(message.kind, .system)
+        XCTAssertEqual(message.systemType, .undecryptable)
+        XCTAssertEqual(message.timestamp, 4242)
+        XCTAssertNil(message.body, "nothing of the ciphertext is stored")
+        XCTAssertTrue(try bob.messages.isProcessed(guid: "g-poison"))
+        let again = try await bob.processor.process(garbage)
+        XCTAssertEqual(again, .duplicate)
+        XCTAssertTrue(bob.server.requests.isEmpty, "no receipt for an undecryptable envelope")
+    }
+
+    /// Reset secure session archives every session with the conversation's peer, so the next send starts a new one
+    /// from a fresh bundle.
+    func testResetSecureSessionArchivesThePeersSessions() async throws {
+        let pair = try await pair()
+        let (alice, bob, conversation) = (pair.alice, pair.bob, pair.conversation)
+        try await alice.sender.sendText(conversationID: conversation, body: "hi")
+        XCTAssertEqual(try alice.party.store.activeSessionDeviceIds(for: bob.aci), [1])
+
+        try await alice.sender.resetSecureSession(conversationID: conversation)
+
+        XCTAssertEqual(try alice.party.store.activeSessionDeviceIds(for: bob.aci), [])
+        do {
+            try await alice.sender.resetSecureSession(conversationID: "missing")
+            XCTFail("an unknown conversation was reset")
+        } catch {
+            XCTAssertEqual(error, .conversationNotFound)
+        }
+    }
 }

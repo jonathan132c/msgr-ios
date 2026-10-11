@@ -16,10 +16,15 @@ import SwiftUI
 /// sits over the tabs; a refused identity replaces the tabs with the Re-register screen. It also owns the Chats tab's
 /// `ChatListModel` (MSGR-4.5-IOS), built when the device is registered, over the same shared database, and hands the
 /// Chats tab the factory for the conversation screen a row opens (MSGR-4.6-IOS).
+///
+/// Live delivery (`DeliveryModel`, MSGR-4.7-IOS) is built with the registration: the socket connects on every return
+/// to the foreground and closes 10 s after the app enters the background; a 4409 close puts a non-blocking "Signed in
+/// elsewhere" banner over the tabs. Re-registering unregisters the push token first.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
     @State private var chatList: ChatListModel?
+    @State private var delivery: DeliveryModel?
     @Environment(\.scenePhase) private var scenePhase
 
     public init() {
@@ -28,8 +33,10 @@ public struct ShellView: View {
         let route = environment.credentialStore.launchState()
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
-            _preKeySetup = State(initialValue: environment.makePreKeySetup(credential: credential))
+            let setup = environment.makePreKeySetup(credential: credential)
+            _preKeySetup = State(initialValue: setup)
             _chatList = State(initialValue: environment.makeChatList())
+            _delivery = State(initialValue: environment.makeDelivery(credential: credential, preKeySetup: setup))
         }
     }
 
@@ -42,11 +49,17 @@ public struct ShellView: View {
                     setup?.start()
                     preKeySetup = setup
                     chatList = AppEnvironment.launch.makeChatList()
+                    let live = AppEnvironment.launch.makeDelivery(credential: credential, preKeySetup: setup)
+                    live?.foreground()
+                    delivery = live
                     route = .registered(credential)
                 }
             case .registered:
                 if preKeySetup?.state == .reregisterRequired {
                     ReregisterRequiredView {
+                        let signingOut = delivery
+                        Task { await signingOut?.signOut() }
+                        delivery = nil
                         AppEnvironment.launch.credentialStore.clear()
                         preKeySetup = nil
                         chatList?.stop()
@@ -56,19 +69,30 @@ public struct ShellView: View {
                 } else {
                     MainTabView(chatList: chatList, makeConversation: conversationFactory)
                         .overlay(alignment: .top) {
-                            if preKeySetup?.state == .finishing {
+                            if delivery?.state == .signedInElsewhere {
+                                SignedInElsewhereBanner()
+                            } else if preKeySetup?.state == .finishing {
                                 FinishingSetupBanner()
                             }
                         }
                         .task {
                             preKeySetup?.start()
+                            if scenePhase == .active {
+                                delivery?.foreground()
+                            }
                         }
                 }
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
+            switch phase {
+            case .active:
                 preKeySetup?.rotateIfNeeded()
+                delivery?.foreground()
+            case .background:
+                delivery?.background()
+            default:
+                break
             }
         }
         .preferredColorScheme(.dark)
