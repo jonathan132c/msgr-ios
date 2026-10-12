@@ -13,6 +13,7 @@ struct MessageBubbleView: View {
     var onResetSession: () -> Void = {}
 
     @State private var dragOffset: CGFloat = 0
+    /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -138,14 +139,30 @@ struct MessageBubbleView: View {
     private var swipeToQuote: some Gesture {
         DragGesture(minimumDistance: ConversationStyle.composerGap * 2)
             .onChanged { value in
-                dragOffset = min(max(value.translation.width, 0), ConversationStyle.swipeToQuoteDistance)
+                dragOffset = SwipeToQuote.offset(for: value.translation)
             }
             .onEnded { value in
-                if value.translation.width >= ConversationStyle.swipeToQuoteDistance {
+                if SwipeToQuote.quotes(value.translation) {
                     onQuote()
                 }
                 withAnimation(.snappy) { dragOffset = 0 }
             }
+    }
+}
+
+/// Swipe-to-quote's pure geometry: only a drag that is more horizontal than vertical moves or quotes a bubble, so a
+/// diagonal scroll through the list never quotes.
+enum SwipeToQuote {
+    /// How far the bubble follows the drag: the rightward width, clamped to `swipeToQuoteDistance`; 0 for a drag
+    /// that is leftward or not horizontally dominant.
+    static func offset(for translation: CGSize) -> CGFloat {
+        guard translation.width > abs(translation.height) else { return 0 }
+        return min(max(translation.width, 0), ConversationStyle.swipeToQuoteDistance)
+    }
+
+    /// Whether releasing the drag quotes: rightward past `swipeToQuoteDistance` and more horizontal than vertical.
+    static func quotes(_ translation: CGSize) -> Bool {
+        translation.width >= ConversationStyle.swipeToQuoteDistance && translation.width > abs(translation.height)
     }
 }
 

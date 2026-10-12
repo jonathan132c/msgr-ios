@@ -11,6 +11,8 @@ import SwiftUI
 ///   (`AvatarMonogram.tintIndex`), so a chat looks the same in the list and in the header;
 /// - the trailing composer button is Record voice message (inert until MSGR-5.5-IOS) while the draft is empty and
 ///   Send once there is text — the artboard shows only the empty state;
+/// - a muted "Message not sent." line under the list when the last send threw (the artboard has no failure state;
+///   a per-row failed status and retry need a storage status and are a follow-up);
 /// - a quote bar above the composer shows the reply being written (swipe-to-quote needs one; the artboard has none);
 /// - elements owned by other tickets are not rendered: the pinned-message bar, the voice note, the view-once photo,
 ///   the reaction chip, the "Edited ·" prefix and the timer subtitle (MSGR-5.3-IOS).

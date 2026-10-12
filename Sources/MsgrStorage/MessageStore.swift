@@ -16,9 +16,16 @@ import GRDB
 /// - A content document of an unknown kind is stored as an Unsupported system row, never dropped; an envelope that
 ///   failed to decrypt is stored as an Undecryptable one (MSGR-4.7-IOS): a poison envelope is processed, not retried.
 /// - Acis are stored lowercased and never leave through the screen's API (`ConversationSnapshot`); quote authors are
-///   resolved to `.me` / `.peer` in SQL.
+///   resolved to `.me` / `.peer` / `.unknown` in SQL at read time, `.me` only when a local outgoing row of the
+///   conversation has the quoted timestamp (a peer cannot make a quote read as ours by naming any other author).
+/// - The screen's snapshot is bounded to the newest `conversationWindow` messages.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class MessageStore: Sendable {
+    /// How many of a conversation's newest messages `snapshot` and `conversation` carry: the window the screen
+    /// observes, so a change never re-reads the whole history. Older messages stay stored; load-older paging is a
+    /// follow-up.
+    static let conversationWindow = 1000
+
     private let database: MsgrDatabase
     /// Where observation snapshots are delivered; consumers hop to their own actor.
     private let observationQueue = DispatchQueue(label: "msgr.storage.conversation-observation")

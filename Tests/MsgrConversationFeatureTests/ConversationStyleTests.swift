@@ -50,6 +50,24 @@ final class ConversationStyleTests: XCTestCase {
         assertColor(ConversationStyle.attachmentFill, 0x171C1F, "attachmentFill")
     }
 
+    /// MSGR-11.14-IOS: only a horizontally dominant rightward drag moves or quotes a bubble, so a diagonal scroll
+    /// through the list never quotes.
+    func testSwipeToQuoteNeedsAHorizontallyDominantRightwardDrag() {
+        let distance = ConversationStyle.swipeToQuoteDistance
+        XCTAssertTrue(SwipeToQuote.quotes(CGSize(width: 60, height: 10)))
+        XCTAssertEqual(SwipeToQuote.offset(for: CGSize(width: 60, height: 10)), min(60, distance))
+
+        XCTAssertFalse(SwipeToQuote.quotes(CGSize(width: 60, height: 80)), "a diagonal scroll quoted")
+        XCTAssertEqual(SwipeToQuote.offset(for: CGSize(width: 60, height: 80)), 0, "a diagonal scroll moved the bubble")
+        XCTAssertFalse(SwipeToQuote.quotes(CGSize(width: 60, height: -80)), "a diagonal upward scroll quoted")
+
+        XCTAssertEqual(SwipeToQuote.offset(for: CGSize(width: -60, height: 0)), 0)
+        XCTAssertFalse(SwipeToQuote.quotes(CGSize(width: -60, height: 0)))
+
+        XCTAssertEqual(SwipeToQuote.offset(for: CGSize(width: 30, height: 0)), min(30, distance))
+        XCTAssertFalse(SwipeToQuote.quotes(CGSize(width: 30, height: 0)), "a short drag quoted")
+    }
+
     func testGeometryMatchesTheArtboardAndTheTicket() {
         XCTAssertEqual(ConversationStyle.headerHeight, 56)
         XCTAssertEqual(ConversationStyle.avatarSize, 36, "the ticket's 36 pt avatar")

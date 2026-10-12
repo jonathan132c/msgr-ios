@@ -224,7 +224,14 @@ extension MessageStore {
 
     // MARK: - Snapshot
 
-    static func fetchSnapshot(_ db: Database, _ conversationID: String) throws -> ConversationSnapshot? {
+    /// The conversation's row, typing state and its newest `limit` messages, oldest first (timestamp, then insertion
+    /// order). Each quote author is resolved here: `peer` when the quote names the conversation's peer, `me` only when
+    /// a local OUTGOING row of this conversation has the quoted timestamp, `unknown` otherwise.
+    static func fetchSnapshot(
+        _ db: Database,
+        _ conversationID: String,
+        limit: Int = conversationWindow
+    ) throws -> ConversationSnapshot? {
         guard let conversation = try Row.fetchOne(
             db,
             sql: "SELECT id, title, timer_seconds FROM conversations WHERE id = ?",
@@ -238,14 +245,27 @@ extension MessageStore {
         let rows = try Row.fetchAll(
             db,
             sql: """
-            SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
-                m.quote_text,
-                (m.quote_author_aci IS NOT NULL AND m.quote_author_aci = c.recipient_aci) AS quote_by_peer
-            FROM messages m JOIN conversations c ON c.id = m.conversation_id
-            WHERE m.conversation_id = ?
-            ORDER BY m.timestamp, m.rowid
+            SELECT * FROM (
+                SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
+                    m.quote_text, m.rowid AS row_order,
+                    CASE
+                        WHEN m.quote_timestamp IS NULL THEN NULL
+                        WHEN m.quote_author_aci = c.recipient_aci THEN 'peer'
+                        WHEN EXISTS (
+                            SELECT 1 FROM messages o
+                            WHERE o.conversation_id = m.conversation_id AND o.direction = 'outgoing'
+                                AND o.timestamp = m.quote_timestamp
+                        ) THEN 'me'
+                        ELSE 'unknown'
+                    END AS quote_author
+                FROM messages m JOIN conversations c ON c.id = m.conversation_id
+                WHERE m.conversation_id = ?
+                ORDER BY m.timestamp DESC, m.rowid DESC
+                LIMIT ?
+            )
+            ORDER BY timestamp, row_order
             """,
-            arguments: [conversationID]
+            arguments: [conversationID, limit]
         )
         return try ConversationSnapshot(
             id: conversation["id"],
@@ -257,16 +277,16 @@ extension MessageStore {
         )
     }
 
-    /// One `ConversationMessage` from a `fetchSnapshot` row; the quote author is resolved to me / peer, never an aci.
+    /// One `ConversationMessage` from a `fetchSnapshot` row; the quote author arrives resolved to me / peer / unknown,
+    /// never an aci.
     private static func message(from row: Row) throws -> ConversationMessage {
         guard let direction = MessageDirection(rawValue: row["direction"]),
               let kind = MessageKind(rawValue: row["kind"])
         else { throw MsgrStorageError.corruptRecord }
         let systemRaw: String? = row["system_type"]
         let statusRaw: String? = row["status"]
-        let quoteTimestamp: Int64? = row["quote_timestamp"]
-        let quoteByPeer: Bool = row["quote_by_peer"]
-        return ConversationMessage(
+        let quoteAuthor: String? = row["quote_author"]
+        return try ConversationMessage(
             id: row["id"],
             direction: direction,
             kind: kind,
@@ -274,8 +294,9 @@ extension MessageStore {
             timestamp: row["timestamp"],
             body: row["body"],
             status: statusRaw.flatMap(MessageStatus.init(rawValue:)),
-            quote: quoteTimestamp.map { _ in
-                QuotePreview(author: quoteByPeer ? .peer : .me, text: row["quote_text"])
+            quote: quoteAuthor.map { raw in
+                guard let author = QuoteAuthor(rawValue: raw) else { throw MsgrStorageError.corruptRecord }
+                return QuotePreview(author: author, text: row["quote_text"])
             }
         )
     }
