@@ -45,7 +45,10 @@ final class ChatListModelTests: XCTestCase {
         }
     }
 
+    /// The search debounce is waited out by `sleep`, immediate unless a test passes a `SleepGate`.
     private static func makeModel(
+        searchDebounce: Duration = .milliseconds(250),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in },
         _ makeStore: @escaping @Sendable () throws(MsgrStorageError) -> ConversationStore
     ) -> ChatListModel {
         let now = now
@@ -53,7 +56,9 @@ final class ChatListModelTests: XCTestCase {
             makeStore: makeStore,
             now: { now },
             calendar: calendar,
-            locale: Locale(identifier: "en_US_POSIX")
+            locale: Locale(identifier: "en_US_POSIX"),
+            searchDebounce: searchDebounce,
+            sleep: sleep
         )
     }
 
@@ -207,12 +212,122 @@ final class ChatListModelTests: XCTestCase {
         }
     }
 
-    func testAStoreThatCannotOpenIsFailed() {
+    func testAStoreThatCannotOpenIsFailed() async {
         let model = Self.makeModel { () throws(MsgrStorageError) in throw .keychainUnavailable }
+        self.model = model
 
         model.start()
 
-        XCTAssertEqual(model.phase, .failed)
+        await waitUntil("the failed open is reported") { model.phase == .failed }
         XCTAssertEqual(model.rows, [])
+    }
+}
+
+/// MSGR-11.13-IOS: the store opens off the main actor, and search (never a chip) is debounced.
+extension ChatListModelTests {
+    // MARK: - The open leaves the main actor
+
+    func testTheStoreOpensOffTheMainActor() async throws {
+        let store = try XCTUnwrap(store)
+        let openedOnMain = LockedValue<Bool?>(nil)
+        let model = Self.makeModel { () throws(MsgrStorageError) in
+            openedOnMain.update { $0 = Thread.isMainThread }
+            return store
+        }
+        self.model = model
+
+        model.start()
+
+        await waitUntil("the seeded list loads") { model.phase == .ready && model.rows.count == 7 }
+        XCTAssertEqual(openedOnMain.current, false, "the encrypted database was opened on the main thread")
+    }
+
+    func testAFailedOpenIsRetriedByTheNextStart() async throws {
+        let store = try XCTUnwrap(store)
+        let attempts = LockedValue(0)
+        let model = Self.makeModel { () throws(MsgrStorageError) in
+            let attempt = attempts.update { count -> Int in
+                count += 1
+                return count
+            }
+            if attempt == 1 {
+                throw .keychainUnavailable
+            }
+            return store
+        }
+        self.model = model
+
+        model.start()
+        await waitUntil("the first open fails") { model.phase == .failed }
+        model.start()
+
+        await waitUntil("the retry loads the list") { model.phase == .ready && model.rows.count == 7 }
+        XCTAssertEqual(attempts.current, 2)
+    }
+
+    func testStopDuringAnOpenNeverStartsObserving() async throws {
+        let store = try XCTUnwrap(store)
+        let entered = expectation(description: "the open is in flight")
+        let returned = expectation(description: "the cancelled open returned")
+        let release = DispatchSemaphore(value: 0)
+        let model = Self.makeModel { () throws(MsgrStorageError) in
+            entered.fulfill()
+            release.wait()
+            defer { returned.fulfill() }
+            return store
+        }
+        self.model = model
+
+        model.start()
+        await fulfillment(of: [entered], timeout: 1)
+        model.stop()
+        release.signal()
+        await fulfillment(of: [returned], timeout: 1)
+
+        XCTAssertEqual(model.phase, .loading, "a cancelled open reached the model")
+        XCTAssertEqual(model.rows, [])
+    }
+
+    // MARK: - Search is debounced, chips are not
+
+    func testRapidSearchKeystrokesRestartTheObservationOnceTypingPauses() async throws {
+        let store = try XCTUnwrap(store)
+        let gate = SleepGate()
+        let debounce = Duration.milliseconds(320)
+        let model = Self.makeModel(searchDebounce: debounce, sleep: gate.sleeper) { store }
+        self.model = model
+        model.start()
+        await waitUntil("the seeded list loads") { model.phase == .ready && model.rows.count == 7 }
+
+        model.searchText = "t"
+        model.searchText = "te"
+        model.searchText = "tenant"
+
+        await waitUntil("each keystroke cancelled the one before") {
+            gate.requested.count == 3 && gate.cancelled == 2
+        }
+        XCTAssertEqual(gate.requested, [debounce, debounce, debounce])
+        XCTAssertEqual(model.rows.count, 7, "the observation restarted before typing paused")
+
+        gate.release()
+
+        await waitUntil("the last query wins") { model.rows.map(\.id) == ["tenants-union"] }
+    }
+
+    func testAFilterChipAppliesWithoutWaitingOnTheSearchDebounce() async throws {
+        let store = try XCTUnwrap(store)
+        let gate = SleepGate()
+        let model = Self.makeModel(sleep: gate.sleeper) { store }
+        self.model = model
+        model.start()
+        await waitUntil("the seeded list loads") { model.phase == .ready && model.rows.count == 7 }
+
+        model.searchText = "tenant"
+        await waitUntil("the search restart is pending") { gate.requested.count == 1 }
+        model.select(.unread)
+
+        // Tenants Union is read, so Unread with the pending "tenant" folded in lists nothing; the gate never opened.
+        await waitUntil("Unread applies with the typed text") { model.phase == .ready && model.rows.isEmpty }
+        await waitUntil("the chip cancelled the pending restart") { gate.cancelled == 1 }
     }
 }

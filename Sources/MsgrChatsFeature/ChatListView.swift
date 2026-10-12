@@ -1,3 +1,4 @@
+import MsgrCore
 import MsgrDesign
 import MsgrStorage
 import SwiftUI
@@ -8,6 +9,10 @@ import SwiftUI
 ///
 /// Every color, face and size comes from `ChatListStyle`. With a nil `model` (the app-hosted font test, previews) it
 /// renders the header and an empty list without opening any database.
+///
+/// Its rows show decrypted previews, so it is registered as the sensitive `.chatList` screen (`msgrSensitiveScreen`,
+/// MSGR-11.13-IOS): while Block screenshots is on, a screenshot or recording shows black where the list is. The
+/// lifecycle (`ChatsView`'s `.task`) and the pushed conversation stay outside it.
 ///
 /// Seams for later tickets: `onOpen` (a row tap; the conversation screen is MSGR-4.6-IOS), `onOpenRequests` (the
 /// requests screen) and `onCamera` (no behavior is specified yet) default to no-ops.
@@ -51,6 +56,7 @@ public struct ChatListView: View {
                 .padding(.bottom, ChatListStyle.fabBottomInset)
         }
         .background(ChatListStyle.screenBackground.ignoresSafeArea())
+        .msgrSensitiveScreen(.chatList)
         .sheet(isPresented: $showsNewMessage) {
             NewMessageSheet(model: model, onOpened: onOpen)
         }
