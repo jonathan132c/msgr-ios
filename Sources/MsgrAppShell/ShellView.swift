@@ -1,6 +1,8 @@
 import MsgrChatsFeature
 import MsgrDesign
 import MsgrRegistration
+import MsgrSecurity
+import MsgrSettingsFeature
 import SwiftUI
 
 /// The app shell's root view and launch router: registration while the Keychain holds no complete registration, the
@@ -20,11 +22,19 @@ import SwiftUI
 /// Live delivery (`DeliveryModel`, MSGR-4.7-IOS) is built with the registration: the socket connects on every return
 /// to the foreground and closes 10 s after the app enters the background; a 4409 close puts a non-blocking "Signed in
 /// elsewhere" banner over the tabs. Re-registering unregisters the push token first.
+///
+/// Privacy (MSGR-4.8-IOS): a registered device owns ONE `AppLockController` and ONE `PrivacySettingsModel` (the
+/// Settings tab's Privacy screen). While the app lock is locked the shell shows `AppLockView` INSTEAD of the tabs, so
+/// the conversation list is not in the view hierarchy until the owner authenticates; entering the background stamps the
+/// time and returning after more than 30 s locks again. The persisted Block screenshots preference is published as
+/// `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
     @State private var chatList: ChatListModel?
     @State private var delivery: DeliveryModel?
+    @State private var appLock: AppLockController?
+    @State private var privacy: PrivacySettingsModel?
     @Environment(\.scenePhase) private var scenePhase
 
     public init() {
@@ -37,6 +47,9 @@ public struct ShellView: View {
             _preKeySetup = State(initialValue: setup)
             _chatList = State(initialValue: environment.makeChatList())
             _delivery = State(initialValue: environment.makeDelivery(credential: credential, preKeySetup: setup))
+            let lock = environment.makeAppLock()
+            _appLock = State(initialValue: lock)
+            _privacy = State(initialValue: environment.makePrivacySettings(credential: credential, appLock: lock))
         }
     }
 
@@ -52,6 +65,9 @@ public struct ShellView: View {
                     let live = AppEnvironment.launch.makeDelivery(credential: credential, preKeySetup: setup)
                     live?.foreground()
                     delivery = live
+                    let lock = AppEnvironment.launch.makeAppLock()
+                    appLock = lock
+                    privacy = AppEnvironment.launch.makePrivacySettings(credential: credential, appLock: lock)
                     route = .registered(credential)
                 }
             case .registered:
@@ -64,10 +80,14 @@ public struct ShellView: View {
                         preKeySetup = nil
                         chatList?.stop()
                         chatList = nil
+                        appLock = nil
+                        privacy = nil
                         route = .needsRegistration
                     }
+                } else if let appLock, appLock.isLocked {
+                    AppLockView(controller: appLock)
                 } else {
-                    MainTabView(chatList: chatList, makeConversation: conversationFactory)
+                    MainTabView(chatList: chatList, makeConversation: conversationFactory, privacy: privacy)
                         .overlay(alignment: .top) {
                             if delivery?.state == .signedInElsewhere {
                                 SignedInElsewhereBanner()
@@ -87,14 +107,17 @@ public struct ShellView: View {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                appLock?.willEnterForeground()
                 preKeySetup?.rotateIfNeeded()
                 delivery?.foreground()
             case .background:
+                appLock?.didEnterBackground()
                 delivery?.background()
             default:
                 break
             }
         }
+        .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
         .preferredColorScheme(.dark)
     }
 

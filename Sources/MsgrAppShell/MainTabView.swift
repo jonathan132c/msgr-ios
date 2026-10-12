@@ -1,5 +1,6 @@
 import MsgrChatsFeature
 import MsgrDesign
+import MsgrSettingsFeature
 import SwiftUI
 
 /// The four-tab navigation the Main artboard's bottom bar shows (design/msgr/Main.dc.html) — Chats, Calls, Stories,
@@ -10,15 +11,17 @@ import SwiftUI
 ///
 /// `chatList` is the Chats tab's model (`AppEnvironment.makeChatList`); nil renders the Chats header over an empty
 /// list. `makeConversation` builds the screen a chat row opens (`AppEnvironment.makeConversation`); nil opens nothing.
+/// `privacy` is the Settings tab's Privacy screen model (`AppEnvironment.makePrivacySettings`, MSGR-4.8-IOS).
 struct MainTabView: View {
     let chatList: ChatListModel?
     let makeConversation: ConversationFactory?
+    let privacy: PrivacySettingsModel?
     @State private var selection: MsgrTab = .chats
 
     var body: some View {
         TabView(selection: $selection) {
             ForEach(MsgrTab.allCases) { tab in
-                tab.screen(chatList: chatList, makeConversation: makeConversation)
+                tab.screen(chatList: chatList, makeConversation: makeConversation, privacy: privacy)
                     .background(TabBarIdentifiers())
                     .tabItem {
                         Label(tab.title, systemImage: tab.systemImage)
@@ -66,12 +69,16 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     }
 
     @MainActor @ViewBuilder
-    func screen(chatList: ChatListModel?, makeConversation: ConversationFactory?) -> some View {
+    func screen(
+        chatList: ChatListModel?,
+        makeConversation: ConversationFactory?,
+        privacy: PrivacySettingsModel?
+    ) -> some View {
         switch self {
         case .chats: ChatsView(model: chatList, makeConversation: makeConversation)
         case .calls: CallsView()
         case .stories: StoriesView()
-        case .settings: SettingsView()
+        case .settings: SettingsView(privacy: privacy)
         }
     }
 }

@@ -1,0 +1,168 @@
+import MsgrCore
+import MsgrSecurity
+@testable import MsgrSettingsFeature
+import XCTest
+
+/// MSGR-4.8-IOS: every switch saves through the seam the moment it changes, a failed save reverts the screen, App lock
+/// is refused without the device owner, and the PIN entries never outlive a submit or a dismiss.
+@MainActor
+final class PrivacySettingsModelTests: XCTestCase {
+    private func makeModel(
+        store: InMemoryPreferences = InMemoryPreferences(),
+        lock: RecordingRegistrationLock = RecordingRegistrationLock(),
+        appLock: AppLockController? = nil
+    ) -> PrivacySettingsModel {
+        PrivacySettingsModel(store: store, registrationLock: lock, appLock: appLock)
+    }
+
+    func testEachSwitchSavesImmediately() {
+        let store = InMemoryPreferences()
+        let model = makeModel(store: store)
+
+        model.setReadReceipts(false)
+        model.setTypingIndicators(false)
+        model.setBlockScreenshots(false)
+        model.setAlwaysRelayCalls(true)
+        model.setNumberVisibility(.everyone)
+
+        XCTAssertEqual(store.saved.count, 5)
+        XCTAssertEqual(store.current, PrivacyPreferences(
+            readReceipts: false,
+            typingIndicators: false,
+            numberVisibility: .everyone,
+            appLock: false,
+            blockScreenshots: false,
+            alwaysRelayCalls: true,
+            registrationLockOn: false
+        ))
+        XCTAssertEqual(model.preferences, store.current)
+    }
+
+    func testTheModelStartsFromTheStoredPreferences() {
+        var stored = PrivacyPreferences.defaults
+        stored.typingIndicators = false
+        let model = makeModel(store: InMemoryPreferences(stored))
+        XCTAssertFalse(model.preferences.typingIndicators)
+        XCTAssertEqual(
+            model.sections.flatMap(\.rows).first { $0.kind == .typingIndicators }?.content,
+            .toggle(isOn: false)
+        )
+    }
+
+    func testAFailedSaveRevertsTheSwitch() {
+        let store = InMemoryPreferences()
+        store.failSaves()
+        let model = makeModel(store: store)
+
+        model.setReadReceipts(false)
+
+        XCTAssertTrue(model.preferences.readReceipts, "the screen shows a choice that was not stored")
+        XCTAssertEqual(model.failure, .couldNotSave)
+    }
+
+    func testTurningAppLockOffNeedsTheOwner() async {
+        let controller = AppLockController(enabled: true, authenticator: ScriptedAuthenticator(results: [false, true]))
+        var stored = PrivacyPreferences.defaults
+        stored.appLock = true
+        let store = InMemoryPreferences(stored)
+        let model = makeModel(store: store, appLock: controller)
+
+        await model.setAppLock(false)
+        XCTAssertTrue(model.preferences.appLock, "a failed evaluation turned App lock off")
+        XCTAssertTrue(store.saved.isEmpty)
+
+        await model.setAppLock(false)
+        XCTAssertFalse(model.preferences.appLock)
+        XCTAssertFalse(store.current.appLock)
+        XCTAssertFalse(controller.isEnabled)
+    }
+
+    func testTurningAppLockOnNeedsADeviceThatCanAuthenticate() async {
+        let unable = AppLockController(enabled: false, authenticator: ScriptedAuthenticator(available: false))
+        let model = makeModel(appLock: unable)
+        await model.setAppLock(true)
+        XCTAssertFalse(model.preferences.appLock)
+
+        let able = AppLockController(enabled: false, authenticator: ScriptedAuthenticator())
+        let store = InMemoryPreferences()
+        let enabled = makeModel(store: store, appLock: able)
+        await enabled.setAppLock(true)
+        XCTAssertTrue(enabled.preferences.appLock)
+        XCTAssertTrue(store.current.appLock)
+        XCTAssertTrue(able.isEnabled)
+    }
+
+    func testMismatchedPinsAreRefusedBeforeTheNetworkAndCleared() async {
+        let lock = RecordingRegistrationLock()
+        let model = makeModel(lock: lock)
+        model.beginPinEntry()
+        model.pinEntry = "123456"
+        model.pinConfirmation = "123457"
+
+        let set = await model.submitPin()
+
+        XCTAssertFalse(set)
+        XCTAssertEqual(model.failure, .pinMismatch)
+        XCTAssertEqual(lock.setCalls, 0)
+        XCTAssertEqual(model.pinEntry, "")
+        XCTAssertEqual(model.pinConfirmation, "")
+        XCTAssertFalse(model.preferences.registrationLockOn)
+    }
+
+    func testAShortPinIsRefusedBeforeTheNetwork() async {
+        let lock = RecordingRegistrationLock()
+        let model = makeModel(lock: lock)
+        model.beginPinEntry()
+        model.pinEntry = "12345"
+        model.pinConfirmation = "12345"
+
+        let set = await model.submitPin()
+
+        XCTAssertFalse(set)
+        XCTAssertEqual(model.failure, .pinTooShort)
+        XCTAssertEqual(lock.setCalls, 0)
+    }
+
+    func testAFailedRequestKeepsThePreviousValue() async {
+        let store = InMemoryPreferences()
+        let model = makeModel(store: store, lock: RecordingRegistrationLock(fails: true))
+        model.beginPinEntry()
+        model.pinEntry = "123456"
+        model.pinConfirmation = "123456"
+
+        let set = await model.submitPin()
+
+        XCTAssertFalse(set)
+        XCTAssertEqual(model.failure, .couldNotSetPin)
+        XCTAssertFalse(model.preferences.registrationLockOn)
+        XCTAssertTrue(store.saved.isEmpty)
+        XCTAssertEqual(model.pinEntry, "", "a failed submit kept the PIN")
+    }
+
+    func testDismissingTheSheetDropsThePin() {
+        let model = makeModel()
+        model.beginPinEntry()
+        model.pinEntry = "123456"
+        model.pinConfirmation = "12"
+
+        model.endPinEntry()
+
+        XCTAssertFalse(model.isEditingPin)
+        XCTAssertEqual(model.pinEntry, "")
+        XCTAssertEqual(model.pinConfirmation, "")
+    }
+
+    func testTheRowOffersChangeOrTurnOffOnlyWhenTheLockIsOn() {
+        let off = makeModel()
+        off.registrationLockTapped()
+        XCTAssertTrue(off.isEditingPin)
+        XCTAssertFalse(off.isChoosingRegistrationLockAction)
+
+        var stored = PrivacyPreferences.defaults
+        stored.registrationLockOn = true
+        let on = makeModel(store: InMemoryPreferences(stored))
+        on.registrationLockTapped()
+        XCTAssertTrue(on.isChoosingRegistrationLockAction)
+        XCTAssertFalse(on.isEditingPin)
+    }
+}

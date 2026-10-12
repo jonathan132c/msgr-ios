@@ -8,7 +8,8 @@ import MsgrStorage
 
 /// The conversation screen's messaging over the real pipeline: MsgrProtocol's `MessageSender` and
 /// `ReadReceiptCoordinator` on the shared encrypted database, an authenticated `MsgrClient` for this device's
-/// credential, and the privacy preferences (both on until MSGR-4.8-IOS persists them).
+/// credential, and the persisted privacy preferences (`preferences`, the shell's `PrivacyPreferencesCache` reader —
+/// deliberately no default, so every caller must wire the stored choice, MSGR-4.8-IOS).
 ///
 /// Built lazily, on the first call, so opening the screen never opens the database or touches the network by itself; a
 /// failure to open is thrown to the caller and retried on the next call. An actor, so the parts are built once. Nothing
@@ -32,7 +33,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         keychain: any KeychainStoring,
         baseURL: URL,
         credential: DeviceCredential,
-        preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults }
+        preferences: @escaping @Sendable () -> PrivacyPreferences
     ) {
         self.database = database
         self.keychain = keychain

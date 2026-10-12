@@ -1,17 +1,49 @@
 import MsgrCore
 import XCTest
 
-/// Read receipts and typing indicators default ON until MSGR-4.8-IOS persists the user's choice.
+/// MSGR-4.8-IOS: the Privacy screen's preferences. Every default is pinned on its own, so a changed default is a
+/// visible test change, and the registration lock is only ever a Bool (the PIN is not representable).
 final class PrivacyPreferencesTests: XCTestCase {
-    func testDefaultsAreBothOn() {
-        XCTAssertTrue(PrivacyPreferences.defaults.readReceipts)
-        XCTAssertTrue(PrivacyPreferences.defaults.typingIndicators)
+    func testDefaultsMatchTheArtboardWithAppLockOff() {
+        let defaults = PrivacyPreferences.defaults
+        XCTAssertTrue(defaults.readReceipts)
+        XCTAssertTrue(defaults.typingIndicators)
+        XCTAssertEqual(defaults.numberVisibility, .nobody)
+        XCTAssertFalse(defaults.appLock, "a fresh install must never lock")
+        XCTAssertTrue(defaults.blockScreenshots, "screenshots are blocked unless the user turns it off")
+        XCTAssertFalse(defaults.alwaysRelayCalls)
+        XCTAssertFalse(defaults.registrationLockOn)
     }
 
-    func testEachSwitchIsIndependent() {
+    func testTheTwoSwitchInitKeepsTheOtherDefaults() {
         let off = PrivacyPreferences(readReceipts: false, typingIndicators: true)
         XCTAssertNotEqual(off, .defaults)
         XCTAssertFalse(off.readReceipts)
         XCTAssertTrue(off.typingIndicators)
+        var expected = PrivacyPreferences.defaults
+        expected.readReceipts = false
+        XCTAssertEqual(off, expected)
+    }
+
+    func testEachFieldIsIndependent() {
+        var prefs = PrivacyPreferences.defaults
+        prefs.appLock = true
+        XCTAssertNotEqual(prefs, .defaults)
+        prefs.appLock = false
+        prefs.blockScreenshots = false
+        XCTAssertNotEqual(prefs, .defaults)
+        prefs.blockScreenshots = true
+        prefs.numberVisibility = .everyone
+        XCTAssertNotEqual(prefs, .defaults)
+    }
+
+    func testNumberVisibilityLabelsAndStoredValues() {
+        XCTAssertEqual(NumberVisibility.allCases, [.nobody, .myContacts, .everyone])
+        XCTAssertEqual(NumberVisibility.allCases.map(\.displayName), ["Nobody", "My contacts", "Everyone"])
+        XCTAssertEqual(NumberVisibility.allCases.map(\.rawValue), ["nobody", "myContacts", "everyone"])
+    }
+
+    func testEverySensitiveScreenTheTicketNamesIsRegistered() {
+        XCTAssertEqual(SensitiveScreen.allCases, [.conversation, .usernameQR, .deviceLinking, .recoveryKey])
     }
 }
