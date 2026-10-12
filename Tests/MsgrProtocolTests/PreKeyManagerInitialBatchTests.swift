@@ -8,6 +8,22 @@ import XCTest
 
 /// AC1: the initial batch's `PUT /keys` body — counts, key lengths and every signature.
 final class PreKeyManagerInitialBatchTests: XCTestCase {
+    func testUnavailableIdentityIsStorageFailureAndSendsNothing() async throws {
+        let party = try ProtocolFixture.party(in: XCTUnwrap(directory))
+        let server = ProtocolFixture.server()
+        let manager = PreKeyManager(
+            store: MsgrSignalProtocolStore(database: party.database, keychain: UnavailableIdentityKeychain()),
+            client: server.client
+        )
+        do throws(PreKeyFailure) {
+            try await manager.generateInitialBatch()
+            XCTFail("expected storage failure")
+        } catch {
+            XCTAssertEqual(error, .storage)
+        }
+        XCTAssertTrue(server.requests.isEmpty)
+    }
+
     private var directory: URL?
 
     override func setUpWithError() throws {
@@ -161,4 +177,13 @@ final class PreKeyManagerInitialBatchTests: XCTestCase {
             XCTAssertEqual(error as? PreKeyFailure, .unexpectedKeyEncoding)
         }
     }
+}
+
+private struct UnavailableIdentityKeychain: KeychainStoring {
+    func get(account: String) throws(KeychainError) -> Data? {
+        throw .unexpectedStatus(-25308)
+    }
+
+    func set(_ data: Data, account: String) throws(KeychainError) {}
+    func delete(account: String) throws(KeychainError) {}
 }

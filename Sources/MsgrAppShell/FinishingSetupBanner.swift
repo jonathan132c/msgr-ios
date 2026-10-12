@@ -4,8 +4,6 @@ import SwiftUI
 /// The non-blocking "Finishing setup…" strip shown over the tabs while the initial prekey upload is outstanding
 /// (MSGR-4.4-IOS). It ignores touches, so the tabs stay usable underneath.
 struct FinishingSetupBanner: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
     var body: some View {
         HStack(spacing: MsgrMetric.screenPadding / 2) {
             ProgressView()

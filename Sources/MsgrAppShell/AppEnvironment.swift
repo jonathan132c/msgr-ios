@@ -60,8 +60,8 @@ struct AppEnvironment: Sendable {
     }
 
     /// The prekey lifecycle for the registered `credential`, or nil in a UI-test launch (no database, no network).
-    /// The database and the authenticated client are built lazily, on the model's first run, so a failure to open the
-    /// store leaves the banner up and is retried on the next foreground.
+    /// The database and authenticated client are built lazily off the main actor on the first run. A failure to open
+    /// the store preserves the prior setup state and is retried on the next foreground.
     @MainActor
     func makePreKeySetup(credential: DeviceCredential) -> PreKeySetupModel? {
         #if DEBUG

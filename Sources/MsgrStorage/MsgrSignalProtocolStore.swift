@@ -114,21 +114,6 @@ public final class MsgrSignalProtocolStore: Sendable {
 // MARK: IdentityKeyStore
 
 extension MsgrSignalProtocolStore: IdentityKeyStore {
-    public func identityKeyPair(context _: StoreContext) throws -> IdentityKeyPair {
-        guard let bytes = try? keychain.get(.identityKeyPair),
-              let pair = try? IdentityKeyPair(bytes: bytes)
-        else { throw MsgrStorageError.identityMissing }
-        return pair
-    }
-
-    public func localRegistrationId(context _: StoreContext) throws -> UInt32 {
-        guard let bytes = try? keychain.get(.registrationId),
-              let text = String(bytes: bytes, encoding: .utf8),
-              let registrationId = UInt32(text)
-        else { throw MsgrStorageError.identityMissing }
-        return registrationId
-    }
-
     public func saveIdentity(
         _ identity: IdentityKey,
         for address: ProtocolAddress,

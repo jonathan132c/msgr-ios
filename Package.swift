@@ -209,5 +209,13 @@ let package = Package(
                 "MsgrConversationFeature",
             ]
         ),
+        // Simulator-free setup lifecycle tests: initialization scheduling, failures and retry recovery.
+        .testTarget(
+            name: "MsgrAppShellTests",
+            dependencies: [
+                "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI",
+                .product(name: "LibSignalClient", package: "libsignal-client-swift"),
+            ]
+        ),
     ]
 )

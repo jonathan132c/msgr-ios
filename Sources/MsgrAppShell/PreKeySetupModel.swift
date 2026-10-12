@@ -29,7 +29,7 @@ final class PreKeySetupModel {
     @ObservationIgnored private var running: Task<Void, Never>?
 
     /// `makeManager` opens the database and builds the manager; it runs on the first trigger and again on a later one
-    /// if it threw.
+    /// if it threw. Construction runs off the main actor.
     init(makeManager: @escaping @Sendable () throws -> PreKeyManager) {
         self.makeManager = makeManager
     }
@@ -53,9 +53,13 @@ final class PreKeySetupModel {
         }
     }
 
+    /// Awaits completion of the current lifecycle run.
+    func waitForCurrentRun() async {
+        await running?.value
+    }
+
     private func perform(_ operation: @Sendable (PreKeyManager) async throws(PreKeyFailure) -> Void) async {
-        guard let manager = resolveManager() else {
-            state = .finishing
+        guard let manager = await resolveManager() else {
             return
         }
         do throws(PreKeyFailure) {
@@ -71,11 +75,18 @@ final class PreKeySetupModel {
         }
     }
 
-    private func resolveManager() -> PreKeyManager? {
+    private func resolveManager() async -> PreKeyManager? {
         if let manager {
             return manager
         }
-        manager = try? makeManager()
-        return manager
+        let factory = makeManager
+        do {
+            let resolved = try await Task.detached { try factory() }.value
+            manager = resolved
+            return resolved
+        } catch {
+            // Retry on the next trigger without claiming an upload is pending.
+            return nil
+        }
     }
 }
