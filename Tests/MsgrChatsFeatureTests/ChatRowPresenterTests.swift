@@ -77,6 +77,30 @@ final class ChatRowPresenterTests: XCTestCase {
         XCTAssertEqual(presenter.timeLabel(for: entry(at: nil)), "")
     }
 
+    /// MSGR-11.13-IOS: the presenter's formatters are built once and shared by every row, so formatting one pattern
+    /// must leave nothing behind for the next.
+    func testOnePresenterFormatsInterleavedPatternsConsistently() {
+        let entries = [at(0, 14, 6), at(2, 9, 0), at(7, 9, 0), at(0, 0, 1), at(6, 9, 0), at(0, 14, 6)]
+            .map { entry(at: $0) }
+
+        XCTAssertEqual(entries.map(presenter.timeLabel(for:)), ["14:06", "Mon", "30 Sep", "00:01", "Thu", "14:06"])
+        XCTAssertEqual(
+            entries.reversed().map(presenter.timeLabel(for:)),
+            ["14:06", "Thu", "00:01", "30 Sep", "Mon", "14:06"]
+        )
+    }
+
+    /// The cached formatters still take the presenter calendar's time zone, not the process's.
+    func testTimesFormatInThePresentersCalendarTimeZone() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Pacific/Auckland"))
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 7, hour: 15)))
+        let sent = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 10, day: 7, hour: 9, minute: 5)))
+        let auckland = ChatRowPresenter(now: now, calendar: calendar, locale: Locale(identifier: "en_US_POSIX"))
+
+        XCTAssertEqual(auckland.timeLabel(for: entry(at: Int64(sent.timeIntervalSince1970 * 1000))), "09:05")
+    }
+
     func testPinnedNoteToSelfReadsPinned() {
         let note = entry(kind: .noteToSelf, title: "Note to Self", pinned: true, at: at(0, 9, 30))
         XCTAssertEqual(presenter.timeLabel(for: note), "Pinned")
