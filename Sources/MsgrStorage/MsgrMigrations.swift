@@ -14,6 +14,7 @@ enum MsgrMigrations {
         "v4_chat_list",
         "v5_conversation",
         "v6_undecryptable",
+        "v7_preferences",
     ]
 
     static var migrator: DatabaseMigrator {
@@ -220,6 +221,29 @@ enum MsgrMigrations {
                 SET last_message_at = MAX(COALESCE(last_message_at, 0), NEW.timestamp)
                 WHERE id = NEW.conversation_id;
             END;
+            """)
+        }
+        migrator.registerMigration("v7_preferences") { db in
+            // MSGR-4.8-IOS: the Privacy screen's preferences as ONE typed singleton row (`id` is always 1), seeded with
+            // a fresh install's choices. The values are spelled here, not read from `PrivacyPreferences.defaults`, so
+            // this migration means the same thing forever even if a later default changes. The registration-lock
+            // column is only the server's last confirmed on/off; there is deliberately no column a PIN could go in.
+            try db.execute(sql: """
+            CREATE TABLE preferences (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                read_receipts INTEGER NOT NULL,
+                typing_indicators INTEGER NOT NULL,
+                number_visibility TEXT NOT NULL CHECK (number_visibility IN ('nobody', 'myContacts', 'everyone')),
+                app_lock INTEGER NOT NULL,
+                block_screenshots INTEGER NOT NULL,
+                always_relay_calls INTEGER NOT NULL,
+                registration_lock INTEGER NOT NULL
+            );
+            INSERT INTO preferences (
+                id, read_receipts, typing_indicators, number_visibility, app_lock, block_screenshots,
+                always_relay_calls, registration_lock
+            )
+            VALUES (1, 1, 1, 'nobody', 0, 1, 0, 0);
             """)
         }
         return migrator

@@ -1,0 +1,160 @@
+import MsgrCore
+
+/// One row of the Privacy screen, in the artboard's order (design/msgr/Privacy.dc.html).
+public enum PrivacyRowKind: String, CaseIterable, Sendable {
+    case username
+    case numberVisibility = "number-visibility"
+    case findByNumber = "find-by-number"
+    case readReceipts = "read-receipts"
+    case typingIndicators = "typing-indicators"
+    case defaultTimer = "default-timer"
+    case appLock = "app-lock"
+    case blockScreenshots = "block-screenshots"
+    case relayCalls = "relay-calls"
+    case registrationLock = "registration-lock"
+    case linkedDevices = "linked-devices"
+    case secureBackups = "secure-backups"
+}
+
+/// What one row shows: its label, a value (value rows) or a switch state (toggle rows), whether it draws a chevron and
+/// whether it can be tapped. `accessibilityIdentifier` is `privacy-row-<kind>`.
+public struct PrivacyRow: Identifiable, Equatable, Sendable {
+    public enum Content: Equatable, Sendable {
+        /// A trailing value; `isUsername` draws it in the accent mono face.
+        case value(String, isUsername: Bool)
+        /// A switch.
+        case toggle(isOn: Bool)
+    }
+
+    public let kind: PrivacyRowKind
+    public let label: String
+    public let content: Content
+    public let showsChevron: Bool
+    public let isInteractive: Bool
+
+    public var id: String {
+        kind.rawValue
+    }
+
+    public var accessibilityIdentifier: String {
+        "privacy-row-\(kind.rawValue)"
+    }
+
+    /// The text value, or "On" / "Off" for a switch (the accessibility value).
+    public var valueText: String {
+        switch content {
+        case let .value(text, _): text
+        case let .toggle(isOn): isOn ? "On" : "Off"
+        }
+    }
+}
+
+/// One section: its header and rows. `accessibilityIdentifier` is `privacy-section-<id>`.
+public struct PrivacySection: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let title: String
+    public let rows: [PrivacyRow]
+
+    public var accessibilityIdentifier: String {
+        "privacy-section-\(id)"
+    }
+}
+
+/// Turns the preferences and the account facts into the Privacy screen's four sections and twelve rows, in the
+/// artboard's order and with its labels. Pure, so the order, labels, values and which rows are inert are pinned by
+/// `swift test` without a simulator.
+///
+/// Rows owned by tickets not built yet are inert and honest: Username (MSGR-4.9-IOS), Default timer for new chats
+/// ("Off" until MSGR-5.3-IOS), Linked devices (MSGR-7.3-IOS), Secure backups (MSGR-9.3-IOS), and Who can find me by
+/// number, which reads "Everyone" (display-only until MSGR-2.3-SERVER has an iOS consumer).
+public enum PrivacyRowPresenter {
+    public static func sections(preferences: PrivacyPreferences, account: AccountSummary) -> [PrivacySection] {
+        [
+            reachSection(preferences: preferences, account: account),
+            messagesSection(preferences: preferences),
+            deviceSection(preferences: preferences),
+            accountSection(preferences: preferences, account: account),
+        ]
+    }
+
+    private static func reachSection(preferences: PrivacyPreferences, account: AccountSummary) -> PrivacySection {
+        PrivacySection(id: "reach", title: "How people reach you", rows: [
+            PrivacyRow(
+                kind: .username,
+                label: "Username",
+                content: .value(account.username ?? "Not set", isUsername: account.username != nil),
+                showsChevron: true,
+                isInteractive: false
+            ),
+            PrivacyRow(
+                kind: .numberVisibility,
+                label: "Who can see my number",
+                content: .value(preferences.numberVisibility.displayName, isUsername: false),
+                showsChevron: false,
+                isInteractive: true
+            ),
+            PrivacyRow(
+                kind: .findByNumber,
+                label: "Who can find me by number",
+                content: .value(NumberVisibility.everyone.displayName, isUsername: false),
+                showsChevron: false,
+                isInteractive: false
+            ),
+        ])
+    }
+
+    private static func messagesSection(preferences: PrivacyPreferences) -> PrivacySection {
+        PrivacySection(id: "messages", title: "Messages", rows: [
+            toggle(.readReceipts, "Read receipts", preferences.readReceipts),
+            toggle(.typingIndicators, "Typing indicators", preferences.typingIndicators),
+            PrivacyRow(
+                kind: .defaultTimer,
+                label: "Default timer for new chats",
+                content: .value("Off", isUsername: false),
+                showsChevron: true,
+                isInteractive: false
+            ),
+        ])
+    }
+
+    private static func deviceSection(preferences: PrivacyPreferences) -> PrivacySection {
+        PrivacySection(id: "device", title: "This device", rows: [
+            toggle(.appLock, "App lock", preferences.appLock),
+            toggle(.blockScreenshots, "Block screenshots", preferences.blockScreenshots),
+            toggle(.relayCalls, "Always relay calls", preferences.alwaysRelayCalls),
+        ])
+    }
+
+    private static func accountSection(preferences: PrivacyPreferences, account: AccountSummary) -> PrivacySection {
+        PrivacySection(id: "account", title: "Account", rows: [
+            PrivacyRow(
+                kind: .registrationLock,
+                label: "Registration lock PIN",
+                content: .value(preferences.registrationLockOn ? "On" : "Off", isUsername: false),
+                showsChevron: false,
+                isInteractive: true
+            ),
+            PrivacyRow(
+                kind: .linkedDevices,
+                label: "Linked devices",
+                content: .value(
+                    account.linkedDevices.map { "\($0.linked) of \($0.limit)" } ?? "None",
+                    isUsername: false
+                ),
+                showsChevron: false,
+                isInteractive: false
+            ),
+            PrivacyRow(
+                kind: .secureBackups,
+                label: "Secure backups",
+                content: .value(account.backupsOn ? "On" : "Off", isUsername: false),
+                showsChevron: true,
+                isInteractive: false
+            ),
+        ])
+    }
+
+    private static func toggle(_ kind: PrivacyRowKind, _ label: String, _ isOn: Bool) -> PrivacyRow {
+        PrivacyRow(kind: kind, label: label, content: .toggle(isOn: isOn), showsChevron: false, isInteractive: true)
+    }
+}

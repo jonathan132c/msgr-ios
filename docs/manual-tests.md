@@ -135,8 +135,8 @@ with it, B shows A's `hello` live while open, and "MSGR-4.7-IOS — APNs sandbox
 - Step 5 lists one envelope from A of type `prekey` whose base64 `content` does not decode to anything containing
   `hello`; the server log shows no message body.
 - Nothing typed in the composer appears in the Xcode console or the device log.
-- Screenshot / screen-recording blocking on the conversation screen is NOT expected yet: the screen is only registered
-  as sensitive (`.msgrSensitiveScreen(.conversation)`); MSGR-4.8-IOS adds the block.
+- Screenshot / screen-recording blocking on the conversation screen is checked by "MSGR-4.8-IOS — block
+  screenshots".
 
 ## MSGR-4.7-IOS — APNs sandbox wake
 
@@ -180,3 +180,69 @@ that needs the identity key: `EnvelopeProcessor` maps that store failure to the 
 is neither recorded nor acked and stays on the server. In both cases the next foreground drain after unlock delivers
 the message. Step 3 therefore leaves the phone UNLOCKED; whether to change the Keychain accessibility class is a
 security-posture decision for a human, not part of this ticket.
+
+## MSGR-4.8-IOS — block screenshots
+
+The capture-side half of Block screenshots that `swift test` cannot reach: the `SecureContainer` secure-text-field
+layer host only blanks a real device capture (the simulator's screenshot ignores it). The toggle, its default (on) and
+its persistence are pinned by `PrivacySettingsModelTests` and `PreferencesStoreTests`.
+
+**Actions**
+
+1. Build the `Msgr` scheme to a physical iPhone and register it as in "MSGR-4.2-IOS — register against a local
+   server", then open a conversation with a second account and exchange a message or two so the chat shows bubbles.
+2. Settings → **Privacy** → make sure **Block screenshots** is on (the default).
+3. Open the conversation and take a screenshot (side button + volume up).
+4. Settings → **Privacy** → turn **Block screenshots** off.
+5. Open the same conversation and take another screenshot.
+6. Open both screenshots in Photos.
+
+**Expected observation**
+
+- With Block screenshots on (step 3), the saved image is black where the conversation was (header, bubbles and
+  composer); nothing of the chat is readable.
+- With it off (step 5), the screenshot shows the chat as on screen.
+- With it on, starting a screen recording from Control Center while the conversation is open blanks the conversation
+  to the shield (background + wordmark) for as long as the recording runs.
+
+## MSGR-4.8-IOS — app-switcher shield
+
+The device half of the shield: `AppSwitcherShieldControllerTests` proves on every `swift test` that the shield is
+requested on will-resign-active and dismissed on did-become-active, and the app-hosted `AppSwitcherShieldTests`
+(`make uitest`) prove that `MsgrAppDelegate` installs it at launch and that the overlay view really enters and leaves the
+window; this checks the snapshot iOS actually keeps.
+
+**Actions**
+
+1. On a physical iPhone (or a simulator) with a registered build, open a conversation that shows message text.
+2. Swipe up from the bottom edge and pause to open the app switcher (do not leave the app by any other route).
+3. Look at msgr's card, then tap it to return to the app.
+
+**Expected observation**
+
+- msgr's multitasking snapshot shows only the shield — the opaque background with the msgr wordmark — and no chat list,
+  conversation or message text. This holds with App lock off as well as on.
+- After step 3 the shield is gone and the conversation is back as it was.
+
+## MSGR-4.8-IOS — PIN never persisted
+
+The registration-lock PIN is sent once (`PUT /v1/accounts/registration-lock {"pin":…}`, pinned by
+`MsgrClientRegistrationLockTests` and `RegistrationLockRowTests`) and must never be written anywhere on the device;
+only the server's On/Off answer is stored.
+
+**Actions**
+
+1. Register a simulator against a local msgr-server as in "MSGR-4.2-IOS — register against a local server".
+2. Settings → **Privacy** → **Registration lock PIN** → enter `123456` in both fields → **Set PIN**. Wait until the
+   row reads **On**.
+3. Quit the app from the app switcher and launch it again; open Settings → **Privacy** and check the row still reads
+   **On**.
+4. Find the app's sandbox: `xcrun simctl get_app_container booted com.jonathanecole.msgr data`, then run
+   `grep -r "123456" "<that path>"`.
+
+**Expected observation**
+
+- Step 2's row reads **On**, and still does after the relaunch in step 3.
+- Step 4 finds nothing (`grep` prints no match and exits 1). The database is SQLCipher ciphertext, and the
+  `preferences` table holds only the On/Off flag, never the PIN.
+- Nothing of the PIN appears in the Xcode console or the device log.

@@ -269,6 +269,45 @@ public enum MsgrMetric {
     public static let composerGap: CGFloat = 8
     /// Horizontal padding inside the message field.
     public static let composerFieldPadding: CGFloat = 14
+
+    // MARK: Privacy (design/msgr/Privacy.dc.html)
+
+    /// Height of a pushed settings screen's header (back chevron + title).
+    public static let navHeaderHeight: CGFloat = 52
+    /// Horizontal inset of that header.
+    public static let navHeaderInset: CGFloat = 8
+    /// Gap between the header's back button and its title.
+    public static let navHeaderGap: CGFloat = 4
+    /// A pushed settings screen's title (`h1`, Bricolage 700).
+    public static let navTitleSize: CGFloat = 26
+    /// Letter spacing of that title.
+    public static let navTitleTracking: CGFloat = -0.3
+    /// Height of a settings section header (`h2`).
+    public static let settingsSectionHeaderHeight: CGFloat = 32
+    /// A settings section header's text (Hanken 600, uppercase).
+    public static let settingsSectionHeaderSize: CGFloat = 13
+    /// Letter spacing of a settings section header.
+    public static let settingsSectionHeaderTracking: CGFloat = 0.6
+    /// Height of a settings row (the artboard's 52; never below `minHitTarget`).
+    public static let settingsRowHeight: CGFloat = 52
+    /// Gap between a settings row's label and its value.
+    public static let settingsRowGap: CGFloat = 12
+    /// Gap between a settings row's value and its chevron.
+    public static let settingsValueGap: CGFloat = 6
+    /// A monospaced settings value (the username; JetBrains Mono 500).
+    public static let settingsValueMonoSize: CGFloat = 14
+    /// Side of a settings row's trailing chevron.
+    public static let settingsChevronSize: CGFloat = 16
+    /// Width of a switch's track (and of its hit area).
+    public static let switchTrackWidth: CGFloat = 48
+    /// Height of a switch's track.
+    public static let switchTrackHeight: CGFloat = 28
+    /// Inset between a switch's track and its knob.
+    public static let switchTrackPadding: CGFloat = 3
+    /// Side of a switch's knob.
+    public static let switchKnobSize: CGFloat = 22
+    /// The msgr wordmark on the app-lock screen and the app-switcher shield (Bricolage 700).
+    public static let wordmarkSize: CGFloat = 40
 }
 
 extension Color {

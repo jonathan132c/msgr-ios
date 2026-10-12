@@ -6,6 +6,7 @@ import MsgrCore
 import MsgrProtocol
 import MsgrRegistration
 import MsgrSecurity
+import MsgrSettingsFeature
 import MsgrStorage
 #if canImport(UIKit)
     import UIKit
@@ -20,6 +21,10 @@ import MsgrStorage
 /// behind a `PreKeyManager`, its chat list (`makeChatList`), its conversation screens (`makeConversation`) and its
 /// live delivery (`makeDelivery`, MSGR-4.7-IOS) over the same database.
 ///
+/// The Privacy preferences (MSGR-4.8-IOS) are the database's `preferences` row behind ONE in-memory cache
+/// (`preferences`): the conversation's and delivery's `MessageSender`s read it on every receipt and typing send, the
+/// Privacy screen (`makePrivacySettings`) saves through it, and the app lock (`makeAppLock`) starts from it.
+///
 /// The encrypted database is opened ONCE per process (`LaunchDatabase`) and shared, keeping the one-`DatabaseQueue`
 /// invariant. In a DEBUG UI-test launch it is a throwaway SQLCipher file in a fresh temporary directory, keyed through
 /// the in-memory keychain and optionally seeded (`-msgr-ui-test-chats`), so a UI test never touches the real
@@ -28,14 +33,17 @@ struct AppEnvironment: Sendable {
     let baseURL: URL
     let keychain: any KeychainStoring
     let database: LaunchDatabase
+    let preferences: PrivacyPreferencesCache
 
     /// Built on first access (the first `ShellView`), exactly once.
     static let launch: AppEnvironment = {
         let keychain = makeKeychain()
+        let database = makeDatabase(keychain: keychain)
         return AppEnvironment(
             baseURL: MsgrBaseURL.requireFromMainBundle(),
             keychain: keychain,
-            database: makeDatabase(keychain: keychain)
+            database: database,
+            preferences: PrivacyPreferencesCache(database: database)
         )
     }()
 
@@ -147,9 +155,59 @@ struct AppEnvironment: Sendable {
                 database: launchDatabase,
                 keychain: keychain,
                 baseURL: baseURL,
-                credential: credential
+                credential: credential,
+                preferences: { [preferences] in preferences.current() }
             )
         )
+    }
+
+    /// The app lock for a registered device (MSGR-4.8-IOS), enabled from the stored App lock preference. While the
+    /// store is unreadable it fails CLOSED — locked — but only on a device that can authenticate its owner, so a
+    /// passcode-less phone is never stuck behind a lock it cannot open. A DEBUG UI-test launch never locks unless it
+    /// asks to (`-msgr-ui-test-app-lock locked`, with a scripted authenticator that refuses once, then succeeds).
+    @MainActor
+    func makeAppLock() -> AppLockController {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return AppLockController(
+                    enabled: UITestLaunchMode.forcesAppLock(),
+                    authenticator: UITestLaunchMode.Authenticator()
+                )
+            }
+        #endif
+        let authenticator = Self.makeAuthenticator()
+        let enabled = preferences.stored()?.appLock ?? authenticator.canAuthenticate()
+        return AppLockController(enabled: enabled, authenticator: authenticator)
+    }
+
+    /// The Privacy screen's model (MSGR-4.8-IOS) for the registered `credential`: preferences through the shared cache,
+    /// the registration lock through an authenticated `MsgrClient`, App lock through the shell's `appLock`. A DEBUG
+    /// UI-test launch shows the artboard's account values and never reaches a server.
+    @MainActor
+    func makePrivacySettings(credential: DeviceCredential, appLock: AppLockController) -> PrivacySettingsModel {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return PrivacySettingsModel(
+                    store: preferences,
+                    registrationLock: UITestLaunchMode.RegistrationLock(),
+                    appLock: appLock,
+                    account: PrivacySettingsFixture.account
+                )
+            }
+        #endif
+        return PrivacySettingsModel(
+            store: preferences,
+            registrationLock: ClientRegistrationLock(client: MsgrClient(baseURL: baseURL, credential: credential)),
+            appLock: appLock
+        )
+    }
+
+    private static func makeAuthenticator() -> any DeviceOwnerAuthenticating {
+        #if canImport(LocalAuthentication)
+            LAContextAuthenticator()
+        #else
+            NoDeviceOwnerAuthentication()
+        #endif
     }
 
     /// Live delivery for the registered `credential` (MSGR-4.7-IOS), or nil in a DEBUG UI-test launch (no network,
@@ -169,6 +227,7 @@ struct AppEnvironment: Sendable {
         }
         let keychain = keychain
         let launchDatabase = database
+        let preferences = preferences
         let client = MsgrClient(baseURL: baseURL, credential: credential)
         let delivery = DeliveryModel(
             client: client,
@@ -179,7 +238,12 @@ struct AppEnvironment: Sendable {
                 let processor = EnvelopeProcessor(
                     store: store,
                     messages: messages,
-                    sender: MessageSender(store: store, messages: messages, client: client),
+                    sender: MessageSender(
+                        store: store,
+                        messages: messages,
+                        client: client,
+                        preferences: { preferences.current() }
+                    ),
                     localAci: credential.aci,
                     localDeviceId: credential.deviceId
                 )
@@ -254,3 +318,16 @@ struct AppEnvironment: Sendable {
         return MsgrKeychain()
     }
 }
+
+#if !canImport(LocalAuthentication)
+    /// Where LocalAuthentication does not exist there is no device owner to ask: the lock can never be turned on.
+    private struct NoDeviceOwnerAuthentication: DeviceOwnerAuthenticating {
+        func canAuthenticate() -> Bool {
+            false
+        }
+
+        func authenticate(reason _: String) async -> Bool {
+            false
+        }
+    }
+#endif

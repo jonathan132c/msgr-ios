@@ -1,6 +1,7 @@
 import MsgrChatsFeature
 import MsgrConversationFeature
 import MsgrDesign
+import MsgrSettingsFeature
 import SwiftUI
 
 /// Builds the conversation screen's model for a conversation id (`AppEnvironment.makeConversation`).
@@ -93,21 +94,34 @@ public struct StoriesView: View {
     }
 }
 
-/// The Settings tab: its title and a Privacy row (at least 44 pt) leading to the privacy settings. The rest of the
-/// settings list lands with the account tickets.
+/// The Settings tab: its title and a Privacy row (at least 44 pt) that pushes the Privacy screen (MSGR-4.8-IOS) with
+/// the navigation and tab bars hidden, as the artboard draws it edge to edge; its Back button pops it. `ShellView`
+/// passes the registered device's `PrivacySettingsModel`. The public `init()` has none — it renders the title and the
+/// row (the app-hosted tests host it) and the row opens nothing. The rest of the settings list lands with the account
+/// tickets.
 public struct SettingsView: View {
+    private let privacy: PrivacySettingsModel?
+    @State private var path: [SettingsRoute] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init() {}
+    public init() {
+        privacy = nil
+    }
+
+    init(privacy: PrivacySettingsModel?) {
+        self.privacy = privacy
+    }
 
     public var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 0) {
                 MsgrScreenTitle(text: "Settings", identifier: "title-settings")
                     .frame(minHeight: MsgrMetric.headerHeight, alignment: .leading)
                     .padding(.horizontal, MsgrMetric.screenPadding)
-                NavigationLink {
-                    PrivacySettingsPlaceholder()
+                Button {
+                    if privacy != nil {
+                        path.append(.privacy)
+                    }
                 } label: {
                     HStack {
                         Text("Privacy")
@@ -139,16 +153,30 @@ public struct SettingsView: View {
             #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
             #endif
+                .navigationDestination(for: SettingsRoute.self) { route in
+                    switch route {
+                    case .privacy:
+                        if let privacy {
+                            PrivacySettingsView(model: privacy) {
+                                if !path.isEmpty {
+                                    path.removeLast()
+                                }
+                            }
+                            #if os(iOS)
+                            .toolbar(.hidden, for: .navigationBar)
+                            .toolbar(.hidden, for: .tabBar)
+                            #endif
+                            .navigationBarBackButtonHidden(true)
+                        }
+                    }
+                }
         }
     }
 }
 
-/// Where the Settings tab's Privacy row leads. Placeholder: MSGR-4.8-IOS replaces it with the privacy settings
-/// (screen-capture blocking, read receipts, …).
-struct PrivacySettingsPlaceholder: View {
-    var body: some View {
-        PlaceholderScreen(title: "Privacy", identifier: "privacy")
-    }
+/// Where the Settings tab's rows lead.
+enum SettingsRoute: Hashable {
+    case privacy
 }
 
 /// A tab's placeholder: its title in the display face at the artboard's header position, on the background.

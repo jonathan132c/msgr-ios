@@ -1,0 +1,147 @@
+import MsgrDesign
+import SwiftUI
+
+/// A section header (`h2`): 32 pt tall, 13 pt semibold, uppercase, tracked, muted.
+struct PrivacySectionHeader: View {
+    let section: PrivacySection
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Text(section.title)
+            .textCase(.uppercase)
+            .font(PrivacySettingsStyle.font(
+                PrivacySettingsStyle.sectionHeaderFace,
+                PrivacySettingsStyle.sectionHeaderSize
+            ))
+            .tracking(PrivacySettingsStyle.sectionHeaderTracking)
+            .foregroundStyle(PrivacySettingsStyle.sectionHeaderForeground)
+            .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.sectionHeaderHeight, alignment: .leading)
+            .padding(.horizontal, PrivacySettingsStyle.screenPadding)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(section.title)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier(section.accessibilityIdentifier)
+    }
+}
+
+/// A value row: label leading, value (and a chevron where the artboard draws one) trailing. Tappable only when the row
+/// is interactive; inert rows carry no button trait.
+struct PrivacyValueRow: View {
+    let row: PrivacyRow
+    let action: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if row.isInteractive {
+            Button(action: action) { content }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(row.label)
+                .accessibilityValue(row.valueText)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier(row.accessibilityIdentifier)
+        } else {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(row.label)
+                .accessibilityValue(row.valueText)
+                .accessibilityIdentifier(row.accessibilityIdentifier)
+        }
+    }
+
+    private var content: some View {
+        HStack(spacing: PrivacySettingsStyle.rowGap) {
+            Text(row.label)
+                .font(PrivacySettingsStyle.font(PrivacySettingsStyle.labelFace, PrivacySettingsStyle.labelSize))
+                .foregroundStyle(PrivacySettingsStyle.labelForeground)
+            Spacer(minLength: 0)
+            HStack(spacing: PrivacySettingsStyle.valueGap) {
+                value
+                if row.showsChevron {
+                    Image(systemName: "chevron.right")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: PrivacySettingsStyle.chevronSize, height: PrivacySettingsStyle.chevronSize)
+                        .foregroundStyle(PrivacySettingsStyle.chevronForeground)
+                }
+            }
+        }
+        .padding(.horizontal, PrivacySettingsStyle.screenPadding)
+        .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.rowHeight)
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var value: some View {
+        if case let .value(text, isUsername) = row.content, isUsername {
+            Text(text)
+                .font(PrivacySettingsStyle.font(PrivacySettingsStyle.usernameFace, PrivacySettingsStyle.usernameSize))
+                .foregroundStyle(PrivacySettingsStyle.usernameForeground)
+        } else {
+            Text(row.valueText)
+                .font(PrivacySettingsStyle.font(PrivacySettingsStyle.valueFace, PrivacySettingsStyle.valueSize))
+                .foregroundStyle(PrivacySettingsStyle.valueForeground)
+        }
+    }
+}
+
+/// A switch row: the whole row is the toggle, so its label is the switch's accessibility label and tapping anywhere
+/// on the row flips it.
+struct PrivacyToggleRow: View {
+    let row: PrivacyRow
+    let isOn: Binding<Bool>
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Toggle(isOn: isOn) {
+            Text(row.label)
+                .font(PrivacySettingsStyle.font(PrivacySettingsStyle.labelFace, PrivacySettingsStyle.labelSize))
+                .foregroundStyle(PrivacySettingsStyle.labelForeground)
+        }
+        .toggleStyle(MsgrSwitchToggleStyle())
+        .padding(.horizontal, PrivacySettingsStyle.screenPadding)
+        .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.rowHeight)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.label)
+        .accessibilityValue(isOn.wrappedValue ? "1" : "0")
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityAction { isOn.wrappedValue.toggle() }
+        .accessibilityIdentifier(row.accessibilityIdentifier)
+    }
+}
+
+/// The artboard's switch: a 48 × 28 track with a 22 pt knob — `accent` track and `onAccent` knob trailing when on,
+/// `border` track and `muted` knob leading when off — in a 48 × 44 hit area, the label leading.
+struct MsgrSwitchToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(spacing: PrivacySettingsStyle.rowGap) {
+                configuration.label
+                Spacer(minLength: 0)
+                track(isOn: configuration.isOn)
+                    .frame(width: PrivacySettingsStyle.switchTrackWidth, height: PrivacySettingsStyle.minHitTarget)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func track(isOn: Bool) -> some View {
+        Capsule()
+            .fill(isOn ? PrivacySettingsStyle.switchOnTrack : PrivacySettingsStyle.switchOffTrack)
+            .frame(width: PrivacySettingsStyle.switchTrackWidth, height: PrivacySettingsStyle.switchTrackHeight)
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle()
+                    .fill(isOn ? PrivacySettingsStyle.switchOnKnob : PrivacySettingsStyle.switchOffKnob)
+                    .frame(width: PrivacySettingsStyle.switchKnobSize, height: PrivacySettingsStyle.switchKnobSize)
+                    .padding(PrivacySettingsStyle.switchTrackPadding)
+            }
+            .animation(PrivacySettingsStyle.switchAnimation, value: isOn)
+    }
+}

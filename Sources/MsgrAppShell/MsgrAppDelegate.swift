@@ -8,12 +8,15 @@
     /// - a token (every launch and every change): `PUT /accounts/push`, idempotent on the server;
     /// - a content-available push (no alert): the pull path inside a background task, completing `.newData` /
     ///   `.noData`, or `.failed` when the drain could not finish. Every path completes, so iOS keeps waking the app.
+    /// - launch also installs the app-switcher shield (MSGR-4.8-IOS), unconditionally: it is always on, registered or
+    ///   not, App lock or not, UI-test launch or not.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
     public final class MsgrAppDelegate: NSObject, UIApplicationDelegate {
         public func application(
             _ application: UIApplication,
             didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
         ) -> Bool {
+            AppSwitcherShield.install()
             if DeliveryHub.resolve() != nil {
                 application.registerForRemoteNotifications()
             }

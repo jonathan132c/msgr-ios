@@ -1,19 +1,56 @@
-/// The two privacy switches the messaging layer reads before it sends a read receipt or a typing indicator
-/// (MSGR-4.6-IOS). Delivery receipts are never gated: they only say the ciphertext arrived.
+/// The Privacy screen's preferences (MSGR-4.8-IOS), persisted as the one typed row of the encrypted store's
+/// `preferences` table (MsgrStorage's `v7_preferences`). The messaging layer reads `readReceipts` and
+/// `typingIndicators` before it sends a read receipt or a typing indicator (MSGR-4.6-IOS); delivery receipts are never
+/// gated, they only say the ciphertext arrived.
 ///
-/// Invariant: both default ON (`defaults`) until MSGR-4.8-IOS persists the user's choice; this type is only the value
-/// that ticket's settings screen will store and the sender reads, so nothing here touches storage.
+/// Invariants:
+/// - `defaults` is what a fresh install stores: read receipts and typing indicators on, number visible to nobody,
+///   app lock off, screenshots blocked, calls not forced through the relay, no registration lock.
+/// - `registrationLockOn` is only the last answer the server confirmed for `PUT`/`DELETE /accounts/registration-lock`;
+///   the PIN itself is never part of this type, so it can never be persisted.
+/// - Pure value: nothing here touches storage.
 public struct PrivacyPreferences: Equatable, Hashable, Sendable {
     /// Whether viewing a conversation tells the sender which messages were read.
     public var readReceipts: Bool
     /// Whether typing in the composer tells the peer "is typing".
     public var typingIndicators: Bool
+    /// Who can see this account's number (local in P0).
+    public var numberVisibility: NumberVisibility
+    /// Whether device-owner authentication is required at launch and after more than 30 s in the background.
+    public var appLock: Bool
+    /// Whether sensitive screens (`SensitiveScreen`) are hidden from screenshots and screen recording.
+    public var blockScreenshots: Bool
+    /// Whether calls always go through the relay (stored now, consumed by MSGR-8.3-IOS).
+    public var alwaysRelayCalls: Bool
+    /// Whether the server last confirmed a registration-lock PIN as set (never the PIN).
+    public var registrationLockOn: Bool
 
-    public init(readReceipts: Bool, typingIndicators: Bool) {
+    public init(
+        readReceipts: Bool,
+        typingIndicators: Bool,
+        numberVisibility: NumberVisibility = .nobody,
+        appLock: Bool = false,
+        blockScreenshots: Bool = true,
+        alwaysRelayCalls: Bool = false,
+        registrationLockOn: Bool = false
+    ) {
         self.readReceipts = readReceipts
         self.typingIndicators = typingIndicators
+        self.numberVisibility = numberVisibility
+        self.appLock = appLock
+        self.blockScreenshots = blockScreenshots
+        self.alwaysRelayCalls = alwaysRelayCalls
+        self.registrationLockOn = registrationLockOn
     }
 
-    /// Both on: what every device uses until MSGR-4.8-IOS lands the switches.
-    public static let defaults = PrivacyPreferences(readReceipts: true, typingIndicators: true)
+    /// A fresh install's choices (the Privacy artboard's switches, with app lock off so a new install never locks).
+    public static let defaults = PrivacyPreferences(
+        readReceipts: true,
+        typingIndicators: true,
+        numberVisibility: .nobody,
+        appLock: false,
+        blockScreenshots: true,
+        alwaysRelayCalls: false,
+        registrationLockOn: false
+    )
 }

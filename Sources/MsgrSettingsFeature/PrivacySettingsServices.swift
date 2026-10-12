@@ -1,0 +1,47 @@
+import MsgrCore
+
+/// Where the Privacy screen loads and saves its preferences. The app shell fills it with the encrypted store's
+/// `preferences` row behind its in-memory cache (so `MessageSender` sees a change on its next send); tests use an
+/// in-memory fake. This target links no MsgrStorage, so persistence is reached only through this seam.
+public protocol PrivacyPreferencesStoring: Sendable {
+    /// The stored preferences.
+    func load() throws -> PrivacyPreferences
+    /// Replaces the stored preferences.
+    func save(_ preferences: PrivacyPreferences) throws
+}
+
+/// Sets and clears the account's registration-lock PIN on the server (`PUT` / `DELETE /accounts/registration-lock`,
+/// MSGR-1.4-SERVER). The live one is `ClientRegistrationLock`. An implementation never stores or logs the PIN.
+public protocol RegistrationLockSetting: Sendable {
+    func set(pin: RegistrationLockPin) async throws
+    func clear() async throws
+}
+
+/// How many devices are linked to the account, out of how many it may have.
+public struct LinkedDeviceCount: Equatable, Sendable {
+    public let linked: Int
+    public let limit: Int
+
+    public init(linked: Int, limit: Int) {
+        self.linked = linked
+        self.limit = limit
+    }
+}
+
+/// The account facts the Privacy screen shows but other tickets own: the username (MSGR-4.9-IOS), linked devices
+/// (MSGR-7.3-IOS) and secure backups (MSGR-9.3-IOS). Until those land the live shell passes `unknown` and the rows
+/// show honest values (Not set / None / Off); only the DEBUG fixture carries the artboard's.
+public struct AccountSummary: Equatable, Sendable {
+    public let username: String?
+    public let linkedDevices: LinkedDeviceCount?
+    public let backupsOn: Bool
+
+    public init(username: String?, linkedDevices: LinkedDeviceCount?, backupsOn: Bool) {
+        self.username = username
+        self.linkedDevices = linkedDevices
+        self.backupsOn = backupsOn
+    }
+
+    /// Nothing known yet: no username, no linked devices, backups off.
+    public static let unknown = AccountSummary(username: nil, linkedDevices: nil, backupsOn: false)
+}

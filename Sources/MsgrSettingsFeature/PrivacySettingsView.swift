@@ -1,0 +1,139 @@
+import MsgrCore
+import MsgrDesign
+import SwiftUI
+
+/// The Privacy screen (MSGR-4.8-IOS), laid out as design/msgr/Privacy.dc.html top to bottom: a 52 pt header (a 44 pt
+/// Back to chats chevron and the 26 pt "Privacy" title), then four sections — How people reach you, Messages, This
+/// device, Account — of 52 pt rows, scrolling on the background. Every color, face and size comes from
+/// `PrivacySettingsStyle`; every row's text and state from `PrivacyRowPresenter` through the model.
+public struct PrivacySettingsView: View {
+    @Bindable private var model: PrivacySettingsModel
+    private let onBack: @MainActor () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    public init(model: PrivacySettingsModel, onBack: @escaping @MainActor () -> Void) {
+        self.model = model
+        self.onBack = onBack
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let failure = model.failure, !failure.isPinFailure {
+                        Text(failure.message)
+                            .font(PrivacySettingsStyle.font(
+                                PrivacySettingsStyle.labelFace,
+                                PrivacySettingsStyle.labelSize
+                            ))
+                            .foregroundStyle(PrivacySettingsStyle.failureForeground)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, PrivacySettingsStyle.screenPadding)
+                            .accessibilityIdentifier("privacy-failure")
+                    }
+                    ForEach(model.sections) { section in
+                        PrivacySectionHeader(section: section)
+                        ForEach(section.rows) { row in
+                            rowView(row)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(PrivacySettingsStyle.screenBackground.ignoresSafeArea())
+        .confirmationDialog(
+            "Who can see my number",
+            isPresented: $model.isPickingVisibility,
+            titleVisibility: .visible
+        ) {
+            ForEach(NumberVisibility.allCases, id: \.self) { visibility in
+                Button(visibility.displayName) { model.setNumberVisibility(visibility) }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog(
+            "Registration lock PIN",
+            isPresented: $model.isChoosingRegistrationLockAction,
+            titleVisibility: .visible
+        ) {
+            Button("Change PIN") { model.beginPinEntry() }
+            Button("Turn off registration lock", role: .destructive) {
+                Task { await model.clearRegistrationLock() }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .sheet(
+            isPresented: $model.isEditingPin,
+            onDismiss: { model.endPinEntry() },
+            content: { RegistrationLockPinSheet(model: model) }
+        )
+    }
+
+    private var header: some View {
+        HStack(spacing: PrivacySettingsStyle.headerGap) {
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: PrivacySettingsStyle.backIconSize, height: PrivacySettingsStyle.backIconSize)
+                    .foregroundStyle(PrivacySettingsStyle.headerForeground)
+                    .frame(width: PrivacySettingsStyle.minHitTarget, height: PrivacySettingsStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back to chats")
+            .accessibilityIdentifier("privacy-back")
+            Text("Privacy")
+                .font(PrivacySettingsStyle.font(PrivacySettingsStyle.titleFace, PrivacySettingsStyle.titleSize))
+                .tracking(PrivacySettingsStyle.titleTracking)
+                .foregroundStyle(PrivacySettingsStyle.headerForeground)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("title-privacy")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, PrivacySettingsStyle.headerInset)
+        .frame(minHeight: PrivacySettingsStyle.headerHeight)
+    }
+
+    @ViewBuilder
+    private func rowView(_ row: PrivacyRow) -> some View {
+        switch row.content {
+        case .toggle:
+            PrivacyToggleRow(row: row, isOn: binding(for: row.kind))
+        case .value:
+            PrivacyValueRow(row: row) { tapped(row.kind) }
+        }
+    }
+
+    private func tapped(_ kind: PrivacyRowKind) {
+        switch kind {
+        case .numberVisibility: model.isPickingVisibility = true
+        case .registrationLock: model.registrationLockTapped()
+        default: break
+        }
+    }
+
+    private func binding(for kind: PrivacyRowKind) -> Binding<Bool> {
+        let model = model
+        switch kind {
+        case .readReceipts:
+            return Binding(get: { model.preferences.readReceipts }, set: { model.setReadReceipts($0) })
+        case .typingIndicators:
+            return Binding(get: { model.preferences.typingIndicators }, set: { model.setTypingIndicators($0) })
+        case .appLock:
+            return Binding(
+                get: { model.preferences.appLock },
+                set: { isOn in Task { await model.setAppLock(isOn) } }
+            )
+        case .blockScreenshots:
+            return Binding(get: { model.preferences.blockScreenshots }, set: { model.setBlockScreenshots($0) })
+        case .relayCalls:
+            return Binding(get: { model.preferences.alwaysRelayCalls }, set: { model.setAlwaysRelayCalls($0) })
+        default:
+            return .constant(false)
+        }
+    }
+}
