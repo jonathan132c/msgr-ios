@@ -42,8 +42,9 @@ public enum SocketAckDecision: Equatable, Sendable {
 ///   further attempt. Any other close, error or failed connect reconnects after
 ///   `jitter(ReconnectBackoff.delay(afterFailures:))` — 1 s, 2 s, 4 s … 60 s — and a successfully handled frame resets
 ///   the failure count.
-/// - URLSession answers the server's pings; this sends its own every `pingInterval`, and a failed ping ends the
-///   connection.
+/// - URLSession answers the server's pings; this sends its own every `pingInterval`. A failed ping ends the
+///   connection, and so does a ping not answered within `pongTimeout` (a half-open connection whose pong never comes):
+///   the pending `receive()` then returns `.closed` and the loop reconnects.
 /// - Frames carry acis and ciphertext: nothing here logs.
 public actor MessageSocket {
     /// The close code the server uses when another connection for this device replaced this one.
@@ -58,6 +59,7 @@ public actor MessageSocket {
     private let sleep: ReconnectBackoff.Sleeper
     private let jitter: ReconnectBackoff.Jitter
     private let pingInterval: Duration?
+    private let pongTimeout: Duration
     private let onEvent: @Sendable (MessageSocketEvent) async -> Void
 
     private var loop: Task<Void, Never>?
@@ -66,13 +68,15 @@ public actor MessageSocket {
     private var failures = 0
 
     /// `request` is `MsgrClient.webSocketRequest()`. `sleep` waits out a reconnect delay (tests record it), `jitter`
-    /// spreads it (`ReconnectBackoff.noJitter` in tests); `pingInterval` nil sends no pings of its own.
+    /// spreads it (`ReconnectBackoff.noJitter` in tests); `pingInterval` nil sends no pings of its own; a ping whose
+    /// pong has not arrived within `pongTimeout` ends the connection.
     public init(
         request: URLRequest,
         connector: any WebSocketConnecting = URLSessionWebSocketConnector(),
         sleep: @escaping ReconnectBackoff.Sleeper = ReconnectBackoff.taskSleep,
         jitter: @escaping ReconnectBackoff.Jitter = ReconnectBackoff.randomJitter,
         pingInterval: Duration? = .seconds(30),
+        pongTimeout: Duration = .seconds(10),
         onEvent: @escaping @Sendable (MessageSocketEvent) async -> Void = { _ in }
     ) {
         self.request = request
@@ -80,6 +84,7 @@ public actor MessageSocket {
         self.sleep = sleep
         self.jitter = jitter
         self.pingInterval = pingInterval
+        self.pongTimeout = pongTimeout
         self.onEvent = onEvent
     }
 
@@ -195,12 +200,22 @@ public actor MessageSocket {
 
     private func startPinging(_ connection: any WebSocketConnection) -> Task<Void, Never>? {
         guard let pingInterval else { return nil }
+        let pongTimeout = pongTimeout
         return Task {
             while !Task.isCancelled {
+                var watchdog: Task<Void, any Error>?
                 do {
                     try await Task.sleep(for: pingInterval)
+                    // `sendPing` cannot be cancelled (the live one waits on URLSession's pong callback), so a racing
+                    // timeout cancels the CONNECTION instead: the pending receive returns `.closed` and reconnects.
+                    watchdog = Task {
+                        try await Task.sleep(for: pongTimeout)
+                        connection.cancel(code: Self.normalCloseCode)
+                    }
                     try await connection.sendPing()
+                    watchdog?.cancel()
                 } catch {
+                    watchdog?.cancel()
                     if !Task.isCancelled {
                         // A failed ping ends the connection; the pending receive returns `.closed` and reconnects.
                         connection.cancel(code: Self.normalCloseCode)

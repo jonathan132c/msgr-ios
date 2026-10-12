@@ -92,6 +92,99 @@ final class DeliveryCoordinatorDrainTests: XCTestCase {
         XCTAssertTrue(try bob.messages.isProcessed(guid: sent[0].guid), "the next drain sees a duplicate, then deletes")
     }
 
+    // MARK: - MSGR-11.16-IOS: a budgeted drain stops between envelopes
+
+    func testABudgetedDrainStopsBetweenEnvelopesOnceItsTimeIsUpWithoutCallingAfterDrain() async throws {
+        let pair = try await DeliveryFixture.pair(in: XCTUnwrap(directory))
+        let bob = pair.bob
+        let sent = try await DeliveryFixture.envelopes(pair, ["first", "second", "third"])
+        try bob.server.on(
+            DeliveryFixture.getMessages,
+            DeliveryFixture.page([sent[0], sent[1]], more: true),
+            DeliveryFixture.page([sent[2]], more: false)
+        )
+        for envelope in sent {
+            bob.server.on(DeliveryFixture.delete(envelope.guid), ProtocolFixture.accepted)
+        }
+        let now = Locked(Date(timeIntervalSince1970: 1_000_000))
+        let drains = Locked(0)
+        let coordinator = try track(DeliveryFixture.coordinator(
+            bob,
+            clock: PreKeyClock { now.value },
+            afterDrain: { drains.mutate { $0 += 1 } },
+            // The first stored text takes the drain past its 20 s budget.
+            onNewText: { _ in now.mutate { $0.addTimeInterval(60) } }
+        ))
+
+        let result = try await coordinator.drain(budget: .seconds(20))
+
+        XCTAssertEqual(result.newTexts.count, 1, "only the envelope in hand when time ran out was stored")
+        XCTAssertEqual(DeliveryFixture.deletedGuids(bob), [sent[0].guid], "what was stored was still deleted")
+        XCTAssertEqual(bob.server.requests(DeliveryFixture.getMessages).count, 1, "no further page was fetched")
+        XCTAssertEqual(drains.value, 0, "a drain cut short skips afterDrain")
+        XCTAssertFalse(try bob.messages.isProcessed(guid: sent[1].guid), "the rest stays queued for the next drain")
+    }
+
+    func testStopDrainEndsTheDrainInFlightAndTheNextDrainRunsToTheEnd() async throws {
+        let pair = try await DeliveryFixture.pair(in: XCTUnwrap(directory))
+        let bob = pair.bob
+        let sent = try await DeliveryFixture.envelopes(pair, ["first", "second"])
+        try bob.server.on(
+            DeliveryFixture.getMessages,
+            DeliveryFixture.page([sent[0], sent[1]], more: false),
+            DeliveryFixture.page([sent[1]], more: false)
+        )
+        for envelope in sent {
+            bob.server.on(DeliveryFixture.delete(envelope.guid), ProtocolFixture.accepted)
+        }
+        let drains = Locked(0)
+        let stopper = Locked<DeliveryCoordinator?>(nil)
+        let stopOnce = Locked(true)
+        let coordinator = try track(DeliveryFixture.coordinator(
+            bob,
+            afterDrain: { drains.mutate { $0 += 1 } },
+            onNewText: { _ in
+                var first = false
+                stopOnce.mutate {
+                    first = $0
+                    $0 = false
+                }
+                if first {
+                    await stopper.value?.stopDrain()
+                }
+            }
+        ))
+        stopper.mutate { $0 = coordinator }
+
+        let stopped = try await coordinator.drain()
+
+        XCTAssertEqual(stopped.newTexts.count, 1, "stopDrain ended the drain after the envelope in hand")
+        XCTAssertEqual(DeliveryFixture.deletedGuids(bob), [sent[0].guid])
+        XCTAssertEqual(drains.value, 0, "a stopped drain skips afterDrain")
+
+        let next = try await coordinator.drain()
+
+        XCTAssertEqual(next.newTexts.count, 1, "a new drain does not inherit the stopped one's deadline")
+        XCTAssertEqual(DeliveryFixture.deletedGuids(bob), sent.map(\.guid))
+        XCTAssertEqual(drains.value, 1, "the full drain runs afterDrain")
+        stopper.mutate { $0 = nil }
+    }
+
+    func testStopDrainWithNoDrainInFlightDoesNotStopTheNextOne() async throws {
+        let pair = try await DeliveryFixture.pair(in: XCTUnwrap(directory))
+        let bob = pair.bob
+        let sent = try await DeliveryFixture.envelopes(pair, ["only"])
+        try bob.server.on(DeliveryFixture.getMessages, DeliveryFixture.page(sent, more: false))
+        bob.server.on(DeliveryFixture.delete(sent[0].guid), ProtocolFixture.accepted)
+        let coordinator = try track(DeliveryFixture.coordinator(bob))
+
+        await coordinator.stopDrain()
+        let result = try await coordinator.drain()
+
+        XCTAssertEqual(result.newTexts.count, 1)
+        XCTAssertEqual(DeliveryFixture.deletedGuids(bob), [sent[0].guid])
+    }
+
     // MARK: - AC5: a poison envelope never blocks the queue
 
     func testPoisonEnvelopesAreAckedAndTheQueueContinues() async throws {

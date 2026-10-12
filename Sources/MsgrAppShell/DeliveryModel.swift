@@ -23,8 +23,12 @@ protocol NewMessageNotifying: Sendable {
 ///   to open is retried on the next trigger. A DEBUG UI-test launch builds no `DeliveryModel` at all (no network).
 /// - 4409 (another connection for this device) is terminal for the process: `state` becomes `.signedInElsewhere` and
 ///   nothing reconnects.
-/// - A new text posts a local notification only while the app is not active; the notification carries the
-///   conversation's title (or "Unknown") and the literal "New message" — never the body.
+/// - A new text posts a local notification only while the app is not active (checked again after the title lookup,
+///   which reads the database off the main actor); the notification carries the conversation's title (or "Unknown")
+///   and the literal "New message" — never the body. During a push wake a conversation title is notified at most once
+///   (`NewMessageCoalescer`), so a backlog drain does not post one banner per stored text.
+/// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopPushDrain` (background-task expiry) ends it
+///   early; either way what was stored is reported and the rest stays queued for the next drain.
 /// - The push token is sent hex-encoded with `PUT /accounts/push` and never logged; `signOut` deletes it
 ///   (best-effort) and stops the coordinator. Nothing here logs.
 @Observable
@@ -62,6 +66,10 @@ final class DeliveryModel {
     @ObservationIgnored private var parts: Parts?
     @ObservationIgnored private var isAppActive = false
     @ObservationIgnored private var askedForNotifications = false
+    @ObservationIgnored private var coalescer = NewMessageCoalescer()
+
+    /// How long a push wake's drain may run: headroom inside the ~30 s iOS gives a content-available wake.
+    static let pushDrainBudget: Duration = .seconds(20)
 
     /// `client` carries the device credential (push token routes); `makeParts` opens the database and builds the
     /// coordinator; `registerForPush` asks the system for an APNs token (UIKit only).
@@ -101,10 +109,19 @@ final class DeliveryModel {
         Task { await coordinator.enterBackground() }
     }
 
-    /// A content-available push arrived: run the pull path. True when it stored at least one new text.
+    /// A content-available push arrived: run the pull path for at most `pushDrainBudget`, notifying each conversation
+    /// at most once. True when it stored at least one new text.
     func handlePush() async throws -> Bool {
         guard let coordinator = resolve()?.coordinator else { throw DeliveryFailure.storage }
-        return try await !coordinator.drain().newTexts.isEmpty
+        coalescer.beginWake()
+        defer { coalescer.endWake() }
+        return try await !coordinator.drain(budget: Self.pushDrainBudget).newTexts.isEmpty
+    }
+
+    /// The push wake's background time expired: end its drain at the next envelope boundary.
+    func stopPushDrain() {
+        guard let coordinator = parts?.coordinator else { return }
+        Task { await coordinator.stopDrain() }
     }
 
     /// Registers the APNs `token` with the server (`PUT /accounts/push`, idempotent); called on every launch and token
@@ -150,8 +167,21 @@ final class DeliveryModel {
 
     private func newText(messageID: String) async {
         guard !isAppActive, let notifier, let messages = parts?.messages else { return }
-        let title = ConversationPresenter.name(try? messages.notificationTitle(messageID: messageID))
+        let title = await Self.notificationTitle(messageID: messageID) {
+            try? messages.notificationTitle(messageID: $0)
+        }
+        // The lookup suspended: the app may have become active meanwhile.
+        guard !isAppActive, coalescer.admits(title) else { return }
         await notifier.notify(title: title)
+    }
+
+    /// The notification title for `messageID` ("Unknown" when untitled), looked up OFF the main actor: `lookup` is a
+    /// synchronous database read that can wait behind an envelope's write.
+    nonisolated static func notificationTitle(
+        messageID: String,
+        lookup: @escaping @Sendable (String) -> String?
+    ) async -> String {
+        await Task.detached { ConversationPresenter.name(lookup(messageID)) }.value
     }
 }
 
