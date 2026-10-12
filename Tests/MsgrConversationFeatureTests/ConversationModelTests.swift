@@ -46,7 +46,7 @@ final class ConversationModelTests: XCTestCase {
             messaging: messaging,
             now: { clock.now },
             calendar: Self.calendar,
-            locale: Locale(identifier: "en_US_POSIX"),
+            locale: Locale(identifier: "en_GB"),
             sleep: sleeper.sleeper
         )
     }
@@ -179,6 +179,24 @@ final class ConversationModelTests: XCTestCase {
                 && calls.contains(.text(body: "On it", quoteMessageID: ConversationFixture.questionID))
         }
         XCTAssertEqual(messaging.calls.filter { $0 == .typing(.stopped) }.count, 1)
+    }
+
+    /// MSGR-11.14-IOS: a send that throws is surfaced (`sendFailed`), not swallowed, and the next send clears it.
+    func testAFailedSendIsSurfacedAndClearedByTheNextSend() async throws {
+        let model = try await started()
+        XCTAssertFalse(model.sendFailed)
+
+        messaging.failNextSendText()
+        model.draft = "lost"
+        model.send()
+        await waitUntil("the failed send is surfaced") { model.sendFailed }
+        XCTAssertTrue(messaging.calls.contains(.text(body: "lost", quoteMessageID: nil)))
+
+        model.draft = "again"
+        model.send()
+        XCTAssertFalse(model.sendFailed, "the next send did not clear the failure")
+        await waitForCalls("the retry is sent") { $0.contains(.text(body: "again", quoteMessageID: nil)) }
+        XCTAssertFalse(model.sendFailed, "a successful send set sendFailed")
     }
 
     func testTypingStopsAfterFiveIdleSeconds() async throws {

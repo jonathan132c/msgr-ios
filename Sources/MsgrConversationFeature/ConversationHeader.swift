@@ -7,6 +7,7 @@ struct ConversationHeader: View {
     let content: ConversationHeaderContent
     let onBack: () -> Void
 
+    /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {

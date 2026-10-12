@@ -9,6 +9,7 @@ import SwiftUI
 struct ComposerView: View {
     @Bindable var model: ConversationModel
 
+    /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -17,7 +18,10 @@ struct ComposerView: View {
                 quoteBar(quote)
             }
             HStack(spacing: ConversationStyle.composerGap) {
+                // Add attachment and Record voice message stay disabled (inert, and announced as dimmed, like the
+                // header's call buttons) until MSGR-5.5-IOS.
                 tileButton(systemName: "plus", label: "Add attachment", identifier: "conversation-add-attachment") {}
+                    .disabled(true)
                 field
                 if model.canSend {
                     sendButton(systemName: "arrow.up", label: "Send", identifier: "conversation-send") {
@@ -29,6 +33,7 @@ struct ComposerView: View {
                         label: "Record voice message",
                         identifier: "conversation-record-voice"
                     ) {}
+                        .disabled(true)
                 }
             }
         }

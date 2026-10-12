@@ -13,8 +13,12 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case resetSecureSession(conversationID: String)
     }
 
+    /// Thrown by a `sendText` that was told to fail.
+    struct SendFailed: Error {}
+
     private let lock = NSLock()
     private var recorded: [Call] = []
+    private var failNextText = false
     private var waiters: [(condition: ([Call]) -> Bool, expectation: XCTestExpectation)] = []
 
     var calls: [Call] {
@@ -35,8 +39,20 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         }
     }
 
+    /// Makes the next `sendText` record its call, then throw `SendFailed`.
+    func failNextSendText() {
+        lock.withLock { failNextText = true }
+    }
+
     func sendText(conversationID _: String, body: String, quoteMessageID: String?) async throws {
+        let fails = lock.withLock {
+            defer { failNextText = false }
+            return failNextText
+        }
         record(.text(body: body, quoteMessageID: quoteMessageID))
+        if fails {
+            throw SendFailed()
+        }
     }
 
     func conversationViewed(conversationID _: String) async throws {
