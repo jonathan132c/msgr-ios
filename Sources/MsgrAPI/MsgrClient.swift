@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 
 /// The one HTTP client every msgr route call goes through: a `URLSession` wrapper over the `/v1` wire contract.
 ///
@@ -104,6 +105,22 @@ public struct MsgrClient: Sendable {
     /// `DELETE /accounts/push`.
     public func clearPushToken() async throws(MsgrAPIError) {
         let _: EmptyBody = try await send(.delete, ["accounts", "push"], auth: .device)
+    }
+
+    /// `PUT /accounts/registration-lock` `{pin}` (MSGR-1.4-SERVER): sets or replaces the registration-lock PIN. The PIN
+    /// is only ever the request body; it is never stored or logged here.
+    public func setRegistrationLock(pin: RegistrationLockPin) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(
+            .put,
+            ["accounts", "registration-lock"],
+            auth: .device,
+            body: RegistrationLockRequest(pin: pin.value)
+        )
+    }
+
+    /// `DELETE /accounts/registration-lock`: clears the registration lock.
+    public func clearRegistrationLock() async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.delete, ["accounts", "registration-lock"], auth: .device)
     }
 
     /// `PUT /accounts/username/reserve`.

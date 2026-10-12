@@ -35,6 +35,7 @@ final class MsgrDatabaseTests: XCTestCase {
                 "v4_chat_list",
                 "v5_conversation",
                 "v6_undecryptable",
+                "v7_preferences",
             ]
         )
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)

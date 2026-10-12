@@ -1,7 +1,14 @@
 /// The screens that show message plaintext, keys or recovery material and must therefore block screenshots and screen
-/// recording (CLAUDE.md security posture). A screen registers by applying MsgrDesign's `.msgrSensitiveScreen(_:)`;
-/// MSGR-4.8-IOS's secure container reads this registry to do the actual blocking. Adding a case is a security review.
+/// recording (CLAUDE.md security posture). A screen registers by applying MsgrDesign's `.msgrSensitiveScreen(_:)`,
+/// which also wraps it in the secure container (MSGR-4.8-IOS) while Block screenshots is on. Adding a case is a
+/// security review; removing one weakens the posture and is never a code-review call.
 public enum SensitiveScreen: String, CaseIterable, Sendable {
     /// A 1:1 conversation (MSGR-4.6-IOS): message bodies, quotes and the composer.
     case conversation
+    /// The username QR code and link (MSGR-4.9-IOS).
+    case usernameQR
+    /// Linking a new device: the provisioning QR and the linking code (MSGR-7.3-IOS).
+    case deviceLinking
+    /// The secure-backup recovery key (MSGR-9.3-IOS).
+    case recoveryKey
 }

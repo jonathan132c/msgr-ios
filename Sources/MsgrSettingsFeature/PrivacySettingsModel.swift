@@ -1,0 +1,228 @@
+import Foundation
+import MsgrCore
+import MsgrSecurity
+import Observation
+
+/// The Privacy screen's state (MSGR-4.8-IOS), macOS-buildable so every behaviour is pinned by `swift test`.
+///
+/// Invariants:
+/// - Every switch and the number visibility save through `PrivacyPreferencesStoring` the moment they change; a save
+///   that fails reverts the value on screen and sets `failure`, so the screen never shows a choice that is not stored.
+/// - App lock routes through `AppLockController.setEnabled`: turning it off needs a successful device-owner
+///   authentication, turning it on needs a device that can authenticate; a refusal leaves the switch where it was.
+/// - The registration-lock PIN is typed twice into `pinEntry` / `pinConfirmation`; a mismatch, or anything
+///   `RegistrationLockPin` rejects (fewer than 6 digits), is refused before any network call. Both strings are cleared
+///   on submit and on dismiss; the PIN is never stored, saved or logged. `registrationLockOn` changes only after the
+///   server answered 2xx, so the row reads the server's answer.
+@MainActor
+@Observable
+public final class PrivacySettingsModel {
+    /// What a failed action says. Static per case: never interpolates a PIN.
+    public enum Failure: Equatable, Sendable {
+        case couldNotLoad
+        case couldNotSave
+        case pinMismatch
+        case pinTooShort
+        case couldNotSetPin
+        case couldNotClearPin
+
+        public var message: String {
+            switch self {
+            case .couldNotLoad: "Could not read your privacy settings."
+            case .couldNotSave: "Could not save that setting. Try again."
+            case .pinMismatch: "The PINs do not match."
+            case .pinTooShort: "Use at least \(RegistrationLockPin.minLength) digits."
+            case .couldNotSetPin: "Could not set the PIN. Check your connection and try again."
+            case .couldNotClearPin: "Could not turn off the registration lock. Try again."
+            }
+        }
+    }
+
+    public private(set) var preferences: PrivacyPreferences
+    public let account: AccountSummary
+    /// The last failed action, shown under the screen's header (screen-level) or in the PIN sheet (PIN failures).
+    public private(set) var failure: Failure?
+
+    /// Whether the Who can see my number picker is up.
+    public var isPickingVisibility = false
+    /// Whether the registration-lock options (change PIN / turn off) are up.
+    public var isChoosingRegistrationLockAction = false
+    /// Whether the PIN sheet is up.
+    public var isEditingPin = false
+    /// The PIN, typed once.
+    public var pinEntry = ""
+    /// The PIN, typed again.
+    public var pinConfirmation = ""
+    /// Whether a registration-lock request is in flight.
+    public private(set) var isSubmittingPin = false
+
+    @ObservationIgnored private let store: any PrivacyPreferencesStoring
+    @ObservationIgnored private let registrationLock: any RegistrationLockSetting
+    @ObservationIgnored private let appLock: AppLockController?
+
+    /// `appLock` is the shell's one controller (nil: the switch just stores the preference, as in previews).
+    public init(
+        store: any PrivacyPreferencesStoring,
+        registrationLock: any RegistrationLockSetting,
+        appLock: AppLockController?,
+        account: AccountSummary = .unknown
+    ) {
+        self.store = store
+        self.registrationLock = registrationLock
+        self.appLock = appLock
+        self.account = account
+        do {
+            preferences = try store.load()
+        } catch {
+            preferences = .defaults
+            failure = .couldNotLoad
+        }
+    }
+
+    /// The four sections and twelve rows the screen draws.
+    public var sections: [PrivacySection] {
+        PrivacyRowPresenter.sections(preferences: preferences, account: account)
+    }
+
+    /// Whether the current PIN entries could be submitted (the button's enabled state).
+    public var canSubmitPin: Bool {
+        !isSubmittingPin && !pinEntry.isEmpty && !pinConfirmation.isEmpty
+    }
+
+    // MARK: Switches
+
+    public func setReadReceipts(_ isOn: Bool) {
+        update { $0.readReceipts = isOn }
+    }
+
+    public func setTypingIndicators(_ isOn: Bool) {
+        update { $0.typingIndicators = isOn }
+    }
+
+    public func setBlockScreenshots(_ isOn: Bool) {
+        update { $0.blockScreenshots = isOn }
+    }
+
+    public func setAlwaysRelayCalls(_ isOn: Bool) {
+        update { $0.alwaysRelayCalls = isOn }
+    }
+
+    public func setNumberVisibility(_ visibility: NumberVisibility) {
+        update { $0.numberVisibility = visibility }
+    }
+
+    /// Turns App lock on or off through the shell's controller, then stores what the controller settled on.
+    public func setAppLock(_ isOn: Bool) async {
+        let settled = await appLock?.setEnabled(isOn) ?? isOn
+        guard settled != preferences.appLock else { return }
+        update { $0.appLock = settled }
+    }
+
+    // MARK: Registration lock
+
+    /// The row was tapped: when the lock is on, offer Change PIN / Turn off; when off, open the PIN sheet.
+    public func registrationLockTapped() {
+        if preferences.registrationLockOn {
+            isChoosingRegistrationLockAction = true
+        } else {
+            beginPinEntry()
+        }
+    }
+
+    /// Opens the PIN sheet with both fields empty.
+    public func beginPinEntry() {
+        clearPinEntries()
+        if failure?.isPinFailure == true {
+            failure = nil
+        }
+        isEditingPin = true
+    }
+
+    /// The sheet went away (Cancel, swipe): the PIN strings are dropped.
+    public func endPinEntry() {
+        clearPinEntries()
+        isEditingPin = false
+    }
+
+    /// Sets the PIN when both entries match and form a valid PIN; returns whether the server set it. Both entries are
+    /// cleared before the request, whatever the outcome.
+    @discardableResult
+    public func submitPin() async -> Bool {
+        guard !isSubmittingPin else { return false }
+        let entry = pinEntry
+        let confirmation = pinConfirmation
+        clearPinEntries()
+        guard entry == confirmation else {
+            failure = .pinMismatch
+            return false
+        }
+        guard let pin = RegistrationLockPin(entry) else {
+            failure = .pinTooShort
+            return false
+        }
+        isSubmittingPin = true
+        defer { isSubmittingPin = false }
+        do {
+            try await registrationLock.set(pin: pin)
+        } catch {
+            failure = .couldNotSetPin
+            return false
+        }
+        failure = nil
+        isEditingPin = false
+        update { $0.registrationLockOn = true }
+        return true
+    }
+
+    /// Clears the registration lock on the server; the row reads Off only after it answered 2xx.
+    @discardableResult
+    public func clearRegistrationLock() async -> Bool {
+        guard !isSubmittingPin else { return false }
+        isSubmittingPin = true
+        defer { isSubmittingPin = false }
+        do {
+            try await registrationLock.clear()
+        } catch {
+            failure = .couldNotClearPin
+            return false
+        }
+        failure = nil
+        update { $0.registrationLockOn = false }
+        return true
+    }
+
+    // MARK: Private
+
+    private func clearPinEntries() {
+        pinEntry = ""
+        pinConfirmation = ""
+    }
+
+    /// Applies `change`, saves, and reverts on a failed save.
+    private func update(_ change: (inout PrivacyPreferences) -> Void) {
+        let previous = preferences
+        var next = preferences
+        change(&next)
+        guard next != previous else { return }
+        preferences = next
+        do {
+            try store.save(next)
+            if failure == .couldNotSave || failure == .couldNotLoad {
+                failure = nil
+            }
+        } catch {
+            preferences = previous
+            failure = .couldNotSave
+        }
+    }
+}
+
+extension PrivacySettingsModel.Failure {
+    /// Failures the PIN sheet shows rather than the screen.
+    var isPinFailure: Bool {
+        switch self {
+        case .pinMismatch, .pinTooShort, .couldNotSetPin: true
+        case .couldNotLoad, .couldNotSave, .couldNotClearPin: false
+        }
+    }
+}

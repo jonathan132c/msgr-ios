@@ -3,8 +3,10 @@
     import MsgrAPI
     import MsgrChatsFeature
     import MsgrConversationFeature
+    import MsgrCore
     import MsgrRegistration
     import MsgrSecurity
+    import MsgrSettingsFeature
     import MsgrStorage
 
     /// DEBUG builds only: lets a UI test pick the app's keychain with a launch argument, so it can show registration
@@ -16,6 +18,41 @@
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"
         static let chatsArgument = "-msgr-ui-test-chats"
+        /// `-msgr-ui-test-app-lock locked`: the launch starts behind the app lock (MSGR-4.8-IOS).
+        static let appLockArgument = "-msgr-ui-test-app-lock"
+
+        /// Whether the launch asks to start locked.
+        static func forcesAppLock(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            guard let index = arguments.firstIndex(of: appLockArgument), arguments.indices.contains(index + 1) else {
+                return false
+            }
+            return arguments[index + 1] == "locked"
+        }
+
+        /// The UI-test device owner: it can authenticate, refuses the FIRST evaluation (the one the lock screen asks
+        /// for on appear, standing in for a cancelled Face ID sheet) and accepts every later one (the Unlock button).
+        final class Authenticator: DeviceOwnerAuthenticating, @unchecked Sendable {
+            private let lock = NSLock()
+            private var evaluations = 0
+
+            func canAuthenticate() -> Bool {
+                true
+            }
+
+            func authenticate(reason _: String) async -> Bool {
+                lock.withLock {
+                    evaluations += 1
+                    return evaluations > 1
+                }
+            }
+        }
+
+        /// The UI-test registration lock: accepts every set and clear without a network.
+        struct RegistrationLock: RegistrationLockSetting {
+            func set(pin _: RegistrationLockPin) async throws {}
+
+            func clear() async throws {}
+        }
 
         /// What the UI-test database is seeded with.
         enum ChatsFixture: String {

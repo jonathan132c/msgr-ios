@@ -3,7 +3,7 @@
 //
 // One library per responsibility, a dependency graph that only points DOWN
 // (Core ← {Design, API, Security} ← {Registration, Storage} ← {Protocol, ChatsFeature, ConversationFeature} ←
-// AppShell),
+// AppShell, and {Core, Design, API, Security} ← SettingsFeature ← AppShell),
 // and no third-party UI frameworks.
 // Every package also builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI
 // runner) without a simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
@@ -32,6 +32,7 @@ let package = Package(
         .library(name: "MsgrProtocol", targets: ["MsgrProtocol"]),
         .library(name: "MsgrChatsFeature", targets: ["MsgrChatsFeature"]),
         .library(name: "MsgrConversationFeature", targets: ["MsgrConversationFeature"]),
+        .library(name: "MsgrSettingsFeature", targets: ["MsgrSettingsFeature"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
     ],
     dependencies: [
@@ -60,11 +61,14 @@ let package = Package(
         // 4409 terminal) and ReconnectBackoff. Foundation only — no UI, so it sits beside MsgrDesign; no logging
         // (SwiftLint no_logging_in_api).
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
-        .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI"]),
+        .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI", "MsgrCore"]),
 
         // The Keychain: MsgrKeychain (SecItem generic passwords, WhenUnlockedThisDeviceOnly, never synchronized),
         // the KeychainStoring protocol it shares with InMemoryKeychain, and the KeychainItem account names.
-        // Foundation + Security only — no package dependencies, no logging.
+        // MSGR-4.8-IOS adds the app lock (AppLockController, 30 s grace, over DeviceOwnerAuthenticating /
+        // LAContextAuthenticator) and the app-switcher shield's sequencing (AppSwitcherShieldController over
+        // ShieldHosting). Foundation + Security + Observation (+ LocalAuthentication where available) — no package
+        // dependencies, no logging.
         .target(name: "MsgrSecurity"),
         .testTarget(name: "MsgrSecurityTests", dependencies: ["MsgrSecurity"]),
 
@@ -94,10 +98,13 @@ let package = Package(
         // Encrypted local storage: MsgrDatabase opens Application Support/msgr.sqlite under SQLCipher keyed from the
         // Keychain dbKey (created once, never re-created while the file exists), forward-only GRDB migrations, and
         // MsgrSignalProtocolStore — LibSignalClient's six protocol stores over those tables, records kept as
-        // serialize() bytes. No SwiftUI, no logging (SwiftLint no_logging_in_storage); builds and tests on macOS.
+        // serialize() bytes. MSGR-4.8-IOS adds PreferencesStore (the v7 one-row `preferences` table, read as MsgrCore's
+        // PrivacyPreferences — the downward MsgrStorage -> MsgrCore edge). No SwiftUI, no logging (SwiftLint
+        // no_logging_in_storage); builds and tests on macOS.
         .target(
             name: "MsgrStorage",
             dependencies: [
+                "MsgrCore",
                 "MsgrSecurity",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
@@ -107,6 +114,7 @@ let package = Package(
             name: "MsgrStorageTests",
             dependencies: [
                 "MsgrStorage",
+                "MsgrCore",
                 "MsgrSecurity",
                 .product(name: "GRDB", package: "GRDB.swift"),
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
@@ -192,9 +200,38 @@ let package = Package(
             ]
         ),
 
+        // The Privacy settings screen (MSGR-4.8-IOS): PrivacySettingsModel (@Observable, macOS-buildable), the pure
+        // PrivacyRowPresenter, PrivacySettingsStyle (every visual value, mapped to MsgrDesign tokens), the views and
+        // the registration-lock PIN sheet. Persistence comes through the PrivacyPreferencesStoring seam the shell
+        // fills, so this target links NO MsgrStorage, GRDB or LibSignalClient; it links MsgrAPI only for
+        // ClientRegistrationLock (PUT / DELETE /accounts/registration-lock) and MsgrSecurity for the AppLockController
+        // the App lock switch drives. The PIN passes through it, so it has no logging call (SwiftLint
+        // no_logging_of_secrets).
+        .target(
+            name: "MsgrSettingsFeature",
+            dependencies: [
+                "MsgrCore",
+                "MsgrDesign",
+                "MsgrAPI",
+                "MsgrSecurity",
+            ]
+        ),
+        .testTarget(
+            name: "MsgrSettingsFeatureTests",
+            dependencies: [
+                "MsgrSettingsFeature",
+                "MsgrAPI",
+                "MsgrSecurity",
+                "MsgrCore",
+                "MsgrDesign",
+            ]
+        ),
+
         // The app shell: ShellView (launch router between registration and the four-tab navigation), the
         // registration screens, the prekey setup banner, live delivery (DeliveryModel, the APNs app delegate, the local
-        // notifier, all iOS-only pieces behind #if) and the composition root. Never imports LibSignalClient.
+        // notifier, all iOS-only pieces behind #if), the app lock screen and the app-switcher shield (MSGR-4.8-IOS),
+        // the privacy preferences cache the messaging layer reads, and the composition root. Never imports
+        // LibSignalClient.
         .target(
             name: "MsgrAppShell",
             dependencies: [
@@ -207,6 +244,7 @@ let package = Package(
                 "MsgrProtocol",
                 "MsgrChatsFeature",
                 "MsgrConversationFeature",
+                "MsgrSettingsFeature",
             ]
         ),
         // Simulator-free setup lifecycle tests: initialization scheduling, failures and retry recovery.
