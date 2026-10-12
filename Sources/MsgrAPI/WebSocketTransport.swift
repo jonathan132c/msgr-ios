@@ -17,7 +17,8 @@ public protocol WebSocketConnection: Sendable {
     func receive() async -> WebSocketFrame
     /// Sends one text frame.
     func send(text: String) async throws
-    /// Sends a ping and waits for its pong.
+    /// Sends a ping and waits for its pong. It need not honour task cancellation or time out on its own: the caller
+    /// bounds it (`MessageSocket` cancels the connection when the pong is late).
     func sendPing() async throws
     /// Closes the connection with `code` and releases it; a pending `receive()` returns `.closed`.
     func cancel(code: Int)

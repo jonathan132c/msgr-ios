@@ -34,6 +34,10 @@ public struct DrainResult: Equatable, Sendable {
 /// - Every socket connect runs a drain: `GET /messages` pages, each sorted stably by server timestamp, until
 ///   `more == false` (or an empty page), DELETE after each handled envelope; then `afterDrain` (the shell's prekey
 ///   rotation, so one `PreKeyManager` runs at a time). A drain already in flight is joined, never doubled.
+/// - A drain may carry a time budget (`drain(budget:)`, the push wake's) and `stopDrain()` ends one early. Either way
+///   it stops only BETWEEN pages and envelopes — never between an envelope's commit and its DELETE — returns what it
+///   stored, and skips `afterDrain`; what it did not delete stays queued for the next drain. The deadline belongs to
+///   the drain in flight: a joiner can only bring it closer, and a new drain starts without one.
 /// - Foreground connects; background disconnects after a 10 s grace (cancelled by a return to the foreground). Close
 ///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
 /// - Nothing here logs; failures are payload-free.
@@ -62,6 +66,8 @@ public actor DeliveryCoordinator {
     public private(set) var isReplaced = false
     private var grace: Task<Void, Never>?
     private var drainInFlight: Task<Result<DrainResult, DeliveryFailure>, Never>?
+    /// When the drain in flight must stop; nil runs it to the end. Reset each time a new drain starts.
+    private var drainDeadline: Date?
 
     private var gateBusy = false
     private var gateWaiters: [CheckedContinuation<Void, Never>] = []
@@ -165,12 +171,20 @@ public actor DeliveryCoordinator {
     /// `GET /messages` → process → `DELETE /messages/{guid}` until `more == false`, each page in server-timestamp
     /// order; then `afterDrain`. A failed request or a transient envelope failure stops it (`DeliveryFailure`); what
     /// was not deleted is fetched again by the next drain. A drain already running is joined.
+    ///
+    /// With a `budget`, the drain stops once it has run that long (or at the earlier deadline of the drain it joined):
+    /// it finishes the envelope in hand, returns the texts stored so far and skips `afterDrain`. nil runs to the end.
     @discardableResult
-    public func drain() async throws(DeliveryFailure) -> DrainResult {
+    public func drain(budget: Duration? = nil) async throws(DeliveryFailure) -> DrainResult {
+        let deadline = budget.map { clock.now().addingTimeInterval(Self.timeInterval($0)) }
         let task: Task<Result<DrainResult, DeliveryFailure>, Never>
         if let drainInFlight {
             task = drainInFlight
+            if let deadline {
+                drainDeadline = min(drainDeadline ?? deadline, deadline)
+            }
         } else {
+            drainDeadline = deadline
             task = Task { await self.runDrain() }
             drainInFlight = task
         }
@@ -181,9 +195,26 @@ public actor DeliveryCoordinator {
         return try result.get()
     }
 
+    /// Ends the drain in flight at its next stop point (as if its budget ran out). A no-op when none is running.
+    public func stopDrain() {
+        guard drainInFlight != nil else { return }
+        drainDeadline = .distantPast
+    }
+
+    private var isPastDeadline: Bool {
+        drainDeadline.map { clock.now() >= $0 } ?? false
+    }
+
+    private static func timeInterval(_ duration: Duration) -> TimeInterval {
+        let parts = duration.components
+        return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
+    }
+
     private func runDrain() async -> Result<DrainResult, DeliveryFailure> {
         var newTexts: [String] = []
         while true {
+            // Out of time: return what was stored; skip afterDrain, the next full drain runs it.
+            guard !isPastDeadline else { return .success(DrainResult(newTexts: newTexts)) }
             let page: IncomingEnvelopeList
             do {
                 page = try await client.fetchMessages()
@@ -191,6 +222,7 @@ public actor DeliveryCoordinator {
                 return .failure(.network)
             }
             for envelope in Self.timestampOrdered(page.messages) {
+                guard !isPastDeadline else { return .success(DrainResult(newTexts: newTexts)) }
                 let handled = await process(envelope)
                 guard handled.decision == .ack else { return .failure(.storage) }
                 do {

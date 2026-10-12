@@ -7,12 +7,6 @@ import MsgrStorage
 /// by `ConversationPresenter`.
 public struct ConversationRow: Equatable, Sendable, Identifiable {
     /// Where and how the row draws.
-    /// The one action a system row offers.
-    public enum SystemAction: Equatable, Sendable {
-        /// Archive the sessions with the peer (an Undecryptable row): "Reset secure session".
-        case resetSecureSession
-    }
-
     public enum Kind: Equatable, Sendable {
         /// A received text: left, on `surface2`, its time beneath.
         case incoming
@@ -20,6 +14,12 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
         case outgoing
         /// A centred, muted system line (timer changes, unsupported and undecryptable messages).
         case system
+    }
+
+    /// The one action a system row offers.
+    public enum SystemAction: Equatable, Sendable {
+        /// Archive the sessions with the peer (an Undecryptable row): "Reset secure session".
+        case resetSecureSession
     }
 
     public let id: String

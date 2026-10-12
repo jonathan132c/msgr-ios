@@ -71,10 +71,12 @@ enum DeliveryFixture {
             .compactMap { $0.url?.lastPathComponent }
     }
 
-    /// Bob's coordinator. With `socketBase`, its socket connects to the fake server (reconnects pause 50 ms).
+    /// Bob's coordinator. With `socketBase`, its socket connects to the fake server (reconnects pause 50 ms); `clock`
+    /// is what a drain budget is measured against.
     static func coordinator(
         _ bob: MessagingParty,
         socketBase: URL? = nil,
+        clock: PreKeyClock = .system,
         afterDrain: @escaping @Sendable () async -> Void = {},
         onNewText: @escaping @Sendable (String) async -> Void = { _ in }
     ) throws -> DeliveryCoordinator {
@@ -99,6 +101,7 @@ enum DeliveryFixture {
                     )
                 }
             },
+            clock: clock,
             afterDrain: afterDrain,
             onNewText: onNewText
         )

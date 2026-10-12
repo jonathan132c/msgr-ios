@@ -7,7 +7,9 @@
     /// - launch: a registered device asks for its APNs token;
     /// - a token (every launch and every change): `PUT /accounts/push`, idempotent on the server;
     /// - a content-available push (no alert): the pull path inside a background task, completing `.newData` /
-    ///   `.noData`, or `.failed` when the drain could not finish. Every path completes, so iOS keeps waking the app.
+    ///   `.noData`, or `.failed` when the drain could not finish. The drain is time-limited
+    ///   (`DeliveryModel.pushDrainBudget`) and the background task's expiry stops it, so it returns inside the wake's
+    ///   window with what it stored. Every path completes, so iOS keeps waking the app.
     /// - launch also installs the app-switcher shield (MSGR-4.8-IOS), unconditionally: it is always on, registered or
     ///   not, App lock or not, UI-test launch or not.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
@@ -42,7 +44,9 @@
             // model and returns .noData; nothing is acked, and the next foreground drain delivers
             // (docs/manual-tests.md).
             guard let delivery = DeliveryHub.resolve() else { return .noData }
-            let backgroundTask = BackgroundTask(application: application)
+            let backgroundTask = BackgroundTask(application: application) { [weak delivery] in
+                delivery?.stopPushDrain()
+            }
             defer { backgroundTask.end() }
             do {
                 return try await delivery.handlePush() ? .newData : .noData
@@ -52,16 +56,20 @@
         }
     }
 
-    /// One `beginBackgroundTask` / `endBackgroundTask` pair, ended exactly once (by the caller or by expiry).
+    /// One `beginBackgroundTask` / `endBackgroundTask` pair, ended exactly once (by the caller or by expiry); on
+    /// expiry `onExpiry` runs first, to stop the work the task covers.
     @MainActor
     private final class BackgroundTask {
         private let application: UIApplication
         private var identifier: UIBackgroundTaskIdentifier = .invalid
 
-        init(application: UIApplication) {
+        init(application: UIApplication, onExpiry: @escaping @MainActor () -> Void) {
             self.application = application
             identifier = application.beginBackgroundTask(withName: "msgr.delivery.push") { [weak self] in
-                MainActor.assumeIsolated { self?.end() }
+                MainActor.assumeIsolated {
+                    onExpiry()
+                    self?.end()
+                }
             }
         }
 
