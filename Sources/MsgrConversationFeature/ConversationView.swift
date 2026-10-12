@@ -14,6 +14,7 @@ public struct ConversationView: View {
     private let onBack: @MainActor () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
+    /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(model: ConversationModel, onBack: @escaping @MainActor () -> Void) {
@@ -60,6 +61,13 @@ public struct ConversationView: View {
                         .foregroundStyle(ConversationStyle.typingText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("conversation-typing")
+                }
+                if model.sendFailed {
+                    Text("Message not sent.")
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.systemText)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityIdentifier("conversation-send-failed")
                 }
                 if model.phase == .failed {
                     Text("This conversation could not be loaded.")

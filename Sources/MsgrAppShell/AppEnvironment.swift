@@ -119,7 +119,8 @@ struct AppEnvironment: Sendable {
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
     /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use. A
     /// DEBUG UI-test launch gets no-op messaging (it never reaches a server) and, with the conversation fixture, the
-    /// fixture's clock and calendar, so times read 13:58 / 14:02 / 14:06 and Mara's typing row stays up. Receiving is
+    /// fixture's clock, calendar and a 24-hour locale (en_GB), so times read 13:58 / 14:02 / 14:06 and Mara's typing
+    /// row stays up. Receiving is
     /// `makeDelivery` (MSGR-4.7-IOS), which writes into the same database the screen observes.
     @MainActor
     func makeConversation(conversationID: String, credential: DeviceCredential) -> ConversationModel {
@@ -144,7 +145,7 @@ struct AppEnvironment: Sendable {
                     messaging: NoopConversationMessaging(),
                     now: { now },
                     calendar: calendar,
-                    locale: Locale(identifier: "en_US_POSIX")
+                    locale: Locale(identifier: "en_GB")
                 )
             }
         #endif

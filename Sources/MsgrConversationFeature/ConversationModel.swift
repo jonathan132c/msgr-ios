@@ -45,6 +45,8 @@ public final class ConversationModel {
     public private(set) var typingText: String?
     /// The reply the next send quotes (set by swiping a bubble), or nil.
     public private(set) var quote: QuoteDraft?
+    /// The last send threw (the screen shows "Message not sent."); cleared by the next send.
+    public private(set) var sendFailed = false
 
     /// The composer's text. Changing it drives the outgoing typing indicator.
     public var draft = "" {
@@ -152,7 +154,8 @@ public final class ConversationModel {
         quote = nil
     }
 
-    /// Sends the draft (trimmed) with the pending quote, then clears both. A blank draft sends nothing.
+    /// Sends the draft (trimmed) with the pending quote, then clears both. A blank draft sends nothing. A send that
+    /// throws sets `sendFailed`; the next send clears it.
     public func send() {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { return }
@@ -161,13 +164,18 @@ public final class ConversationModel {
         idleStop?.cancel()
         quote = nil
         draft = ""
+        sendFailed = false
         let messaging = messaging
         let conversationID = conversationID
-        Task {
+        Task { [weak self] in
             if let stop {
                 try? await messaging.sendTyping(stop, conversationID: conversationID)
             }
-            try? await messaging.sendText(conversationID: conversationID, body: body, quoteMessageID: quoteID)
+            do {
+                try await messaging.sendText(conversationID: conversationID, body: body, quoteMessageID: quoteID)
+            } catch {
+                self?.sendFailed = true
+            }
         }
     }
 

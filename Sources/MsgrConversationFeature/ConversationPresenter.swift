@@ -26,9 +26,10 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public let kind: Kind
     /// The body (or the system line's text).
     public let text: String
-    /// "13:58" under an incoming bubble; "14:02 · Read" under an outgoing one; "" on a system row.
+    /// The locale's short time under an incoming bubble ("13:58", "1:58 PM"); that time plus the status under an
+    /// outgoing one ("14:02 · Read"); "" on a system row.
     public let caption: String
-    /// The quoted author's name ("You" or the peer's name), when the row quotes a message.
+    /// The quoted author's name ("You", the peer's name, or "Unknown"), when the row quotes a message.
     public let quoteAuthor: String?
     /// The quoted text, when the row quotes a message.
     public let quoteText: String?
@@ -77,11 +78,20 @@ public struct ConversationPresenter: Sendable {
     public let calendar: Calendar
     public let locale: Locale
     public let tintCount: Int
+    /// Built once: a Sendable value whose ICU formatter Foundation caches, so formatting a snapshot builds none.
+    private let timeStyle: Date.FormatStyle
 
     public init(calendar: Calendar, locale: Locale, tintCount: Int = MsgrColor.avatarTints.count) {
         self.calendar = calendar
         self.locale = locale
         self.tintCount = max(tintCount, 1)
+        timeStyle = Date.FormatStyle(
+            date: .omitted,
+            time: .shortened,
+            locale: locale,
+            calendar: calendar,
+            timeZone: calendar.timeZone
+        )
     }
 
     public func header(for snapshot: ConversationSnapshot) -> ConversationHeaderContent {
@@ -102,7 +112,6 @@ public struct ConversationPresenter: Sendable {
     }
 
     public func row(for message: ConversationMessage, peerName: String) -> ConversationRow {
-        let time = time(message.timestamp)
         if message.kind == .system {
             let text = switch message.systemType {
             case .unsupported: Self.unsupportedText
@@ -120,12 +129,13 @@ public struct ConversationPresenter: Sendable {
             )
         }
         let outgoing = message.direction == .outgoing
+        let time = time(message.timestamp)
         return ConversationRow(
             id: message.id,
             kind: outgoing ? .outgoing : .incoming,
             text: message.body ?? "",
             caption: outgoing ? Self.statusLine(time: time, status: message.status) : time,
-            quoteAuthor: message.quote.map { $0.author == .me ? Self.selfName : peerName },
+            quoteAuthor: message.quote.map { Self.quoteAuthor($0.author, peerName: peerName) },
             quoteText: message.quote.map { $0.text ?? "" },
             action: nil
         )
@@ -141,6 +151,15 @@ public struct ConversationPresenter: Sendable {
         }
     }
 
+    /// "You", the peer's name, or "Unknown" for a quote whose author is neither.
+    static func quoteAuthor(_ author: QuoteAuthor, peerName: String) -> String {
+        switch author {
+        case .me: selfName
+        case .peer: peerName
+        case .unknown: unknownName
+        }
+    }
+
     /// "<first word of the name> is typing" ("Mara is typing").
     public static func typingText(name: String) -> String {
         let first = name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? name
@@ -153,13 +172,8 @@ public struct ConversationPresenter: Sendable {
         return trimmed.isEmpty ? unknownName : trimmed
     }
 
-    /// "HH:mm" in the presenter's calendar, time zone and locale.
+    /// The locale's short time (12- or 24-hour) in the presenter's calendar and time zone.
     public func time(_ milliseconds: Int64) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.locale = locale
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: Date(timeIntervalSince1970: TimeInterval(milliseconds) / 1000))
+        timeStyle.format(Date(timeIntervalSince1970: TimeInterval(milliseconds) / 1000))
     }
 }

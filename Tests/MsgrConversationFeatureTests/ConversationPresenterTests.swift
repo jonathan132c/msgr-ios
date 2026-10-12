@@ -13,7 +13,7 @@ final class ConversationPresenterTests: XCTestCase {
 
     private let presenter = ConversationPresenter(
         calendar: calendar,
-        locale: Locale(identifier: "en_US_POSIX"),
+        locale: Locale(identifier: "en_GB"),
         tintCount: 5
     )
 
@@ -56,6 +56,29 @@ final class ConversationPresenterTests: XCTestCase {
         let outgoing = presenter.row(for: message(.outgoing, status: .read), peerName: "Mara Okafor")
         XCTAssertEqual(outgoing.kind, .outgoing)
         XCTAssertEqual(outgoing.caption, "14:02 · Read")
+    }
+
+    /// MSGR-11.14-IOS: the time follows the locale's hour cycle instead of a forced "HH:mm". ICU may put a narrow
+    /// no-break space before the day period, so only the prefix and suffix are pinned.
+    func testTimesFollowTheLocalesHourCycle() {
+        let american = ConversationPresenter(calendar: Self.calendar, locale: Locale(identifier: "en_US"), tintCount: 5)
+        let time = american.time(at(14, 2))
+        XCTAssertTrue(time.hasPrefix("2:02"), time)
+        XCTAssertTrue(time.hasSuffix("PM"), time)
+        XCTAssertEqual(presenter.time(at(14, 2)), "14:02", "a 24-hour locale keeps 24-hour times")
+        let row = american.row(for: message(.outgoing, status: .read), peerName: "Mara")
+        XCTAssertTrue(row.caption.hasPrefix("2:02") && row.caption.hasSuffix("PM · Read"), row.caption)
+    }
+
+    /// MSGR-11.14-IOS: a quote whose author is neither the peer nor one of our sent messages never reads as "You".
+    func testAQuoteByAnUnknownAuthorReadsUnknown() {
+        let row = presenter.row(
+            for: message(.incoming, quote: QuotePreview(author: .unknown, text: "forged")),
+            peerName: "Mara Okafor"
+        )
+        XCTAssertEqual(row.quoteAuthor, "Unknown")
+        XCTAssertEqual(row.quoteAuthor, ConversationPresenter.unknownName)
+        XCTAssertEqual(row.quoteText, "forged")
     }
 
     func testQuoteAuthorsAreYouOrThePeersName() {
