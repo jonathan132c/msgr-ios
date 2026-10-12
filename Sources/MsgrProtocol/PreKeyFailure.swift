@@ -7,7 +7,8 @@ public enum PreKeyFailure: Error, Equatable, Sendable {
     case identityMismatch
     /// The Keychain holds no identity, or the server no longer accepts this device's credential (401).
     case notRegistered
-    /// The encrypted database could not be read or written (including an exhausted prekey id space).
+    /// The Keychain is unavailable or the encrypted database could not be read or written
+    /// (including an exhausted prekey id space).
     case storage
     /// LibSignalClient could not generate or encode a key record.
     case keyGenerationFailed

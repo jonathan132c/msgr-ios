@@ -6,6 +6,18 @@ import MsgrSecurity
 import XCTest
 
 final class MsgrSignalProtocolStoreTests: XCTestCase {
+    func testUnavailableIdentityIsDistinctFromMalformedIdentity() throws {
+        let party = try makeParty()
+        let unavailable = MsgrSignalProtocolStore(database: party.database, keychain: UnavailableIdentityKeychain())
+        XCTAssertThrowsError(try unavailable.identityKeyPair(context: context)) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .keychainUnavailable)
+        }
+        try party.keychain.set(Data([0]), for: .identityKeyPair)
+        XCTAssertThrowsError(try party.store.identityKeyPair(context: context)) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .identityMissing)
+        }
+    }
+
     private var directory: URL?
     private let context = NullContext()
 
@@ -277,4 +289,13 @@ final class MsgrSignalProtocolStoreTests: XCTestCase {
         XCTAssertEqual(loaded.serialize(), rowBytes)
         XCTAssertNil(try party.store.loadSenderKey(from: party.address, distributionId: UUID(), context: context))
     }
+}
+
+private struct UnavailableIdentityKeychain: KeychainStoring {
+    func get(account: String) throws(KeychainError) -> Data? {
+        throw .unexpectedStatus(-25308)
+    }
+
+    func set(_ data: Data, account: String) throws(KeychainError) {}
+    func delete(account: String) throws(KeychainError) {}
 }

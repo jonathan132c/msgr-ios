@@ -76,12 +76,24 @@ stub on every `swift test`; this is the live version.
    `VERIFICATION_SENDER=log`, caddy TLS on `localhost:8443`, simulator Keychain reset and root trust, a DEBUG build with
    `MSGR_BASE_URL=https://localhost:8443`, register). Leave the app running and wait until the **Finishing setup…**
    banner over the Chats tab disappears.
-2. Read this device's credential in Xcode's debugger (a DEBUG build; no product code exposes it): pause the app, then
-   `expr -l Swift -- import MsgrSecurity` and
-   `po String(decoding: try! MsgrKeychain().get(.deviceCredential)!, as: UTF8.self)`. It prints
-   `{"aci":"…","deviceId":1,"password":"…"}`. In a terminal: `export ACI=<aci> PW=<password>`. Resume the app.
-3. `curl -s -u "$ACI.1:$PW" https://localhost:8443/v1/keys/count`
-   (add `--cacert "<path to caddy root.crt>"` if the Mac does not trust the caddy root).
+2. Pause in Xcode (DEBUG only). Read the registered credential into a debugger-local variable; declarations below
+   suppress result printing. Do not use `po`, print the credential, or copy its password into a terminal.
+
+   ```text
+   expr -l Swift -- import MsgrSecurity
+   expr -l Swift -- import MsgrRegistration
+   expr -l Swift -- import MsgrAPI
+   expr -l Swift -- import Foundation
+   expr -l Swift -- let $launch = CredentialStore(keychain: MsgrKeychain()).launchState()
+   ```
+
+3. Start the count request, then resume (`continue`). Only the two non-sensitive counts are printed; errors are
+   deliberately not printed. Keep TLS validation enabled and the simulator's local root trusted.
+
+   ```text
+   expr -l Swift -- let $countTask = Task { if case let .registered(credential) = $launch, let url = URL(string: "https://localhost:8443") { do { let counts = try await MsgrClient(baseURL: url, credential: credential).preKeyCount(); print(counts.oneTime, counts.pqOneTime) } catch {} } }
+   continue
+   ```
 4. Register a second device with curl (number `+15550101235`, a throwaway identity key and password):
 
    ```sh
@@ -99,13 +111,15 @@ stub on every `swift test`; this is the live version.
      | python3 -c 'import json,sys; print(json.load(sys.stdin)["aci"])')
    ```
 
-5. Fetch the first device's bundle as the second device:
-   `curl -s -u "$ACI2.1:$PW2" "https://localhost:8443/v1/keys/$ACI/1" > /tmp/bundle.json`.
+5. Pause again. Fetch the first device’s bundle as the second device from a debugger-created request: use the first
+   credential’s debugger-local aci to form `/v1/keys/<aci>/1` and the second device’s credential for authentication.
+   Write only the returned public bundle to the app's temporary directory, then copy it from the simulator container
+   to the Mac's `/tmp/bundle.json`; never print the URL or either credential. Resume to let the task finish.
 6. Verify it: `MSGR_LIVE_BUNDLE=/tmp/bundle.json swift test --filter LiveBundleVerificationTests`.
 
 **Expected observation**
 
-- Step 3 prints `{"oneTime":100,"pqOneTime":100}`.
+- Step 3 prints `100 100` (the one-time EC and PQ counts, respectively).
 - Step 5's `/tmp/bundle.json` carries `identityKey` and one device with `signedPreKey`, `preKey` and `pqPreKey`.
 - Step 6 reports the test as passed, not skipped: `signedPreKey.signature` verifies against `identityKey` over the
   33-byte key, and `pqPreKey.signature` verifies over `0x08 || publicKey` (the key itself is 1568 bytes).

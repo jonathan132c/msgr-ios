@@ -257,8 +257,10 @@ extension PreKeyManager {
         let identity: IdentityKeyPair
         do {
             identity = try store.identityKeyPair(context: context)
-        } catch {
+        } catch MsgrStorageError.identityMissing {
             throw .notRegistered
+        } catch {
+            throw .storage
         }
         let publicKey = identity.publicKey.serialize()
         if let stored = try state().identityKey, stored != publicKey {
