@@ -31,7 +31,8 @@ xcodeproj:
 	xcodegen generate
 
 # Regenerates App/Info.plist and asserts ATS stays strict, MSGR_BASE_URL is https://, and the orientation list and
-# build-number key the TestFlight upload needs are there (skipped without xcodegen).
+# build-number key the TestFlight upload needs, and the Face ID usage string App lock needs, are there (skipped
+# without xcodegen).
 plist-check:
 	@if command -v xcodegen >/dev/null; then \
 		xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist; \

@@ -9,6 +9,11 @@ import Observation
 /// - Only a successful `authenticate` clears `isLocked`; a failure or a cancel keeps the lock screen up.
 /// - Turning the lock off requires a successful authentication; turning it on requires that the device can
 ///   authenticate at all (so nobody locks themselves out of a passcode-less phone).
+/// - The background stay is measured on a MONOTONIC clock (`ContinuousClock`), never the wall clock: the user (or an
+///   automatic time correction) can move the wall clock back while the app is away, which would shrink the measured
+///   stay and skip the lock. `ContinuousClock` keeps counting while the device sleeps and ignores wall-clock changes.
+///   `SuspendingClock` and `ProcessInfo.systemUptime` are deliberately NOT used: both stop while the device sleeps,
+///   so they would undercount the time away (MSGR-11.17-IOS).
 /// - The clock is injected (`now`), so the 29 s / 31 s boundary is testable without waiting.
 @MainActor
 @Observable
@@ -28,13 +33,13 @@ public final class AppLockController {
     public private(set) var isAuthenticating = false
 
     @ObservationIgnored private let authenticator: any DeviceOwnerAuthenticating
-    @ObservationIgnored private let now: () -> Date
-    @ObservationIgnored private var backgroundedAt: Date?
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
+    @ObservationIgnored private var backgroundedAt: ContinuousClock.Instant?
 
     public init(
         enabled: Bool,
         authenticator: any DeviceOwnerAuthenticating,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
         isEnabled = enabled
         isLocked = enabled
@@ -42,7 +47,7 @@ public final class AppLockController {
         self.now = now
     }
 
-    /// The app entered the background: remembers when (in memory only).
+    /// The app entered the background: remembers when, on the monotonic clock (in memory only).
     public func didEnterBackground() {
         backgroundedAt = now()
     }
@@ -51,7 +56,7 @@ public final class AppLockController {
     public func willEnterForeground() {
         defer { backgroundedAt = nil }
         guard isEnabled, let backgroundedAt else { return }
-        if now().timeIntervalSince(backgroundedAt) > Self.grace {
+        if backgroundedAt.duration(to: now()) > .seconds(Self.grace) {
             isLocked = true
         }
     }

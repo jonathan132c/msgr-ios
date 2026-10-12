@@ -1,12 +1,13 @@
 #!/bin/sh
 # Asserts the generated (source, not built) Info.plist keeps App Transport Security strict, an https://
-# MSGR_BASE_URL, and the two keys the TestFlight upload needs.
+# MSGR_BASE_URL, the two keys the TestFlight upload needs, and the Face ID usage string App lock needs.
 #
 #   sh scripts/check_info_plist.sh [plist] [resolved MSGR_BASE_URL]
 #
 # Fails (exit 1) when the plist has NSAllowsArbitraryLoads (any variant) or NSExceptionDomains anywhere, or when
 # MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
-# or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload). A `$(SETTING)`
+# or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when
+# NSFaceIDUsageDescription is missing or empty (App lock would never offer Face ID). A `$(SETTING)`
 # MSGR_BASE_URL is resolved through `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument
 # supplies the resolved value.
 set -eu
@@ -53,4 +54,10 @@ version=$(plutil -extract CFBundleVersion raw -o - "$plist" 2>/dev/null) || fail
 [ "$version" = '$(CURRENT_PROJECT_VERSION)' ] ||
     fail "CFBundleVersion must be \$(CURRENT_PROJECT_VERSION) so each TestFlight build number rises (got '$version')"
 
-echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url, orientations set, build number from the build setting)"
+# MSGR-11.17-IOS: App lock's LAContext evaluation offers Face ID only when the bundle states why it uses it.
+faceid=$(plutil -extract NSFaceIDUsageDescription raw -o - "$plist" 2>/dev/null) ||
+    fail "$plist has no NSFaceIDUsageDescription; App lock would never offer Face ID (passcode only)"
+[ -n "$faceid" ] || fail "NSFaceIDUsageDescription is empty; App lock would never offer Face ID (passcode only)"
+
+echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url, orientations set, build number from the build setting," \
+    "Face ID usage string set)"

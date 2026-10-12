@@ -7,9 +7,9 @@ import MsgrStorage
 /// `preferences` row once, kept in memory, and updated on every save the Privacy screen makes, so `MessageSender`'s
 /// synchronous `@Sendable` reader (`current()`) sees a change on its very next send without touching the database.
 ///
-/// `current()` never throws: while the store is unreadable (the device is locked, the open failed) it answers
-/// `.defaults` WITHOUT caching it, so the next call retries. `stored()` is the same read but nil on failure, for
-/// callers that must not mistake an unreadable store for the defaults (the app lock).
+/// `current()` never throws: while the store is unreadable (the device is locked, the open failed, the row is corrupt)
+/// it answers `unreadableFallback` WITHOUT caching it, so the next call retries. `stored()` is the same read but nil on
+/// failure, for callers that must not mistake an unreadable store for the defaults (the app lock).
 ///
 /// `@unchecked Sendable` because the lock guards the one mutable slot, the same precedent as `LaunchDatabase`.
 final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Sendable {
@@ -17,13 +17,23 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
     private let database: LaunchDatabase
     private var cached: PrivacyPreferences?
 
+    /// What `current()` answers while the stored choice cannot be read: `.defaults` with read receipts and typing
+    /// indicators OFF. Both are opt-out privacy settings, so a choice the store cannot show must never turn them
+    /// back on.
+    static let unreadableFallback: PrivacyPreferences = {
+        var fallback = PrivacyPreferences.defaults
+        fallback.readReceipts = false
+        fallback.typingIndicators = false
+        return fallback
+    }()
+
     init(database: LaunchDatabase) {
         self.database = database
     }
 
-    /// The preferences the messaging layer obeys; `.defaults` while the store cannot be read.
+    /// The preferences the messaging layer obeys; `unreadableFallback` while the store cannot be read.
     func current() -> PrivacyPreferences {
-        stored() ?? .defaults
+        stored() ?? Self.unreadableFallback
     }
 
     /// The stored preferences, or nil while the store cannot be read.
