@@ -5,6 +5,9 @@
 public enum SensitiveScreen: String, CaseIterable, Sendable {
     /// A 1:1 conversation (MSGR-4.6-IOS): message bodies, quotes and the composer.
     case conversation
+    /// The chat list (MSGR-4.5-IOS, registered by MSGR-11.13-IOS): each row's preview is the latest decrypted body or
+    /// the draft.
+    case chatList
     /// The username QR code and link (MSGR-4.9-IOS).
     case usernameQR
     /// Linking a new device: the provisioning QR and the linking code (MSGR-7.3-IOS).

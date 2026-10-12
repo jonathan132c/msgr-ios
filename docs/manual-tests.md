@@ -238,6 +238,29 @@ window; this checks the snapshot iOS actually keeps.
   conversation or message text. This holds with App lock off as well as on.
 - After step 3 the shield is gone and the conversation is back as it was.
 
+## MSGR-11.13-IOS — chat list screenshot blocking
+
+The chat list shows each conversation's latest decrypted body (or draft) as its preview, so `ChatListView` is
+registered as the sensitive `.chatList` screen and sits in the same `SecureContainer` as a conversation. As above, only a
+real device capture shows the blanking. The app-switcher half needs no step of its own: the shield in "MSGR-4.8-IOS —
+app-switcher shield" covers the whole window, chat list included.
+
+**Actions**
+
+1. On the physical iPhone from "MSGR-4.8-IOS — block screenshots" (a chat with at least one message), open the
+   **Chats** tab with **Block screenshots** on (the default) and take a screenshot.
+2. Settings → **Privacy** → turn **Block screenshots** off, return to **Chats** and take another screenshot.
+3. Turn **Block screenshots** back on, start a screen recording from Control Center and open **Chats** while it runs.
+4. Open both screenshots and the recording in Photos.
+
+**Expected observation**
+
+- With Block screenshots on (step 1), the saved image is black where the list was (title, search, chips, rows and the
+  New message button); no name or preview is readable. The tab bar is outside the list and stays visible.
+- With it off (step 2), the screenshot shows the list as on screen.
+- In the recording (step 3) the list is replaced by the shield (background + wordmark) for as long as it runs.
+- Search, the folder chips, the New message and New folder sheets and opening a row work as before in every step.
+
 ## MSGR-4.8-IOS — PIN never persisted
 
 The registration-lock PIN is sent once (`PUT /v1/accounts/registration-lock {"pin":…}`, pinned by

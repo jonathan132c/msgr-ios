@@ -7,11 +7,15 @@ import Observation
 /// writer on any thread re-renders the list without a relaunch.
 ///
 /// Invariants:
-/// - One observation at a time: changing `filter` or `searchText` cancels it and starts one for the new query, and a
-///   cancelled observation never applies a snapshot, so a stale result cannot overwrite a newer one.
+/// - One observation at a time: changing `filter`, or pausing after typing in `searchText`, cancels it and starts one
+///   for the new query, and a cancelled observation never applies a snapshot, so a stale result cannot overwrite a
+///   newer one.
+/// - Search keystrokes are debounced (`searchDebounce`, MSGR-11.13-IOS): each keystroke cancels the pending restart,
+///   so a burst of typing restarts the observation once. A filter chip applies at once and folds in the pending text.
 /// - Search is local SQL only. This module does not link MsgrAPI, so the model cannot reach the network.
-/// - The store is opened lazily by the injected factory on `start()`; a failure is `.failed`, retried by the next
-///   `start()`.
+/// - The store is opened lazily by the injected factory on `start()`, off the main actor (MSGR-11.13-IOS: opening,
+///   migrating and seeding the encrypted database never blocks the UI); a failure is `.failed`, retried by the next
+///   `start()`, and an open that `stop()` cancelled never touches the model.
 @Observable
 @MainActor
 public final class ChatListModel {
@@ -31,20 +35,22 @@ public final class ChatListModel {
     public private(set) var requestCount = 0
     public private(set) var phase: Phase = .loading
 
-    /// The chip selection. Setting it restarts the observation.
+    /// The chip selection. Setting it restarts the observation at once (with the current search text).
     public var filter: ChatFilter = .all {
         didSet {
             if filter != oldValue {
+                pendingSearch?.cancel()
+                pendingSearch = nil
                 restartObservation()
             }
         }
     }
 
-    /// The search field's text. Setting it restarts the observation.
+    /// The search field's text. Setting it restarts the observation once typing pauses for `searchDebounce`.
     public var searchText = "" {
         didSet {
             if searchText != oldValue {
-                restartObservation()
+                scheduleSearchRestart()
             }
         }
     }
@@ -58,35 +64,64 @@ public final class ChatListModel {
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let calendar: Calendar
     @ObservationIgnored private let locale: Locale
+    @ObservationIgnored private let searchDebounce: Duration
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var store: ConversationStore?
     @ObservationIgnored private var observation: Task<Void, Never>?
+    @ObservationIgnored private var opening: Task<Void, Never>?
+    @ObservationIgnored private var pendingSearch: Task<Void, Never>?
 
-    /// `makeStore` opens the encrypted store (on the first `start()`, and again on a later one if it threw); `now`,
-    /// `calendar` and `locale` format the row times.
+    /// `makeStore` opens the encrypted store (on the first `start()`, and again on a later one if it threw), off the
+    /// main actor; `now`, `calendar` and `locale` format the row times; `searchDebounce` is the typing pause before a
+    /// search restarts the observation, waited out by `sleep` (tests inject one).
     public init(
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> ConversationStore,
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
-        locale: Locale = .autoupdatingCurrent
+        locale: Locale = .autoupdatingCurrent,
+        searchDebounce: Duration = .milliseconds(250),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.makeStore = makeStore
         self.now = now
         self.calendar = calendar
         self.locale = locale
+        self.searchDebounce = searchDebounce
+        self.sleep = sleep
     }
 
-    /// Opens the store (once) and starts observing the current query. Idempotent while an observation runs.
+    /// Starts observing the current query, first opening the store off the main actor when it is not open yet (a
+    /// failed open is `.failed`). Idempotent while an observation runs or an open is in flight.
     public func start() {
-        guard observation == nil else { return }
-        guard resolveStore() != nil else {
-            phase = .failed
+        guard observation == nil, opening == nil else { return }
+        guard store == nil else {
+            restartObservation()
             return
         }
-        restartObservation()
+        let makeStore = makeStore
+        opening = Task { [weak self] in
+            // Detached so the open (SQLCipher key derivation, migrations, the note-to-self write) leaves the main
+            // actor however the toolchain schedules nonisolated async work.
+            let opened = await Task.detached(priority: .userInitiated) { try? makeStore() }.value
+            guard !Task.isCancelled, let self else { return }
+            opening = nil
+            if store == nil {
+                store = opened
+            }
+            guard store != nil else {
+                phase = .failed
+                return
+            }
+            restartObservation()
+        }
     }
 
-    /// Stops observing (the tab went away).
+    /// Stops observing (the tab went away), cancelling an open in flight and a pending search restart.
     public func stop() {
+        opening?.cancel()
+        opening = nil
+        pendingSearch?.cancel()
+        pendingSearch = nil
         observation?.cancel()
         observation = nil
     }
@@ -131,6 +166,19 @@ public final class ChatListModel {
         }
     }
 
+    /// Restarts the observation once `searchDebounce` passes without another keystroke; the query reads the search
+    /// text as it is then.
+    private func scheduleSearchRestart() {
+        pendingSearch?.cancel()
+        let sleep = sleep
+        let delay = searchDebounce
+        pendingSearch = Task { [weak self] in
+            guard await (try? sleep(delay)) != nil, !Task.isCancelled, let self else { return }
+            pendingSearch = nil
+            restartObservation()
+        }
+    }
+
     private func restartObservation() {
         guard let store else { return }
         observation?.cancel()
@@ -158,6 +206,8 @@ public final class ChatListModel {
         phase = .ready
     }
 
+    /// The synchronous fallback for the user actions (folders, direct conversations), which are reachable only once
+    /// `start()` has opened the store.
     private func resolveStore() -> ConversationStore? {
         if let store {
             return store

@@ -11,11 +11,11 @@ public struct MsgrSensitiveScreenKey: PreferenceKey {
 }
 
 public extension View {
-    /// Registers this view as the sensitive `screen` (a conversation, the username QR, device linking, the recovery
-    /// key) and protects it: it publishes `MsgrSensitiveScreenKey` up the view tree (it sets no accessibility
-    /// identifier, so the screen keeps its own) and hosts the view in a `SecureContainer` that is enabled while the
-    /// environment's `msgrBlockScreenshots` (the persisted Block screenshots preference, MSGR-4.8-IOS) is on — so a
-    /// screenshot or recording shows black where the screen is, and a recording in progress shows the shield.
+    /// Registers this view as the sensitive `screen` (the chat list, a conversation, the username QR, device linking,
+    /// the recovery key) and protects it: it publishes `MsgrSensitiveScreenKey` up the view tree (it sets no
+    /// accessibility identifier, so the screen keeps its own) and hosts the view in a `SecureContainer` that is enabled
+    /// while the environment's `msgrBlockScreenshots` (the persisted Block screenshots preference, MSGR-4.8-IOS) is
+    /// on — so a screenshot or recording shows black where the screen is, and a recording in progress shows the shield.
     ///
     /// The view is hosted in its own UIKit hosting controller, so apply this to the screen's whole body and keep
     /// lifecycle modifiers (`onAppear`, `onChange(of: scenePhase)`) outside it.

@@ -44,6 +44,9 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
 
 /// Maps a storage `ChatListEntry` to a `ChatRow`. Pure: the clock, calendar and locale are passed in, so the same
 /// entry always formats the same way in tests.
+///
+/// Its three time formatters are built once, in `init` (MSGR-11.13-IOS), not once per row: `ChatListModel` builds one
+/// presenter per snapshot, so a time-zone or locale change still reaches the next snapshot.
 public struct ChatRowPresenter: Sendable {
     /// The name shown for a conversation without a title.
     public static let unknownName = "Unknown"
@@ -54,6 +57,7 @@ public struct ChatRowPresenter: Sendable {
     public let calendar: Calendar
     public let locale: Locale
     public let tintCount: Int
+    private let formatters: ChatTimeFormatters
 
     public init(
         now: Date,
@@ -65,6 +69,7 @@ public struct ChatRowPresenter: Sendable {
         self.calendar = calendar
         self.locale = locale
         self.tintCount = max(tintCount, 1)
+        formatters = ChatTimeFormatters(calendar: calendar, locale: locale)
     }
 
     /// The request row's first line: "1 message request", "3 message requests".
@@ -136,22 +141,39 @@ public struct ChatRowPresenter: Sendable {
         ).day ?? 0
         switch days {
         case ...0:
-            return format(date, "HH:mm")
+            return formatters.hourMinute.string(from: date)
         case 1:
             return "Yesterday"
         case 2 ... 6:
-            return format(date, "EEE")
+            return formatters.weekday.string(from: date)
         default:
-            return format(date, "d MMM")
+            return formatters.dayMonth.string(from: date)
         }
     }
+}
 
-    private func format(_ date: Date, _ pattern: String) -> String {
+/// The chat list's three time formatters ("HH:mm", "EEE", "d MMM"), each configured once with the presenter's
+/// calendar, its time zone and locale.
+///
+/// `@unchecked Sendable` because nothing mutates a formatter after `init` and `DateFormatter.string(from:)` is
+/// thread-safe (iOS 7+ / macOS 10.9+). Every stored property is an immutable `let`.
+private final class ChatTimeFormatters: @unchecked Sendable {
+    let hourMinute: DateFormatter
+    let weekday: DateFormatter
+    let dayMonth: DateFormatter
+
+    init(calendar: Calendar, locale: Locale) {
+        hourMinute = Self.formatter("HH:mm", calendar: calendar, locale: locale)
+        weekday = Self.formatter("EEE", calendar: calendar, locale: locale)
+        dayMonth = Self.formatter("d MMM", calendar: calendar, locale: locale)
+    }
+
+    private static func formatter(_ pattern: String, calendar: Calendar, locale: Locale) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.locale = locale
         formatter.dateFormat = pattern
-        return formatter.string(from: date)
+        return formatter
     }
 }
