@@ -24,24 +24,32 @@ public struct AttachmentDownloadReport: Equatable, Sendable {
 /// For each `pending` file: `GET /attachments/{id}/download-url`, download the ciphertext to a temp file, then
 /// `EncryptedAttachmentStore.ingest` (digest verified BEFORE decrypting, re-sealed under a per-file key) and
 /// `markStored` (which drops the transport key). A digest or tag failure, an invalid id or a 404 marks the file
-/// `failed`; a network error leaves it `pending`. The downloaded temp file is deleted on every path. An actor, so two
-/// passes never fetch the same file at once. Nothing here logs.
+/// `failed`; a network error leaves it `pending`. The downloaded temp file is deleted on every path.
+///
+/// Passes overlap: an actor is reentrant at every `await`, and a row stays `pending` until `markStored`, so a second
+/// pass would see the same rows. Each file is therefore CLAIMED in `claims` (synchronously, before the first await)
+/// for the length of its download and released after; a pass skips a claimed file without counting it. Downloaders
+/// that share one `AttachmentDownloadClaims` (the shell passes the same instance to delivery's and the conversation
+/// screen's) never fetch the same file at once. Nothing here logs.
 public actor AttachmentDownloader {
     let messages: MessageStore
     let client: MsgrClient
     let transport: any AttachmentObjectTransport
     let store: EncryptedAttachmentStore
+    let claims: AttachmentDownloadClaims
 
     public init(
         messages: MessageStore,
         client: MsgrClient,
         transport: any AttachmentObjectTransport,
-        store: EncryptedAttachmentStore
+        store: EncryptedAttachmentStore,
+        claims: AttachmentDownloadClaims = AttachmentDownloadClaims()
     ) {
         self.messages = messages
         self.client = client
         self.transport = transport
         self.store = store
+        self.claims = claims
     }
 
     /// Downloads every pending file (of `conversationID` when given). Never throws: what it could not do is counted.
@@ -53,6 +61,9 @@ public actor AttachmentDownloader {
             return report
         }
         for record in pending {
+            let claim = AttachmentDownloadClaims.key(messageID: record.messageID, position: record.position)
+            guard claims.claim(claim) else { continue }
+            defer { claims.release(claim) }
             switch await download(record) {
             case .stored: report.stored += 1
             case .failed: report.failed += 1
@@ -119,5 +130,27 @@ public actor AttachmentDownloader {
             return .deferred
         }
         return .failed
+    }
+}
+
+/// The files being downloaded right now, shared by every `AttachmentDownloader` of the process so overlapping passes
+/// (delivery drains, the conversation screen) fetch each file once. A lock, not an actor: claiming must not suspend.
+public final class AttachmentDownloadClaims: @unchecked Sendable {
+    private let lock = NSLock()
+    private var inFlight: Set<String> = []
+
+    public init() {}
+
+    static func key(messageID: String, position: Int) -> String {
+        "\(messageID)#\(position)"
+    }
+
+    /// True when `key` was free and is now claimed; false when another pass holds it.
+    func claim(_ key: String) -> Bool {
+        lock.withLock { inFlight.insert(key).inserted }
+    }
+
+    func release(_ key: String) {
+        lock.withLock { _ = inFlight.remove(key) }
     }
 }

@@ -42,6 +42,23 @@ public enum ImageMetadataStripper {
     /// The JPEG quality of the re-encoded image.
     public static let quality = 0.85
 
+    /// True when ImageIO recognises `data` as an image format (by its bytes, never a declared MIME type or extension).
+    public static func isImage(_ data: Data) -> Bool {
+        CGImageSourceCreateWithData(data as CFData, nil).map(isImage) ?? false
+    }
+
+    /// True when the file at `url` is an image by its bytes. ImageIO reads only the header it needs.
+    public static func isImage(at url: URL) -> Bool {
+        CGImageSourceCreateWithURL(url as CFURL, nil).map(isImage) ?? false
+    }
+
+    private static func isImage(_ source: CGImageSource) -> Bool {
+        guard let identifier = CGImageSourceGetType(source) as String?,
+              let type = UTType(identifier)
+        else { return false }
+        return type.conforms(to: .image)
+    }
+
     public static func strip(
         _ data: Data,
         maxPixel: Int = AttachmentLimits.maxImagePixel

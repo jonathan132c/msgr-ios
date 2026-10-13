@@ -77,7 +77,8 @@ extension AppEnvironment {
                 messages: messages,
                 client: client,
                 transport: attachmentTransport,
-                store: attachmentStore
+                store: attachmentStore,
+                claims: attachmentDownloads
             )
         )
     }

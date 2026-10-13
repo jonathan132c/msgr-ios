@@ -62,6 +62,47 @@ final class ImageMetadataStripperTests: XCTestCase {
         XCTAssertNotEqual(try Self.properties(stripped.data)[kCGImagePropertyOrientation] as? Int, 6)
     }
 
+    /// A photo picked from Files without (or with the wrong) extension is declared `application/octet-stream`: the
+    /// send path must recognise the bytes as an image and strip them anyway, as data and as a file.
+    func testAnImageDeclaredAsAnotherTypeIsStillStripped() throws {
+        let original = try Data(contentsOf: Self.fixture)
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("msgr-sniff-\(UUID().uuidString)")
+        try original.write(to: copy)
+        defer { try? FileManager.default.removeItem(at: copy) }
+
+        for content in [OutgoingAttachmentSource.Content.data(original), .file(copy)] {
+            let prepared = try MessageSender.prepare(
+                OutgoingAttachmentSource(
+                    content: content,
+                    contentType: "application/octet-stream",
+                    fileName: "IMG_0001",
+                    durationMs: nil,
+                    viewOnce: false
+                )
+            )
+            guard case let .data(sent) = prepared.content else {
+                return XCTFail("an image was sent unprocessed from its file")
+            }
+            XCTAssertNil(try Self.properties(sent)[kCGImagePropertyGPSDictionary], "GPS survived a mislabelled image")
+            XCTAssertEqual(prepared.contentType, "image/jpeg")
+            XCTAssertEqual(prepared.fileName, "IMG_0001.jpg")
+        }
+
+        let pdf = Data("%PDF-1.4 not an image".utf8)
+        let passthrough = try MessageSender.prepare(
+            OutgoingAttachmentSource(
+                content: .data(pdf),
+                contentType: "application/pdf",
+                fileName: "a.pdf",
+                durationMs: nil,
+                viewOnce: false
+            )
+        )
+        XCTAssertEqual(passthrough.contentType, "application/pdf")
+        guard case let .data(kept) = passthrough.content else { return XCTFail("non-image content changed shape") }
+        XCTAssertEqual(kept, pdf)
+    }
+
     func testBytesThatAreNotAnImageAreRefused() {
         XCTAssertThrowsError(try ImageMetadataStripper.strip(Data("not an image".utf8))) {
             XCTAssertEqual($0 as? ImageStripError, .undecodable)

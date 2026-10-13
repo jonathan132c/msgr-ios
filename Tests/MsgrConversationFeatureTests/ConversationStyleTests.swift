@@ -89,6 +89,23 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(VoiceWaveform.height(0), ConversationStyle.waveformMinHeight)
     }
 
+    /// An outgoing bubble is `accent`: its voice row must not draw the tile or the bars in `accent` too; an incoming
+    /// row keeps the artboard's colours.
+    func testTheVoiceRowStaysVisibleInAnOutgoingBubble() {
+        let incoming = ConversationStyle.voicePalette(outgoing: false)
+        assertColor(incoming.playFill, 0xC8F169, "incoming playFill")
+        assertColor(incoming.playGlyph, 0x111A00, "incoming playGlyph")
+        assertColor(incoming.played, 0xC8F169, "incoming played")
+        assertColor(incoming.rest, 0x4A565B, "incoming rest")
+
+        let outgoing = ConversationStyle.voicePalette(outgoing: true)
+        assertColor(ConversationStyle.outgoingFill, 0xC8F169, "outgoingFill")
+        assertColor(outgoing.playFill, 0x111A00, "outgoing playFill")
+        assertColor(outgoing.playGlyph, 0xC8F169, "outgoing playGlyph")
+        assertColor(outgoing.played, 0x111A00, "outgoing played")
+        assertColor(outgoing.rest, 0x2E3D0A, "outgoing rest")
+    }
+
     /// MSGR-2.7-IOS: the blocked-send banner and the Verify screen map to MsgrDesign tokens; the digits are
     /// JetBrains Mono and the badge is the header's accent check.
     func testSafetyNumberTokens() {

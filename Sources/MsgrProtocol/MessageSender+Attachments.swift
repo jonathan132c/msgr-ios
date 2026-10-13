@@ -151,8 +151,10 @@ extension MessageSender {
         let height: Int?
     }
 
+    /// Metadata stripping is decided by the BYTES as well as the declared type: a photo picked from Files with no (or
+    /// the wrong) extension arrives as `application/octet-stream` and must still lose its GPS / EXIF.
     static func prepare(_ source: OutgoingAttachmentSource) throws(MessageSendFailure) -> PreparedAttachment {
-        guard source.contentType.lowercased().hasPrefix("image/") else {
+        guard source.contentType.lowercased().hasPrefix("image/") || isImage(source.content) else {
             let size: Int64
             switch source.content {
             case let .data(data):
@@ -189,6 +191,13 @@ extension MessageSender {
             width: stripped.width,
             height: stripped.height
         )
+    }
+
+    static func isImage(_ content: OutgoingAttachmentSource.Content) -> Bool {
+        switch content {
+        case let .data(data): ImageMetadataStripper.isImage(data)
+        case let .file(url): ImageMetadataStripper.isImage(at: url)
+        }
     }
 
     /// `name` with its extension replaced by `jpg` (the stripped image is always a JPEG).

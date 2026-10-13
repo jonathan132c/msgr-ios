@@ -128,10 +128,43 @@ enum ConversationStyle {
     static let waveformMinHeight = MsgrMetric.waveformMinHeight
     static let waveformPlayed = MsgrColor.accent
     static let waveformRest = MsgrColor.waveformRest
+    /// Inside an outgoing bubble (`outgoingFill` = `accent`) the accent tile and bars would vanish: the tile is
+    /// `onAccent` with an `accent` glyph, played bars `onAccent`, unplayed `onAccentMuted`.
+    static let voicePlayFillOutgoing = MsgrColor.onAccent
+    static let voicePlayGlyphOutgoing = MsgrColor.accent
+    static let waveformPlayedOutgoing = MsgrColor.onAccent
+    static let waveformRestOutgoing = MsgrColor.onAccentMuted
     static let voiceRowGap = MsgrMetric.voiceRowGap
     /// The chip ("0:42 · 1x"): `muted`, 13 pt, at least 44 pt tall to tap.
     static let voiceChipText = MsgrColor.muted
     static let voiceChipSize = MsgrMetric.voiceChipSize
+
+    /// The voice row's colours for the bubble it sits in.
+    struct VoicePalette {
+        let playFill: Color
+        let playGlyph: Color
+        let played: Color
+        let rest: Color
+    }
+
+    /// Incoming bubbles (`surface2`) keep the artboard's accent tile and bars; outgoing ones (`accent`) switch to the
+    /// on-accent variants so the tile and the waveform stay visible.
+    static func voicePalette(outgoing: Bool) -> VoicePalette {
+        outgoing
+            ? VoicePalette(
+                playFill: voicePlayFillOutgoing,
+                playGlyph: voicePlayGlyphOutgoing,
+                played: waveformPlayedOutgoing,
+                rest: waveformRestOutgoing
+            )
+            : VoicePalette(
+                playFill: voicePlayFill,
+                playGlyph: voicePlayGlyph,
+                played: waveformPlayed,
+                rest: waveformRest
+            )
+    }
+
     /// The view-once bubble: 48 pt tall, a dashed `accent` border, `accent` text.
     static let viewOnceHeight = MsgrMetric.viewOnceBubbleHeight
     static let viewOnceBorder = MsgrColor.accent

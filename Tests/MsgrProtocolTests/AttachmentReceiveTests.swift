@@ -116,6 +116,41 @@ final class AttachmentReceiveTests: XCTestCase {
         XCTAssertEqual(again, AttachmentDownloadReport())
     }
 
+    /// Actors are reentrant at every `await`: a second pass that starts while the first is suspended inside the object
+    /// store GET must not fetch the same file again, on the same downloader or on another one sharing the claims.
+    func testOverlappingPassesFetchAPendingFileOnce() async throws {
+        let root = try XCTUnwrap(directory)
+        let delivered = try await deliver(Data(repeating: 3, count: 2000), root: root)
+        let (bob, messageID, id) = (delivered.bob, delivered.messageID, delivered.id)
+        AttachmentFixture.scriptDownload(bob, id: id, serving: RouteResponse(status: 200, body: delivered.ciphertext))
+        let transport = GatedTransport(inner: URLSessionAttachmentTransport(session: bob.server.session))
+        let claims = AttachmentDownloadClaims()
+        func make() -> AttachmentDownloader {
+            AttachmentDownloader(
+                messages: bob.messages,
+                client: bob.server.client,
+                transport: transport,
+                store: AttachmentFixture.store(for: bob, root: root),
+                claims: claims
+            )
+        }
+        let first = make()
+
+        let firstPass = Task { await first.downloadPending() }
+        await transport.firstGetStarted()
+        let sameInstance = await first.downloadPending()
+        let otherInstance = await make().downloadPending(conversationID: nil)
+        await transport.release()
+        let firstReport = await firstPass.value
+
+        let getCount = await transport.getCount
+        XCTAssertEqual(getCount, 1, "an overlapping pass fetched the same file again")
+        XCTAssertEqual(sameInstance, AttachmentDownloadReport())
+        XCTAssertEqual(otherInstance, AttachmentDownloadReport())
+        XCTAssertEqual(firstReport, AttachmentDownloadReport(stored: 1))
+        XCTAssertEqual(try bob.messages.attachments(messageID: messageID).first?.state, .stored)
+    }
+
     func testATamperedDownloadIsFailedAndLeavesNoFile() async throws {
         let root = try XCTUnwrap(directory)
         let delivered = try await deliver(Data(repeating: 7, count: 4000), root: root)
@@ -205,3 +240,49 @@ final class AttachmentReceiveTests: XCTestCase {
 
 /// A guard that must fail the test (never skip it) when `apply` does not store the attachment.
 private struct UnexpectedOutcome: Error {}
+
+/// A transport whose FIRST `get` suspends until `release()`, so a test can start a second pass while the first is
+/// mid-download. Later calls pass straight through (no deadlock when the code under test does fetch twice).
+private actor GatedTransport: AttachmentObjectTransport {
+    let inner: URLSessionAttachmentTransport
+    private(set) var getCount = 0
+    private var started = false
+    private var released = false
+    private var startedWaiter: CheckedContinuation<Void, Never>?
+    private var gate: CheckedContinuation<Void, Never>?
+
+    init(inner: URLSessionAttachmentTransport) {
+        self.inner = inner
+    }
+
+    func put(fileAt file: URL, to url: URL, headers: [String: String]) async throws(MsgrAPIError) {
+        try await inner.put(fileAt: file, to: url, headers: headers)
+    }
+
+    func get(from url: URL) async throws(MsgrAPIError) -> URL {
+        getCount += 1
+        if getCount == 1 {
+            started = true
+            startedWaiter?.resume()
+            startedWaiter = nil
+            if !released {
+                await withCheckedContinuation { gate = $0 }
+            }
+        }
+        return try await inner.get(from: url)
+    }
+
+    /// Returns once the first `get` is suspended at the gate.
+    func firstGetStarted() async {
+        if started {
+            return
+        }
+        await withCheckedContinuation { startedWaiter = $0 }
+    }
+
+    func release() {
+        released = true
+        gate?.resume()
+        gate = nil
+    }
+}

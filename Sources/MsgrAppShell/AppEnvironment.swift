@@ -44,6 +44,9 @@ struct AppEnvironment: Sendable {
     let preferences: PrivacyPreferencesCache
     let attachmentStore: EncryptedAttachmentStore
     let attachmentTransport: any AttachmentObjectTransport
+    /// The one in-flight set every `AttachmentDownloader` shares (delivery's and each conversation screen's), so
+    /// overlapping download passes fetch each file once.
+    let attachmentDownloads = AttachmentDownloadClaims()
 
     /// Built on first access (the first `ShellView`), exactly once.
     static let launch: AppEnvironment = {
@@ -184,7 +187,8 @@ struct AppEnvironment: Sendable {
                 credential: credential,
                 preferences: { [preferences] in preferences.current() },
                 transport: attachmentTransport,
-                attachmentStore: attachmentStore
+                attachmentStore: attachmentStore,
+                downloadClaims: attachmentDownloads
             ),
             attachments: attachments,
             recorder: Self.makeRecorder(),

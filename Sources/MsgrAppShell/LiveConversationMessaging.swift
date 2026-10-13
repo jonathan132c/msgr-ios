@@ -11,7 +11,8 @@ import MsgrStorage
 /// credential, and the persisted privacy preferences (`preferences`, the shell's `PrivacyPreferencesCache` reader —
 /// deliberately no default, so every caller must wire the stored choice, MSGR-4.8-IOS). Attachments (MSGR-5.5-IOS) go
 /// through the same `MessageSender` (`sendAttachment`) with the shell's `transport` and `attachmentStore`, and
-/// `AttachmentDownloader` fetches the conversation's pending files; a `MessageSendFailure` is mapped to the feature's
+/// `AttachmentDownloader` fetches the conversation's pending files (sharing `downloadClaims` with delivery's, so the
+/// two never fetch the same file at once); a `MessageSendFailure` is mapped to the feature's
 /// `AttachmentSendRefusal`, so the screen never sees a protocol error.
 ///
 /// Built lazily, on the first call, so opening the screen never opens the database or touches the network by itself; a
@@ -32,6 +33,7 @@ actor LiveConversationMessaging: ConversationMessaging {
     private let preferences: @Sendable () -> PrivacyPreferences
     private let transport: any AttachmentObjectTransport
     private let attachmentStore: EncryptedAttachmentStore
+    private let downloadClaims: AttachmentDownloadClaims
     private var parts: Parts?
 
     init(
@@ -41,7 +43,8 @@ actor LiveConversationMessaging: ConversationMessaging {
         credential: DeviceCredential,
         preferences: @escaping @Sendable () -> PrivacyPreferences,
         transport: any AttachmentObjectTransport,
-        attachmentStore: EncryptedAttachmentStore
+        attachmentStore: EncryptedAttachmentStore,
+        downloadClaims: AttachmentDownloadClaims
     ) {
         self.database = database
         self.keychain = keychain
@@ -50,6 +53,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         self.preferences = preferences
         self.transport = transport
         self.attachmentStore = attachmentStore
+        self.downloadClaims = downloadClaims
     }
 
     func sendText(conversationID: String, body: String, quoteMessageID: String?) async throws {
@@ -136,7 +140,8 @@ actor LiveConversationMessaging: ConversationMessaging {
                 messages: messages,
                 client: client,
                 transport: transport,
-                store: attachmentStore
+                store: attachmentStore,
+                claims: downloadClaims
             )
         )
         parts = built

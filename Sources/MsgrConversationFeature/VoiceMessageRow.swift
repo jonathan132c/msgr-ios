@@ -8,7 +8,9 @@ import SwiftUI
 
 /// The voice note row (design/msgr/Conversation.dc.html, MSGR-5.5-IOS): a 44 pt play button (radius 15, `accent` fill,
 /// `onAccent` glyph), a 24-bar waveform (3 pt bars, 3 pt gaps, radius 2, at most 28 pt; the played portion `accent`,
-/// the rest `waveformRest`) and the chip "0:42 · 1x" that cycles the speed 1x → 1.5x → 2x.
+/// the rest `waveformRest`) and the chip "0:42 · 1x" that cycles the speed 1x → 1.5x → 2x. In an outgoing (accent)
+/// bubble the colours come from `ConversationStyle.voicePalette(outgoing: true)`: an `onAccent` tile with an `accent`
+/// glyph, played bars `onAccent`, the rest `onAccentMuted`.
 ///
 /// Playback (iOS) decrypts the file to a protected temp file, plays it with `AVAudioPlayer` (`enableRate`), turns the
 /// proximity sensor on while playing and routes to the earpiece while the phone is at the ear (speaker otherwise);
@@ -53,16 +55,20 @@ struct VoiceMessageRow: View {
         #endif
     }
 
+    private var palette: ConversationStyle.VoicePalette {
+        ConversationStyle.voicePalette(outgoing: outgoing)
+    }
+
     private var playButton: some View {
         Button(action: togglePlayback) {
             Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                 .resizable()
                 .scaledToFit()
                 .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
-                .foregroundStyle(ConversationStyle.voicePlayGlyph)
+                .foregroundStyle(palette.playGlyph)
                 .frame(width: ConversationStyle.voicePlaySize, height: ConversationStyle.voicePlaySize)
                 .background(
-                    ConversationStyle.voicePlayFill,
+                    palette.playFill,
                     in: RoundedRectangle(cornerRadius: ConversationStyle.voicePlayCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
@@ -75,10 +81,11 @@ struct VoiceMessageRow: View {
     private var waveform: some View {
         let bars = VoiceWaveform.levels(model.waveform(for: messageID))
         let played = Int((Double(bars.count) * progress).rounded(.down))
+        let palette = palette
         return HStack(alignment: .center, spacing: ConversationStyle.waveformBarGap) {
             ForEach(Array(bars.enumerated()), id: \.offset) { index, level in
                 RoundedRectangle(cornerRadius: ConversationStyle.waveformBarCornerRadius, style: .continuous)
-                    .fill(index < played ? ConversationStyle.waveformPlayed : ConversationStyle.waveformRest)
+                    .fill(index < played ? palette.played : palette.rest)
                     .frame(width: ConversationStyle.waveformBarWidth, height: VoiceWaveform.height(level))
                     .accessibilityElement()
                     .accessibilityLabel("Waveform bar \(index + 1)")
