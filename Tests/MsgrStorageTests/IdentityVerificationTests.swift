@@ -186,6 +186,38 @@ final class IdentityVerificationTests: XCTestCase {
         XCTAssertEqual(try store.contactTrust(forName: Self.peer), .changedUnverified)
     }
 
+    /// MSGR-11.21-IOS: the Verify screen shows the lowest-device-id key's safety number, so marking verified covers
+    /// only the rows holding that key; a device with another key keeps the contact unverified.
+    func testMarkAsVerifiedLeavesADeviceWithAnotherKeyUnverified() throws {
+        let store = try requireStore()
+        _ = try store.saveIdentity(newKey(), for: address(1), context: context)
+        _ = try store.saveIdentity(newKey(), for: address(2), context: context)
+
+        try store.setVerified(true, forName: Self.peer)
+
+        XCTAssertEqual(try store.identityTrust(for: address(1)), .verified)
+        XCTAssertEqual(try store.identityTrust(for: address(2)), .trustedOnFirstUse)
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .trustedOnFirstUse)
+    }
+
+    /// MSGR-11.21-IOS: a changed key on a device the screen did not show stays a pending change (send stays blocked).
+    func testMarkAsVerifiedDoesNotLiftAChangeOnADeviceTheScreenDidNotShow() throws {
+        let store = try requireStore()
+        let shown = newKey()
+        let changed = newKey()
+        _ = try store.saveIdentity(shown, for: address(1), context: context)
+        _ = try store.saveIdentity(shown, for: address(2), context: context)
+        _ = try store.saveIdentity(changed, for: address(2), context: context)
+        XCTAssertEqual(try store.identityTrust(for: address(2)), .changedUnverified)
+
+        try store.setVerified(true, forName: Self.peer)
+
+        XCTAssertEqual(try store.identityTrust(for: address(1)), .verified)
+        XCTAssertEqual(try store.identityTrust(for: address(2)), .changedUnverified)
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .changedUnverified)
+        XCTAssertFalse(try store.isTrustedIdentity(changed, for: address(2), direction: .sending, context: context))
+    }
+
     func testUnmarkingVerifiedLeavesAPendingChangePending() throws {
         let store = try requireStore()
         _ = try store.saveIdentity(newKey(), for: address(1), context: context)

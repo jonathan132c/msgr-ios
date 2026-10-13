@@ -89,8 +89,11 @@ public enum SafetyNumberGenerator {
 ///
 /// Invariants:
 /// - The remote key is the conversation peer's lowest-device-id `identity_keys` row (identity is per account); none
-///   stored is `.remoteIdentityMissing`. The local key is the Keychain identity (`MsgrSignalProtocolStore`).
-/// - `compare` NEVER writes: a match only tells the user; marking verified is the separate `setVerified`.
+///   stored is `.remoteIdentityMissing`. The local key is the Keychain identity (`MsgrSignalProtocolStore`). The row
+///   is chosen by `MsgrSignalProtocolStore.displayedIdentityKeySQL`, the same query `setVerified` writes against.
+/// - `compare` NEVER writes: a match only tells the user; marking verified is the separate `setVerified`, which
+///   verifies only the device rows holding the displayed key; a device with another or a changed key keeps the
+///   contact unverified (or blocked) until that key is accepted or compared.
 /// - Errors are payload-free `MsgrStorageError`s; nothing here logs.
 public final class SafetyNumberStore: Sendable {
     private let database: MsgrDatabase
@@ -163,7 +166,7 @@ public final class SafetyNumberStore: Sendable {
             try database.queue.read { db in
                 try Data.fetchOne(
                     db,
-                    sql: "SELECT identity_key FROM identity_keys WHERE address = ? ORDER BY device_id LIMIT 1",
+                    sql: MsgrSignalProtocolStore.displayedIdentityKeySQL,
                     arguments: [aci]
                 )
             }

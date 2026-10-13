@@ -147,6 +147,15 @@ final class ConversationPresenterTests: XCTestCase {
         XCTAssertEqual(MessageBubbleView.systemGlyph(for: row), "checkmark.shield")
         XCTAssertFalse(presenter.row(for: message(.incoming), peerName: "Mara Okafor").isSafetyNumberChange)
         XCTAssertEqual(ConversationPresenter.acceptSafetyNumberTitle, "Accept new safety number")
+        XCTAssertEqual(ConversationPresenter.acceptSafetyNumberFailedText, "Could not save. Try again.")
+        XCTAssertEqual(ConversationPresenter.acceptSafetyNumberFailedText, SafetyNumberPresenter.writeFailedText)
+        XCTAssertEqual(
+            ConversationPresenter.acceptFailedAnnouncement(previous: false, current: true),
+            "Could not save. Try again."
+        )
+        XCTAssertNil(ConversationPresenter.acceptFailedAnnouncement(previous: true, current: false))
+        XCTAssertNil(ConversationPresenter.acceptFailedAnnouncement(previous: false, current: false))
+        XCTAssertNil(ConversationPresenter.acceptFailedAnnouncement(previous: true, current: true))
         XCTAssertEqual(ConversationPresenter.verifySafetyNumberTitle, "Verify safety number")
     }
 

@@ -152,6 +152,37 @@ final class ConversationModelSafetyNumberTests: XCTestCase {
         await waitForCalls("the kept draft is sent") { $0.contains(.text(body: "Are you there?", quoteMessageID: nil)) }
     }
 
+    /// MSGR-11.21-IOS: an accept whose write throws keeps the banner and says so (`acceptFailed`); a retry that
+    /// succeeds clears the failure and unblocks sending.
+    func testAFailedAcceptKeepsTheBannerAndSaysSo() async throws {
+        let store = try identities()
+        let peer = ConversationFixture.peerAci
+        let writes = AcceptOutcome()
+        let safetyNumbers = try RecordingSafetyNumbers(number: safetyNumber()) {
+            guard writes.succeeds else { throw MsgrStorageError.writeFailed }
+            try store.acceptIdentityChange(forName: peer)
+        }
+        let model = try makeModel(safetyNumbers: safetyNumbers)
+        model.start()
+        await waitUntil("the seeded conversation loads") { model.phase == .ready && model.rows.count == 4 }
+        try changeMarasKey()
+        await waitUntil("the change blocks sending") { model.isSendBlocked }
+        XCTAssertFalse(model.acceptFailed)
+
+        model.acceptSafetyNumber()
+
+        await waitUntil("the failure shows") { model.acceptFailed }
+        XCTAssertTrue(model.isSendBlocked, "a failed accept leaves sending blocked")
+
+        writes.succeeds = true
+        model.acceptSafetyNumber()
+        XCTAssertFalse(model.acceptFailed, "a retry clears the failure")
+
+        await waitUntil("the retry unblocks sending") { !model.isSendBlocked }
+        XCTAssertFalse(model.acceptFailed)
+        XCTAssertEqual(safetyNumbers.calls, [.accept(conversationID: ConversationFixture.conversationID)])
+    }
+
     /// AC4: the header's badge follows the stored verified flag, live.
     func testTheHeaderBadgeFollowsTheVerifiedFlag() async throws {
         let model = try makeModel(safetyNumbers: RecordingSafetyNumbers(number: safetyNumber()))
@@ -179,5 +210,16 @@ final class ConversationModelSafetyNumberTests: XCTestCase {
         XCTAssertEqual(verify.name, "Mara Okafor")
         XCTAssertTrue(verify.isVerified)
         XCTAssertEqual(safetyNumbers.calls, [.load])
+    }
+}
+
+/// Whether the fake accept's write succeeds; flipped by the test between attempts, read on the seam's task.
+private final class AcceptOutcome: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var succeeds: Bool {
+        get { lock.withLock { value } }
+        set { lock.withLock { value = newValue } }
     }
 }
