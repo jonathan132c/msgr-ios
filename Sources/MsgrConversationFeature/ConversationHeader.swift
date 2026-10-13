@@ -2,10 +2,13 @@ import MsgrDesign
 import SwiftUI
 
 /// The 56 pt conversation header (design/msgr/Conversation.dc.html): Back to chats, the initials avatar, the name with
-/// its Verified slot and the subtitle, then Video call and Voice call — present but disabled until MSGR-8.3-IOS.
+/// its Verified slot and the subtitle, then Video call and Voice call — present but disabled until MSGR-8.3-IOS. The
+/// avatar and name block is one button (at least 44 pt) that opens Verify safety number (MSGR-2.7-IOS); the accent
+/// check is drawn ONLY while `content.isVerified`.
 struct ConversationHeader: View {
     let content: ConversationHeaderContent
     let onBack: () -> Void
+    var onVerify: () -> Void = {}
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -18,46 +21,18 @@ struct ConversationHeader: View {
                 identifier: "conversation-back",
                 action: onBack
             )
-            avatar
-            VStack(alignment: .leading, spacing: ConversationStyle.titleLineGap) {
-                HStack(spacing: ConversationStyle.titleGap) {
-                    Text(content.name)
-                        .font(ConversationStyle.nameFont)
-                        .foregroundStyle(ConversationStyle.headerForeground)
-                        .lineLimit(1)
-                        .accessibilityIdentifier("conversation-title")
-                    if content.isVerified {
-                        Image(systemName: "checkmark")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(
-                                width: ConversationStyle.verifiedIconSize,
-                                height: ConversationStyle.verifiedIconSize
-                            )
-                            .foregroundStyle(ConversationStyle.verified)
-                            .accessibilityLabel("Verified")
-                            .accessibilityIdentifier("conversation-verified")
-                    }
-                }
-                if !content.subtitle.isEmpty {
-                    HStack(spacing: ConversationStyle.subtitleIconGap) {
-                        Image(systemName: "timer")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(
-                                width: ConversationStyle.subtitleIconSize,
-                                height: ConversationStyle.subtitleIconSize
-                            )
-                            .accessibilityHidden(true)
-                        Text(content.subtitle)
-                            .font(ConversationStyle.captionFont)
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(ConversationStyle.subtitle)
-                    .accessibilityIdentifier("conversation-subtitle")
-                }
+            // Not a SwiftUI Button: a button would fold the title and the Verified mark into its own label, and both
+            // stay separately addressable (VoiceOver, UI tests). The block is tappable over at least 44 pt, and the
+            // title carries the same action for VoiceOver.
+            HStack(spacing: ConversationStyle.headerGap) {
+                avatar
+                nameBlock
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onVerify)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("conversation-safety-number")
             // Calling lands with MSGR-8.3-IOS.
             HeaderButton(systemName: "video", label: "Video call", identifier: "conversation-video-call") {}
                 .disabled(true)
@@ -66,6 +41,51 @@ struct ConversationHeader: View {
         }
         .padding(.horizontal, ConversationStyle.headerInset)
         .frame(minHeight: ConversationStyle.headerHeight)
+    }
+
+    private var nameBlock: some View {
+        VStack(alignment: .leading, spacing: ConversationStyle.titleLineGap) {
+            HStack(spacing: ConversationStyle.titleGap) {
+                Text(content.name)
+                    .font(ConversationStyle.nameFont)
+                    .foregroundStyle(ConversationStyle.headerForeground)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint(ConversationPresenter.verifySafetyNumberTitle)
+                    .accessibilityAction { onVerify() }
+                    .accessibilityIdentifier("conversation-title")
+                if content.isVerified {
+                    Image(systemName: "checkmark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(
+                            width: ConversationStyle.verifiedIconSize,
+                            height: ConversationStyle.verifiedIconSize
+                        )
+                        .foregroundStyle(ConversationStyle.verified)
+                        .accessibilityLabel("Verified")
+                        .accessibilityIdentifier("conversation-verified")
+                }
+            }
+            if !content.subtitle.isEmpty {
+                HStack(spacing: ConversationStyle.subtitleIconGap) {
+                    Image(systemName: "timer")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(
+                            width: ConversationStyle.subtitleIconSize,
+                            height: ConversationStyle.subtitleIconSize
+                        )
+                        .accessibilityHidden(true)
+                    Text(content.subtitle)
+                        .font(ConversationStyle.captionFont)
+                        .lineLimit(1)
+                }
+                .foregroundStyle(ConversationStyle.subtitle)
+                .accessibilityIdentifier("conversation-subtitle")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var avatar: some View {

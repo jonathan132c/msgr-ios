@@ -22,6 +22,8 @@ public enum MsgrColor {
     /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's
     /// `#4A565B`); the played portion is `accent`.
     public static let waveformRest = Color(hex: 0x4A565B)
+    /// The Username screen's warning panel behind `warn` text (design/msgr/Username.dc.html, `#2A1A14`).
+    public static let warnSurface = Color(hex: 0x2A1A14)
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation
@@ -302,6 +304,31 @@ public enum MsgrMetric {
     /// Side of a file attachment's document glyph.
     public static let fileIconSize: CGFloat = 28
 
+    // MARK: Safety numbers (MSGR-2.7-IOS)
+
+    /// A safety-number digit group (JetBrains Mono 500, `MsgrFont.monoMedium`).
+    public static let safetyNumberDigitSize: CGFloat = 20
+    /// Horizontal gap between two digit groups on one line.
+    public static let safetyNumberGroupGap: CGFloat = 16
+    /// Vertical gap between two lines of digit groups.
+    public static let safetyNumberLineGap: CGFloat = 10
+    /// Side of the safety-number QR code.
+    public static let safetyNumberQRSize: CGFloat = 200
+    /// Corner radius of the tile the QR code and the digits sit on.
+    public static let safetyNumberTileCornerRadius: CGFloat = 20
+    /// Padding inside that tile.
+    public static let safetyNumberTilePadding: CGFloat = 16
+    /// Gap between the Verify screen's sections.
+    public static let safetyNumberSectionGap: CGFloat = 20
+    /// Side of the camera viewfinder the QR scanner draws.
+    public static let scannerViewfinderSize: CGFloat = 260
+    /// Minimum height of the banner that replaces the composer while a changed safety number blocks sending.
+    public static let sendBlockedBannerMinHeight: CGFloat = 64
+    /// Corner radius of that banner and of the Verify screen's match / mismatch banner.
+    public static let safetyNumberBannerCornerRadius: CGFloat = 16
+    /// Padding inside those banners.
+    public static let safetyNumberBannerPadding: CGFloat = 12
+
     // MARK: Privacy (design/msgr/Privacy.dc.html)
 
     /// Height of a pushed settings screen's header (back chevron + title).
@@ -340,6 +367,51 @@ public enum MsgrMetric {
     public static let switchKnobSize: CGFloat = 22
     /// The msgr wordmark on the app-lock screen and the app-switcher shield (Bricolage 700).
     public static let wordmarkSize: CGFloat = 40
+
+    // MARK: Username (design/msgr/Username.dc.html)
+
+    /// Gap between the Username screen's blocks (the artboard's column `gap: 16px`).
+    public static let usernameScreenGap: CGFloat = 16
+    /// Gap between the Your username label, the field and the explanation (`gap: 6px`).
+    public static let usernameFieldLabelGap: CGFloat = 6
+    /// Height of the username field.
+    public static let usernameFieldHeight: CGFloat = 56
+    /// Corner radius of the username field (and of the warning panel, which shares it).
+    public static let usernameFieldCornerRadius: CGFloat = 16
+    /// Horizontal padding inside the username field.
+    public static let usernameFieldPadding: CGFloat = 16
+    /// The field's nickname and suffix (JetBrains Mono 500).
+    public static let usernameFieldTextSize: CGFloat = 18
+    /// Corner radius of the accent card holding the QR code and link.
+    public static let usernameCardCornerRadius: CGFloat = 24
+    /// Padding inside the accent card.
+    public static let usernameCardPadding: CGFloat = 20
+    /// Gap between the card's QR tile, link line and buttons.
+    public static let usernameCardGap: CGFloat = 14
+    /// Side of the QR tile.
+    public static let usernameQRSize: CGFloat = 168
+    /// Corner radius of the QR tile.
+    public static let usernameQRCornerRadius: CGFloat = 16
+    /// Inset between the QR tile's edge and the symbol (the artboard's finder squares sit 14 px in).
+    public static let usernameQRInset: CGFloat = 14
+    /// The card's link line (JetBrains Mono 500).
+    public static let usernameLinkSize: CGFloat = 14
+    /// Gap between the card's Share link and Copy buttons.
+    public static let usernameCardButtonGap: CGFloat = 8
+    /// Corner radius of the card's buttons.
+    public static let usernameCardButtonCornerRadius: CGFloat = 14
+    /// Padding inside the warning panel.
+    public static let usernameWarningPadding: CGFloat = 14
+    /// Gap between the warning panel's icon and its text.
+    public static let usernameWarningGap: CGFloat = 12
+    /// The warning panel's text.
+    public static let usernameWarningTextSize: CGFloat = 14
+    /// Height of the footer's Reset link and QR code and Delete username buttons.
+    public static let usernameFooterButtonHeight: CGFloat = 48
+    /// Corner radius of the footer buttons.
+    public static let usernameFooterButtonCornerRadius: CGFloat = 16
+    /// Gap between the footer buttons.
+    public static let usernameFooterGap: CGFloat = 4
 }
 
 extension Color {

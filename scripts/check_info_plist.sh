@@ -1,7 +1,7 @@
 #!/bin/sh
 # Asserts the generated (source, not built) Info.plist keeps App Transport Security strict, an https://
 # MSGR_BASE_URL, the two keys the TestFlight upload needs, the Face ID usage string App lock needs, and the camera and
-# microphone usage strings attachments need.
+# microphone usage strings the safety-number scanner and attachments need.
 #
 #   sh scripts/check_info_plist.sh [plist] [resolved MSGR_BASE_URL]
 #
@@ -9,9 +9,9 @@
 # MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
 # or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when
 # NSFaceIDUsageDescription is missing or empty (App lock would never offer Face ID), or when NSCameraUsageDescription
-# or NSMicrophoneUsageDescription is missing or empty (MSGR-5.5-IOS: the camera and the voice recorder would crash).
-# A `$(SETTING)` MSGR_BASE_URL is resolved through `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second
-# argument supplies the resolved value.
+# or NSMicrophoneUsageDescription is missing or empty (MSGR-2.7-IOS / MSGR-5.5-IOS: scanning a safety number, the
+# camera and the voice recorder would terminate the app). A `$(SETTING)` MSGR_BASE_URL is resolved through
+# `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument supplies the resolved value.
 set -eu
 
 plist=${1:-App/Info.plist}
@@ -61,7 +61,8 @@ faceid=$(plutil -extract NSFaceIDUsageDescription raw -o - "$plist" 2>/dev/null)
     fail "$plist has no NSFaceIDUsageDescription; App lock would never offer Face ID (passcode only)"
 [ -n "$faceid" ] || fail "NSFaceIDUsageDescription is empty; App lock would never offer Face ID (passcode only)"
 
-# MSGR-5.5-IOS: Add attachment's Camera and Record voice message crash the app without their usage strings.
+# MSGR-2.7-IOS: Verify safety number's Scan code and MSGR-5.5-IOS: Add attachment's Camera open the camera, and Record
+# voice message the microphone; iOS terminates an app that does so without a usage string.
 for key in NSCameraUsageDescription NSMicrophoneUsageDescription; do
     usage=$(plutil -extract "$key" raw -o - "$plist" 2>/dev/null) || fail "$plist has no $key; the app would crash on first use"
     [ -n "$usage" ] || fail "$key is empty; the app would crash on first use"

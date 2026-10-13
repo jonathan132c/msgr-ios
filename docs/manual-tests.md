@@ -320,3 +320,60 @@ only the server's On/Off answer is stored.
 - Step 4 finds nothing (`grep` prints no match and exits 1). The database is SQLCipher ciphertext, and the
   `preferences` table holds only the On/Off flag, never the PIN.
 - Nothing of the PIN appears in the Xcode console or the device log.
+
+## MSGR-2.7-IOS — safety numbers
+
+`SafetyNumberTests` pins the fingerprint vector, `SafetyNumberChangeTests` re-registers a peer with two in-process
+identities, and `SafetyNumberQRCodeTests` round-trips the QR code through `CIDetector`; the camera scan and the
+two-device flow need real devices (a simulator has no camera).
+
+**Actions**
+
+1. On two iPhones (A and B, both DEBUG builds against the same msgr-server) do "MSGR-4.6-IOS — two-device text round
+   trip" so A and B have exchanged a message.
+2. On both, open the conversation and tap the avatar / name in the header → **Verify safety number**. Compare the 12
+   digit groups on the two screens.
+3. On A, tap **Scan code**; allow camera access; point it at B's QR code.
+4. On A, tap **Scan code** again and point it at any other QR code (for example a URL).
+5. On A, turn **Mark as verified** on, go back to the conversation and to the chat list.
+6. Delete and re-install the app on B and register B's number again (a new identity key). From B, send A a message.
+7. On A, open the conversation, type a reply and look at the composer; tap **Accept new safety number**, then send.
+8. On A, in the iOS Settings app → Privacy & Security → Camera, turn msgr off; then open Verify safety number →
+   **Scan code**.
+
+**Expected observation**
+
+- Step 2: both devices show the same 60 digits in the same order, in a monospaced face.
+- Step 3: the scanner closes on the first code and A shows "Safety numbers match…"; **Mark as verified** is still off.
+- Step 4: A shows "Safety numbers don't match…"; the verified flag is unchanged.
+- Step 5: the accent check appears next to B's name in the conversation header and on B's chat-list row.
+- Step 6/7: A's conversation shows "Your safety number with <B> has changed"; the check is gone from the header and
+  the row; the composer shows the change and **Accept new safety number** instead of Send, and the draft is kept.
+  After Accept the message sends; the check does NOT come back until B is verified again.
+- Step 8: the scanner shows "Allow camera access in Settings to scan a safety number." and Cancel closes it — no crash.
+- Nothing of the digits, the QR payload or a camera frame appears in the Xcode console or the device log.
+
+## MSGR-4.9-IOS — username lookup to message request
+
+Proves username reserve / confirm and the New message lookup against a real msgr-server (MSGR-2.1-SERVER's
+`/v1/accounts/username` routes). The lookup sends only the lowercase hex SHA-256 of the canonical name
+(`GET /v1/accounts/username/<hash>`, pinned by `UsernameManagerTests`), never the name itself.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" on two simulators, **A** and **B** (for example
+   `xcrun simctl boot "iPhone 15"` and `xcrun simctl boot "iPhone 15 Pro"`), both against the same live local server,
+   each registered with its own test number.
+2. On **A**: Settings → **Privacy** → **Username**. Type a nickname (for example `rowan`) in **Your username**, press
+   Return, check the field shows the nickname followed by the assigned `.NN`, then tap **Confirm username**. Note the
+   full `nickname.NN` the screen and the Privacy screen's Username row now show.
+3. On **B**: **Chats** → **New message** → type A's `nickname.NN` → **Find**.
+4. On **B**: **New message** again → type an unregistered name such as `nobody.99` → **Find**.
+5. Read the server's request log for steps 3 and 4, the Xcode console and the device logs of both simulators.
+
+**Expected observation**
+
+- Step 3: the lookup resolves and a conversation with A opens on B (a new "Unknown" row appears in B's chat list).
+- Step 4: the sheet stays open and shows **No one has that username** beneath the field.
+- The server log shows `GET /v1/accounts/username/<64 lowercase hex characters>` for each lookup and never the typed
+  name; nothing typed (the nickname or the looked-up username) appears in the Xcode console or either device log.

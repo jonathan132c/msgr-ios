@@ -52,6 +52,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     public let draft: String?
     /// What the newest message carries when it has a file (MSGR-5.5-IOS): its first file's summary, else nil.
     public let latestAttachment: AttachmentSummary?
+    /// Whether the peer's safety number was verified (MSGR-2.7-IOS): the same rule as
+    /// `ConversationSnapshot.isVerified` — every stored device key of the peer is verified. Always false for groups
+    /// and note to self.
+    public let isVerified: Bool
 
     public init(
         id: String,
@@ -63,7 +67,8 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         lastMessageAt: Int64?,
         latestBody: String?,
         draft: String?,
-        latestAttachment: AttachmentSummary? = nil
+        latestAttachment: AttachmentSummary? = nil,
+        isVerified: Bool = false
     ) {
         self.id = id
         self.kind = kind
@@ -75,6 +80,7 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         self.latestBody = latestBody
         self.draft = draft
         self.latestAttachment = latestAttachment
+        self.isVerified = isVerified
     }
 }
 
@@ -167,7 +173,7 @@ public struct NewMessage: Equatable, Sendable {
     public var quoteTimestamp: Int64?
     public var quoteAuthorAci: String?
     public var quoteText: String?
-    /// Set on a system row that stands for an unsupported content document.
+    /// Set on a system row: an unsupported content document, an undecryptable envelope or an identity change.
     public var systemType: SystemMessageType?
 
     public init(

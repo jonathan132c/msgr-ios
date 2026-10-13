@@ -165,4 +165,40 @@ final class PrivacySettingsModelTests: XCTestCase {
         XCTAssertTrue(on.isChoosingRegistrationLockAction)
         XCTAssertFalse(on.isEditingPin)
     }
+
+    // MARK: - Username row (MSGR-4.9-IOS)
+
+    func testSetUsernameUpdatesTheUsernameRowAndClearsIt() throws {
+        let model = makeModel()
+        let row = { model.sections.flatMap(\.rows).first { $0.kind == .username }?.content }
+        XCTAssertEqual(row(), .value("Not set", isUsername: false))
+
+        try model.setUsername(XCTUnwrap(Username("rowan.42")))
+        XCTAssertEqual(row(), .value("rowan.42", isUsername: true))
+        XCTAssertEqual(model.account.username, "rowan.42")
+
+        model.setUsername(nil)
+        XCTAssertEqual(row(), .value("Not set", isUsername: false))
+    }
+
+    func testSetUsernameKeepsTheOtherAccountFacts() throws {
+        let account = AccountSummary(
+            username: nil,
+            linkedDevices: LinkedDeviceCount(linked: 2, limit: 5),
+            backupsOn: true
+        )
+        let model = PrivacySettingsModel(
+            store: InMemoryPreferences(),
+            registrationLock: RecordingRegistrationLock(),
+            appLock: nil,
+            account: account
+        )
+
+        try model.setUsername(XCTUnwrap(Username("rowan.42")))
+
+        XCTAssertEqual(
+            model.account,
+            AccountSummary(username: "rowan.42", linkedDevices: LinkedDeviceCount(linked: 2, limit: 5), backupsOn: true)
+        )
+    }
 }

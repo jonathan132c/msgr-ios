@@ -68,9 +68,11 @@ targets:
         # MSGR-11.17-IOS: App lock's LAContextAuthenticator (MSGR-4.8-IOS) evaluates .deviceOwnerAuthentication;
         # without this key Face ID is never offered and the lock falls back to the passcode. plist-check asserts it.
         NSFaceIDUsageDescription: Unlock msgr with Face ID when App lock is on.
-        # MSGR-5.5-IOS: Add attachment's Camera and Record voice message. Photo Library uses PhotosPicker, which runs
-        # out of process and needs no usage string. plist-check asserts both.
-        NSCameraUsageDescription: Take a photo to send in an end-to-end encrypted chat.
+        # MSGR-2.7-IOS: Verify safety number's Scan code reads the peer's QR with the camera; MSGR-5.5-IOS: Add
+        # attachment's Camera takes a photo with it and Record voice message uses the microphone. Without these keys
+        # iOS terminates the app on first access. Photo Library uses PhotosPicker, which runs out of process and needs
+        # no usage string. plist-check asserts both.
+        NSCameraUsageDescription: Take a photo to send, or scan a contact's safety number QR code to verify your end-to-end encrypted conversation.
         NSMicrophoneUsageDescription: Record voice messages to send in an end-to-end encrypted chat.
         # Read by MsgrBaseURL at launch; a non-https value is a fatal error naming this key.
         MSGR_BASE_URL: $(MSGR_BASE_URL)

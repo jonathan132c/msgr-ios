@@ -70,7 +70,7 @@ struct MessageBubbleView: View {
 
     private var systemLine: some View {
         HStack(spacing: ConversationStyle.systemIconGap) {
-            Image(systemName: row.action == .resetSecureSession ? "lock.trianglebadge.exclamationmark" : "timer")
+            Image(systemName: Self.systemGlyph(for: row))
                 .resizable()
                 .scaledToFit()
                 .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
@@ -83,6 +83,15 @@ struct MessageBubbleView: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("message-system-\(row.id)")
+    }
+
+    /// The system line's glyph: a warning lock on an Undecryptable row, a shield on a safety-number change
+    /// (MSGR-2.7-IOS), the timer otherwise.
+    static func systemGlyph(for row: ConversationRow) -> String {
+        if row.action == .resetSecureSession {
+            return "lock.trianglebadge.exclamationmark"
+        }
+        return row.isSafetyNumberChange ? "checkmark.shield" : "timer"
     }
 
     private var bubble: some View {

@@ -65,4 +65,60 @@ final class PreferencesStoreTests: XCTestCase {
             XCTAssertEqual(error as? MsgrStorageError, .corruptRecord)
         }
     }
+
+    // MARK: - Username (MSGR-4.9-IOS)
+
+    func testAUsernameRoundTripsAndSurvivesReopening() throws {
+        let rowan = try XCTUnwrap(Username("rowan.42"))
+        let root = try XCTUnwrap(directory)
+        let keychain = Fixture.registeredKeychain()
+        let first = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: keychain)
+        let store = PreferencesStore(database: first)
+        XCTAssertNil(try store.readUsername(), "a fresh install has no username")
+
+        try store.writeUsername(rowan)
+        XCTAssertEqual(try store.readUsername(), rowan)
+        try first.close()
+
+        let reopened = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: keychain)
+        XCTAssertEqual(try PreferencesStore(database: reopened).readUsername(), rowan)
+    }
+
+    func testWritingNilClearsTheUsername() throws {
+        let rowan = try XCTUnwrap(Username("rowan.42"))
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        let store = PreferencesStore(database: database)
+        try store.writeUsername(rowan)
+
+        try store.writeUsername(nil)
+
+        XCTAssertNil(try store.readUsername())
+    }
+
+    /// Red against the old `INSERT OR REPLACE`, which deletes the row and re-inserts it without the username.
+    func testSavingPreferencesKeepsTheUsername() throws {
+        let rowan = try XCTUnwrap(Username("rowan.42"))
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        let store = PreferencesStore(database: database)
+        try store.writeUsername(rowan)
+
+        try store.write(changed)
+
+        XCTAssertEqual(try store.readUsername(), rowan, "a Privacy switch wiped the username")
+        XCTAssertEqual(try store.read(), changed)
+        try store.writeUsername(nil)
+        XCTAssertEqual(try store.read(), changed, "clearing the username touched a preference")
+    }
+
+    func testAStoredUsernameTheValidatorRefusesIsCorrupt() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        try database.queue.write { db in try db.execute(sql: "UPDATE preferences SET username = 'ab.42'") }
+
+        XCTAssertThrowsError(try PreferencesStore(database: database).readUsername()) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .corruptRecord)
+        }
+    }
 }

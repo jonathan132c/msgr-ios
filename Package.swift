@@ -51,7 +51,7 @@ let package = Package(
     ],
     targets: [
         // Pure value types and invariants (BuildInfo, DeviceName, E164, VerificationCode, RegistrationLockPin,
-        // later the protocol/session model). No dependencies.
+        // Nickname/Username (MSGR-4.9-IOS), later the protocol/session model). No dependencies.
         .target(name: "MsgrCore"),
         .testTarget(name: "MsgrCoreTests", dependencies: ["MsgrCore"]),
 
@@ -63,9 +63,11 @@ let package = Package(
         // non-logging URLSession wrapper), the Codable wire types, typed MsgrAPIError, and the
         // https-only MSGR_BASE_URL launch check. MSGR-4.7-IOS adds live delivery's transport: MessageSocket (an
         // actor over URLSessionWebSocketTask, acks only after the handler committed, 1 s … 60 s ±20 % reconnects,
-        // 4409 terminal) and ReconnectBackoff. MSGR-5.5-IOS adds the attachment routes (upload-url / download-url,
-        // UUID ids and https presigned URLs only) and AttachmentObjectTransport (ciphertext PUT / GET on presigned
-        // URLs, never the device credential; the iOS background session). Foundation only — no UI, so it sits beside
+        // 4409 terminal) and ReconnectBackoff. MSGR-4.9-IOS adds UsernameManager (reserve / confirm with one 410
+        // re-reserve / delete / lookup by the CryptoKit SHA-256 of the name, never the name). MSGR-5.5-IOS adds the
+        // attachment routes (upload-url / download-url, UUID ids and https presigned URLs only) and
+        // AttachmentObjectTransport (ciphertext PUT / GET on presigned URLs, never the device credential; the iOS
+        // background session). Foundation (+ CryptoKit for that lookup digest only) — no UI, so it sits beside
         // MsgrDesign; no logging (SwiftLint no_logging_in_api).
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
         .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI", "MsgrCore"]),
@@ -106,7 +108,9 @@ let package = Package(
         // Keychain dbKey (created once, never re-created while the file exists), forward-only GRDB migrations, and
         // MsgrSignalProtocolStore — LibSignalClient's six protocol stores over those tables, records kept as
         // serialize() bytes. MSGR-4.8-IOS adds PreferencesStore (the v7 one-row `preferences` table, read as MsgrCore's
-        // PrivacyPreferences — the downward MsgrStorage -> MsgrCore edge). No SwiftUI, no logging (SwiftLint
+        // PrivacyPreferences — the downward MsgrStorage -> MsgrCore edge). MSGR-2.7-IOS adds SafetyNumberStore (the
+        // LibSignalClient fingerprint, scan comparison and the per-contact verified flag, with no LibSignalClient type
+        // in its public API) and the v8 identity-change notice. No SwiftUI, no logging (SwiftLint
         // no_logging_in_storage); builds and tests on macOS.
         .target(
             name: "MsgrStorage",
@@ -165,7 +169,8 @@ let package = Package(
         // The Chats tab (MSGR-4.5-IOS): ChatListModel (@Observable, macOS-buildable) over ConversationStore's live
         // observation, the pure ChatRowPresenter, ChatListStyle (every visual value, mapped to MsgrDesign tokens), the
         // chat list views and the new-message / new-folder sheets. Deliberately NO MsgrAPI (search can never reach the
-        // network), no GRDB and no LibSignalClient: storage is reached only through MsgrStorage's public API.
+        // network), no GRDB and no LibSignalClient: storage is reached only through MsgrStorage's public API. New
+        // message's username lookup (MSGR-4.9-IOS) goes through the UsernameResolving seam the shell fills.
         .target(
             name: "MsgrChatsFeature",
             dependencies: [
@@ -189,8 +194,10 @@ let package = Package(
         // tokens) and the header / bubble / composer views. Sending, receipts and typing go through the
         // ConversationMessaging seam the app shell fills with MsgrProtocol, so this target links NO MsgrAPI,
         // MsgrProtocol, GRDB or LibSignalClient — like ChatsFeature it reaches storage only through MsgrStorage's
-        // public API. MSGR-5.5-IOS's attachments (pickers, the voice recorder and player, Quick Look, the view-once
-        // viewer) decrypt files only through the ConversationAttachmentAccess seam the shell fills.
+        // public API. MSGR-2.7-IOS adds Verify safety number (CoreImage QR code; AVFoundation scanner on iOS only)
+        // behind the SafetyNumberVerifying seam, which the shell fills with MsgrStorage's SafetyNumberStore.
+        // MSGR-5.5-IOS's attachments (pickers, the voice recorder and player, Quick Look, the view-once viewer)
+        // decrypt files only through the ConversationAttachmentAccess seam the shell fills.
         .target(
             name: "MsgrConversationFeature",
             dependencies: [
@@ -199,6 +206,8 @@ let package = Package(
                 "MsgrStorage",
             ]
         ),
+        // LibSignalClient here is for the TESTS only: they record a real identity-key change through
+        // MsgrSignalProtocolStore (MSGR-2.7-IOS). The feature target itself still never links it.
         .testTarget(
             name: "MsgrConversationFeatureTests",
             dependencies: [
@@ -207,16 +216,19 @@ let package = Package(
                 "MsgrStorage",
                 "MsgrSecurity",
                 "MsgrCore",
+                .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]
         ),
 
         // The Privacy settings screen (MSGR-4.8-IOS): PrivacySettingsModel (@Observable, macOS-buildable), the pure
         // PrivacyRowPresenter, PrivacySettingsStyle (every visual value, mapped to MsgrDesign tokens), the views and
-        // the registration-lock PIN sheet. Persistence comes through the PrivacyPreferencesStoring seam the shell
+        // the registration-lock PIN sheet. MSGR-4.9-IOS adds the Username screen (UsernameModel over MsgrAPI's
+        // UsernameManaging, UsernameStyle, UsernameView, the Core Image QR code, the UsernameStoring / pasteboard
+        // seams). Persistence comes through the PrivacyPreferencesStoring / UsernameStoring seams the shell
         // fills, so this target links NO MsgrStorage, GRDB or LibSignalClient; it links MsgrAPI only for
-        // ClientRegistrationLock (PUT / DELETE /accounts/registration-lock) and MsgrSecurity for the AppLockController
-        // the App lock switch drives. The PIN passes through it, so it has no logging call (SwiftLint
-        // no_logging_of_secrets).
+        // ClientRegistrationLock (PUT / DELETE /accounts/registration-lock) and the username routes, and
+        // MsgrSecurity for the AppLockController the App lock switch drives. The PIN passes through it, so it has no
+        // logging call (SwiftLint no_logging_of_secrets).
         .target(
             name: "MsgrSettingsFeature",
             dependencies: [

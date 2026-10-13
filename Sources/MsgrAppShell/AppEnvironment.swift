@@ -21,6 +21,10 @@ import MsgrStorage
 /// behind a `PreKeyManager`, its chat list (`makeChatList`), its conversation screens (`makeConversation`) and its
 /// live delivery (`makeDelivery`, MSGR-4.7-IOS) over the same database.
 ///
+/// The username (MSGR-4.9-IOS) is the same row's `username` column: the Privacy screen's Username row reads it at
+/// launch, the Username screen (`makeUsername`) reserves, confirms and deletes it over an authenticated `MsgrClient`,
+/// and the Chats tab's New message looks usernames up through `LiveUsernameResolver`.
+///
 /// The Privacy preferences (MSGR-4.8-IOS) are the database's `preferences` row behind ONE in-memory cache
 /// (`preferences`): the conversation's and delivery's `MessageSender`s read it on every receipt and typing send, the
 /// Privacy screen (`makePrivacySettings`) saves through it, and the app lock (`makeAppLock`) starts from it.
@@ -101,15 +105,17 @@ struct AppEnvironment: Sendable {
     /// The Chats tab's model over the shared database. Its store factory opens the database on the tab's first
     /// appearance and makes sure the pinned Note to Self conversation exists (so it is there from the first launch);
     /// a failure leaves the list in `.failed`, retried when the tab reappears. A DEBUG chat-fixture launch pins the
-    /// clock to the fixture's date so the row times read as the artboard.
+    /// clock to the fixture's date so the row times read as the artboard. New message looks usernames up for
+    /// `credential` (MSGR-4.9-IOS); a UI-test launch's lookup never reaches a server and finds nobody.
     @MainActor
-    func makeChatList() -> ChatListModel {
+    func makeChatList(credential: DeviceCredential) -> ChatListModel {
         let launchDatabase = database
         let makeStore: @Sendable () throws(MsgrStorageError) -> ConversationStore = {
             let store = try ConversationStore(database: launchDatabase.database())
             try store.ensureNoteToSelf()
             return store
         }
+        let resolver = LiveUsernameResolver(manager: makeUsernameManager(credential: credential))
         #if DEBUG
             if UITestLaunchMode.chatsFixture() != nil {
                 let calendar = UITestLaunchMode.fixtureCalendar
@@ -118,16 +124,19 @@ struct AppEnvironment: Sendable {
                     makeStore: makeStore,
                     now: { now },
                     calendar: calendar,
-                    locale: Locale(identifier: "en_US_POSIX")
+                    locale: Locale(identifier: "en_US_POSIX"),
+                    usernameResolver: resolver
                 )
             }
         #endif
-        return ChatListModel(makeStore: makeStore)
+        return ChatListModel(makeStore: makeStore, usernameResolver: resolver)
     }
 
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
-    /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use. A
-    /// DEBUG UI-test launch gets no-op messaging (it never reaches a server) and, with the conversation fixture, the
+    /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use, and
+    /// safety numbers come from `LiveSafetyNumbers` (MSGR-2.7-IOS) for the same credential. A DEBUG UI-test launch
+    /// gets no-op messaging (it never reaches a server), the fixture's pinned safety number (`FixtureSafetyNumbers`:
+    /// no identity is computed) and, with the conversation fixture, the
     /// fixture's clock, calendar and a 24-hour locale (en_GB), so times read 13:58 / 14:02 / 14:06 and Mara's typing
     /// row stays up. Receiving is
     /// `makeDelivery` (MSGR-4.7-IOS), which writes into the same database the screen observes.
@@ -147,7 +156,8 @@ struct AppEnvironment: Sendable {
                         conversationID: conversationID,
                         makeStore: makeStore,
                         messaging: NoopConversationMessaging(),
-                        attachments: attachments
+                        attachments: attachments,
+                        safetyNumbers: FixtureSafetyNumbers()
                     )
                 }
                 let calendar = UITestLaunchMode.fixtureCalendar
@@ -157,6 +167,7 @@ struct AppEnvironment: Sendable {
                     makeStore: makeStore,
                     messaging: NoopConversationMessaging(),
                     attachments: attachments,
+                    safetyNumbers: FixtureSafetyNumbers(),
                     now: { now },
                     calendar: calendar,
                     locale: Locale(identifier: "en_GB")
@@ -176,7 +187,8 @@ struct AppEnvironment: Sendable {
                 attachmentStore: attachmentStore
             ),
             attachments: attachments,
-            recorder: Self.makeRecorder()
+            recorder: Self.makeRecorder(),
+            safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential)
         )
     }
 
@@ -201,7 +213,8 @@ struct AppEnvironment: Sendable {
 
     /// The Privacy screen's model (MSGR-4.8-IOS) for the registered `credential`: preferences through the shared cache,
     /// the registration lock through an authenticated `MsgrClient`, App lock through the shell's `appLock`. A DEBUG
-    /// UI-test launch shows the artboard's account values and never reaches a server.
+    /// UI-test launch shows the artboard's account values and never reaches a server. The live Username row starts from
+    /// the stored username (MSGR-4.9-IOS); one that cannot be read shows Not set.
     @MainActor
     func makePrivacySettings(credential: DeviceCredential, appLock: AppLockController) -> PrivacySettingsModel {
         #if DEBUG
@@ -214,10 +227,12 @@ struct AppEnvironment: Sendable {
                 )
             }
         #endif
+        let username = try? UsernamePreferenceStore(database: database).loadUsername()
         return PrivacySettingsModel(
             store: preferences,
             registrationLock: ClientRegistrationLock(client: MsgrClient(baseURL: baseURL, credential: credential)),
-            appLock: appLock
+            appLock: appLock,
+            account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false)
         )
     }
 

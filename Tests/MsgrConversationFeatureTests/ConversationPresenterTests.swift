@@ -132,6 +132,36 @@ final class ConversationPresenterTests: XCTestCase {
         XCTAssertEqual(ConversationPresenter.resetSecureSessionTitle, "Reset secure session")
     }
 
+    /// MSGR-2.7-IOS: an identity change reads "Your safety number with <name> has changed", is a shielded system row
+    /// and offers no Reset secure session.
+    func testAnIdentityChangeRowNamesThePeer() {
+        let row = presenter.row(
+            for: message(.incoming, kind: .system, system: .identityChanged, body: nil),
+            peerName: "Mara Okafor"
+        )
+        XCTAssertEqual(row.kind, .system)
+        XCTAssertEqual(row.text, "Your safety number with Mara Okafor has changed")
+        XCTAssertTrue(row.isSafetyNumberChange)
+        XCTAssertNil(row.action)
+        XCTAssertFalse(row.isQuotable)
+        XCTAssertEqual(MessageBubbleView.systemGlyph(for: row), "checkmark.shield")
+        XCTAssertFalse(presenter.row(for: message(.incoming), peerName: "Mara Okafor").isSafetyNumberChange)
+        XCTAssertEqual(ConversationPresenter.acceptSafetyNumberTitle, "Accept new safety number")
+        XCTAssertEqual(ConversationPresenter.verifySafetyNumberTitle, "Verify safety number")
+    }
+
+    func testTheHeaderBadgeFollowsTheSnapshot() {
+        let verified = presenter.header(for: ConversationSnapshot(
+            id: "mara-okafor",
+            title: "Mara Okafor",
+            isVerified: true,
+            timerSeconds: nil,
+            typingSince: nil,
+            messages: []
+        ))
+        XCTAssertTrue(verified.isVerified)
+    }
+
     func testTheTypingRowUsesTheFirstName() {
         XCTAssertEqual(ConversationPresenter.typingText(name: "Mara Okafor"), "Mara is typing")
         XCTAssertEqual(ConversationPresenter.typingText(name: "Dad"), "Dad is typing")

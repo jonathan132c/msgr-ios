@@ -56,6 +56,25 @@
             func clear() async throws {}
         }
 
+        /// The UI-test username service (MSGR-4.9-IOS), no network: reserving `n` holds `n.42`, confirm and delete
+        /// succeed, and a lookup finds nobody, so New message shows "No one has that username".
+        struct UsernameService: UsernameManaging {
+            func reserve(_ nickname: Nickname) async throws(UsernameFailure) -> UsernameReservation {
+                guard let username = Username("\(nickname.value).42") else { throw .malformedResponse }
+                return UsernameReservation(username: username, reservationToken: "ui-test")
+            }
+
+            func confirm(_ reservation: UsernameReservation) async throws(UsernameFailure) -> Username {
+                reservation.username
+            }
+
+            func delete() async throws(UsernameFailure) {}
+
+            func lookup(_: Username) async throws(UsernameFailure) -> String? {
+                nil
+            }
+        }
+
         /// What the UI-test database is seeded with.
         enum ChatsFixture: String {
             /// The Main artboard's seven conversations, two folders and one message request.

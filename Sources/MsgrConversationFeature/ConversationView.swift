@@ -8,10 +8,13 @@ import SwiftUI
 ///
 /// It is registered as the sensitive `.conversation` screen (`msgrSensitiveScreen`) for MSGR-4.8-IOS's screenshot and
 /// recording blocking — which is NOT in force until that ticket lands. While on screen with the app active it lets the
-/// model report the conversation viewed (read receipts).
+/// model report the conversation viewed (read receipts). Tapping the header's avatar and name pushes Verify safety
+/// number (MSGR-2.7-IOS) onto the surrounding navigation stack.
 public struct ConversationView: View {
     @Bindable private var model: ConversationModel
     private let onBack: @MainActor () -> Void
+    /// The pushed Verify screen's model, built once per push.
+    @State private var safetyNumber: SafetyNumberModel?
 
     @Environment(\.scenePhase) private var scenePhase
     /// Passed on to the view-once viewer's SecureContainer (MSGR-4.8-IOS's Block screenshots).
@@ -26,7 +29,7 @@ public struct ConversationView: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            ConversationHeader(content: model.header, onBack: onBack)
+            ConversationHeader(content: model.header, onBack: onBack, onVerify: openSafetyNumber)
             messageList
             ComposerView(model: model)
         }
@@ -56,6 +59,16 @@ public struct ConversationView: View {
         #else
         .sheet(isPresented: viewingOnce) { viewOnceViewer }
         #endif
+        .navigationDestination(isPresented: isShowingSafetyNumber) {
+            if let safetyNumber {
+                SafetyNumberView(model: safetyNumber) { self.safetyNumber = nil }
+                #if os(iOS)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .toolbar(.hidden, for: .tabBar)
+                #endif
+                    .navigationBarBackButtonHidden(true)
+            }
+        }
     }
 
     /// The preview sheet is up while a picked file waits; swiping it away cancels the pick.
@@ -89,6 +102,21 @@ public struct ConversationView: View {
                 model.closeViewOnce()
             }
         }
+    }
+
+    private var isShowingSafetyNumber: Binding<Bool> {
+        Binding(
+            get: { safetyNumber != nil },
+            set: { shown in
+                if !shown {
+                    safetyNumber = nil
+                }
+            }
+        )
+    }
+
+    private func openSafetyNumber() {
+        safetyNumber = model.makeSafetyNumberModel()
     }
 
     private var messageList: some View {

@@ -11,6 +11,9 @@ import Observation
 ///   texts calls `messaging.conversationViewed` once (the messaging layer applies the Read receipts preference).
 /// - Typing: composer changes run through `TypingThrottle` (started at most every 10 s, stopped after 5 s idle, on send
 ///   and when the draft is cleared); an incoming `started` shows for 15 s, then clears even without a `stopped`.
+/// - Safety numbers (MSGR-2.7-IOS): while the peer's identity key changed and the user has not accepted it
+///   (`ConversationSnapshot.safetyNumberChanged`), `isSendBlocked` is true and `send()` sends nothing and keeps the
+///   draft; `acceptSafetyNumber()` accepts through the `SafetyNumberVerifying` seam, and the next snapshot unblocks.
 /// - Nothing here reaches the network or logs: sending goes through the injected `ConversationMessaging`.
 /// - The store is opened lazily by the injected factory on `start()`; a failure is `.failed`, retried by the next
 ///   `start()`.
@@ -51,6 +54,14 @@ public final class ConversationModel {
     public private(set) var quote: QuoteDraft?
     /// The last send threw (the screen shows "Message not sent."); cleared by the next send.
     public internal(set) var sendFailed = false
+    /// The peer's safety number changed and was not accepted yet: the composer shows the change and "Accept new safety
+    /// number" instead of Send.
+    public private(set) var isSendBlocked = false
+
+    /// "Your safety number with <name> has changed": the blocked composer's banner.
+    public var safetyNumberChangedText: String {
+        ConversationPresenter.safetyNumberChangedText(name: header.name)
+    }
 
     // MARK: Attachments (MSGR-5.5-IOS)
 
@@ -97,6 +108,7 @@ public final class ConversationModel {
     @ObservationIgnored let messaging: any ConversationMessaging
     @ObservationIgnored let attachmentAccess: any ConversationAttachmentAccess
     @ObservationIgnored let recorder: (any VoiceRecording)?
+    @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let presenter: ConversationPresenter
@@ -108,15 +120,16 @@ public final class ConversationModel {
     @ObservationIgnored private var reportedUnread: Set<String> = []
 
     /// `makeStore` opens the encrypted store; `messaging` sends; `attachments` decrypts stored files locally;
-    /// `recorder` records voice messages (nil: recording is unavailable); `now`, `calendar` and `locale` format times
-    /// and drive the typing schedule; `sleep` waits out the 5 s idle and 15 s incoming-typing windows (tests inject
-    /// one).
+    /// `recorder` records voice messages (nil: recording is unavailable); `safetyNumbers` backs the Verify screen and
+    /// Accept; `now`, `calendar` and `locale` format times and drive the typing schedule; `sleep` waits out the 5 s idle
+    /// and 15 s incoming-typing windows (tests inject one).
     public init(
         conversationID: String,
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> MessageStore,
         messaging: any ConversationMessaging,
         attachments: any ConversationAttachmentAccess = NoopConversationAttachmentAccess(),
         recorder: (any VoiceRecording)? = nil,
+        safetyNumbers: any SafetyNumberVerifying = NoopSafetyNumbers(),
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
@@ -127,6 +140,7 @@ public final class ConversationModel {
         self.messaging = messaging
         attachmentAccess = attachments
         self.recorder = recorder
+        self.safetyNumbers = safetyNumbers
         self.now = now
         self.sleep = sleep
         presenter = ConversationPresenter(calendar: calendar, locale: locale)
@@ -184,11 +198,12 @@ public final class ConversationModel {
         quote = nil
     }
 
-    /// Sends the draft (trimmed) with the pending quote, then clears both. A blank draft sends nothing. A send that
-    /// throws sets `sendFailed`; the next send clears it.
+    /// Sends the draft (trimmed) with the pending quote, then clears both. A blank draft sends nothing; neither does
+    /// a changed safety number (`isSendBlocked`), which keeps the draft. A send that throws sets `sendFailed`; the next
+    /// send clears it.
     public func send() {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { return }
+        guard !body.isEmpty, !isSendBlocked else { return }
         let quoteID = quote?.messageID
         let stop = throttle.messageSent(at: now())
         idleStop?.cancel()
@@ -214,6 +229,19 @@ public final class ConversationModel {
         let messaging = messaging
         let conversationID = conversationID
         Task { try? await messaging.resetSecureSession(conversationID: conversationID) }
+    }
+
+    /// "Accept new safety number" (the blocked composer's button): fire-and-forget through the safety-number seam;
+    /// the observed snapshot lifts `isSendBlocked` once storage committed it. Accepting does not verify the contact.
+    public func acceptSafetyNumber() {
+        let safetyNumbers = safetyNumbers
+        let conversationID = conversationID
+        Task { try? await safetyNumbers.acceptSafetyNumberChange(conversationID: conversationID) }
+    }
+
+    /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
+    public func makeSafetyNumberModel() -> SafetyNumberModel {
+        SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
     }
 
     private func composerChanged() {
@@ -243,6 +271,7 @@ public final class ConversationModel {
         self.snapshot = snapshot
         header = presenter.header(for: snapshot)
         rows = presenter.rows(for: snapshot)
+        isSendBlocked = snapshot.safetyNumberChanged
         if let quoted = quote, !rows.contains(where: { $0.id == quoted.messageID }) {
             quote = nil
         }

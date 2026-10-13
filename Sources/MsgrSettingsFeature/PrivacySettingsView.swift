@@ -9,12 +9,19 @@ import SwiftUI
 public struct PrivacySettingsView: View {
     @Bindable private var model: PrivacySettingsModel
     private let onBack: @MainActor () -> Void
+    private let onOpenUsername: @MainActor () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: PrivacySettingsModel, onBack: @escaping @MainActor () -> Void) {
+    /// `onOpenUsername` pushes the Username screen (MSGR-4.9-IOS) when the Username row is tapped.
+    public init(
+        model: PrivacySettingsModel,
+        onBack: @escaping @MainActor () -> Void,
+        onOpenUsername: @escaping @MainActor () -> Void = {}
+    ) {
         self.model = model
         self.onBack = onBack
+        self.onOpenUsername = onOpenUsername
     }
 
     public var body: some View {
@@ -110,6 +117,7 @@ public struct PrivacySettingsView: View {
 
     private func tapped(_ kind: PrivacyRowKind) {
         switch kind {
+        case .username: onOpenUsername()
         case .numberVisibility: model.isPickingVisibility = true
         case .registrationLock: model.registrationLockTapped()
         default: break

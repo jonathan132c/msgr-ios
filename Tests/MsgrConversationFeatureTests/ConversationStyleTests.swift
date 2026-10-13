@@ -89,6 +89,22 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(VoiceWaveform.height(0), ConversationStyle.waveformMinHeight)
     }
 
+    /// MSGR-2.7-IOS: the blocked-send banner and the Verify screen map to MsgrDesign tokens; the digits are
+    /// JetBrains Mono and the badge is the header's accent check.
+    func testSafetyNumberTokens() {
+        assertColor(ConversationStyle.sendBlockedFill, 0x1F262A, "sendBlockedFill")
+        assertColor(ConversationStyle.sendBlockedText, 0xFFB199, "sendBlockedText")
+        XCTAssertGreaterThanOrEqual(ConversationStyle.sendBlockedMinHeight, ConversationStyle.minHitTarget)
+        XCTAssertEqual(MsgrFont.monoMedium, "JetBrainsMono-Medium")
+        XCTAssertEqual(SafetyNumberStyle.digitSize, 20)
+        XCTAssertEqual(SafetyNumberStyle.qrSize, 200)
+        XCTAssertGreaterThanOrEqual(SafetyNumberStyle.minHitTarget, 44)
+        assertColor(SafetyNumberStyle.verified, 0xC8F169, "verified")
+        XCTAssertEqual(SafetyNumberStyle.verifiedIconSize, ConversationStyle.verifiedIconSize)
+        assertColor(SafetyNumberStyle.mismatchForeground, 0xFFB199, "mismatchForeground")
+        assertColor(SafetyNumberStyle.matchFill, 0xC8F169, "matchFill")
+    }
+
     func testGeometryMatchesTheArtboardAndTheTicket() {
         XCTAssertEqual(ConversationStyle.headerHeight, 56)
         XCTAssertEqual(ConversationStyle.avatarSize, 36, "the ticket's 36 pt avatar")
