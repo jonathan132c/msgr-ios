@@ -1,4 +1,6 @@
 import Foundation
+import MsgrChatsFeature
+import MsgrCore
 import Observation
 
 /// A lock-guarded value a `@Sendable` store factory can write from whatever thread it runs on.
@@ -62,5 +64,26 @@ final class SleepGate {
         guard let continuation = parked.removeValue(forKey: index) else { return }
         cancelled += 1
         continuation.resume(throwing: CancellationError())
+    }
+}
+
+/// A `UsernameResolving` that answers one scripted resolution and records every username it was asked for
+/// (MSGR-4.9-IOS).
+final class FakeUsernameResolver: UsernameResolving, @unchecked Sendable {
+    private let lock = NSLock()
+    private let answer: UsernameResolution
+    private var asked: [Username] = []
+
+    init(_ answer: UsernameResolution) {
+        self.answer = answer
+    }
+
+    var lookups: [Username] {
+        lock.withLock { asked }
+    }
+
+    func aci(for username: Username) async -> UsernameResolution {
+        lock.withLock { asked.append(username) }
+        return answer
     }
 }

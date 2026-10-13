@@ -52,7 +52,12 @@ final class PrivacyRowPresenterTests: XCTestCase {
         XCTAssertEqual(rows.filter(\.showsChevron).map(\.kind), [.username, .defaultTimer, .secureBackups])
         XCTAssertEqual(
             rows.filter { !$0.isInteractive }.map(\.kind),
-            [.username, .findByNumber, .defaultTimer, .linkedDevices, .secureBackups]
+            [.findByNumber, .defaultTimer, .linkedDevices, .secureBackups]
+        )
+        XCTAssertEqual(
+            rows.first { $0.kind == .username }?.isInteractive,
+            true,
+            "the Username row opens the Username screen (MSGR-4.9-IOS)"
         )
     }
 

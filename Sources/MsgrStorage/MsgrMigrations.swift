@@ -15,6 +15,7 @@ enum MsgrMigrations {
         "v5_conversation",
         "v6_undecryptable",
         "v7_preferences",
+        "v8_username",
         "v8_identity_change",
     ]
 
@@ -246,6 +247,12 @@ enum MsgrMigrations {
             )
             VALUES (1, 1, 1, 'nobody', 0, 1, 0, 0);
             """)
+        }
+        migrator.registerMigration("v8_username") { db in
+            // MSGR-4.9-IOS: the account's confirmed username (`nickname.NN`, canonical lowercase) on the one
+            // preferences row. NULL means no username. It is the server's last confirmed answer, written only by
+            // PreferencesStore.writeUsername, so a preferences write (an upsert of the other columns) never clears it.
+            try db.execute(sql: "ALTER TABLE preferences ADD COLUMN username TEXT")
         }
         migrator.registerMigration("v8_identity_change") { db in
             // MSGR-2.7-IOS: safety numbers. A contact's identity key changing is recorded as a body-less system row

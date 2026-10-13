@@ -85,7 +85,9 @@ final class MsgrMigrationV7Tests: XCTestCase {
     }
 
     func testThereIsNoColumnAPinCouldBeStoredIn() throws {
-        let queue = try upgradedVersion6Database()
+        // v7's own schema: later migrations add columns (v8's username), which MsgrMigrationV8Tests pins.
+        let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v7_preferences")
 
         let columns = try queue.read { db in try db.columns(in: "preferences").map(\.name) }
         XCTAssertEqual(columns, [

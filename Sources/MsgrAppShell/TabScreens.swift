@@ -7,6 +7,9 @@ import SwiftUI
 /// Builds the conversation screen's model for a conversation id (`AppEnvironment.makeConversation`).
 typealias ConversationFactory = @MainActor (String) -> ConversationModel
 
+/// Builds the Username screen's model (`AppEnvironment.makeUsername`, MSGR-4.9-IOS).
+typealias UsernameFactory = @MainActor () -> UsernameModel
+
 /// The Chats tab: the chat list (MSGR-4.5-IOS, `ChatListView`) at the root of a navigation stack whose rows (and the
 /// New
 /// message sheet) push the conversation screen (MSGR-4.6-IOS) with the tab bar hidden; its Back button pops it.
@@ -96,20 +99,24 @@ public struct StoriesView: View {
 
 /// The Settings tab: its title and a Privacy row (at least 44 pt) that pushes the Privacy screen (MSGR-4.8-IOS) with
 /// the navigation and tab bars hidden, as the artboard draws it edge to edge; its Back button pops it. `ShellView`
-/// passes the registered device's `PrivacySettingsModel`. The public `init()` has none — it renders the title and the
+/// passes the registered device's `PrivacySettingsModel` and the Username screen factory: Privacy's Username row pushes
+/// the Username screen (MSGR-4.9-IOS) the same way. The public `init()` has neither — it renders the title and the
 /// row (the app-hosted tests host it) and the row opens nothing. The rest of the settings list lands with the account
 /// tickets.
 public struct SettingsView: View {
     private let privacy: PrivacySettingsModel?
+    private let makeUsername: UsernameFactory?
     @State private var path: [SettingsRoute] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init() {
         privacy = nil
+        makeUsername = nil
     }
 
-    init(privacy: PrivacySettingsModel?) {
+    init(privacy: PrivacySettingsModel?, makeUsername: UsernameFactory? = nil) {
         self.privacy = privacy
+        self.makeUsername = makeUsername
     }
 
     public var body: some View {
@@ -157,16 +164,24 @@ public struct SettingsView: View {
                     switch route {
                     case .privacy:
                         if let privacy {
-                            PrivacySettingsView(model: privacy) {
-                                if !path.isEmpty {
-                                    path.removeLast()
+                            PrivacySettingsView(
+                                model: privacy,
+                                onBack: pop,
+                                onOpenUsername: {
+                                    if makeUsername != nil {
+                                        path.append(.username)
+                                    }
                                 }
-                            }
+                            )
                             #if os(iOS)
                             .toolbar(.hidden, for: .navigationBar)
                             .toolbar(.hidden, for: .tabBar)
                             #endif
                             .navigationBarBackButtonHidden(true)
+                        }
+                    case .username:
+                        if let makeUsername {
+                            UsernameScreen(makeModel: makeUsername, onBack: pop)
                         }
                     }
                 }
@@ -174,9 +189,40 @@ public struct SettingsView: View {
     }
 }
 
+extension SettingsView {
+    private func pop() {
+        if !path.isEmpty {
+            path.removeLast()
+        }
+    }
+}
+
+/// One pushed Username screen (MSGR-4.9-IOS): its model is built once per push (held in `@State`), and the system
+/// navigation and tab bars are hidden so the screen draws its own header, as the artboard does; Back pops it.
+private struct UsernameScreen: View {
+    @State private var model: UsernameModel
+    private let onBack: @MainActor () -> Void
+
+    init(makeModel: UsernameFactory, onBack: @escaping @MainActor () -> Void) {
+        _model = State(initialValue: makeModel())
+        self.onBack = onBack
+    }
+
+    var body: some View {
+        UsernameView(model: model, onBack: onBack)
+        #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .tabBar)
+        #endif
+            .navigationBarBackButtonHidden(true)
+    }
+}
+
 /// Where the Settings tab's rows lead.
 enum SettingsRoute: Hashable {
     case privacy
+    /// Privacy's Username row (MSGR-4.9-IOS).
+    case username
 }
 
 /// A tab's placeholder: its title in the display face at the artboard's header position, on the background.

@@ -46,7 +46,7 @@ let package = Package(
     ],
     targets: [
         // Pure value types and invariants (BuildInfo, DeviceName, E164, VerificationCode, RegistrationLockPin,
-        // later the protocol/session model). No dependencies.
+        // Nickname/Username (MSGR-4.9-IOS), later the protocol/session model). No dependencies.
         .target(name: "MsgrCore"),
         .testTarget(name: "MsgrCoreTests", dependencies: ["MsgrCore"]),
 
@@ -58,8 +58,9 @@ let package = Package(
         // non-logging URLSession wrapper), the Codable wire types, typed MsgrAPIError, and the
         // https-only MSGR_BASE_URL launch check. MSGR-4.7-IOS adds live delivery's transport: MessageSocket (an
         // actor over URLSessionWebSocketTask, acks only after the handler committed, 1 s … 60 s ±20 % reconnects,
-        // 4409 terminal) and ReconnectBackoff. Foundation only — no UI, so it sits beside MsgrDesign; no logging
-        // (SwiftLint no_logging_in_api).
+        // 4409 terminal) and ReconnectBackoff. MSGR-4.9-IOS adds UsernameManager (reserve / confirm with one 410
+        // re-reserve / delete / lookup by the CryptoKit SHA-256 of the name, never the name). Foundation (+ CryptoKit
+        // for that lookup digest only) — no UI, so it sits beside MsgrDesign; no logging (SwiftLint no_logging_in_api).
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
         .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI", "MsgrCore"]),
 
@@ -158,7 +159,8 @@ let package = Package(
         // The Chats tab (MSGR-4.5-IOS): ChatListModel (@Observable, macOS-buildable) over ConversationStore's live
         // observation, the pure ChatRowPresenter, ChatListStyle (every visual value, mapped to MsgrDesign tokens), the
         // chat list views and the new-message / new-folder sheets. Deliberately NO MsgrAPI (search can never reach the
-        // network), no GRDB and no LibSignalClient: storage is reached only through MsgrStorage's public API.
+        // network), no GRDB and no LibSignalClient: storage is reached only through MsgrStorage's public API. New
+        // message's username lookup (MSGR-4.9-IOS) goes through the UsernameResolving seam the shell fills.
         .target(
             name: "MsgrChatsFeature",
             dependencies: [
@@ -209,11 +211,13 @@ let package = Package(
 
         // The Privacy settings screen (MSGR-4.8-IOS): PrivacySettingsModel (@Observable, macOS-buildable), the pure
         // PrivacyRowPresenter, PrivacySettingsStyle (every visual value, mapped to MsgrDesign tokens), the views and
-        // the registration-lock PIN sheet. Persistence comes through the PrivacyPreferencesStoring seam the shell
+        // the registration-lock PIN sheet. MSGR-4.9-IOS adds the Username screen (UsernameModel over MsgrAPI's
+        // UsernameManaging, UsernameStyle, UsernameView, the Core Image QR code, the UsernameStoring / pasteboard
+        // seams). Persistence comes through the PrivacyPreferencesStoring / UsernameStoring seams the shell
         // fills, so this target links NO MsgrStorage, GRDB or LibSignalClient; it links MsgrAPI only for
-        // ClientRegistrationLock (PUT / DELETE /accounts/registration-lock) and MsgrSecurity for the AppLockController
-        // the App lock switch drives. The PIN passes through it, so it has no logging call (SwiftLint
-        // no_logging_of_secrets).
+        // ClientRegistrationLock (PUT / DELETE /accounts/registration-lock) and the username routes, and
+        // MsgrSecurity for the AppLockController the App lock switch drives. The PIN passes through it, so it has no
+        // logging call (SwiftLint no_logging_of_secrets).
         .target(
             name: "MsgrSettingsFeature",
             dependencies: [

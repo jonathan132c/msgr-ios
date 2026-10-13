@@ -11,22 +11,29 @@ import SwiftUI
 ///
 /// `chatList` is the Chats tab's model (`AppEnvironment.makeChatList`); nil renders the Chats header over an empty
 /// list. `makeConversation` builds the screen a chat row opens (`AppEnvironment.makeConversation`); nil opens nothing.
-/// `privacy` is the Settings tab's Privacy screen model (`AppEnvironment.makePrivacySettings`, MSGR-4.8-IOS).
+/// `privacy` is the Settings tab's Privacy screen model (`AppEnvironment.makePrivacySettings`, MSGR-4.8-IOS);
+/// `makeUsername` builds the Username screen its Username row opens (`AppEnvironment.makeUsername`, MSGR-4.9-IOS).
 struct MainTabView: View {
     let chatList: ChatListModel?
     let makeConversation: ConversationFactory?
     let privacy: PrivacySettingsModel?
+    let makeUsername: UsernameFactory?
     @State private var selection: MsgrTab = .chats
 
     var body: some View {
         TabView(selection: $selection) {
             ForEach(MsgrTab.allCases) { tab in
-                tab.screen(chatList: chatList, makeConversation: makeConversation, privacy: privacy)
-                    .background(TabBarIdentifiers())
-                    .tabItem {
-                        Label(tab.title, systemImage: tab.systemImage)
-                    }
-                    .tag(tab)
+                tab.screen(
+                    chatList: chatList,
+                    makeConversation: makeConversation,
+                    privacy: privacy,
+                    makeUsername: makeUsername
+                )
+                .background(TabBarIdentifiers())
+                .tabItem {
+                    Label(tab.title, systemImage: tab.systemImage)
+                }
+                .tag(tab)
             }
         }
         .tint(MsgrColor.accent)
@@ -72,13 +79,14 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     func screen(
         chatList: ChatListModel?,
         makeConversation: ConversationFactory?,
-        privacy: PrivacySettingsModel?
+        privacy: PrivacySettingsModel?,
+        makeUsername: UsernameFactory?
     ) -> some View {
         switch self {
         case .chats: ChatsView(model: chatList, makeConversation: makeConversation)
         case .calls: CallsView()
         case .stories: StoriesView()
-        case .settings: SettingsView(privacy: privacy)
+        case .settings: SettingsView(privacy: privacy, makeUsername: makeUsername)
         }
     }
 }

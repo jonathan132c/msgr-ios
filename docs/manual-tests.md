@@ -315,3 +315,28 @@ two-device flow need real devices (a simulator has no camera).
   After Accept the message sends; the check does NOT come back until B is verified again.
 - Step 8: the scanner shows "Allow camera access in Settings to scan a safety number." and Cancel closes it — no crash.
 - Nothing of the digits, the QR payload or a camera frame appears in the Xcode console or the device log.
+
+## MSGR-4.9-IOS — username lookup to message request
+
+Proves username reserve / confirm and the New message lookup against a real msgr-server (MSGR-2.1-SERVER's
+`/v1/accounts/username` routes). The lookup sends only the lowercase hex SHA-256 of the canonical name
+(`GET /v1/accounts/username/<hash>`, pinned by `UsernameManagerTests`), never the name itself.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" on two simulators, **A** and **B** (for example
+   `xcrun simctl boot "iPhone 15"` and `xcrun simctl boot "iPhone 15 Pro"`), both against the same live local server,
+   each registered with its own test number.
+2. On **A**: Settings → **Privacy** → **Username**. Type a nickname (for example `rowan`) in **Your username**, press
+   Return, check the field shows the nickname followed by the assigned `.NN`, then tap **Confirm username**. Note the
+   full `nickname.NN` the screen and the Privacy screen's Username row now show.
+3. On **B**: **Chats** → **New message** → type A's `nickname.NN` → **Find**.
+4. On **B**: **New message** again → type an unregistered name such as `nobody.99` → **Find**.
+5. Read the server's request log for steps 3 and 4, the Xcode console and the device logs of both simulators.
+
+**Expected observation**
+
+- Step 3: the lookup resolves and a conversation with A opens on B (a new "Unknown" row appears in B's chat list).
+- Step 4: the sheet stays open and shows **No one has that username** beneath the field.
+- The server log shows `GET /v1/accounts/username/<64 lowercase hex characters>` for each lookup and never the typed
+  name; nothing typed (the nickname or the looked-up username) appears in the Xcode console or either device log.

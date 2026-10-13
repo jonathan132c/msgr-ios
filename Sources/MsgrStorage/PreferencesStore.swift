@@ -3,11 +3,15 @@ import GRDB
 import MsgrCore
 
 /// The Privacy screen's preferences over the encrypted database (MSGR-4.8-IOS): the one `preferences` row
-/// `v7_preferences` created.
+/// `v7_preferences` created, plus the account's confirmed username (`v8_username`, MSGR-4.9-IOS).
 ///
 /// Invariants:
 /// - Every read and write goes through the one `MsgrDatabase.queue`; no GRDB type crosses this API.
-/// - There is exactly one row (`id = 1`); `write` replaces it whole, so a reader never sees half an update.
+/// - There is exactly one row (`id = 1`); `write` updates every preference column in one statement, so a reader never
+///   sees half an update. It is an upsert of those columns only (never `INSERT OR REPLACE`, which deletes and
+///   re-inserts the row), so saving a Privacy switch never clears the username.
+/// - The username is written only by `writeUsername` and read back through `Username`; a stored value `Username`
+///   refuses is `.corruptRecord`, never shown.
 /// - A row that does not hold what its columns promise (an unknown visibility) is `.corruptRecord`, never guessed.
 /// - The registration lock is stored only as the server's last confirmed on/off; no PIN is representable here.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
@@ -51,18 +55,26 @@ public final class PreferencesStore: Sendable {
         )
     }
 
-    /// Replaces the stored preferences with `preferences` in one transaction. Throws `.writeFailed` on failure; the
-    /// previous row is kept.
+    /// Replaces the stored preferences with `preferences` in one transaction, leaving the username as it is. Throws
+    /// `.writeFailed` on failure; the previous row is kept.
     public func write(_ preferences: PrivacyPreferences) throws(MsgrStorageError) {
         do {
             try database.queue.write { db in
                 try db.execute(
                     sql: """
-                    INSERT OR REPLACE INTO preferences (
+                    INSERT INTO preferences (
                         id, read_receipts, typing_indicators, number_visibility, app_lock, block_screenshots,
                         always_relay_calls, registration_lock
                     )
                     VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        read_receipts = excluded.read_receipts,
+                        typing_indicators = excluded.typing_indicators,
+                        number_visibility = excluded.number_visibility,
+                        app_lock = excluded.app_lock,
+                        block_screenshots = excluded.block_screenshots,
+                        always_relay_calls = excluded.always_relay_calls,
+                        registration_lock = excluded.registration_lock
                     """,
                     arguments: [
                         preferences.readReceipts,
@@ -75,6 +87,37 @@ public final class PreferencesStore: Sendable {
                     ]
                 )
             }
+        } catch {
+            throw .writeFailed
+        }
+    }
+
+    /// The account's confirmed username, or nil when it has none. Throws `.readFailed` when the database cannot be
+    /// read and `.corruptRecord` when the row is missing or holds a value `Username` refuses.
+    public func readUsername() throws(MsgrStorageError) -> Username? {
+        let row: Row?
+        do {
+            row = try database.queue.read { db in
+                try Row.fetchOne(db, sql: "SELECT username FROM preferences WHERE id = 1")
+            }
+        } catch {
+            throw .readFailed
+        }
+        guard let row else { throw .corruptRecord }
+        guard let stored = row["username"] as String? else { return nil }
+        guard let username = Username(stored), username.value == stored else { throw .corruptRecord }
+        return username
+    }
+
+    /// Stores the account's confirmed username (nil clears it), leaving every preference as it is. Throws
+    /// `.writeFailed` on failure or when the row is missing; the previous value is kept.
+    public func writeUsername(_ username: Username?) throws(MsgrStorageError) {
+        do {
+            let changed = try database.queue.write { db in
+                try db.execute(sql: "UPDATE preferences SET username = ? WHERE id = 1", arguments: [username?.value])
+                return db.changesCount
+            }
+            guard changed == 1 else { throw MsgrStorageError.writeFailed }
         } catch {
             throw .writeFailed
         }

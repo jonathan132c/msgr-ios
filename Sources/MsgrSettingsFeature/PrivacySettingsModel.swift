@@ -39,7 +39,8 @@ public final class PrivacySettingsModel {
     }
 
     public private(set) var preferences: PrivacyPreferences
-    public let account: AccountSummary
+    /// The account facts the rows show; the username changes when the Username screen confirms or deletes one.
+    public private(set) var account: AccountSummary
     /// The last failed action, shown under the screen's header (screen-level) or in the PIN sheet (PIN failures).
     public private(set) var failure: Failure?
 
@@ -116,6 +117,15 @@ public final class PrivacySettingsModel {
         let settled = await appLock?.setEnabled(isOn) ?? isOn
         guard settled != preferences.appLock else { return }
         update { $0.appLock = settled }
+    }
+
+    /// The Username screen confirmed (or deleted, nil) the account's username: the Username row follows.
+    public func setUsername(_ username: Username?) {
+        account = AccountSummary(
+            username: username?.value,
+            linkedDevices: account.linkedDevices,
+            backupsOn: account.backupsOn
+        )
     }
 
     // MARK: Registration lock

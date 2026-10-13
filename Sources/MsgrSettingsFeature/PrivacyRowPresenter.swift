@@ -64,7 +64,8 @@ public struct PrivacySection: Identifiable, Equatable, Sendable {
 /// artboard's order and with its labels. Pure, so the order, labels, values and which rows are inert are pinned by
 /// `swift test` without a simulator.
 ///
-/// Rows owned by tickets not built yet are inert and honest: Username (MSGR-4.9-IOS), Default timer for new chats
+/// Username opens the Username screen (MSGR-4.9-IOS). Rows owned by tickets not built yet are inert and honest: Default
+/// timer for new chats
 /// ("Off" until MSGR-5.3-IOS), Linked devices (MSGR-7.3-IOS), Secure backups (MSGR-9.3-IOS), and Who can find me by
 /// number, which reads "Everyone" (display-only until MSGR-2.3-SERVER has an iOS consumer).
 public enum PrivacyRowPresenter {
@@ -84,7 +85,7 @@ public enum PrivacyRowPresenter {
                 label: "Username",
                 content: .value(account.username ?? "Not set", isUsername: account.username != nil),
                 showsChevron: true,
-                isInteractive: false
+                isInteractive: true
             ),
             PrivacyRow(
                 kind: .numberVisibility,
