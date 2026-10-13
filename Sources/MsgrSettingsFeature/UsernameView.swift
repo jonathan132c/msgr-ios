@@ -133,7 +133,7 @@ public struct UsernameView: View {
                 .textInputAutocapitalization(.never)
                 .keyboardType(.asciiCapable)
                 .submitLabel(.go)
-                .textContentType(.username)
+                .textContentType(.none)
                 #endif
                 .autocorrectionDisabled()
                 .font(UsernameStyle.font(UsernameStyle.fieldFace, UsernameStyle.fieldTextSize))
