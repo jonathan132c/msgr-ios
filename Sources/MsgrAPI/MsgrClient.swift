@@ -7,7 +7,7 @@ import MsgrCore
 /// - Every device-auth route carries `Authorization: Basic base64("<aci>.<deviceId>:<password>")`; calling one
 ///   on a client built without a `DeviceCredential` throws `.missingCredential` and sends nothing. Routes the
 ///   contract marks `none` never carry the header, even when a credential is present.
-/// - Every request carries `Content-Type: application/json`.
+/// - Requests with a JSON body carry `Content-Type: application/json`.
 /// - Failures surface as `MsgrAPIError`, mapped from the status code (see that type).
 /// - The client never logs: no request or response body, no `Authorization` header and no URL (whose path
 ///   segments can carry an aci) is written anywhere. There is deliberately no logging call in this module.
@@ -206,7 +206,9 @@ public struct MsgrClient: Sendable {
         }
         var request = URLRequest(url: url)
         request.httpMethod = method.rawValue
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if body != nil {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if auth == .device {
             guard let credential else { throw .missingCredential }

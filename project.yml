@@ -131,6 +131,8 @@ schemes:
       targets:
         Msgr: all
     test:
+      # Video capture activates the real device privacy shield and blocks UI interaction.
+      preferredScreenCaptureFormat: screenshots
       targets:
         - MsgrAppTests
         - MsgrUITests
