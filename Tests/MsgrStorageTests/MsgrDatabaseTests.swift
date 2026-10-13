@@ -261,6 +261,37 @@ final class MsgrDatabaseTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
+    /// MSGR-11.9-IOS: a file-protection failure is thrown as `.couldNotProtectFile`, never swallowed, and no database
+    /// is handed out; the step runs after migrations, so a later open finds the schema current.
+    func testFileProtectionFailureThrowsAndHandsOutNoDatabase() throws {
+        let url = try databaseURL()
+        let keychain = InMemoryKeychain()
+
+        do {
+            _ = try MsgrDatabase.open(at: url, keychain: keychain, protectFile: { _ in throw ProtectionFailure() })
+            XCTFail("open handed out a database whose file protection failed")
+        } catch {
+            XCTAssertEqual(error, .couldNotProtectFile)
+        }
+
+        let reopened = try MsgrDatabase.open(at: url, keychain: keychain)
+        XCTAssertEqual(reopened.migrationsAppliedAtOpen, [], "protection must run after migrations, not before")
+    }
+
+    func testOpenAppliesFileProtectionToTheDatabaseFile() throws {
+        let url = try databaseURL()
+        var protected: [URL] = []
+
+        let database = try MsgrDatabase.open(
+            at: url,
+            keychain: InMemoryKeychain(),
+            protectFile: { protected.append($0) }
+        )
+
+        XCTAssertEqual(protected, [url], "open must apply file protection exactly once, to the database file")
+        XCTAssertNotNil(try database.cipherVersion())
+    }
+
     private func modificationDate(_ url: URL) throws -> Date? {
         try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
     }
@@ -285,3 +316,6 @@ private final class FailingKeychain: KeychainStoring, @unchecked Sendable {
 
     func delete(account _: String) throws(KeychainError) {}
 }
+
+/// A file-protection step that always fails, as `setAttributes` would on an unprotectable file.
+private struct ProtectionFailure: Error {}
