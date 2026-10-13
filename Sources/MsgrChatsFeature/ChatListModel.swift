@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 import MsgrStorage
 import Observation
 
@@ -12,7 +13,9 @@ import Observation
 ///   newer one.
 /// - Search keystrokes are debounced (`searchDebounce`, MSGR-11.13-IOS): each keystroke cancels the pending restart,
 ///   so a burst of typing restarts the observation once. A filter chip applies at once and folds in the pending text.
-/// - Search is local SQL only. This module does not link MsgrAPI, so the model cannot reach the network.
+/// - Search is local SQL only. This module does not link MsgrAPI, so the model cannot reach the network; the one
+///   network action, the New message username lookup (MSGR-4.9-IOS), goes through the injected `UsernameResolving`
+///   seam, and only for a name `Username` accepts.
 /// - The store is opened lazily by the injected factory on `start()`, off the main actor (MSGR-11.13-IOS: opening,
 ///   migrating and seeding the encrypted database never blocks the UI); a failure is `.failed`, retried by the next
 ///   `start()`, and an open that `stop()` cancelled never touches the model.
@@ -70,17 +73,20 @@ public final class ChatListModel {
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private var opening: Task<Void, Never>?
     @ObservationIgnored private var pendingSearch: Task<Void, Never>?
+    @ObservationIgnored private let usernameResolver: (any UsernameResolving)?
 
     /// `makeStore` opens the encrypted store (on the first `start()`, and again on a later one if it threw), off the
     /// main actor; `now`, `calendar` and `locale` format the row times; `searchDebounce` is the typing pause before a
-    /// search restarts the observation, waited out by `sleep` (tests inject one).
+    /// search restarts the observation, waited out by `sleep` (tests inject one); `usernameResolver` is the New message
+    /// lookup (nil: Find stays disabled).
     public init(
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> ConversationStore,
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
         searchDebounce: Duration = .milliseconds(250),
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        usernameResolver: (any UsernameResolving)? = nil
     ) {
         self.makeStore = makeStore
         self.now = now
@@ -88,6 +94,7 @@ public final class ChatListModel {
         self.locale = locale
         self.searchDebounce = searchDebounce
         self.sleep = sleep
+        self.usernameResolver = usernameResolver
     }
 
     /// Starts observing the current query, first opening the store off the main actor when it is not open yet (a
@@ -142,11 +149,36 @@ public final class ChatListModel {
         try requireStore().assign(conversationID: conversationID, toFolder: folderID)
     }
 
-    /// Opens (creating when needed) the direct conversation with `aci` and returns its id. Only the DEBUG developer
-    /// field calls this until username lookup (MSGR-4.9-IOS) lands. Throws `.invalidAci` for a non-UUID.
+    /// Opens (creating when needed) the direct conversation with `aci` and returns its id: the username lookup's last
+    /// step, and the DEBUG developer field's. Throws `.invalidAci` for a non-UUID.
     @discardableResult
     public func openDirectConversation(aci: String) throws(MsgrStorageError) -> String {
         try requireStore().openOrCreateDirectConversation(aci: aci)
+    }
+
+    /// Whether the New message sheet can look a username up.
+    public var canLookUpUsernames: Bool {
+        usernameResolver != nil
+    }
+
+    /// New message's Find (MSGR-4.9-IOS): canonicalises `raw` (`Username`, so `Rowan.42` is `rowan.42`), looks it up,
+    /// and opens (creating when needed) the direct conversation with the account it points at. Text that cannot be a
+    /// username is `.notFound` without any lookup. Nothing here logs the name.
+    public func openConversation(username raw: String) async -> UsernameLookupOutcome {
+        guard let username = Username(raw) else { return .notFound }
+        guard let usernameResolver else { return .failed }
+        switch await usernameResolver.aci(for: username) {
+        case let .found(aci):
+            do throws(MsgrStorageError) {
+                return try .opened(conversationID: openDirectConversation(aci: aci))
+            } catch {
+                return .failed
+            }
+        case .notFound:
+            return .notFound
+        case .failed:
+            return .failed
+        }
     }
 
     // MARK: - Observation
