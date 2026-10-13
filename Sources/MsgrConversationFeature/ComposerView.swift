@@ -9,7 +9,8 @@ import SwiftUI
 ///
 /// While a changed safety number blocks sending (`model.isSendBlocked`, MSGR-2.7-IOS), a banner with the change
 /// ("Your safety number with X has changed") and an "Accept new safety number" button replaces the composer row; the
-/// draft is kept for after Accept.
+/// draft is kept for after Accept. An accept that could not be saved (`model.acceptFailed`, MSGR-11.21-IOS) adds
+/// "Could not save. Try again." under the button, and the banner stays.
 struct ComposerView: View {
     @Bindable var model: ConversationModel
 
@@ -57,6 +58,13 @@ struct ComposerView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("conversation-accept-safety-number")
+            if model.acceptFailed {
+                Text(ConversationPresenter.acceptSafetyNumberFailedText)
+                    .font(ConversationStyle.captionFont)
+                    .foregroundStyle(ConversationStyle.sendBlockedText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("conversation-accept-failed")
+            }
         }
         .padding(ConversationStyle.sendBlockedPadding)
         .frame(minHeight: ConversationStyle.sendBlockedMinHeight)

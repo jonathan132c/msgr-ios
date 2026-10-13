@@ -14,6 +14,8 @@ import Observation
 /// - Safety numbers (MSGR-2.7-IOS): while the peer's identity key changed and the user has not accepted it
 ///   (`ConversationSnapshot.safetyNumberChanged`), `isSendBlocked` is true and `send()` sends nothing and keeps the
 ///   draft; `acceptSafetyNumber()` accepts through the `SafetyNumberVerifying` seam, and the next snapshot unblocks.
+///   An accept that throws sets `acceptFailed` (the banner says so); the next accept, or an unblocked snapshot, clears
+///   it, so it never outlives the change it reported.
 /// - Nothing here reaches the network or logs: sending goes through the injected `ConversationMessaging`.
 /// - The store is opened lazily by the injected factory on `start()`; a failure is `.failed`, retried by the next
 ///   `start()`.
@@ -53,6 +55,9 @@ public final class ConversationModel {
     /// The peer's safety number changed and was not accepted yet: the composer shows the change and "Accept new safety
     /// number" instead of Send.
     public private(set) var isSendBlocked = false
+    /// The last "Accept new safety number" threw (the blocked banner shows "Could not save. Try again."); cleared by
+    /// the next accept and once the snapshot is no longer blocked.
+    public private(set) var acceptFailed = false
 
     /// "Your safety number with <name> has changed": the blocked composer's banner.
     public var safetyNumberChangedText: String {
@@ -202,12 +207,20 @@ public final class ConversationModel {
         Task { try? await messaging.resetSecureSession(conversationID: conversationID) }
     }
 
-    /// "Accept new safety number" (the blocked composer's button): fire-and-forget through the safety-number seam;
-    /// the observed snapshot lifts `isSendBlocked` once storage committed it. Accepting does not verify the contact.
+    /// "Accept new safety number" (the blocked composer's button), through the safety-number seam: the observed
+    /// snapshot lifts `isSendBlocked` once storage committed it; a write that throws sets `acceptFailed` and leaves the
+    /// banner up. Accepting does not verify the contact.
     public func acceptSafetyNumber() {
+        acceptFailed = false
         let safetyNumbers = safetyNumbers
         let conversationID = conversationID
-        Task { try? await safetyNumbers.acceptSafetyNumberChange(conversationID: conversationID) }
+        Task { [weak self] in
+            do {
+                try await safetyNumbers.acceptSafetyNumberChange(conversationID: conversationID)
+            } catch {
+                self?.acceptFailed = true
+            }
+        }
     }
 
     /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
@@ -243,6 +256,9 @@ public final class ConversationModel {
         header = presenter.header(for: snapshot)
         rows = presenter.rows(for: snapshot)
         isSendBlocked = snapshot.safetyNumberChanged
+        if !snapshot.safetyNumberChanged {
+            acceptFailed = false
+        }
         if let quoted = quote, !rows.contains(where: { $0.id == quoted.messageID }) {
             quote = nil
         }

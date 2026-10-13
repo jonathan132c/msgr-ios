@@ -79,6 +79,9 @@ public struct ConversationPresenter: Sendable {
     public static let resetSecureSessionTitle = "Reset secure session"
     /// The composer's button while a changed safety number blocks sending (MSGR-2.7-IOS).
     public static let acceptSafetyNumberTitle = "Accept new safety number"
+    /// Shown under that button when the accept could not be saved (MSGR-11.21-IOS): the Verify screen's own write
+    /// failure copy, so both screens report the same failure the same way.
+    public static let acceptSafetyNumberFailedText = SafetyNumberPresenter.writeFailedText
     /// The header's way into the Verify screen, and the Verify screen's title.
     public static let verifySafetyNumberTitle = "Verify safety number"
 

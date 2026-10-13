@@ -122,6 +122,39 @@ final class SafetyNumberModelTests: XCTestCase {
         XCTAssertEqual(SafetyNumberPresenter.accessibilityLabel(["12345", "67890"]), "1 2 3 4 5, 6 7 8 9 0")
     }
 
+    /// MSGR-11.21-IOS: the fallback layouts the view picks from when 4 groups per line do not fit.
+    func testTheGridFallsBackToFewerGroupsPerLine() {
+        let groups = (0 ..< 12).map { String(format: "%05d", $0) }
+        XCTAssertEqual(SafetyNumberPresenter.lineWidths, [4, 3, 2, 1])
+        XCTAssertEqual(SafetyNumberPresenter.lines(groups).map(\.count), [4, 4, 4], "the default stays 3 lines of 4")
+        XCTAssertEqual(SafetyNumberPresenter.lines(groups, perLine: 3).map(\.count), [3, 3, 3, 3])
+        XCTAssertEqual(SafetyNumberPresenter.lines(groups, perLine: 2).map(\.count), Array(repeating: 2, count: 6))
+        XCTAssertEqual(SafetyNumberPresenter.lines(groups, perLine: 1).map(\.count), Array(repeating: 1, count: 12))
+        XCTAssertEqual(SafetyNumberPresenter.lines(groups, perLine: 0).map(\.count), Array(repeating: 1, count: 12))
+        for perLine in SafetyNumberPresenter.lineWidths {
+            XCTAssertEqual(SafetyNumberPresenter.lines(groups, perLine: perLine).flatMap(\.self), groups)
+        }
+    }
+
+    /// MSGR-11.21-IOS: VoiceOver hears a scan result that newly appears or changes, never a cleared or repeated one.
+    func testTheScanResultIsAnnouncedWhenItAppears() {
+        XCTAssertEqual(
+            SafetyNumberPresenter.scanAnnouncement(previous: nil, current: .match),
+            SafetyNumberPresenter.matchText
+        )
+        XCTAssertEqual(
+            SafetyNumberPresenter.scanAnnouncement(previous: nil, current: .mismatch),
+            SafetyNumberPresenter.mismatchText
+        )
+        XCTAssertEqual(
+            SafetyNumberPresenter.scanAnnouncement(previous: .match, current: .mismatch),
+            SafetyNumberPresenter.mismatchText
+        )
+        XCTAssertNil(SafetyNumberPresenter.scanAnnouncement(previous: .match, current: nil))
+        XCTAssertNil(SafetyNumberPresenter.scanAnnouncement(previous: .match, current: .match))
+        XCTAssertNil(SafetyNumberPresenter.scanAnnouncement(previous: nil, current: nil))
+    }
+
     func testTheNoopSeamIsUnavailable() async {
         let model = SafetyNumberModel(conversationID: "c1", name: "Mara", safetyNumbers: NoopSafetyNumbers())
         await model.load()
