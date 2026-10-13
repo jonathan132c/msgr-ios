@@ -3,9 +3,32 @@
 import argparse
 import json
 import math
+import subprocess
 from pathlib import Path
 
 METRICS = ('lines', 'functions')
+SOURCE_ROOTS = ('Sources',)
+
+
+def validate_package(package, root):
+    targets = package.get('targets') if isinstance(package, dict) else None
+    if not isinstance(targets, list) or not targets:
+        raise ValueError('Missing Swift package targets')
+    sources = [(root / name).resolve() for name in SOURCE_ROOTS]
+    production = 0
+    for target in targets:
+        if not isinstance(target, dict) or not isinstance(target.get('type'), str):
+            raise ValueError('Malformed package target')
+        if target['type'] == 'test':
+            continue
+        if not isinstance(target.get('path'), str) or not target['path']:
+            raise ValueError('Missing production target path')
+        path = (root / target['path']).resolve()
+        if not any(path.is_relative_to(source) for source in sources):
+            raise ValueError(f"Production target outside covered roots: {target.get('name')} at {path}")
+        production += 1
+    if production == 0:
+        raise ValueError('No production package targets')
 
 
 def measure(report, root):
@@ -61,7 +84,7 @@ def self_test():
             return
         raise AssertionError('Invalid coverage passed')
     root = Path('/ci-fixture')
-    sample = report([entry('Sources/a.swift', 10, 8), entry('Sources/uncovered.swift', 10, 0), entry('Tests/a.swift', 99, 99)])
+    sample = report([entry('Sources/a.swift', 10, 8), entry('Sources/uncovered.swift', 10, 0), entry('Tests/a.swift', 99, 99), entry('.build/checkouts/dep/Sources/a.swift', 999, 999), entry('Sources/../../escape.swift', 999, 999)])
     metrics = measure(sample, root)
     assert metrics == {'lines': 40, 'functions': 40}
     enforce(metrics, {'lines': 40, 'functions': 40})
@@ -70,7 +93,10 @@ def self_test():
     rejects(lambda: enforce(metrics, {'lines': 40, 'functions': 40, 'typo': 1}))
     for rows in [[], [entry('Tests/a.swift', 10, 10)], [entry('Sources/a.swift', 0, 0)], [entry('Sources/a.swift', 1, 2)], [entry('Sources/a.swift', 1, 1)] * 2]:
         rejects(lambda: measure(report(rows), root))
-    print('Coverage rejection proofs passed')
+    validate_package({'targets': [{'type': 'library', 'path': 'Sources/Owned'}, {'type': 'test', 'path': 'Tests/Owned'}]}, root)
+    for path in ['OtherProduction', 'Sources/../../Dependency', '.build/checkouts/pkg/Sources', 'SourcesLookalike']:
+        rejects(lambda: validate_package({'targets': [{'type': 'library', 'path': path}]}, root))
+    print('Coverage rejection and package-target scope proofs passed')
 
 
 def main():
@@ -85,12 +111,14 @@ def main():
             return 0
         if args.report is None:
             parser.error('--report is required')
+        described = subprocess.run(['swift', 'package', 'describe', '--type', 'json'], check=True, capture_output=True, text=True)
+        validate_package(json.loads(described.stdout), Path.cwd())
         metrics = measure(json.loads(args.report.read_text()), Path.cwd())
         print(json.dumps(metrics, sort_keys=True))
         if not args.measure:
             enforce(metrics, json.loads(Path('coverage-baseline.json').read_text())['floors'])
         return 0
-    except (OSError, ValueError, TypeError, AttributeError) as error:
+    except (OSError, ValueError, TypeError, AttributeError, subprocess.SubprocessError) as error:
         print('Coverage error:', error)
         return 1
 
