@@ -168,21 +168,24 @@ final class MsgrDatabaseTests: XCTestCase {
     }
 
     /// The system `sqlite3` binary (Apple's SQLite, no SQLCipher), when present, also refuses the file.
+    /// `Process` exists only on macOS, so on an iOS simulator this check is a no-op (the GRDB check above still runs).
     private func assertSystemSQLiteRejects(_ url: URL) throws {
-        let sqlite = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        guard FileManager.default.isExecutableFile(atPath: sqlite.path) else { return }
-        let process = Process()
-        process.executableURL = sqlite
-        process.arguments = [url.path, "SELECT count(*) FROM sqlite_master;"]
-        let stderr = Pipe()
-        process.standardError = stderr
-        process.standardOutput = Pipe()
-        try process.run()
-        let output = stderr.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        let message = String(bytes: output, encoding: .utf8) ?? ""
-        XCTAssertNotEqual(process.terminationStatus, 0)
-        XCTAssertTrue(message.contains("file is not a database"), message)
+        #if os(macOS)
+            let sqlite = URL(fileURLWithPath: "/usr/bin/sqlite3")
+            guard FileManager.default.isExecutableFile(atPath: sqlite.path) else { return }
+            let process = Process()
+            process.executableURL = sqlite
+            process.arguments = [url.path, "SELECT count(*) FROM sqlite_master;"]
+            let stderr = Pipe()
+            process.standardError = stderr
+            process.standardOutput = Pipe()
+            try process.run()
+            let output = stderr.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            let message = String(bytes: output, encoding: .utf8) ?? ""
+            XCTAssertNotEqual(process.terminationStatus, 0)
+            XCTAssertTrue(message.contains("file is not a database"), message)
+        #endif
     }
 
     /// AC5: no dbKey + an existing file is fatal, and neither the file nor the Keychain is touched.
@@ -262,6 +265,37 @@ final class MsgrDatabaseTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
     }
 
+    /// MSGR-11.9-IOS: a file-protection failure is thrown as `.couldNotProtectFile`, never swallowed, and no database
+    /// is handed out; the step runs after migrations, so a later open finds the schema current.
+    func testFileProtectionFailureThrowsAndHandsOutNoDatabase() throws {
+        let url = try databaseURL()
+        let keychain = InMemoryKeychain()
+
+        do {
+            _ = try MsgrDatabase.open(at: url, keychain: keychain, protectFile: { _ in throw ProtectionFailure() })
+            XCTFail("open handed out a database whose file protection failed")
+        } catch {
+            XCTAssertEqual(error, .couldNotProtectFile)
+        }
+
+        let reopened = try MsgrDatabase.open(at: url, keychain: keychain)
+        XCTAssertEqual(reopened.migrationsAppliedAtOpen, [], "protection must run after migrations, not before")
+    }
+
+    func testOpenAppliesFileProtectionToTheDatabaseFile() throws {
+        let url = try databaseURL()
+        var protected: [URL] = []
+
+        let database = try MsgrDatabase.open(
+            at: url,
+            keychain: InMemoryKeychain(),
+            protectFile: { protected.append($0) }
+        )
+
+        XCTAssertEqual(protected, [url], "open must apply file protection exactly once, to the database file")
+        XCTAssertNotNil(try database.cipherVersion())
+    }
+
     private func modificationDate(_ url: URL) throws -> Date? {
         try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date
     }
@@ -286,3 +320,6 @@ private final class FailingKeychain: KeychainStoring, @unchecked Sendable {
 
     func delete(account _: String) throws(KeychainError) {}
 }
+
+/// A file-protection step that always fails, as `setAttributes` would on an unprotectable file.
+private struct ProtectionFailure: Error {}

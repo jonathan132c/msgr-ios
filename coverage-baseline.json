@@ -1,0 +1,14 @@
+{
+  "sourceCommit": "8761f00bd6678cc17045e2e815b48013149b3f3c",
+  "command": "swift test --enable-code-coverage",
+  "scope": "Owned Sources compiled by SwiftPM on macOS, including emitted untested files. iOS-only app/UI code is tested by the separate simulator job; these percentages do not claim whole-app coverage.",
+  "floors": {
+    "lines": 54,
+    "functions": 56
+  },
+  "measured": {
+    "lines": 54.65798045602606,
+    "functions": 56.840513983371125
+  },
+  "rounding": "Round down to whole percentage points; never auto-update in CI."
+}

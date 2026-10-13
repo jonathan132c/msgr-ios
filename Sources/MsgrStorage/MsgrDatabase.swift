@@ -13,7 +13,8 @@ import Security
 ///   before the database is handed out, so a wrong key fails at open, not at first use.
 /// - One serialized `DatabaseQueue` (no pool, no WAL sidecars): every read and write goes through one queue.
 /// - Migrations are forward-only (`MsgrMigrations`) and run at open.
-/// - On iOS the file carries `FileProtectionType.completeUntilFirstUserAuthentication`.
+/// - On iOS the file carries `FileProtectionType.completeUntilFirstUserAuthentication`, set after migrations at every
+///   open; if it cannot be set, open throws `.couldNotProtectFile` and no database is handed out.
 /// - Nothing here logs.
 public final class MsgrDatabase: Sendable {
     /// The required `dbKey` length in bytes.
@@ -50,8 +51,19 @@ public final class MsgrDatabase: Sendable {
     }
 
     /// Opens (creating when new) the encrypted database at `url`, keyed from `keychain`'s `dbKey`; see the type's
-    /// invariants for the order of checks.
+    /// invariants for the order of checks. The last step applies the iOS file-protection class; a failure there
+    /// throws `.couldNotProtectFile` instead of handing out an unprotected database.
     public static func open(at url: URL, keychain: any KeychainStoring) throws(MsgrStorageError) -> MsgrDatabase {
+        try open(at: url, keychain: keychain, protectFile: protectFile(at:))
+    }
+
+    /// `open(at:keychain:)` with the file-protection step injected, so tests can drive its failure on macOS, where
+    /// the iOS-only attribute call is not compiled.
+    static func open(
+        at url: URL,
+        keychain: any KeychainStoring,
+        protectFile: (URL) throws -> Void
+    ) throws(MsgrStorageError) -> MsgrDatabase {
         // Recorded before anything can create the file.
         let fileExisted = FileManager.default.fileExists(atPath: url.path)
         let key = try databaseKey(keychain: keychain, fileExists: fileExisted)
@@ -78,14 +90,24 @@ public final class MsgrDatabase: Sendable {
             throw .couldNotMigrate
         }
 
+        // On failure the local queue is released here and GRDB closes it on deinit, as on the `.couldNotMigrate` path.
+        do {
+            try protectFile(url)
+        } catch {
+            throw .couldNotProtectFile
+        }
+
+        return MsgrDatabase(queue: queue, migrationsAppliedAtOpen: applied)
+    }
+
+    /// Gives the file at `url` `FileProtectionType.completeUntilFirstUserAuthentication` on iOS; a no-op elsewhere.
+    static func protectFile(at url: URL) throws {
         #if os(iOS)
-            try? FileManager.default.setAttributes(
+            try FileManager.default.setAttributes(
                 [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
                 ofItemAtPath: url.path
             )
         #endif
-
-        return MsgrDatabase(queue: queue, migrationsAppliedAtOpen: applied)
     }
 
     /// Runs the migrator; returns the identifiers this call newly applied, in order.
