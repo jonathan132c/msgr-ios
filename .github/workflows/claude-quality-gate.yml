@@ -40,5 +40,5 @@ jobs:
         run: bash scripts/lint-selftest.sh
       - name: SwiftFormat (lint, required)
         run: swiftformat --lint .
-      - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys)
+      - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)
         run: xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist
