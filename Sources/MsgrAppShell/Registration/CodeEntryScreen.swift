@@ -16,9 +16,11 @@ struct CodeEntryScreen: View {
             message: "Type the 6-digit code we sent by SMS.",
             failure: machine.failure?.message
         ) {
-            TextField("000000", text: $code)
+            TextField("Verification code", text: $code, prompt: Text("000000"))
                 .modifier(CodeFieldTraits())
                 .modifier(RegistrationFieldStyle())
+                // iOS does not expose a TextField's title to VoiceOver once a prompt is set; label it explicitly.
+                .accessibilityLabel("Verification code")
                 .accessibilityIdentifier("registration-code-field")
                 .onChange(of: code) { _, newValue in
                     let digits = String(newValue.filter { $0.isASCII && $0.isNumber }.prefix(VerificationCode.length))
@@ -29,7 +31,12 @@ struct CodeEntryScreen: View {
             resend
         } actions: {
             VStack(spacing: 0) {
-                PrimaryButton(title: "Verify", identifier: "registration-verify", isEnabled: canVerify) {
+                PrimaryButton(
+                    title: "Verify",
+                    identifier: "registration-verify",
+                    isEnabled: canVerify,
+                    isBusy: machine.state.isAwaitingServer
+                ) {
                     guard let verification = VerificationCode(code) else { return }
                     code = ""
                     Task { await machine.enterCode(verification) }
