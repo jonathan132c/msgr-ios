@@ -1,7 +1,8 @@
 import XCTest
 
 /// AC4: launched with an empty (in-memory, DEBUG-only) keychain the app shows registration; the number field formats
-/// as typed and Continue stays disabled until the text is a valid E.164 number. Nothing here reaches a server.
+/// as typed, is labelled "Phone number" for VoiceOver (the sample stays the visible prompt), and Continue stays
+/// disabled until the text is a valid E.164 number. Nothing here reaches a server.
 final class RegistrationUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -19,6 +20,9 @@ final class RegistrationUITests: XCTestCase {
         let continueButton = app.buttons["registration-continue"]
         XCTAssertTrue(continueButton.exists)
         XCTAssertFalse(continueButton.isEnabled)
+        // VoiceOver reads the field's title: a description, not the sample value, which stays the visible prompt.
+        XCTAssertEqual(field.label, "Phone number")
+        XCTAssertEqual(field.placeholderValue, "+1 (555) 010-1234")
 
         field.tap()
         field.typeText("+1 (555) 010")

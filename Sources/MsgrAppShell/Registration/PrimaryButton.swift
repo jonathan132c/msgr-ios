@@ -3,23 +3,30 @@ import MsgrRegistration
 import SwiftUI
 
 /// The registration screens' primary action: full width, at least `MsgrMetric.minHitTarget` tall, `MsgrColor.onAccent`
-/// on `MsgrColor.accent`. Disabled it switches to `MsgrColor.muted` on `MsgrColor.surface2` and ignores taps.
+/// on `MsgrColor.accent`. Disabled it switches to `MsgrColor.muted` on `MsgrColor.surface2` and ignores taps. While
+/// `isBusy` (its request is in flight) a progress indicator shows beside the title.
 struct PrimaryButton: View {
     let title: String
     let identifier: String
     let isEnabled: Bool
+    var isBusy = false
     let action: () -> Void
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.bodySize))
-                .foregroundStyle(isEnabled ? MsgrColor.onAccent : MsgrColor.muted)
-                .frame(maxWidth: .infinity, minHeight: MsgrMetric.minHitTarget)
-                .background(isEnabled ? MsgrColor.accent : MsgrColor.surface2, in: Capsule())
-                .contentShape(Capsule())
+            HStack(spacing: MsgrMetric.screenPadding / 2) {
+                if isBusy {
+                    ProgressView()
+                        .tint(MsgrColor.muted)
+                        .accessibilityIdentifier("\(identifier)-progress")
+                }
+                Text(title)
+                    .font(MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.bodySize))
+                    .foregroundStyle(isEnabled ? MsgrColor.onAccent : MsgrColor.muted)
+            }
+            .frame(maxWidth: .infinity, minHeight: MsgrMetric.minHitTarget)
+            .background(isEnabled ? MsgrColor.accent : MsgrColor.surface2, in: Capsule())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
@@ -48,7 +55,9 @@ struct TextActionButton: View {
 }
 
 /// The scaffold every registration screen shares: title, explanation, content, an optional failure line, then the
-/// actions, on the background.
+/// actions, on the background. A failure that appears is announced to VoiceOver, which would not otherwise notice it:
+/// both one that appears while the screen is up (a rejected code) and one the screen is built with (a rejected PIN —
+/// `RegistrationRootView` swaps in `RegisteringScreen` while the attempt runs, so the PIN screen comes back new).
 struct RegistrationScreenLayout<Content: View, Actions: View>: View {
     let title: String
     let identifier: String
@@ -56,8 +65,6 @@ struct RegistrationScreenLayout<Content: View, Actions: View>: View {
     let failure: String?
     @ViewBuilder let content: Content
     @ViewBuilder let actions: Actions
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: MsgrMetric.screenPadding) {
@@ -80,6 +87,39 @@ struct RegistrationScreenLayout<Content: View, Actions: View>: View {
         .padding(.bottom, MsgrMetric.screenPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(MsgrColor.background.ignoresSafeArea())
+        .onAppear {
+            if let announcement = RegistrationAnnouncement.onAppear(failure: failure) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
+        .onChange(of: failure) { previous, current in
+            if let announcement = RegistrationAnnouncement.failure(previous: previous, current: current) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
+    }
+}
+
+/// What VoiceOver is told when a registration screen's failure line changes.
+enum RegistrationAnnouncement {
+    /// The failure to announce: only one that newly appears or changes, never a cleared one. The machine clears
+    /// `failure` at the start of every attempt, so the same rejection on a second try is announced again.
+    static func failure(previous: String?, current: String?) -> String? {
+        guard let current, current != previous else { return nil }
+        return current
+    }
+
+    /// The failure to announce when a screen appears: the one it was built with, if any. `onChange` never fires for
+    /// it, because the value did not change while that view was alive (the wrong-PIN path rebuilds the PIN screen).
+    static func onAppear(failure: String?) -> String? {
+        failure
+    }
+}
+
+extension RegistrationState {
+    /// A request is in flight while its screen stays up (number → code, code → verify), so the screen shows progress.
+    var isAwaitingServer: Bool {
+        self == .requestingCode || self == .verifying
     }
 }
 

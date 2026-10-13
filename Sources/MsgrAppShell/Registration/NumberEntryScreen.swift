@@ -19,9 +19,11 @@ struct NumberEntryScreen: View {
         ) {
             HStack(spacing: MsgrMetric.screenPadding / 2) {
                 countryPicker
-                TextField("+1 (555) 010-1234", text: $text)
+                TextField("Phone number", text: $text, prompt: Text("+1 (555) 010-1234"))
                     .modifier(PhoneFieldTraits())
                     .modifier(RegistrationFieldStyle())
+                    // iOS does not expose a TextField's title to VoiceOver once a prompt is set; label it explicitly.
+                    .accessibilityLabel("Phone number")
                     .accessibilityIdentifier("registration-number-field")
                     .onChange(of: text) { _, newValue in
                         let formatted = PhoneNumberFormatter.format(newValue)
@@ -31,7 +33,12 @@ struct NumberEntryScreen: View {
                     }
             }
         } actions: {
-            PrimaryButton(title: "Continue", identifier: "registration-continue", isEnabled: canContinue) {
+            PrimaryButton(
+                title: "Continue",
+                identifier: "registration-continue",
+                isEnabled: canContinue,
+                isBusy: machine.state.isAwaitingServer
+            ) {
                 guard let number = E164(text) else { return }
                 Task { await machine.enterNumber(number) }
             }

@@ -47,7 +47,17 @@ struct PinEntryScreen: View {
     private var message: String {
         let base = "This number has a registration lock. Enter its PIN to continue."
         guard case let .needsRegistrationLockPin(timeRemaining) = machine.state else { return base }
-        return base + " The lock expires in about \(Self.minutes(timeRemaining)) minutes."
+        return base + " " + Self.lockExpiry(timeRemaining)
+    }
+
+    /// The lock-expiry sentence: whole minutes rounded up, singular for one minute, and "less than a minute" once
+    /// the server's `timeRemaining` is zero or negative (never "about 0 minutes").
+    static func lockExpiry(_ milliseconds: Int64) -> String {
+        let count = minutes(milliseconds)
+        if count <= 0 {
+            return "The lock expires in less than a minute."
+        }
+        return "The lock expires in about \(count) \(count == 1 ? "minute" : "minutes")."
     }
 
     /// Whole minutes, rounded up, from the server's millisecond `timeRemaining`.
