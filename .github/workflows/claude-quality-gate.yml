@@ -19,11 +19,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  package:
     # TODO: GitHub's hosted macOS runners are slow + metered — switch to a self-hosted macOS runner.
-    runs-on: macos-latest
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - uses: actions/cache@v4
         with:
           path: .build
@@ -31,7 +34,15 @@ jobs:
       - name: Build
         run: swift build
       - name: Test
-        run: swift test
+        run: make test
+      - name: Package coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-coverage
+          path: .build/**/codecov/*.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Install lint, format and project tools
         run: brew install swiftlint swiftformat xcodegen
       - name: SwiftLint (strict, required)
@@ -42,3 +53,37 @@ jobs:
         run: swiftformat --lint .
       - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)
         run: xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist
+
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Install project generator
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate --quiet
+      - name: Simulator suites (required)
+        run: |
+          mkdir -p build
+          xcodebuild test -project Msgr.xcodeproj -scheme Msgr             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2'             -skipPackagePluginValidation -skipMacroValidation             -resultBundlePath build/simulator.xcresult CODE_SIGNING_ALLOWED=NO
+      - name: Simulator results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-results
+          path: build/simulator.xcresult
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    if: always()
+    needs: [package, simulator]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every gate
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: python3 -c 'import json,os; jobs=json.loads(os.environ["RESULTS"]); assert jobs and all(job["result"] == "success" for job in jobs.values()), jobs'

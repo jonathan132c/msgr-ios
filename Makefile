@@ -11,7 +11,9 @@ build:
 	swift build
 
 test:
-	swift test
+	swift test --enable-code-coverage
+	python3 scripts/ci/coverage.py --report "$$(swift test --show-codecov-path)"
+	python3 scripts/ci/coverage.py --self-test
 
 lint:
 	swiftlint lint --strict
