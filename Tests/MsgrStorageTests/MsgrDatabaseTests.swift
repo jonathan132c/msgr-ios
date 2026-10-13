@@ -167,21 +167,24 @@ final class MsgrDatabaseTests: XCTestCase {
     }
 
     /// The system `sqlite3` binary (Apple's SQLite, no SQLCipher), when present, also refuses the file.
+    /// `Process` exists only on macOS, so on an iOS simulator this check is a no-op (the GRDB check above still runs).
     private func assertSystemSQLiteRejects(_ url: URL) throws {
-        let sqlite = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        guard FileManager.default.isExecutableFile(atPath: sqlite.path) else { return }
-        let process = Process()
-        process.executableURL = sqlite
-        process.arguments = [url.path, "SELECT count(*) FROM sqlite_master;"]
-        let stderr = Pipe()
-        process.standardError = stderr
-        process.standardOutput = Pipe()
-        try process.run()
-        let output = stderr.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        let message = String(bytes: output, encoding: .utf8) ?? ""
-        XCTAssertNotEqual(process.terminationStatus, 0)
-        XCTAssertTrue(message.contains("file is not a database"), message)
+        #if os(macOS)
+            let sqlite = URL(fileURLWithPath: "/usr/bin/sqlite3")
+            guard FileManager.default.isExecutableFile(atPath: sqlite.path) else { return }
+            let process = Process()
+            process.executableURL = sqlite
+            process.arguments = [url.path, "SELECT count(*) FROM sqlite_master;"]
+            let stderr = Pipe()
+            process.standardError = stderr
+            process.standardOutput = Pipe()
+            try process.run()
+            let output = stderr.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            let message = String(bytes: output, encoding: .utf8) ?? ""
+            XCTAssertNotEqual(process.terminationStatus, 0)
+            XCTAssertTrue(message.contains("file is not a database"), message)
+        #endif
     }
 
     /// AC5: no dbKey + an existing file is fatal, and neither the file nor the Keychain is touched.
