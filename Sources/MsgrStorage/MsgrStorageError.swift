@@ -14,6 +14,10 @@ public enum MsgrStorageError: Error, Equatable, Sendable {
     case couldNotOpenDatabase
     /// A forward-only migration failed; the schema is left at the last fully applied migration.
     case couldNotMigrate
+    /// On iOS, `msgr.sqlite` could not be given `FileProtectionType.completeUntilFirstUserAuthentication`. The database
+    /// is not handed out, because an open file without its documented protection class would quietly weaken
+    /// encryption at rest.
+    case couldNotProtectFile
     /// The Keychain has no well-formed `identityKeyPair` or `registrationId` (the device is not registered).
     case identityMissing
     /// A stored row does not hold what its column promises (for example an unknown trust value).
