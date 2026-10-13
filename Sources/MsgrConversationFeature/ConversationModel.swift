@@ -121,8 +121,8 @@ public final class ConversationModel {
 
     /// `makeStore` opens the encrypted store; `messaging` sends; `attachments` decrypts stored files locally;
     /// `recorder` records voice messages (nil: recording is unavailable); `safetyNumbers` backs the Verify screen and
-    /// Accept; `now`, `calendar` and `locale` format times and drive the typing schedule; `sleep` waits out the 5 s idle
-    /// and 15 s incoming-typing windows (tests inject one).
+    /// Accept; `now`, `calendar` and `locale` format times and drive the typing schedule; `sleep` waits out the 5 s
+    /// idle and 15 s incoming-typing windows (tests inject one).
     public init(
         conversationID: String,
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> MessageStore,
