@@ -93,6 +93,9 @@ public final class SafetyNumberModel {
 public enum SafetyNumberPresenter {
     /// Digit groups per line: 12 groups read as 3 lines of 4.
     public static let groupsPerLine = 4
+    /// The groups-per-line candidates, widest first (MSGR-11.21-IOS): the view shows the first that fits the tile, so
+    /// at large Dynamic Type the grid falls back to 3, 2 or 1 groups per line. Each divides 12.
+    public static let lineWidths = [4, 3, 2, 1]
     public static let title = ConversationPresenter.verifySafetyNumberTitle
     public static let scanTitle = "Scan code"
     public static let markVerifiedTitle = "Mark as verified"
@@ -108,11 +111,23 @@ public enum SafetyNumberPresenter {
         "If the numbers on your device and \(name)'s match, your messages are end-to-end encrypted."
     }
 
-    /// The groups as lines of `groupsPerLine`.
-    public static func lines(_ groups: [String]) -> [[String]] {
-        stride(from: 0, to: groups.count, by: groupsPerLine).map { start in
-            Array(groups[start ..< min(start + groupsPerLine, groups.count)])
+    /// The groups as lines of `perLine` (default `groupsPerLine`; anything below 1 is 1).
+    public static func lines(_ groups: [String], perLine: Int = groupsPerLine) -> [[String]] {
+        let width = max(perLine, 1)
+        return stride(from: 0, to: groups.count, by: width).map { start in
+            Array(groups[start ..< min(start + width, groups.count)])
         }
+    }
+
+    /// What VoiceOver announces when a scan's result appears (MSGR-11.21-IOS): the match or mismatch text for a result
+    /// that newly appears or changes, never a cleared one. Scan code clears the result first, so the same result on a
+    /// second scan is announced again.
+    public static func scanAnnouncement(
+        previous: SafetyNumberComparison?,
+        current: SafetyNumberComparison?
+    ) -> String? {
+        guard let current, current != previous else { return nil }
+        return current == .match ? matchText : mismatchText
     }
 
     /// VoiceOver reads the groups one by one, digit by digit ("3 0 0 3 5, 4 4 7 …").

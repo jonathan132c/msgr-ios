@@ -4,10 +4,11 @@ import MsgrStorage
 import SwiftUI
 
 /// The Verify safety number screen (MSGR-2.7-IOS), pushed from the conversation header: a back chevron and the title,
-/// the 60 digits as 12 groups of 5 in JetBrains Mono, the QR code of our scannable fingerprint, Scan code (the camera,
-/// iOS only), the match / mismatch banner and the Mark as verified toggle. Every value comes from `SafetyNumberStyle`
-/// and `SafetyNumberPresenter`. Registered as the sensitive `.conversation` screen, like the conversation it belongs
-/// to.
+/// the 60 digits as 12 groups of 5 in JetBrains Mono (4 groups per line, or 3/2/1 when 4 do not fit at large Dynamic
+/// Type), the QR code of our scannable fingerprint, Scan code (the camera, iOS only), the match / mismatch banner and
+/// the Mark as verified toggle. Every value comes from `SafetyNumberStyle` and `SafetyNumberPresenter`. A scan's match
+/// / mismatch result is also announced to VoiceOver (`SafetyNumberPresenter.scanAnnouncement`). Registered as the
+/// sensitive `.conversation` screen, like the conversation it belongs to.
 public struct SafetyNumberView: View {
     @Bindable private var model: SafetyNumberModel
     private let onBack: @MainActor () -> Void
@@ -34,6 +35,11 @@ public struct SafetyNumberView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(SafetyNumberStyle.screenBackground.ignoresSafeArea())
+        .onChange(of: model.scanResult) { previous, current in
+            if let announcement = SafetyNumberPresenter.scanAnnouncement(previous: previous, current: current) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
         .msgrSensitiveScreen(.conversation)
         .task { await model.load() }
         #if os(iOS)
@@ -125,17 +131,12 @@ public struct SafetyNumberView: View {
         }
     }
 
+    /// The first of `SafetyNumberPresenter.lineWidths` whose grid fits the tile's width; a group never wraps or
+    /// truncates mid-group. `ViewThatFits` renders only the chosen grid, so there are always 12 group elements.
     private var digits: some View {
-        VStack(spacing: SafetyNumberStyle.lineGap) {
-            ForEach(Array(SafetyNumberPresenter.lines(model.groups).enumerated()), id: \.offset) { _, line in
-                HStack(spacing: SafetyNumberStyle.groupGap) {
-                    ForEach(Array(line.enumerated()), id: \.offset) { _, group in
-                        Text(group)
-                            .font(SafetyNumberStyle.digitFont)
-                            .foregroundStyle(SafetyNumberStyle.digits)
-                            .accessibilityIdentifier("safety-number-group")
-                    }
-                }
+        ViewThatFits(in: .horizontal) {
+            ForEach(SafetyNumberPresenter.lineWidths, id: \.self) { perLine in
+                grid(perLine: perLine)
             }
         }
         .frame(maxWidth: .infinity)
@@ -147,6 +148,24 @@ public struct SafetyNumberView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(SafetyNumberPresenter.accessibilityLabel(model.groups))
         .accessibilityIdentifier("safety-number-digits")
+    }
+
+    private func grid(perLine: Int) -> some View {
+        let lines = SafetyNumberPresenter.lines(model.groups, perLine: perLine)
+        return VStack(spacing: SafetyNumberStyle.lineGap) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                HStack(spacing: SafetyNumberStyle.groupGap) {
+                    ForEach(Array(line.enumerated()), id: \.offset) { _, group in
+                        Text(group)
+                            .font(SafetyNumberStyle.digitFont)
+                            .foregroundStyle(SafetyNumberStyle.digits)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .accessibilityIdentifier("safety-number-group")
+                    }
+                }
+            }
+        }
     }
 
     private func scanBanner(_ result: SafetyNumberComparison) -> some View {

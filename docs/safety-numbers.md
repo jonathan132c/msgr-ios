@@ -12,8 +12,9 @@ changing anything here changes every user's safety number.
   the UUID's text and never a phone number. An ACI is matched case-insensitively.
 - **Keys**: the remote key is the peer's stored identity key (the lowest device id's `identity_keys` row; identity is
   per account); the local key is the Keychain identity key pair's public key.
-- **Displayable**: 60 ASCII digits, the same whichever side computes it; shown as 12 groups of 5 (3 lines of 4) in
-  JetBrains Mono (`SafetyNumberDigits`).
+- **Displayable**: 60 ASCII digits, the same whichever side computes it; shown as 12 groups of 5 (3 lines of 4,
+  falling back to 3/2/1 groups per line when 4 do not fit at large Dynamic Type) in JetBrains Mono
+  (`SafetyNumberDigits`).
 
 ## The QR code
 
@@ -51,5 +52,8 @@ msgr's vector — the same two keys with ACI identifiers:
 A peer's identity key changing (re-registration) is recorded in the same transaction that replaces the key: the row
 becomes `changedUnverified` (the verified flag is cleared), and one "Your safety number with X has changed" system row
 (`system_type = 'identityChanged'`) is inserted per new key. Sending is refused until the user taps **Accept new
-safety number**, which trusts the key without verifying it. The badge (conversation header, chat-list row) shows only
-while every device row of the peer is verified.
+safety number**, which trusts the key without verifying it; if that write fails, the banner stays and says "Could not
+save. Try again.". The badge (conversation header, chat-list row) shows only while every device row of the peer is
+verified. **Mark as verified** verifies only the device rows holding the key the screen displayed (the lowest device
+id's), so a device with a different or changed key keeps the contact unverified (or blocked) until that key is
+accepted or compared.
