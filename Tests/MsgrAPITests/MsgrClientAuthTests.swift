@@ -9,7 +9,7 @@ final class MsgrClientAuthTests: XCTestCase {
         XCTAssertEqual(credential.authorizationHeaderValue, "Basic QS4xOnA=")
     }
 
-    func testDeviceAuthRequestCarriesBasicAuthAndJSONContentType() async throws {
+    func testBodylessDeviceAuthRequestCarriesBasicAuthWithoutContentType() async throws {
         let (client, host) = StubURLProtocol.makeClient(
             responding: StubResponse(status: 200, body: Data(#"{"oneTime":3,"pqOneTime":4}"#.utf8)),
             credential: credential
@@ -20,12 +20,12 @@ final class MsgrClientAuthTests: XCTestCase {
         XCTAssertEqual(count, PreKeyCount(oneTime: 3, pqOneTime: 4))
         let captured = try XCTUnwrap(StubURLProtocol.requests(host: host).first)
         XCTAssertEqual(captured.value(forHTTPHeaderField: "Authorization"), "Basic QS4xOnA=")
-        XCTAssertEqual(captured.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertNil(captured.value(forHTTPHeaderField: "Content-Type"))
         XCTAssertEqual(captured.httpMethod, "GET")
         XCTAssertEqual(captured.url?.path(), "/v1/keys/count")
     }
 
-    func testEveryDeviceAuthRouteCarriesBasicAuthAndJSONContentType() async throws {
+    func testEveryDeviceAuthRouteCarriesBasicAuthAndContentTypeOnlyWithBody() async throws {
         let (client, host) = StubURLProtocol.makeClient(responding: StubResponse(status: 200), credential: credential)
         let key = SignedPreKey(keyId: 1, publicKey: Data([5]), signature: Data([6]))
 
@@ -50,7 +50,10 @@ final class MsgrClientAuthTests: XCTestCase {
         for request in captured {
             let route = "\(request.httpMethod ?? "?") \(request.url?.path() ?? "?")"
             XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Basic QS4xOnA=", route)
-            XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json", route)
+            XCTAssertEqual(
+                request.value(forHTTPHeaderField: "Content-Type"),
+                request.httpBody == nil ? nil : "application/json", route
+            )
         }
     }
 
