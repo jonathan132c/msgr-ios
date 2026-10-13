@@ -19,18 +19,8 @@ struct NumberEntryScreen: View {
         ) {
             HStack(spacing: MsgrMetric.screenPadding / 2) {
                 countryPicker
-                TextField("Phone number", text: $text, prompt: Text("+1 (555) 010-1234"))
-                    .modifier(PhoneFieldTraits())
+                PhoneNumberField(text: $text)
                     .modifier(RegistrationFieldStyle())
-                    // iOS does not expose a TextField's title to VoiceOver once a prompt is set; label it explicitly.
-                    .accessibilityLabel("Phone number")
-                    .accessibilityIdentifier("registration-number-field")
-                    .onChange(of: text) { _, newValue in
-                        let formatted = PhoneNumberFormatter.format(newValue)
-                        if formatted != newValue {
-                            text = formatted
-                        }
-                    }
             }
         } actions: {
             PrimaryButton(
@@ -78,20 +68,5 @@ struct NumberEntryScreen: View {
     private var nationalDigits: String {
         guard let currentCode else { return digits }
         return String(digits.dropFirst(currentCode.dialCode.count))
-    }
-}
-
-/// Keyboard traits for the number field. `.numbersAndPunctuation` (not `.phonePad`, which lacks "(" ")" and space)
-/// so a UI test can type the formatted number literally.
-private struct PhoneFieldTraits: ViewModifier {
-    func body(content: Content) -> some View {
-        #if os(iOS)
-            content
-                .textContentType(.telephoneNumber)
-                .keyboardType(.numbersAndPunctuation)
-                .autocorrectionDisabled()
-        #else
-            content
-        #endif
     }
 }

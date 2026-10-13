@@ -27,7 +27,8 @@ import SwiftUI
 /// Settings tab's Privacy screen). While the app lock is locked the shell shows `AppLockView` INSTEAD of the tabs, so
 /// the conversation list is not in the view hierarchy until the owner authenticates; entering the background stamps the
 /// time and returning after more than 30 s locks again. The persisted Block screenshots preference is published as
-/// `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below.
+/// `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below. The Privacy screen's Username row pushes the Username
+/// screen (MSGR-4.9-IOS), built per push by `usernameFactory`.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -45,7 +46,7 @@ public struct ShellView: View {
         if case let .registered(credential) = route {
             let setup = environment.makePreKeySetup(credential: credential)
             _preKeySetup = State(initialValue: setup)
-            _chatList = State(initialValue: environment.makeChatList())
+            _chatList = State(initialValue: environment.makeChatList(credential: credential))
             _delivery = State(initialValue: environment.makeDelivery(credential: credential, preKeySetup: setup))
             let lock = environment.makeAppLock()
             _appLock = State(initialValue: lock)
@@ -61,7 +62,7 @@ public struct ShellView: View {
                     let setup = AppEnvironment.launch.makePreKeySetup(credential: credential)
                     setup?.start()
                     preKeySetup = setup
-                    chatList = AppEnvironment.launch.makeChatList()
+                    chatList = AppEnvironment.launch.makeChatList(credential: credential)
                     let live = AppEnvironment.launch.makeDelivery(credential: credential, preKeySetup: setup)
                     live?.foreground()
                     delivery = live
@@ -87,20 +88,25 @@ public struct ShellView: View {
                 } else if let appLock, appLock.isLocked {
                     AppLockView(controller: appLock)
                 } else {
-                    MainTabView(chatList: chatList, makeConversation: conversationFactory, privacy: privacy)
-                        .overlay(alignment: .top) {
-                            if delivery?.state == .signedInElsewhere {
-                                SignedInElsewhereBanner()
-                            } else if preKeySetup?.state == .finishing {
-                                FinishingSetupBanner()
-                            }
+                    MainTabView(
+                        chatList: chatList,
+                        makeConversation: conversationFactory,
+                        privacy: privacy,
+                        makeUsername: usernameFactory
+                    )
+                    .overlay(alignment: .top) {
+                        if delivery?.state == .signedInElsewhere {
+                            SignedInElsewhereBanner()
+                        } else if preKeySetup?.state == .finishing {
+                            FinishingSetupBanner()
                         }
-                        .task {
-                            preKeySetup?.start()
-                            if scenePhase == .active {
-                                delivery?.foreground()
-                            }
+                    }
+                    .task {
+                        preKeySetup?.start()
+                        if scenePhase == .active {
+                            delivery?.foreground()
                         }
+                    }
                 }
             }
         }
@@ -119,6 +125,15 @@ public struct ShellView: View {
         }
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
         .preferredColorScheme(.dark)
+    }
+
+    /// The Username screen (MSGR-4.9-IOS) for the registered credential, tied to the Privacy screen's model so its
+    /// Username row follows; nil before registration.
+    private var usernameFactory: UsernameFactory? {
+        guard case let .registered(credential) = route, let privacy else { return nil }
+        return {
+            AppEnvironment.launch.makeUsername(credential: credential, privacy: privacy)
+        }
     }
 
     /// The conversation screens for the registered credential (MSGR-4.6-IOS), or nil before registration.

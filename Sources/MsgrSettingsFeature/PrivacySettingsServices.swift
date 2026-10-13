@@ -28,9 +28,10 @@ public struct LinkedDeviceCount: Equatable, Sendable {
     }
 }
 
-/// The account facts the Privacy screen shows but other tickets own: the username (MSGR-4.9-IOS), linked devices
-/// (MSGR-7.3-IOS) and secure backups (MSGR-9.3-IOS). Until those land the live shell passes `unknown` and the rows
-/// show honest values (Not set / None / Off); only the DEBUG fixture carries the artboard's.
+/// The account facts the Privacy screen shows but other screens own: the username (MSGR-4.9-IOS: the live shell reads
+/// the stored one, and the Username screen updates it through `PrivacySettingsModel.setUsername`), linked devices
+/// (MSGR-7.3-IOS) and secure backups (MSGR-9.3-IOS). Until those last two land the rows show honest values (None /
+/// Off); only the DEBUG fixture carries the artboard's.
 public struct AccountSummary: Equatable, Sendable {
     public let username: String?
     public let linkedDevices: LinkedDeviceCount?
