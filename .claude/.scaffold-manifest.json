@@ -18,7 +18,6 @@
     "hooks/testq_state.py": "scaffold-bootstrap",
     "hooks/turn-limit.sh": "scaffold-bootstrap",
     "settings.json": "scaffold-bootstrap",
-    "skills/quality-gate/SKILL.md": "scaffold-bootstrap",
     "skills/run-format/SKILL.md": "scaffold-bootstrap",
     "skills/run-xcodeproj/SKILL.md": "scaffold-bootstrap",
     "workflows/domain-review.js": "scaffold-bootstrap"
@@ -42,7 +41,6 @@
     "hooks/testq_state.py": "bb61a4eaebaf81c631c97feba7e43710f1bb00d574a667adf0d60f30d9f2b28b",
     "hooks/turn-limit.sh": "bb61a4eaebaf81c631c97feba7e43710f1bb00d574a667adf0d60f30d9f2b28b",
     "settings.json": "bb61a4eaebaf81c631c97feba7e43710f1bb00d574a667adf0d60f30d9f2b28b",
-    "skills/quality-gate/SKILL.md": "bb61a4eaebaf81c631c97feba7e43710f1bb00d574a667adf0d60f30d9f2b28b",
     "skills/run-format/SKILL.md": "bb61a4eaebaf81c631c97feba7e43710f1bb00d574a667adf0d60f30d9f2b28b",
     "skills/run-xcodeproj/SKILL.md": "bb61a4eaebaf81c631c97feba7e43710f1bb00d574a667adf0d60f30d9f2b28b",
     "workflows/domain-review.js": "bb61a4eaebaf81c631c97feba7e43710f1bb00d574a667adf0d60f30d9f2b28b"
@@ -66,12 +64,18 @@
     "hooks/testq_state.py": "c5714ecf9aef08a133d444cc748d91dc1c8e1d67bf273a61e2bc3d2421faf70e",
     "hooks/turn-limit.sh": "072bb8acbb7a206f24025e0eab51ae49573ebefc236aabfb7b7408c3572cd005",
     "settings.json": "c1d97a0d9586b4a2c2f3ce781aa0ccb22dfbb1f997ccb050f69799cb7e98e820",
-    "skills/quality-gate/SKILL.md": "5d7094bd881d32475c37706c088de3a2191fff45b85f077a8673cc4b17764233",
     "skills/run-format/SKILL.md": "294b22a11d657c0c61672492c0cb120a5d4101105066d67c391be45002a67801",
     "skills/run-xcodeproj/SKILL.md": "003672dddde26404a768dabf12b558ef72e1d54f5e82ef5ba6e0a6c6caaf3cda",
     "workflows/domain-review.js": "5fa94de74aa1ea462d494e98c7b895c21be65c34f583404b8db89df994dd66d0"
   },
   "generator": "scaffold-bootstrap",
   "generator_input_sha": "bb61a4eaebaf81c631c97feba7e43710f1bb00d574a667adf0d60f30d9f2b28b",
+  "repository_owned": {
+    "skills/quality-gate/SKILL.md": {
+      "previous_sha256": "5d7094bd881d32475c37706c088de3a2191fff45b85f077a8673cc4b17764233",
+      "reason": "Repository maintains this canonical source alongside its own CI and runtime contracts; preserve its committed implementation during additive scaffolding.",
+      "reviewed_sha256": "566cdb40b82084344fec2201ee762443290b40d3dc0cc5c6cda4d9288c745c12"
+    }
+  },
   "version": 1
 }
