@@ -29,6 +29,9 @@ protocol NewMessageNotifying: Sendable {
 ///   (`NewMessageCoalescer`), so a backlog drain does not post one banner per stored text.
 /// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopPushDrain` (background-task expiry) ends it
 ///   early; either way what was stored is reported and the rest stays queued for the next drain.
+/// - An incoming attachment message is a new message like a text ("New message" only); its files are downloaded by
+///   `AttachmentDownloader` after the envelope was acked and after every drain — never inside the envelope's
+///   transaction, so the ack-after-commit contract is unchanged (MSGR-5.5-IOS).
 /// - The push token is sent hex-encoded with `PUT /accounts/push` and never logged; `signOut` deletes it
 ///   (best-effort) and stops the coordinator. Nothing here logs.
 @Observable
@@ -45,6 +48,14 @@ final class DeliveryModel {
     struct Parts: Sendable {
         let coordinator: DeliveryCoordinator
         let messages: MessageStore
+        /// Fetches incoming attachments AFTER their envelopes were acked (MSGR-5.5-IOS); nil in tests that need none.
+        var downloader: AttachmentDownloader?
+
+        init(coordinator: DeliveryCoordinator, messages: MessageStore, downloader: AttachmentDownloader? = nil) {
+            self.coordinator = coordinator
+            self.messages = messages
+            self.downloader = downloader
+        }
     }
 
     /// The coordinator's callbacks, routed back to the model.
@@ -159,6 +170,13 @@ final class DeliveryModel {
 
     private func drained() {
         preKeySetup?.rotateIfNeeded()
+        downloadAttachments()
+    }
+
+    /// Starts a download pass for every pending incoming file (a no-op when there is none).
+    private func downloadAttachments() {
+        guard let downloader = parts?.downloader else { return }
+        Task { await downloader.downloadPending() }
     }
 
     private func replaced() {
@@ -166,6 +184,7 @@ final class DeliveryModel {
     }
 
     private func newText(messageID: String) async {
+        downloadAttachments()
         guard !isAppActive, let notifier, let messages = parts?.messages else { return }
         let title = await Self.notificationTitle(messageID: messageID) {
             try? messages.notificationTitle(messageID: $0)

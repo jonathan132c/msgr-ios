@@ -50,6 +50,8 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     public let latestBody: String?
     /// The unsent composer text, or nil.
     public let draft: String?
+    /// What the newest message carries when it has a file (MSGR-5.5-IOS): its first file's summary, else nil.
+    public let latestAttachment: AttachmentSummary?
 
     public init(
         id: String,
@@ -60,7 +62,8 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         folderID: String?,
         lastMessageAt: Int64?,
         latestBody: String?,
-        draft: String?
+        draft: String?,
+        latestAttachment: AttachmentSummary? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -71,6 +74,7 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         self.lastMessageAt = lastMessageAt
         self.latestBody = latestBody
         self.draft = draft
+        self.latestAttachment = latestAttachment
     }
 }
 

@@ -12,4 +12,16 @@ final class InfoPlistTests: XCTestCase {
         XCTAssertFalse(usage.trimmingCharacters(in: .whitespaces).isEmpty)
         XCTAssertFalse(usage.contains("Signal"), "msgr must not use the Signal name")
     }
+
+    /// MSGR-5.5-IOS: Add attachment's Camera and Record voice message crash on first use without these.
+    func testTheAppDeclaresCameraAndMicrophoneUsageDescriptions() throws {
+        for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription"] {
+            let usage = try XCTUnwrap(
+                Bundle.main.object(forInfoDictionaryKey: key) as? String,
+                "Msgr.app has no \(key)"
+            )
+            XCTAssertFalse(usage.trimmingCharacters(in: .whitespaces).isEmpty, key)
+            XCTAssertFalse(usage.contains("Signal"), "msgr must not use the Signal name")
+        }
+    }
 }

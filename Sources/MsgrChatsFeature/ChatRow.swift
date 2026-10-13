@@ -118,12 +118,26 @@ public struct ChatRowPresenter: Sendable {
         AvatarMonogram.tintIndex(for: id, count: count)
     }
 
-    /// "Draft: <draft>" when a non-blank draft exists, else the latest body, else "".
+    /// "Draft: <draft>" when a non-blank draft exists, else the latest body, else the latest attachment's summary
+    /// ("Photo", "View-once photo", "Voice message", the file name or "File"; MSGR-5.5-IOS), else "".
     public static func preview(for entry: ChatListEntry) -> String {
         if let draft = entry.draft, !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return "Draft: \(draft)"
         }
-        return entry.latestBody ?? ""
+        if let body = entry.latestBody, !body.isEmpty {
+            return body
+        }
+        return entry.latestAttachment.map(attachmentPreview) ?? ""
+    }
+
+    /// The chat-list line for a caption-less attachment message.
+    public static func attachmentPreview(_ summary: AttachmentSummary) -> String {
+        switch summary {
+        case .photo: "Photo"
+        case .viewOncePhoto: "View-once photo"
+        case .voiceMessage: "Voice message"
+        case let .file(name): name.flatMap { $0.isEmpty ? nil : $0 } ?? "File"
+        }
     }
 
     /// "Pinned" for the pinned note to self; otherwise HH:mm today, "Yesterday", the short weekday within the last

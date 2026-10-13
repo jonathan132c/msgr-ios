@@ -19,6 +19,9 @@ public enum MsgrColor {
     /// The quoted-reply block inside an outgoing bubble: `onAccent` at 12 % over `accent`
     /// (design/msgr/Conversation.dc.html, `rgba(17,26,0,0.12)`).
     public static let quoteOnAccent = Color(hex: 0x111A00).opacity(0.12)
+    /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's
+    /// `#4A565B`); the played portion is `accent`.
+    public static let waveformRest = Color(hex: 0x4A565B)
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation
@@ -269,6 +272,35 @@ public enum MsgrMetric {
     public static let composerGap: CGFloat = 8
     /// Horizontal padding inside the message field.
     public static let composerFieldPadding: CGFloat = 14
+
+    // MARK: Attachments (design/msgr/Conversation.dc.html: the voice note and the view-once photo, MSGR-5.5-IOS)
+
+    /// Side of a voice message's play button.
+    public static let voicePlayButtonSize: CGFloat = 44
+    /// Corner radius of a voice message's play button.
+    public static let voicePlayButtonCornerRadius: CGFloat = 15
+    /// Width of one waveform bar.
+    public static let waveformBarWidth: CGFloat = 3
+    /// Gap between two waveform bars.
+    public static let waveformBarGap: CGFloat = 3
+    /// Corner radius of a waveform bar.
+    public static let waveformBarCornerRadius: CGFloat = 2
+    /// Height of the loudest waveform bar.
+    public static let waveformMaxHeight: CGFloat = 28
+    /// Height of a silent waveform bar (still visible).
+    public static let waveformMinHeight: CGFloat = 3
+    /// Gap between a voice message's play button, waveform and chip.
+    public static let voiceRowGap: CGFloat = 10
+    /// The voice chip's text ("0:42 · 1x").
+    public static let voiceChipSize: CGFloat = 13
+    /// Height of a view-once photo bubble.
+    public static let viewOnceBubbleHeight: CGFloat = 48
+    /// Width of a view-once bubble's dashed border.
+    public static let viewOnceBorderWidth: CGFloat = 1.5
+    /// The tallest a photo thumbnail draws inside a bubble.
+    public static let attachmentImageMaxHeight: CGFloat = 240
+    /// Side of a file attachment's document glyph.
+    public static let fileIconSize: CGFloat = 28
 
     // MARK: Privacy (design/msgr/Privacy.dc.html)
 

@@ -14,6 +14,8 @@ public struct ConversationView: View {
     private let onBack: @MainActor () -> Void
 
     @Environment(\.scenePhase) private var scenePhase
+    /// Passed on to the view-once viewer's SecureContainer (MSGR-4.8-IOS's Block screenshots).
+    @Environment(\.msgrBlockScreenshots) private var blockScreenshots
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -43,6 +45,50 @@ public struct ConversationView: View {
         .onChange(of: scenePhase) { _, phase in
             model.isAppActive = phase == .active
         }
+        .sheet(isPresented: previewingAttachment) {
+            if let draft = model.attachmentDraft {
+                AttachmentPreviewSheet(model: model, draft: draft)
+                    .presentationDetents([.medium, .large])
+            }
+        }
+        #if os(iOS)
+        .fullScreenCover(isPresented: viewingOnce) { viewOnceViewer }
+        #else
+        .sheet(isPresented: viewingOnce) { viewOnceViewer }
+        #endif
+    }
+
+    /// The preview sheet is up while a picked file waits; swiping it away cancels the pick.
+    private var previewingAttachment: Binding<Bool> {
+        Binding(
+            get: { model.attachmentDraft != nil },
+            set: { presented in
+                if !presented, model.attachmentDraft != nil {
+                    model.cancelAttachment()
+                }
+            }
+        )
+    }
+
+    /// The view-once viewer is up while a photo is shown; however it is dismissed, the photo is consumed.
+    private var viewingOnce: Binding<Bool> {
+        Binding(
+            get: { model.viewOnce != nil },
+            set: { presented in
+                if !presented {
+                    model.closeViewOnce()
+                }
+            }
+        )
+    }
+
+    @ViewBuilder
+    private var viewOnceViewer: some View {
+        if let presentation = model.viewOnce {
+            ViewOnceViewer(presentation: presentation, blockScreenshots: blockScreenshots) {
+                model.closeViewOnce()
+            }
+        }
     }
 
     private var messageList: some View {
@@ -51,6 +97,7 @@ public struct ConversationView: View {
                 ForEach(model.rows) { row in
                     MessageBubbleView(
                         row: row,
+                        model: model,
                         onQuote: { model.quote(messageID: row.id) },
                         onResetSession: { model.resetSecureSession() }
                     )
@@ -61,6 +108,13 @@ public struct ConversationView: View {
                         .foregroundStyle(ConversationStyle.typingText)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("conversation-typing")
+                }
+                if let notice = model.attachmentNotice {
+                    Text(notice)
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.noticeText)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityIdentifier("conversation-attachment-notice")
                 }
                 if model.sendFailed {
                     Text("Message not sent.")

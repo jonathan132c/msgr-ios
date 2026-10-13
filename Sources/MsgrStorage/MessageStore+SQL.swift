@@ -26,6 +26,8 @@ extension MessageStore {
         switch content {
         case let .text(timestamp, body, quote):
             try applyText(timestamp: timestamp, body: body, quote: quote, from: source, db: db)
+        case let .attachment(timestamp, body, attachments):
+            try applyAttachment(timestamp: timestamp, body: body, attachments: attachments, from: source, db: db)
         case let .receipt(type, timestamps):
             try applyReceipt(type, timestamps: timestamps, from: source, db: db)
         case let .typing(started):
@@ -267,19 +269,23 @@ extension MessageStore {
             """,
             arguments: [conversationID, limit]
         )
+        let attachments = try descriptors(db, messageIDs: rows.map { row -> String in row["id"] })
         return try ConversationSnapshot(
             id: conversation["id"],
             title: conversation["title"],
             isVerified: false,
             timerSeconds: conversation["timer_seconds"],
             typingSince: typingSince,
-            messages: rows.map(message(from:))
+            messages: rows.map { try message(from: $0, attachments: attachments) }
         )
     }
 
     /// One `ConversationMessage` from a `fetchSnapshot` row; the quote author arrives resolved to me / peer / unknown,
     /// never an aci.
-    private static func message(from row: Row) throws -> ConversationMessage {
+    private static func message(
+        from row: Row,
+        attachments: [String: [AttachmentDescriptor]]
+    ) throws -> ConversationMessage {
         guard let direction = MessageDirection(rawValue: row["direction"]),
               let kind = MessageKind(rawValue: row["kind"])
         else { throw MsgrStorageError.corruptRecord }
@@ -297,7 +303,8 @@ extension MessageStore {
             quote: quoteAuthor.map { raw in
                 guard let author = QuoteAuthor(rawValue: raw) else { throw MsgrStorageError.corruptRecord }
                 return QuotePreview(author: author, text: row["quote_text"])
-            }
+            },
+            attachments: attachments[row["id"]] ?? []
         )
     }
 

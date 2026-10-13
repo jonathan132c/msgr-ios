@@ -29,23 +29,31 @@ public actor MessageSender {
     let client: MsgrClient
     let clock: PreKeyClock
     let preferences: @Sendable () -> PrivacyPreferences
+    /// Where attachment ciphertext is PUT (MSGR-5.5-IOS): the background session on iOS, any session in tests.
+    let transport: any AttachmentObjectTransport
+    /// Where a sent attachment's local copy is kept, re-sealed under its own key (and its outbox ciphertext waits).
+    let attachmentStore: EncryptedAttachmentStore
     private let context = NullContext()
     private var lastTimestamp: Int64 = 0
 
     /// `client` must carry this device's credential: its aci and device id are the local protocol address, and
-    /// `/keys` and `/messages` are device-auth routes.
+    /// `/keys` and `/messages` are device-auth routes. `transport` and `attachmentStore` serve `sendAttachment`.
     public init(
         store: MsgrSignalProtocolStore,
         messages: MessageStore,
         client: MsgrClient,
         clock: PreKeyClock = .system,
-        preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults }
+        preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults },
+        transport: any AttachmentObjectTransport = URLSessionAttachmentTransport(),
+        attachmentStore: EncryptedAttachmentStore = EncryptedAttachmentStore()
     ) {
         self.store = store
         self.messages = messages
         self.client = client
         self.clock = clock
         self.preferences = preferences
+        self.transport = transport
+        self.attachmentStore = attachmentStore
     }
 
     // MARK: - Public API
@@ -197,10 +205,11 @@ public actor MessageSender {
     }
 
     /// What a submission error means once no retry is left.
-    private static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
+    static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
         switch error {
         case .mismatchedDevices, .staleDevices: .deviceListRejected
         case .missingCredential: .missingCredential
+        case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
         default: .network
         }
     }
@@ -315,7 +324,7 @@ extension MessageSender {
     }
 
     /// This device's protocol address: the credential's aci, lowercased, and its device id.
-    private func localAddress() throws(MessageSendFailure) -> ProtocolAddress {
+    func localAddress() throws(MessageSendFailure) -> ProtocolAddress {
         guard let credential = client.credential, let deviceId = UInt32(exactly: credential.deviceId) else {
             throw .missingCredential
         }
@@ -336,14 +345,14 @@ extension MessageSender {
 
     /// The clock's milliseconds, strictly above every timestamp this sender handed out, so two documents never share
     /// one (a receipt names a message by its timestamp).
-    private func nextTimestamp() -> Int64 {
+    func nextTimestamp() -> Int64 {
         let now = Int64(clamping: clock.nowMilliseconds)
         lastTimestamp = max(now, lastTimestamp + 1)
         return lastTimestamp
     }
 
     /// Runs one store call, passing `.conversationNotFound` through and mapping anything else to `.storage`.
-    private func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
+    func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
         do {
             return try body()
         } catch MsgrStorageError.conversationNotFound {

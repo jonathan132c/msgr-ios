@@ -51,12 +51,12 @@ final class ConversationUITests: XCTestCase {
         XCTAssertFalse(video.isEnabled, "Video call is enabled before MSGR-8.3-IOS")
         XCTAssertFalse(voice.isEnabled, "Voice call is enabled before MSGR-8.3-IOS")
 
-        // MSGR-11.14-IOS: the inert composer buttons are disabled, not announced as live controls.
+        // MSGR-5.5-IOS: Add attachment and Record voice message are live controls.
         let attachment = app.buttons["conversation-add-attachment"]
         let record = app.buttons["conversation-record-voice"]
         XCTAssertTrue(attachment.exists && record.exists, "the composer buttons are missing")
-        XCTAssertFalse(attachment.isEnabled, "Add attachment is enabled before MSGR-5.5-IOS")
-        XCTAssertFalse(record.isEnabled, "Record voice message is enabled before MSGR-5.5-IOS")
+        XCTAssertTrue(attachment.isEnabled, "Add attachment is disabled")
+        XCTAssertTrue(record.isEnabled, "Record voice message is disabled")
     }
 
     @MainActor

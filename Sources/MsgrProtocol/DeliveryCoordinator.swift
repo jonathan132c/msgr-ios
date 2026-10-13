@@ -12,7 +12,7 @@ public enum DeliveryFailure: Error, Equatable, Sendable {
 
 /// What one drain applied.
 public struct DrainResult: Equatable, Sendable {
-    /// The ids of the incoming texts stored by this drain, in processing order.
+    /// The ids of the incoming texts and attachment messages stored by this drain, in processing order.
     public let newTexts: [String]
 
     public init(newTexts: [String]) {
@@ -267,8 +267,12 @@ public actor DeliveryCoordinator {
     private func apply(_ envelope: IncomingEnvelope) async -> (decision: SocketAckDecision, newText: String?) {
         do throws(EnvelopeFailure) {
             let outcome = try await processor.process(envelope)
-            if case let .storedText(messageID, _) = outcome {
+            switch outcome {
+            case let .storedText(messageID, _), let .storedAttachment(messageID, _):
+                // An attachment message notifies like a text ("New message"); its files download after the ack.
                 return (.ack, messageID)
+            default:
+                break
             }
             return (.ack, nil)
         } catch .unsupportedEnvelopeType, .invalidEnvelope {

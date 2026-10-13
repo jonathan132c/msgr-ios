@@ -114,6 +114,32 @@ final class ChatRowPresenterTests: XCTestCase {
         XCTAssertEqual(presenter.row(for: entry(body: nil)).preview, "")
     }
 
+    func testACaptionlessAttachmentPreviewsItsSummary() {
+        func preview(_ summary: AttachmentSummary?, body: String? = nil, draft: String? = nil) -> String {
+            let entry = ChatListEntry(
+                id: "c",
+                kind: .direct,
+                title: "Mara",
+                unreadCount: 0,
+                pinned: false,
+                folderID: nil,
+                lastMessageAt: 1,
+                latestBody: body,
+                draft: draft,
+                latestAttachment: summary
+            )
+            return presenter.row(for: entry).preview
+        }
+        XCTAssertEqual(preview(.photo), "Photo")
+        XCTAssertEqual(preview(.viewOncePhoto), "View-once photo")
+        XCTAssertEqual(preview(.voiceMessage), "Voice message")
+        XCTAssertEqual(preview(.file(name: "contract.pdf")), "contract.pdf")
+        XCTAssertEqual(preview(.file(name: nil)), "File")
+        XCTAssertEqual(preview(.photo, body: "look"), "look", "a caption wins")
+        XCTAssertEqual(preview(.photo, draft: "hm"), "Draft: hm")
+        XCTAssertEqual(preview(nil), "")
+    }
+
     func testBadgeAndVoiceOverLabel() {
         let unread = presenter.row(for: entry(unread: 2, at: at(0, 14, 6), body: "Call me"))
         XCTAssertEqual(unread.badgeText, "2")

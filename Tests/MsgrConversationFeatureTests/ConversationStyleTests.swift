@@ -68,6 +68,27 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertFalse(SwipeToQuote.quotes(CGSize(width: 30, height: 0)), "a short drag quoted")
     }
 
+    /// MSGR-5.5-IOS: the voice note and the view-once photo as the artboard draws them.
+    func testTheVoiceNoteAndViewOnceMatchTheArtboard() {
+        XCTAssertEqual(ConversationStyle.voicePlaySize, 44)
+        XCTAssertEqual(ConversationStyle.voicePlayCornerRadius, 15)
+        assertColor(ConversationStyle.voicePlayFill, 0xC8F169, "voicePlayFill")
+        assertColor(ConversationStyle.voicePlayGlyph, 0x111A00, "voicePlayGlyph")
+        XCTAssertEqual(ConversationStyle.waveformBarWidth, 3)
+        XCTAssertEqual(ConversationStyle.waveformBarGap, 3)
+        XCTAssertEqual(ConversationStyle.waveformBarCornerRadius, 2)
+        XCTAssertEqual(ConversationStyle.waveformMaxHeight, 28)
+        assertColor(ConversationStyle.waveformPlayed, 0xC8F169, "waveformPlayed")
+        assertColor(ConversationStyle.waveformRest, 0x4A565B, "waveformRest")
+        assertColor(ConversationStyle.voiceChipText, 0x9BA7A6, "voiceChipText")
+        XCTAssertEqual(ConversationStyle.voiceChipSize, 13)
+        XCTAssertEqual(ConversationStyle.viewOnceHeight, 48)
+        assertColor(ConversationStyle.viewOnceBorder, 0xC8F169, "viewOnceBorder")
+        XCTAssertEqual(VoiceWaveform.levels(nil).count, 24, "a waveform always draws 24 bars")
+        XCTAssertEqual(VoiceWaveform.height(255), 28)
+        XCTAssertEqual(VoiceWaveform.height(0), ConversationStyle.waveformMinHeight)
+    }
+
     func testGeometryMatchesTheArtboardAndTheTicket() {
         XCTAssertEqual(ConversationStyle.headerHeight, 56)
         XCTAssertEqual(ConversationStyle.avatarSize, 36, "the ticket's 36 pt avatar")

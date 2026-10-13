@@ -3,19 +3,23 @@ import MsgrCore
 import MsgrStorage
 
 /// The plaintext both clients encrypt (MSGR-4.6-IOS; `docs/content-schema.md` is the cross-client contract and its
-/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has three kinds:
+/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has four kinds:
 ///
 /// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"}}`
 ///   (`quote` absent when the text quotes nothing);
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
-/// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`.
+/// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`;
+/// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…"}` (MSGR-5.5-IOS; `body` is the
+///   optional caption, see `Attachment`).
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
 ///   produce the same bytes for the same document.
 /// - Decoding is tolerant: any key order, unknown fields ignored. It never throws: a document that is not valid JSON,
 ///   has `v != 1`, an unknown `kind`, or a known kind with a missing / mistyped field decodes to `.unsupported`, which
-///   the receiver stores as an Unsupported system row instead of dropping it.
+///   the receiver stores as an Unsupported system row instead of dropping it. An attachment document is unsupported
+///   unless every file has a UUID `attachmentId`, a 32-byte `key`, a 12-byte `nonce`, a 32-byte `digest`, a
+///   non-negative `size`, a `contentType` and `viewOnce`, and there is at least one file.
 public enum ContentDocument: Equatable, Sendable {
     /// The one version this build writes and reads.
     public static let version = 1
@@ -34,6 +38,8 @@ public enum ContentDocument: Equatable, Sendable {
     }
 
     case text(timestamp: Int64, body: String, quote: Quote?)
+    /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file.
+    case attachment(timestamp: Int64, body: String?, attachments: [Attachment])
     case receipt(ReceiptType, timestamps: [Int64])
     case typing(TypingAction, timestamp: Int64)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
@@ -68,6 +74,7 @@ public enum ContentDocument: Equatable, Sendable {
         var type: String?
         var timestamps: [Int64]?
         var action: String?
+        var attachments: [AttachmentWire]?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -77,6 +84,11 @@ public enum ContentDocument: Equatable, Sendable {
                 self.timestamp = timestamp
                 self.body = body
                 self.quote = quote
+            case let .attachment(timestamp, body, attachments):
+                kind = "attachment"
+                self.timestamp = timestamp
+                self.body = body
+                self.attachments = attachments.map(AttachmentWire.init)
             case let .receipt(type, timestamps):
                 kind = "receipt"
                 self.type = type.rawValue
@@ -96,6 +108,11 @@ public enum ContentDocument: Equatable, Sendable {
             case "text":
                 guard let timestamp, let body else { break }
                 return .text(timestamp: timestamp, body: body, quote: quote)
+            case "attachment":
+                guard let timestamp, let wires = attachments, !wires.isEmpty else { break }
+                let parsed = wires.compactMap(\.attachment)
+                guard parsed.count == wires.count else { break }
+                return .attachment(timestamp: timestamp, body: body, attachments: parsed)
             case "receipt":
                 guard let type = type.flatMap(ReceiptType.init(rawValue:)), let timestamps else { break }
                 return .receipt(type, timestamps: timestamps)

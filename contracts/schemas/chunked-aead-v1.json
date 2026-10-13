@@ -1,0 +1,30 @@
+{
+  "name": "chunked-aead-v1",
+  "sharedBy": ["MSGR-5.4-ANDROID", "MSGR-5.5-IOS", "MSGR-9.2-ANDROID", "MSGR-9.3-IOS"],
+  "algorithm": "AES-256-GCM",
+  "keyBytes": 32,
+  "baseNonceBytes": 12,
+  "tagBytes": 16,
+  "chunkPlaintextBytes": 1048576,
+  "emptyInput": "one empty final chunk",
+  "chunkNonce": "base nonce with its last 4 bytes XORed with the chunk index as a big-endian uint32",
+  "associatedData": "chunk index as a big-endian uint32, then one byte: 0x01 on the final chunk, 0x00 otherwise",
+  "output": "each chunk's ciphertext followed by its 16-byte tag, concatenated; length = size + 16 * max(1, ceil(size / 1048576))",
+  "vector": {
+    "keyHex": "4444444444444444444444444444444444444444444444444444444444444444",
+    "baseNonceHex": "555555555555555555555555",
+    "plaintext": "byte n = n mod 251",
+    "plaintextBytes": 1048676,
+    "outputBytes": 1048708,
+    "outputSha256": "2692b291c6c5b0079c360ea89925b29d1f16a6d56a636b93fd013b72dc0ddefa"
+  },
+  "chunkNonceVector": {
+    "baseNonceHex": "555555555555555555555555",
+    "index": 16909060,
+    "nonceHex": "555555555555555554575651"
+  },
+  "associatedDataVectors": [
+    {"index": 1, "final": false, "hex": "0000000100"},
+    {"index": 2, "final": true, "hex": "0000000201"}
+  ]
+}

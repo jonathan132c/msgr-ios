@@ -9,13 +9,13 @@ import SwiftUI
 /// Deliberate deviations from the artboard, following the ticket:
 /// - the header avatar is 36 pt (the artboard draws 40) and takes the conversation's chat-list tint
 ///   (`AvatarMonogram.tintIndex`), so a chat looks the same in the list and in the header;
-/// - the trailing composer button is Record voice message (inert until MSGR-5.5-IOS) while the draft is empty and
-///   Send once there is text — the artboard shows only the empty state;
+/// - the trailing composer button is Record voice message (hold to record, slide up to lock; MSGR-5.5-IOS) while the
+///   draft is empty and Send once there is text — the artboard shows only the empty state;
 /// - a muted "Message not sent." line under the list when the last send threw (the artboard has no failure state;
 ///   a per-row failed status and retry need a storage status and are a follow-up);
 /// - a quote bar above the composer shows the reply being written (swipe-to-quote needs one; the artboard has none);
-/// - elements owned by other tickets are not rendered: the pinned-message bar, the voice note, the view-once photo,
-///   the reaction chip, the "Edited ·" prefix and the timer subtitle (MSGR-5.3-IOS).
+/// - the voice note and the view-once photo (MSGR-5.5-IOS) draw as the artboard does; a photo thumbnail, a file row,
+///   the attachment preview sheet and the recording strip have no artboard and reuse the bubble and composer tokens.
 enum ConversationStyle {
     // MARK: Screen
 
@@ -112,6 +112,41 @@ enum ConversationStyle {
     /// The Send / Record voice message button: 44 pt square.
     static let sendButtonSize = MsgrMetric.minHitTarget
 
+    // MARK: Attachments (MSGR-5.5-IOS)
+
+    /// The voice note's play button: 44 pt, radius 15, `accent` fill with an `onAccent` glyph.
+    static let voicePlaySize = MsgrMetric.voicePlayButtonSize
+    static let voicePlayCornerRadius = MsgrMetric.voicePlayButtonCornerRadius
+    static let voicePlayFill = MsgrColor.accent
+    static let voicePlayGlyph = MsgrColor.onAccent
+    /// The waveform: 24 bars, 3 pt wide with 3 pt gaps, radius 2, at most 28 pt; played `accent`, unplayed
+    /// `waveformRest` (#4A565B).
+    static let waveformBarWidth = MsgrMetric.waveformBarWidth
+    static let waveformBarGap = MsgrMetric.waveformBarGap
+    static let waveformBarCornerRadius = MsgrMetric.waveformBarCornerRadius
+    static let waveformMaxHeight = MsgrMetric.waveformMaxHeight
+    static let waveformMinHeight = MsgrMetric.waveformMinHeight
+    static let waveformPlayed = MsgrColor.accent
+    static let waveformRest = MsgrColor.waveformRest
+    static let voiceRowGap = MsgrMetric.voiceRowGap
+    /// The chip ("0:42 · 1x"): `muted`, 13 pt, at least 44 pt tall to tap.
+    static let voiceChipText = MsgrColor.muted
+    static let voiceChipSize = MsgrMetric.voiceChipSize
+    /// The view-once bubble: 48 pt tall, a dashed `accent` border, `accent` text.
+    static let viewOnceHeight = MsgrMetric.viewOnceBubbleHeight
+    static let viewOnceBorder = MsgrColor.accent
+    static let viewOnceBorderWidth = MsgrMetric.viewOnceBorderWidth
+    static let viewOnceDash = MsgrMetric.dashLength
+    static let viewOnceText = MsgrColor.accent
+    /// The full-screen view-once viewer's backdrop.
+    static let viewerBackground = MsgrColor.background
+    static let attachmentImageMaxHeight = MsgrMetric.attachmentImageMaxHeight
+    static let fileIconSize = MsgrMetric.fileIconSize
+    /// The muted notice line ("This file is too large", the rate-limit line).
+    static let noticeText = MsgrColor.muted
+    /// The recording strip's live dot.
+    static let recordingIndicator = MsgrColor.warn
+
     // MARK: Type
 
     static func tint(index: Int) -> MsgrAvatarTint {
@@ -152,6 +187,11 @@ enum ConversationStyle {
     /// A system row's action button (Hanken 600, 13 pt).
     static var systemActionFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: systemSize)
+    }
+
+    /// The voice chip (Hanken 500, 13 pt).
+    static var voiceChipFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyMedium, size: voiceChipSize)
     }
 
     /// A quote's author (Hanken 600, 13 pt).

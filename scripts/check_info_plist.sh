@@ -1,15 +1,17 @@
 #!/bin/sh
 # Asserts the generated (source, not built) Info.plist keeps App Transport Security strict, an https://
-# MSGR_BASE_URL, the two keys the TestFlight upload needs, and the Face ID usage string App lock needs.
+# MSGR_BASE_URL, the two keys the TestFlight upload needs, the Face ID usage string App lock needs, and the camera and
+# microphone usage strings attachments need.
 #
 #   sh scripts/check_info_plist.sh [plist] [resolved MSGR_BASE_URL]
 #
 # Fails (exit 1) when the plist has NSAllowsArbitraryLoads (any variant) or NSExceptionDomains anywhere, or when
 # MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
 # or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when
-# NSFaceIDUsageDescription is missing or empty (App lock would never offer Face ID). A `$(SETTING)`
-# MSGR_BASE_URL is resolved through `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument
-# supplies the resolved value.
+# NSFaceIDUsageDescription is missing or empty (App lock would never offer Face ID), or when NSCameraUsageDescription
+# or NSMicrophoneUsageDescription is missing or empty (MSGR-5.5-IOS: the camera and the voice recorder would crash).
+# A `$(SETTING)` MSGR_BASE_URL is resolved through `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second
+# argument supplies the resolved value.
 set -eu
 
 plist=${1:-App/Info.plist}
@@ -59,5 +61,11 @@ faceid=$(plutil -extract NSFaceIDUsageDescription raw -o - "$plist" 2>/dev/null)
     fail "$plist has no NSFaceIDUsageDescription; App lock would never offer Face ID (passcode only)"
 [ -n "$faceid" ] || fail "NSFaceIDUsageDescription is empty; App lock would never offer Face ID (passcode only)"
 
+# MSGR-5.5-IOS: Add attachment's Camera and Record voice message crash the app without their usage strings.
+for key in NSCameraUsageDescription NSMicrophoneUsageDescription; do
+    usage=$(plutil -extract "$key" raw -o - "$plist" 2>/dev/null) || fail "$plist has no $key; the app would crash on first use"
+    [ -n "$usage" ] || fail "$key is empty; the app would crash on first use"
+done
+
 echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url, orientations set, build number from the build setting," \
-    "Face ID usage string set)"
+    "Face ID, camera and microphone usage strings set)"
