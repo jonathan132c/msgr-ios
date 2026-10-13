@@ -99,6 +99,41 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 5), "Back did not return to Chats")
     }
 
+    // MARK: - Safety numbers (MSGR-2.7-IOS)
+
+    /// AC4 + the Verify screen: the unverified fixture contact draws no check; the header's avatar and name open
+    /// Verify safety number with 12 digit groups, the QR code, Scan code and an off Mark as verified toggle; Back
+    /// returns to the conversation. The UI-test launch pins the safety number (`FixtureSafetyNumbers`).
+    @MainActor
+    func testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge() {
+        let app = Self.openConversation()
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 10))
+        XCTAssertFalse(Self.element("conversation-verified", in: app).exists, "an unverified contact shows the badge")
+
+        let entry = Self.element("conversation-safety-number", in: app)
+        XCTAssertTrue(entry.exists, "no way into Verify safety number")
+        XCTAssertGreaterThanOrEqual(entry.frame.height, 44)
+        entry.tap()
+
+        let title = Self.element("safety-number-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "Verify safety number never opened")
+        XCTAssertEqual(title.label, "Verify safety number")
+        XCTAssertTrue(Self.element("safety-number-qr", in: app).waitForExistence(timeout: 5), "no QR code")
+        let groups = app.descendants(matching: .any).matching(identifier: "safety-number-group")
+        XCTAssertEqual(groups.count, 12)
+        XCTAssertTrue(groups.allElementsBoundByIndex.allSatisfy { $0.label.count == 5 })
+        let scan = app.buttons["safety-number-scan"]
+        XCTAssertTrue(scan.exists, "no Scan code")
+        XCTAssertGreaterThanOrEqual(scan.frame.height, 44)
+        let toggle = app.switches["safety-number-mark-verified"]
+        XCTAssertTrue(toggle.exists, "no Mark as verified")
+        XCTAssertEqual(toggle.value as? String, "0", "an unverified contact's toggle is on")
+
+        app.buttons["safety-number-back"].tap()
+
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5), "Back did not return")
+    }
+
     // MARK: - Helpers
 
     @MainActor

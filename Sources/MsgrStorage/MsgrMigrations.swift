@@ -16,6 +16,7 @@ enum MsgrMigrations {
         "v6_undecryptable",
         "v7_preferences",
         "v8_username",
+        "v8_identity_change",
     ]
 
     static var migrator: DatabaseMigrator {
@@ -252,6 +253,53 @@ enum MsgrMigrations {
             // preferences row. NULL means no username. It is the server's last confirmed answer, written only by
             // PreferencesStore.writeUsername, so a preferences write (an upsert of the other columns) never clears it.
             try db.execute(sql: "ALTER TABLE preferences ADD COLUMN username TEXT")
+        }
+        migrator.registerMigration("v8_identity_change") { db in
+            // MSGR-2.7-IOS: safety numbers. A contact's identity key changing is recorded as a body-less system row
+            // (`system_type` = 'identityChanged', "Your safety number with X has changed"). As in v6, SQLite cannot
+            // ALTER a CHECK constraint, so `messages` is rebuilt as `messages_v8` with the widened CHECK and every
+            // other
+            // column, default, FK and UNIQUE exactly as v6 left them; rows are copied WITH their rowid, and the indexes
+            // and trigger DROP TABLE takes with it are recreated verbatim.
+            try db.execute(sql: """
+            CREATE TABLE messages_v8 (
+                id TEXT PRIMARY KEY NOT NULL,
+                conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                guid TEXT UNIQUE,
+                sender_aci TEXT,
+                sender_device_id INTEGER,
+                timestamp INTEGER NOT NULL,
+                body TEXT,
+                status TEXT CHECK (status IN ('sent', 'delivered', 'read')),
+                quote_timestamp INTEGER,
+                quote_author_aci TEXT,
+                expires_at INTEGER,
+                kind TEXT NOT NULL CHECK (kind IN ('text', 'system')),
+                direction TEXT NOT NULL DEFAULT 'incoming' CHECK (direction IN ('incoming', 'outgoing')),
+                quote_text TEXT,
+                system_type TEXT CHECK (
+                    system_type IS NULL OR system_type IN ('unsupported', 'undecryptable', 'identityChanged')
+                )
+            );
+            INSERT INTO messages_v8 (
+                rowid, id, conversation_id, guid, sender_aci, sender_device_id, timestamp, body, status,
+                quote_timestamp, quote_author_aci, expires_at, kind, direction, quote_text, system_type
+            )
+            SELECT
+                rowid, id, conversation_id, guid, sender_aci, sender_device_id, timestamp, body, status,
+                quote_timestamp, quote_author_aci, expires_at, kind, direction, quote_text, system_type
+            FROM messages;
+            DROP TABLE messages;
+            ALTER TABLE messages_v8 RENAME TO messages;
+            CREATE INDEX messages_conversation_timestamp ON messages(conversation_id, timestamp);
+            CREATE INDEX messages_receipt_match ON messages(conversation_id, direction, timestamp);
+            CREATE TRIGGER messages_bump_conversation AFTER INSERT ON messages
+            BEGIN
+                UPDATE conversations
+                SET last_message_at = MAX(COALESCE(last_message_at, 0), NEW.timestamp)
+                WHERE id = NEW.conversation_id;
+            END;
+            """)
         }
         return migrator
     }

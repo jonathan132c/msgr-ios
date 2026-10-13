@@ -6,6 +6,10 @@ import SwiftUI
 /// present but inert until MSGR-5.5-IOS. Above it, the reply being written (`quote`) with a 44 pt clear button.
 ///
 /// The field sets `textContentType(.none)`, so no AutoFill or other system text service is offered message text.
+///
+/// While a changed safety number blocks sending (`model.isSendBlocked`, MSGR-2.7-IOS), a banner with the change
+/// ("Your safety number with X has changed") and an "Accept new safety number" button replaces the composer row; the
+/// draft is kept for after Accept.
 struct ComposerView: View {
     @Bindable var model: ConversationModel
 
@@ -13,6 +17,56 @@ struct ComposerView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        VStack(spacing: ConversationStyle.composerGap) {
+            if model.isSendBlocked {
+                sendBlockedBanner
+            } else {
+                composerRow
+            }
+        }
+        .padding(.top, ConversationStyle.composerTopPadding)
+        .padding(.horizontal, ConversationStyle.composerHorizontalPadding)
+        .padding(.bottom, ConversationStyle.composerBottomPadding)
+    }
+
+    private var sendBlockedBanner: some View {
+        VStack(spacing: ConversationStyle.composerGap) {
+            HStack(spacing: ConversationStyle.systemIconGap) {
+                Image(systemName: "exclamationmark.shield")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
+                    .accessibilityHidden(true)
+                Text(model.safetyNumberChangedText)
+                    .font(ConversationStyle.captionFont)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(ConversationStyle.sendBlockedText)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("conversation-send-blocked")
+            Button(action: model.acceptSafetyNumber) {
+                Text(ConversationPresenter.acceptSafetyNumberTitle)
+                    .font(ConversationStyle.systemActionFont)
+                    .foregroundStyle(ConversationStyle.sendForeground)
+                    .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
+                    .background(
+                        ConversationStyle.sendFill,
+                        in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("conversation-accept-safety-number")
+        }
+        .padding(ConversationStyle.sendBlockedPadding)
+        .frame(minHeight: ConversationStyle.sendBlockedMinHeight)
+        .background(
+            ConversationStyle.sendBlockedFill,
+            in: RoundedRectangle(cornerRadius: ConversationStyle.sendBlockedCornerRadius, style: .continuous)
+        )
+    }
+
+    private var composerRow: some View {
         VStack(spacing: ConversationStyle.composerGap) {
             if let quote = model.quote {
                 quoteBar(quote)
@@ -37,9 +91,6 @@ struct ComposerView: View {
                 }
             }
         }
-        .padding(.top, ConversationStyle.composerTopPadding)
-        .padding(.horizontal, ConversationStyle.composerHorizontalPadding)
-        .padding(.bottom, ConversationStyle.composerBottomPadding)
     }
 
     private var field: some View {

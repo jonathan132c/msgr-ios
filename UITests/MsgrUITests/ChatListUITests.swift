@@ -357,3 +357,18 @@ private extension ChatListUITests {
         return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
     }
 }
+
+/// MSGR-2.7-IOS AC4: the verified badge. Kept in an extension so the class body stays under SwiftLint's
+/// type_body_length; XCTest discovers test methods declared in extensions too.
+extension ChatListUITests {
+    /// No artboard contact is verified, so no row draws the accent check or reads "verified".
+    @MainActor
+    func testNoUnverifiedRowShowsTheVerifiedBadge() {
+        let app = Self.launch(fixture: "artboard")
+
+        XCTAssertFalse(Self.rows(in: app).contains { $0.label.contains("verified") })
+        let badges = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'chat-row-verified-'"))
+        XCTAssertEqual(badges.count, 0)
+    }
+}

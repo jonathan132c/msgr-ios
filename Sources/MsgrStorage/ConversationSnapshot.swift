@@ -31,13 +31,16 @@ public enum MessageStatus: String, Equatable, Sendable, Comparable {
     }
 }
 
-/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v6).
+/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v8).
 public enum SystemMessageType: String, Equatable, Sendable {
     /// A content document of a kind (or version) this build cannot show; kept, never dropped.
     case unsupported
     /// An envelope LibSignalClient could not decrypt (MSGR-4.7-IOS): recorded and acked so it cannot block the
     /// queue; the row offers Reset secure session.
     case undecryptable
+    /// The peer's identity key changed (MSGR-2.7-IOS): "Your safety number with X has changed". Inserted by
+    /// `MsgrSignalProtocolStore.saveIdentity` in the same transaction that replaced the key.
+    case identityChanged
 }
 
 /// The two receipt kinds a peer sends back.
@@ -168,8 +171,13 @@ public struct ConversationSnapshot: Equatable, Sendable {
     public let id: String
     /// The display name, or nil when unknown.
     public let title: String?
-    /// Whether the peer's safety number was verified. Always false until verification lands.
+    /// Whether the peer's safety number was verified (MSGR-2.7-IOS): true only when at least one identity key is stored
+    /// for the peer and EVERY one of its device rows is `IdentityTrust.verified`. False for a trust-on-first-use or a
+    /// changed key, a peer with no key yet, groups and note to self.
     public let isVerified: Bool
+    /// Whether one of the peer's identity keys changed and the user has not accepted it yet
+    /// (`IdentityTrust.changedUnverified`): the screen shows the change and blocks sending until Accept.
+    public let safetyNumberChanged: Bool
     /// The disappearing-message timer, or nil when off (MSGR-5.3-IOS sets it).
     public let timerSeconds: Int?
     /// When the peer's last `started` typing indicator arrived (ms-epoch), or nil when they are not typing.
@@ -182,11 +190,13 @@ public struct ConversationSnapshot: Equatable, Sendable {
         isVerified: Bool,
         timerSeconds: Int?,
         typingSince: Int64?,
-        messages: [ConversationMessage]
+        messages: [ConversationMessage],
+        safetyNumberChanged: Bool = false
     ) {
         self.id = id
         self.title = title
         self.isVerified = isVerified
+        self.safetyNumberChanged = safetyNumberChanged
         self.timerSeconds = timerSeconds
         self.typingSince = typingSince
         self.messages = messages

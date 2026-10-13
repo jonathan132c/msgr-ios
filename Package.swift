@@ -100,7 +100,9 @@ let package = Package(
         // Keychain dbKey (created once, never re-created while the file exists), forward-only GRDB migrations, and
         // MsgrSignalProtocolStore — LibSignalClient's six protocol stores over those tables, records kept as
         // serialize() bytes. MSGR-4.8-IOS adds PreferencesStore (the v7 one-row `preferences` table, read as MsgrCore's
-        // PrivacyPreferences — the downward MsgrStorage -> MsgrCore edge). No SwiftUI, no logging (SwiftLint
+        // PrivacyPreferences — the downward MsgrStorage -> MsgrCore edge). MSGR-2.7-IOS adds SafetyNumberStore (the
+        // LibSignalClient fingerprint, scan comparison and the per-contact verified flag, with no LibSignalClient type
+        // in its public API) and the v8 identity-change notice. No SwiftUI, no logging (SwiftLint
         // no_logging_in_storage); builds and tests on macOS.
         .target(
             name: "MsgrStorage",
@@ -183,6 +185,8 @@ let package = Package(
         // ConversationMessaging seam the app shell fills with MsgrProtocol, so this target links NO MsgrAPI,
         // MsgrProtocol,
         // GRDB or LibSignalClient — like ChatsFeature it reaches storage only through MsgrStorage's public API.
+        // MSGR-2.7-IOS adds Verify safety number (CoreImage QR code; AVFoundation scanner on iOS only) behind the
+        // SafetyNumberVerifying seam, which the shell fills with MsgrStorage's SafetyNumberStore.
         .target(
             name: "MsgrConversationFeature",
             dependencies: [
@@ -191,6 +195,8 @@ let package = Package(
                 "MsgrStorage",
             ]
         ),
+        // LibSignalClient here is for the TESTS only: they record a real identity-key change through
+        // MsgrSignalProtocolStore (MSGR-2.7-IOS). The feature target itself still never links it.
         .testTarget(
             name: "MsgrConversationFeatureTests",
             dependencies: [
@@ -199,6 +205,7 @@ let package = Package(
                 "MsgrStorage",
                 "MsgrSecurity",
                 "MsgrCore",
+                .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]
         ),
 

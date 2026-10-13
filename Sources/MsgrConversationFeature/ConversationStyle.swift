@@ -112,6 +112,16 @@ enum ConversationStyle {
     /// The Send / Record voice message button: 44 pt square.
     static let sendButtonSize = MsgrMetric.minHitTarget
 
+    // MARK: Safety number changed (MSGR-2.7-IOS)
+
+    /// The banner that replaces the composer while a changed safety number blocks sending: `surface2` with `warn`
+    /// text, and the accent "Accept new safety number" button (`sendFill`, at least 44 pt).
+    static let sendBlockedFill = MsgrColor.surface2
+    static let sendBlockedText = MsgrColor.warn
+    static let sendBlockedMinHeight = MsgrMetric.sendBlockedBannerMinHeight
+    static let sendBlockedCornerRadius = MsgrMetric.safetyNumberBannerCornerRadius
+    static let sendBlockedPadding = MsgrMetric.safetyNumberBannerPadding
+
     // MARK: Type
 
     static func tint(index: Int) -> MsgrAvatarTint {

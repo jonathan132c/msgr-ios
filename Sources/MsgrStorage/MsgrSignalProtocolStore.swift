@@ -12,18 +12,30 @@ import MsgrSecurity
 ///   no field of a record is ever parsed here.
 /// - `identityKeyPair()` and `localRegistrationId()` read the Keychain items registration wrote (`CredentialStore`);
 ///   nothing caches them.
-/// - Identity trust: the first key for an address is trusted on first use; a DIFFERENT key replaces the row, is
-///   reported as `.replacedExisting` and is `changedUnverified` — refused for `.sending` until
-///   `markIdentityTrusted(for:)`. Receiving is never refused (the safety-number change is shown, not
-///   enforced).
+/// - Identity trust: the first key for an address is trusted on first use — or `verified` when another device row of
+///   the same account already holds that exact key verified (the user verified the account, not one device). A
+///   DIFFERENT key replaces the row, is reported as `.replacedExisting` and is `changedUnverified` (the verified flag
+///   is cleared) — refused for `.sending` until the user accepts it (`acceptIdentityChange(forName:)`, or
+///   `markIdentityTrusted(for:)`). Receiving is never refused.
+/// - Safety-number change notice (MSGR-2.7-IOS): in the SAME transaction that replaced the key, a body-less incoming
+///   `identityChanged` system row is inserted into the peer's direct conversation (when one exists) at `now()`, once
+///   per new key — another device row already holding the new key means the notice was already written. The unread
+///   count is not touched.
 /// - The `context` parameter is ignored. Nothing here logs.
 public final class MsgrSignalProtocolStore: Sendable {
     let database: MsgrDatabase
     let keychain: any KeychainStoring
+    /// The clock the change notice is timestamped with.
+    let now: @Sendable () -> Date
 
-    public init(database: MsgrDatabase, keychain: any KeychainStoring) {
+    public init(
+        database: MsgrDatabase,
+        keychain: any KeychainStoring,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.database = database
         self.keychain = keychain
+        self.now = now
     }
 
     /// The user re-trusted the current key for `address` (for example after comparing safety numbers): sending to it
@@ -99,7 +111,7 @@ public final class MsgrSignalProtocolStore: Sendable {
     }
 
     /// One statement's single BLOB, read inside the write queue.
-    private func recordBytes(sql: String, arguments: StatementArguments) throws -> Data? {
+    func recordBytes(sql: String, arguments: StatementArguments) throws -> Data? {
         try database.queue.write { db in try Data.fetchOne(db, sql: sql, arguments: arguments) }
     }
 
@@ -108,73 +120,6 @@ public final class MsgrSignalProtocolStore: Sendable {
             sql: "SELECT record FROM sessions WHERE address = ? AND device_id = ?",
             arguments: [address.name, address.deviceId]
         )
-    }
-}
-
-// MARK: IdentityKeyStore
-
-extension MsgrSignalProtocolStore: IdentityKeyStore {
-    public func saveIdentity(
-        _ identity: IdentityKey,
-        for address: ProtocolAddress,
-        context _: StoreContext
-    ) throws -> IdentityChange {
-        let name = address.name
-        let deviceId = address.deviceId
-        let newKey = identity.serialize()
-        return try database.queue.write { db in
-            let existing = try Data.fetchOne(
-                db,
-                sql: "SELECT identity_key FROM identity_keys WHERE address = ? AND device_id = ?",
-                arguments: [name, deviceId]
-            )
-            guard let existing else {
-                try db.execute(
-                    sql: "INSERT INTO identity_keys (address, device_id, identity_key, trust) VALUES (?, ?, ?, ?)",
-                    arguments: [name, deviceId, newKey, IdentityTrust.trustedOnFirstUse.rawValue]
-                )
-                return .newOrUnchanged
-            }
-            guard existing != newKey else { return .newOrUnchanged }
-            try db.execute(
-                sql: "UPDATE identity_keys SET identity_key = ?, trust = ? WHERE address = ? AND device_id = ?",
-                arguments: [newKey, IdentityTrust.changedUnverified.rawValue, name, deviceId]
-            )
-            return .replacedExisting
-        }
-    }
-
-    public func isTrustedIdentity(
-        _ identity: IdentityKey,
-        for address: ProtocolAddress,
-        direction: Direction,
-        context _: StoreContext
-    ) throws -> Bool {
-        if direction == .receiving {
-            return true
-        }
-        let name = address.name
-        let deviceId = address.deviceId
-        let candidate = identity.serialize()
-        return try database.queue.write { db in
-            guard let row = try Row.fetchOne(
-                db,
-                sql: "SELECT identity_key, trust FROM identity_keys WHERE address = ? AND device_id = ?",
-                arguments: [name, deviceId]
-            ) else { return true }
-            let stored: Data = row["identity_key"]
-            guard stored == candidate else { return false }
-            let trust: Int = row["trust"]
-            return trust != IdentityTrust.changedUnverified.rawValue
-        }
-    }
-
-    public func identity(for address: ProtocolAddress, context _: StoreContext) throws -> IdentityKey? {
-        let bytes = try recordBytes(
-            sql: "SELECT identity_key FROM identity_keys WHERE address = ? AND device_id = ?",
-            arguments: [address.name, address.deviceId]
-        )
-        return try bytes.map { try IdentityKey(bytes: $0) }
     }
 }
 

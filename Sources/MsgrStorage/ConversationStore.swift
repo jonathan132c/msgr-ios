@@ -219,7 +219,8 @@ public final class ConversationStore: Sendable {
             SELECT * FROM (
                 SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
                     (SELECT m.body FROM messages m WHERE m.conversation_id = c.id
-                     ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_body
+                     ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_body,
+                    \(MessageStore.verifiedSQL) AS is_verified
                 FROM conversations c
                 WHERE c.message_request = 0
             )
@@ -239,7 +240,8 @@ public final class ConversationStore: Sendable {
                 folderID: row["folder"],
                 lastMessageAt: row["last_message_at"],
                 latestBody: row["latest_body"],
-                draft: row["draft"]
+                draft: row["draft"],
+                isVerified: row["is_verified"]
             )
         }
     }
