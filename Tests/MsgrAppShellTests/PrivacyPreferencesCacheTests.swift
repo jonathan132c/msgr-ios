@@ -1,0 +1,114 @@
+import Foundation
+@testable import MsgrAppShell
+import MsgrCore
+import MsgrSecurity
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-11.17-IOS (review nit on MSGR-4.8-IOS): read receipts and typing indicators are opt-out privacy settings, so
+/// while the stored choice cannot be read (the open failed, the row is corrupt) `current()` must answer the RESTRICTIVE
+/// fallback — neither is sent — never the fresh-install `.defaults`, which would silently turn both back on.
+final class PrivacyPreferencesCacheTests: XCTestCase {
+    private var directory: URL?
+
+    override func setUpWithError() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        self.directory = directory
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func openDatabase() throws -> MsgrDatabase {
+        let root = try XCTUnwrap(directory)
+        return try MsgrDatabase.open(
+            at: root.appendingPathComponent(MsgrDatabase.fileName),
+            keychain: InMemoryKeychain()
+        )
+    }
+
+    func testAnUnreadableStoreSendsNeitherReadReceiptsNorTypingIndicators() {
+        let cache = PrivacyPreferencesCache(
+            database: LaunchDatabase { () throws(MsgrStorageError) -> MsgrDatabase in
+                throw MsgrStorageError.couldNotOpenDatabase
+            }
+        )
+
+        let current = cache.current()
+
+        XCTAssertFalse(current.readReceipts, "an unreadable store turned read receipts on")
+        XCTAssertFalse(current.typingIndicators, "an unreadable store turned typing indicators on")
+        XCTAssertNil(cache.stored(), "stored() must stay nil on failure (the app lock relies on it)")
+    }
+
+    func testACorruptRowFailsClosed() throws {
+        let database = try openDatabase()
+        try database.queue.write { db in try db.execute(sql: "DELETE FROM preferences") }
+        let cache = PrivacyPreferencesCache(database: LaunchDatabase { database })
+
+        let current = cache.current()
+
+        XCTAssertFalse(current.readReceipts, "a corrupt row turned read receipts on")
+        XCTAssertFalse(current.typingIndicators, "a corrupt row turned typing indicators on")
+        XCTAssertNil(cache.stored())
+    }
+
+    func testTheFallbackIsNotCachedSoTheNextReadRetries() throws {
+        let database = try openDatabase()
+        var stored = PrivacyPreferences.defaults
+        stored.numberVisibility = .everyone
+        try PreferencesStore(database: database).write(stored)
+        let attempts = OpenAttempts()
+        let cache = PrivacyPreferencesCache(
+            database: LaunchDatabase { () throws(MsgrStorageError) -> MsgrDatabase in
+                guard attempts.next() > 1 else { throw MsgrStorageError.keychainUnavailable }
+                return database
+            }
+        )
+
+        XCTAssertEqual(cache.current(), PrivacyPreferencesCache.unreadableFallback)
+        XCTAssertEqual(cache.current(), stored, "the fallback was cached instead of retrying the store")
+        XCTAssertEqual(attempts.count, 2)
+    }
+
+    func testAReadableRowIsObeyed() throws {
+        let database = try openDatabase()
+        let cache = PrivacyPreferencesCache(database: LaunchDatabase { database })
+        XCTAssertEqual(cache.current(), .defaults, "a fresh store's defaults were not obeyed")
+
+        var choice = PrivacyPreferences.defaults
+        choice.readReceipts = false
+        try cache.save(choice)
+
+        XCTAssertFalse(cache.current().readReceipts)
+        XCTAssertTrue(cache.current().typingIndicators)
+    }
+
+    func testTheFallbackOnlyTurnsOffWhatIsSent() {
+        var expected = PrivacyPreferences.defaults
+        expected.readReceipts = false
+        expected.typingIndicators = false
+        XCTAssertEqual(PrivacyPreferencesCache.unreadableFallback, expected)
+    }
+}
+
+/// Counts `LaunchDatabase.open` calls; lock-guarded because the closure is `@Sendable`.
+private final class OpenAttempts: @unchecked Sendable {
+    private let lock = NSLock()
+    private var calls = 0
+
+    var count: Int {
+        lock.withLock { calls }
+    }
+
+    func next() -> Int {
+        lock.withLock {
+            calls += 1
+            return calls
+        }
+    }
+}

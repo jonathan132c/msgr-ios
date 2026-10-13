@@ -65,6 +65,9 @@ targets:
         UIBackgroundModes: [remote-notification]
         # The app uses only Apple-provided + LibSignalClient crypto; export compliance is handled at submission.
         ITSAppUsesNonExemptEncryption: false
+        # MSGR-11.17-IOS: App lock's LAContextAuthenticator (MSGR-4.8-IOS) evaluates .deviceOwnerAuthentication;
+        # without this key Face ID is never offered and the lock falls back to the passcode. plist-check asserts it.
+        NSFaceIDUsageDescription: Unlock msgr with Face ID when App lock is on.
         # Read by MsgrBaseURL at launch; a non-https value is a fatal error naming this key.
         MSGR_BASE_URL: $(MSGR_BASE_URL)
         # App Transport Security stays at Apple's strict default: there is deliberately NO

@@ -31,13 +31,13 @@ private final class FakeAuthenticator: DeviceOwnerAuthenticating, @unchecked Sen
     }
 }
 
-/// A clock the test moves by hand.
+/// A monotonic clock the test moves by hand (the controller's clock is `ContinuousClock`, never the wall clock).
 @MainActor
 private final class ManualClock {
-    var now = Date(timeIntervalSince1970: 1_700_000_000)
+    var now: ContinuousClock.Instant = ContinuousClock.now
 
     func advance(_ seconds: TimeInterval) {
-        now = now.addingTimeInterval(seconds)
+        now = now.advanced(by: .seconds(seconds))
     }
 }
 
@@ -99,6 +99,19 @@ final class AppLockControllerTests: XCTestCase {
 
         XCTAssertEqual(AppLockController.grace, 30)
         XCTAssertFalse(controller.isLocked, "the lock needs MORE than 30 s")
+    }
+
+    /// MSGR-11.17-IOS: the default clock is `ContinuousClock`, so the stay is measured monotonically — the type
+    /// rules out a wall-clock reading that moving the clock back could shrink. (A wall-clock rollback cannot itself be
+    /// driven from XCTest; this pins that the default-clock path still measures a short stay as short.)
+    func testBackgroundTimeIsMeasuredOnTheMonotonicClock() async {
+        let controller = AppLockController(enabled: true, authenticator: FakeAuthenticator(results: [true]))
+        await controller.unlock()
+
+        controller.didEnterBackground()
+        controller.willEnterForeground()
+
+        XCTAssertFalse(controller.isLocked, "an immediate return on the default clock locked")
     }
 
     func testAColdLaunchWithTheLockOnStartsLocked() {
