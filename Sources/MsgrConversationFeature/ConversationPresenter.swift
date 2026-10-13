@@ -82,6 +82,13 @@ public struct ConversationPresenter: Sendable {
     /// Shown under that button when the accept could not be saved (MSGR-11.21-IOS): the Verify screen's own write
     /// failure copy, so both screens report the same failure the same way.
     public static let acceptSafetyNumberFailedText = SafetyNumberPresenter.writeFailedText
+    /// What VoiceOver announces when an accept fails (MSGR-11.21-IOS): the failure text, only when `acceptFailed` turns
+    /// on. VoiceOver does not read inserted text by itself. Each accept clears the flag first, so a repeat failure is
+    /// announced again.
+    public static func acceptFailedAnnouncement(previous: Bool, current: Bool) -> String? {
+        current && !previous ? acceptSafetyNumberFailedText : nil
+    }
+
     /// The header's way into the Verify screen, and the Verify screen's title.
     public static let verifySafetyNumberTitle = "Verify safety number"
 
