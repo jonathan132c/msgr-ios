@@ -55,7 +55,9 @@ struct TextActionButton: View {
 }
 
 /// The scaffold every registration screen shares: title, explanation, content, an optional failure line, then the
-/// actions, on the background. A failure that appears is announced to VoiceOver, which would not otherwise notice it.
+/// actions, on the background. A failure that appears is announced to VoiceOver, which would not otherwise notice it:
+/// both one that appears while the screen is up (a rejected code) and one the screen is built with (a rejected PIN —
+/// `RegistrationRootView` swaps in `RegisteringScreen` while the attempt runs, so the PIN screen comes back new).
 struct RegistrationScreenLayout<Content: View, Actions: View>: View {
     let title: String
     let identifier: String
@@ -85,6 +87,11 @@ struct RegistrationScreenLayout<Content: View, Actions: View>: View {
         .padding(.bottom, MsgrMetric.screenPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(MsgrColor.background.ignoresSafeArea())
+        .onAppear {
+            if let announcement = RegistrationAnnouncement.onAppear(failure: failure) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
         .onChange(of: failure) { previous, current in
             if let announcement = RegistrationAnnouncement.failure(previous: previous, current: current) {
                 AccessibilityNotification.Announcement(announcement).post()
@@ -100,6 +107,12 @@ enum RegistrationAnnouncement {
     static func failure(previous: String?, current: String?) -> String? {
         guard let current, current != previous else { return nil }
         return current
+    }
+
+    /// The failure to announce when a screen appears: the one it was built with, if any. `onChange` never fires for
+    /// it, because the value did not change while that view was alive (the wrong-PIN path rebuilds the PIN screen).
+    static func onAppear(failure: String?) -> String? {
+        failure
     }
 }
 

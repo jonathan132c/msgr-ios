@@ -32,6 +32,13 @@ final class RegistrationAccessibilityTests: XCTestCase {
         XCTAssertEqual(RegistrationAnnouncement.failure(previous: nil, current: message), message)
     }
 
+    func testFailureAScreenIsBuiltWithIsAnnouncedOnAppear() {
+        // The wrong-PIN path: the PIN screen is torn down for `.registering` and rebuilt with the failure already set.
+        let message = RegistrationFailure.incorrectPin.message
+        XCTAssertEqual(RegistrationAnnouncement.onAppear(failure: message), message)
+        XCTAssertNil(RegistrationAnnouncement.onAppear(failure: nil))
+    }
+
     func testProgressShowsOnlyWhileACodeIsRequestedOrVerified() {
         XCTAssertTrue(RegistrationState.requestingCode.isAwaitingServer)
         XCTAssertTrue(RegistrationState.verifying.isAwaitingServer)
