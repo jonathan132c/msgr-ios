@@ -224,6 +224,16 @@ extension MessageStore {
 
     // MARK: - Snapshot
 
+    /// SQL for "the peer of conversation `c` is verified" (MSGR-2.7-IOS): a direct conversation whose recipient has at
+    /// least one `identity_keys` row and no row that is not `IdentityTrust.verified` (1). Shared by the conversation
+    /// snapshot and the chat list, so the header and the row badge can never disagree. Reading `identity_keys` here
+    /// also makes both live observations track it, so a trust change redraws the badge.
+    static let verifiedSQL = """
+    (c.kind = 'direct'
+        AND EXISTS (SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci)
+        AND NOT EXISTS (SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust != 1))
+    """
+
     /// The conversation's row, typing state and its newest `limit` messages, oldest first (timestamp, then insertion
     /// order). Each quote author is resolved here: `peer` when the quote names the conversation's peer, `me` only when
     /// a local OUTGOING row of this conversation has the quoted timestamp, `unknown` otherwise.
@@ -232,11 +242,7 @@ extension MessageStore {
         _ conversationID: String,
         limit: Int = conversationWindow
     ) throws -> ConversationSnapshot? {
-        guard let conversation = try Row.fetchOne(
-            db,
-            sql: "SELECT id, title, timer_seconds FROM conversations WHERE id = ?",
-            arguments: [conversationID]
-        ) else { return nil }
+        guard let conversation = try fetchConversationRow(db, conversationID) else { return nil }
         let typingSince = try Int64.fetchOne(
             db,
             sql: "SELECT updated_at FROM conversation_typing WHERE conversation_id = ?",
@@ -270,10 +276,28 @@ extension MessageStore {
         return try ConversationSnapshot(
             id: conversation["id"],
             title: conversation["title"],
-            isVerified: false,
+            isVerified: conversation["is_verified"],
             timerSeconds: conversation["timer_seconds"],
             typingSince: typingSince,
-            messages: rows.map(message(from:))
+            messages: rows.map(message(from:)),
+            safetyNumberChanged: conversation["safety_number_changed"]
+        )
+    }
+
+    /// The conversation's own row for the snapshot: id, title, timer, and the peer's verified / safety-number-changed
+    /// flags (`IdentityTrust.changedUnverified` is 2).
+    private static func fetchConversationRow(_ db: Database, _ conversationID: String) throws -> Row? {
+        try Row.fetchOne(
+            db,
+            sql: """
+            SELECT c.id, c.title, c.timer_seconds,
+                \(verifiedSQL) AS is_verified,
+                EXISTS (
+                    SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
+                ) AS safety_number_changed
+            FROM conversations c WHERE c.id = ?
+            """,
+            arguments: [conversationID]
         )
     }
 

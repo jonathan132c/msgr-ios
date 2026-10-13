@@ -1,0 +1,253 @@
+import Foundation
+import GRDB
+import LibSignalClient
+import MsgrSecurity
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-2.7-IOS AC3 / AC4 at the storage layer: a changed key clears the verified flag, records ONE
+/// "safety number changed" notice and blocks sending until accepted; accepting is not verifying; the conversation
+/// header and the chat-list row read the verified flag only when every device key of the peer is verified.
+final class IdentityVerificationTests: XCTestCase {
+    private static let peer = "9d0652a3-dcc3-4d11-975f-74d61598733f"
+    private static let changedAt = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private var directory: URL?
+    private var party: Party?
+    private var store: MsgrSignalProtocolStore?
+    private let context = NullContext()
+
+    override func setUpWithError() throws {
+        let directory = try Fixture.tempDirectory()
+        self.directory = directory
+        let party = try Fixture.party(name: "alice", in: directory)
+        self.party = party
+        store = MsgrSignalProtocolStore(
+            database: party.database,
+            keychain: party.keychain,
+            now: { Self.changedAt }
+        )
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func requireStore() throws -> MsgrSignalProtocolStore {
+        try XCTUnwrap(store)
+    }
+
+    private func database() throws -> MsgrDatabase {
+        try XCTUnwrap(party).database
+    }
+
+    private func address(_ deviceId: UInt32 = 1) throws -> ProtocolAddress {
+        try ProtocolAddress(name: Self.peer, deviceId: deviceId)
+    }
+
+    private func conversation() throws -> String {
+        try ConversationStore(database: database()).openOrCreateDirectConversation(aci: Self.peer)
+    }
+
+    private func snapshot(_ conversationID: String) throws -> ConversationSnapshot {
+        try MessageStore(database: database()).snapshot(conversationID: conversationID)
+    }
+
+    private func chatEntry(_ conversationID: String) throws -> ChatListEntry {
+        try XCTUnwrap(
+            ConversationStore(database: database()).snapshot(ChatListQuery()).entries.first { $0.id == conversationID }
+        )
+    }
+
+    private func newKey() -> IdentityKey {
+        IdentityKeyPair.generate().identityKey
+    }
+
+    private func changeNotices(_ conversationID: String) throws -> [ConversationMessage] {
+        try snapshot(conversationID).messages.filter { $0.systemType == .identityChanged }
+    }
+
+    // MARK: AC3 — a verified contact's key changes
+
+    func testAVerifiedContactsKeyChangeClearsTheBadgeRecordsOneNoticeAndBlocksSendingUntilAccepted() throws {
+        let store = try requireStore()
+        let conversationID = try conversation()
+        let first = newKey()
+        let second = newKey()
+        _ = try store.saveIdentity(first, for: address(), context: context)
+        try store.setVerified(true, forName: Self.peer)
+        XCTAssertTrue(try snapshot(conversationID).isVerified)
+        XCTAssertTrue(try chatEntry(conversationID).isVerified)
+
+        XCTAssertEqual(try store.saveIdentity(second, for: address(), context: context), .replacedExisting)
+
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .changedUnverified)
+        let changed = try snapshot(conversationID)
+        XCTAssertFalse(changed.isVerified)
+        XCTAssertTrue(changed.safetyNumberChanged)
+        XCTAssertFalse(try chatEntry(conversationID).isVerified)
+        let notices = try changeNotices(conversationID)
+        XCTAssertEqual(notices.count, 1)
+        XCTAssertEqual(notices.first?.kind, .system)
+        XCTAssertEqual(notices.first?.direction, .incoming)
+        XCTAssertNil(notices.first?.body)
+        XCTAssertEqual(notices.first?.timestamp, 1_800_000_000_000)
+        XCTAssertEqual(try chatEntry(conversationID).unreadCount, 0, "the notice is not an unread message")
+        XCTAssertFalse(try store.isTrustedIdentity(second, for: address(), direction: .sending, context: context))
+
+        try store.acceptIdentityChange(forName: Self.peer)
+
+        XCTAssertTrue(try store.isTrustedIdentity(second, for: address(), direction: .sending, context: context))
+        let accepted = try snapshot(conversationID)
+        XCTAssertFalse(accepted.safetyNumberChanged)
+        XCTAssertFalse(accepted.isVerified, "accepting is not verifying")
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .trustedOnFirstUse)
+        XCTAssertEqual(try changeNotices(conversationID).count, 1, "the notice stays in the history")
+    }
+
+    func testATrustOnFirstUseContactsKeyChangeAlsoRecordsTheNoticeAndBlocksSending() throws {
+        let store = try requireStore()
+        let conversationID = try conversation()
+        _ = try store.saveIdentity(newKey(), for: address(), context: context)
+        XCTAssertEqual(try changeNotices(conversationID).count, 0, "a first key is no change")
+
+        let second = newKey()
+        _ = try store.saveIdentity(second, for: address(), context: context)
+
+        XCTAssertEqual(try changeNotices(conversationID).count, 1)
+        XCTAssertTrue(try snapshot(conversationID).safetyNumberChanged)
+        XCTAssertFalse(try store.isTrustedIdentity(second, for: address(), direction: .sending, context: context))
+    }
+
+    func testTheNoticeIsWrittenOncePerNewKeyAcrossDevicesAndNotForAnUnchangedKey() throws {
+        let store = try requireStore()
+        let conversationID = try conversation()
+        let old = newKey()
+        let new = newKey()
+        _ = try store.saveIdentity(old, for: address(1), context: context)
+        _ = try store.saveIdentity(old, for: address(2), context: context)
+
+        _ = try store.saveIdentity(new, for: address(1), context: context)
+        _ = try store.saveIdentity(new, for: address(2), context: context)
+        _ = try store.saveIdentity(new, for: address(1), context: context)
+
+        XCTAssertEqual(try changeNotices(conversationID).count, 1)
+        XCTAssertEqual(try store.identityTrust(for: address(2)), .changedUnverified)
+    }
+
+    func testAChangeForAPeerWithoutAConversationWritesNoMessage() throws {
+        let store = try requireStore()
+        _ = try store.saveIdentity(newKey(), for: address(), context: context)
+        _ = try store.saveIdentity(newKey(), for: address(), context: context)
+
+        XCTAssertEqual(try Fixture.count(database(), "SELECT count(*) FROM messages", []), 0)
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .changedUnverified)
+    }
+
+    // MARK: Device rows and the aggregate
+
+    func testANewDeviceWithTheVerifiedKeyInheritsVerifiedAndADifferentKeyDoesNot() throws {
+        let store = try requireStore()
+        let key = newKey()
+        _ = try store.saveIdentity(key, for: address(1), context: context)
+        try store.setVerified(true, forName: Self.peer)
+
+        _ = try store.saveIdentity(key, for: address(2), context: context)
+        XCTAssertEqual(try store.identityTrust(for: address(2)), .verified)
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .verified)
+
+        _ = try store.saveIdentity(newKey(), for: address(3), context: context)
+        XCTAssertEqual(try store.identityTrust(for: address(3)), .trustedOnFirstUse)
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .trustedOnFirstUse)
+    }
+
+    func testContactTrustAggregatesEveryDeviceRow() throws {
+        let store = try requireStore()
+        XCTAssertNil(try store.contactTrust(forName: Self.peer))
+
+        let key = newKey()
+        _ = try store.saveIdentity(key, for: address(1), context: context)
+        _ = try store.saveIdentity(key, for: address(2), context: context)
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .trustedOnFirstUse)
+
+        try store.markIdentityTrusted(for: address(1))
+        XCTAssertEqual(
+            try store.contactTrust(forName: Self.peer),
+            .trustedOnFirstUse,
+            "one verified device is not enough"
+        )
+
+        try store.setVerified(true, forName: Self.peer)
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .verified)
+
+        _ = try store.saveIdentity(newKey(), for: address(2), context: context)
+        XCTAssertEqual(try store.contactTrust(forName: Self.peer), .changedUnverified)
+    }
+
+    func testUnmarkingVerifiedLeavesAPendingChangePending() throws {
+        let store = try requireStore()
+        _ = try store.saveIdentity(newKey(), for: address(1), context: context)
+        _ = try store.saveIdentity(newKey(), for: address(2), context: context)
+        try store.setVerified(true, forName: Self.peer)
+        _ = try store.saveIdentity(newKey(), for: address(2), context: context)
+
+        try store.setVerified(false, forName: Self.peer)
+
+        XCTAssertEqual(try store.identityTrust(for: address(1)), .trustedOnFirstUse)
+        XCTAssertEqual(try store.identityTrust(for: address(2)), .changedUnverified)
+    }
+
+    // MARK: AC4 — no badge unless verified
+
+    func testOnlyAFullyVerifiedDirectPeerReadsAsVerified() throws {
+        let store = try requireStore()
+        let conversationID = try conversation()
+        let conversations = try ConversationStore(database: database())
+        try conversations.ensureNoteToSelf()
+        try conversations.insertConversation(NewConversation(id: "group", kind: .group, title: "Team"))
+
+        XCTAssertFalse(try snapshot(conversationID).isVerified, "no key yet")
+        XCTAssertFalse(try chatEntry(conversationID).isVerified)
+
+        _ = try store.saveIdentity(newKey(), for: address(), context: context)
+        XCTAssertFalse(try snapshot(conversationID).isVerified, "trust on first use")
+        XCTAssertFalse(try chatEntry(conversationID).isVerified)
+        XCTAssertFalse(try snapshot(conversationID).safetyNumberChanged)
+
+        try store.setVerified(true, forName: Self.peer)
+        XCTAssertTrue(try snapshot(conversationID).isVerified)
+        XCTAssertTrue(try chatEntry(conversationID).isVerified)
+
+        let entries = try conversations.snapshot(ChatListQuery()).entries
+        XCTAssertEqual(entries.filter(\.isVerified).map(\.id), [conversationID], "groups and note to self never are")
+    }
+
+    /// The header redraws when trust changes: the live conversation stream re-emits on an `identity_keys` write,
+    /// awaited on the snapshot itself, bounded at 2 s.
+    func testTheConversationStreamEmitsAgainWhenTheContactIsVerified() async throws {
+        let store = try requireStore()
+        let conversationID = try conversation()
+        _ = try store.saveIdentity(newKey(), for: address(), context: context)
+        let unverified = expectation(description: "initial unverified snapshot")
+        unverified.assertForOverFulfill = false
+        let verified = expectation(description: "snapshot after Mark as verified")
+        let stream = try MessageStore(database: database()).conversation(conversationID)
+        let consumer = Task {
+            for try await snapshot in stream {
+                if snapshot.isVerified {
+                    verified.fulfill()
+                    return
+                }
+                unverified.fulfill()
+            }
+        }
+        defer { consumer.cancel() }
+        await fulfillment(of: [unverified], timeout: 2)
+
+        try store.setVerified(true, forName: Self.peer)
+
+        await fulfillment(of: [verified], timeout: 2)
+    }
+}

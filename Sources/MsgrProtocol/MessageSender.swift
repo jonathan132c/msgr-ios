@@ -12,7 +12,9 @@ import MsgrStorage
 ///   padded to the next 160-byte multiple (`ContentPadding`), encrypted per device with `signalEncrypt`.
 /// - A device without a usable session gets one from `GET /keys/{aci}/*` (or `/{id}` after a 409 / 410) through
 ///   `processPreKeyBundle`, which verifies the bundle's signatures and refuses a changed, unverified identity
-///   (`.untrustedIdentity`, never auto-trusted).
+///   (`.untrustedIdentity`, never auto-trusted). A changed key first learned from a fetched bundle is RECORDED
+///   (`saveIdentity`: `changedUnverified` plus the safety-number change notice, MSGR-2.7-IOS) before the refusal is
+///   thrown, so the user sees the change and can accept it — it is never trusted by being recorded.
 /// - `CiphertextMessage.messageType` maps `.preKey` to envelope type `prekey` and `.whisper` to `ciphertext`; anything
 ///   else is `.encryptionFailed`. `destinationRegistrationId` comes from the session record.
 /// - 409 (`missingDevices` / `extraDevices`) and 410 (`staleDevices`) earn exactly ONE retry: extra and stale sessions
@@ -280,10 +282,11 @@ extension MessageSender {
         }
         let now = clock.now()
         for (id, bundle) in try WireBundle.bundles(from: served) {
+            let address = try address(recipient, id)
             do {
                 try processPreKeyBundle(
                     bundle,
-                    for: address(recipient, id),
+                    for: address,
                     ourAddress: local,
                     sessionStore: store,
                     identityStore: store,
@@ -293,6 +296,10 @@ extension MessageSender {
             } catch let failure as MessageSendFailure {
                 throw failure
             } catch SignalError.untrustedIdentity {
+                // LibSignalClient checks trust BEFORE it would save the bundle's identity, so a key change seen only
+                // here would otherwise never be stored or shown. Record it (changedUnverified + the change notice),
+                // then refuse the send: recording never trusts it.
+                try storage { _ = try store.saveIdentity(bundle.identityKey, for: address, context: context) }
                 throw .untrustedIdentity
             } catch {
                 throw .invalidBundle

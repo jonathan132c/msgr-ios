@@ -12,7 +12,8 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
         case incoming
         /// A sent text: right, on `accent`, its status line beneath.
         case outgoing
-        /// A centred, muted system line (timer changes, unsupported and undecryptable messages).
+        /// A centred, muted system line (timer changes, unsupported and undecryptable messages, safety-number
+        /// changes).
         case system
     }
 
@@ -35,6 +36,8 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public let quoteText: String?
     /// The button a system row offers (Reset secure session on an Undecryptable row); nil everywhere else.
     public let action: SystemAction?
+    /// A system row recording that the peer's safety number changed (MSGR-2.7-IOS); drawn with a shield.
+    public let isSafetyNumberChange: Bool
     /// Whether the row can be swiped to quote (texts only).
     public var isQuotable: Bool {
         kind != .system
@@ -74,6 +77,10 @@ public struct ConversationPresenter: Sendable {
     public static let undecryptableText = "Undecryptable message"
     /// The button an Undecryptable row offers.
     public static let resetSecureSessionTitle = "Reset secure session"
+    /// The composer's button while a changed safety number blocks sending (MSGR-2.7-IOS).
+    public static let acceptSafetyNumberTitle = "Accept new safety number"
+    /// The header's way into the Verify screen, and the Verify screen's title.
+    public static let verifySafetyNumberTitle = "Verify safety number"
 
     public let calendar: Calendar
     public let locale: Locale
@@ -116,6 +123,7 @@ public struct ConversationPresenter: Sendable {
             let text = switch message.systemType {
             case .unsupported: Self.unsupportedText
             case .undecryptable: Self.undecryptableText
+            case .identityChanged: Self.safetyNumberChangedText(name: peerName)
             case nil: message.body ?? ""
             }
             return ConversationRow(
@@ -125,7 +133,8 @@ public struct ConversationPresenter: Sendable {
                 caption: "",
                 quoteAuthor: nil,
                 quoteText: nil,
-                action: message.systemType == .undecryptable ? .resetSecureSession : nil
+                action: message.systemType == .undecryptable ? .resetSecureSession : nil,
+                isSafetyNumberChange: message.systemType == .identityChanged
             )
         }
         let outgoing = message.direction == .outgoing
@@ -137,7 +146,8 @@ public struct ConversationPresenter: Sendable {
             caption: outgoing ? Self.statusLine(time: time, status: message.status) : time,
             quoteAuthor: message.quote.map { Self.quoteAuthor($0.author, peerName: peerName) },
             quoteText: message.quote.map { $0.text ?? "" },
-            action: nil
+            action: nil,
+            isSafetyNumberChange: false
         )
     }
 
@@ -158,6 +168,12 @@ public struct ConversationPresenter: Sendable {
         case .peer: peerName
         case .unknown: unknownName
         }
+    }
+
+    /// The system row a peer's identity-key change is stored as, and the blocked composer's banner (MSGR-2.7-IOS):
+    /// "Your safety number with Mara Okafor has changed".
+    public static func safetyNumberChangedText(name: String) -> String {
+        "Your safety number with \(name) has changed"
     }
 
     /// "<first word of the name> is typing" ("Mara is typing").

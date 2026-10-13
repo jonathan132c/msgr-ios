@@ -68,6 +68,9 @@ targets:
         # MSGR-11.17-IOS: App lock's LAContextAuthenticator (MSGR-4.8-IOS) evaluates .deviceOwnerAuthentication;
         # without this key Face ID is never offered and the lock falls back to the passcode. plist-check asserts it.
         NSFaceIDUsageDescription: Unlock msgr with Face ID when App lock is on.
+        # MSGR-2.7-IOS: Verify safety number's Scan code reads the peer's QR with the camera; without this key iOS
+        # terminates the app on the first camera access. plist-check asserts it.
+        NSCameraUsageDescription: Scan a contact's safety number QR code to verify your conversation is end-to-end encrypted.
         # Read by MsgrBaseURL at launch; a non-https value is a fatal error naming this key.
         MSGR_BASE_URL: $(MSGR_BASE_URL)
         # App Transport Security stays at Apple's strict default: there is deliberately NO

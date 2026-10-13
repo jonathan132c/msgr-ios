@@ -4,7 +4,8 @@ import SwiftUI
 
 /// One 68 pt conversation row (design/msgr/Main.dc.html): the 48 pt circular avatar (initials, or the document icon
 /// for Note to Self, on the conversation's tint), the name and trailing time, then the one-line muted preview and the
-/// unread badge. VoiceOver reads it as one element: `<name>, <time>[, <n> unread]`, with the preview as its value.
+/// unread badge; a verified contact (MSGR-2.7-IOS) gets the accent check after the name. VoiceOver reads it as one
+/// element: `<name>[, verified], <time>[, <n> unread]`, with the preview as its value.
 /// Its context menu files it under a folder or removes it from one.
 struct ConversationRowView: View {
     let row: ChatRow
@@ -24,6 +25,14 @@ struct ConversationRowView: View {
                             .font(ChatListStyle.nameFont)
                             .foregroundStyle(ChatListStyle.name)
                             .lineLimit(1)
+                        if row.isVerified {
+                            Image(systemName: "checkmark")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: ChatListStyle.verifiedIconSize, height: ChatListStyle.verifiedIconSize)
+                                .foregroundStyle(ChatListStyle.verified)
+                                .accessibilityIdentifier("chat-row-verified-\(row.id)")
+                        }
                         Spacer(minLength: 0)
                         Text(row.timeLabel)
                             .font(ChatListStyle.captionFont)

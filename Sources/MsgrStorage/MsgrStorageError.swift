@@ -38,6 +38,9 @@ public enum MsgrStorageError: Error, Equatable, Sendable {
     case conversationNotFound
     /// No message has the given id. Nothing was written.
     case messageNotFound
+    /// No identity key has been seen for the conversation's peer yet (no session was ever started), so there is no
+    /// safety number to show. Nothing was written.
+    case remoteIdentityMissing
     /// Reading the chat list failed in the database (the observation stops; the caller may restart it).
     case readFailed
 }

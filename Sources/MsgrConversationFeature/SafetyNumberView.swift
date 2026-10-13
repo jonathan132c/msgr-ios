@@ -1,0 +1,222 @@
+import MsgrCore
+import MsgrDesign
+import MsgrStorage
+import SwiftUI
+
+/// The Verify safety number screen (MSGR-2.7-IOS), pushed from the conversation header: a back chevron and the title,
+/// the 60 digits as 12 groups of 5 in JetBrains Mono, the QR code of our scannable fingerprint, Scan code (the camera,
+/// iOS only), the match / mismatch banner and the Mark as verified toggle. Every value comes from `SafetyNumberStyle`
+/// and `SafetyNumberPresenter`. Registered as the sensitive `.conversation` screen, like the conversation it belongs
+/// to.
+public struct SafetyNumberView: View {
+    @Bindable private var model: SafetyNumberModel
+    private let onBack: @MainActor () -> Void
+    @State private var isScanning = false
+
+    /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    public init(model: SafetyNumberModel, onBack: @escaping @MainActor () -> Void) {
+        self.model = model
+        self.onBack = onBack
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(spacing: SafetyNumberStyle.sectionGap) {
+                    content
+                }
+                .padding(.horizontal, SafetyNumberStyle.screenPadding)
+                .padding(.vertical, SafetyNumberStyle.sectionGap)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(SafetyNumberStyle.screenBackground.ignoresSafeArea())
+        .msgrSensitiveScreen(.conversation)
+        .task { await model.load() }
+        #if os(iOS)
+            .fullScreenCover(isPresented: $isScanning) {
+                QRScannerView(
+                    onScan: { text in
+                        isScanning = false
+                        Task { await model.scanned(text: text) }
+                    },
+                    onCancel: { isScanning = false }
+                )
+            }
+        #endif
+    }
+
+    private var header: some View {
+        HStack(spacing: SafetyNumberStyle.headerGap) {
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: SafetyNumberStyle.iconSize, height: SafetyNumberStyle.iconSize)
+                    .foregroundStyle(SafetyNumberStyle.headerForeground)
+                    .frame(width: SafetyNumberStyle.minHitTarget, height: SafetyNumberStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Back to conversation")
+            .accessibilityIdentifier("safety-number-back")
+            Text(SafetyNumberPresenter.title)
+                .font(SafetyNumberStyle.titleFont)
+                .foregroundStyle(SafetyNumberStyle.headerForeground)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("safety-number-title")
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, SafetyNumberStyle.headerInset)
+        .frame(minHeight: SafetyNumberStyle.headerHeight)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch model.phase {
+        case .loading:
+            ProgressView()
+                .tint(SafetyNumberStyle.actionFill)
+        case .unavailable:
+            caption(SafetyNumberPresenter.unavailableText, identifier: "safety-number-unavailable")
+        case .failed:
+            caption(SafetyNumberPresenter.failedText, identifier: "safety-number-failed")
+        case .ready:
+            ready
+        }
+    }
+
+    @ViewBuilder
+    private var ready: some View {
+        qrCode
+        digits
+        caption(SafetyNumberPresenter.explanation(name: model.name), identifier: "safety-number-explanation")
+        if let result = model.scanResult {
+            scanBanner(result)
+        }
+        scanButton
+        verifiedToggle
+        if model.writeFailed {
+            caption(SafetyNumberPresenter.writeFailedText, identifier: "safety-number-write-failed")
+        }
+    }
+
+    @ViewBuilder
+    private var qrCode: some View {
+        if let image = SafetyNumberQRCode.image(for: model.qrPayload) {
+            Image(decorative: image, scale: 1)
+                .interpolation(.none)
+                .resizable()
+                .scaledToFit()
+                .frame(width: SafetyNumberStyle.qrSize, height: SafetyNumberStyle.qrSize)
+                .padding(SafetyNumberStyle.tilePadding)
+                .background(
+                    SafetyNumberStyle.qrBackground,
+                    in: RoundedRectangle(cornerRadius: SafetyNumberStyle.tileCornerRadius, style: .continuous)
+                )
+                .accessibilityElement()
+                .accessibilityLabel("Safety number QR code")
+                .accessibilityIdentifier("safety-number-qr")
+        }
+    }
+
+    private var digits: some View {
+        VStack(spacing: SafetyNumberStyle.lineGap) {
+            ForEach(Array(SafetyNumberPresenter.lines(model.groups).enumerated()), id: \.offset) { _, line in
+                HStack(spacing: SafetyNumberStyle.groupGap) {
+                    ForEach(Array(line.enumerated()), id: \.offset) { _, group in
+                        Text(group)
+                            .font(SafetyNumberStyle.digitFont)
+                            .foregroundStyle(SafetyNumberStyle.digits)
+                            .accessibilityIdentifier("safety-number-group")
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(SafetyNumberStyle.tilePadding)
+        .background(
+            SafetyNumberStyle.tileFill,
+            in: RoundedRectangle(cornerRadius: SafetyNumberStyle.tileCornerRadius, style: .continuous)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(SafetyNumberPresenter.accessibilityLabel(model.groups))
+        .accessibilityIdentifier("safety-number-digits")
+    }
+
+    private func scanBanner(_ result: SafetyNumberComparison) -> some View {
+        let matched = result == .match
+        return HStack(spacing: SafetyNumberStyle.headerGap) {
+            Image(systemName: matched ? "checkmark.shield" : "exclamationmark.shield")
+                .accessibilityHidden(true)
+            Text(matched ? SafetyNumberPresenter.matchText : SafetyNumberPresenter.mismatchText)
+                .font(SafetyNumberStyle.captionFont)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(matched ? SafetyNumberStyle.matchForeground : SafetyNumberStyle.mismatchForeground)
+        .padding(SafetyNumberStyle.bannerPadding)
+        .background(
+            matched ? SafetyNumberStyle.matchFill : SafetyNumberStyle.mismatchFill,
+            in: RoundedRectangle(cornerRadius: SafetyNumberStyle.bannerCornerRadius, style: .continuous)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(matched ? "safety-number-match" : "safety-number-mismatch")
+    }
+
+    private var scanButton: some View {
+        Button {
+            model.clearScanResult()
+            isScanning = true
+        } label: {
+            Label(SafetyNumberPresenter.scanTitle, systemImage: "qrcode.viewfinder")
+                .font(SafetyNumberStyle.labelFont)
+                .foregroundStyle(SafetyNumberStyle.actionForeground)
+                .frame(maxWidth: .infinity, minHeight: SafetyNumberStyle.minHitTarget)
+                .background(
+                    SafetyNumberStyle.actionFill,
+                    in: RoundedRectangle(cornerRadius: SafetyNumberStyle.actionCornerRadius, style: .continuous)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("safety-number-scan")
+    }
+
+    private var verifiedToggle: some View {
+        Toggle(isOn: Binding(
+            get: { model.isVerified },
+            set: { verified in Task { await model.setVerified(verified) } }
+        )) {
+            HStack(spacing: SafetyNumberStyle.headerGap) {
+                Text(SafetyNumberPresenter.markVerifiedTitle)
+                    .font(SafetyNumberStyle.labelFont)
+                    .foregroundStyle(SafetyNumberStyle.labelForeground)
+                if model.isVerified {
+                    Image(systemName: "checkmark")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: SafetyNumberStyle.verifiedIconSize, height: SafetyNumberStyle.verifiedIconSize)
+                        .foregroundStyle(SafetyNumberStyle.verified)
+                        .accessibilityHidden(true)
+                }
+            }
+        }
+        .tint(SafetyNumberStyle.toggleTint)
+        .frame(minHeight: SafetyNumberStyle.minHitTarget)
+        .accessibilityIdentifier("safety-number-mark-verified")
+    }
+
+    private func caption(_ text: String, identifier: String) -> some View {
+        Text(text)
+            .font(SafetyNumberStyle.captionFont)
+            .foregroundStyle(SafetyNumberStyle.explanation)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier(identifier)
+    }
+}

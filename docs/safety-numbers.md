@@ -1,0 +1,55 @@
+# Safety numbers (MSGR-2.7-IOS)
+
+What both clients must compute identically so two people can compare a 60-digit safety number, or scan each other's
+QR code, across iOS and Android (MSGR-2.6-ANDROID). Pinned by `Tests/MsgrStorageTests/SafetyNumberTests.swift`;
+changing anything here changes every user's safety number.
+
+## The fingerprint
+
+- LibSignalClient's `NumericFingerprintGenerator(iterations: 5200).create(version: 2, …)`: iterated SHA-512 over each
+  side's identity public key and stable identifier (`SafetyNumberGenerator` in MsgrStorage).
+- **Stable identifier**: the 16 raw bytes of the account's ACI UUID (big-endian, as `UUID.uuid` lays them out), never
+  the UUID's text and never a phone number. An ACI is matched case-insensitively.
+- **Keys**: the remote key is the peer's stored identity key (the lowest device id's `identity_keys` row; identity is
+  per account); the local key is the Keychain identity key pair's public key.
+- **Displayable**: 60 ASCII digits, the same whichever side computes it; shown as 12 groups of 5 (3 lines of 4) in
+  JetBrains Mono (`SafetyNumberDigits`).
+
+## The QR code
+
+- The payload is the **scannable fingerprint** (`ScannableFingerprint.encoding`, a version-2 protobuf of both sides'
+  fingerprints) as **standard base64 with padding** (`SafetyNumberQRPayload`). Text, because an iOS scan
+  (`AVMetadataMachineReadableCodeObject.stringValue`) only returns a string.
+- Rendered with CoreImage `CIQRCodeGenerator`, error correction `M`.
+- Comparing: decode the scanned text, then `ScannableFingerprint.compare(againstEncoding:)` of OUR fingerprint
+  against it. Undecodable text, a parse error, a version mismatch and `false` are all a **mismatch**. A comparison
+  never writes the verified flag; only "Mark as verified" does.
+
+## Vectors
+
+Upstream libsignal's version-2 vector (rust/protocol/src/fingerprint.rs, phone-number identifiers `+14152222222` /
+`+14153333333`) — proves the wiring:
+
+| | |
+| --- | --- |
+| Alice identity key | `0506863bc66d02b40d27b8d49ca7c09e9239236f9d7d25d6fcca5ce13c7064d868` |
+| Bob identity key | `05f781b6fb32fed9ba1cf2de978d4d5da28dc34046ae814402b5c0dbd96fda907b` |
+| Displayable | `300354477692869396892869876765458257569162576843440918079131` |
+| Alice scannable (hex) | `080212220a201e301a0353dce3dbe7684cb8336e85136cdc0ee96219494ada305d62a7bd61df1a220a20d62cbf73a11592015b6b9f1682ac306fea3aaf3885b84d12bca631e9d4fb3a4d` |
+
+msgr's vector — the same two keys with ACI identifiers:
+
+| | |
+| --- | --- |
+| Alice ACI | `3f2c6a3e-1b7d-4c39-9a51-2d8e7f6b4c10` |
+| Bob ACI | `9d0652a3-dcc3-4d11-975f-74d61598733f` |
+| Displayable (either side) | `392684688912706985634899866593617386288076254896458206571583` |
+| Alice's QR payload | `CAISIgogDSfciQRBY/MLyb7pPxjij0i10aOL7wIjxo2Eja7hvH0aIgogoHDwRIrM56ZIwIB4STAejf9gS63EnEt5sa4vIIu/xxc=` |
+
+## Identity changes
+
+A peer's identity key changing (re-registration) is recorded in the same transaction that replaces the key: the row
+becomes `changedUnverified` (the verified flag is cleared), and one "Your safety number with X has changed" system row
+(`system_type = 'identityChanged'`) is inserted per new key. Sending is refused until the user taps **Accept new
+safety number**, which trusts the key without verifying it. The badge (conversation header, chat-list row) shows only
+while every device row of the peer is verified.

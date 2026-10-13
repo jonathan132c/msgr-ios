@@ -270,6 +270,31 @@ public enum MsgrMetric {
     /// Horizontal padding inside the message field.
     public static let composerFieldPadding: CGFloat = 14
 
+    // MARK: Safety numbers (MSGR-2.7-IOS)
+
+    /// A safety-number digit group (JetBrains Mono 500, `MsgrFont.monoMedium`).
+    public static let safetyNumberDigitSize: CGFloat = 20
+    /// Horizontal gap between two digit groups on one line.
+    public static let safetyNumberGroupGap: CGFloat = 16
+    /// Vertical gap between two lines of digit groups.
+    public static let safetyNumberLineGap: CGFloat = 10
+    /// Side of the safety-number QR code.
+    public static let safetyNumberQRSize: CGFloat = 200
+    /// Corner radius of the tile the QR code and the digits sit on.
+    public static let safetyNumberTileCornerRadius: CGFloat = 20
+    /// Padding inside that tile.
+    public static let safetyNumberTilePadding: CGFloat = 16
+    /// Gap between the Verify screen's sections.
+    public static let safetyNumberSectionGap: CGFloat = 20
+    /// Side of the camera viewfinder the QR scanner draws.
+    public static let scannerViewfinderSize: CGFloat = 260
+    /// Minimum height of the banner that replaces the composer while a changed safety number blocks sending.
+    public static let sendBlockedBannerMinHeight: CGFloat = 64
+    /// Corner radius of that banner and of the Verify screen's match / mismatch banner.
+    public static let safetyNumberBannerCornerRadius: CGFloat = 16
+    /// Padding inside those banners.
+    public static let safetyNumberBannerPadding: CGFloat = 12
+
     // MARK: Privacy (design/msgr/Privacy.dc.html)
 
     /// Height of a pushed settings screen's header (back chevron + title).

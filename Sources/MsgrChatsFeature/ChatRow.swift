@@ -31,10 +31,13 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     public let preview: String
     /// The unread count as text, or nil when nothing is unread (no badge).
     public let badgeText: String?
-    /// `<name>, <time>[, <n> unread]`.
+    /// `<name>[, verified], <time>[, <n> unread]`.
     public let accessibilityLabel: String
     /// The folder the conversation is filed under, for the context menu.
     public let folderID: String?
+    /// The peer's safety number was verified (MSGR-2.7-IOS): the row draws the accent check next to the name. False
+    /// for an unverified, changed or key-less contact, a group and note to self.
+    public let isVerified: Bool
 
     /// Whether the row shows the unread treatment (accent time, badge).
     public var isUnread: Bool {
@@ -81,7 +84,10 @@ public struct ChatRowPresenter: Sendable {
         let name = Self.name(for: entry)
         let time = timeLabel(for: entry)
         let badge = entry.unreadCount > 0 ? String(entry.unreadCount) : nil
-        var label = time.isEmpty ? name : "\(name), \(time)"
+        var label = entry.isVerified ? "\(name), verified" : name
+        if !time.isEmpty {
+            label += ", \(time)"
+        }
         if entry.unreadCount > 0 {
             label += ", \(entry.unreadCount) unread"
         }
@@ -95,7 +101,8 @@ public struct ChatRowPresenter: Sendable {
             preview: Self.preview(for: entry),
             badgeText: badge,
             accessibilityLabel: label,
-            folderID: entry.folderID
+            folderID: entry.folderID,
+            isVerified: entry.isVerified
         )
     }
 

@@ -117,8 +117,10 @@ struct AppEnvironment: Sendable {
     }
 
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
-    /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use. A
-    /// DEBUG UI-test launch gets no-op messaging (it never reaches a server) and, with the conversation fixture, the
+    /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use, and
+    /// safety numbers come from `LiveSafetyNumbers` (MSGR-2.7-IOS) for the same credential. A DEBUG UI-test launch
+    /// gets no-op messaging (it never reaches a server), the fixture's pinned safety number (`FixtureSafetyNumbers`:
+    /// no identity is computed) and, with the conversation fixture, the
     /// fixture's clock, calendar and a 24-hour locale (en_GB), so times read 13:58 / 14:02 / 14:06 and Mara's typing
     /// row stays up. Receiving is
     /// `makeDelivery` (MSGR-4.7-IOS), which writes into the same database the screen observes.
@@ -134,7 +136,8 @@ struct AppEnvironment: Sendable {
                     return ConversationModel(
                         conversationID: conversationID,
                         makeStore: makeStore,
-                        messaging: NoopConversationMessaging()
+                        messaging: NoopConversationMessaging(),
+                        safetyNumbers: FixtureSafetyNumbers()
                     )
                 }
                 let calendar = UITestLaunchMode.fixtureCalendar
@@ -143,6 +146,7 @@ struct AppEnvironment: Sendable {
                     conversationID: conversationID,
                     makeStore: makeStore,
                     messaging: NoopConversationMessaging(),
+                    safetyNumbers: FixtureSafetyNumbers(),
                     now: { now },
                     calendar: calendar,
                     locale: Locale(identifier: "en_GB")
@@ -158,7 +162,8 @@ struct AppEnvironment: Sendable {
                 baseURL: baseURL,
                 credential: credential,
                 preferences: { [preferences] in preferences.current() }
-            )
+            ),
+            safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential)
         )
     }
 
