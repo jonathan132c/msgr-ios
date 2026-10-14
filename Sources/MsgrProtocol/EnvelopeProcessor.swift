@@ -217,13 +217,20 @@ public actor EnvelopeProcessor {
 
 extension EnvelopeProcessor {
     /// `groupDecrypt` of a group fan-out envelope (type `ciphertext`) through the sender-key store; a refusal (no
-    /// sender
-    /// key from that sender yet, a key that was rotated away) is `.decryptionFailed`, recorded as Undecryptable.
+    /// sender key from that sender yet, a key that was rotated away) is `.decryptionFailed`, recorded as Undecryptable.
+    ///
+    /// The relay's `groupId` tag is untrusted: the SenderKeyMessage's own distribution id (the group it was encrypted
+    /// for) must equal it, checked BEFORE decrypting, or a relay could re-tag group A's ciphertext into group B's
+    /// transcript. A mismatch is refused like any other undecryptable message and never advances the sender-key chain.
     private func decryptGroup(
         _ envelope: IncomingEnvelope,
         from source: ProtocolAddress
     ) throws(EnvelopeFailure) -> Data {
         guard envelope.type == "ciphertext" else { throw .unsupportedEnvelopeType }
+        guard let tagged = envelope.groupId.flatMap(UUID.init(uuidString:)),
+              let message = try? SenderKeyMessage(bytes: envelope.content),
+              message.distributionId == tagged
+        else { throw .decryptionFailed }
         do {
             return try groupDecrypt(envelope.content, from: source, store: store, context: NullContext())
         } catch is SignalError {

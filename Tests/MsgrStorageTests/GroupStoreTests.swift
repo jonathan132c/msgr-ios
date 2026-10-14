@@ -139,21 +139,35 @@ final class GroupStoreTests: XCTestCase {
             outcome,
             try .storedText(messageID: XCTUnwrap(outcome.messageID), conversationID: conversationID)
         )
-        let unknown = UUID().uuidString.lowercased()
-        _ = try messages.apply(
-            .groupText(groupID: groupID, timestamp: 12, body: "hi", quote: nil, expireTimerSeconds: nil),
-            guid: "g2",
-            sourceAci: unknown,
-            sourceDeviceId: 1,
-            receivedAt: 13
-        )
         try groups.insertSystemRow(groupID: groupID, text: "You changed the group name", timestamp: 14)
 
         let snapshot = try messages.snapshot(conversationID: conversationID)
-        XCTAssertEqual(snapshot.messages.map(\.body), ["Meeting at 7", "hi", "You changed the group name"])
-        XCTAssertEqual(snapshot.messages.map(\.senderName), ["Ines Vidal", "Unknown", nil])
+        XCTAssertEqual(snapshot.messages.map(\.body), ["Meeting at 7", "You changed the group name"])
+        XCTAssertEqual(snapshot.messages.map(\.senderName), ["Ines Vidal", nil])
         XCTAssertEqual(snapshot.messages.last?.kind, .system)
         XCTAssertNil(snapshot.messages.last?.systemType, "a group system row needs no new system_type")
+    }
+
+    /// A known group's transcript takes texts only from its active roster: a stranger or a pending joiner is
+    /// ignored (only the guid is recorded), so nothing can be attributed to a group its sender is not in.
+    func testAGroupTextFromOutsideTheActiveRosterIsIgnored() throws {
+        let party = try Fixture.party(name: "alice", in: XCTUnwrap(directory))
+        let groups = GroupStore(database: party.database)
+        let messages = MessageStore(database: party.database)
+        let conversationID = try groups.save(record())
+
+        for (guid, sender) in [("s1", UUID().uuidString.lowercased()), ("s2", priya)] {
+            let outcome = try messages.apply(
+                .groupText(groupID: groupID, timestamp: 12, body: "hi", quote: nil, expireTimerSeconds: nil),
+                guid: guid,
+                sourceAci: sender,
+                sourceDeviceId: 1,
+                receivedAt: 13
+            )
+            XCTAssertEqual(outcome, .ignored, "a text from outside the active roster was stored")
+            XCTAssertTrue(try messages.isProcessed(guid: guid), "the ignored envelope's guid was not recorded")
+        }
+        XCTAssertTrue(try messages.snapshot(conversationID: conversationID).messages.isEmpty)
     }
 
     func testAGroupKeyIsAcceptedOnlyFromAnActiveMemberAndNeverBackwards() throws {

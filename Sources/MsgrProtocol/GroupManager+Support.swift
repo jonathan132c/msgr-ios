@@ -131,11 +131,19 @@ extension GroupManager {
 
     // MARK: - Helpers
 
-    /// Sends `record`'s key at its revision to `acis` (1:1, LibSignalClient).
+    /// Sends `record`'s key at its revision to `acis` (1:1, LibSignalClient, concurrent and bounded). A member it
+    /// cannot reach stays recorded as owed the key (`group_key_pending`) and is re-sent it before the next group send,
+    /// so a failure after the PATCH committed never strands the rest of the roster without the key.
     func distributeKey(_ record: GroupRecord, to acis: [String]) async throws(GroupFailure) {
         guard let key = record.key, !acis.isEmpty else { return }
         do throws(MessageSendFailure) {
-            try await sender.sendGroupKey(groupID: record.id, key: key, revision: record.revision, to: acis)
+            try await sender.sendGroupKey(
+                groupID: record.id,
+                key: key,
+                revision: record.revision,
+                to: acis,
+                groups: groups
+            )
         } catch {
             throw .distributionFailed(error)
         }

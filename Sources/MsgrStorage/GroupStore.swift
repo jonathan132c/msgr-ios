@@ -55,6 +55,30 @@ public final class GroupStore: Sendable {
         }
     }
 
+    /// Records that `acis` are owed the group's current key (before a key fan-out starts).
+    public func addPendingKeyRecipients(groupID: String, _ acis: [String]) throws(MsgrStorageError) {
+        try write { db in
+            for aci in acis {
+                try db.execute(
+                    sql: "INSERT OR IGNORE INTO group_key_pending (group_id, aci) VALUES (?, ?)",
+                    arguments: [groupID.lowercased(), aci.lowercased()]
+                )
+            }
+        }
+    }
+
+    /// Clears `acis` from the members owed the group's key (their `groupKey` was accepted, or they left the roster).
+    public func removePendingKeyRecipients(groupID: String, _ acis: [String]) throws(MsgrStorageError) {
+        try write { db in
+            for aci in acis {
+                try db.execute(
+                    sql: "DELETE FROM group_key_pending WHERE group_id = ? AND aci = ?",
+                    arguments: [groupID.lowercased(), aci.lowercased()]
+                )
+            }
+        }
+    }
+
     /// Inserts a group system row ("You changed the group name", "Ines added Priya") into the group's conversation.
     /// Returns its id.
     @discardableResult
@@ -95,6 +119,17 @@ public final class GroupStore: Sendable {
     /// The group whose conversation is `conversationID`, or nil (a direct conversation, an unknown id).
     public func group(conversationID: String) throws(MsgrStorageError) -> GroupRecord? {
         try read { db in try Self.fetch(db, sql: "g.conversation_id = ?", argument: conversationID) }
+    }
+
+    /// The members still owed the group's current key (an earlier fan-out did not reach them), sorted.
+    public func pendingKeyRecipients(groupID: String) throws(MsgrStorageError) -> [String] {
+        try read { db in
+            try String.fetchAll(
+                db,
+                sql: "SELECT aci FROM group_key_pending WHERE group_id = ? ORDER BY aci",
+                arguments: [groupID.lowercased()]
+            )
+        }
     }
 
     /// The conversation of `groupID`, or nil.

@@ -185,7 +185,8 @@ public actor GroupManager {
     // MARK: - Invite links
 
     /// Turns the invite link on (mints one; returns its id) or off. Minting replaces any earlier link on the server, so
-    /// turning it off mints a replacement and discards it: the old link stops working and no live link is kept.
+    /// turning it off mints a replacement and discards its id: the old link stops working, but the replacement stays
+    /// live on the server (only this device forgets it). The routes offer no revoke, so "off" is not revocation.
     @discardableResult
     public func setInviteLink(groupID: String, enabled: Bool) async throws(GroupFailure) -> String? {
         guard var record = try storage({ try groups.group(id: groupID) }) else { throw .notFound }

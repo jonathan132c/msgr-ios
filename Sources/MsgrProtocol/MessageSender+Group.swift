@@ -15,7 +15,12 @@ import MsgrStorage
 ///   device, envelope type `ciphertext`, `destinationRegistrationId` from the device's session.
 /// - A 409 / 410 earns exactly ONE retry: extra and stale sessions are archived, missing and stale devices get a
 ///   session from `GET /keys/{aci}/{id}` and the distribution message again (1:1), then the batch is rebuilt.
-/// - The group key itself reaches a member only inside a 1:1 `groupKey` document (`sendGroupKey`). Nothing here logs.
+/// - The group key itself reaches a member only inside a 1:1 `groupKey` document (`sendGroupKey`). Every member owed
+///   it is recorded in `group_key_pending` BEFORE the fan-out and cleared once their send was accepted; a member a
+///   fan-out missed is re-sent the current key ahead of this device's next group send.
+/// - Every per-member 1:1 fan-out (key, sender-key distribution, session repair) runs at most `fanOutWidth` sends
+///   concurrently and attempts EVERY member even when one fails; the first failure (in member order) is thrown after
+///   the whole fan-out finished. Nothing here logs.
 public extension MessageSender {
     /// Stores `body` as a pending outgoing text in the group conversation `conversationID`, sends it to every member
     /// and marks it `sent`. Returns the message id; on a failure the row stays pending.
@@ -39,11 +44,27 @@ public extension MessageSender {
         return id
     }
 
-    /// Sends `groupID`'s `key` at `revision` 1:1 to every device of each of `acis` (a `groupKey` document).
-    func sendGroupKey(groupID: String, key: Data, revision: Int, to acis: [String]) async throws(MessageSendFailure) {
+    /// Sends `groupID`'s `key` at `revision` 1:1 to every device of each of `acis` (a `groupKey` document),
+    /// concurrently and bounded. The members are recorded as owed the key first and cleared as their sends succeed, so
+    /// whoever a failure (or a crash) left out is re-sent the key before the next group send; throws the first
+    /// failure once every member was attempted.
+    func sendGroupKey(
+        groupID: String,
+        key: Data,
+        revision: Int,
+        to acis: [String],
+        groups: GroupStore
+    ) async throws(MessageSendFailure) {
+        let targets = Self.unique(acis)
+        guard !targets.isEmpty else { return }
+        try storage { try groups.addPendingKeyRecipients(groupID: groupID, targets) }
         let document = ContentDocument.groupKey(groupId: groupID, key: key, revision: revision)
-        for aci in acis {
-            try await submit(document, timestamp: nextTimestamp(), to: aci)
+        let failures = await fanOut(document, to: targets)
+        try storage {
+            try groups.removePendingKeyRecipients(groupID: groupID, targets.filter { failures[$0] == nil })
+        }
+        if let first = targets.lazy.compactMap({ failures[$0] }).first {
+            throw first
         }
     }
 }
@@ -61,15 +82,14 @@ extension MessageSender {
         guard let distributionId = UUID(uuidString: record.id) else { throw .conversationNotFound }
         let recipients = record.recipients(excluding: local.name)
         guard !recipients.isEmpty else { return }
+        try await redeliverGroupKey(record, to: recipients, groups: groups)
         if !record.senderKeyDistributed {
             let distribution = try distributionDocument(
                 groupID: record.id,
                 distributionId: distributionId,
                 local: local
             )
-            for aci in recipients {
-                try await submit(distribution, timestamp: nextTimestamp(), to: aci)
-            }
+            try await fanOutOrThrow(distribution, to: recipients)
             try storage { try groups.setSenderKeyDistributed(groupID: record.id, true) }
         }
         try await ensureSessions(recipients, groupID: record.id, distributionId: distributionId, local: local)
@@ -135,9 +155,7 @@ extension MessageSender {
         }
         guard !missing.isEmpty else { return }
         let distribution = try distributionDocument(groupID: groupID, distributionId: distributionId, local: local)
-        for aci in missing {
-            try await submit(distribution, timestamp: nextTimestamp(), to: aci)
-        }
+        try await fanOutOrThrow(distribution, to: missing)
     }
 
     /// One entry per member device holding a session: the same `content` everywhere, type `ciphertext`.
@@ -209,10 +227,76 @@ extension MessageSender {
         }
         guard !needDistribution.isEmpty else { return }
         let distribution = try distributionDocument(groupID: groupID, distributionId: distributionId, local: local)
-        var seen = Set<String>()
-        for aci in needDistribution where seen.insert(aci).inserted {
-            try await submit(distribution, timestamp: nextTimestamp(), to: aci)
+        try await fanOutOrThrow(distribution, to: needDistribution)
+    }
+
+    /// Re-sends the current key to the members an earlier key fan-out missed (best effort: whoever still fails stays
+    /// owed it and does not block this send — they cannot read it, as before); members no longer on the roster are
+    /// simply forgotten.
+    private func redeliverGroupKey(
+        _ record: GroupRecord,
+        to recipients: [String],
+        groups: GroupStore
+    ) async throws(MessageSendFailure) {
+        let owed = try storage { try groups.pendingKeyRecipients(groupID: record.id) }
+        guard !owed.isEmpty else { return }
+        let current = Set(recipients)
+        let gone = owed.filter { !current.contains($0) }
+        if !gone.isEmpty {
+            try storage { try groups.removePendingKeyRecipients(groupID: record.id, gone) }
         }
+        let retry = owed.filter(current.contains)
+        guard let key = record.key, !retry.isEmpty else { return }
+        try? await sendGroupKey(groupID: record.id, key: key, revision: record.revision, to: retry, groups: groups)
+    }
+
+    /// At most this many 1:1 sends of one fan-out are in flight at once.
+    static let fanOutWidth = 8
+
+    /// `submit`s `document` to every aci in `acis` (deduplicated), at most `fanOutWidth` at a time, each with its own
+    /// timestamp. Every aci is attempted even when another fails; returns the failures by aci (empty = all accepted).
+    func fanOut(_ document: ContentDocument, to acis: [String]) async -> [String: MessageSendFailure] {
+        var failures: [String: MessageSendFailure] = [:]
+        var queue = Self.unique(acis).makeIterator()
+        await withTaskGroup(of: (String, MessageSendFailure?).self) { group in
+            for _ in 0 ..< Self.fanOutWidth {
+                guard let aci = queue.next() else { break }
+                group.addTask { await (aci, self.attempt(document, to: aci)) }
+            }
+            while let (aci, failure) = await group.next() {
+                if let failure {
+                    failures[aci] = failure
+                }
+                if let next = queue.next() {
+                    group.addTask { await (next, self.attempt(document, to: next)) }
+                }
+            }
+        }
+        return failures
+    }
+
+    /// `fanOut`, throwing the first failure (in `acis` order) once every aci was attempted.
+    private func fanOutOrThrow(_ document: ContentDocument, to acis: [String]) async throws(MessageSendFailure) {
+        let failures = await fanOut(document, to: acis)
+        if let first = Self.unique(acis).lazy.compactMap({ failures[$0] }).first {
+            throw first
+        }
+    }
+
+    /// One member's send of a fan-out; nil when it was accepted.
+    private func attempt(_ document: ContentDocument, to aci: String) async -> MessageSendFailure? {
+        do throws(MessageSendFailure) {
+            try await submit(document, timestamp: nextTimestamp(), to: aci)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    /// `acis` lowercased, first occurrence kept.
+    static func unique(_ acis: [String]) -> [String] {
+        var seen = Set<String>()
+        return acis.map { $0.lowercased() }.filter { seen.insert($0).inserted }
     }
 
     /// What a group submission error means once no retry is left.

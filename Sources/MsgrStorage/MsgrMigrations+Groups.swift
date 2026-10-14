@@ -14,6 +14,9 @@ extension MsgrMigrations {
     /// - `membership` is this device's own standing (`pending` after a join that waits for approval, `left`);
     /// - `sender_key_distributed` = 1 once this device's sender key went to every member; a removal or rotation clears
     ///   it (and every `sender_keys` row of the group), so the next send redistributes.
+    /// `group_key_pending` lists the members this device still owes the CURRENT group key: they are added before a
+    /// key fan-out starts and removed once their 1:1 `groupKey` was accepted, so a failure (or a crash) part-way
+    /// through leaves exactly who never got it, and the next group send re-delivers to them.
     /// `group_members` is the roster as the server last served it: `role` mirrors the server's
     /// `admin` / `member` / `pending`; `member_id` is an opaque local handle the screens use instead of the aci;
     /// `display_name` and `label` (the role line, "Floor 3 rep") are local-only. Group system rows ("Ines added Priya",
@@ -46,6 +49,11 @@ extension MsgrMigrations {
                 position INTEGER NOT NULL,
                 display_name TEXT,
                 label TEXT,
+                PRIMARY KEY (group_id, aci)
+            );
+            CREATE TABLE group_key_pending (
+                group_id TEXT NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+                aci TEXT NOT NULL,
                 PRIMARY KEY (group_id, aci)
             );
             """)

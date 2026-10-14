@@ -19,13 +19,23 @@ extension MessageStore {
     """
 
     /// Stores a group text in the group's conversation (created untitled, with the sender on its roster, when this
-    /// device does not know the group yet), bumps the unread count and clears the typing state.
+    /// device does not know the group yet), bumps the unread count and clears the typing state. A known group takes
+    /// texts only from its active roster (`admin` / `member`): anyone else — a stranger, a pending joiner, a removed
+    /// member — is ignored (only the guid is recorded), so nothing is attributed to a group its sender is not in.
     static func applyGroupText(
         groupID: String,
         _ text: IncomingText,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
+        if try GroupStore.conversationID(db, groupID: groupID) != nil {
+            let role = try String.fetchOne(
+                db,
+                sql: "SELECT role FROM group_members WHERE group_id = ? AND aci = ?",
+                arguments: [groupID.lowercased(), source.aci]
+            )
+            guard role == GroupRole.admin.rawValue || role == GroupRole.member.rawValue else { return .ignored }
+        }
         let conversationID = try groupConversation(db, groupID: groupID, creatingWith: source.aci)
         let id = UUID().uuidString.lowercased()
         try insert(
