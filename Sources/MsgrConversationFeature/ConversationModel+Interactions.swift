@@ -55,14 +55,20 @@ public extension ConversationModel {
         }
     }
 
-    /// Delete for me: removes the message from this device only; nothing is sent.
+    /// Delete for me: removes the message from this device only; nothing is sent. The write runs off the main actor —
+    /// the process shares one serial database queue, so an in-flight envelope apply would otherwise stall the tap.
     func deleteForMe(messageID: String) {
         interactionFailed = false
-        do {
-            guard let store else { throw MsgrStorageError.readFailed }
-            try store.deleteForMe(messageID: messageID)
-        } catch {
+        guard let store else {
             interactionFailed = true
+            return
+        }
+        Task { [weak self] in
+            do {
+                try await Task.detached { try store.deleteForMe(messageID: messageID) }.value
+            } catch {
+                self?.interactionFailed = true
+            }
         }
     }
 

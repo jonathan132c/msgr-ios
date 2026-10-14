@@ -2,7 +2,7 @@ import Foundation
 import MsgrConversationFeature
 import MsgrCore
 import MsgrSecurity
-import MsgrStorage
+@testable import MsgrStorage
 import XCTest
 
 /// MSGR-5.7-IOS: the conversation model's reactions, edits, pins and message-request / block actions over a real
@@ -187,6 +187,41 @@ final class ConversationModelInteractionTests: XCTestCase {
         XCTAssertTrue(messaging.calls.isEmpty)
     }
 
+    /// The app shares one serial database queue; a tap on Delete for me while an envelope apply holds it must not
+    /// block the main actor until that write commits.
+    func testDeleteForMeDoesNotBlockTheMainActorBehindAnInFlightWrite() async throws {
+        let model = try await started()
+        let messages = try XCTUnwrap(messages)
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let holding = LockedFlag(true)
+        DispatchQueue.global().async {
+            try? messages.write { _ in
+                entered.signal()
+                _ = release.wait(timeout: .now() + 5)
+                holding.set(false)
+            }
+        }
+        XCTAssertEqual(entered.wait(timeout: .now() + 1), .success, "the competing write holds the queue")
+
+        model.deleteForMe(messageID: ConversationFixture.callMeID)
+        let returnedWhileHeld = holding.value
+        release.signal()
+
+        XCTAssertTrue(returnedWhileHeld, "Delete for me returned without waiting for the in-flight write")
+        await waitUntil("the row is gone") { !model.rows.contains { $0.id == ConversationFixture.callMeID } }
+        XCTAssertFalse(model.interactionFailed)
+    }
+
+    func testDeleteForMeOfAMissingMessageReportsTheFailure() async throws {
+        let model = try await started()
+
+        model.deleteForMe(messageID: "no-such-message")
+
+        await waitUntil("the failure is shown") { model.interactionFailed }
+        XCTAssertTrue(messaging.calls.isEmpty)
+    }
+
     // MARK: - Message requests (AC4) and blocks
 
     /// A stranger's text: a pending request.
@@ -264,4 +299,22 @@ final class ConversationModelInteractionTests: XCTestCase {
 /// Thrown (after an `XCTFail`) when a fixture step yields the wrong outcome, so the test fails rather than skips.
 private struct UnexpectedOutcome: Error, CustomStringConvertible {
     let description: String
+}
+
+/// A thread-safe Bool the competing-write test reads from the main actor while a background write sets it.
+private final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: Bool
+
+    init(_ value: Bool) {
+        stored = value
+    }
+
+    var value: Bool {
+        lock.withLock { stored }
+    }
+
+    func set(_ value: Bool) {
+        lock.withLock { stored = value }
+    }
 }
