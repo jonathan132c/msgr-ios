@@ -101,14 +101,13 @@ final class URLSessionWebSocketConnection: WebSocketConnection {
     }
 
     func sendPing() async throws {
+        try await Self.awaitPong { task.sendPing(pongReceiveHandler: $0) }
+    }
+
+    static func awaitPong(_ ping: (@escaping @Sendable ((any Error)?) -> Void) -> Void) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-            task.sendPing { error in
-                if let error {
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume()
-                }
-            }
+            let completion = PingCompletion(continuation)
+            ping { completion.finish($0) }
         }
     }
 
@@ -121,6 +120,28 @@ final class URLSessionWebSocketConnection: WebSocketConnection {
     /// The task's close code, or nil when none was received.
     private static func code(_ closeCode: URLSessionWebSocketTask.CloseCode) -> Int? {
         closeCode == .invalid ? nil : closeCode.rawValue
+    }
+}
+
+/// Connection teardown may race a pong callback. Only the first outcome can resume its Swift task.
+private final class PingCompletion: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, any Error>?
+
+    init(_ continuation: CheckedContinuation<Void, any Error>) {
+        self.continuation = continuation
+    }
+
+    func finish(_ error: (any Error)?) {
+        let waiter = lock.withLock {
+            defer { continuation = nil }
+            return continuation
+        }
+        if let error {
+            waiter?.resume(throwing: error)
+        } else {
+            waiter?.resume()
+        }
     }
 }
 

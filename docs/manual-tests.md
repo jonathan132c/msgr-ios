@@ -384,8 +384,10 @@ Notifications screen against the REAL system prompt (`NotificationSetupUITests`)
 1. Install TestFlight build 8, register, exchange messages with a second account so a direct conversation exists.
 2. Install this build over it (do not delete the app). Launch, background, force-quit, launch again.
 
-- Result — still registered, no re-registration prompt, history intact: `UNVERIFIED`
-- Result — Settings → Profile opens and saves (the one profile key exists): `UNVERIFIED`
+- Result — `PASS` on 2026-10-14 UTC: iPhone 17 Pro, iOS 26.7.1, TestFlight 8 → 10 without reinstall.
+  Existing direct chats and historical previews remained; registration survived two force-quit/cold relaunches.
+- Result — `PASS`: saved `MSGR Test 17`, observed the successful-save confirmation, and verified the name
+  after each of two cold relaunches. Exact key cardinality is covered by `MsgrMigrationV9Tests`, not device inspection.
 
 ### Two devices resolve each other's names
 
@@ -408,10 +410,10 @@ permission granted (Settings → Notifications reads **On**).
 
 | Field | Result |
 | --- | --- |
-| Device model and iOS version | `UNVERIFIED` |
-| Build number | `UNVERIFIED` |
-| Authorization state shown by Settings → Notifications | `UNVERIFIED` |
-| APNs gateway environment (production) | `UNVERIFIED` |
+| Device model and iOS version | iPhone 17 Pro, iOS 26.7.1 (23H30) |
+| Build number | TestFlight 0.1.0 (10), commit `f1bb02c`; independently verified by CoreDevice |
+| Authorization state shown by Settings → Notifications | On, observed in app; user confirmed iOS Allow Notifications and Banners enabled |
+| APNs gateway environment (production) | TestFlight production signing; gateway configured per release baseline, direct live gateway check `UNVERIFIED` |
 | Seconds backgrounded before the send | `UNVERIFIED` |
 | Visible banner appeared (yes / no) | `UNVERIFIED` |
 | Banner title is the resolved name, body is `New message` | `UNVERIFIED` |
@@ -465,4 +467,20 @@ not create conversations; cancellation on app lock retains the request, and sign
 the old empty metadata payload before the routing field was restored. `NotificationRouteTests` covers
 read-only resolution, duplicate envelope rejection, missing messages, locked storage and cancellation.
 These automated checks do not establish TestFlight/APNs delivery. The device-result table above remains
-unverified until the candidate build is installed and its visible notification and tap are observed.
+unverified until its visible notification and tap are observed. Build 10 is installed and the upgrade/profile
+checks above passed. The first attended send produced no user-observed notification, and the test message
+was absent after foregrounding; Mirroring disconnected during that send. Sender/destination and delivery
+must be established before attributing this result to APNs. No passing background-notification result is claimed.
+
+### Build 10 device crash during attended verification
+
+At 2026-10-14 07:00:43 UTC, the iPhone 17 Pro produced a build-10 crash report: `EXC_BREAKPOINT` / `SIGTRAP`,
+on `com.apple.NSURLSession-delegate`, in `CheckedContinuation.resume(throwing:)` / `_assertionFailure`.
+The app frames were not symbolicated. The WebSocket ping bridge was the unguarded throwing continuation
+callback; replaying duplicate failure callbacks against that bridge reproduced the same continuation-misuse
+trap (`swift test --filter WebSocketTransportPingTests`, unexpected signal 5).
+
+The bridge now atomically consumes its continuation before resuming it. Duplicate failures, a successful pong
+followed by cancellation, and concurrent callbacks pass; existing unanswered/answered ping lifecycle tests pass.
+This is a regression fix supported by the crash signature and replay, not proof of successful device delivery.
+The corrected TestFlight candidate still needs its own physical delivery check.
