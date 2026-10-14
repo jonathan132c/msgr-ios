@@ -163,6 +163,13 @@ file written with `.completeFileProtection`), so there it can only check the cla
 device (`xcodebuild test -only-testing:MsgrAppTests/AttachmentFileProtectionTests -destination 'platform=iOS,id=<udid>'`,
 signed) asserts `NSFileProtectionComplete` itself; step 8 is the locked-device check.
 
+**AC4's protection-class leg is device-only evidence.** A simulator run of `AttachmentFileProtectionTests` proves the
+file is wrapped (the envelope's transport key does not open it, the row's per-file key does), that the file and its
+directory are excluded from backup, and that the store applied `.complete` through the real
+`FileManager.setAttributes` (the spy calls it first and rethrows its error). It does NOT prove the file system reports
+`NSFileProtectionComplete`. Closing that leg needs a receipt from the device run above or from step 8; no code change
+can produce it on a simulator.
+
 **Actions**
 
 1. Do steps 1–3 of "MSGR-4.6-IOS — two-device text round trip" (A and B registered, A's conversation with B open),

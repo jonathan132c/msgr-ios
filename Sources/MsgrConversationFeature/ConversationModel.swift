@@ -113,6 +113,8 @@ public final class ConversationModel {
     @ObservationIgnored let messaging: any ConversationMessaging
     @ObservationIgnored let attachmentAccess: any ConversationAttachmentAccess
     @ObservationIgnored let recorder: (any VoiceRecording)?
+    /// The in-flight `recorder.start()`: a stop or cancel awaits it, so a release before start completes still stops.
+    @ObservationIgnored var recordingStart: Task<Void, Never>?
     @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void

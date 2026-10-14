@@ -19,6 +19,7 @@ final class ConversationModelAttachmentTests: XCTestCase {
     private var directory: URL?
     private var model: ConversationModel?
     private var seeded: (viewOnce: String, voice: String)?
+    private var messages: MessageStore?
     private let messaging = RecordingMessaging()
     private let access = FakeAttachmentAccess()
     private let recorder = FakeRecorder(
@@ -35,6 +36,7 @@ final class ConversationModelAttachmentTests: XCTestCase {
             keychain: InMemoryKeychain()
         )
         let messages = MessageStore(database: database)
+        self.messages = messages
         try ConversationFixture.seed(
             conversations: ConversationStore(database: database),
             messages: messages,
@@ -63,6 +65,7 @@ final class ConversationModelAttachmentTests: XCTestCase {
     override func tearDown() async throws {
         model?.stop()
         model = nil
+        messages = nil
         if let directory {
             try? FileManager.default.removeItem(at: directory)
         }
@@ -73,6 +76,20 @@ final class ConversationModelAttachmentTests: XCTestCase {
         model.start()
         await waitUntil("the seeded conversation loads") { model.phase == .ready && model.rows.count == 6 }
         return model
+    }
+
+    /// A second model over the same seeded database whose recorder is `recorder`.
+    private func recordingModel(_ recorder: any VoiceRecording) throws -> ConversationModel {
+        let messages = try XCTUnwrap(messages)
+        return ConversationModel(
+            conversationID: ConversationFixture.conversationID,
+            makeStore: { messages },
+            messaging: messaging,
+            attachments: access,
+            recorder: recorder,
+            calendar: Self.calendar,
+            locale: Locale(identifier: "en_GB")
+        )
     }
 
     private func waitForCalls(_ description: String, _ condition: @escaping ([RecordingMessaging.Call]) -> Bool) async {
@@ -189,6 +206,47 @@ final class ConversationModelAttachmentTests: XCTestCase {
         XCTAssertEqual(model.recording, .idle)
         model.finishRecording()
         XCTAssertEqual(model.recording, .idle, "finishing after a cancel sent something")
+    }
+
+    /// A quick tap releases the record button while `start()` is still awaiting the microphone: the stop must wait for
+    /// the start, so the recording that start produces is stopped rather than left capturing behind an idle UI.
+    func testAReleaseBeforeStartCompletesStopsTheStartedRecording() async throws {
+        let gated = GatedRecorder(voice: RecordedVoice(
+            url: URL(fileURLWithPath: "/tmp/quick.m4a"),
+            durationMs: 4200,
+            byteCount: 900
+        ))
+        let quick = try recordingModel(gated)
+        quick.beginRecording()
+        quick.finishRecording()
+        await fulfillment(of: [gated.startEntered], timeout: 1)
+        gated.releaseStart()
+        let both = expectation(description: "start and stop both ran")
+        gated.fulfill(both) { $0.contains("start") && $0.contains("stop") }
+        await fulfillment(of: [both], timeout: 1)
+        await waitUntil("the recorder is idle again") { quick.recording == .idle }
+        XCTAssertEqual(Array(gated.recorded.prefix(2)), ["start", "stop"], "stop ran before start completed")
+        XCTAssertFalse(gated.isRunning, "the microphone was left recording")
+    }
+
+    /// The same race for a slide-away cancel: the cancel must wait for the start it cancels.
+    func testACancelBeforeStartCompletesCancelsTheStartedRecording() async throws {
+        let gated = GatedRecorder(voice: RecordedVoice(
+            url: URL(fileURLWithPath: "/tmp/quick.m4a"),
+            durationMs: 4200,
+            byteCount: 900
+        ))
+        let quick = try recordingModel(gated)
+        quick.beginRecording()
+        quick.cancelRecording()
+        XCTAssertEqual(quick.recording, .idle)
+        await fulfillment(of: [gated.startEntered], timeout: 1)
+        gated.releaseStart()
+        let both = expectation(description: "start and cancel both ran")
+        gated.fulfill(both) { $0.contains("start") && $0.contains("cancel") }
+        await fulfillment(of: [both], timeout: 1)
+        XCTAssertEqual(gated.recorded, ["start", "cancel"], "cancel ran before start completed")
+        XCTAssertFalse(gated.isRunning, "the microphone was left recording")
     }
 
     func testTheSpeedChipCyclesPerMessage() async throws {

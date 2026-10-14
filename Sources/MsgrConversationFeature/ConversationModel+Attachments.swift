@@ -116,12 +116,13 @@ public extension ConversationModel {
         guard recording == .idle, let recorder else { return }
         recording = .recording
         attachmentNotice = nil
-        Task { [weak self] in
+        recordingStart = Task { [weak self] in
             do {
                 try await recorder.start()
             } catch {
-                self?.recording = .idle
-                self?.attachmentNotice = ConversationPresenter.microphoneUnavailableText
+                guard let self, recording == .recording || recording == .locked else { return }
+                recording = .idle
+                attachmentNotice = ConversationPresenter.microphoneUnavailableText
             }
         }
     }
@@ -136,7 +137,9 @@ public extension ConversationModel {
     func finishRecording() {
         guard recording == .recording || recording == .locked, let recorder else { return }
         recording = .sending
+        let pendingStart = recordingStart
         Task { [weak self] in
+            await pendingStart?.value
             guard let voice = await recorder.stop() else {
                 self?.recording = .idle
                 return
@@ -164,7 +167,11 @@ public extension ConversationModel {
     func cancelRecording() {
         guard recording == .recording || recording == .locked, let recorder else { return }
         recording = .idle
-        Task { await recorder.cancel() }
+        let pendingStart = recordingStart
+        Task {
+            await pendingStart?.value
+            await recorder.cancel()
+        }
     }
 
     // MARK: - Voice playback

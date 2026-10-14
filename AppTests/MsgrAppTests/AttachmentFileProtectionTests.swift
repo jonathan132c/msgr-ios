@@ -11,8 +11,9 @@ import XCTest
 ///
 /// The test wraps the store's real protection step to record what it applied to each path, and reads the file's
 /// protection attribute back on every run. The simulator neither locks files nor reports a protection class (see
-/// `assertComplete`), so only a device run proves the attribute itself. The locked-device check is step 8 of
-/// docs/manual-tests.md.
+/// `assertComplete`), so only a device run proves the attribute itself: AC4's protection-class leg is device-only
+/// evidence, and a simulator pass proves only the wrap, the backup exclusion and the class the store applied. The
+/// locked-device check is step 8 of docs/manual-tests.md.
 final class AttachmentFileProtectionTests: XCTestCase {
     private var directory: URL?
 
