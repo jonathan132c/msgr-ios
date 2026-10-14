@@ -1,0 +1,59 @@
+# MSGR-20 attended device proof — 2026-10-14
+
+This records the attended follow-up to `manual-tests.md`. Times are America/Vancouver.
+The tested code was commit `261dc019b7fe5921c640b6dec13ebe39b30aba0b`, TestFlight
+0.1.0 (12), on an iPhone 15 Pro sender and an iPhone 17 Pro recipient, iOS 26.7.1 (23H30).
+The tested commit is the branch HEAD before this documentation-only proof update. Its commit
+subject is `fix: complete WebSocket ping callbacks only once (MSGR-20)`; it includes the
+once-only ping continuation fix and its regression tests. No application code changed after that build.
+The iPhone 15 used a separate synthetic test account. The original recipient's backend
+registration, device identity and public identity key were verified unchanged after setup.
+No server code, push payload or Keychain protection class was changed.
+
+## Setup interruption and recovery
+
+During sender setup the operator updated or reinstalled the recipient app, confirmed in
+the attended conversation. CoreDevice and TestFlight then reported build 13. The previous
+local profile and five conversations were no longer visible, and incoming messages were
+undecryptable. This interrupted trial is not a passing upgrade-preservation test.
+
+Build 12 was reinstalled and independently checked with CoreDevice. The recipient's test
+profile was saved again. The existing test conversation's Reset secure session action was
+used, followed by an outgoing recovery message from the recipient. The sender decrypted
+that message and resolved the encrypted profile name `MSGR Test 17` in its header.
+The recipient then decrypted the sender's reply and resolved `mSGR Test 15`, including
+the `MT` avatar initials, in the existing conversation. The sender observed read receipts.
+
+## Background notification and tap
+
+Both devices had APNs token registrations. The server's configured APNs environment was
+`production` and its topic was `com.jonathanecole.msgr`. The recipient's in-app Notifications
+screen reported On. The operator had previously confirmed iOS banners enabled.
+
+| Trial | Observation |
+| --- | --- |
+| 08:53, recipient locked after Mirroring disconnected | No banner reported; foreground open decrypted the message and updated the existing conversation's profile name. |
+| 08:58, recipient unlocked on Home Screen, app backgrounded beyond 30 seconds | Initially no banner. A diagnostic content-available wake through the deployed APNs sender was accepted by Apple; the pending mailbox count changed from one to zero. The operator then confirmed a notification appeared and tapping opened the existing conversation. Its title/body were not independently read in this trial. |
+| 09:02, normal app send, recipient unlocked on Home Screen beyond 30 seconds | Sent `MSGR20 final 15` through the normal app path, with no additional diagnostic wake. Asked the operator whether the title was `mSGR Test 15`, body `New message`, and tap opened the same conversation. The operator answered: “It worked, but can we make the body the actual message, instead of just saying new message?” The sender subsequently showed Read. The operator later explicitly confirmed: “Yes, that was the title and body.” |
+
+At 09:11, recipient inspection showed the final message exactly once in the existing test
+conversation. At 09:12, the chat list contained one `mSGR Test 15` conversation with `MT`
+initials. This records the no-loss/no-duplicate observation independently of the sender
+read receipt. The recipient was on Home Screen for more than 30 seconds before the 09:02
+send; an exact stopwatch duration was not recorded.
+
+The final normal-send trial is the attended notification-display/tap result. The earlier
+APNs acceptance alone is not treated as proof of a visible notification. No claim is made
+that background delivery is immediate or guaranteed. The user's request for actual-message
+previews is a subsequent behavior change; build 12 intentionally uses the generic body.
+
+## Limits
+
+- The locked trial behaved consistently with the existing `WhenUnlockedThisDeviceOnly`
+  limitation. This ticket does not loosen that protection.
+- System-terminated and user-force-quit states were not independently exercised in this
+  attended run. Their documented limitations remain; they are not recorded as passes.
+- The earlier build-8 upgrade observations and automated migration tests remain separate
+  evidence. The interrupted reinstall trial above cannot prove history preservation.
+- Profile retry, keyless decryption rejection, discovery batching and permission denial
+  rely on the automated production-path tests and six-phase gate already run on this commit.

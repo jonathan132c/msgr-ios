@@ -368,6 +368,10 @@ not reproduced; this is what the code shows, each finding with the test that pin
 
 ## MSGR-2.9-IOS — profiles, discovery and notification readiness
 
+The later build-12 two-phone results are recorded in [the attended proof](msgr20-attended-proof.md).
+It distinguishes the successful unlocked normal-send notification/tap test from the interrupted
+reinstall trial and the known locked-phone limitation; older observations below remain historical.
+
 `swift test` proves the profile key migration (`MsgrMigrationV9Tests`), the cipher and content vectors
 (`ProfileCipherVectorTests`, `ContentDocumentVectorTests`; the shared cross-repo copy is
 `contracts/schemas/profile-cipher-v1.json`), text / acknowledgement / attachment compatibility with a profile key
@@ -389,7 +393,7 @@ Notifications screen against the REAL system prompt (`NotificationSetupUITests`)
 - Result — `PASS`: saved `MSGR Test 17`, observed the successful-save confirmation, and verified the name
   after each of two cold relaunches. Exact key cardinality is covered by `MsgrMigrationV9Tests`, not device inspection.
 
-### Two devices resolve each other's names
+### Historical build-10 procedure — two devices resolve each other's names
 
 1. On A: Settings → **Profile** → name `Alice Liddell` → **Save** (reads "Saved. People you message can see it.").
 2. On A: send any text to B in the existing conversation (texts carry A's profile key).
@@ -399,7 +403,7 @@ Notifications screen against the REAL system prompt (`NotificationSetupUITests`)
 - Result — B's banner title reads `Alice Liddell`, body `New message`: `UNVERIFIED`
 - Result — the server log shows `PUT /v1/profile` with only `nameCiphertext` / `aboutCiphertext` (and `avatarKey`): `UNVERIFIED`
 
-### TestFlight + production APNs, backgrounded past the socket grace
+### Historical build-10 trial — TestFlight + production APNs
 
 Preconditions: a TestFlight build (production `aps-environment`), the server's APNs sender on `api.push.apple.com`,
 permission granted (Settings → Notifications reads **On**).
@@ -422,7 +426,7 @@ permission granted (Settings → Notifications reads **On**).
 A provider (APNs) `200` response is NOT proof: it means Apple accepted the push, not that a banner was shown. Only
 the "Visible banner appeared" row counts.
 
-### Locked, terminated and force-quit — recorded separately
+### Historical build-10 trial — locked, terminated and force-quit
 
 | State | How to reach it | Expected | Result |
 | --- | --- | --- | --- |
@@ -466,11 +470,11 @@ not create conversations; cancellation on app lock retains the request, and sign
 `LocalMessageNotifierTests.testProductionNotificationCarriesOnlyLocalRouteAndGenericBody` failed against
 the old empty metadata payload before the routing field was restored. `NotificationRouteTests` covers
 read-only resolution, duplicate envelope rejection, missing messages, locked storage and cancellation.
-These automated checks do not establish TestFlight/APNs delivery. The device-result table above remains
-unverified until its visible notification and tap are observed. Build 10 is installed and the upgrade/profile
-checks above passed. The first attended send produced no user-observed notification, and the test message
+These automated checks do not establish TestFlight/APNs delivery. The historical build-10 device-result table above was unverified in that attempt. Build 10 was installed and
+the upgrade/profile checks above passed. The later build-12 result is recorded in
+[the attended proof](msgr20-attended-proof.md). The first attended send produced no user-observed notification, and the test message
 was absent after foregrounding; Mirroring disconnected during that send. Sender/destination and delivery
-must be established before attributing this result to APNs. No passing background-notification result is claimed.
+must be established before attributing this result to APNs. No passing background-notification result is claimed for that interrupted build-10 trial.
 
 ### Build 10 device crash during attended verification
 
@@ -483,4 +487,5 @@ trap (`swift test --filter WebSocketTransportPingTests`, unexpected signal 5).
 The bridge now atomically consumes its continuation before resuming it. Duplicate failures, a successful pong
 followed by cancellation, and concurrent callbacks pass; existing unanswered/answered ping lifecycle tests pass.
 This is a regression fix supported by the crash signature and replay, not proof of successful device delivery.
-The corrected TestFlight candidate still needs its own physical delivery check.
+The corrected build-12 candidate subsequently passed the physical delivery check recorded in
+[the attended proof](msgr20-attended-proof.md).
