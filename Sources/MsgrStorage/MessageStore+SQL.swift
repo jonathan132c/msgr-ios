@@ -289,7 +289,7 @@ extension MessageStore {
             """,
             arguments: [conversationID, limit]
         )
-        let reactions = try fetchReactions(db, conversationID)
+        let reactions = try fetchReactions(db, messageIDs: rows.map { $0["id"] })
         guard let requestState = ConversationRequestState(rawValue: conversation["request_state"]) else {
             throw MsgrStorageError.corruptRecord
         }

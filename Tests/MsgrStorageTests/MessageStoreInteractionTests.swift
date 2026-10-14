@@ -129,6 +129,71 @@ final class MessageStoreInteractionTests: XCTestCase {
         }
     }
 
+    /// A hostile sender claims an in-window edit timestamp, but the edit reaches this device 30 days after the
+    /// original did: the receiver's own clock refuses it, the body is untouched and a Dropped content row is kept.
+    func testAnIncomingEditArrivingLongAfterTheOriginalIsDroppedWhateverTimestampTheSenderClaims() throws {
+        let store = try XCTUnwrap(store)
+        let original = try store.apply(
+            .text(timestamp: 1000, body: "hi", quote: nil),
+            guid: "g-original",
+            sourceAci: Self.peer,
+            sourceDeviceId: 1,
+            receivedAt: 1000
+        )
+        guard case let .storedText(messageID, conversation) = original else {
+            return XCTFail("unexpected \(original)")
+        }
+        let thirtyDays: Int64 = 30 * 24 * 60 * 60 * 1000
+
+        let outcome = try store.apply(
+            .edit(targetTimestamp: 1000, body: "rewritten", timestamp: 1001),
+            guid: "g-edit",
+            sourceAci: Self.peer,
+            sourceDeviceId: 1,
+            receivedAt: 1000 + thirtyDays
+        )
+
+        guard case .storedDroppedContent = outcome else { return XCTFail("unexpected \(outcome)") }
+        let message = try XCTUnwrap(store.snapshot(conversationID: conversation).messages.first { $0.id == messageID })
+        XCTAssertEqual(message.body, "hi")
+        XCTAssertNil(message.editedAt)
+        XCTAssertEqual(try store.editHistory(messageID: messageID), [])
+    }
+
+    /// An honest in-window edit held on the server while this device was offline still applies up to `editWindow` +
+    /// `editArrivalSlack` after the original's receipt, and not one millisecond later.
+    func testAnIncomingEditArrivingWithinTheSlackAppliesAndOneMillisecondLaterIsDropped() throws {
+        let store = try XCTUnwrap(store)
+        let original = try store.apply(
+            .text(timestamp: 1000, body: "hi", quote: nil),
+            guid: "g-original",
+            sourceAci: Self.peer,
+            sourceDeviceId: 1,
+            receivedAt: 1000
+        )
+        guard case let .storedText(messageID, _) = original else { return XCTFail("unexpected \(original)") }
+        let limit = 1000 + MessageStore.editWindow + MessageStore.editArrivalSlack
+
+        let late = try store.apply(
+            .edit(targetTimestamp: 1000, body: "late", timestamp: 2000),
+            guid: "g-late",
+            sourceAci: Self.peer,
+            sourceDeviceId: 1,
+            receivedAt: limit + 1
+        )
+        let onTime = try store.apply(
+            .edit(targetTimestamp: 1000, body: "fixed", timestamp: 2000),
+            guid: "g-on-time",
+            sourceAci: Self.peer,
+            sourceDeviceId: 1,
+            receivedAt: limit
+        )
+
+        guard case .storedDroppedContent = late else { return XCTFail("unexpected \(late)") }
+        XCTAssertEqual(onTime, .editApplied(messageID: messageID))
+        XCTAssertEqual(try store.editHistory(messageID: messageID), ["hi"])
+    }
+
     func testDeleteForMeRemovesTheMessageAndItsReactionsAndPin() throws {
         let store = try XCTUnwrap(store)
         let (conversation, ids) = try chat(outgoing: [1])

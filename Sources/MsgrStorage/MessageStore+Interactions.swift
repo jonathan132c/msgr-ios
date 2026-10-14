@@ -17,12 +17,18 @@ struct ReactionChange {
 ///   One that names no message here is recorded as processed and otherwise `.ignored`.
 /// - One reaction per (message, sender): a new emoji replaces the old one, `remove` deletes it.
 /// - An edit is accepted ONLY from the original message's sender and only when its own timestamp is at most
-///   `editWindow` (24 h) after the original's; the old body goes into `message_edits`, `edited_at` is set. Anything
-///   else is recorded as a Dropped content system row and changes nothing.
+///   `editWindow` (24 h) after the original's; the old body goes into `message_edits`, `edited_at` is set. Both
+///   timestamps are the sender's own claim, so an incoming edit must ALSO reach this device within `editWindow` +
+///   `editArrivalSlack` of the original's local receipt (`processed_envelopes.processed_at`, this device's clock): a
+///   hostile sender cannot rewrite old history by claiming an in-window timestamp. Anything else is recorded as a
+///   Dropped content system row and changes nothing.
 /// - At most `maxPins` pins per conversation: a pin beyond that releases the oldest pin(s).
 public extension MessageStore {
     /// How long after a message its sender may still edit it: 24 h, in ms.
     static let editWindow: Int64 = 24 * 60 * 60 * 1000
+    /// How much later than `editWindow` after the original's local receipt an incoming edit may still arrive (this
+    /// device's clock): room for an honest in-window edit held on the server while this device was offline.
+    static let editArrivalSlack: Int64 = 24 * 60 * 60 * 1000
     /// How many messages one conversation keeps pinned.
     static let maxPins = 3
 
@@ -118,8 +124,9 @@ public extension MessageStore {
         return .reactionApplied(messageID: messageID)
     }
 
-    /// An edit from the envelope's sender: accepted only for the sender's own text within `editWindow`, else a
-    /// Dropped content system row.
+    /// An edit from the envelope's sender: accepted only for the sender's own text within `editWindow` by the
+    /// sender's timestamps AND arriving within `editWindow` + `editArrivalSlack` of the original's local receipt, else
+    /// a Dropped content system row.
     internal static func applyEdit(
         targetTimestamp: Int64,
         body: String,
@@ -131,7 +138,10 @@ public extension MessageStore {
         let messageID = try conversationID.flatMap { conversation in
             try ownTextOfSender(db, conversationID: conversation, timestamp: targetTimestamp, sender: source.aci)
         }
-        guard isWithinEditWindow(original: targetTimestamp, edit: timestamp), let messageID else {
+        let arrivedInTime = try messageID.map { id in
+            try isWithinEditArrivalWindow(db, messageID: id, editReceivedAt: source.receivedAt)
+        } ?? false
+        guard isWithinEditWindow(original: targetTimestamp, edit: timestamp), arrivedInTime, let messageID else {
             let id = try insertSystemRow(.droppedContent, timestamp: timestamp, from: source, db: db)
             return .storedDroppedContent(messageID: id)
         }
@@ -158,6 +168,23 @@ public extension MessageStore {
 
     internal static func isWithinEditWindow(original: Int64, edit: Int64) -> Bool {
         edit >= original && edit - original <= editWindow
+    }
+
+    /// Whether an edit this device received at `editReceivedAt` arrived within `editWindow` + `editArrivalSlack` of
+    /// `messageID`'s own receipt, both on this device's clock. A message with no recorded receipt refuses the edit.
+    private static func isWithinEditArrivalWindow(
+        _ db: Database,
+        messageID: String,
+        editReceivedAt: Int64
+    ) throws -> Bool {
+        guard let originalReceivedAt = try Int64.fetchOne(
+            db,
+            sql: """
+            SELECT p.processed_at FROM messages m JOIN processed_envelopes p ON p.guid = m.guid WHERE m.id = ?
+            """,
+            arguments: [messageID]
+        ) else { return false }
+        return editReceivedAt - originalReceivedAt <= editWindow + editArrivalSlack
     }
 
     /// The text `target` names in `conversationID`: the sender's own incoming text when the target author is
@@ -274,12 +301,14 @@ public extension MessageStore {
 
     // MARK: - Snapshot
 
-    /// Every reaction in `conversationID`, grouped per message and emoji: most reacted first, then the earliest.
-    /// `includesMine` is true when a reaction's sender is not the conversation's peer (this account).
+    /// The reactions to `messageIDs` (the snapshot's loaded window, never the whole conversation), grouped per message
+    /// and emoji: most reacted first, then the earliest. `includesMine` is true when a reaction's sender is not the
+    /// conversation's peer (this account).
     internal static func fetchReactions(
         _ db: Database,
-        _ conversationID: String
+        messageIDs: [String]
     ) throws -> [String: [MessageReaction]] {
+        guard !messageIDs.isEmpty else { return [:] }
         let rows = try Row.fetchAll(
             db,
             sql: """
@@ -288,11 +317,11 @@ public extension MessageStore {
             FROM reactions r
                 JOIN messages m ON m.id = r.message_id
                 JOIN conversations c ON c.id = m.conversation_id
-            WHERE m.conversation_id = ?
+            WHERE r.message_id IN (\(placeholders(messageIDs.count)))
             GROUP BY r.message_id, r.emoji
             ORDER BY n DESC, first, r.emoji
             """,
-            arguments: [conversationID]
+            arguments: StatementArguments(messageIDs)
         )
         var grouped: [String: [MessageReaction]] = [:]
         for row in rows {
