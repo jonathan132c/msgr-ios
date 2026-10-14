@@ -10,7 +10,16 @@ name: TestFlight
 on:
   schedule:
     - cron: '0 9 * * *'   # 02:00 Pacific
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: 'Existing build to distribute (blank archives a new build)'
+        type: string
+        required: false
+      app_version:
+        description: 'Marketing version of that existing build (required with build_number)'
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -21,6 +30,9 @@ concurrency:
 
 jobs:
   upload:
+    if: ${{ !inputs.build_number }}
+    outputs:
+      app_version: ${{ steps.version.outputs.app_version }}
     runs-on: [self-hosted, macOS, nightly]
     timeout-minutes: 90
     env:
@@ -49,6 +61,11 @@ jobs:
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             -skipPackagePluginValidation -skipMacroValidation \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+      - name: Read archived marketing version
+        id: version
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/app.xcarchive/Info.plist")
+          echo "app_version=$version" >> "$GITHUB_OUTPUT"
       - name: Upload to TestFlight
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
@@ -58,3 +75,31 @@ jobs:
       - name: Scrub
         if: always()
         run: rm -rf "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/app.xcarchive" "$RUNNER_TEMP/export"
+
+  distribute:
+    needs: upload
+    if: ${{ !cancelled() && (needs.upload.result == 'success' || (needs.upload.result == 'skipped' && inputs.build_number != '')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ASC_APP_ID: '6820404982'
+      TESTFLIGHT_GROUP_ID: '41137072-d75e-431f-a487-5480f49a0e48'
+      BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
+      APP_VERSION: ${{ inputs.app_version || needs.upload.outputs.app_version }}
+      FASTLANE_SKIP_UPDATE_CHECK: '1'
+      FASTLANE_HIDE_CHANGELOG: '1'
+      FASTLANE_OPT_OUT_USAGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Install pinned TestFlight tooling
+        run: gem install fastlane --version 2.241.0 --no-document
+      - name: Submit and distribute the exact build to external testers
+        working-directory: .github/testflight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: fastlane external
