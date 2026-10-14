@@ -91,12 +91,15 @@ struct BlockedLineView: View {
                 .font(ConversationStyle.captionFont)
                 .foregroundStyle(ConversationStyle.requestMuted)
                 .accessibilityHidden(true)
-            Button(ConversationPresenter.unblockTitle, action: onUnblock)
-                .font(ConversationStyle.systemActionFont)
-                .foregroundStyle(ConversationStyle.systemActionText)
-                .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
-                .contentShape(Rectangle())
-                .accessibilityIdentifier("conversation-unblock")
+            Button(action: onUnblock) {
+                Text(ConversationPresenter.unblockTitle)
+                    .font(ConversationStyle.systemActionFont)
+                    .foregroundStyle(ConversationStyle.systemActionText)
+                    .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("conversation-unblock")
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, ConversationStyle.requestPadding)
