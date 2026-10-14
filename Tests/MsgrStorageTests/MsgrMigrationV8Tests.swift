@@ -78,8 +78,9 @@ final class MsgrMigrationV8Tests: XCTestCase {
     }
 
     func testTheUsernameIsTheOnlyNewColumnAndItIsNullableText() throws {
+        // v8's own schema: v9 adds default_timer_seconds, which MsgrMigrationV9Tests pins.
         let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
-        try MsgrMigrations.migrator.migrate(queue)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v8_identity_change")
 
         let columns = try queue.read { db in try db.columns(in: "preferences") }
         XCTAssertEqual(columns.map(\.name).last, "username")
@@ -178,7 +179,7 @@ final class MsgrMigrationV8Tests: XCTestCase {
 /// MSGR-5.5-IOS: `v9_attachments` adds the `attachments` child table to an existing version-8 database (after
 /// `v8_identity_change` rebuilt `messages`) without touching earlier rows; deleting a message cascades to its files,
 /// and the state CHECK refuses an unknown state. It lives beside the version-8 tests because it upgrades their schema.
-final class MsgrMigrationV9Tests: XCTestCase {
+final class MsgrMigrationV9AttachmentsTests: XCTestCase {
     private var directory: URL?
 
     override func setUpWithError() throws {

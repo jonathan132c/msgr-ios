@@ -13,6 +13,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case typing(TypingAction)
         case resetSecureSession(conversationID: String)
         case attachment(AttachmentDraft)
+        case setTimer(conversationID: String, seconds: Int)
     }
 
     /// Thrown by a `sendText` that was told to fail.
@@ -116,6 +117,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         if already {
             expectation.fulfill()
         }
+    }
+
+    func setTimer(conversationID: String, seconds: Int) async throws {
+        record(.setTimer(conversationID: conversationID, seconds: seconds))
     }
 
     private func record(_ call: Call) {

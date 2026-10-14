@@ -35,7 +35,7 @@ final class ContentDocumentVectorTests: XCTestCase {
 
     func testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented() throws {
         let vectors = try Self.vectors()
-        XCTAssertEqual(vectors.count, 10, "docs/content-schema.md lost a vector")
+        XCTAssertEqual(vectors.count, 13, "docs/content-schema.md lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
             XCTAssertEqual(ContentPadding.pad(vector.json).count, vector.paddedLength, vector.name)
@@ -61,6 +61,56 @@ final class ContentDocumentVectorTests: XCTestCase {
         let expected = #"{"body":"6/7 café","kind":"text","quote":{"authorAci":"a","text":"q","timestamp":4},"#
             + #""timestamp":5,"v":1}"#
         XCTAssertEqual(String(bytes: document.encoded(), encoding: .utf8), expected)
+    }
+
+    /// MSGR-5.3-IOS: the timer-update document and a text's sender timer, byte for byte; a text without a timer
+    /// keeps its pre-5.3 bytes (no `expireTimerSeconds` key), so the existing vectors and older builds still agree.
+    func testTimerDocumentsEncodeCanonically() {
+        XCTAssertEqual(
+            String(
+                bytes: ContentDocument.timerUpdate(timestamp: 7, expireTimerSeconds: 604_800).encoded(),
+                encoding: .utf8
+            ),
+            #"{"expireTimerSeconds":604800,"kind":"timerUpdate","timestamp":7,"v":1}"#
+        )
+        XCTAssertEqual(
+            String(
+                bytes: ContentDocument.text(timestamp: 5, body: "hi", quote: nil, expireTimerSeconds: 30).encoded(),
+                encoding: .utf8
+            ),
+            #"{"body":"hi","expireTimerSeconds":30,"kind":"text","timestamp":5,"v":1}"#
+        )
+        XCTAssertEqual(
+            String(bytes: ContentDocument.text(timestamp: 5, body: "hi", quote: nil).encoded(), encoding: .utf8),
+            #"{"body":"hi","kind":"text","timestamp":5,"v":1}"#
+        )
+    }
+
+    func testTimerDocumentsDecodeAndRefuseBadTimers() {
+        XCTAssertEqual(
+            ContentDocument.decode(Data(#"{"v":1,"kind":"timerUpdate","timestamp":9,"expireTimerSeconds":0}"#.utf8)),
+            .timerUpdate(timestamp: 9, expireTimerSeconds: 0)
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(Data(#"{"v":1,"kind":"timerUpdate","timestamp":9}"#.utf8)),
+            .unsupported(timestamp: 9),
+            "a timer update without a timer"
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(Data(#"{"v":1,"kind":"timerUpdate","timestamp":9,"expireTimerSeconds":-1}"#.utf8)),
+            .unsupported(timestamp: 9)
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(Data(#"{"v":1,"kind":"timerUpdate","timestamp":9,"expireTimerSeconds":"1"}"#.utf8)),
+            .unsupported(timestamp: nil),
+            "a mistyped field fails the whole decode"
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(
+                Data(#"{"v":1,"kind":"text","timestamp":9,"body":"x","expireTimerSeconds":30}"#.utf8)
+            ),
+            .text(timestamp: 9, body: "x", quote: nil, expireTimerSeconds: 30)
+        )
     }
 
     func testDecodingIsTolerantOfOrderAndUnknownFields() {

@@ -17,6 +17,7 @@ enum MsgrMigrations {
         "v7_preferences",
         "v8_username",
         "v8_identity_change",
+        "v9_disappearing",
         "v9_attachments",
     ]
 
@@ -302,6 +303,9 @@ enum MsgrMigrations {
             END;
             """)
         }
+        // v9_disappearing shipped first (MSGR-5.3-IOS), so v9_attachments (MSGR-5.5-IOS) follows it: a fresh install
+        // and an upgraded device apply the same order.
+        registerDisappearing(&migrator)
         registerAttachments(in: &migrator)
         return migrator
     }

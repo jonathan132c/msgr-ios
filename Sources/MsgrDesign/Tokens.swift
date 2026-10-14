@@ -24,6 +24,12 @@ public enum MsgrColor {
     public static let waveformRest = Color(hex: 0x4A565B)
     /// The Username screen's warning panel behind `warn` text (design/msgr/Username.dc.html, `#2A1A14`).
     public static let warnSurface = Color(hex: 0x2A1A14)
+    /// No fill: an unselected Timer row and an empty radio (design/msgr/Timer.dc.html, `transparent`).
+    public static let transparent = Color.clear
+    /// The Timer screen's selected radio row fill (design/msgr/Timer.dc.html, `#1F2A14`).
+    public static let timerSelectedFill = Color(hex: 0x1F2A14)
+    /// The Timer screen's unselected radio ring (design/msgr/Timer.dc.html, `2px solid #4A565B`).
+    public static let timerInactiveRing = Color(hex: 0x4A565B)
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation

@@ -3,12 +3,14 @@ import MsgrCore
 import MsgrStorage
 
 /// The plaintext both clients encrypt (MSGR-4.6-IOS; `docs/content-schema.md` is the cross-client contract and its
-/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has four kinds:
+/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has five kinds:
 ///
-/// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"}}`
-///   (`quote` absent when the text quotes nothing);
+/// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"},
+///   "expireTimerSeconds":<n>}` (`quote` absent when the text quotes nothing, `expireTimerSeconds` absent when the
+///   sender's chat has no disappearing-message timer — MSGR-5.3-IOS);
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
 /// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`;
+/// - `{"v":1,"kind":"timerUpdate","timestamp":<ms>,"expireTimerSeconds":<n>}` (MSGR-5.3-IOS; 0 turns the timer off);
 /// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…"}` (MSGR-5.5-IOS; `body` is the
 ///   optional caption, see `Attachment`).
 ///
@@ -37,11 +39,14 @@ public enum ContentDocument: Equatable, Sendable {
         }
     }
 
-    case text(timestamp: Int64, body: String, quote: Quote?)
+    /// A text; `expireTimerSeconds` is the sender's disappearing-message timer, nil when it has none.
+    case text(timestamp: Int64, body: String, quote: Quote?, expireTimerSeconds: Int? = nil)
     /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file.
     case attachment(timestamp: Int64, body: String?, attachments: [Attachment])
     case receipt(ReceiptType, timestamps: [Int64])
     case typing(TypingAction, timestamp: Int64)
+    /// The sender changed the chat's disappearing-message timer to `expireTimerSeconds` (0 = Off).
+    case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -75,15 +80,17 @@ public enum ContentDocument: Equatable, Sendable {
         var timestamps: [Int64]?
         var action: String?
         var attachments: [AttachmentWire]?
+        var expireTimerSeconds: Int?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
             switch document {
-            case let .text(timestamp, body, quote):
+            case let .text(timestamp, body, quote, timer):
                 kind = "text"
                 self.timestamp = timestamp
                 self.body = body
                 self.quote = quote
+                expireTimerSeconds = timer
             case let .attachment(timestamp, body, attachments):
                 kind = "attachment"
                 self.timestamp = timestamp
@@ -97,6 +104,10 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "typing"
                 self.action = action.rawValue
                 self.timestamp = timestamp
+            case let .timerUpdate(timestamp, seconds):
+                kind = "timerUpdate"
+                self.timestamp = timestamp
+                expireTimerSeconds = seconds
             case .unsupported:
                 break
             }
@@ -107,7 +118,10 @@ public enum ContentDocument: Equatable, Sendable {
             switch kind {
             case "text":
                 guard let timestamp, let body else { break }
-                return .text(timestamp: timestamp, body: body, quote: quote)
+                if let expireTimerSeconds, expireTimerSeconds < 0 {
+                    break
+                }
+                return .text(timestamp: timestamp, body: body, quote: quote, expireTimerSeconds: expireTimerSeconds)
             case "attachment":
                 guard let timestamp, let wires = attachments, !wires.isEmpty else { break }
                 let parsed = wires.compactMap(\.attachment)
@@ -119,6 +133,9 @@ public enum ContentDocument: Equatable, Sendable {
             case "typing":
                 guard let action = action.flatMap(TypingAction.init(rawValue:)), let timestamp else { break }
                 return .typing(action, timestamp: timestamp)
+            case "timerUpdate":
+                guard let timestamp, let expireTimerSeconds, expireTimerSeconds >= 0 else { break }
+                return .timerUpdate(timestamp: timestamp, expireTimerSeconds: expireTimerSeconds)
             default:
                 break
             }

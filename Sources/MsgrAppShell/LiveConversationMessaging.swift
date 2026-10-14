@@ -117,6 +117,10 @@ actor LiveConversationMessaging: ConversationMessaging {
         }
     }
 
+    func setTimer(conversationID: String, seconds: Int) async throws {
+        try await resolve().sender.sendTimerUpdate(conversationID: conversationID, seconds: seconds)
+    }
+
     private func resolve() throws -> Parts {
         if let parts {
             return parts

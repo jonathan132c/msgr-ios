@@ -2,13 +2,15 @@ import MsgrDesign
 import SwiftUI
 
 /// The 56 pt conversation header (design/msgr/Conversation.dc.html): Back to chats, the initials avatar, the name with
-/// its Verified slot and the subtitle, then Video call and Voice call — present but disabled until MSGR-8.3-IOS. The
+/// its Verified slot and the timer subtitle ("Disappears after 1 week"), then Disappearing messages (opens the Timer
+/// screen, MSGR-5.3-IOS), Video call and Voice call — the calls present but disabled until MSGR-8.3-IOS. The
 /// avatar and name block is one button (at least 44 pt) that opens Verify safety number (MSGR-2.7-IOS); the accent
 /// check is drawn ONLY while `content.isVerified`.
 struct ConversationHeader: View {
     let content: ConversationHeaderContent
     let onBack: () -> Void
     var onVerify: () -> Void = {}
+    var onTimer: () -> Void = {}
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -33,6 +35,13 @@ struct ConversationHeader: View {
             .onTapGesture(perform: onVerify)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("conversation-safety-number")
+            // Disappearing messages (MSGR-5.3-IOS): the Timer screen.
+            HeaderButton(
+                systemName: "timer",
+                label: TimerPresenter.title,
+                identifier: "conversation-timer-button",
+                action: onTimer
+            )
             // Calling lands with MSGR-8.3-IOS.
             HeaderButton(systemName: "video", label: "Video call", identifier: "conversation-video-call") {}
                 .disabled(true)
@@ -82,6 +91,7 @@ struct ConversationHeader: View {
                         .lineLimit(1)
                 }
                 .foregroundStyle(ConversationStyle.subtitle)
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("conversation-subtitle")
             }
         }

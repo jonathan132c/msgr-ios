@@ -384,3 +384,32 @@ Proves username reserve / confirm and the New message lookup against a real msgr
 - Step 4: the sheet stays open and shows **No one has that username** beneath the field.
 - The server log shows `GET /v1/accounts/username/<64 lowercase hex characters>` for each lookup and never the typed
   name; nothing typed (the nickname or the looked-up username) appears in the Xcode console or either device log.
+
+## MSGR-5.3-IOS — disappearing message across devices
+
+Live check of disappearing messages between two devices on a real msgr-server. `TimerUpdateTests` (the canonical
+`timerUpdate` document, the system rows, send-time and read-time countdowns over two in-process identities),
+`MessageStoreTimerTests` (deletion of the row, its attachment file and its quotes; the backup flag) and
+`ExpiryJobTests` (the timer armed to the nearest expiry, the foreground sweep, the launch purge) prove the same path on
+every `swift test`; this is the live version.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" on two simulators, **A** and **B** (for example
+   `xcrun simctl boot "iPhone 15"` and `xcrun simctl boot "iPhone 15 Pro"`), both against the same live local server,
+   each registered with its own test number, and wait until **Finishing setup…** disappears on both.
+2. On A, open the conversation with B (step 3 of "MSGR-4.6-IOS — two-device text round trip"), tap the header's
+   **Disappearing messages** (timer) button and pick **30 seconds**; tap Back.
+3. On A, type `this will vanish` and tap **Send**. Note the time.
+4. On B, open the conversation with A and keep it on screen (the app active) so the message is read. Note the time.
+5. Watch both devices for 30 seconds after step 4 without leaving the conversation; then go back to each chat list.
+
+**Expected observation**
+
+- After step 2, A shows the system row "You set disappearing messages to 30 seconds" and the header subtitle
+  "Disappears after 30 seconds"; once B receives the change, B shows "<A's name, or Unknown> set disappearing messages
+  to 30 seconds" and the same subtitle — both devices show the timer-change system row.
+- The message disappears on both devices within 30 s of B reading it (step 4): on A it was counting down since the
+  send (step 3), so it is gone no later than on B; on B it stays until it is read, then vanishes 30 s later.
+- Both chat lists then preview the previous surviving message (or the timer-change row), never `this will vanish`.
+- Nothing of the message body appears in the Xcode console, either device log or the server log.

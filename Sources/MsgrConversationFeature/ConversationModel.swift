@@ -259,6 +259,16 @@ public final class ConversationModel {
         SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
     }
 
+    /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
+    /// through the messaging seam (stores it, inserts the system row, tells the peer).
+    public func makeTimerModel() -> TimerModel {
+        let messaging = messaging
+        let conversationID = conversationID
+        return TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
+            try await messaging.setTimer(conversationID: conversationID, seconds: $0)
+        }
+    }
+
     private func composerChanged() {
         let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
         if let action {

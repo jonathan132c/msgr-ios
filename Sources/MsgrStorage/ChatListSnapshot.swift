@@ -127,6 +127,9 @@ public struct NewConversation: Equatable, Sendable {
     public var draft: String?
     /// A pending message request: counted, never listed.
     public var isMessageRequest: Bool
+    /// The disappearing-message timer in seconds (MSGR-5.3-IOS); nil = the Privacy screen's default timer for new
+    /// chats (`preferences.default_timer_seconds`), 0 = Off.
+    public var timerSeconds: Int?
 
     public init(
         id: String,
@@ -137,7 +140,8 @@ public struct NewConversation: Equatable, Sendable {
         pinned: Bool = false,
         folderID: String? = nil,
         draft: String? = nil,
-        isMessageRequest: Bool = false
+        isMessageRequest: Bool = false,
+        timerSeconds: Int? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -148,12 +152,14 @@ public struct NewConversation: Equatable, Sendable {
         self.folderID = folderID
         self.draft = draft
         self.isMessageRequest = isMessageRequest
+        self.timerSeconds = timerSeconds
     }
 }
 
 /// A message row to insert (`ConversationStore.insertMessage`). Inserting one moves its conversation's
 /// `last_message_at` forward (the v4 `messages_bump_conversation` trigger). The v5 fields default to a received,
-/// unacknowledged, unquoted row, so the chat-list writers are unchanged.
+/// unacknowledged, unquoted row, so the chat-list writers are unchanged. `exclude_from_backup` is not a field: every
+/// insert derives it from the conversation's timer and the message's own (`DisappearingTimer.excludesFromBackup`).
 public struct NewMessage: Equatable, Sendable {
     public var id: String
     public var conversationID: String
@@ -175,6 +181,10 @@ public struct NewMessage: Equatable, Sendable {
     public var quoteText: String?
     /// Set on a system row: an unsupported content document, an undecryptable envelope or an identity change.
     public var systemType: SystemMessageType?
+    /// The sender's disappearing-message timer the message carries (MSGR-5.3-IOS), or nil when it has none.
+    public var expireTimerSeconds: Int?
+    /// When the message disappears (ms-epoch), or nil: never, or (incoming) not read yet.
+    public var expiresAt: Int64?
 
     public init(
         id: String,
@@ -189,7 +199,9 @@ public struct NewMessage: Equatable, Sendable {
         quoteTimestamp: Int64? = nil,
         quoteAuthorAci: String? = nil,
         quoteText: String? = nil,
-        systemType: SystemMessageType? = nil
+        systemType: SystemMessageType? = nil,
+        expireTimerSeconds: Int? = nil,
+        expiresAt: Int64? = nil
     ) {
         self.id = id
         self.conversationID = conversationID
@@ -204,5 +216,7 @@ public struct NewMessage: Equatable, Sendable {
         self.quoteAuthorAci = quoteAuthorAci
         self.quoteText = quoteText
         self.systemType = systemType
+        self.expireTimerSeconds = expireTimerSeconds
+        self.expiresAt = expiresAt
     }
 }

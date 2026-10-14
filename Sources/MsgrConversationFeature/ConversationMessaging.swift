@@ -22,6 +22,9 @@ public protocol ConversationMessaging: Sendable {
     func sendAttachment(conversationID: String, draft: AttachmentDraft) async throws
     /// Downloads the conversation's pending incoming attachments into the encrypted store (the screen opened).
     func fetchPendingAttachments(conversationID: String) async
+    /// Disappearing messages (MSGR-5.3-IOS): set the conversation's timer to `seconds` (0 = Off), store the
+    /// "You set disappearing messages to …" row and tell the peer (a `timerUpdate` document).
+    func setTimer(conversationID: String, seconds: Int) async throws
 }
 
 /// One file the user picked or recorded, as the screen hands it to the messaging layer (MSGR-5.5-IOS). The bytes are
@@ -99,4 +102,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func sendAttachment(conversationID _: String, draft _: AttachmentDraft) async throws {}
 
     public func fetchPendingAttachments(conversationID _: String) async {}
+
+    public func setTimer(conversationID _: String, seconds _: Int) async throws {}
 }

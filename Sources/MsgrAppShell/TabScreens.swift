@@ -171,7 +171,8 @@ public struct SettingsView: View {
                                     if makeUsername != nil {
                                         path.append(.username)
                                     }
-                                }
+                                },
+                                onOpenDefaultTimer: { path.append(.defaultTimer) }
                             )
                             #if os(iOS)
                             .toolbar(.hidden, for: .navigationBar)
@@ -182,6 +183,10 @@ public struct SettingsView: View {
                     case .username:
                         if let makeUsername {
                             UsernameScreen(makeModel: makeUsername, onBack: pop)
+                        }
+                    case .defaultTimer:
+                        if let privacy {
+                            DefaultTimerScreen(privacy: privacy, onBack: pop)
                         }
                     }
                 }
@@ -218,11 +223,45 @@ private struct UsernameScreen: View {
     }
 }
 
+/// Privacy's Default timer for new chats (MSGR-5.3-IOS): the conversation feature's Disappearing messages list, its
+/// model built once per push from the stored `defaultTimerSeconds` and saving through the Privacy model (and so the
+/// shared preferences cache and the encrypted store). Bars hidden, Back pops it.
+private struct DefaultTimerScreen: View {
+    @State private var model: TimerModel
+    private let onBack: @MainActor () -> Void
+
+    init(privacy: PrivacySettingsModel, onBack: @escaping @MainActor () -> Void) {
+        _model = State(initialValue: Self.makeModel(privacy: privacy))
+        self.onBack = onBack
+    }
+
+    /// The Timer screen's model in preference mode.
+    static func makeModel(privacy: PrivacySettingsModel) -> TimerModel {
+        TimerModel(
+            selectedSeconds: privacy.preferences.defaultTimerSeconds,
+            backLabel: TimerPresenter.backToPrivacy
+        ) { seconds in
+            try await privacy.setDefaultTimer(seconds)
+        }
+    }
+
+    var body: some View {
+        TimerScreenView(model: model, onBack: onBack)
+        #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .tabBar)
+        #endif
+            .navigationBarBackButtonHidden(true)
+    }
+}
+
 /// Where the Settings tab's rows lead.
 enum SettingsRoute: Hashable {
     case privacy
     /// Privacy's Username row (MSGR-4.9-IOS).
     case username
+    /// Privacy's Default timer for new chats row (MSGR-5.3-IOS).
+    case defaultTimer
 }
 
 /// A tab's placeholder: its title in the display face at the artboard's header position, on the background.

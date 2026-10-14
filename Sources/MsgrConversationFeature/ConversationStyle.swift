@@ -15,7 +15,11 @@ import SwiftUI
 ///   a per-row failed status and retry need a storage status and are a follow-up);
 /// - a quote bar above the composer shows the reply being written (swipe-to-quote needs one; the artboard has none);
 /// - the voice note and the view-once photo (MSGR-5.5-IOS) draw as the artboard does; a photo thumbnail, a file row,
-///   the attachment preview sheet and the recording strip have no artboard and reuse the bubble and composer tokens.
+///   the attachment preview sheet and the recording strip have no artboard and reuse the bubble and composer tokens;
+/// - elements owned by other tickets are not rendered: the pinned-message bar, the reaction chip and the "Edited ·"
+///   prefix;
+/// - the header carries a 44 pt Disappearing messages (timer) button before Video call (MSGR-5.3-IOS): the artboard
+///   links the timer subtitle instead, but that line is under 44 pt and absent while the timer is Off.
 enum ConversationStyle {
     // MARK: Screen
 
