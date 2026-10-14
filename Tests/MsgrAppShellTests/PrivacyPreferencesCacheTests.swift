@@ -88,6 +88,23 @@ final class PrivacyPreferencesCacheTests: XCTestCase {
         XCTAssertTrue(cache.current().typingIndicators)
     }
 
+    /// MSGR-5.3-IOS: the default timer for new chats goes through the same cache into the store, so the next
+    /// conversation the store creates starts with it.
+    func testTheDefaultTimerIsSavedAndAppliedToNewConversations() throws {
+        let database = try openDatabase()
+        let cache = PrivacyPreferencesCache(database: LaunchDatabase { database })
+        var choice = PrivacyPreferences.defaults
+        choice.defaultTimerSeconds = 300
+
+        try cache.save(choice)
+
+        XCTAssertEqual(cache.current().defaultTimerSeconds, 300)
+        XCTAssertEqual(try PreferencesStore(database: database).read().defaultTimerSeconds, 300)
+        let conversation = try ConversationStore(database: database)
+            .openOrCreateDirectConversation(aci: "6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f")
+        XCTAssertEqual(try MessageStore(database: database).timerSeconds(conversationID: conversation), 300)
+    }
+
     func testTheFallbackOnlyTurnsOffWhatIsSent() {
         var expected = PrivacyPreferences.defaults
         expected.readReceipts = false

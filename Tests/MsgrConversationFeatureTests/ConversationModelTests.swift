@@ -81,7 +81,7 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertEqual(model.header.name, "Mara Okafor")
         XCTAssertEqual(model.header.initials, "MO")
         XCTAssertFalse(model.header.isVerified)
-        XCTAssertEqual(model.header.subtitle, "")
+        XCTAssertEqual(model.header.subtitle, "Disappears after 1 week", "the artboard's 1-week timer (MSGR-5.3-IOS)")
         XCTAssertEqual(model.rows.map(\.kind), [.system, .incoming, .outgoing, .incoming])
         XCTAssertEqual(model.rows[0].text, "You set disappearing messages to 1 week")
         XCTAssertEqual(model.rows[1].caption, "13:58")
@@ -223,5 +223,23 @@ final class ConversationModelTests: XCTestCase {
         sleeper.release(.milliseconds(15000))
 
         await waitUntil("the typing row clears") { model.typingText == nil }
+    }
+
+    // MARK: - Disappearing messages (MSGR-5.3-IOS)
+
+    func testTheTimerModelStartsAtTheConversationsTimerAndSavesThroughMessaging() async throws {
+        let model = try await started()
+        let timer = model.makeTimerModel()
+        XCTAssertEqual(timer.selectedSeconds, 604_800)
+        XCTAssertEqual(timer.rows.first { $0.isSelected }?.label, "1 week")
+        XCTAssertEqual(timer.backLabel, "Back to conversation")
+
+        await timer.select(.preset(30))?.value
+
+        XCTAssertEqual(
+            messaging.calls.last,
+            .setTimer(conversationID: ConversationFixture.conversationID, seconds: 30)
+        )
+        XCTAssertEqual(timer.selectedSeconds, 30)
     }
 }

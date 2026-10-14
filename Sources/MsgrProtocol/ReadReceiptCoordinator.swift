@@ -9,6 +9,7 @@ import MsgrStorage
 ///   here, so the local unread state clears either way.
 /// - A sender whose receipt could not be submitted keeps its rows unread, so the next view retries; the first such
 ///   failure is rethrown after the rest are marked.
+/// - Marking a row read starts its disappearing-message countdown at the sender's clock's now (MSGR-5.3-IOS).
 /// - Nothing here logs.
 public struct ReadReceiptCoordinator: Sendable {
     let messages: MessageStore
@@ -52,8 +53,10 @@ public struct ReadReceiptCoordinator: Sendable {
             }
         }
         if firstFailure == nil || !read.isEmpty {
+            // The read time starts each disappearing message's countdown (MSGR-5.3-IOS), receipts on or off.
+            let readAt = Int64(clamping: sender.clock.nowMilliseconds)
             do {
-                try messages.markRead(conversationID: conversationID, messageIDs: read)
+                try messages.markRead(conversationID: conversationID, messageIDs: read, readAt: readAt)
             } catch {
                 throw .storage
             }

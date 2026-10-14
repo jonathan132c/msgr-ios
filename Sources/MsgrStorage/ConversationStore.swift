@@ -40,7 +40,8 @@ public final class ConversationStore: Sendable {
         }
     }
 
-    /// The id of the direct conversation with `aci`, creating it (untitled) when none exists. `aci` must be a UUID; it
+    /// The id of the direct conversation with `aci`, creating it (untitled, with the default timer for new chats) when
+    /// none exists. `aci` must be a UUID; it
     /// is stored lowercased. Throws `.invalidAci` for anything else.
     @discardableResult
     public func openOrCreateDirectConversation(aci: String) throws(MsgrStorageError) -> String {
@@ -58,66 +59,53 @@ public final class ConversationStore: Sendable {
             }
             let id = UUID().uuidString.lowercased()
             try db.execute(
-                sql: "INSERT INTO conversations (id, kind, recipient_aci) VALUES (?, 'direct', ?)",
+                sql: """
+                INSERT INTO conversations (id, kind, recipient_aci, timer_seconds)
+                VALUES (?, 'direct', ?, \(MessageStore.defaultTimerSQL))
+                """,
                 arguments: [id, normalized]
             )
             return id
         }
     }
 
-    /// Inserts `conversation`. Throws `.writeFailed` when its id, or the note-to-self or direct-aci uniqueness, is
-    /// already taken.
+    /// Inserts `conversation`; a nil `timerSeconds` takes the default timer for new chats (MSGR-5.3-IOS), 0 is Off.
+    /// Throws `.writeFailed` when its id, or the note-to-self or direct-aci uniqueness, is already taken.
     public func insertConversation(_ conversation: NewConversation) throws(MsgrStorageError) {
+        let timerSQL = conversation.timerSeconds == nil ? MessageStore.defaultTimerSQL : "NULLIF(?, 0)"
         try write { db in
+            var arguments: StatementArguments = [
+                conversation.id,
+                conversation.kind.rawValue,
+                conversation.recipientAci,
+                conversation.title,
+                conversation.unreadCount,
+                conversation.pinned ? 1 : 0,
+                conversation.folderID,
+                conversation.draft,
+                conversation.isMessageRequest ? 1 : 0,
+            ]
+            if let timer = conversation.timerSeconds {
+                arguments += [timer]
+            }
             try db.execute(
                 sql: """
-                INSERT INTO conversations
-                    (id, kind, recipient_aci, title, unread_count, pinned, folder, draft, message_request)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO conversations (
+                    id, kind, recipient_aci, title, unread_count, pinned, folder, draft, message_request, timer_seconds
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, \(timerSQL))
                 """,
-                arguments: [
-                    conversation.id,
-                    conversation.kind.rawValue,
-                    conversation.recipientAci,
-                    conversation.title,
-                    conversation.unreadCount,
-                    conversation.pinned ? 1 : 0,
-                    conversation.folderID,
-                    conversation.draft,
-                    conversation.isMessageRequest ? 1 : 0,
-                ]
+                arguments: arguments
             )
         }
     }
 
-    /// Writes one message row. Synchronous and callable from any thread: it runs on the one database queue, and the v4
-    /// trigger moves the conversation's `last_message_at` forward, so every `chatList` observer sees the new preview.
+    /// Writes one message row (`exclude_from_backup` derived from the timers, MSGR-5.3-IOS). Synchronous and callable
+    /// from any thread: it runs on the one database queue, and the v4 trigger moves the conversation's
+    /// `last_message_at` forward, so every `chatList` observer sees the new preview.
     public func insertMessage(_ message: NewMessage) throws(MsgrStorageError) {
         try write { db in
-            try db.execute(
-                sql: """
-                INSERT INTO messages (
-                    id, conversation_id, guid, sender_aci, timestamp, body, status, quote_timestamp,
-                    quote_author_aci, quote_text, kind, direction, system_type
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                arguments: [
-                    message.id,
-                    message.conversationID,
-                    message.guid,
-                    message.senderAci,
-                    message.timestamp,
-                    message.body,
-                    message.status?.rawValue,
-                    message.quoteTimestamp,
-                    message.quoteAuthorAci,
-                    message.quoteText,
-                    message.kind.rawValue,
-                    message.direction.rawValue,
-                    message.systemType?.rawValue,
-                ]
-            )
+            try MessageStore.insert(db, message)
         }
     }
 
