@@ -31,7 +31,7 @@ public actor MessageSender {
     let client: MsgrClient
     let clock: PreKeyClock
     let preferences: @Sendable () -> PrivacyPreferences
-    private let context = NullContext()
+    let context = NullContext()
     private var lastTimestamp: Int64 = 0
 
     /// `client` must carry this device's credential: its aci and device id are the local protocol address, and
@@ -269,7 +269,7 @@ extension MessageSender {
     }
 
     /// Fetches `GET /keys/{aci}/{deviceId}` (every device when nil) and starts a session from each served bundle.
-    private func establishSessions(
+    func establishSessions(
         _ recipient: String,
         deviceId: Int?,
         local: ProtocolAddress
@@ -314,12 +314,12 @@ extension MessageSender {
     // MARK: - Helpers
 
     /// The peer's devices holding a usable session, ascending.
-    private func activeDevices(_ recipient: String) throws(MessageSendFailure) -> [UInt32] {
+    func activeDevices(_ recipient: String) throws(MessageSendFailure) -> [UInt32] {
         let now = clock.now()
         return try storage { try store.activeSessionDeviceIds(for: recipient, now: now) }
     }
 
-    private func archive(_ recipient: String, deviceId: Int) throws(MessageSendFailure) {
+    func archive(_ recipient: String, deviceId: Int) throws(MessageSendFailure) {
         guard let id = UInt32(exactly: deviceId) else { throw .deviceListRejected }
         let address = try address(recipient, id)
         try storage { try store.archiveSession(for: address) }
@@ -337,7 +337,7 @@ extension MessageSender {
         }
     }
 
-    private func address(_ name: String, _ deviceId: UInt32) throws(MessageSendFailure) -> ProtocolAddress {
+    func address(_ name: String, _ deviceId: UInt32) throws(MessageSendFailure) -> ProtocolAddress {
         do {
             return try ProtocolAddress(name: name, deviceId: deviceId)
         } catch {

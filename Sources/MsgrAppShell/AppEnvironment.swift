@@ -120,7 +120,16 @@ struct AppEnvironment: Sendable {
                 )
             }
         #endif
-        return ChatListModel(makeStore: makeStore, usernameResolver: resolver)
+        let groups = LiveGroupCreator(
+            messaging: LiveConversationMessaging(
+                database: launchDatabase,
+                keychain: keychain,
+                baseURL: baseURL,
+                credential: credential,
+                preferences: { [preferences] in preferences.current() }
+            )
+        )
+        return ChatListModel(makeStore: makeStore, usernameResolver: resolver, groupCreator: groups)
     }
 
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
@@ -140,11 +149,13 @@ struct AppEnvironment: Sendable {
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 guard UITestLaunchMode.chatsFixture() == .conversation else {
+                    // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
                     return ConversationModel(
                         conversationID: conversationID,
                         makeStore: makeStore,
                         messaging: NoopConversationMessaging(),
-                        safetyNumbers: FixtureSafetyNumbers()
+                        safetyNumbers: FixtureSafetyNumbers(),
+                        groups: UITestLaunchMode.chatsFixture() == .group ? FixtureGroupManaging() : NoopGroupManaging()
                     )
                 }
                 let calendar = UITestLaunchMode.fixtureCalendar
@@ -160,17 +171,20 @@ struct AppEnvironment: Sendable {
                 )
             }
         #endif
+        // One actor is both the messaging and the group seam (MSGR-6.3-IOS), so they share one MessageSender.
+        let live = LiveConversationMessaging(
+            database: launchDatabase,
+            keychain: keychain,
+            baseURL: baseURL,
+            credential: credential,
+            preferences: { [preferences] in preferences.current() }
+        )
         return ConversationModel(
             conversationID: conversationID,
             makeStore: makeStore,
-            messaging: LiveConversationMessaging(
-                database: launchDatabase,
-                keychain: keychain,
-                baseURL: baseURL,
-                credential: credential,
-                preferences: { [preferences] in preferences.current() }
-            ),
-            safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential)
+            messaging: live,
+            safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential),
+            groups: live
         )
     }
 

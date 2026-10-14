@@ -52,7 +52,10 @@ final class MsgrMigrationV9Tests: XCTestCase {
                 MsgrMigrations.identifiers.sorted()
             )
         }
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v9_disappearing")
+        XCTAssertEqual(
+            MsgrMigrations.identifiers.firstIndex(of: "v9_disappearing"),
+            MsgrMigrations.identifiers.firstIndex(of: "v8_identity_change").map { $0 + 1 }
+        )
     }
 
     func testTheNewColumnsAndTheirTypes() throws {

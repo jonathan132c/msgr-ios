@@ -1,0 +1,226 @@
+import Foundation
+import MsgrAPI
+import MsgrCore
+import MsgrStorage
+
+/// Creates and manages groups over MSGR-6.1-SERVER's routes (MSGR-6.3-IOS). macOS-buildable: no SwiftUI.
+///
+/// Invariants:
+/// - A new group gets a fresh 32-byte key from `SecRandomCopyBytes` (`GroupStateCipher.randomKey`, injectable for
+///   tests), kept only in the encrypted store; the name, description, avatar and timer reach the relay only as
+///   `stateCiphertext` (AES-GCM under that key, `GroupStateCipher`).
+/// - The key reaches a member only inside a 1:1 LibSignalClient-encrypted `groupKey` document: to each added or
+///   approved member, and — whenever an active member is removed — a NEW key (and the state re-sealed under it, in the
+///   same PATCH) goes to every remaining member, while every sender key of the group is forgotten so the next send
+///   redistributes.
+/// - `PATCH /groups/{id}` carries the revision the change was planned against. A 409 refetches (`GET`), re-plans the
+///   change on the fresh copy and retries EXACTLY once with the revision the 409 named; a second 409 is
+///   `.revisionConflict`.
+/// - Errors are payload-free `GroupFailure`s; nothing here logs, and no group name or member reaches an error.
+public actor GroupManager {
+    let groups: GroupStore
+    let sender: MessageSender
+    let client: MsgrClient
+    let clock: PreKeyClock
+    let makeKey: @Sendable () -> Data
+
+    /// `client` must carry this device's credential (the routes are device-auth and its aci marks "You").
+    public init(
+        groups: GroupStore,
+        sender: MessageSender,
+        client: MsgrClient,
+        clock: PreKeyClock = .system,
+        makeKey: @escaping @Sendable () -> Data = { GroupStateCipher.randomKey() }
+    ) {
+        self.groups = groups
+        self.sender = sender
+        self.client = client
+        self.clock = clock
+        self.makeKey = makeKey
+    }
+
+    // MARK: - Create
+
+    /// Creates a group named `name` with this account as admin and `members` (acis) as members, stores it, and sends
+    /// the key to every member. Returns the stored record.
+    @discardableResult
+    public func create(
+        name: String,
+        description: String = "",
+        members: [String],
+        permissions: GroupPermissions = .defaults,
+        inviteLinkApproval: Bool = false,
+        timerSeconds: Int = 0
+    ) async throws(GroupFailure) -> GroupRecord {
+        let own = try ownAci()
+        let others = Self.unique(members.map { $0.lowercased() }.filter { $0 != own })
+        let key = makeKey()
+        let state = GroupState(
+            name: name,
+            description: description,
+            timerSeconds: DisappearingTimer.normalized(timerSeconds)
+        )
+        let request = try CreateGroupRequest(
+            members: others.map { GroupMemberWire(aci: $0, role: GroupRole.member.rawValue) },
+            stateCiphertext: GroupStateCipher.seal(state, key: key),
+            permissions: Self.wire(permissions),
+            inviteLinkApproval: inviteLinkApproval
+        )
+        let created: CreateGroupResponse
+        do throws(MsgrAPIError) {
+            created = try await client.createGroup(request)
+        } catch {
+            throw Self.failure(error)
+        }
+        let record = GroupRecord(
+            id: created.id,
+            key: key,
+            revision: created.revision,
+            name: name,
+            description: description,
+            timerSeconds: state.timerSeconds,
+            permissions: permissions,
+            inviteLinkApproval: inviteLinkApproval,
+            members: [GroupMember(aci: own, role: .admin)] + others.map { GroupMember(aci: $0, role: .member) }
+        )
+        try storage { _ = try groups.save(record) }
+        try systemRow(record.id, GroupPresenterText.created)
+        try await distributeKey(record, to: others)
+        return record
+    }
+
+    // MARK: - Read
+
+    /// `GET /groups/{id}`: replaces the local roster, permissions and revision with the server's and decrypts the state
+    /// with the stored key (keeping the stored state when there is no key yet). Returns the stored record.
+    @discardableResult
+    public func refresh(groupID: String) async throws(GroupFailure) -> GroupRecord {
+        let own = try ownAci()
+        let response: GroupResponse
+        do throws(MsgrAPIError) {
+            response = try await client.fetchGroup(id: groupID.lowercased())
+        } catch {
+            throw Self.failure(error)
+        }
+        var record = try storage { try groups.group(id: groupID) }
+            ?? GroupRecord(id: response.id, key: nil, revision: 0, name: nil)
+        record.revision = response.revision
+        record.members = response.members.compactMap { wire in
+            GroupRole(rawValue: wire.role).map { GroupMember(aci: wire.aci, role: $0) }
+        }
+        record.permissions = Self.permissions(response.permissions) ?? record.permissions
+        record.inviteLinkApproval = response.inviteLinkApproval
+        record.membership = switch record.role(of: own) {
+        case .pending: .pending
+        case nil: .left
+        default: .member
+        }
+        if let key = record.key, let state = try? GroupStateCipher.open(response.stateCiphertext, key: key) {
+            record.name = state.name
+            record.description = state.description
+            record.avatarAttachmentId = state.avatarAttachmentId
+            record.timerSeconds = state.timerSeconds
+        }
+        let saved = record
+        try storage { _ = try groups.save(saved) }
+        return saved
+    }
+
+    // MARK: - Update
+
+    /// Applies `change` as one PATCH (see the type's invariants for the 409 retry), stores the result, rotates and
+    /// redistributes the key after a removal, sends the key to added / approved members and writes the "You …" system
+    /// rows. Returns the stored record.
+    @discardableResult
+    public func update(groupID: String, _ change: GroupChange) async throws(GroupFailure) -> GroupRecord {
+        let own = try ownAci()
+        guard var record = try storage({ try groups.group(id: groupID) }) else { throw .notFound }
+        var retried = false
+        while true {
+            let plan = try Self.plan(change, on: record, newKey: makeKey)
+            let response: GroupRevisionResponse
+            do throws(MsgrAPIError) {
+                response = try await client.patchGroup(id: record.id, plan.request)
+            } catch {
+                guard !retried, let conflict = GroupRevisionConflict(error) else { throw Self.failure(error) }
+                retried = true
+                if let fresh = try? await refresh(groupID: record.id) {
+                    record = fresh
+                }
+                record.revision = conflict.revision
+                continue
+            }
+            var next = plan.record
+            next.revision = response.revision
+            return try await commit(next, plan: plan, from: record, change: change, own: own)
+        }
+    }
+
+    /// Leaves the group: removes this account from the roster (a pending joiner may only do this) and forgets every
+    /// sender key of the group.
+    public func leave(groupID: String) async throws(GroupFailure) {
+        let own = try ownAci()
+        guard var record = try storage({ try groups.group(id: groupID) }) else { throw .notFound }
+        let remaining = record.members.filter { $0.aci != own }
+        let request = GroupPatchRequest(revision: record.revision, members: remaining.map(Self.wire))
+        do throws(MsgrAPIError) {
+            let response = try await client.patchGroup(id: record.id, request)
+            record.revision = response.revision
+        } catch {
+            throw Self.failure(error)
+        }
+        record.members = remaining
+        record.membership = .left
+        record.senderKeyDistributed = false
+        let left = record
+        try storage {
+            _ = try groups.save(left)
+            if let key = left.key {
+                try groups.rotateKey(groupID: left.id, key: key, revision: left.revision)
+            }
+        }
+        try systemRow(record.id, GroupPresenterText.left)
+    }
+
+    // MARK: - Invite links
+
+    /// Turns the invite link on (mints one; returns its id) or off. Minting replaces any earlier link on the server, so
+    /// turning it off mints a replacement and discards it: the old link stops working and no live link is kept.
+    @discardableResult
+    public func setInviteLink(groupID: String, enabled: Bool) async throws(GroupFailure) -> String? {
+        guard var record = try storage({ try groups.group(id: groupID) }) else { throw .notFound }
+        let minted: InviteLinkResponse
+        do throws(MsgrAPIError) {
+            minted = try await client.mintInviteLink(groupID: record.id)
+        } catch {
+            throw Self.failure(error)
+        }
+        record.inviteLinkId = enabled ? minted.linkId.lowercased() : nil
+        let saved = record
+        try storage { _ = try groups.save(saved) }
+        return saved.inviteLinkId
+    }
+
+    /// Joins through invite link `linkId`. A `pending` answer stores the group as pending (the screen shows "Waiting
+    /// for an admin to approve"); the group key arrives as a `groupKey` document once an admin approves.
+    public func join(linkId: String) async throws(GroupFailure) -> GroupJoinOutcome {
+        let own = try ownAci()
+        let joined: JoinGroupResponse
+        do throws(MsgrAPIError) {
+            joined = try await client.joinGroup(linkId: linkId.lowercased())
+        } catch {
+            throw Self.failure(error)
+        }
+        let pending = joined.role == GroupRole.pending.rawValue
+        var record = try storage { try groups.group(id: joined.id) }
+            ?? GroupRecord(id: joined.id, key: nil, revision: joined.revision, name: nil)
+        record.revision = max(record.revision, joined.revision)
+        record.membership = pending ? .pending : .member
+        if record.role(of: own) == nil {
+            record.members.append(GroupMember(aci: own, role: pending ? .pending : .member))
+        }
+        let saved = record
+        let conversationID = try storage { try groups.save(saved) }
+        return GroupJoinOutcome(groupID: saved.id, conversationID: conversationID, isPending: pending)
+    }
+}

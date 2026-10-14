@@ -73,6 +73,9 @@ public final class ConversationModel {
         }
     }
 
+    /// The group's member names (this account excluded), loaded once the snapshot says it is a group (MSGR-6.3-IOS).
+    public internal(set) var rosterNames: [String] = []
+
     /// Whether the conversation is on screen (set by the view's appear / disappear).
     public var isVisible = false {
         didSet { reportViewedIfNeeded() }
@@ -91,6 +94,8 @@ public final class ConversationModel {
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore
     @ObservationIgnored private let messaging: any ConversationMessaging
     @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
+    @ObservationIgnored let groups: any GroupManaging
+    @ObservationIgnored var rosterLoaded = false
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let presenter: ConversationPresenter
@@ -109,6 +114,7 @@ public final class ConversationModel {
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> MessageStore,
         messaging: any ConversationMessaging,
         safetyNumbers: any SafetyNumberVerifying = NoopSafetyNumbers(),
+        groups: any GroupManaging = NoopGroupManaging(),
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
@@ -118,6 +124,7 @@ public final class ConversationModel {
         self.makeStore = makeStore
         self.messaging = messaging
         self.safetyNumbers = safetyNumbers
+        self.groups = groups
         self.now = now
         self.sleep = sleep
         presenter = ConversationPresenter(calendar: calendar, locale: locale)
@@ -275,6 +282,7 @@ public final class ConversationModel {
         phase = .ready
         refreshTyping()
         reportViewedIfNeeded()
+        loadRosterIfNeeded()
     }
 
     /// Shows or clears the typing row for the latest snapshot, and schedules the 15 s expiry.

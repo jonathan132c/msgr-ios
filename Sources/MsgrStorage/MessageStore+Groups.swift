@@ -1,0 +1,131 @@
+import Foundation
+import GRDB
+import MsgrCore
+
+/// Groups (MSGR-6.3-IOS) inside `MessageStore.apply`'s one transaction: group texts and incoming group keys.
+extension MessageStore {
+    /// SQL for an incoming group text's sender name (the conversation screen's bubble label): the sender's direct
+    /// conversation title, else the roster's display name, else "Unknown"; NULL outside groups and on outgoing or
+    /// system
+    /// rows. Never an aci.
+    static let groupSenderNameSQL = """
+    CASE WHEN c.kind = 'group' AND m.direction = 'incoming' AND m.kind = 'text' THEN COALESCE(
+        (SELECT NULLIF(TRIM(d.title), '') FROM conversations d
+         WHERE d.kind = 'direct' AND d.recipient_aci = m.sender_aci),
+        (SELECT NULLIF(TRIM(gm.display_name), '') FROM group_members gm JOIN groups g ON g.id = gm.group_id
+         WHERE g.conversation_id = c.id AND gm.aci = m.sender_aci),
+        'Unknown'
+    ) END
+    """
+
+    /// Stores a group text in the group's conversation (created untitled, with the sender on its roster, when this
+    /// device does not know the group yet), bumps the unread count and clears the typing state.
+    static func applyGroupText(
+        groupID: String,
+        _ text: IncomingText,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        let conversationID = try groupConversation(db, groupID: groupID, creatingWith: source.aci)
+        let id = UUID().uuidString.lowercased()
+        try insert(
+            db,
+            NewMessage(
+                id: id,
+                conversationID: conversationID,
+                timestamp: text.timestamp,
+                body: text.body,
+                senderAci: source.aci,
+                direction: .incoming,
+                guid: source.guid,
+                quoteTimestamp: text.quote?.timestamp,
+                quoteAuthorAci: text.quote?.authorAci?.lowercased(),
+                quoteText: text.quote?.text,
+                expireTimerSeconds: DisappearingTimer.isOn(text.expireTimerSeconds)
+                    ? DisappearingTimer.normalized(text.expireTimerSeconds) : nil,
+                expiresAt: nil
+            ),
+            senderDeviceId: source.deviceId
+        )
+        try db.execute(
+            sql: "UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?",
+            arguments: [conversationID]
+        )
+        return .storedText(messageID: id, conversationID: conversationID)
+    }
+
+    /// Stores a member's `groupKey`. A key that is not 32 bytes, from a sender that is not an active member of a group
+    /// this device knows, or older than the stored revision is ignored (only the guid is recorded). A different key
+    /// rotates the stored one: every sender key of the group is forgotten and the next send redistributes.
+    static func applyGroupKey(
+        groupID: String,
+        key: Data,
+        revision: Int,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        let id = groupID.lowercased()
+        guard key.count == 32, UUID(uuidString: id) != nil else { return .ignored }
+        guard let stored = try Row.fetchOne(
+            db,
+            sql: "SELECT group_key, revision FROM groups WHERE id = ?",
+            arguments: [id]
+        ) else {
+            _ = try GroupStore.save(
+                GroupRecord(
+                    id: id,
+                    key: key,
+                    revision: revision,
+                    name: nil,
+                    members: [GroupMember(aci: source.aci, role: .member)]
+                ),
+                db: db
+            )
+            return .groupKeyApplied(groupID: id)
+        }
+        let role = try String.fetchOne(
+            db,
+            sql: "SELECT role FROM group_members WHERE group_id = ? AND aci = ?",
+            arguments: [id, source.aci]
+        )
+        let storedRevision: Int = stored["revision"]
+        guard role == GroupRole.admin.rawValue || role == GroupRole.member.rawValue, revision >= storedRevision else {
+            return .ignored
+        }
+        let storedKey: Data? = stored["group_key"]
+        if storedKey == key {
+            try db.execute(sql: "UPDATE groups SET revision = ? WHERE id = ?", arguments: [revision, id])
+        } else {
+            try db.execute(
+                sql: "UPDATE groups SET group_key = ?, revision = ?, sender_key_distributed = 0 WHERE id = ?",
+                arguments: [key, revision, id]
+            )
+            if storedKey != nil {
+                try GroupStore.clearSenderKeys(db, groupID: id)
+            }
+        }
+        return .groupKeyApplied(groupID: id)
+    }
+
+    /// The conversation of `groupID`, creating an untitled placeholder group (no key yet, `sender` on its roster) when
+    /// none exists.
+    private static func groupConversation(
+        _ db: Database,
+        groupID: String,
+        creatingWith sender: String
+    ) throws -> String {
+        if let existing = try GroupStore.conversationID(db, groupID: groupID) {
+            return existing
+        }
+        return try GroupStore.save(
+            GroupRecord(
+                id: groupID,
+                key: nil,
+                revision: 0,
+                name: nil,
+                members: [GroupMember(aci: sender, role: .member)]
+            ),
+            db: db
+        )
+    }
+}

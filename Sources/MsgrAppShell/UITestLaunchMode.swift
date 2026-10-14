@@ -12,7 +12,8 @@
     /// DEBUG builds only: lets a UI test pick the app's keychain with a launch argument, so it can show registration
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
     /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
-    /// `artboard-no-request`, `conversation` or `empty`) in a throwaway database. The whole file is compiled out of
+    /// `artboard-no-request`, `conversation`, `group` or `empty`) in a throwaway database. The whole file is compiled
+    /// out of
     /// Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
@@ -83,6 +84,9 @@
             case conversation
             /// Nothing but Note to Self.
             case empty
+            /// The Group artboard's "Tenants Union" (`GroupInfoFixture`, MSGR-6.3-IOS), besides Note to Self; its info
+            /// screen is the in-memory `FixtureGroupManaging`.
+            case group
         }
 
         /// The calendar the chat fixture is seeded and formatted in: Gregorian in the simulator's time zone.
@@ -132,6 +136,13 @@
                     now: ChatListFixture.artboardNow(calendar: calendar),
                     calendar: calendar,
                     includeRequest: fixture == .artboard
+                )
+            }
+            if fixture == .group {
+                try GroupInfoFixture.seed(
+                    groups: GroupStore(database: database),
+                    conversations: ConversationStore(database: database),
+                    now: ConversationFixture.artboardNow(calendar: fixtureCalendar)
                 )
             }
             if fixture == .conversation {

@@ -38,6 +38,8 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public let action: SystemAction?
     /// A system row recording that the peer's safety number changed (MSGR-2.7-IOS); drawn with a shield.
     public let isSafetyNumberChange: Bool
+    /// The sender's name above an incoming bubble in a group (MSGR-6.3-IOS); nil elsewhere. Never an aci.
+    public var senderName: String?
     /// Whether the row can be swiped to quote (texts only).
     public var isQuotable: Bool {
         kind != .system
@@ -46,6 +48,9 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     /// `<text>, <caption>` (plus `, replying to <author>: <quote>` for a quoted reply).
     public var accessibilityLabel: String {
         var label = caption.isEmpty ? text : "\(text), \(caption)"
+        if let senderName {
+            label = "\(senderName): \(label)"
+        }
         if let quoteAuthor {
             label += ", replying to \(quoteAuthor): \(quoteText ?? "")"
         }
@@ -62,6 +67,8 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     public let isVerified: Bool
     /// "Disappears after 1 week" while a disappearing-message timer is set (MSGR-5.3-IOS); "" when it is Off.
     public let subtitle: String
+    /// A group conversation (MSGR-6.3-IOS): the name block opens Group info instead of Verify safety number.
+    public var isGroup = false
 }
 
 /// Maps a storage `ConversationSnapshot` to what the screen shows. Pure: the calendar and locale are passed in, so the
@@ -118,7 +125,8 @@ public struct ConversationPresenter: Sendable {
             initials: AvatarMonogram.initials(for: name),
             tintIndex: AvatarMonogram.tintIndex(for: snapshot.id, count: tintCount),
             isVerified: snapshot.isVerified,
-            subtitle: DisappearingTimer.subtitle(seconds: snapshot.timerSeconds)
+            subtitle: DisappearingTimer.subtitle(seconds: snapshot.timerSeconds),
+            isGroup: snapshot.isGroup
         )
     }
 
@@ -148,7 +156,7 @@ public struct ConversationPresenter: Sendable {
         }
         let outgoing = message.direction == .outgoing
         let time = time(message.timestamp)
-        return ConversationRow(
+        var row = ConversationRow(
             id: message.id,
             kind: outgoing ? .outgoing : .incoming,
             text: message.body ?? "",
@@ -158,6 +166,8 @@ public struct ConversationPresenter: Sendable {
             action: nil,
             isSafetyNumberChange: false
         )
+        row.senderName = outgoing ? nil : message.senderName
+        return row
     }
 
     /// "<time>" while pending, then "<time> · Sent", "· Delivered", "· Read".
