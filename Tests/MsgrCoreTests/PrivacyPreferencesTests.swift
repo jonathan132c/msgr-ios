@@ -13,6 +13,14 @@ final class PrivacyPreferencesTests: XCTestCase {
         XCTAssertTrue(defaults.blockScreenshots, "screenshots are blocked unless the user turns it off")
         XCTAssertFalse(defaults.alwaysRelayCalls)
         XCTAssertFalse(defaults.registrationLockOn)
+        XCTAssertEqual(defaults.defaultTimerSeconds, 0, "new chats start with disappearing messages Off")
+    }
+
+    func testDefaultTimerIsIndependentOfTheSwitches() {
+        var prefs = PrivacyPreferences.defaults
+        prefs.defaultTimerSeconds = 604_800
+        XCTAssertNotEqual(prefs, .defaults)
+        XCTAssertEqual(PrivacyPreferences(readReceipts: true, typingIndicators: true).defaultTimerSeconds, 0)
     }
 
     func testTheTwoSwitchInitKeepsTheOtherDefaults() {

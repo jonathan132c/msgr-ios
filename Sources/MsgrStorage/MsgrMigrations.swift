@@ -17,7 +17,8 @@ enum MsgrMigrations {
         "v7_preferences",
         "v8_username",
         "v8_identity_change",
-        "v9_interactions_requests",
+        "v9_disappearing",
+        "v10_interactions_requests",
     ]
 
     static var migrator: DatabaseMigrator {
@@ -302,7 +303,8 @@ enum MsgrMigrations {
             END;
             """)
         }
-        registerV9(&migrator)
+        registerDisappearing(&migrator)
+        registerInteractionsRequests(&migrator)
         return migrator
     }
 }

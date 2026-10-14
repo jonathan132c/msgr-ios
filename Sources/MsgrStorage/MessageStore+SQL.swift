@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MsgrCore
 
 /// Where one envelope came from, as `MessageStore.apply` records it.
 struct EnvelopeSource {
@@ -9,6 +10,15 @@ struct EnvelopeSource {
     let deviceId: Int
     /// ms-epoch.
     let receivedAt: Int64
+}
+
+/// One incoming text as `MessageStore.apply` stores it.
+struct IncomingText {
+    let timestamp: Int64
+    let body: String
+    let quote: QuoteReference?
+    /// The sender's timer (MSGR-5.3-IOS), or nil.
+    let expireTimerSeconds: Int?
 }
 
 /// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
@@ -24,8 +34,12 @@ extension MessageStore {
         db: Database
     ) throws -> IncomingApplyOutcome {
         switch content {
-        case let .text(timestamp, body, quote):
-            try applyText(timestamp: timestamp, body: body, quote: quote, from: source, db: db)
+        case let .text(timestamp, body, quote, timer):
+            try applyText(
+                IncomingText(timestamp: timestamp, body: body, quote: quote, expireTimerSeconds: timer),
+                from: source,
+                db: db
+            )
         case let .receipt(type, timestamps):
             try applyReceipt(type, timestamps: timestamps, from: source, db: db)
         case let .typing(started):
@@ -45,32 +59,37 @@ extension MessageStore {
             try applyEdit(targetTimestamp: targetTimestamp, body: body, timestamp: timestamp, from: source, db: db)
         case let .pin(target, unpin, timestamp):
             try applyPin(target: target, unpin: unpin, timestamp: timestamp, from: source, db: db)
+        case let .timerUpdate(timestamp, seconds):
+            try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
         }
     }
 
-    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state.
+    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state. The sender's timer is kept
+    /// on the row with NO expiry: the countdown starts when this device reads it (`markRead`, MSGR-5.3-IOS).
     private static func applyText(
-        timestamp: Int64,
-        body: String,
-        quote: QuoteReference?,
+        _ text: IncomingText,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
         let conversationID = try directConversation(db, creatingFor: source.aci)
         let id = UUID().uuidString.lowercased()
+        let quote = text.quote
         try insert(
             db,
             NewMessage(
                 id: id,
                 conversationID: conversationID,
-                timestamp: timestamp,
-                body: body,
+                timestamp: text.timestamp,
+                body: text.body,
                 senderAci: source.aci,
                 direction: .incoming,
                 guid: source.guid,
                 quoteTimestamp: quote?.timestamp,
                 quoteAuthorAci: quote?.authorAci?.lowercased(),
-                quoteText: quote?.text
+                quoteText: quote?.text,
+                expireTimerSeconds: DisappearingTimer.isOn(text.expireTimerSeconds)
+                    ? DisappearingTimer.normalized(text.expireTimerSeconds) : nil,
+                expiresAt: nil
             ),
             senderDeviceId: source.deviceId
         )
@@ -188,10 +207,11 @@ extension MessageStore {
         )
     }
 
-    /// The direct conversation with `aci` (lowercased), created untitled when none exists. Only the RECEIVE path
-    /// creates through here, so a conversation it creates is a message request (MSGR-5.7-IOS): an incoming envelope
-    /// from an aci with no conversation — and so no message this device ever sent it — is `pending`. A conversation
-    /// the user starts is created by `ConversationStore.openOrCreateDirectConversation`, `accepted`.
+    /// The direct conversation with `aci` (lowercased), created untitled with the default timer for new chats when none
+    /// exists. Only the RECEIVE path creates through here, so a conversation it creates is a message request
+    /// (MSGR-5.7-IOS): an incoming envelope from an aci with no conversation — and so no message this device ever sent
+    /// it — is `pending`. A conversation the user starts is created by
+    /// `ConversationStore.openOrCreateDirectConversation`, `accepted`.
     static func directConversation(_ db: Database, creatingFor aci: String) throws -> String {
         if let existing = try directConversation(db, of: aci) {
             return existing
@@ -199,7 +219,8 @@ extension MessageStore {
         let id = UUID().uuidString.lowercased()
         try db.execute(
             sql: """
-            INSERT INTO conversations (id, kind, recipient_aci, request_state) VALUES (?, 'direct', ?, 'pending')
+            INSERT INTO conversations (id, kind, recipient_aci, request_state, timer_seconds)
+            VALUES (?, 'direct', ?, 'pending', \(defaultTimerSQL))
             """,
             arguments: [id, aci]
         )
@@ -210,14 +231,20 @@ extension MessageStore {
         try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM conversations WHERE id = ?)", arguments: [id]) ?? false
     }
 
+    /// Inserts `message`. `exclude_from_backup` is derived here, for every writer: 1 when the conversation's timer or
+    /// the message's own is set and under 1 day (`DisappearingTimer.excludesFromBackup`, MSGR-5.3-IOS).
     static func insert(_ db: Database, _ message: NewMessage, senderDeviceId: Int? = nil) throws {
+        let conversationTimer = try timerSeconds(db, message.conversationID)
+        let excludeFromBackup = DisappearingTimer.excludesFromBackup(timerSeconds: conversationTimer)
+            || DisappearingTimer.excludesFromBackup(timerSeconds: message.expireTimerSeconds)
         try db.execute(
             sql: """
             INSERT INTO messages (
                 id, conversation_id, guid, sender_aci, sender_device_id, timestamp, body, status, quote_timestamp,
-                quote_author_aci, quote_text, kind, direction, system_type
+                quote_author_aci, quote_text, kind, direction, system_type, expire_timer_seconds, expires_at,
+                exclude_from_backup
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             arguments: [
                 message.id,
@@ -234,6 +261,9 @@ extension MessageStore {
                 message.kind.rawValue,
                 message.direction.rawValue,
                 message.systemType?.rawValue,
+                message.expireTimerSeconds,
+                message.expiresAt,
+                excludeFromBackup ? 1 : 0,
             ]
         )
     }

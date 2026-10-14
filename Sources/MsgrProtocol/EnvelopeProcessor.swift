@@ -116,7 +116,7 @@ public actor EnvelopeProcessor {
         case .duplicate:
             return .duplicate
         case let .storedText(messageID, conversationID):
-            guard case let .text(timestamp, _, _) = content else { return .applied(applied) }
+            guard case let .text(timestamp, _, _, _) = content else { return .applied(applied) }
             let access = try storage { try messages.access(conversationID: conversationID) }
             guard access.allowsReceiptsAndTyping else {
                 return .storedText(messageID: messageID, deliveryReceipt: .held)
@@ -186,12 +186,15 @@ public actor EnvelopeProcessor {
     /// What `document` means for storage; an unsupported document without a timestamp of its own takes the envelope's.
     static func content(_ document: ContentDocument, envelope: IncomingEnvelope) -> IncomingContent {
         switch document {
-        case let .text(timestamp, body, quote):
+        case let .text(timestamp, body, quote, timer):
             .text(
                 timestamp: timestamp,
                 body: body,
-                quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) }
+                quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+                expireTimerSeconds: timer
             )
+        case let .timerUpdate(timestamp, seconds):
+            .timerUpdate(timestamp: timestamp, expireTimerSeconds: seconds)
         case let .receipt(type, timestamps):
             .receipt(type, timestamps: timestamps)
         case let .typing(action, _):

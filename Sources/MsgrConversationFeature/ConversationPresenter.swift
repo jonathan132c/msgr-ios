@@ -75,7 +75,7 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     /// Index into `MsgrColor.avatarTints`, the same as the conversation's chat-list row.
     public let tintIndex: Int
     public let isVerified: Bool
-    /// "Disappears after 1 week" once MSGR-5.3-IOS sets a timer; "" before.
+    /// "Disappears after 1 week" while a disappearing-message timer is set (MSGR-5.3-IOS); "" when it is Off.
     public let subtitle: String
 }
 
@@ -133,8 +133,7 @@ public struct ConversationPresenter: Sendable {
             initials: AvatarMonogram.initials(for: name),
             tintIndex: AvatarMonogram.tintIndex(for: snapshot.id, count: tintCount),
             isVerified: snapshot.isVerified,
-            // The timer subtitle ("Disappears after 1 week") lands with MSGR-5.3-IOS.
-            subtitle: ""
+            subtitle: DisappearingTimer.subtitle(seconds: snapshot.timerSeconds)
         )
     }
 

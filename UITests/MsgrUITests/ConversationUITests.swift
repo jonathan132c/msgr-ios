@@ -66,6 +66,7 @@ final class ConversationUITests: XCTestCase {
 
         for identifier in [
             "conversation-back",
+            "conversation-timer-button",
             "conversation-video-call",
             "conversation-voice-call",
             "conversation-add-attachment",
@@ -161,6 +162,87 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(status.waitForExistence(timeout: 5), "no status line")
         XCTAssertTrue(status.label.hasPrefix("Edited · "), status.label)
         XCTAssertTrue(Self.element("message-reactions-mara-okafor-1402", in: app).exists, "no reaction pills")
+    }
+
+    // MARK: - Disappearing messages (MSGR-5.3-IOS)
+
+    /// AC5: the header's timer button opens Disappearing messages: the nine options in the artboard's order and labels
+    /// (design/msgr/Timer.dc.html), the fixture's 1-week timer selected (the row drawn with the accent ring and dot —
+    /// `TimerStyleTests` pins those colors — announces "Selected"), the three footnotes verbatim; Custom time opens the
+    /// duration picker. Back returns to the conversation, whose subtitle reads the timer.
+    @MainActor
+    func testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker() {
+        let app = Self.openConversation()
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 10))
+        let subtitle = Self.element("conversation-subtitle", in: app)
+        XCTAssertTrue(subtitle.waitForExistence(timeout: 5), "no timer subtitle")
+        XCTAssertTrue(subtitle.label.contains("Disappears after 1 week"), subtitle.label)
+
+        let timerButton = app.buttons["conversation-timer-button"]
+        XCTAssertTrue(timerButton.exists, "no timer button in the header")
+        timerButton.tap()
+
+        let title = Self.element("timer-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "the Timer screen never opened")
+        XCTAssertEqual(title.label, "Disappearing messages")
+
+        Self.assertTheNineOptionsInArtboardOrder(in: app)
+        let selected = app.buttons["timer-option-1-week"]
+        XCTAssertTrue(selected.isSelected, "the conversation's 1-week timer is not the selected (accent-ring) row")
+        XCTAssertEqual(selected.value as? String, "Selected")
+        XCTAssertFalse(app.buttons["timer-option-off"].isSelected)
+
+        Self.assertTheThreeFootnotes(in: app)
+
+        app.buttons["timer-option-custom-time"].tap()
+        XCTAssertTrue(
+            Self.element("timer-duration-picker", in: app).waitForExistence(timeout: 5),
+            "Custom time did not open the duration picker"
+        )
+        XCTAssertTrue(app.buttons["timer-custom-set"].exists)
+        app.buttons["timer-custom-cancel"].tap()
+
+        app.buttons["timer-back"].tap()
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5), "Back did not return")
+    }
+
+    /// The nine radio rows, in the artboard's order (top to bottom), with its labels, each at least 44 pt.
+    @MainActor
+    private static func assertTheNineOptionsInArtboardOrder(in app: XCUIApplication) {
+        let expected = [
+            ("timer-option-off", "Off"),
+            ("timer-option-30-seconds", "30 seconds"),
+            ("timer-option-5-minutes", "5 minutes"),
+            ("timer-option-1-hour", "1 hour"),
+            ("timer-option-8-hours", "8 hours"),
+            ("timer-option-1-day", "1 day"),
+            ("timer-option-1-week", "1 week"),
+            ("timer-option-4-weeks", "4 weeks"),
+            ("timer-option-custom-time", "Custom time"),
+        ]
+        var previousY = -CGFloat.greatestFiniteMagnitude
+        for (identifier, label) in expected {
+            let row = app.buttons[identifier]
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(identifier) is missing")
+            XCTAssertEqual(row.label, label)
+            XCTAssertGreaterThan(row.frame.minY, previousY, "\(identifier) is out of the artboard's order")
+            XCTAssertGreaterThanOrEqual(row.frame.height, 44, identifier)
+            previousY = row.frame.minY
+        }
+    }
+
+    /// The three footnotes, verbatim.
+    @MainActor
+    private static func assertTheThreeFootnotes(in app: XCUIApplication) {
+        for (identifier, text) in [
+            ("timer-footnote-for-you", "The countdown starts when you send."),
+            ("timer-footnote-for-them", "The countdown starts when they read it."),
+            ("timer-footnote-backups", "Timers under 1 day are never backed up."),
+        ] {
+            let note = element(identifier, in: app)
+            XCTAssertTrue(note.waitForExistence(timeout: 5), "\(identifier) is missing")
+            XCTAssertTrue(note.label.contains(text), note.label)
+        }
     }
 
     // MARK: - Helpers

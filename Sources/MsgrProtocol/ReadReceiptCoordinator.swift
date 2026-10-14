@@ -12,6 +12,7 @@ import MsgrStorage
 /// - MSGR-5.7-IOS: while the conversation is a pending message request or its peer is blocked, viewing it does
 ///   NOTHING — no receipt is submitted and no row is marked read — so Accept can still send the held delivery receipts
 ///   and the next view the read receipts.
+/// - Marking a row read starts its disappearing-message countdown at the sender's clock's now (MSGR-5.3-IOS).
 /// - Nothing here logs.
 public struct ReadReceiptCoordinator: Sendable {
     let messages: MessageStore
@@ -50,8 +51,10 @@ public struct ReadReceiptCoordinator: Sendable {
             }
         }
         if firstFailure == nil || !read.isEmpty {
+            // The read time starts each disappearing message's countdown (MSGR-5.3-IOS), receipts on or off.
+            let readAt = Int64(clamping: sender.clock.nowMilliseconds)
             do {
-                try messages.markRead(conversationID: conversationID, messageIDs: read)
+                try messages.markRead(conversationID: conversationID, messageIDs: read, readAt: readAt)
             } catch {
                 throw .storage
             }

@@ -35,6 +35,9 @@ public protocol ConversationMessaging: Sendable {
     func unblock(conversationID: String) async throws
     /// Report: block, then delete the conversation's messages and record the report on this device only.
     func report(conversationID: String) async throws
+    /// Disappearing messages (MSGR-5.3-IOS): set the conversation's timer to `seconds` (0 = Off), store the
+    /// "You set disappearing messages to …" row and tell the peer (a `timerUpdate` document).
+    func setTimer(conversationID: String, seconds: Int) async throws
 }
 
 /// Messaging that does nothing: previews, the UI-test launch (which must never reach a server), and a shell without a
@@ -68,4 +71,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func unblock(conversationID _: String) async throws {}
 
     public func report(conversationID _: String) async throws {}
+
+    public func setTimer(conversationID _: String, seconds _: Int) async throws {}
 }

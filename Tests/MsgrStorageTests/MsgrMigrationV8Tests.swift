@@ -78,8 +78,9 @@ final class MsgrMigrationV8Tests: XCTestCase {
     }
 
     func testTheUsernameIsTheOnlyNewColumnAndItIsNullableText() throws {
+        // v8's own schema: v9 adds default_timer_seconds, which MsgrMigrationV9Tests pins.
         let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
-        try MsgrMigrations.migrator.migrate(queue)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v8_identity_change")
 
         let columns = try queue.read { db in try db.columns(in: "preferences") }
         XCTAssertEqual(columns.map(\.name).last, "username")
@@ -123,7 +124,10 @@ final class MsgrMigrationV8Tests: XCTestCase {
                 try MsgrMigrations.migrator.appliedIdentifiers(db).sorted(),
                 MsgrMigrations.identifiers.sorted()
             )
-            XCTAssertTrue(MsgrMigrations.identifiers.contains("v8_identity_change"))
+            XCTAssertEqual(
+                MsgrMigrations.identifiers.firstIndex(of: "v8_identity_change"),
+                MsgrMigrations.identifiers.firstIndex(of: "v8_username").map { $0 + 1 }
+            )
         }
     }
 

@@ -9,7 +9,8 @@ import SwiftUI
 /// It is registered as the sensitive `.conversation` screen (`msgrSensitiveScreen`) for MSGR-4.8-IOS's screenshot and
 /// recording blocking — which is NOT in force until that ticket lands. While on screen with the app active it lets the
 /// model report the conversation viewed (read receipts). Tapping the header's avatar and name pushes Verify safety
-/// number (MSGR-2.7-IOS) onto the surrounding navigation stack.
+/// number (MSGR-2.7-IOS) onto the surrounding navigation stack; its timer button pushes Disappearing messages
+/// (MSGR-5.3-IOS).
 ///
 /// MSGR-5.7-IOS: the pinned banner sits above the list (a tap scrolls to the pinned message and advances the counter),
 /// each bubble has the long-press menu, More opens the emoji sheet, and the header's More menu offers Block in an
@@ -21,6 +22,8 @@ public struct ConversationView: View {
     @State private var safetyNumber: SafetyNumberModel?
     /// The message More reactions is open for.
     @State private var reactionTarget: ReactionTarget?
+    /// The pushed Timer screen's model (MSGR-5.3-IOS), built once per push.
+    @State private var timer: TimerModel?
 
     @Environment(\.scenePhase) private var scenePhase
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
@@ -37,7 +40,8 @@ public struct ConversationView: View {
                 content: model.header,
                 onBack: onBack,
                 onVerify: openSafetyNumber,
-                onBlock: blockAction
+                onBlock: blockAction,
+                onTimer: { timer = model.makeTimerModel() }
             )
             pinnedAndMessages
             ComposerView(model: model)
@@ -73,6 +77,27 @@ public struct ConversationView: View {
                     .navigationBarBackButtonHidden(true)
             }
         }
+        .navigationDestination(isPresented: isShowingTimer) {
+            if let timer {
+                TimerScreenView(model: timer) { self.timer = nil }
+                #if os(iOS)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .toolbar(.hidden, for: .tabBar)
+                #endif
+                    .navigationBarBackButtonHidden(true)
+            }
+        }
+    }
+
+    private var isShowingTimer: Binding<Bool> {
+        Binding(
+            get: { timer != nil },
+            set: { shown in
+                if !shown {
+                    timer = nil
+                }
+            }
+        )
     }
 
     private var isShowingSafetyNumber: Binding<Bool> {

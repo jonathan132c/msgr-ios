@@ -7,12 +7,12 @@
     /// `-msgr-ui-test-chats conversation` UI-test launch, so both assert against the same rows. Compiled out of
     /// Release.
     ///
-    /// The direct conversation `mara-okafor` ("Mara Okafor", pinned) holds, oldest first: the system row "You set
-    /// disappearing messages to 1 week", the incoming "Did the draft agreement come through?" at 13:58 (read), the
-    /// outgoing "Yes, reading it now. Sending notes tonight." at 14:02 quoting it (status read), and the incoming "Call
-    /// me
-    /// when you're free" at 14:06 (unread); Mara started typing at `artboardNow` (14:07). The artboard's pinned bar,
-    /// voice note, view-once photo and reaction belong to other tickets and are not seeded.
+    /// The direct conversation `mara-okafor` ("Mara Okafor", pinned, disappearing messages 1 week) holds, oldest
+    /// first: the system row "You set disappearing messages to 1 week", the incoming "Did the draft agreement come
+    /// through?" at 13:58 (read), the outgoing "Yes, reading it now. Sending notes tonight." at 14:02 quoting it
+    /// (status read), and the incoming "Call me when you're free" at 14:06 (unread); Mara started typing at
+    /// `artboardNow` (14:07). The artboard's pinned bar, voice note, view-once photo and reaction belong to other
+    /// tickets and are not seeded.
     public enum ConversationFixture {
         /// The conversation's id (the same as the chat-list fixture's Mara row).
         public static let conversationID = "mara-okafor"
@@ -29,6 +29,8 @@
         public static let editedReplyText = "Yes, reading it now. Sending notes at 9."
         /// This account's (made-up) aci in the fixture: the sender of its own reaction.
         public static let selfAci = "00000000-0000-4000-8000-000000000001"
+        /// The artboard's disappearing-message timer: 1 week ("Disappears after 1 week", MSGR-5.3-IOS).
+        public static let timerSeconds = 604_800
 
         /// Wednesday 7 October 2026, 14:07 in `calendar`'s time zone: when Mara's typing indicator arrived.
         public static func artboardNow(calendar: Calendar) -> Date {
@@ -48,7 +50,8 @@
                     title: title,
                     recipientAci: peerAci,
                     unreadCount: 1,
-                    pinned: true
+                    pinned: true,
+                    timerSeconds: timerSeconds
                 )
             )
             for row in artboardMessages(calendar: calendar) {

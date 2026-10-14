@@ -14,8 +14,10 @@ import SwiftUI
 /// - a muted "Message not sent." line under the list when the last send threw (the artboard has no failure state;
 ///   a per-row failed status and retry need a storage status and are a follow-up);
 /// - a quote bar above the composer shows the reply being written (swipe-to-quote needs one; the artboard has none);
-/// - elements owned by other tickets are not rendered: the voice note, the view-once photo and the timer subtitle
-///   (MSGR-5.3-IOS). The pinned bar, the reaction pill and the "Edited ·" prefix are MSGR-5.7-IOS's;
+/// - elements owned by other tickets are not rendered: the voice note and the view-once photo. The pinned bar, the
+///   reaction pill and the "Edited ·" prefix are MSGR-5.7-IOS's;
+/// - the header carries a 44 pt Disappearing messages (timer) button before Video call (MSGR-5.3-IOS): the artboard
+///   links the timer subtitle instead, but that line is under 44 pt and absent while the timer is Off;
 /// - MSGR-5.7-IOS: the message-request "sheet" is a bottom panel in the composer's place (so the messages stay
 ///   readable above it), and the header gains a More menu holding Block for accepted chats.
 enum ConversationStyle {

@@ -19,6 +19,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case block
         case unblock
         case report
+        case setTimer(conversationID: String, seconds: Int)
     }
 
     /// Thrown by a `sendText` that was told to fail.
@@ -101,6 +102,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
 
     func report(conversationID _: String) async throws {
         record(.report)
+    }
+
+    func setTimer(conversationID: String, seconds: Int) async throws {
+        record(.setTimer(conversationID: conversationID, seconds: seconds))
     }
 
     private func record(_ call: Call) {

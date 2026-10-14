@@ -3,7 +3,8 @@ import GRDB
 import MsgrCore
 
 /// The Privacy screen's preferences over the encrypted database (MSGR-4.8-IOS): the one `preferences` row
-/// `v7_preferences` created, plus the account's confirmed username (`v8_username`, MSGR-4.9-IOS).
+/// `v7_preferences` created, plus the account's confirmed username (`v8_username`, MSGR-4.9-IOS) and the new-chat
+/// disappearing-message timer (`v9_disappearing`, MSGR-5.3-IOS).
 ///
 /// Invariants:
 /// - Every read and write goes through the one `MsgrDatabase.queue`; no GRDB type crosses this API.
@@ -40,7 +41,9 @@ public final class PreferencesStore: Sendable {
               let appLock = row["app_lock"] as Bool?,
               let blockScreenshots = row["block_screenshots"] as Bool?,
               let alwaysRelayCalls = row["always_relay_calls"] as Bool?,
-              let registrationLockOn = row["registration_lock"] as Bool?
+              let registrationLockOn = row["registration_lock"] as Bool?,
+              let defaultTimerSeconds = row["default_timer_seconds"] as Int?,
+              defaultTimerSeconds >= 0
         else {
             throw .corruptRecord
         }
@@ -51,7 +54,8 @@ public final class PreferencesStore: Sendable {
             appLock: appLock,
             blockScreenshots: blockScreenshots,
             alwaysRelayCalls: alwaysRelayCalls,
-            registrationLockOn: registrationLockOn
+            registrationLockOn: registrationLockOn,
+            defaultTimerSeconds: defaultTimerSeconds
         )
     }
 
@@ -64,9 +68,9 @@ public final class PreferencesStore: Sendable {
                     sql: """
                     INSERT INTO preferences (
                         id, read_receipts, typing_indicators, number_visibility, app_lock, block_screenshots,
-                        always_relay_calls, registration_lock
+                        always_relay_calls, registration_lock, default_timer_seconds
                     )
-                    VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         read_receipts = excluded.read_receipts,
                         typing_indicators = excluded.typing_indicators,
@@ -74,7 +78,8 @@ public final class PreferencesStore: Sendable {
                         app_lock = excluded.app_lock,
                         block_screenshots = excluded.block_screenshots,
                         always_relay_calls = excluded.always_relay_calls,
-                        registration_lock = excluded.registration_lock
+                        registration_lock = excluded.registration_lock,
+                        default_timer_seconds = excluded.default_timer_seconds
                     """,
                     arguments: [
                         preferences.readReceipts,
@@ -84,6 +89,7 @@ public final class PreferencesStore: Sendable {
                         preferences.blockScreenshots,
                         preferences.alwaysRelayCalls,
                         preferences.registrationLockOn,
+                        DisappearingTimer.normalized(preferences.defaultTimerSeconds),
                     ]
                 )
             }

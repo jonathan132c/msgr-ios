@@ -31,7 +31,7 @@ public enum MessageStatus: String, Equatable, Sendable, Comparable {
     }
 }
 
-/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v9).
+/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v10).
 public enum SystemMessageType: String, Equatable, Sendable {
     /// A content document of a kind (or version) this build cannot show; kept, never dropped.
     case unsupported
@@ -46,7 +46,7 @@ public enum SystemMessageType: String, Equatable, Sendable {
     case droppedContent
 }
 
-/// Whether the user has let a conversation in (MSGR-5.7-IOS). Mirrors the `conversations.request_state` CHECK (v9).
+/// Whether the user has let a conversation in (MSGR-5.7-IOS). Mirrors the `conversations.request_state` CHECK (v10).
 ///
 /// A conversation an incoming envelope created from an aci with no conversation here is `.pending`: counted into the
 /// chat list's request row, never listed, and no delivery / read receipt or typing indicator is sent to it until it
@@ -105,8 +105,9 @@ public struct QuoteReference: Equatable, Sendable {
 
 /// One decrypted, parsed content document, as `MessageStore.apply` writes it.
 public enum IncomingContent: Equatable, Sendable {
-    /// A text message: its content timestamp (what receipts name), its body and the quote it carries.
-    case text(timestamp: Int64, body: String, quote: QuoteReference?)
+    /// A text message: its content timestamp (what receipts name), its body, the quote it carries and the sender's
+    /// disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device reads it.
+    case text(timestamp: Int64, body: String, quote: QuoteReference?, expireTimerSeconds: Int? = nil)
     /// A delivery or read receipt for the sender's view of OUR outgoing messages with these timestamps.
     case receipt(ReceiptType, timestamps: [Int64])
     /// The peer started (true) or stopped (false) typing.
@@ -123,6 +124,8 @@ public enum IncomingContent: Equatable, Sendable {
     case edit(targetTimestamp: Int64, body: String, timestamp: Int64)
     /// The sender pinned (or, with `unpin`, unpinned) `target`; `timestamp` is the pin's own send time.
     case pin(target: InteractionTarget, unpin: Bool, timestamp: Int64)
+    /// The peer changed the conversation's disappearing-message timer (MSGR-5.3-IOS) at `timestamp`; 0 is Off.
+    case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
 }
 
 /// What one `MessageStore.apply` did.
@@ -148,6 +151,8 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     /// Refused content (an edit from the wrong sender or past 24 h) was recorded as Dropped content system row
     /// `messageID`.
     case storedDroppedContent(messageID: String)
+    /// The sender's conversation timer was set (MSGR-5.3-IOS) and its change stored as system row `messageID`.
+    case timerApplied(messageID: String, conversationID: String)
     /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
     /// typing indicator, reaction or pin was only recorded.
     case ignored

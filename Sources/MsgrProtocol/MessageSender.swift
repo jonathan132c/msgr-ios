@@ -55,6 +55,8 @@ public actor MessageSender {
 
     /// Stores `body` as a pending outgoing message in `conversationID`, quoting `quoteMessageID` when given, submits it
     /// to every device of the peer and marks it `sent`. Returns the message id. On a failure the row stays pending.
+    /// With a disappearing-message timer on the conversation (MSGR-5.3-IOS) the document carries it as
+    /// `expireTimerSeconds`, so the peer counts down with the sender's timer, and the row expires `timer` after send.
     @discardableResult
     public func sendText(
         conversationID: String,
@@ -76,6 +78,7 @@ public actor MessageSender {
                 text: reference.text
             )
         }
+        let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
         let timestamp = nextTimestamp()
         let id = try storage {
             try messages.insertOutgoing(conversationID: conversationID, body: body, quote: quote, timestamp: timestamp)
@@ -89,7 +92,8 @@ public actor MessageSender {
                     authorAci: $0.authorAci ?? local.name,
                     text: $0.text ?? ""
                 )
-            }
+            },
+            expireTimerSeconds: timer
         )
         try await submit(document, timestamp: timestamp, to: recipient)
         try storage { try messages.markSent(messageID: id) }
