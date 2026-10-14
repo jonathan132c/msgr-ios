@@ -66,9 +66,17 @@ public struct QuoteReference: Equatable, Sendable {
 
 /// One decrypted, parsed content document, as `MessageStore.apply` writes it.
 public enum IncomingContent: Equatable, Sendable {
-    /// A text message: its content timestamp (what receipts name), its body, the quote it carries and, since
-    /// MSGR-2.9-IOS, the sender's 32-byte profile key when the document shared one (learned in the same transaction).
-    case text(timestamp: Int64, body: String, quote: QuoteReference?, profileKey: Data? = nil)
+    /// A text message: its content timestamp (what receipts name), its body, the quote it carries, since
+    /// MSGR-2.9-IOS the sender's 32-byte profile key when the document shared one (learned in the same transaction),
+    /// and the sender's disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device
+    /// reads it.
+    case text(
+        timestamp: Int64,
+        body: String,
+        quote: QuoteReference?,
+        profileKey: Data? = nil,
+        expireTimerSeconds: Int? = nil
+    )
     /// A delivery or read receipt for the sender's view of OUR outgoing messages with these timestamps.
     case receipt(ReceiptType, timestamps: [Int64])
     /// The peer started (true) or stopped (false) typing.
@@ -78,6 +86,8 @@ public enum IncomingContent: Equatable, Sendable {
     /// An envelope that failed to decrypt (MSGR-4.7-IOS); stored as an Undecryptable system row at the envelope's
     /// `timestamp`. Carries nothing of the ciphertext.
     case undecryptable(timestamp: Int64)
+    /// The peer changed the conversation's disappearing-message timer (MSGR-5.3-IOS) at `timestamp`; 0 is Off.
+    case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
 }
 
 /// What one `MessageStore.apply` did.
@@ -94,6 +104,8 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case receiptApplied(updated: Int)
     /// The typing state of the sender's conversation was set or cleared.
     case typingApplied
+    /// The sender's conversation timer was set (MSGR-5.3-IOS) and its change stored as system row `messageID`.
+    case timerApplied(messageID: String, conversationID: String)
     /// The sender has no conversation here (or is not a UUID), so a receipt or typing indicator was only recorded.
     case ignored
 }

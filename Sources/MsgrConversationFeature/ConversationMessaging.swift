@@ -19,6 +19,9 @@ public protocol ConversationMessaging: Sendable {
     /// The conversation was opened (MSGR-2.9-IOS): the shell re-fetches the peer's profile when it is stale, so an
     /// edited name reaches the header and the chat row. Best-effort; the default does nothing.
     func conversationOpened(conversationID: String) async
+    /// Disappearing messages (MSGR-5.3-IOS): set the conversation's timer to `seconds` (0 = Off), store the
+    /// "You set disappearing messages to …" row and tell the peer (a `timerUpdate` document).
+    func setTimer(conversationID: String, seconds: Int) async throws
 }
 
 public extension ConversationMessaging {
@@ -37,4 +40,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func sendTyping(_: TypingAction, conversationID _: String) async throws {}
 
     public func resetSecureSession(conversationID _: String) async throws {}
+
+    public func setTimer(conversationID _: String, seconds _: Int) async throws {}
 }

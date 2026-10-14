@@ -12,7 +12,8 @@
             backupsOn: false
         )
 
-        /// Read receipts, typing indicators, App lock and Block screenshots on; relay off; number hidden; PIN on.
+        /// Read receipts, typing indicators, App lock and Block screenshots on; relay off; number hidden; PIN on; new
+        /// chats disappear after 1 week.
         public static let preferences = PrivacyPreferences(
             readReceipts: true,
             typingIndicators: true,
@@ -20,7 +21,8 @@
             appLock: true,
             blockScreenshots: true,
             alwaysRelayCalls: false,
-            registrationLockOn: true
+            registrationLockOn: true,
+            defaultTimerSeconds: 604_800
         )
     }
 #endif

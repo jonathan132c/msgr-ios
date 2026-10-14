@@ -14,6 +14,14 @@ final class PrivacyPreferencesTests: XCTestCase {
         XCTAssertFalse(defaults.alwaysRelayCalls)
         XCTAssertFalse(defaults.registrationLockOn)
         XCTAssertEqual(defaults.findByNumber, .everyone, "the server's own default (MSGR-2.3-SERVER migration 0001)")
+        XCTAssertEqual(defaults.defaultTimerSeconds, 0, "new chats start with disappearing messages Off")
+    }
+
+    func testDefaultTimerIsIndependentOfTheSwitches() {
+        var prefs = PrivacyPreferences.defaults
+        prefs.defaultTimerSeconds = 604_800
+        XCTAssertNotEqual(prefs, .defaults)
+        XCTAssertEqual(PrivacyPreferences(readReceipts: true, typingIndicators: true).defaultTimerSeconds, 0)
     }
 
     func testTheTwoSwitchInitKeepsTheOtherDefaults() {

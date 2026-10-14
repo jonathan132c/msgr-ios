@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MsgrCore
 
 /// Where one envelope came from, as `MessageStore.apply` records it.
 struct EnvelopeSource {
@@ -18,6 +19,8 @@ struct IncomingText {
     let quote: QuoteReference?
     /// The sender's shared profile key (MSGR-2.9-IOS), when the document carried one.
     let profileKey: Data?
+    /// The sender's timer (MSGR-5.3-IOS), or nil.
+    let expireTimerSeconds: Int?
 }
 
 /// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
@@ -33,9 +36,15 @@ extension MessageStore {
         db: Database
     ) throws -> IncomingApplyOutcome {
         switch content {
-        case let .text(timestamp, body, quote, profileKey):
+        case let .text(timestamp, body, quote, profileKey, timer):
             try applyText(
-                IncomingText(timestamp: timestamp, body: body, quote: quote, profileKey: profileKey),
+                IncomingText(
+                    timestamp: timestamp,
+                    body: body,
+                    quote: quote,
+                    profileKey: profileKey,
+                    expireTimerSeconds: timer
+                ),
                 from: source,
                 db: db
             )
@@ -47,36 +56,43 @@ extension MessageStore {
             try applyUnsupported(timestamp: timestamp, from: source, db: db)
         case let .undecryptable(timestamp):
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
+        case let .timerUpdate(timestamp, seconds):
+            try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
         }
     }
 
     /// Inserts an incoming row, bumps the unread count and clears the peer's typing state. A shared profile key
     /// (MSGR-2.9-IOS) is learned in this same transaction, so it is never stored without the message that carried it
-    /// (or the other way round); a key of the wrong length was already dropped by the content parser.
+    /// (or the other way round); a key of the wrong length was already dropped by the content parser. The sender's
+    /// timer is kept on the row with NO expiry: the countdown starts when this device reads it (`markRead`,
+    /// MSGR-5.3-IOS).
     private static func applyText(
         _ text: IncomingText,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
-        let (timestamp, body, quote) = (text.timestamp, text.body, text.quote)
         let conversationID = try directConversation(db, creatingFor: source.aci)
         if let profileKey = text.profileKey, profileKey.count == PeerProfileStore.keyLength {
             _ = try PeerProfileStore.learnProfileKey(db, aci: source.aci, key: profileKey)
         }
         let id = UUID().uuidString.lowercased()
+        let quote = text.quote
         try insert(
             db,
             NewMessage(
                 id: id,
                 conversationID: conversationID,
-                timestamp: timestamp,
-                body: body,
+                timestamp: text.timestamp,
+                body: text.body,
                 senderAci: source.aci,
                 direction: .incoming,
                 guid: source.guid,
                 quoteTimestamp: quote?.timestamp,
                 quoteAuthorAci: quote?.authorAci?.lowercased(),
-                quoteText: quote?.text
+                quoteText: quote?.text,
+                expireTimerSeconds: DisappearingTimer.isOn(text.expireTimerSeconds)
+                    ? DisappearingTimer.normalized(text.expireTimerSeconds) : nil,
+                expiresAt: nil
             ),
             senderDeviceId: source.deviceId
         )
@@ -194,15 +210,18 @@ extension MessageStore {
         )
     }
 
-    /// The direct conversation with `aci` (lowercased), created when none exists: titled with the peer's known name
-    /// (MSGR-2.9-IOS `PeerProfileStore`), untitled when none is known.
+    /// The direct conversation with `aci` (lowercased), created when none exists: with the default timer for new
+    /// chats, titled with the peer's known name (MSGR-2.9-IOS `PeerProfileStore`), untitled when none is known.
     static func directConversation(_ db: Database, creatingFor aci: String) throws -> String {
         if let existing = try directConversation(db, of: aci) {
             return existing
         }
         let id = UUID().uuidString.lowercased()
         try db.execute(
-            sql: "INSERT INTO conversations (id, kind, recipient_aci) VALUES (?, 'direct', ?)",
+            sql: """
+            INSERT INTO conversations (id, kind, recipient_aci, timer_seconds)
+            VALUES (?, 'direct', ?, \(defaultTimerSQL))
+            """,
             arguments: [id, aci]
         )
         try PeerProfileStore.refreshTitle(db, aci: aci)
@@ -213,14 +232,20 @@ extension MessageStore {
         try Bool.fetchOne(db, sql: "SELECT EXISTS (SELECT 1 FROM conversations WHERE id = ?)", arguments: [id]) ?? false
     }
 
+    /// Inserts `message`. `exclude_from_backup` is derived here, for every writer: 1 when the conversation's timer or
+    /// the message's own is set and under 1 day (`DisappearingTimer.excludesFromBackup`, MSGR-5.3-IOS).
     static func insert(_ db: Database, _ message: NewMessage, senderDeviceId: Int? = nil) throws {
+        let conversationTimer = try timerSeconds(db, message.conversationID)
+        let excludeFromBackup = DisappearingTimer.excludesFromBackup(timerSeconds: conversationTimer)
+            || DisappearingTimer.excludesFromBackup(timerSeconds: message.expireTimerSeconds)
         try db.execute(
             sql: """
             INSERT INTO messages (
                 id, conversation_id, guid, sender_aci, sender_device_id, timestamp, body, status, quote_timestamp,
-                quote_author_aci, quote_text, kind, direction, system_type
+                quote_author_aci, quote_text, kind, direction, system_type, expire_timer_seconds, expires_at,
+                exclude_from_backup
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             arguments: [
                 message.id,
@@ -237,6 +262,9 @@ extension MessageStore {
                 message.kind.rawValue,
                 message.direction.rawValue,
                 message.systemType?.rawValue,
+                message.expireTimerSeconds,
+                message.expiresAt,
+                excludeFromBackup ? 1 : 0,
             ]
         )
     }

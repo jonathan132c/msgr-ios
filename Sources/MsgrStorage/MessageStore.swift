@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MsgrCore
 
 /// The conversation screen's and the message pipeline's reads and writes over the encrypted database (MSGR-4.6-IOS):
 /// outgoing rows and their status, the one-transaction apply of a decrypted envelope, read state, and a live
@@ -26,12 +27,15 @@ public final class MessageStore: Sendable {
     /// follow-up.
     static let conversationWindow = 1000
 
-    private let database: MsgrDatabase
+    let database: MsgrDatabase
+    /// Removes an expired message's attachment files (MSGR-5.3-IOS; MSGR-5.5-IOS fills it, a no-op until then).
+    let attachmentFiles: any AttachmentFileRemoving
     /// Where observation snapshots are delivered; consumers hop to their own actor.
-    private let observationQueue = DispatchQueue(label: "msgr.storage.conversation-observation")
+    let observationQueue = DispatchQueue(label: "msgr.storage.conversation-observation")
 
-    public init(database: MsgrDatabase) {
+    public init(database: MsgrDatabase, attachmentFiles: any AttachmentFileRemoving = NoAttachmentFiles()) {
         self.database = database
+        self.attachmentFiles = attachmentFiles
     }
 
     // MARK: - Sending
@@ -51,7 +55,8 @@ public final class MessageStore: Sendable {
     }
 
     /// Inserts a pending outgoing text (status NULL) and returns its id. `timestamp` is the content and batch timestamp
-    /// the peer's receipts will name.
+    /// the peer's receipts will name. With a disappearing-message timer on the conversation (MSGR-5.3-IOS) the row
+    /// carries it and expires `timer` after `timestamp` (`ExpiryRule.outgoingExpiry`: the countdown starts at send).
     @discardableResult
     public func insertOutgoing(
         conversationID: String,
@@ -62,6 +67,7 @@ public final class MessageStore: Sendable {
         let id = UUID().uuidString.lowercased()
         try write { db in
             guard try Self.conversationExists(db, conversationID) else { throw MsgrStorageError.conversationNotFound }
+            let timer = try Self.timerSeconds(db, conversationID)
             try Self.insert(
                 db,
                 NewMessage(
@@ -72,7 +78,10 @@ public final class MessageStore: Sendable {
                     direction: .outgoing,
                     quoteTimestamp: quote?.timestamp,
                     quoteAuthorAci: quote?.authorAci?.lowercased(),
-                    quoteText: quote?.text
+                    quoteText: quote?.text,
+                    expireTimerSeconds: timer,
+                    expiresAt: ExpiryRule.outgoingExpiry(sentAt: Self.date(timestamp), timerSeconds: timer)
+                        .map(Self.milliseconds)
                 )
             )
         }
@@ -252,10 +261,19 @@ public final class MessageStore: Sendable {
         }
     }
 
-    /// The user viewed `conversationID`: `messageIDs` become `read` and the conversation's unread count clears.
-    public func markRead(conversationID: String, messageIDs: [String]) throws(MsgrStorageError) {
+    /// The user viewed `conversationID` at `readAt` (ms-epoch; now when nil): `messageIDs` become `read` and the
+    /// conversation's unread count clears. A row carrying the sender's timer starts its countdown here
+    /// (`ExpiryRule.incomingExpiry`, MSGR-5.3-IOS): it expires `timer` after `readAt`; one that already has an expiry
+    /// keeps it.
+    public func markRead(
+        conversationID: String,
+        messageIDs: [String],
+        readAt: Int64? = nil
+    ) throws(MsgrStorageError) {
+        let readAt = readAt ?? Self.milliseconds(Date())
         try write { db in
             if !messageIDs.isEmpty {
+                try Self.startCountdowns(db, conversationID: conversationID, messageIDs: messageIDs, readAt: readAt)
                 try db.execute(
                     sql: """
                     UPDATE messages SET status = 'read'

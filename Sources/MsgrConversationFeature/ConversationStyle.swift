@@ -15,7 +15,9 @@ import SwiftUI
 ///   a per-row failed status and retry need a storage status and are a follow-up);
 /// - a quote bar above the composer shows the reply being written (swipe-to-quote needs one; the artboard has none);
 /// - elements owned by other tickets are not rendered: the pinned-message bar, the voice note, the view-once photo,
-///   the reaction chip, the "Edited ·" prefix and the timer subtitle (MSGR-5.3-IOS).
+///   the reaction chip and the "Edited ·" prefix;
+/// - the header carries a 44 pt Disappearing messages (timer) button before Video call (MSGR-5.3-IOS): the artboard
+///   links the timer subtitle instead, but that line is under 44 pt and absent while the timer is Off.
 enum ConversationStyle {
     // MARK: Screen
 

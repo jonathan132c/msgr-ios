@@ -3,7 +3,8 @@ import GRDB
 import MsgrCore
 
 /// The Privacy screen's preferences over the encrypted database (MSGR-4.8-IOS): the one `preferences` row
-/// `v7_preferences` created, plus the account's confirmed username (`v8_username`, MSGR-4.9-IOS).
+/// `v7_preferences` created, plus the account's confirmed username (`v8_username`, MSGR-4.9-IOS) and the new-chat
+/// disappearing-message timer (`v9_disappearing`, MSGR-5.3-IOS).
 ///
 /// Invariants:
 /// - Every read and write goes through the one `MsgrDatabase.queue`; no GRDB type crosses this API.
@@ -45,7 +46,9 @@ public final class PreferencesStore: Sendable {
               let blockScreenshots = row["block_screenshots"] as Bool?,
               let alwaysRelayCalls = row["always_relay_calls"] as Bool?,
               let registrationLockOn = row["registration_lock"] as Bool?,
-              let findByNumber = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:))
+              let findByNumber = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:)),
+              let defaultTimerSeconds = row["default_timer_seconds"] as Int?,
+              defaultTimerSeconds >= 0
         else {
             throw .corruptRecord
         }
@@ -57,7 +60,8 @@ public final class PreferencesStore: Sendable {
             blockScreenshots: blockScreenshots,
             alwaysRelayCalls: alwaysRelayCalls,
             registrationLockOn: registrationLockOn,
-            findByNumber: findByNumber
+            findByNumber: findByNumber,
+            defaultTimerSeconds: defaultTimerSeconds
         )
     }
 
@@ -70,9 +74,9 @@ public final class PreferencesStore: Sendable {
                     sql: """
                     INSERT INTO preferences (
                         id, read_receipts, typing_indicators, number_visibility, app_lock, block_screenshots,
-                        always_relay_calls, registration_lock, find_by_number
+                        always_relay_calls, registration_lock, find_by_number, default_timer_seconds
                     )
-                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         read_receipts = excluded.read_receipts,
                         typing_indicators = excluded.typing_indicators,
@@ -84,7 +88,8 @@ public final class PreferencesStore: Sendable {
                         discoverability_synced = CASE
                             WHEN find_by_number = excluded.find_by_number THEN discoverability_synced ELSE 0
                         END,
-                        find_by_number = excluded.find_by_number
+                        find_by_number = excluded.find_by_number,
+                        default_timer_seconds = excluded.default_timer_seconds
                     """,
                     arguments: [
                         preferences.readReceipts,
@@ -95,6 +100,7 @@ public final class PreferencesStore: Sendable {
                         preferences.alwaysRelayCalls,
                         preferences.registrationLockOn,
                         preferences.findByNumber.rawValue,
+                        DisappearingTimer.normalized(preferences.defaultTimerSeconds),
                     ]
                 )
             }

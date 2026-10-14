@@ -5,8 +5,9 @@
 ///
 /// Invariants:
 /// - `defaults` is what a fresh install stores: read receipts and typing indicators on, number visible to nobody,
-///   app lock off, screenshots blocked, calls not forced through the relay, no registration lock, and findable by
-///   number by everyone (the server's own default since its first migration, MSGR-2.3-SERVER).
+///   app lock off, screenshots blocked, calls not forced through the relay, no registration lock, findable by
+///   number by everyone (the server's own default since its first migration, MSGR-2.3-SERVER), and new chats start
+///   with disappearing messages Off.
 /// - `registrationLockOn` is only the last answer the server confirmed for `PUT`/`DELETE /accounts/registration-lock`;
 ///   the PIN itself is never part of this type, so it can never be persisted.
 /// - Pure value: nothing here touches storage.
@@ -28,6 +29,8 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
     /// Who can find this account by number through contact discovery (MSGR-2.9-IOS); sent as
     /// `PUT /accounts/discoverability`.
     public var findByNumber: FindByNumber
+    /// The disappearing-message timer a NEW conversation starts with (MSGR-5.3-IOS), in seconds; 0 is Off.
+    public var defaultTimerSeconds: Int
 
     public init(
         readReceipts: Bool,
@@ -37,7 +40,8 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
         blockScreenshots: Bool = true,
         alwaysRelayCalls: Bool = false,
         registrationLockOn: Bool = false,
-        findByNumber: FindByNumber = .everyone
+        findByNumber: FindByNumber = .everyone,
+        defaultTimerSeconds: Int = DisappearingTimer.off
     ) {
         self.readReceipts = readReceipts
         self.typingIndicators = typingIndicators
@@ -47,6 +51,7 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
         self.alwaysRelayCalls = alwaysRelayCalls
         self.registrationLockOn = registrationLockOn
         self.findByNumber = findByNumber
+        self.defaultTimerSeconds = defaultTimerSeconds
     }
 
     /// A fresh install's choices (the Privacy artboard's switches, with app lock off so a new install never locks).
@@ -58,6 +63,7 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
         blockScreenshots: true,
         alwaysRelayCalls: false,
         registrationLockOn: false,
-        findByNumber: .everyone
+        findByNumber: .everyone,
+        defaultTimerSeconds: DisappearingTimer.off
     )
 }

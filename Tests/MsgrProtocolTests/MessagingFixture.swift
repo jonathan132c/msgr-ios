@@ -53,7 +53,8 @@ enum MessagingFixture {
         deviceId: Int = 1,
         identity: IdentityKeyPair = IdentityKeyPair.generate(),
         preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults },
-        localProfileKey: @escaping @Sendable () -> Data? = { nil }
+        localProfileKey: @escaping @Sendable () -> Data? = { nil },
+        clock: PreKeyClock = .system
     ) throws -> MessagingParty {
         let party = try ProtocolFixture.party(name: name, in: directory, identity: identity)
         let server = RouteStubURLProtocol.makeServer(
@@ -64,6 +65,7 @@ enum MessagingFixture {
             store: party.store,
             messages: messages,
             client: server.client,
+            clock: clock,
             preferences: preferences,
             localProfileKey: localProfileKey
         )
@@ -80,7 +82,8 @@ enum MessagingFixture {
                 messages: messages,
                 sender: sender,
                 localAci: aci,
-                localDeviceId: deviceId
+                localDeviceId: deviceId,
+                clock: clock
             )
         )
     }

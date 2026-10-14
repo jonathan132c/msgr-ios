@@ -17,6 +17,7 @@ enum MsgrMigrations {
         "v7_preferences",
         "v8_username",
         "v8_identity_change",
+        "v9_disappearing", // MSGR-5.3-IOS, shipped first; registered by MsgrMigrations+Disappearing.swift
         "v9_profiles", "v9_discovery", // MSGR-2.9-IOS, registered by MsgrMigrations+V9.swift
     ]
 
@@ -302,6 +303,7 @@ enum MsgrMigrations {
             END;
             """)
         }
+        registerDisappearing(&migrator)
         registerV9(&migrator)
         return migrator
     }

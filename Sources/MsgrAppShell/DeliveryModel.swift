@@ -67,6 +67,8 @@ final class DeliveryModel {
 
     /// The prekey lifecycle a drain hands rotation to (one `PreKeyManager` at a time); nil on a background launch.
     @ObservationIgnored weak var preKeySetup: PreKeySetupModel?
+    /// The disappearing-message job every drained batch sweeps (MSGR-5.3-IOS); nil on a background launch.
+    @ObservationIgnored weak var expiryJob: ExpiryJob?
 
     @ObservationIgnored private let client: MsgrClient
     @ObservationIgnored private let makeParts: @Sendable (Hooks) throws -> Parts
@@ -263,6 +265,7 @@ final class DeliveryModel {
 
     private func drained() {
         preKeySetup?.rotateIfNeeded()
+        expiryJob?.sweep()
     }
 
     private func replaced() {

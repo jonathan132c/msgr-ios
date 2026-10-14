@@ -1,8 +1,8 @@
 # Content document schema (v1)
 
-The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt or typing indicator
-(MSGR-4.6-IOS). MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vectors below are pinned
-on iOS by `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which reads this file.
+The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt, typing indicator or
+disappearing-message timer change (MSGR-4.6-IOS; timers MSGR-5.3-IOS). MSGR-3.6-ANDROID must produce **the same
+bytes** for the same document; the vectors below are pinned on iOS by `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which reads this file.
 
 ## Shapes
 
@@ -10,8 +10,9 @@ on iOS by `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which read
 
 | `kind` | Fields | Meaning |
 | --- | --- | --- |
-| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey` | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). |
+| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds` | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
 | `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
+| `timerUpdate` | `v`, `kind`, `timestamp`, `expireTimerSeconds` | MSGR-5.3-IOS: the sender changed the chat's disappearing-message timer to `expireTimerSeconds` seconds (`0` = off; the Timer screen offers 30, 300, 3600, 28800, 86400, 604800, 2419200 or a custom 1 – 2419200). The receiver stores it on the conversation and shows "<Name> set disappearing messages to <label>" (or "<Name> turned off disappearing messages"). A missing or negative `expireTimerSeconds` makes it Unsupported. |
 | `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. |
 
 `v` is always `1`.
@@ -147,6 +148,36 @@ Padded length: 160 bytes.
 ```
 
 (68 bytes before padding.)
+
+### Text with a disappearing-message timer
+
+Padded length: 160 bytes.
+
+```json
+{"body":"hello","expireTimerSeconds":30,"kind":"text","timestamp":1800000540000,"v":1}
+```
+
+(86 bytes before padding.)
+
+### Timer update (1 week)
+
+Padded length: 160 bytes.
+
+```json
+{"expireTimerSeconds":604800,"kind":"timerUpdate","timestamp":1800000420000,"v":1}
+```
+
+(82 bytes before padding.)
+
+### Timer update (off)
+
+Padded length: 160 bytes.
+
+```json
+{"expireTimerSeconds":0,"kind":"timerUpdate","timestamp":1800000480000,"v":1}
+```
+
+(77 bytes before padding.)
 
 ### Unknown kind (stored as an Unsupported system row)
 

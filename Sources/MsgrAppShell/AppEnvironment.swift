@@ -256,17 +256,26 @@ struct AppEnvironment: Sendable {
         }
         return fallback
     }
+}
 
+/// The launch-time builders of the shared database and Keychain (kept apart from the screen factories above).
+extension AppEnvironment {
     private static func makeDatabase(keychain: any KeychainStoring) -> LaunchDatabase {
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 return LaunchDatabase { () throws(MsgrStorageError) in
-                    try UITestLaunchMode.openSeededDatabase(keychain: keychain)
+                    let database = try UITestLaunchMode.openSeededDatabase(keychain: keychain)
+                    ExpiryJob.purge(database, now: Date())
+                    return database
                 }
             }
         #endif
+        // MSGR-5.3-IOS: what expired while the app was closed is deleted inside the one open, before any consumer
+        // (the chat list first) can read it.
         return LaunchDatabase { () throws(MsgrStorageError) in
-            try MsgrDatabase.open(at: MsgrDatabase.defaultURL(), keychain: keychain)
+            let database = try MsgrDatabase.open(at: MsgrDatabase.defaultURL(), keychain: keychain)
+            ExpiryJob.purge(database, now: Date())
+            return database
         }
     }
 

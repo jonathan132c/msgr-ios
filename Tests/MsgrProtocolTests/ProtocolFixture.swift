@@ -46,7 +46,11 @@ final class TestClock: @unchecked Sendable {
     }
 
     func advance(hours: Double) {
-        lock.withLock { current = current.addingTimeInterval(hours * 3600) }
+        advance(seconds: hours * 3600)
+    }
+
+    func advance(seconds: TimeInterval) {
+        lock.withLock { current = current.addingTimeInterval(seconds) }
     }
 
     var clock: PreKeyClock {

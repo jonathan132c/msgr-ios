@@ -66,9 +66,10 @@ public struct PrivacySection: Identifiable, Equatable, Sendable {
 ///
 /// Username opens the Username screen (MSGR-4.9-IOS). Who can find me by number (MSGR-2.9-IOS) shows the stored
 /// `PrivacyPreferences.findByNumber` and opens its Everyone / Nobody chooser; it is separate from Who can see my
-/// number.
-/// Rows owned by tickets not built yet are inert and honest: Default timer for new chats ("Off" until MSGR-5.3-IOS),
-/// Linked devices (MSGR-7.3-IOS) and Secure backups (MSGR-9.3-IOS).
+/// number. Default timer for new chats reads the stored `defaultTimerSeconds` ("Off", "1 week", …) and opens the
+/// Disappearing messages list (MSGR-5.3-IOS).
+/// Rows owned by tickets not built yet are inert and honest: Linked devices (MSGR-7.3-IOS) and Secure backups
+/// (MSGR-9.3-IOS).
 public enum PrivacyRowPresenter {
     public static func sections(preferences: PrivacyPreferences, account: AccountSummary) -> [PrivacySection] {
         [
@@ -112,9 +113,9 @@ public enum PrivacyRowPresenter {
             PrivacyRow(
                 kind: .defaultTimer,
                 label: "Default timer for new chats",
-                content: .value("Off", isUsername: false),
+                content: .value(DisappearingTimer.label(seconds: preferences.defaultTimerSeconds), isUsername: false),
                 showsChevron: true,
-                isInteractive: false
+                isInteractive: true
             ),
         ])
     }

@@ -171,6 +171,25 @@ final class ConversationPresenterTests: XCTestCase {
         XCTAssertTrue(verified.isVerified)
     }
 
+    /// MSGR-5.3-IOS: the header subtitle reads "Disappears after <label>" while a timer is set.
+    func testTheHeaderSubtitleNamesTheTimer() {
+        func subtitle(_ seconds: Int?) -> String {
+            presenter.header(for: ConversationSnapshot(
+                id: "mara-okafor",
+                title: "Mara Okafor",
+                isVerified: false,
+                timerSeconds: seconds,
+                typingSince: nil,
+                messages: []
+            )).subtitle
+        }
+        XCTAssertEqual(subtitle(604_800), "Disappears after 1 week")
+        XCTAssertEqual(subtitle(30), "Disappears after 30 seconds")
+        XCTAssertEqual(subtitle(5400), "Disappears after 90 minutes")
+        XCTAssertEqual(subtitle(0), "")
+        XCTAssertEqual(subtitle(nil), "")
+    }
+
     func testTheTypingRowUsesTheFirstName() {
         XCTAssertEqual(ConversationPresenter.typingText(name: "Mara Okafor"), "Mara is typing")
         XCTAssertEqual(ConversationPresenter.typingText(name: "Dad"), "Dad is typing")
@@ -189,7 +208,7 @@ final class ConversationPresenterTests: XCTestCase {
         XCTAssertEqual(header.initials, "MO")
         XCTAssertEqual(header.tintIndex, AvatarMonogramProbe.chatRowTint, "the header tint differs from the chat row's")
         XCTAssertFalse(header.isVerified)
-        XCTAssertEqual(header.subtitle, "", "no timer subtitle before MSGR-5.3-IOS")
+        XCTAssertEqual(header.subtitle, "", "no timer subtitle while the timer is Off")
         let untitled = presenter.header(for: ConversationSnapshot(
             id: "x",
             title: nil,

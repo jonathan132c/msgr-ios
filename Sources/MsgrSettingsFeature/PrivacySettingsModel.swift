@@ -154,6 +154,16 @@ public final class PrivacySettingsModel {
         update { $0.appLock = settled }
     }
 
+    /// The Disappearing messages screen, opened from Default timer for new chats, picked `seconds` (0 = Off,
+    /// MSGR-5.3-IOS): stored as `defaultTimerSeconds`, the timer every conversation created from now on starts with.
+    /// Throws `DefaultTimerNotSaved` when the store refused it (the row keeps the previous value), so that screen can
+    /// put its selection back.
+    public func setDefaultTimer(_ seconds: Int) throws {
+        let value = DisappearingTimer.normalized(seconds)
+        update { $0.defaultTimerSeconds = value }
+        guard preferences.defaultTimerSeconds == value else { throw DefaultTimerNotSaved() }
+    }
+
     /// The Username screen confirmed (or deleted, nil) the account's username: the Username row follows.
     public func setUsername(_ username: Username?) {
         account = AccountSummary(
@@ -260,6 +270,11 @@ public final class PrivacySettingsModel {
             failure = .couldNotSave
         }
     }
+}
+
+/// `PrivacySettingsModel.setDefaultTimer` could not store the timer (the model's `failure` says so on screen).
+public struct DefaultTimerNotSaved: Error, Equatable, Sendable {
+    public init() {}
 }
 
 extension PrivacySettingsModel.Failure {

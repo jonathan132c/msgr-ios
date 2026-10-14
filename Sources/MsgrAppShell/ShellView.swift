@@ -35,6 +35,10 @@ import SwiftUI
 /// re-registering. The Settings tab's Profile and Notifications rows push their screens (`profileFactory`,
 /// `notificationsFactory`). When registration completes in an active scene the delivery model's foreground — APNs
 /// registration and the permission check — runs right away rather than waiting for a scene change.
+///
+/// Disappearing messages (MSGR-5.3-IOS): a registered device owns ONE `ExpiryJob`, activated on every return to the
+/// foreground (a sweep, then a timer armed to the nearest expiry) and deactivated in the background; delivery sweeps it
+/// after every drained batch. What expired while the app was closed is purged when the shared database opens.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -42,6 +46,7 @@ public struct ShellView: View {
     @State private var delivery: DeliveryModel?
     @State private var appLock: AppLockController?
     @State private var privacy: PrivacySettingsModel?
+    @State private var expiryJob: ExpiryJob?
     @Environment(\.scenePhase) private var scenePhase
 
     public init() {
@@ -54,10 +59,14 @@ public struct ShellView: View {
             let setup = environment.makePreKeySetup(credential: credential)
             _preKeySetup = State(initialValue: setup)
             _chatList = State(initialValue: environment.makeChatList(credential: credential))
-            _delivery = State(initialValue: environment.makeDelivery(credential: credential, preKeySetup: setup))
+            let live = environment.makeDelivery(credential: credential, preKeySetup: setup)
+            _delivery = State(initialValue: live)
             let lock = environment.makeAppLock()
             _appLock = State(initialValue: lock)
             _privacy = State(initialValue: environment.makePrivacySettings(credential: credential, appLock: lock))
+            let expiry = environment.makeExpiryJob()
+            live?.expiryJob = expiry
+            _expiryJob = State(initialValue: expiry)
         }
     }
 
@@ -77,6 +86,10 @@ public struct ShellView: View {
                     let lock = AppEnvironment.launch.makeAppLock()
                     appLock = lock
                     privacy = AppEnvironment.launch.makePrivacySettings(credential: credential, appLock: lock)
+                    let expiry = AppEnvironment.launch.makeExpiryJob()
+                    live?.expiryJob = expiry
+                    expiry.activate()
+                    expiryJob = expiry
                     route = .registered(credential)
                 }
             case .registered:
@@ -90,6 +103,8 @@ public struct ShellView: View {
                         preKeySetup = nil
                         chatList?.stop()
                         chatList = nil
+                        expiryJob?.deactivate()
+                        expiryJob = nil
                         appLock = nil
                         privacy = nil
                         route = .needsRegistration
@@ -116,6 +131,7 @@ public struct ShellView: View {
                         preKeySetup?.start()
                         if scenePhase == .active {
                             delivery?.foreground()
+                            expiryJob?.activate()
                         }
                     }
                 }
@@ -127,9 +143,11 @@ public struct ShellView: View {
                 appLock?.willEnterForeground()
                 preKeySetup?.rotateIfNeeded()
                 delivery?.foreground()
+                expiryJob?.activate()
             case .background:
                 appLock?.didEnterBackground()
                 delivery?.background()
+                expiryJob?.deactivate()
             default:
                 break
             }

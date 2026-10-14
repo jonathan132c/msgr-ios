@@ -52,13 +52,15 @@ final class PrivacyRowPresenterTests: XCTestCase {
         XCTAssertEqual(rows.filter(\.showsChevron).map(\.kind), [.username, .defaultTimer, .secureBackups])
         XCTAssertEqual(
             rows.filter { !$0.isInteractive }.map(\.kind),
-            [.defaultTimer, .linkedDevices, .secureBackups]
+            [.linkedDevices, .secureBackups],
+            "Default timer for new chats opens the Disappearing messages list (MSGR-5.3-IOS)"
         )
         XCTAssertEqual(
             rows.first { $0.kind == .findByNumber }?.isInteractive,
             true,
             "Who can find me by number opens its chooser (MSGR-2.9-IOS)"
         )
+        XCTAssertEqual(rows.first { $0.kind == .defaultTimer }?.isInteractive, true)
         XCTAssertEqual(
             rows.first { $0.kind == .username }?.isInteractive,
             true,
@@ -71,7 +73,7 @@ final class PrivacyRowPresenterTests: XCTestCase {
         XCTAssertEqual(values[.username], "Not set")
         XCTAssertEqual(values[.numberVisibility], "Nobody")
         XCTAssertEqual(values[.findByNumber], "Everyone")
-        XCTAssertEqual(values[.defaultTimer], "Off")
+        XCTAssertEqual(values[.defaultTimer], "Off", "a fresh install's new chats have no timer")
         XCTAssertEqual(values[.registrationLock], "Off")
         XCTAssertEqual(values[.linkedDevices], "None")
         XCTAssertEqual(values[.secureBackups], "Off")
@@ -102,6 +104,21 @@ final class PrivacyRowPresenterTests: XCTestCase {
         XCTAssertEqual(byKind[.registrationLock]?.valueText, "On")
         XCTAssertEqual(byKind[.appLock]?.content, .toggle(isOn: true))
         XCTAssertEqual(byKind[.relayCalls]?.content, .toggle(isOn: false))
+        XCTAssertEqual(byKind[.defaultTimer]?.content, .value("1 week", isUsername: false))
+    }
+
+    /// MSGR-5.3-IOS: the row reads the stored default timer with the Timer screen's labels.
+    func testTheDefaultTimerRowReadsThePreference() {
+        func value(_ seconds: Int) -> String? {
+            var preferences = PrivacyPreferences.defaults
+            preferences.defaultTimerSeconds = seconds
+            return PrivacyRowPresenter.sections(preferences: preferences, account: .unknown)
+                .flatMap(\.rows).first { $0.kind == .defaultTimer }?.valueText
+        }
+        XCTAssertEqual(value(0), "Off")
+        XCTAssertEqual(value(30), "30 seconds")
+        XCTAssertEqual(value(604_800), "1 week")
+        XCTAssertEqual(value(5400), "90 minutes")
     }
 
     func testRegistrationLockAndVisibilityReadThePreferences() {

@@ -60,6 +60,8 @@ public actor MessageSender {
 
     /// Stores `body` as a pending outgoing message in `conversationID`, quoting `quoteMessageID` when given, submits it
     /// to every device of the peer and marks it `sent`. Returns the message id. On a failure the row stays pending.
+    /// With a disappearing-message timer on the conversation (MSGR-5.3-IOS) the document carries it as
+    /// `expireTimerSeconds`, so the peer counts down with the sender's timer, and the row expires `timer` after send.
     @discardableResult
     public func sendText(
         conversationID: String,
@@ -81,6 +83,7 @@ public actor MessageSender {
                 text: reference.text
             )
         }
+        let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
         let timestamp = nextTimestamp()
         let id = try storage {
             try messages.insertOutgoing(conversationID: conversationID, body: body, quote: quote, timestamp: timestamp)
@@ -95,7 +98,8 @@ public actor MessageSender {
                     text: $0.text ?? ""
                 )
             },
-            profileKey: localProfileKey()
+            profileKey: localProfileKey(),
+            expireTimerSeconds: timer
         )
         try await submit(document, timestamp: timestamp, to: recipient)
         try storage { try messages.markSent(messageID: id) }
@@ -329,7 +333,7 @@ extension MessageSender {
     }
 
     /// This device's protocol address: the credential's aci, lowercased, and its device id.
-    private func localAddress() throws(MessageSendFailure) -> ProtocolAddress {
+    func localAddress() throws(MessageSendFailure) -> ProtocolAddress {
         guard let credential = client.credential, let deviceId = UInt32(exactly: credential.deviceId) else {
             throw .missingCredential
         }
@@ -350,14 +354,14 @@ extension MessageSender {
 
     /// The clock's milliseconds, strictly above every timestamp this sender handed out, so two documents never share
     /// one (a receipt names a message by its timestamp).
-    private func nextTimestamp() -> Int64 {
+    func nextTimestamp() -> Int64 {
         let now = Int64(clamping: clock.nowMilliseconds)
         lastTimestamp = max(now, lastTimestamp + 1)
         return lastTimestamp
     }
 
     /// Runs one store call, passing `.conversationNotFound` through and mapping anything else to `.storage`.
-    private func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
+    func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
         do {
             return try body()
         } catch MsgrStorageError.conversationNotFound {

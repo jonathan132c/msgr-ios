@@ -98,6 +98,28 @@ final class PrivacyUITests: XCTestCase {
         )
     }
 
+    // MARK: - Default timer (MSGR-5.3-IOS)
+
+    /// Default timer for new chats opens the same Disappearing messages list (Off selected on a fresh store); picking
+    /// 1 week saves it and the row reads it after Back.
+    @MainActor
+    func testDefaultTimerOpensTheTimerListAndSavesThePick() {
+        let app = Self.openPrivacy()
+        let row = Self.element("privacy-row-default-timer", in: app)
+        XCTAssertEqual(row.value as? String, "Off")
+        row.tap()
+
+        XCTAssertTrue(app.staticTexts["timer-title"].waitForExistence(timeout: 5), "the Timer list never opened")
+        XCTAssertTrue(app.buttons["timer-option-off"].isSelected)
+        XCTAssertEqual(app.buttons["timer-back"].label, "Back to privacy")
+        app.buttons["timer-option-1-week"].tap()
+        XCTAssertTrue(app.buttons["timer-option-1-week"].isSelected)
+
+        app.buttons["timer-back"].tap()
+        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Back did not return")
+        XCTAssertEqual(Self.element("privacy-row-default-timer", in: app).value as? String, "1 week")
+    }
+
     // MARK: - App lock
 
     @MainActor
