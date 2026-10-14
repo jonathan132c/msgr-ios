@@ -15,10 +15,10 @@ enum MsgrMigrations {
         "v5_conversation",
         "v6_undecryptable",
         "v7_preferences",
-        "v8_username",
-        "v8_identity_change",
-        "v9_disappearing", // MSGR-5.3-IOS, shipped first; registered by MsgrMigrations+Disappearing.swift
-        "v9_profiles", "v9_discovery", // MSGR-2.9-IOS, registered by MsgrMigrations+V9.swift
+        "v8_username", "v8_identity_change",
+        // v9_disappearing is MSGR-5.3-IOS (shipped first; MsgrMigrations+Disappearing.swift), v9_profiles and
+        // v9_discovery are MSGR-2.9-IOS (MsgrMigrations+V9.swift).
+        "v9_disappearing", "v9_profiles", "v9_discovery",
     ]
 
     static var migrator: DatabaseMigrator {

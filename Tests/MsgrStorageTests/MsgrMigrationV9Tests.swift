@@ -131,7 +131,11 @@ final class MsgrMigrationV9Tests: XCTestCase {
         try second.queue.read { db in
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM local_profile"), 1)
             XCTAssertEqual(try Data.fetchOne(db, sql: "SELECT profile_key FROM local_profile"), firstKey)
-            XCTAssertEqual(try snapshot(db, columns: seeded.columns), seeded.rows, "identity, session, prekey or message rows changed")
+            XCTAssertEqual(
+                try snapshot(db, columns: seeded.columns),
+                seeded.rows,
+                "identity, session, prekey or message rows changed"
+            )
             let prefs = try XCTUnwrap(try Row.fetchOne(db, sql: "SELECT * FROM preferences"))
             XCTAssertEqual(prefs["username"] as String?, "mara.42")
             XCTAssertEqual(prefs["read_receipts"] as Bool?, false)

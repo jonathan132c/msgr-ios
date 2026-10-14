@@ -46,7 +46,9 @@ struct MainTabView: View {
         }
         .tint(MsgrColor.accent)
         .task(id: NotificationRoute.shared.pendingMessageID) {
-            guard makeConversation != nil else { return }
+            // Without a pending tap there is nothing to resolve: returning before touching the store or awaiting keeps
+            // a plain launch from re-laying the tab bar, which dropped the `tab-*` identifiers `TabBarIdentifiers` set.
+            guard makeConversation != nil, NotificationRoute.shared.pendingMessageID != nil else { return }
             let database = AppEnvironment.launch.database
             if let conversation = await NotificationRoute.shared.resolve(using: { messageID in
                 try MessageStore(database: database.database()).notificationConversation(messageID: messageID)

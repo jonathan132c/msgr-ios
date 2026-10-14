@@ -1,3 +1,4 @@
+import MsgrConversationFeature
 import MsgrDesign
 import MsgrSettingsFeature
 import SwiftUI
@@ -6,7 +7,8 @@ import SwiftUI
 /// tab bars hidden, as the artboards draw them edge to edge; each screen's Back button pops it. Profile (MSGR-2.9-IOS)
 /// edits the private profile, Notifications (MSGR-2.9-IOS) shows the real notification permission and offers the
 /// prompt or the Settings app, and Privacy (MSGR-4.8-IOS) pushes the Privacy screen, whose Username row pushes the
-/// Username screen (MSGR-4.9-IOS). `ShellView` passes the registered device's models and factories. The public
+/// Username screen (MSGR-4.9-IOS) and whose Default timer for new chats row pushes the Disappearing messages list
+/// (MSGR-5.3-IOS). `ShellView` passes the registered device's models and factories. The public
 /// `init()` has none — it renders the title and the rows (the app-hosted tests host it) and the rows open nothing.
 public struct SettingsView: View {
     private let privacy: PrivacySettingsModel?
@@ -89,25 +91,37 @@ public struct SettingsView: View {
         .padding(.horizontal, MsgrMetric.requestRowInset)
     }
 
+    /// Privacy (MSGR-4.8-IOS), whose Username row pushes Username (MSGR-4.9-IOS) and whose Default timer for new
+    /// chats row pushes the Disappearing messages list (MSGR-5.3-IOS).
+    @ViewBuilder
+    private var privacyScreen: some View {
+        if let privacy {
+            PrivacySettingsView(
+                model: privacy,
+                onBack: pop,
+                onOpenUsername: {
+                    if makeUsername != nil {
+                        path.append(.username)
+                    }
+                },
+                onOpenDefaultTimer: { path.append(.defaultTimer) }
+            )
+            .pushedEdgeToEdge()
+        }
+    }
+
     @ViewBuilder
     private func destination(_ route: SettingsRoute) -> some View {
         switch route {
         case .privacy:
-            if let privacy {
-                PrivacySettingsView(
-                    model: privacy,
-                    onBack: pop,
-                    onOpenUsername: {
-                        if makeUsername != nil {
-                            path.append(.username)
-                        }
-                    }
-                )
-                .pushedEdgeToEdge()
-            }
+            privacyScreen
         case .username:
             if let makeUsername {
                 UsernameScreen(makeModel: makeUsername, onBack: pop)
+            }
+        case .defaultTimer:
+            if let privacy {
+                DefaultTimerScreen(privacy: privacy, onBack: pop)
             }
         case .profile:
             if let makeProfile {
@@ -140,6 +154,34 @@ private struct UsernameScreen: View {
 
     var body: some View {
         UsernameView(model: model, onBack: onBack)
+            .pushedEdgeToEdge()
+    }
+}
+
+/// Privacy's Default timer for new chats (MSGR-5.3-IOS): the conversation feature's Disappearing messages list, its
+/// model built once per push from the stored `defaultTimerSeconds` and saving through the Privacy model (and so the
+/// shared preferences cache and the encrypted store). Bars hidden, Back pops it.
+private struct DefaultTimerScreen: View {
+    @State private var model: TimerModel
+    private let onBack: @MainActor () -> Void
+
+    init(privacy: PrivacySettingsModel, onBack: @escaping @MainActor () -> Void) {
+        _model = State(initialValue: Self.makeModel(privacy: privacy))
+        self.onBack = onBack
+    }
+
+    /// The Timer screen's model in preference mode.
+    static func makeModel(privacy: PrivacySettingsModel) -> TimerModel {
+        TimerModel(
+            selectedSeconds: privacy.preferences.defaultTimerSeconds,
+            backLabel: TimerPresenter.backToPrivacy
+        ) { seconds in
+            try await privacy.setDefaultTimer(seconds)
+        }
+    }
+
+    var body: some View {
+        TimerScreenView(model: model, onBack: onBack)
             .pushedEdgeToEdge()
     }
 }
@@ -183,6 +225,8 @@ enum SettingsRoute: Hashable {
     case privacy
     /// Privacy's Username row (MSGR-4.9-IOS).
     case username
+    /// Privacy's Default timer for new chats row (MSGR-5.3-IOS).
+    case defaultTimer
     /// MSGR-2.9-IOS.
     case profile
     /// MSGR-2.9-IOS.

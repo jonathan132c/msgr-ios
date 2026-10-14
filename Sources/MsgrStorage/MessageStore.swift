@@ -212,21 +212,6 @@ public final class MessageStore: Sendable {
         }
     }
 
-    /// Resolves an opaque local message id to its existing conversation for a notification tap. Read-only: a
-    /// deleted or unknown message never creates a conversation, and no peer identity leaves the encrypted store.
-    public func notificationConversation(messageID: String) throws(MsgrStorageError) -> String? {
-        try read { db in
-            try String.fetchOne(
-                db,
-                sql: """
-                SELECT c.id FROM messages m JOIN conversations c ON c.id = m.conversation_id
-                WHERE m.id = ?
-                """,
-                arguments: [messageID]
-            )
-        }
-    }
-
     /// This device submitted its delivery receipt for these incoming rows: unacknowledged rows become `delivered`.
     public func markIncomingDelivered(messageIDs: [String]) throws(MsgrStorageError) {
         guard !messageIDs.isEmpty else { return }
@@ -322,7 +307,8 @@ public final class MessageStore: Sendable {
         }
     }
 
-    private func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    /// Runs `body` in one read; a `MsgrStorageError` it throws passes through, anything else is `.readFailed`.
+    func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.read(body)
         } catch let error as MsgrStorageError {
