@@ -6,21 +6,6 @@ import GRDB
 /// `eraseDatabaseOnSchemaChange` is never set (it would wipe a user's messages and sessions). Protocol records are
 /// opaque `serialize()` bytes; nothing here models a record's fields.
 enum MsgrMigrations {
-    /// The identifiers, in application order.
-    static let identifiers = [
-        "v1_protocol_stores",
-        "v2_conversations_messages",
-        "v3_prekey_state",
-        "v4_chat_list",
-        "v5_conversation",
-        "v6_undecryptable",
-        "v7_preferences",
-        "v8_username",
-        "v8_identity_change",
-        "v9_disappearing",
-        "v9_attachments",
-    ]
-
     static var migrator: DatabaseMigrator {
         var migrator = DatabaseMigrator()
         migrator.registerMigration("v1_protocol_stores") { db in
@@ -309,4 +294,22 @@ enum MsgrMigrations {
         registerAttachments(in: &migrator)
         return migrator
     }
+}
+
+/// Kept outside the enum body so the migrator stays within SwiftLint's type_body_length.
+extension MsgrMigrations {
+    /// The identifiers, in application order.
+    static let identifiers = [
+        "v1_protocol_stores",
+        "v2_conversations_messages",
+        "v3_prekey_state",
+        "v4_chat_list",
+        "v5_conversation",
+        "v6_undecryptable",
+        "v7_preferences",
+        "v8_username",
+        "v8_identity_change",
+        "v9_disappearing",
+        "v9_attachments",
+    ]
 }

@@ -185,6 +185,22 @@ final class AttachmentReceiveTests: XCTestCase {
         XCTAssertNotNil(row.transportKey, "a retryable failure dropped the key")
     }
 
+    /// An object-store 403 is an expired presigned URL (valid 10 minutes; a background session may start the GET
+    /// later), not a missing file: the row stays pending with its key, and the next pass re-mints the URL.
+    func testAnObjectStore403LeavesTheRowPendingWithItsKey() async throws {
+        let root = try XCTUnwrap(directory)
+        let delivered = try await deliver(Data(repeating: 9, count: 100), root: root)
+        let (bob, messageID, id) = (delivered.bob, delivered.messageID, delivered.id)
+        AttachmentFixture.scriptDownload(bob, id: id, serving: RouteResponse(status: 403, body: Data()))
+
+        let report = await downloader(for: bob, root: root).downloadPending()
+
+        XCTAssertEqual(report, AttachmentDownloadReport(deferred: 1))
+        let row = try XCTUnwrap(bob.messages.attachments(messageID: messageID).first)
+        XCTAssertEqual(row.state, .pending)
+        XCTAssertNotNil(row.transportKey, "an expired download URL dropped the only key")
+    }
+
     func testAnExpiredAttachmentIsFailed() async throws {
         let root = try XCTUnwrap(directory)
         let delivered = try await deliver(Data(repeating: 9, count: 100), root: root)

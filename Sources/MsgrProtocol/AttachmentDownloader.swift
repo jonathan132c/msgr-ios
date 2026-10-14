@@ -24,7 +24,8 @@ public struct AttachmentDownloadReport: Equatable, Sendable {
 /// For each `pending` file: `GET /attachments/{id}/download-url`, download the ciphertext to a temp file, then
 /// `EncryptedAttachmentStore.ingest` (digest verified BEFORE decrypting, re-sealed under a per-file key) and
 /// `markStored` (which drops the transport key). A digest or tag failure, an invalid id or a 404 marks the file
-/// `failed`; a network error leaves it `pending`. The downloaded temp file is deleted on every path.
+/// `failed`; a network error, a 5xx or an object-store 403 (an expired presigned URL) leaves it `pending`. The
+/// downloaded temp file is deleted on every path.
 ///
 /// Passes overlap: an actor is reentrant at every `await`, and a row stays `pending` until `markStored`, so a second
 /// pass would see the same rows. Each file is therefore CLAIMED in `claims` (synchronously, before the first await)
@@ -94,9 +95,11 @@ public actor AttachmentDownloader {
         let downloaded: URL
         do throws(MsgrAPIError) {
             downloaded = try await transport.get(from: url)
-        } catch .http(status: 403, body: _), .http(status: 404, body: _) {
+        } catch .http(status: 404, body: _) {
             return fail(record)
         } catch {
+            // A 403 is an expired presigned URL (valid 10 minutes, and a background session may start the GET later):
+            // the row stays pending with its key and the next pass re-mints the URL.
             return .deferred
         }
         defer { try? FileManager.default.removeItem(at: downloaded) }
