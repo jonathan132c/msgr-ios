@@ -38,16 +38,31 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public let action: SystemAction?
     /// A system row recording that the peer's safety number changed (MSGR-2.7-IOS); drawn with a shield.
     public let isSafetyNumberChange: Bool
+    /// The message's content timestamp (ms-epoch): the 24 h edit window is measured from it (MSGR-5.7-IOS).
+    public var timestamp: Int64 = 0
+    /// The body was replaced by an accepted edit; the caption starts "Edited ·" (MSGR-5.7-IOS).
+    public var isEdited = false
+    /// The reaction pills under the bubble, one per emoji (MSGR-5.7-IOS).
+    public var reactions: [ReactionPill] = []
+    /// The message is one of the chat's pinned messages (MSGR-5.7-IOS).
+    public var isPinned = false
     /// Whether the row can be swiped to quote (texts only).
     public var isQuotable: Bool {
         kind != .system
     }
 
-    /// `<text>, <caption>` (plus `, replying to <author>: <quote>` for a quoted reply).
+    /// `<text>, <caption>` (plus `, replying to <author>: <quote>` for a quoted reply, then `, pinned` and the
+    /// reactions).
     public var accessibilityLabel: String {
         var label = caption.isEmpty ? text : "\(text), \(caption)"
         if let quoteAuthor {
             label += ", replying to \(quoteAuthor): \(quoteText ?? "")"
+        }
+        if isPinned {
+            label += ", pinned"
+        }
+        for pill in reactions {
+            label += ", \(pill.accessibilityLabel)"
         }
         return label
     }
@@ -125,7 +140,12 @@ public struct ConversationPresenter: Sendable {
 
     public func rows(for snapshot: ConversationSnapshot) -> [ConversationRow] {
         let peer = Self.name(snapshot.title)
-        return snapshot.messages.map { row(for: $0, peerName: peer) }
+        let pinned = Set(snapshot.pinnedMessageIDs)
+        return snapshot.messages.map { message in
+            var row = row(for: message, peerName: peer)
+            row.isPinned = pinned.contains(message.id)
+            return row
+        }
     }
 
     public func row(for message: ConversationMessage, peerName: String) -> ConversationRow {
@@ -134,6 +154,7 @@ public struct ConversationPresenter: Sendable {
             case .unsupported: Self.unsupportedText
             case .undecryptable: Self.undecryptableText
             case .identityChanged: Self.safetyNumberChangedText(name: peerName)
+            case .droppedContent: Self.droppedContentText
             case nil: message.body ?? ""
             }
             return ConversationRow(
@@ -149,26 +170,36 @@ public struct ConversationPresenter: Sendable {
         }
         let outgoing = message.direction == .outgoing
         let time = time(message.timestamp)
-        return ConversationRow(
+        let edited = message.editedAt != nil
+        var row = ConversationRow(
             id: message.id,
             kind: outgoing ? .outgoing : .incoming,
             text: message.body ?? "",
-            caption: outgoing ? Self.statusLine(time: time, status: message.status) : time,
+            caption: outgoing ? Self.statusLine(time: time, status: message.status, edited: edited)
+                : Self.editedCaption(time, edited: edited),
             quoteAuthor: message.quote.map { Self.quoteAuthor($0.author, peerName: peerName) },
             quoteText: message.quote.map { $0.text ?? "" },
             action: nil,
             isSafetyNumberChange: false
         )
+        row.timestamp = message.timestamp
+        row.isEdited = edited
+        row.reactions = message.reactions.map {
+            ReactionPill(emoji: $0.emoji, count: $0.count, isMine: $0.includesMine)
+        }
+        return row
     }
 
-    /// "<time>" while pending, then "<time> · Sent", "· Delivered", "· Read".
-    public static func statusLine(time: String, status: MessageStatus?) -> String {
-        switch status {
+    /// "<time>" while pending, then "<time> · Sent", "· Delivered", "· Read"; prefixed "Edited · " once the body was
+    /// edited (MSGR-5.7-IOS: "Edited · 14:02 · Read").
+    public static func statusLine(time: String, status: MessageStatus?, edited: Bool = false) -> String {
+        let line = switch status {
         case nil: time
         case .sent: "\(time) · Sent"
         case .delivered: "\(time) · Delivered"
         case .read: "\(time) · Read"
         }
+        return editedCaption(line, edited: edited)
     }
 
     /// "You", the peer's name, or "Unknown" for a quote whose author is neither.

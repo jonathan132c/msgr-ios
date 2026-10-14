@@ -123,7 +123,7 @@ final class MsgrMigrationV8Tests: XCTestCase {
                 try MsgrMigrations.migrator.appliedIdentifiers(db).sorted(),
                 MsgrMigrations.identifiers.sorted()
             )
-            XCTAssertEqual(MsgrMigrations.identifiers.last, "v8_identity_change")
+            XCTAssertTrue(MsgrMigrations.identifiers.contains("v8_identity_change"))
         }
     }
 

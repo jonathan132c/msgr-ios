@@ -60,7 +60,7 @@ final class LiveCrossPlatformTests: XCTestCase {
             for envelope in try await client.fetchMessages().messages {
                 let outcome = try await processor.process(envelope)
                 if case let .storedText(messageID, receiptSent) = outcome {
-                    XCTAssertTrue(receiptSent)
+                    XCTAssertEqual(receiptSent, .sent)
                     let body: String? = try MessagingFixture.column(party.database, "body", messageID: messageID)
                     XCTAssertEqual(body, "android-to-ios-live")
                     received = body == "android-to-ios-live"

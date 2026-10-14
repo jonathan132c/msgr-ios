@@ -29,6 +29,9 @@ import SwiftUI
 /// time and returning after more than 30 s locks again. The persisted Block screenshots preference is published as
 /// `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below. The Privacy screen's Username row pushes the Username
 /// screen (MSGR-4.9-IOS), built per push by `usernameFactory`.
+///
+/// Every launch of a registered device (and a completed registration) reconciles the local block flags with the
+/// server's block list (`AppEnvironment.reconcileBlocks`, MSGR-5.7-IOS), best-effort, never in a UI-test launch.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -51,6 +54,7 @@ public struct ShellView: View {
             let lock = environment.makeAppLock()
             _appLock = State(initialValue: lock)
             _privacy = State(initialValue: environment.makePrivacySettings(credential: credential, appLock: lock))
+            environment.reconcileBlocks(credential: credential)
         }
     }
 
@@ -69,6 +73,7 @@ public struct ShellView: View {
                     let lock = AppEnvironment.launch.makeAppLock()
                     appLock = lock
                     privacy = AppEnvironment.launch.makePrivacySettings(credential: credential, appLock: lock)
+                    AppEnvironment.launch.reconcileBlocks(credential: credential)
                     route = .registered(credential)
                 }
             case .registered:

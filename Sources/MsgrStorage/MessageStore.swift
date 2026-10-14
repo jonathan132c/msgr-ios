@@ -289,7 +289,7 @@ public final class MessageStore: Sendable {
         }
     }
 
-    private func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.read(body)
         } catch let error as MsgrStorageError {
@@ -301,7 +301,7 @@ public final class MessageStore: Sendable {
 
     /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
     /// `.writeFailed`.
-    private func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.write(body)
         } catch let error as MsgrStorageError {

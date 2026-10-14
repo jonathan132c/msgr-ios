@@ -4,11 +4,13 @@ import SwiftUI
 /// The 56 pt conversation header (design/msgr/Conversation.dc.html): Back to chats, the initials avatar, the name with
 /// its Verified slot and the subtitle, then Video call and Voice call — present but disabled until MSGR-8.3-IOS. The
 /// avatar and name block is one button (at least 44 pt) that opens Verify safety number (MSGR-2.7-IOS); the accent
-/// check is drawn ONLY while `content.isVerified`.
+/// check is drawn ONLY while `content.isVerified`. MSGR-5.7-IOS: when `onBlock` is set (an accepted, unblocked chat)
+/// a 44 pt More menu offers Block.
 struct ConversationHeader: View {
     let content: ConversationHeaderContent
     let onBack: () -> Void
     var onVerify: () -> Void = {}
+    var onBlock: (() -> Void)?
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -38,6 +40,24 @@ struct ConversationHeader: View {
                 .disabled(true)
             HeaderButton(systemName: "phone", label: "Voice call", identifier: "conversation-voice-call") {}
                 .disabled(true)
+            if let onBlock {
+                Menu {
+                    Button(role: .destructive, action: onBlock) {
+                        Label(ConversationPresenter.blockTitle, systemImage: "hand.raised")
+                    }
+                    .accessibilityIdentifier("conversation-menu-block")
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: ConversationStyle.iconSize, height: ConversationStyle.iconSize)
+                        .foregroundStyle(ConversationStyle.headerForeground)
+                        .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("conversation-more")
+            }
         }
         .padding(.horizontal, ConversationStyle.headerInset)
         .frame(minHeight: ConversationStyle.headerHeight)

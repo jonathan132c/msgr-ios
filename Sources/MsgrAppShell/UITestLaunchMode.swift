@@ -12,8 +12,8 @@
     /// DEBUG builds only: lets a UI test pick the app's keychain with a launch argument, so it can show registration
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
     /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
-    /// `artboard-no-request`, `conversation` or `empty`) in a throwaway database. The whole file is compiled out of
-    /// Release, so no
+    /// `artboard-no-request`, `conversation`, `conversation-pinned` or `empty`) in a throwaway database. The whole file
+    /// is compiled out of Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"
@@ -81,6 +81,8 @@
             case artboardNoRequest = "artboard-no-request"
             /// The Conversation artboard's chat with Mara Okafor (`ConversationFixture`), besides Note to Self.
             case conversation
+            /// The same chat with three pins (after a fourth released the oldest) and reactions (MSGR-5.7-IOS).
+            case conversationPinned = "conversation-pinned"
             /// Nothing but Note to Self.
             case empty
         }
@@ -132,6 +134,13 @@
                     now: ChatListFixture.artboardNow(calendar: calendar),
                     calendar: calendar,
                     includeRequest: fixture == .artboard
+                )
+            }
+            if fixture == .conversationPinned {
+                try ConversationFixture.seedPinned(
+                    conversations: ConversationStore(database: database),
+                    messages: MessageStore(database: database),
+                    calendar: fixtureCalendar
                 )
             }
             if fixture == .conversation {

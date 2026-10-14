@@ -23,7 +23,8 @@ import MsgrStorage
 /// - A text's row is inserted (pending) before it is submitted and marked `sent` only after a 2xx; its timestamp is
 ///   both the content and the batch timestamp, strictly increasing per sender, so receipts name exactly it.
 /// - Read receipts and typing indicators are gated on `preferences()` (MSGR-4.8-IOS; on by default); delivery receipts
-///   never are.
+///   never are. MSGR-5.7-IOS: nothing about a pending message request or a blocked peer leaves — no receipt, typing
+///   indicator, reaction, edit or pin (`MessageSender+Interactions`); Accept sends the held delivery receipts.
 /// - An actor, so encrypt-and-submit rounds never interleave their session writes. Nothing here logs.
 public actor MessageSender {
     let store: MsgrSignalProtocolStore
@@ -322,7 +323,7 @@ extension MessageSender {
     }
 
     /// This device's protocol address: the credential's aci, lowercased, and its device id.
-    private func localAddress() throws(MessageSendFailure) -> ProtocolAddress {
+    func localAddress() throws(MessageSendFailure) -> ProtocolAddress {
         guard let credential = client.credential, let deviceId = UInt32(exactly: credential.deviceId) else {
             throw .missingCredential
         }
@@ -343,18 +344,20 @@ extension MessageSender {
 
     /// The clock's milliseconds, strictly above every timestamp this sender handed out, so two documents never share
     /// one (a receipt names a message by its timestamp).
-    private func nextTimestamp() -> Int64 {
+    func nextTimestamp() -> Int64 {
         let now = Int64(clamping: clock.nowMilliseconds)
         lastTimestamp = max(now, lastTimestamp + 1)
         return lastTimestamp
     }
 
     /// Runs one store call, passing `.conversationNotFound` through and mapping anything else to `.storage`.
-    private func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
+    func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
         do {
             return try body()
         } catch MsgrStorageError.conversationNotFound {
             throw .conversationNotFound
+        } catch MsgrStorageError.editNotAllowed {
+            throw .editNotAllowed
         } catch {
             throw .storage
         }

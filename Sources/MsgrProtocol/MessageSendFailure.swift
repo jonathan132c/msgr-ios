@@ -19,6 +19,12 @@ public enum MessageSendFailure: Error, Equatable, Sendable {
     case storage
     /// LibSignalClient could not encrypt (or produced a message type the envelope cannot carry).
     case encryptionFailed
+    /// MSGR-5.7-IOS: the conversation is a pending message request or its peer is blocked, so nothing (no reaction,
+    /// edit or pin) may be sent to it until it is accepted / unblocked. Nothing was written or sent.
+    case conversationNotAccepted
+    /// MSGR-5.7-IOS: the message is not this device's own text, or its 24 h edit window has passed. Nothing was
+    /// written or sent.
+    case editNotAllowed
 }
 
 /// Why an incoming envelope could not be applied. Payload-free, like `MessageSendFailure`. A thrown envelope is NOT

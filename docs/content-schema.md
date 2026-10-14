@@ -1,7 +1,7 @@
 # Content document schema (v1)
 
 The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt or typing indicator
-(MSGR-4.6-IOS). MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vectors below are pinned
+(MSGR-4.6-IOS), reaction, edit or pin (MSGR-5.7-IOS). MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vectors below are pinned
 on iOS by `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which reads this file.
 
 ## Shapes
@@ -13,8 +13,13 @@ on iOS by `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which read
 | `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}` | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. |
 | `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
 | `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. |
+| `reaction` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `emoji`, `remove` | The sender reacted with `emoji` (non-empty) to the message whose content `timestamp` is `targetTimestamp` and whose author is `targetAuthorAci`. One reaction per sender per message: a new one replaces the sender's previous one; `remove: true` clears it. `timestamp` is the reaction's own send time. |
+| `edit` | `v`, `kind`, `timestamp`, `targetTimestamp`, `body` | The sender replaced the body of ITS OWN message at `targetTimestamp` with `body`. A receiver accepts it only from that message's author and only when `timestamp` is no more than 24 h (86 400 000 ms) after `targetTimestamp`; anything else is dropped and shown as a "dropped content" system row. The previous body is kept locally for the Edited history. |
+| `pin` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `unpin` | The sender pinned (`unpin: false`) or unpinned (`unpin: true`) the message (`targetTimestamp`, `targetAuthorAci`) for both sides of the 1:1 chat. At most 3 messages are pinned per chat: a fourth pin releases the oldest. |
 
-`v` is always `1`.
+`v` is always `1`. `remove` and `unpin` are always written; a reader treats an absent one as `false`. A reaction or pin
+names a message by (`targetTimestamp`, `targetAuthorAci`): in a 1:1 chat the author is either the sender of the
+reaction / pin (the peer) or the receiver itself.
 
 ## Canonical encoding (what a sender writes)
 
@@ -115,6 +120,56 @@ Padded length: 160 bytes.
 ```
 
 (68 bytes before padding.)
+
+### Reaction
+
+Padded length: 320 bytes.
+
+```json
+{"emoji":"❤️","kind":"reaction","remove":false,"targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000420000,"v":1}
+```
+
+(172 bytes before padding.)
+
+### Reaction removed
+
+Padded length: 320 bytes.
+
+```json
+{"emoji":"❤️","kind":"reaction","remove":true,"targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000480000,"v":1}
+```
+
+(171 bytes before padding.)
+
+### Edit
+
+Padded length: 160 bytes.
+
+```json
+{"body":"Yes, reading it now. Sending notes at 9.","kind":"edit","targetTimestamp":1800000240000,"timestamp":1800000540000,"v":1}
+```
+
+(129 bytes before padding.)
+
+### Pin
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"pin","targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000600000,"unpin":false,"v":1}
+```
+
+(149 bytes before padding.)
+
+### Unpin
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"pin","targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000660000,"unpin":true,"v":1}
+```
+
+(148 bytes before padding.)
 
 ### Unknown kind (stored as an Unsupported system row)
 

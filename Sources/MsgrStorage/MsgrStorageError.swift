@@ -41,6 +41,9 @@ public enum MsgrStorageError: Error, Equatable, Sendable {
     /// No identity key has been seen for the conversation's peer yet (no session was ever started), so there is no
     /// safety number to show. Nothing was written.
     case remoteIdentityMissing
+    /// An edit this device may not make (MSGR-5.7-IOS): the message is not its own text, or the 24 h edit window has
+    /// passed. Nothing was written.
+    case editNotAllowed
     /// Reading the chat list failed in the database (the observation stops; the caller may restart it).
     case readFailed
 }

@@ -23,6 +23,12 @@
         public static let questionID = "mara-okafor-1358"
         public static let replyID = "mara-okafor-1402"
         public static let callMeID = "mara-okafor-1406"
+        /// The extra outgoing message the pinned variant adds (MSGR-5.7-IOS).
+        public static let laterID = "mara-okafor-1407"
+        public static let laterText = "Free at 6. Calling then."
+        public static let editedReplyText = "Yes, reading it now. Sending notes at 9."
+        /// This account's (made-up) aci in the fixture: the sender of its own reaction.
+        public static let selfAci = "00000000-0000-4000-8000-000000000001"
 
         /// Wednesday 7 October 2026, 14:07 in `calendar`'s time zone: when Mara's typing indicator arrived.
         public static func artboardNow(calendar: Calendar) -> Date {
@@ -55,6 +61,44 @@
                 sourceDeviceId: 1,
                 receivedAt: milliseconds(artboardNow(calendar: calendar))
             )
+        }
+
+        /// MSGR-5.7-IOS: the artboard conversation plus `laterID`, four pins in order (question, reply, call me,
+        /// later),
+        /// so the fourth released the oldest and the banner reads "Pinned: Free at 6. Calling then." and "1 of 3", a
+        /// ❤️ from Mara and this account's own 👍 on the reply, and the reply edited to `editedReplyText` (its status
+        /// reads
+        /// "Edited · 14:02 · Read").
+        public static func seedPinned(
+            conversations: ConversationStore,
+            messages: MessageStore,
+            calendar: Calendar
+        ) throws(MsgrStorageError) {
+            try seed(conversations: conversations, messages: messages, calendar: calendar)
+            try conversations.insertMessage(
+                NewMessage(
+                    id: laterID,
+                    conversationID: conversationID,
+                    timestamp: milliseconds(at(calendar, hour: 14, minute: 7)),
+                    body: laterText,
+                    direction: .outgoing,
+                    status: .delivered
+                )
+            )
+            let now = milliseconds(artboardNow(calendar: calendar))
+            for (offset, id) in [questionID, replyID, callMeID, laterID].enumerated() {
+                try messages.recordOwnPin(messageID: id, unpin: false, at: now + Int64(offset))
+            }
+            for (emoji, sender) in [("❤️", peerAci), ("👍", selfAci)] {
+                try messages.recordOwnReaction(
+                    messageID: replyID,
+                    emoji: emoji,
+                    remove: false,
+                    localAci: sender,
+                    at: now
+                )
+            }
+            try messages.recordOwnEdit(messageID: replyID, body: editedReplyText, at: now)
         }
 
         /// The four artboard rows, oldest first.

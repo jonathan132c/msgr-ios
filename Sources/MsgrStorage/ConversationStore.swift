@@ -9,7 +9,8 @@ import GRDB
 /// - At most one note-to-self conversation (`ensureNoteToSelf` is idempotent) and one direct conversation per aci
 ///   (`openOrCreateDirectConversation` is idempotent); both are also enforced by v4 partial unique indexes.
 /// - Folder names are trimmed, never blank, and unique case-insensitively.
-/// - Message requests are never listed, only counted.
+/// - Message requests (`request_state` = 'pending', MSGR-5.7-IOS) are never listed, only counted — and a blocked
+///   request is not even counted; `requests` lists them (ConversationStore+Requests).
 /// - Search runs locally in SQL (LIKE with `%`, `_` and `\` escaped); nothing here touches the network.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class ConversationStore: Sendable {
@@ -18,9 +19,9 @@ public final class ConversationStore: Sendable {
     /// The note-to-self conversation's title.
     public static let noteToSelfTitle = "Note to Self"
 
-    private let database: MsgrDatabase
+    let database: MsgrDatabase
     /// Where observation snapshots are delivered; consumers hop to their own actor.
-    private let observationQueue = DispatchQueue(label: "msgr.storage.chat-list-observation")
+    let observationQueue = DispatchQueue(label: "msgr.storage.chat-list-observation")
 
     public init(database: MsgrDatabase) {
         self.database = database
@@ -40,7 +41,8 @@ public final class ConversationStore: Sendable {
         }
     }
 
-    /// The id of the direct conversation with `aci`, creating it (untitled) when none exists. `aci` must be a UUID; it
+    /// The id of the direct conversation with `aci`, creating it (untitled, accepted: the user started it) when none
+    /// exists. `aci` must be a UUID; it
     /// is stored lowercased. Throws `.invalidAci` for anything else.
     @discardableResult
     public func openOrCreateDirectConversation(aci: String) throws(MsgrStorageError) -> String {
@@ -72,7 +74,7 @@ public final class ConversationStore: Sendable {
             try db.execute(
                 sql: """
                 INSERT INTO conversations
-                    (id, kind, recipient_aci, title, unread_count, pinned, folder, draft, message_request)
+                    (id, kind, recipient_aci, title, unread_count, pinned, folder, draft, request_state)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 arguments: [
@@ -84,7 +86,7 @@ public final class ConversationStore: Sendable {
                     conversation.pinned ? 1 : 0,
                     conversation.folderID,
                     conversation.draft,
-                    conversation.isMessageRequest ? 1 : 0,
+                    (conversation.isMessageRequest ? ConversationRequestState.pending : .accepted).rawValue,
                 ]
             )
         }
@@ -204,15 +206,26 @@ public final class ConversationStore: Sendable {
             .map { ChatFolder(id: $0["id"], name: $0["name"], position: $0["position"]) }
         let requestCount = try Int.fetchOne(
             db,
-            sql: "SELECT count(*) FROM conversations WHERE message_request = 1"
+            sql: "SELECT count(*) FROM conversations WHERE request_state = 'pending' AND blocked = 0"
         ) ?? 0
         return try ChatListSnapshot(entries: fetchEntries(db, query), folders: folders, requestCount: requestCount)
     }
 
-    /// The listed conversations: never message requests, filtered by `query`, pinned first, then newest first with
-    /// message-less conversations last, then by id. `latest_body` is the newest message's body (ties: last inserted).
-    private static func fetchEntries(_ db: Database, _ query: ChatListQuery) throws -> [ChatListEntry] {
+    /// The pending, unblocked message requests, newest first (MSGR-5.7-IOS).
+    static func fetchRequests(_ db: Database) throws -> [ChatListEntry] {
+        try fetchEntries(db, ChatListQuery(), requests: true)
+    }
+
+    /// The listed conversations: accepted ones (or, with `requests`, the unblocked pending requests), filtered by
+    /// `query`, pinned first, then newest first with message-less conversations last, then by id. `latest_body` is the
+    /// newest message's body (ties: last inserted).
+    private static func fetchEntries(
+        _ db: Database,
+        _ query: ChatListQuery,
+        requests: Bool = false
+    ) throws -> [ChatListEntry] {
         let (filter, arguments) = predicates(for: query)
+        let state = requests ? "c.request_state = 'pending' AND c.blocked = 0" : "c.request_state = 'accepted'"
         let rows = try Row.fetchAll(
             db,
             sql: """
@@ -222,7 +235,7 @@ public final class ConversationStore: Sendable {
                      ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_body,
                     \(MessageStore.verifiedSQL) AS is_verified
                 FROM conversations c
-                WHERE c.message_request = 0
+                WHERE \(state)
             )
             \(filter)
             ORDER BY pinned DESC, last_message_at IS NULL, last_message_at DESC, id
@@ -286,7 +299,7 @@ public final class ConversationStore: Sendable {
 
     /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
     /// `.writeFailed`.
-    private func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.write(body)
         } catch let error as MsgrStorageError {

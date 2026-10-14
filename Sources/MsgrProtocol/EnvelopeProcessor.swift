@@ -3,16 +3,29 @@ import LibSignalClient
 import MsgrAPI
 import MsgrStorage
 
+/// What happened to the delivery receipt for a stored text.
+public enum DeliveryReceiptOutcome: Equatable, Sendable {
+    /// Submitted; the row is marked delivered.
+    case sent
+    /// Could not be submitted; the message is still stored and the row stays unacknowledged.
+    case failed
+    /// Not sent because the conversation is a pending message request or the peer is blocked (MSGR-5.7-IOS); Accept
+    /// sends it later, derived from the still-unacknowledged row.
+    case held
+}
+
 /// What processing one envelope did.
 public enum EnvelopeOutcome: Equatable, Sendable {
     /// The envelope guid was already processed; nothing was decrypted or written.
     case duplicate
-    /// A text was stored as `messageID`; `deliveryReceiptSent` is false when the delivery receipt could not be
-    /// submitted (the message is still stored; the row stays unacknowledged).
-    case storedText(messageID: String, deliveryReceiptSent: Bool)
-    /// A receipt, typing indicator, unsupported document or undecryptable envelope was applied (see
-    /// `IncomingApplyOutcome`).
+    /// A text was stored as `messageID`; `deliveryReceipt` says whether its delivery receipt went out.
+    case storedText(messageID: String, deliveryReceipt: DeliveryReceiptOutcome)
+    /// A receipt, typing indicator, reaction, edit, pin, unsupported document or undecryptable envelope was applied
+    /// (see `IncomingApplyOutcome`).
     case applied(IncomingApplyOutcome)
+    /// The sender is blocked (MSGR-5.7-IOS): the envelope was decrypted only to keep the session in step, its content
+    /// was NOT applied, and its guid was recorded, so the caller acks it and no row exists for it.
+    case droppedFromBlocked
 }
 
 /// Decrypts and applies incoming envelopes (MSGR-4.6-IOS). It takes an `IncomingEnvelope` however it was fetched;
@@ -36,7 +49,11 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 ///   `.storage` / `.missingCredential` are transient (never ack them); `.unsupportedEnvelopeType` / `.invalidEnvelope`
 ///   are poison the caller records with `MessageStore.markProcessed` and acks.
 /// - After a text commits, a delivery receipt goes back to the sender (never gated on a preference); a receipt that
-///   fails is reported, not thrown, because the message itself is stored.
+///   fails is reported, not thrown, because the message itself is stored. MSGR-5.7-IOS: the receipt is HELD while the
+///   conversation is a pending message request (or the peer is blocked) — Accept sends it from the unacknowledged row.
+/// - MSGR-5.7-IOS: an envelope from a blocked aci is decrypted (so the ratchet stays in step for a later unblock) but
+///   never applied: only its guid is recorded (`markProcessed`), so the caller acks it and no message row exists. A
+///   transient store failure still throws and is never acked.
 /// - An actor; nothing here logs.
 public actor EnvelopeProcessor {
     let store: MsgrSignalProtocolStore
@@ -71,6 +88,7 @@ public actor EnvelopeProcessor {
         }
         let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
         let local = try address(localAci, localDeviceId)
+        let blocked = try storage { try messages.isBlocked(aci: envelope.sourceAci) }
         let content: IncomingContent
         do throws(EnvelopeFailure) {
             let plaintext = try decrypt(envelope, from: source, to: local)
@@ -80,22 +98,31 @@ public actor EnvelopeProcessor {
             // being redelivered forever. Nothing of the ciphertext is stored.
             content = .undecryptable(timestamp: envelope.timestamp)
         }
+        let receivedAt = Int64(clamping: clock.nowMilliseconds)
+        if blocked {
+            let recorded = try storage { try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt) }
+            return recorded ? .droppedFromBlocked : .duplicate
+        }
         let applied = try storage {
             try messages.apply(
                 content,
                 guid: envelope.guid,
                 sourceAci: envelope.sourceAci,
                 sourceDeviceId: envelope.sourceDeviceId,
-                receivedAt: Int64(clamping: clock.nowMilliseconds)
+                receivedAt: receivedAt
             )
         }
         switch applied {
         case .duplicate:
             return .duplicate
-        case let .storedText(messageID, _):
+        case let .storedText(messageID, conversationID):
             guard case let .text(timestamp, _, _) = content else { return .applied(applied) }
+            let access = try storage { try messages.access(conversationID: conversationID) }
+            guard access.allowsReceiptsAndTyping else {
+                return .storedText(messageID: messageID, deliveryReceipt: .held)
+            }
             let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
-            return .storedText(messageID: messageID, deliveryReceiptSent: sent)
+            return .storedText(messageID: messageID, deliveryReceipt: sent ? .sent : .failed)
         default:
             return .applied(applied)
         }
@@ -169,6 +196,21 @@ public actor EnvelopeProcessor {
             .receipt(type, timestamps: timestamps)
         case let .typing(action, _):
             .typing(started: action == .started)
+        case let .reaction(timestamp, target, emoji, remove):
+            .reaction(
+                target: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci),
+                emoji: emoji,
+                remove: remove,
+                timestamp: timestamp
+            )
+        case let .edit(timestamp, targetTimestamp, body):
+            .edit(targetTimestamp: targetTimestamp, body: body, timestamp: timestamp)
+        case let .pin(timestamp, target, unpin):
+            .pin(
+                target: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci),
+                unpin: unpin,
+                timestamp: timestamp
+            )
         case let .unsupported(timestamp):
             .unsupported(timestamp: timestamp ?? envelope.timestamp)
         }

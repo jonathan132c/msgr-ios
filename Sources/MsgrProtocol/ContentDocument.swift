@@ -3,12 +3,18 @@ import MsgrCore
 import MsgrStorage
 
 /// The plaintext both clients encrypt (MSGR-4.6-IOS; `docs/content-schema.md` is the cross-client contract and its
-/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has three kinds:
+/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has six kinds:
 ///
 /// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"}}`
 ///   (`quote` absent when the text quotes nothing);
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
-/// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`.
+/// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`;
+/// - `{"v":1,"kind":"reaction","timestamp":<ms>,"targetTimestamp":<ms>,"targetAuthorAci":"…","emoji":"…",
+///   "remove":<bool>}` (MSGR-5.7-IOS: one reaction per sender per message, replaced on change, `remove` clears it);
+/// - `{"v":1,"kind":"edit","timestamp":<ms>,"targetTimestamp":<ms>,"body":"…"}` (MSGR-5.7-IOS: only the original
+///   sender's, within 24 h of the original);
+/// - `{"v":1,"kind":"pin","timestamp":<ms>,"targetTimestamp":<ms>,"targetAuthorAci":"…","unpin":<bool>}`
+///   (MSGR-5.7-IOS: at most 3 pinned per 1:1 chat).
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
@@ -33,9 +39,28 @@ public enum ContentDocument: Equatable, Sendable {
         }
     }
 
+    /// The message a reaction or pin refers to: its content timestamp and its author's aci (lowercase UUID).
+    public struct Target: Equatable, Sendable {
+        public let timestamp: Int64
+        public let authorAci: String
+
+        public init(timestamp: Int64, authorAci: String) {
+            self.timestamp = timestamp
+            self.authorAci = authorAci
+        }
+    }
+
     case text(timestamp: Int64, body: String, quote: Quote?)
     case receipt(ReceiptType, timestamps: [Int64])
     case typing(TypingAction, timestamp: Int64)
+    /// `sender` reacted with `emoji` to the message (`targetTimestamp`, `targetAuthorAci`), or took that reaction back
+    /// (`remove`). `timestamp` is the reaction's own send time.
+    case reaction(timestamp: Int64, target: Target, emoji: String, remove: Bool)
+    /// The sender replaced the body of its own message at `targetTimestamp` with `body`; `timestamp` is the edit's own
+    /// send time (the 24 h window is measured from the original to it).
+    case edit(timestamp: Int64, targetTimestamp: Int64, body: String)
+    /// The sender pinned (or, with `unpin`, unpinned) the message `target`; `timestamp` is the pin's own send time.
+    case pin(timestamp: Int64, target: Target, unpin: Bool)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -68,6 +93,11 @@ public enum ContentDocument: Equatable, Sendable {
         var type: String?
         var timestamps: [Int64]?
         var action: String?
+        var targetTimestamp: Int64?
+        var targetAuthorAci: String?
+        var emoji: String?
+        var remove: Bool?
+        var unpin: Bool?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -85,9 +115,33 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "typing"
                 self.action = action.rawValue
                 self.timestamp = timestamp
+            case let .reaction(timestamp, target, emoji, remove):
+                kind = "reaction"
+                self.timestamp = timestamp
+                targetTimestamp = target.timestamp
+                targetAuthorAci = target.authorAci
+                self.emoji = emoji
+                self.remove = remove
+            case let .edit(timestamp, targetTimestamp, body):
+                kind = "edit"
+                self.timestamp = timestamp
+                self.targetTimestamp = targetTimestamp
+                self.body = body
+            case let .pin(timestamp, target, unpin):
+                kind = "pin"
+                self.timestamp = timestamp
+                targetTimestamp = target.timestamp
+                targetAuthorAci = target.authorAci
+                self.unpin = unpin
             case .unsupported:
                 break
             }
+        }
+
+        /// The target of a reaction or pin: both fields present, the aci non-blank.
+        private var target: Target? {
+            guard let targetTimestamp, let targetAuthorAci, !targetAuthorAci.isEmpty else { return nil }
+            return Target(timestamp: targetTimestamp, authorAci: targetAuthorAci)
         }
 
         var document: ContentDocument {
@@ -102,6 +156,15 @@ public enum ContentDocument: Equatable, Sendable {
             case "typing":
                 guard let action = action.flatMap(TypingAction.init(rawValue:)), let timestamp else { break }
                 return .typing(action, timestamp: timestamp)
+            case "reaction":
+                guard let timestamp, let target, let emoji, !emoji.isEmpty else { break }
+                return .reaction(timestamp: timestamp, target: target, emoji: emoji, remove: remove ?? false)
+            case "edit":
+                guard let timestamp, let targetTimestamp, let body else { break }
+                return .edit(timestamp: timestamp, targetTimestamp: targetTimestamp, body: body)
+            case "pin":
+                guard let timestamp, let target else { break }
+                return .pin(timestamp: timestamp, target: target, unpin: unpin ?? false)
             default:
                 break
             }

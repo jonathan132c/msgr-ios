@@ -35,7 +35,7 @@ final class ContentDocumentVectorTests: XCTestCase {
 
     func testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented() throws {
         let vectors = try Self.vectors()
-        XCTAssertEqual(vectors.count, 8, "docs/content-schema.md lost a vector")
+        XCTAssertEqual(vectors.count, 13, "docs/content-schema.md lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
             XCTAssertEqual(ContentPadding.pad(vector.json).count, vector.paddedLength, vector.name)
@@ -84,6 +84,78 @@ final class ContentDocumentVectorTests: XCTestCase {
         XCTAssertEqual(
             ContentDocument.decode(Data(#"{"v":1,"kind":"typing","action":"paused","timestamp":9}"#.utf8)),
             .unsupported(timestamp: 9)
+        )
+    }
+
+    // MARK: - MSGR-5.7-IOS
+
+    func testTheReactionEditAndPinVectorsDecodeToTheirKinds() throws {
+        let vectors = try Self.vectors()
+        let byName = Dictionary(uniqueKeysWithValues: vectors.map { ($0.name, $0.json) })
+        let target = ContentDocument.Target(
+            timestamp: 1_800_000_000_000,
+            authorAci: "5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21"
+        )
+        XCTAssertEqual(
+            try ContentDocument.decode(XCTUnwrap(byName["Reaction"])),
+            .reaction(timestamp: 1_800_000_420_000, target: target, emoji: "❤️", remove: false)
+        )
+        XCTAssertEqual(
+            try ContentDocument.decode(XCTUnwrap(byName["Reaction removed"])),
+            .reaction(timestamp: 1_800_000_480_000, target: target, emoji: "❤️", remove: true)
+        )
+        XCTAssertEqual(
+            try ContentDocument.decode(XCTUnwrap(byName["Edit"])),
+            .edit(
+                timestamp: 1_800_000_540_000,
+                targetTimestamp: 1_800_000_240_000,
+                body: "Yes, reading it now. Sending notes at 9."
+            )
+        )
+        XCTAssertEqual(
+            try ContentDocument.decode(XCTUnwrap(byName["Pin"])),
+            .pin(timestamp: 1_800_000_600_000, target: target, unpin: false)
+        )
+        XCTAssertEqual(
+            try ContentDocument.decode(XCTUnwrap(byName["Unpin"])),
+            .pin(timestamp: 1_800_000_660_000, target: target, unpin: true)
+        )
+    }
+
+    func testAnAbsentRemoveOrUnpinReadsFalseAndAMissingTargetIsUnsupported() {
+        XCTAssertEqual(
+            ContentDocument.decode(Data(
+                #"{"v":1,"kind":"reaction","timestamp":5,"targetTimestamp":4,"targetAuthorAci":"a","emoji":"👍"}"#.utf8
+            )),
+            .reaction(
+                timestamp: 5,
+                target: ContentDocument.Target(timestamp: 4, authorAci: "a"),
+                emoji: "👍",
+                remove: false
+            )
+        )
+        XCTAssertEqual(
+            ContentDocument
+                .decode(Data(#"{"v":1,"kind":"pin","timestamp":5,"targetTimestamp":4,"targetAuthorAci":"a"}"#.utf8)),
+            .pin(timestamp: 5, target: ContentDocument.Target(timestamp: 4, authorAci: "a"), unpin: false)
+        )
+        XCTAssertEqual(
+            ContentDocument
+                .decode(Data(#"{"v":1,"kind":"reaction","timestamp":5,"targetTimestamp":4,"emoji":"👍"}"#.utf8)),
+            .unsupported(timestamp: 5),
+            "a reaction without its target author"
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(Data(
+                #"{"v":1,"kind":"reaction","timestamp":5,"targetTimestamp":4,"targetAuthorAci":"a","emoji":""}"#.utf8
+            )),
+            .unsupported(timestamp: 5),
+            "a reaction with an empty emoji"
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(Data(#"{"v":1,"kind":"edit","timestamp":5,"body":"x"}"#.utf8)),
+            .unsupported(timestamp: 5),
+            "an edit without its target"
         )
     }
 }

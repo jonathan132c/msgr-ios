@@ -134,12 +134,41 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5), "Back did not return")
     }
 
+    // MARK: - Pins, edits and reactions (MSGR-5.7-IOS)
+
+    /// AC3: four pins seeded in order (`-msgr-ui-test-chats conversation-pinned`), so the fourth released the oldest:
+    /// the banner shows the newest pin with "1 of 3", and a tap advances it to "2 of 3". The edited reply reads
+    /// "Edited ·" and carries its reaction pills.
+    @MainActor
+    func testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter() {
+        let app = Self.openConversation(fixture: "conversation-pinned")
+
+        let banner = Self.element("conversation-pinned-banner", in: app)
+        XCTAssertTrue(banner.waitForExistence(timeout: 10), "no pinned banner")
+        XCTAssertGreaterThanOrEqual(banner.frame.height, 44)
+        let text = Self.element("conversation-pinned-text", in: app)
+        XCTAssertEqual(text.label, "Pinned: Free at 6. Calling then.")
+        let counter = Self.element("conversation-pinned-counter", in: app)
+        XCTAssertEqual(counter.label, "1 of 3")
+
+        banner.tap()
+
+        let advanced = NSPredicate(format: "label == '2 of 3'")
+        let expectation = XCTNSPredicateExpectation(predicate: advanced, object: counter)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "the counter did not advance")
+
+        let status = Self.element("message-status-mara-okafor-1402", in: app)
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "no status line")
+        XCTAssertTrue(status.label.hasPrefix("Edited · "), status.label)
+        XCTAssertTrue(Self.element("message-reactions-mara-okafor-1402", in: app).exists, "no reaction pills")
+    }
+
     // MARK: - Helpers
 
     @MainActor
-    private static func openConversation() -> XCUIApplication {
+    private static func openConversation(fixture: String = "conversation") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation"]
+        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture]
         app.launch()
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")

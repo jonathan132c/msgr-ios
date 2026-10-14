@@ -158,6 +158,25 @@ public struct MsgrClient: Sendable {
         }
     }
 
+    // MARK: - Blocks (device auth, MSGR-5.7-IOS)
+
+    /// `PUT /accounts/blocks/{aci}` (no body, 204): blocks `aci` for this account. Idempotent. The aci is one
+    /// percent-encoded path segment and, like every URL here, is never logged.
+    public func block(aci: String) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.put, ["accounts", "blocks", aci], auth: .device)
+    }
+
+    /// `DELETE /accounts/blocks/{aci}` (204): unblocks `aci`. Idempotent.
+    public func unblock(aci: String) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.delete, ["accounts", "blocks", aci], auth: .device)
+    }
+
+    /// `GET /accounts/blocks`: every aci this account blocked (`{blocks: [aci, ...]}`), for the launch reconcile.
+    public func blockedAcis() async throws(MsgrAPIError) -> [String] {
+        let list: BlockList = try await send(.get, ["accounts", "blocks"], auth: .device)
+        return list.blocks
+    }
+
     // MARK: - Live delivery (device auth)
 
     /// The upgrade request for the live-delivery websocket (`GET /v1/websocket`, MSGR-4.7-IOS): the device-auth

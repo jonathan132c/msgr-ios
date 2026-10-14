@@ -19,7 +19,8 @@ final class EnvelopeProcessorTests: XCTestCase {
         }
     }
 
-    /// Alice and Bob, Alice able to send to Bob (in `conversation`) and Bob to answer.
+    /// Alice and Bob, Alice able to send to Bob (in `conversation`) and Bob to answer. Bob already has an accepted chat
+    /// with Alice (MSGR-5.7-IOS: otherwise her first text would be a message request and his receipts held).
     private struct Pair {
         let alice: MessagingParty
         let bob: MessagingParty
@@ -32,6 +33,7 @@ final class EnvelopeProcessorTests: XCTestCase {
         let bob = try MessagingFixture.party("bob", in: root)
         try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
         bob.server.on(bob.putMessages(to: alice.aci), ProtocolFixture.accepted)
+        _ = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
         return try Pair(
             alice: alice,
             bob: bob,

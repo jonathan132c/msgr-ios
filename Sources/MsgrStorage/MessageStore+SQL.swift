@@ -34,6 +34,17 @@ extension MessageStore {
             try applyUnsupported(timestamp: timestamp, from: source, db: db)
         case let .undecryptable(timestamp):
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
+        case let .reaction(target, emoji, remove, timestamp):
+            try applyReaction(
+                target: target,
+                change: ReactionChange(emoji: emoji, remove: remove, timestamp: timestamp),
+                from: source,
+                db: db
+            )
+        case let .edit(targetTimestamp, body, timestamp):
+            try applyEdit(targetTimestamp: targetTimestamp, body: body, timestamp: timestamp, from: source, db: db)
+        case let .pin(target, unpin, timestamp):
+            try applyPin(target: target, unpin: unpin, timestamp: timestamp, from: source, db: db)
         }
     }
 
@@ -140,7 +151,7 @@ extension MessageStore {
     }
 
     /// Inserts a body-less incoming system row of `type` in the sender's direct conversation (created when absent).
-    private static func insertSystemRow(
+    static func insertSystemRow(
         _ type: SystemMessageType,
         timestamp: Int64,
         from source: EnvelopeSource,
@@ -177,14 +188,19 @@ extension MessageStore {
         )
     }
 
-    /// The direct conversation with `aci` (lowercased), created untitled when none exists.
+    /// The direct conversation with `aci` (lowercased), created untitled when none exists. Only the RECEIVE path
+    /// creates through here, so a conversation it creates is a message request (MSGR-5.7-IOS): an incoming envelope
+    /// from an aci with no conversation — and so no message this device ever sent it — is `pending`. A conversation
+    /// the user starts is created by `ConversationStore.openOrCreateDirectConversation`, `accepted`.
     static func directConversation(_ db: Database, creatingFor aci: String) throws -> String {
         if let existing = try directConversation(db, of: aci) {
             return existing
         }
         let id = UUID().uuidString.lowercased()
         try db.execute(
-            sql: "INSERT INTO conversations (id, kind, recipient_aci) VALUES (?, 'direct', ?)",
+            sql: """
+            INSERT INTO conversations (id, kind, recipient_aci, request_state) VALUES (?, 'direct', ?, 'pending')
+            """,
             arguments: [id, aci]
         )
         return id
@@ -253,7 +269,7 @@ extension MessageStore {
             sql: """
             SELECT * FROM (
                 SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
-                    m.quote_text, m.rowid AS row_order,
+                    m.quote_text, m.edited_at, m.rowid AS row_order,
                     CASE
                         WHEN m.quote_timestamp IS NULL THEN NULL
                         WHEN m.quote_author_aci = c.recipient_aci THEN 'peer'
@@ -273,14 +289,24 @@ extension MessageStore {
             """,
             arguments: [conversationID, limit]
         )
+        let reactions = try fetchReactions(db, conversationID)
+        guard let requestState = ConversationRequestState(rawValue: conversation["request_state"]) else {
+            throw MsgrStorageError.corruptRecord
+        }
         return try ConversationSnapshot(
             id: conversation["id"],
             title: conversation["title"],
             isVerified: conversation["is_verified"],
             timerSeconds: conversation["timer_seconds"],
             typingSince: typingSince,
-            messages: rows.map(message(from:)),
-            safetyNumberChanged: conversation["safety_number_changed"]
+            messages: rows.map { row in
+                let id: String = row["id"]
+                return try message(from: row, reactions: reactions[id] ?? [])
+            },
+            safetyNumberChanged: conversation["safety_number_changed"],
+            pinnedMessageIDs: fetchPinnedIDs(db, conversationID),
+            requestState: requestState,
+            isBlocked: conversation["blocked"]
         )
     }
 
@@ -290,7 +316,7 @@ extension MessageStore {
         try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.title, c.timer_seconds,
+            SELECT c.id, c.title, c.timer_seconds, c.request_state, c.blocked,
                 \(verifiedSQL) AS is_verified,
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
@@ -303,7 +329,7 @@ extension MessageStore {
 
     /// One `ConversationMessage` from a `fetchSnapshot` row; the quote author arrives resolved to me / peer / unknown,
     /// never an aci.
-    private static func message(from row: Row) throws -> ConversationMessage {
+    private static func message(from row: Row, reactions: [MessageReaction]) throws -> ConversationMessage {
         guard let direction = MessageDirection(rawValue: row["direction"]),
               let kind = MessageKind(rawValue: row["kind"])
         else { throw MsgrStorageError.corruptRecord }
@@ -321,7 +347,9 @@ extension MessageStore {
             quote: quoteAuthor.map { raw in
                 guard let author = QuoteAuthor(rawValue: raw) else { throw MsgrStorageError.corruptRecord }
                 return QuotePreview(author: author, text: row["quote_text"])
-            }
+            },
+            editedAt: row["edited_at"],
+            reactions: reactions
         )
     }
 

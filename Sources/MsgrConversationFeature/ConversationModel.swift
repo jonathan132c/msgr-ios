@@ -16,6 +16,10 @@ import Observation
 ///   draft; `acceptSafetyNumber()` accepts through the `SafetyNumberVerifying` seam, and the next snapshot unblocks.
 ///   An accept that throws sets `acceptFailed` (the banner says so); the next accept, or an unblocked snapshot, clears
 ///   it, so it never outlives the change it reported.
+/// - Message requests and blocks (MSGR-5.7-IOS): `composerMode` follows the snapshot — a pending request shows Accept /
+///   Block / Report and a blocked peer "You blocked this person · Unblock" instead of the composer; while either holds,
+///   `send()` sends nothing and the screen never reports itself viewed (no read receipt), and the messaging layer
+///   refuses typing and receipts too. Reactions, edits and pins go through the seam (`ConversationModel+Interactions`).
 /// - Nothing here reaches the network or logs: sending goes through the injected `ConversationMessaging`.
 /// - The store is opened lazily by the injected factory on `start()`; a failure is `.failed`, retried by the next
 ///   `start()`.
@@ -49,15 +53,25 @@ public final class ConversationModel {
     /// "Mara is typing" while the peer's last `started` is under 15 s old; nil otherwise.
     public private(set) var typingText: String?
     /// The reply the next send quotes (set by swiping a bubble), or nil.
-    public private(set) var quote: QuoteDraft?
+    public internal(set) var quote: QuoteDraft?
     /// The last send threw (the screen shows "Message not sent."); cleared by the next send.
-    public private(set) var sendFailed = false
+    public internal(set) var sendFailed = false
     /// The peer's safety number changed and was not accepted yet: the composer shows the change and "Accept new safety
     /// number" instead of Send.
     public private(set) var isSendBlocked = false
     /// The last "Accept new safety number" threw (the blocked banner shows "Could not save. Try again."); cleared by
     /// the next accept and once the snapshot is no longer blocked.
     public private(set) var acceptFailed = false
+    /// What replaces the composer (MSGR-5.7-IOS).
+    public private(set) var composerMode = ComposerMode.compose
+    /// The pinned banner ("Pinned: <text>", "1 of 3"), or nil without pins (MSGR-5.7-IOS).
+    public internal(set) var pinnedBanner: PinnedBannerContent?
+    /// The own message the composer is editing (its draft replaces the body on Send), or nil.
+    public internal(set) var editingMessageID: String?
+    /// A one-line notice under the list: Report's "Blocked and removed. …", or that a request action failed.
+    public internal(set) var requestNotice: String?
+    /// The last reaction, edit, pin or delete could not be completed.
+    public internal(set) var interactionFailed = false
 
     /// "Your safety number with <name> has changed": the blocked composer's banner.
     public var safetyNumberChangedText: String {
@@ -89,17 +103,21 @@ public final class ConversationModel {
     }
 
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore
-    @ObservationIgnored private let messaging: any ConversationMessaging
+    @ObservationIgnored let messaging: any ConversationMessaging
     @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
-    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
-    @ObservationIgnored private let presenter: ConversationPresenter
+    @ObservationIgnored let presenter: ConversationPresenter
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private var typingExpiry: Task<Void, Never>?
     @ObservationIgnored private var idleStop: Task<Void, Never>?
     @ObservationIgnored private var throttle = TypingThrottle()
-    @ObservationIgnored private var snapshot: ConversationSnapshot?
+    @ObservationIgnored private(set) var snapshot: ConversationSnapshot?
     @ObservationIgnored private var reportedUnread: Set<String> = []
+    /// The opened store (Delete for me writes through it).
+    @ObservationIgnored private(set) var store: MessageStore?
+    /// Which pin the banner shows (advanced by each tap).
+    @ObservationIgnored var pinnedIndex = 0
 
     /// `makeStore` opens the encrypted store; `messaging` sends; `safetyNumbers` backs the Verify screen and Accept;
     /// `now`, `calendar` and `locale` format times and drive the typing schedule; `sleep` waits out the 5 s idle and
@@ -135,6 +153,7 @@ public final class ConversationModel {
             phase = .failed
             return
         }
+        self.store = store
         let stream = store.conversation(conversationID)
         observation = Task { [weak self] in
             do {
@@ -175,11 +194,16 @@ public final class ConversationModel {
     }
 
     /// Sends the draft (trimmed) with the pending quote, then clears both. A blank draft sends nothing; neither does
-    /// a changed safety number (`isSendBlocked`), which keeps the draft. A send that throws sets `sendFailed`; the next
-    /// send clears it.
+    /// a changed safety number (`isSendBlocked`), which keeps the draft, nor a pending request or a block. While an
+    /// own message is being edited (`editingMessageID`) the draft replaces its body instead. A send that throws sets
+    /// `sendFailed`; the next send clears it.
     public func send() {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty, !isSendBlocked else { return }
+        guard !body.isEmpty, !isSendBlocked, composerMode == .compose else { return }
+        if let editing = editingMessageID {
+            sendEdit(messageID: editing, body: body)
+            return
+        }
         let quoteID = quote?.messageID
         let stop = throttle.messageSent(at: now())
         idleStop?.cancel()
@@ -229,6 +253,8 @@ public final class ConversationModel {
     }
 
     private func composerChanged() {
+        // No typing indicator reaches a pending request or a blocked peer (MSGR-5.7-IOS).
+        guard composerMode == .compose else { return }
         let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
         if let action {
             sendTyping(action)
@@ -243,7 +269,7 @@ public final class ConversationModel {
         }
     }
 
-    private func sendTyping(_ action: TypingAction) {
+    func sendTyping(_ action: TypingAction) {
         let messaging = messaging
         let conversationID = conversationID
         Task { try? await messaging.sendTyping(action, conversationID: conversationID) }
@@ -259,8 +285,13 @@ public final class ConversationModel {
         if !snapshot.safetyNumberChanged {
             acceptFailed = false
         }
+        composerMode = ConversationPresenter.composerMode(for: snapshot)
+        pinnedBanner = presenter.pinnedBanner(for: snapshot, index: pinnedIndex)
         if let quoted = quote, !rows.contains(where: { $0.id == quoted.messageID }) {
             quote = nil
+        }
+        if let editing = editingMessageID, !rows.contains(where: { $0.id == editing }) {
+            editingMessageID = nil
         }
         phase = .ready
         refreshTyping()
@@ -294,7 +325,9 @@ public final class ConversationModel {
 
     /// Calls `conversationViewed` when visible, active and the unread set changed since the last call.
     private func reportViewedIfNeeded() {
-        guard isVisible, isAppActive, let snapshot else { return }
+        guard isVisible, isAppActive, let snapshot,
+              snapshot.requestState == .accepted, !snapshot.isBlocked
+        else { return }
         let unread = Set(
             snapshot.messages
                 .filter { $0.direction == .incoming && $0.kind == .text && $0.status != .read }

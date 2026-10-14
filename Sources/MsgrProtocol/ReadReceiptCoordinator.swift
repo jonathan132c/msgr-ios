@@ -9,6 +9,9 @@ import MsgrStorage
 ///   here, so the local unread state clears either way.
 /// - A sender whose receipt could not be submitted keeps its rows unread, so the next view retries; the first such
 ///   failure is rethrown after the rest are marked.
+/// - MSGR-5.7-IOS: while the conversation is a pending message request or its peer is blocked, viewing it does
+///   NOTHING — no receipt is submitted and no row is marked read — so Accept can still send the held delivery receipts
+///   and the next view the read receipts.
 /// - Nothing here logs.
 public struct ReadReceiptCoordinator: Sendable {
     let messages: MessageStore
@@ -23,12 +26,7 @@ public struct ReadReceiptCoordinator: Sendable {
     /// receipts were submitted (0 when nothing was unread or Read receipts is off).
     @discardableResult
     public func conversationViewed(conversationID: String) async throws(MessageSendFailure) -> Int {
-        let unread: [UnreadIncoming]
-        do {
-            unread = try messages.unreadIncoming(conversationID: conversationID)
-        } catch {
-            throw .storage
-        }
+        guard let unread = try viewableUnread(conversationID) else { return 0 }
         var bySender: [String: [UnreadIncoming]] = [:]
         var order: [String] = []
         for message in unread {
@@ -62,5 +60,18 @@ public struct ReadReceiptCoordinator: Sendable {
             throw firstFailure
         }
         return submitted
+    }
+
+    /// The unread incoming texts a view may report, or nil when nothing may be reported: the conversation is unknown,
+    /// a pending message request, or blocked (MSGR-5.7-IOS).
+    private func viewableUnread(_ conversationID: String) throws(MessageSendFailure) -> [UnreadIncoming]? {
+        do {
+            guard try messages.access(conversationID: conversationID).allowsReceiptsAndTyping else { return nil }
+            return try messages.unreadIncoming(conversationID: conversationID)
+        } catch MsgrStorageError.conversationNotFound {
+            return nil
+        } catch {
+            throw .storage
+        }
     }
 }

@@ -139,7 +139,7 @@ struct AppEnvironment: Sendable {
         }
         #if DEBUG
             if UITestLaunchMode.isActive() {
-                guard UITestLaunchMode.chatsFixture() == .conversation else {
+                guard [.conversation, .conversationPinned].contains(UITestLaunchMode.chatsFixture()) else {
                     return ConversationModel(
                         conversationID: conversationID,
                         makeStore: makeStore,
