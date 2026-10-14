@@ -2,16 +2,15 @@ import Foundation
 import MsgrAPI
 import MsgrConversationFeature
 import MsgrProtocol
+import MsgrSettingsFeature
 import MsgrStorage
 import Observation
 
 /// Posts the local "new message" notification. The live one is `LocalMessageNotifier` (iOS only); macOS builds get
-/// none. Implementations receive only a display title — never a body, an aci or a number.
+/// none. Implementations receive a display title and an opaque local message id — never a body, aci or number.
 protocol NewMessageNotifying: Sendable {
-    /// Asks for alert / sound permission (once per process is enough; repeats are no-ops for the system).
-    func requestAuthorization() async
     /// Shows "New message" under `title`.
-    func notify(title: String) async
+    func notify(title: String, messageID: String) async
 }
 
 /// Live delivery from the shell (MSGR-4.7-IOS): owns the registered device's `DeliveryCoordinator` — the websocket
@@ -31,6 +30,14 @@ protocol NewMessageNotifying: Sendable {
 ///   early; either way what was stored is reported and the rest stays queued for the next drain.
 /// - The push token is sent hex-encoded with `PUT /accounts/push` and never logged; `signOut` deletes it
 ///   (best-effort) and stops the coordinator. Nothing here logs.
+/// - MSGR-2.9-IOS: a transient token-upload failure (offline, 5xx, 408, 429) is retried with a bounded backoff (1 s,
+///   2 s, 4 s, 8 s: at most `pushTokenAttempts` tries), and a token the server has not confirmed is sent again on the
+///   next foreground. The first foreground asks for notification permission only while it is `.notDetermined` — an
+///   upgraded account's earlier choice is never re-requested — and the user-invoked Notifications screen covers the
+///   rest. Each foreground also runs the profile lifecycle (owed and stale peer fetches, the own profile's owed
+///   upload, the unsynced "Who can find me by number"). A new text whose conversation is still untitled waits at most
+///   `profileWaitBudget` for the peer's profile before the notification is posted, so its title is the name when it
+///   can be.
 @Observable
 @MainActor
 final class DeliveryModel {
@@ -45,6 +52,8 @@ final class DeliveryModel {
     struct Parts: Sendable {
         let coordinator: DeliveryCoordinator
         let messages: MessageStore
+        /// The profile lifecycle (MSGR-2.9-IOS); nil when it could not be built (it is retried by the next build).
+        var profiles: ProfileHub.Parts?
     }
 
     /// The coordinator's callbacks, routed back to the model.
@@ -62,44 +71,90 @@ final class DeliveryModel {
     @ObservationIgnored private let client: MsgrClient
     @ObservationIgnored private let makeParts: @Sendable (Hooks) throws -> Parts
     @ObservationIgnored private let notifier: (any NewMessageNotifying)?
+    @ObservationIgnored private let authorizer: (any NotificationAuthorizing)?
     @ObservationIgnored private let registerForPush: @MainActor () -> Void
+    @ObservationIgnored private let sleep: UploadBackoff.Sleeper
     @ObservationIgnored private var parts: Parts?
     @ObservationIgnored private var isAppActive = false
     @ObservationIgnored private var askedForNotifications = false
     @ObservationIgnored private var coalescer = NewMessageCoalescer()
+    /// The latest APNs token and whether the server confirmed it (re-sent on foreground until it has).
+    @ObservationIgnored private var pushToken: Data?
+    @ObservationIgnored private var confirmedPushToken: Data?
+    @ObservationIgnored private var pushUpload: Task<Bool, Never>?
+    @ObservationIgnored private var profileLifecycle: Task<Void, Never>?
+    /// The first foreground's permission check, for callers that must wait for it.
+    @ObservationIgnored private(set) var permissionCheck: Task<Void, Never>?
 
     /// How long a push wake's drain may run: headroom inside the ~30 s iOS gives a content-available wake.
     static let pushDrainBudget: Duration = .seconds(20)
+    /// How many times one token upload is tried before waiting for the next foreground.
+    static let pushTokenAttempts = 5
+    /// The longest a new-text notification waits for the peer's profile (inside the push wake's budget).
+    static let profileWaitBudget: Duration = .seconds(2)
 
     /// `client` carries the device credential (push token routes); `makeParts` opens the database and builds the
-    /// coordinator; `registerForPush` asks the system for an APNs token (UIKit only).
+    /// coordinator; `authorizer` reads and requests notification permission; `registerForPush` asks the system for an
+    /// APNs token (UIKit only); `sleep` paces the token retry (tests inject one).
     init(
         client: MsgrClient,
         makeParts: @escaping @Sendable (Hooks) throws -> Parts,
         notifier: (any NewMessageNotifying)?,
-        registerForPush: @escaping @MainActor () -> Void = {}
+        authorizer: (any NotificationAuthorizing)? = nil,
+        registerForPush: @escaping @MainActor () -> Void = {},
+        sleep: @escaping UploadBackoff.Sleeper = UploadBackoff.taskSleep
     ) {
         self.client = client
         self.makeParts = makeParts
         self.notifier = notifier
+        self.authorizer = authorizer
         self.registerForPush = registerForPush
+        self.sleep = sleep
     }
 
     // MARK: - Lifecycle
 
-    /// The app became active: connect (cancelling a pending background disconnect), and on the first call ask for
-    /// notification permission and an APNs token.
+    /// The app became active: connect (cancelling a pending background disconnect); on the first call register for an
+    /// APNs token and ask for notification permission if it was never decided; re-send an unconfirmed push token; run
+    /// the profile lifecycle.
     func foreground() {
         isAppActive = true
         if !askedForNotifications {
             askedForNotifications = true
             registerForPush()
-            if let notifier {
-                Task { await notifier.requestAuthorization() }
+            if let authorizer {
+                permissionCheck = Task { await Self.requestIfUndetermined(authorizer) }
             }
         }
-        guard state == .live, let coordinator = resolve()?.coordinator else { return }
+        if let pushToken, pushToken != confirmedPushToken, pushUpload == nil {
+            registerPushToken(pushToken)
+        }
+        guard state == .live, let parts = resolve() else { return }
+        let coordinator = parts.coordinator
         Task { await coordinator.enterForeground() }
+        if let profiles = parts.profiles {
+            profileLifecycle = Task { await Self.runProfileLifecycle(profiles) }
+        }
+    }
+
+    /// The last foreground's profile work, for callers that must wait for it.
+    var pendingProfileLifecycle: Task<Void, Never>? {
+        profileLifecycle
+    }
+
+    /// The first-foreground permission request: only while undetermined, so a decided choice (an upgraded build-8
+    /// account's included) is never re-requested.
+    nonisolated static func requestIfUndetermined(_ authorizer: any NotificationAuthorizing) async {
+        guard await authorizer.status() == .notDetermined else { return }
+        _ = await authorizer.requestAlertSound()
+    }
+
+    /// One foreground's profile work: owed and stale peer fetches, the own profile's owed upload, discoverability.
+    nonisolated static func runProfileLifecycle(_ profiles: ProfileHub.Parts) async {
+        await profiles.refresher.refreshPending()
+        await profiles.refresher.refreshStale(olderThan: ProfileHub.staleAfter)
+        _ = try? await profiles.manager.uploadIfNeeded()
+        await profiles.discoverability.syncIfNeeded()
     }
 
     /// The app entered the background: the socket closes after the 10 s grace.
@@ -125,11 +180,60 @@ final class DeliveryModel {
     }
 
     /// Registers the APNs `token` with the server (`PUT /accounts/push`, idempotent); called on every launch and token
-    /// change. A failure is retried by the next launch.
-    func registerPushToken(_ token: Data) {
+    /// change. Transient failures are retried (`uploadPushToken`); a token still unconfirmed is sent again on the next
+    /// foreground.
+    @discardableResult
+    func registerPushToken(_ token: Data) -> Task<Bool, Never> {
+        pushToken = token
+        pushUpload?.cancel()
+        let upload = Task { [weak self] in
+            guard let self else { return false }
+            let confirmed = await uploadPushToken(token)
+            pushUpload = nil
+            return confirmed
+        }
+        pushUpload = upload
+        return upload
+    }
+
+    /// The token upload in flight (a foreground re-send included), for callers that must wait for it.
+    var pendingPushUpload: Task<Bool, Never>? {
+        pushUpload
+    }
+
+    /// `PUT /accounts/push` for `token`, retried on a transient failure up to `pushTokenAttempts` times with the
+    /// `UploadBackoff` delays; true once the server confirmed it. A permanent refusal (401, 4xx) or a cancelled wait
+    /// stops at once. The token is never logged, and no error carries it.
+    @discardableResult
+    func uploadPushToken(_ token: Data) async -> Bool {
         let request = PushTokenRequest(token: token.map { String(format: "%02x", $0) }.joined())
-        let client = client
-        Task { try? await client.setPushToken(request) }
+        for attempt in 1 ... Self.pushTokenAttempts {
+            do {
+                try await client.setPushToken(request)
+                if pushToken == nil || pushToken == token {
+                    confirmedPushToken = token
+                }
+                return true
+            } catch where Self.isTransient(error) && attempt < Self.pushTokenAttempts {
+                do {
+                    try await sleep(UploadBackoff.delay(afterFailures: attempt))
+                } catch {
+                    return false
+                }
+            } catch {
+                return false
+            }
+        }
+        return false
+    }
+
+    /// Worth retrying: no response, a missing credential, 408, 429 or any 5xx.
+    nonisolated static func isTransient(_ error: MsgrAPIError) -> Bool {
+        switch error {
+        case .transport, .rateLimited: true
+        case let .http(status, _): status == 408 || status >= 500
+        default: false
+        }
     }
 
     /// Signing out (re-registering): unregister the push token (best-effort) and stop delivery for good.
@@ -165,14 +269,45 @@ final class DeliveryModel {
         state = .signedInElsewhere
     }
 
-    private func newText(messageID: String) async {
-        guard !isAppActive, let notifier, let messages = parts?.messages else { return }
-        let title = await Self.notificationTitle(messageID: messageID) {
-            try? messages.notificationTitle(messageID: $0)
+    /// A text was stored (the coordinator's `onNewText`): post its local notification when the app is not active.
+    func newText(messageID: String) async {
+        guard !isAppActive, let notifier, let parts else { return }
+        let messages = parts.messages
+        let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
+        var title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
+        if title == ConversationPresenter.name(nil), let refresher = parts.profiles?.refresher {
+            // Untitled: the text may just have shared the sender's key. Give the profile fetch a bounded moment.
+            await Self.waitBriefly(Self.profileWaitBudget, sleep: sleep) { await refresher.refreshPending() }
+            title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
         }
         // The lookup suspended: the app may have become active meanwhile.
         guard !isAppActive, coalescer.admits(title) else { return }
-        await notifier.notify(title: title)
+        await notifier.notify(title: title, messageID: messageID)
+    }
+
+    /// Runs `work` on its own task and waits for it at most `budget`: whichever finishes first — the work or the
+    /// budget — ends the wait. The work itself is never cancelled by the wait running out (a cancelled fetch would be
+    /// recorded as a failure), and the wait never outlasts the budget (a task group would, since it waits for every
+    /// child, and awaiting a task's value is not cancellable).
+    nonisolated static func waitBriefly(
+        _ budget: Duration,
+        sleep: @escaping UploadBackoff.Sleeper,
+        _ work: @escaping @Sendable () async -> Void
+    ) async {
+        let running = Task { await work() }
+        let first = FirstFinisher()
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            first.arm(continuation)
+            Task {
+                await running.value
+                first.finish()
+            }
+            let timer = Task {
+                try? await sleep(budget)
+                first.finish()
+            }
+            first.onFinish { timer.cancel() }
+        }
     }
 
     /// The notification title for `messageID` ("Unknown" when untitled), looked up OFF the main actor: `lookup` is a
@@ -200,5 +335,43 @@ enum DeliveryHub {
         let environment = AppEnvironment.launch
         guard case let .registered(credential) = environment.credentialStore.launchState() else { return nil }
         return environment.makeDelivery(credential: credential, preKeySetup: nil)
+    }
+}
+
+/// Resumes one continuation exactly once, for whichever of several racers finishes first.
+private final class FirstFinisher: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Never>?
+    private var finished = false
+    private var cleanup: (@Sendable () -> Void)?
+
+    func arm(_ continuation: CheckedContinuation<Void, Never>) {
+        lock.withLock { self.continuation = continuation }
+    }
+
+    /// Runs `body` once the race is decided (at once if it already is).
+    func onFinish(_ body: @escaping @Sendable () -> Void) {
+        let runNow = lock.withLock {
+            guard !finished else { return true }
+            cleanup = body
+            return false
+        }
+        if runNow {
+            body()
+        }
+    }
+
+    func finish() {
+        let (resume, cleanup) = lock.withLock { () -> (CheckedContinuation<Void, Never>?, (@Sendable () -> Void)?) in
+            guard !finished else { return (nil, nil) }
+            finished = true
+            defer {
+                continuation = nil
+                self.cleanup = nil
+            }
+            return (continuation, self.cleanup)
+        }
+        resume?.resume()
+        cleanup?()
     }
 }

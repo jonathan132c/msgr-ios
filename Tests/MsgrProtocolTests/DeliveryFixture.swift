@@ -78,7 +78,8 @@ enum DeliveryFixture {
         socketBase: URL? = nil,
         clock: PreKeyClock = .system,
         afterDrain: @escaping @Sendable () async -> Void = {},
-        onNewText: @escaping @Sendable (String) async -> Void = { _ in }
+        onNewText: @escaping @Sendable (String) async -> Void = { _ in },
+        profiles: ProfileRefresher? = nil
     ) throws -> DeliveryCoordinator {
         let request = try socketBase.map { base in
             try MsgrClient(
@@ -103,7 +104,8 @@ enum DeliveryFixture {
             },
             clock: clock,
             afterDrain: afterDrain,
-            onNewText: onNewText
+            onNewText: onNewText,
+            profiles: profiles
         )
     }
 }

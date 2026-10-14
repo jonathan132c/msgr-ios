@@ -25,7 +25,8 @@ final class PreferencesStoreTests: XCTestCase {
         appLock: true,
         blockScreenshots: false,
         alwaysRelayCalls: true,
-        registrationLockOn: true
+        registrationLockOn: true,
+        findByNumber: .nobody
     )
 
     func testAWriteReadsBackWhole() throws {
@@ -120,5 +121,40 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertThrowsError(try PreferencesStore(database: database).readUsername()) { error in
             XCTAssertEqual(error as? MsgrStorageError, .corruptRecord)
         }
+    }
+
+    // MARK: - Who can find me by number (MSGR-2.9-IOS)
+
+    func testFindByNumberIsUnsyncedUntilTheServerConfirmsTheStoredValue() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        let store = PreferencesStore(database: database)
+        XCTAssertEqual(try store.pendingDiscoverability(), .everyone, "a fresh install's choice has not been sent")
+        XCTAssertTrue(try store.markDiscoverabilitySynced(.everyone))
+        XCTAssertNil(try store.pendingDiscoverability())
+
+        var prefs = try store.read()
+        prefs.readReceipts = false
+        try store.write(prefs)
+        XCTAssertNil(try store.pendingDiscoverability(), "another switch must not re-send discoverability")
+
+        prefs.findByNumber = .nobody
+        try store.write(prefs)
+        XCTAssertEqual(try store.read().findByNumber, .nobody)
+        XCTAssertEqual(try store.pendingDiscoverability(), .nobody)
+        XCTAssertFalse(try store.markDiscoverabilitySynced(.everyone), "a stale confirmation marked the new value")
+        XCTAssertEqual(try store.pendingDiscoverability(), .nobody)
+        XCTAssertTrue(try store.markDiscoverabilitySynced(.nobody))
+        XCTAssertNil(try store.pendingDiscoverability())
+    }
+
+    func testAPreferencesWriteKeepsTheUsernameAndFindByNumber() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        let store = PreferencesStore(database: database)
+        try store.writeUsername(Username("mara.42"))
+        try store.write(changed)
+        XCTAssertEqual(try store.readUsername()?.value, "mara.42")
+        XCTAssertEqual(try store.read().findByNumber, .nobody)
     }
 }

@@ -14,6 +14,10 @@ import Observation
 ///   `RegistrationLockPin` rejects (fewer than 6 digits), is refused before any network call. Both strings are cleared
 ///   on submit and on dismiss; the PIN is never stored, saved or logged. `registrationLockOn` changes only after the
 ///   server answered 2xx, so the row reads the server's answer.
+/// - Who can find me by number (MSGR-2.9-IOS) is saved locally first, then sent through `DiscoverabilitySetting`; it is
+///   marked synced (`PrivacyPreferencesStoring.markDiscoverabilitySynced`) only after the server answered 2xx. A
+///   failed send keeps the local choice and says it will be sent later — the shell re-sends an unsynced choice on the
+///   next foreground. It never touches Who can see my number.
 @MainActor
 @Observable
 public final class PrivacySettingsModel {
@@ -25,6 +29,7 @@ public final class PrivacySettingsModel {
         case pinTooShort
         case couldNotSetPin
         case couldNotClearPin
+        case discoverabilityPending
 
         public var message: String {
             switch self {
@@ -34,6 +39,8 @@ public final class PrivacySettingsModel {
             case .pinTooShort: "Use at least \(RegistrationLockPin.minLength) digits."
             case .couldNotSetPin: "Could not set the PIN. Check your connection and try again."
             case .couldNotClearPin: "Could not turn off the registration lock. Try again."
+            case .discoverabilityPending:
+                "Saved on this phone. msgr will tell the server when you are back online."
             }
         }
     }
@@ -46,6 +53,8 @@ public final class PrivacySettingsModel {
 
     /// Whether the Who can see my number picker is up.
     public var isPickingVisibility = false
+    /// Whether the Who can find me by number picker is up (MSGR-2.9-IOS).
+    public var isPickingFindByNumber = false
     /// Whether the registration-lock options (change PIN / turn off) are up.
     public var isChoosingRegistrationLockAction = false
     /// Whether the PIN sheet is up.
@@ -60,17 +69,21 @@ public final class PrivacySettingsModel {
     @ObservationIgnored private let store: any PrivacyPreferencesStoring
     @ObservationIgnored private let registrationLock: any RegistrationLockSetting
     @ObservationIgnored private let appLock: AppLockController?
+    @ObservationIgnored private let discoverability: (any DiscoverabilitySetting)?
 
-    /// `appLock` is the shell's one controller (nil: the switch just stores the preference, as in previews).
+    /// `appLock` is the shell's one controller (nil: the switch just stores the preference, as in previews);
+    /// `discoverability` sends Who can find me by number (nil: stored only, as in previews and UI tests).
     public init(
         store: any PrivacyPreferencesStoring,
         registrationLock: any RegistrationLockSetting,
         appLock: AppLockController?,
-        account: AccountSummary = .unknown
+        account: AccountSummary = .unknown,
+        discoverability: (any DiscoverabilitySetting)? = nil
     ) {
         self.store = store
         self.registrationLock = registrationLock
         self.appLock = appLock
+        self.discoverability = discoverability
         self.account = account
         do {
             preferences = try store.load()
@@ -110,6 +123,28 @@ public final class PrivacySettingsModel {
 
     public func setNumberVisibility(_ visibility: NumberVisibility) {
         update { $0.numberVisibility = visibility }
+    }
+
+    /// Who can find me by number (MSGR-2.9-IOS): stored at once, then sent; synced only after a 2xx. True when the
+    /// server confirmed it (or nothing needed sending).
+    @discardableResult
+    public func setFindByNumber(_ value: FindByNumber) async -> Bool {
+        let before = preferences.findByNumber
+        update { $0.findByNumber = value }
+        guard preferences.findByNumber == value else { return false }
+        guard value != before || failure == .discoverabilityPending else { return true }
+        guard let discoverability else { return true }
+        do {
+            try await discoverability.set(byNumber: value.isDiscoverable)
+        } catch {
+            failure = .discoverabilityPending
+            return false
+        }
+        try? store.markDiscoverabilitySynced(value)
+        if failure == .discoverabilityPending {
+            failure = nil
+        }
+        return true
     }
 
     /// Turns App lock on or off through the shell's controller, then stores what the controller settled on.
@@ -232,7 +267,7 @@ extension PrivacySettingsModel.Failure {
     var isPinFailure: Bool {
         switch self {
         case .pinMismatch, .pinTooShort, .couldNotSetPin: true
-        case .couldNotLoad, .couldNotSave, .couldNotClearPin: false
+        case .couldNotLoad, .couldNotSave, .couldNotClearPin, .discoverabilityPending: false
         }
     }
 }

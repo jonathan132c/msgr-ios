@@ -29,6 +29,12 @@ import SwiftUI
 /// time and returning after more than 30 s locks again. The persisted Block screenshots preference is published as
 /// `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below. The Privacy screen's Username row pushes the Username
 /// screen (MSGR-4.9-IOS), built per push by `usernameFactory`.
+///
+/// Profiles (MSGR-2.9-IOS): a registered launch and a registration completion both create the account's one profile
+/// key off the main actor (`AppEnvironment.prepareProfiles`), so an account upgraded from build 8 gets its key without
+/// re-registering. The Settings tab's Profile and Notifications rows push their screens (`profileFactory`,
+/// `notificationsFactory`). When registration completes in an active scene the delivery model's foreground — APNs
+/// registration and the permission check — runs right away rather than waiting for a scene change.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -44,6 +50,7 @@ public struct ShellView: View {
         let route = environment.credentialStore.launchState()
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
+            environment.prepareProfiles(credential: credential)
             let setup = environment.makePreKeySetup(credential: credential)
             _preKeySetup = State(initialValue: setup)
             _chatList = State(initialValue: environment.makeChatList(credential: credential))
@@ -59,6 +66,7 @@ public struct ShellView: View {
             switch route {
             case .needsRegistration:
                 RegistrationRootView { credential in
+                    AppEnvironment.launch.prepareProfiles(credential: credential)
                     let setup = AppEnvironment.launch.makePreKeySetup(credential: credential)
                     setup?.start()
                     preKeySetup = setup
@@ -76,6 +84,7 @@ public struct ShellView: View {
                     ReregisterRequiredView {
                         let signingOut = delivery
                         Task { await signingOut?.signOut() }
+                        NotificationRoute.shared.clear()
                         delivery = nil
                         AppEnvironment.launch.credentialStore.clear()
                         preKeySetup = nil
@@ -92,7 +101,9 @@ public struct ShellView: View {
                         chatList: chatList,
                         makeConversation: conversationFactory,
                         privacy: privacy,
-                        makeUsername: usernameFactory
+                        makeUsername: usernameFactory,
+                        makeProfile: profileFactory,
+                        makeNotifications: notificationsFactory
                     )
                     .overlay(alignment: .top) {
                         if delivery?.state == .signedInElsewhere {
@@ -134,6 +145,18 @@ public struct ShellView: View {
         return {
             AppEnvironment.launch.makeUsername(credential: credential, privacy: privacy)
         }
+    }
+
+    /// The Profile screen (MSGR-2.9-IOS) for the registered credential; nil before registration.
+    private var profileFactory: ProfileFactory? {
+        guard case let .registered(credential) = route else { return nil }
+        return { AppEnvironment.launch.makeProfile(credential: credential) }
+    }
+
+    /// The Notifications screen (MSGR-2.9-IOS); nil before registration.
+    private var notificationsFactory: NotificationsFactory? {
+        guard case .registered = route else { return nil }
+        return { AppEnvironment.launch.makeNotificationSetup() }
     }
 
     /// The conversation screens for the registered credential (MSGR-4.6-IOS), or nil before registration.

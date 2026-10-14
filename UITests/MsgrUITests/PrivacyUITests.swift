@@ -74,6 +74,30 @@ final class PrivacyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["title-settings"].waitForExistence(timeout: 5), "Back did not pop Privacy")
     }
 
+    // MARK: - Who can find me by number (MSGR-2.9-IOS)
+
+    @MainActor
+    func testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber() {
+        let app = Self.openPrivacy()
+        let row = Self.element("privacy-row-find-by-number", in: app)
+        XCTAssertEqual(row.value as? String, "Everyone")
+        let seeNumber = Self.element("privacy-row-number-visibility", in: app).value as? String
+        row.tap()
+
+        let nobody = app.buttons["Nobody"]
+        XCTAssertTrue(nobody.waitForExistence(timeout: 5), "the chooser never opened")
+        nobody.tap()
+
+        let changed = NSPredicate(format: "value == %@", "Nobody")
+        expectation(for: changed, evaluatedWith: Self.element("privacy-row-find-by-number", in: app))
+        waitForExpectations(timeout: 5)
+        XCTAssertEqual(
+            Self.element("privacy-row-number-visibility", in: app).value as? String,
+            seeNumber,
+            "Who can see my number changed"
+        )
+    }
+
     // MARK: - App lock
 
     @MainActor

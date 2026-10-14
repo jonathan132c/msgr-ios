@@ -36,6 +36,10 @@ final class RouteStubURLProtocol: URLProtocol {
             lock.withLock { queues[key, default: []].append(contentsOf: responses) }
         }
 
+        func replace(_ responses: [RouteResponse], key: String) {
+            lock.withLock { queues[key] = responses }
+        }
+
         func record(_ request: URLRequest, host: String, key: String) -> RouteResponse? {
             lock.withLock {
                 captured[host, default: []].append(request)
@@ -83,6 +87,11 @@ final class RouteStubURLProtocol: URLProtocol {
         /// Queues `responses` (in order) for `route`, e.g. `"POST /v1/registration"`.
         func on(_ route: String, _ responses: RouteResponse...) {
             RouteStubURLProtocol.registry.enqueue(responses, key: host + " " + route)
+        }
+
+        /// Drops whatever is still queued for `route` and queues `responses` instead (a later phase of a test).
+        func replace(_ route: String, _ responses: RouteResponse...) {
+            RouteStubURLProtocol.registry.replace(responses, key: host + " " + route)
         }
 
         /// Holds the next request for `route` unanswered until `release(route)`; `arrived` runs once it is parked, so a

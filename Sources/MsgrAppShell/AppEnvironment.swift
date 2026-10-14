@@ -29,6 +29,10 @@ import MsgrStorage
 /// (`preferences`): the conversation's and delivery's `MessageSender`s read it on every receipt and typing send, the
 /// Privacy screen (`makePrivacySettings`) saves through it, and the app lock (`makeAppLock`) starts from it.
 ///
+/// Private profiles (MSGR-2.9-IOS) go through ONE `ProfileHub` (`profiles`, ProfileWiring.swift) over the same
+/// database: delivery's `MessageSender`, the conversation screens' sender and the Settings screens share its key,
+/// refresher and uploader; Find contacts (`makeContactDiscovery`, DiscoveryWiring.swift) is New message's.
+///
 /// The encrypted database is opened ONCE per process (`LaunchDatabase`) and shared, keeping the one-`DatabaseQueue`
 /// invariant. In a DEBUG UI-test launch it is a throwaway SQLCipher file in a fresh temporary directory, keyed through
 /// the in-memory keychain and optionally seeded (`-msgr-ui-test-chats`), so a UI test never touches the real
@@ -38,16 +42,19 @@ struct AppEnvironment: Sendable {
     let keychain: any KeychainStoring
     let database: LaunchDatabase
     let preferences: PrivacyPreferencesCache
+    let profiles: ProfileHub
 
     /// Built on first access (the first `ShellView`), exactly once.
     static let launch: AppEnvironment = {
         let keychain = makeKeychain()
         let database = makeDatabase(keychain: keychain)
+        let baseURL = MsgrBaseURL.requireFromMainBundle()
         return AppEnvironment(
-            baseURL: MsgrBaseURL.requireFromMainBundle(),
+            baseURL: baseURL,
             keychain: keychain,
             database: database,
-            preferences: PrivacyPreferencesCache(database: database)
+            preferences: PrivacyPreferencesCache(database: database),
+            profiles: ProfileHub(database: database, baseURL: baseURL)
         )
     }()
 
@@ -116,11 +123,18 @@ struct AppEnvironment: Sendable {
                     now: { now },
                     calendar: calendar,
                     locale: Locale(identifier: "en_US_POSIX"),
-                    usernameResolver: resolver
+                    usernameResolver: resolver,
+                    contactDiscovery: UITestLaunchMode.contactDiscovery(),
+                    openSystemSettings: {}
                 )
             }
         #endif
-        return ChatListModel(makeStore: makeStore, usernameResolver: resolver)
+        return ChatListModel(
+            makeStore: makeStore,
+            usernameResolver: resolver,
+            contactDiscovery: makeContactDiscovery(credential: credential),
+            openSystemSettings: { Self.openSystemSettings() }
+        )
     }
 
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
@@ -168,7 +182,8 @@ struct AppEnvironment: Sendable {
                 keychain: keychain,
                 baseURL: baseURL,
                 credential: credential,
-                preferences: { [preferences] in preferences.current() }
+                preferences: { [preferences] in preferences.current() },
+                profiles: profiles
             ),
             safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential)
         )
@@ -210,11 +225,13 @@ struct AppEnvironment: Sendable {
             }
         #endif
         let username = try? UsernamePreferenceStore(database: database).loadUsername()
+        let client = MsgrClient(baseURL: baseURL, credential: credential)
         return PrivacySettingsModel(
             store: preferences,
-            registrationLock: ClientRegistrationLock(client: MsgrClient(baseURL: baseURL, credential: credential)),
+            registrationLock: ClientRegistrationLock(client: client),
             appLock: appLock,
-            account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false)
+            account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false),
+            discoverability: ClientDiscoverability(client: client)
         )
     }
 
@@ -223,78 +240,6 @@ struct AppEnvironment: Sendable {
             LAContextAuthenticator()
         #else
             NoDeviceOwnerAuthentication()
-        #endif
-    }
-
-    /// Live delivery for the registered `credential` (MSGR-4.7-IOS), or nil in a DEBUG UI-test launch (no network,
-    /// no socket, no push). There is ONE per process (`DeliveryHub.current`): a second call returns it, now handing
-    /// drains' prekey rotation to `preKeySetup`. The database, the protocol stack (store, MessageStore, MessageSender,
-    /// EnvelopeProcessor) and the socket are built on the model's first trigger.
-    @MainActor
-    func makeDelivery(credential: DeviceCredential, preKeySetup: PreKeySetupModel?) -> DeliveryModel? {
-        #if DEBUG
-            if UITestLaunchMode.isActive() {
-                return nil
-            }
-        #endif
-        if let existing = DeliveryHub.current {
-            existing.preKeySetup = preKeySetup ?? existing.preKeySetup
-            return existing
-        }
-        let keychain = keychain
-        let launchDatabase = database
-        let preferences = preferences
-        let client = MsgrClient(baseURL: baseURL, credential: credential)
-        let delivery = DeliveryModel(
-            client: client,
-            makeParts: { hooks in
-                let database = try launchDatabase.database()
-                let store = MsgrSignalProtocolStore(database: database, keychain: keychain)
-                let messages = MessageStore(database: database)
-                let processor = EnvelopeProcessor(
-                    store: store,
-                    messages: messages,
-                    sender: MessageSender(
-                        store: store,
-                        messages: messages,
-                        client: client,
-                        preferences: { preferences.current() }
-                    ),
-                    localAci: credential.aci,
-                    localDeviceId: credential.deviceId
-                )
-                let request = try client.webSocketRequest()
-                let coordinator = DeliveryCoordinator(
-                    processor: processor,
-                    messages: messages,
-                    client: client,
-                    makeSocket: { onEvent in MessageSocket(request: request, onEvent: onEvent) },
-                    afterDrain: hooks.afterDrain,
-                    onNewText: hooks.onNewText,
-                    onReplaced: hooks.onReplaced
-                )
-                return DeliveryModel.Parts(coordinator: coordinator, messages: messages)
-            },
-            notifier: Self.makeNotifier(),
-            registerForPush: Self.registerForPush
-        )
-        delivery.preKeySetup = preKeySetup
-        DeliveryHub.current = delivery
-        return delivery
-    }
-
-    private static func makeNotifier() -> (any NewMessageNotifying)? {
-        #if os(iOS)
-            LocalMessageNotifier()
-        #else
-            nil
-        #endif
-    }
-
-    @MainActor
-    private static func registerForPush() {
-        #if canImport(UIKit)
-            UIApplication.shared.registerForRemoteNotifications()
         #endif
     }
 

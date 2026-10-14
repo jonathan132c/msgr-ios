@@ -201,4 +201,61 @@ final class PrivacySettingsModelTests: XCTestCase {
             AccountSummary(username: "rowan.42", linkedDevices: LinkedDeviceCount(linked: 2, limit: 5), backupsOn: true)
         )
     }
+
+    // MARK: - Who can find me by number (MSGR-2.9-IOS AC6)
+
+    func testNobodySendsExactlyByNumberFalseAndIsSyncedOnlyAfterTheServerAnswered() async {
+        let store = SyncRecordingPreferences()
+        let discoverability = RecordingDiscoverability()
+        let model = PrivacySettingsModel(
+            store: store,
+            registrationLock: RecordingRegistrationLock(),
+            appLock: nil,
+            discoverability: discoverability
+        )
+
+        let confirmed = await model.setFindByNumber(.nobody)
+
+        XCTAssertTrue(confirmed)
+        XCTAssertEqual(discoverability.requests, [false])
+        XCTAssertEqual(store.current.findByNumber, .nobody)
+        XCTAssertEqual(store.synced, [.nobody])
+        XCTAssertEqual(store.current.numberVisibility, PrivacyPreferences.defaults.numberVisibility)
+        XCTAssertEqual(model.sections.flatMap(\.rows).first { $0.kind == .findByNumber }?.valueText, "Nobody")
+    }
+
+    func testAFailedSendKeepsTheChoiceUnsyncedAndSaysItWillBeSentLater() async {
+        let store = SyncRecordingPreferences()
+        let discoverability = RecordingDiscoverability(failures: 1)
+        let model = PrivacySettingsModel(
+            store: store,
+            registrationLock: RecordingRegistrationLock(),
+            appLock: nil,
+            discoverability: discoverability
+        )
+
+        let first = await model.setFindByNumber(.nobody)
+        XCTAssertFalse(first)
+        XCTAssertEqual(store.current.findByNumber, .nobody, "the local choice is kept")
+        XCTAssertEqual(store.synced, [], "marked synced without a 2xx")
+        XCTAssertEqual(model.failure, .discoverabilityPending)
+
+        let retried = await model.setFindByNumber(.nobody)
+        XCTAssertTrue(retried)
+        XCTAssertEqual(discoverability.requests, [false, false])
+        XCTAssertEqual(store.synced, [.nobody])
+        XCTAssertNil(model.failure)
+    }
+
+    func testPickingTheSameValueSendsNothing() async {
+        let discoverability = RecordingDiscoverability()
+        let model = PrivacySettingsModel(
+            store: SyncRecordingPreferences(),
+            registrationLock: RecordingRegistrationLock(),
+            appLock: nil,
+            discoverability: discoverability
+        )
+        _ = await model.setFindByNumber(.everyone)
+        XCTAssertEqual(discoverability.requests, [])
+    }
 }

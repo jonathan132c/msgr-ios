@@ -1,0 +1,98 @@
+import Foundation
+import MsgrAPI
+import MsgrProtocol
+import MsgrSecurity
+import MsgrStorage
+#if canImport(UIKit)
+    import UIKit
+#endif
+
+extension AppEnvironment {
+    /// Live delivery for the registered `credential` (MSGR-4.7-IOS), or nil in a DEBUG UI-test launch (no network,
+    /// no socket, no push). There is ONE per process (`DeliveryHub.current`): a second call returns it, now handing
+    /// drains' prekey rotation to `preKeySetup`. The database, the protocol stack (store, MessageStore, MessageSender,
+    /// EnvelopeProcessor) and the socket are built on the model's first trigger.
+    @MainActor
+    func makeDelivery(credential: DeviceCredential, preKeySetup: PreKeySetupModel?) -> DeliveryModel? {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return nil
+            }
+        #endif
+        if let existing = DeliveryHub.current {
+            existing.preKeySetup = preKeySetup ?? existing.preKeySetup
+            return existing
+        }
+        let environment = self
+        let client = MsgrClient(baseURL: baseURL, credential: credential)
+        let delivery = DeliveryModel(
+            client: client,
+            makeParts: { hooks in
+                try environment.makeDeliveryParts(hooks: hooks, client: client, credential: credential)
+            },
+            notifier: Self.makeNotifier(),
+            authorizer: Self.makeNotificationAuthorizer(),
+            registerForPush: Self.registerForPush
+        )
+        delivery.preKeySetup = preKeySetup
+        DeliveryHub.current = delivery
+        return delivery
+    }
+
+    static func makeNotifier() -> (any NewMessageNotifying)? {
+        #if os(iOS)
+            LocalMessageNotifier()
+        #else
+            nil
+        #endif
+    }
+
+    @MainActor
+    static func registerForPush() {
+        #if canImport(UIKit)
+            UIApplication.shared.registerForRemoteNotifications()
+        #endif
+    }
+
+    /// The protocol stack one `DeliveryModel` drives, over the shared database: store, MessageStore, MessageSender
+    /// (with the profile key every text carries, MSGR-2.9-IOS), EnvelopeProcessor, and the coordinator with its socket
+    /// and the profile refresher. A background launch (a push before any scene) gets its profile key here at the
+    /// latest.
+    func makeDeliveryParts(
+        hooks: DeliveryModel.Hooks,
+        client: MsgrClient,
+        credential: DeviceCredential
+    ) throws -> DeliveryModel.Parts {
+        let database = try database.database()
+        let hub = profiles
+        let preferences = preferences
+        let store = MsgrSignalProtocolStore(database: database, keychain: keychain)
+        let messages = MessageStore(database: database)
+        let profileParts = try? hub.parts(for: credential)
+        let processor = EnvelopeProcessor(
+            store: store,
+            messages: messages,
+            sender: MessageSender(
+                store: store,
+                messages: messages,
+                client: client,
+                preferences: { preferences.current() },
+                localProfileKey: { hub.localProfileKey(for: credential) }
+            ),
+            localAci: credential.aci,
+            localDeviceId: credential.deviceId
+        )
+        let request = try client.webSocketRequest()
+        let coordinator = DeliveryCoordinator(
+            processor: processor,
+            messages: messages,
+            client: client,
+            makeSocket: { onEvent in MessageSocket(request: request, onEvent: onEvent) },
+            afterDrain: hooks.afterDrain,
+            onNewText: hooks.onNewText,
+            onReplaced: hooks.onReplaced,
+            profiles: profileParts?.refresher
+        )
+        return DeliveryModel.Parts(coordinator: coordinator, messages: messages, profiles: profileParts)
+    }
+}

@@ -176,8 +176,9 @@ whose App ID `com.jonathanecole.msgr` has the Push Notifications capability.
 
 **Expected observation**
 
-- Within 10 s of step 4 the phone shows a local notification whose title is the sender's name (or "Unknown" before
-  profiles land) and whose text is "New message" — the message body (`wake test`) appears nowhere in it.
+- Within 10 s of step 4 the phone shows a local notification whose title is the sender's name (their decrypted
+  profile name since MSGR-2.9-IOS, else the username the conversation was started with, else "Unknown") and whose text
+  is "New message" — the message body (`wake test`) appears nowhere in it.
 - The server log shows one APNs request for the phone carrying only `{"aps":{"content-available":1}}` (no alert, no
   body, no sender).
 - Opening the app shows `wake test` in the conversation with the sender, and the sender's outgoing bubble moves on to
@@ -336,7 +337,132 @@ Proves username reserve / confirm and the New message lookup against a real msgr
 
 **Expected observation**
 
-- Step 3: the lookup resolves and a conversation with A opens on B (a new "Unknown" row appears in B's chat list).
+- Step 3: the lookup resolves and a conversation with A opens on B (a new row titled with A's `nickname.NN` appears in
+  B's chat list — since MSGR-2.9-IOS the looked-up username is the local fallback name; it read "Unknown" before).
 - Step 4: the sheet stays open and shows **No one has that username** beneath the field.
 - The server log shows `GET /v1/accounts/username/<64 lowercase hex characters>` for each lookup and never the typed
   name; nothing typed (the nickname or the looked-up username) appears in the Xcode console or either device log.
+
+## MSGR-2.9-IOS — notification diagnosis
+
+The ticket reported two symptoms on build 8: no permission prompt, and no visible notifications. They were reported,
+not reproduced; this is what the code shows, each finding with the test that pins it.
+
+1. **Fresh install, registration in-session.** `ShellView`'s registration completion builds the `DeliveryModel` and
+   calls `foreground()` at once, and the first `foreground()` of a process registers for APNs and asks for permission.
+   So a fresh install IS asked, right after registration. Not a code defect; no fix. Since MSGR-2.9-IOS that first
+   ask happens only while the status is `.notDetermined` (`NotificationPermissionTests.testAFreshInstallIsAskedExactlyOnce`).
+2. **Upgraded build-8 account.** Its choice was already made on build 8, so `requestAuthorization` shows nothing by
+   design: iOS never asks twice. A user who denied (or dismissed) on build 8 has no path back except the Settings app.
+   Fix: the user-invoked **Settings → Notifications** screen reports the real status, offers the prompt only while it is
+   available and **Open Settings** otherwise (`NotificationSetupModelTests`); the launch path never re-requests a decided
+   choice (`NotificationPermissionTests.testAnUpgradedAccountsDecidedChoiceIsNeverReRequested`).
+3. **One transient token upload failure.** Build 8 sent `PUT /accounts/push` once per launch with no retry
+   (`Task { try? await client.setPushToken }`), so a single network blip left the server with no token — and no
+   pushes — until the next cold launch. Fix: a bounded retry (1 s, 2 s, 4 s, 8 s; five tries) and a re-send on every
+   foreground until the server confirms the token (`PushTokenRetryTests`, red against the build-8 code: one request,
+   no retry).
+4. **Not code:** Focus modes, notification summaries, the APNs environment (a TestFlight build talks to PRODUCTION
+   APNs, so the server must use `api.push.apple.com` with a production-capable key), iOS throttling of
+   content-available pushes, and the locked-phone Keychain limit (below). The device records below separate these.
+
+## MSGR-2.9-IOS — profiles, discovery and notification readiness
+
+`swift test` proves the profile key migration (`MsgrMigrationV9Tests`), the cipher and content vectors
+(`ProfileCipherVectorTests`, `ContentDocumentVectorTests`; the shared cross-repo copy is
+`contracts/schemas/profile-cipher-v1.json`), text / acknowledgement / attachment compatibility with a profile key
+(`ProfileKeyCompatibilityTests`), the two-identity encrypted key share, fetch, failed fetch,
+retry and rename through `DeliveryCoordinator` (`ProfileLifecycleTests`), discovery's three requests for 2,500 numbers
+(`DiscoveryManagerTests`), `byNumber: false` (`ProfileRoutesTests`, `PrivacySettingsModelTests`), the notification
+title wait (`DeliveryModelProfileTitleTests`) and the token retry (`PushTokenRetryTests`). `make uitest` proves the
+Notifications screen against the REAL system prompt (`NotificationSetupUITests`) and Find contacts' permission paths
+(`FindContactsUITests`). What only devices can show is below. **Every result field without device evidence reads
+`UNVERIFIED`.** Record no secret: no token, number, aci, PIN or key.
+
+### Upgrade from build 8 (relaunch twice)
+
+1. Install TestFlight build 8, register, exchange messages with a second account so a direct conversation exists.
+2. Install this build over it (do not delete the app). Launch, background, force-quit, launch again.
+
+- Result — still registered, no re-registration prompt, history intact: `UNVERIFIED`
+- Result — Settings → Profile opens and saves (the one profile key exists): `UNVERIFIED`
+
+### Two devices resolve each other's names
+
+1. On A: Settings → **Profile** → name `Alice Liddell` → **Save** (reads "Saved. People you message can see it.").
+2. On A: send any text to B in the existing conversation (texts carry A's profile key).
+3. On B: watch the chat row, the conversation header and its initials; background B and have A send again.
+
+- Result — B's chat row, header and initials read `Alice Liddell` without a relaunch: `UNVERIFIED`
+- Result — B's banner title reads `Alice Liddell`, body `New message`: `UNVERIFIED`
+- Result — the server log shows `PUT /v1/profile` with only `nameCiphertext` / `aboutCiphertext` (and `avatarKey`): `UNVERIFIED`
+
+### TestFlight + production APNs, backgrounded past the socket grace
+
+Preconditions: a TestFlight build (production `aps-environment`), the server's APNs sender on `api.push.apple.com`,
+permission granted (Settings → Notifications reads **On**).
+
+1. On B, background msgr (Home gesture — NOT force-quit) and wait at least 30 s (well past the 10 s socket grace).
+2. From A, send `wake test`.
+3. Wait up to 60 s, then tap the banner.
+
+| Field | Result |
+| --- | --- |
+| Device model and iOS version | `UNVERIFIED` |
+| Build number | `UNVERIFIED` |
+| Authorization state shown by Settings → Notifications | `UNVERIFIED` |
+| APNs gateway environment (production) | `UNVERIFIED` |
+| Seconds backgrounded before the send | `UNVERIFIED` |
+| Visible banner appeared (yes / no) | `UNVERIFIED` |
+| Banner title is the resolved name, body is `New message` | `UNVERIFIED` |
+| Tapping opened the existing conversation, `wake test` shown exactly once | `UNVERIFIED` |
+
+A provider (APNs) `200` response is NOT proof: it means Apple accepted the push, not that a banner was shown. Only
+the "Visible banner appeared" row counts.
+
+### Locked, terminated and force-quit — recorded separately
+
+| State | How to reach it | Expected | Result |
+| --- | --- | --- | --- |
+| Locked (app suspended) | background msgr, lock the phone, send from A | No banner until unlock is possible: the Keychain is `WhenUnlockedThisDeviceOnly`, so nothing that needs the identity key can be decrypted while locked; the envelope stays queued and arrives on the next unlocked foreground | `UNVERIFIED` |
+| Terminated by the system | background msgr, open many heavy apps until it is evicted, send from A | iOS may relaunch msgr in the background for the content-available push; a banner appears only if the phone is unlocked and iOS did not throttle the push | `UNVERIFIED` |
+| Force-quit by the user | swipe msgr away in the app switcher, send from A | No banner: iOS does not deliver content-available pushes to a force-quit app until the user opens it again | `UNVERIFIED` |
+
+**Remaining delivery limitations (not changed by this ticket):** the Keychain class stays `WhenUnlockedThisDeviceOnly`
+(KeychainItem tests still pin it) so a locked cold launch cannot open the database key; content-available pushes are
+throttled by iOS and never guaranteed; a force-quit app receives none. Showing banners in these states needs a
+**follow-up dependency** — a Notification Service Extension with a visible-alert payload from msgr-server (a server
+payload change plus a security-model review of what the extension may read) — which is deliberately not implemented
+here.
+
+### Find contacts and "Who can find me by number"
+
+1. On B: Chats → New message → **Find contacts** → read the explanation → **Continue** → allow (or choose limited
+   access and share only A).
+2. On A: Settings → Privacy → **Who can find me by number** → **Nobody**; then on B repeat step 1.
+
+- Result — the Contacts prompt appeared only after Continue, never at launch: `UNVERIFIED`
+- Result — B found A while A was Everyone, and not after A chose Nobody: `UNVERIFIED`
+- Result — the server log shows `PUT /v1/accounts/discoverability {"byNumber":false}` and discovery requests carrying
+  only `hashes`: `UNVERIFIED`
+- Result — with Contacts denied, Find contacts offers **Open Settings** and messaging by username still works:
+  `UNVERIFIED`
+
+The server-side guarantee that an opted-out account is never matched is MSGR-2.3-SERVER's tested acceptance
+criterion (`src/discovery/routes.test.ts`); iOS proves only that it sends `byNumber: false` and keeps re-sending an
+unsynced choice.
+
+
+### MSGR-20 attended recovery: notification tap routing
+
+The previous implementation posted no routing metadata and installed no notification response delegate.
+The notification now carries only the random local message UUID in `msgr.local-message-id`; its body stays
+`New message`. The default tap is retained until the registered, unlocked tabs resolve that message in the
+encrypted store and replace the Chats navigation path with its existing conversation. Missing messages do
+not create conversations; cancellation on app lock retains the request, and sign-out clears it.
+
+`LocalMessageNotifierTests.testProductionNotificationCarriesOnlyLocalRouteAndGenericBody` failed against
+the old empty metadata payload before the routing field was restored. `NotificationRouteTests` covers
+read-only resolution, duplicate envelope rejection, missing messages, locked storage and cancellation.
+These automated checks do not establish TestFlight/APNs delivery. The device-result table above remains
+unverified until the candidate build is installed and its visible notification and tap are observed.

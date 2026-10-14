@@ -1,0 +1,46 @@
+{
+  "name": "profile-cipher-v1",
+  "sharedBy": ["MSGR-2.9-IOS", "MSGR-2.8-ANDROID"],
+  "source": "docs/profile-cipher.md (pinned on iOS by Tests/MsgrProtocolTests/ProfileCipherVectorTests.swift)",
+  "profileKeyBytes": 32,
+  "kdf": "HKDF-SHA256 (RFC 5869), ikm = profile key, salt = empty, 32-byte output",
+  "fieldInfo": {
+    "name": "msgr-profile-v1/name",
+    "about": "msgr-profile-v1/about",
+    "avatar": "msgr-profile-v1/avatar"
+  },
+  "algorithm": "AES-256-GCM",
+  "nonceBytes": 12,
+  "tagBytes": 16,
+  "associatedData": "none",
+  "sealedForm": "0x01 || nonce (12) || ciphertext || tag (16)",
+  "versionByte": 1,
+  "paddingBuckets": {"name": 128, "about": 512, "avatar": "none"},
+  "textEncoding": "UTF-8, zero-padded to the bucket; NUL or over-bucket text is refused, never truncated; trailing 0x00 stripped on open",
+  "wireEncoding": {"name": "standard padded base64 (nameCiphertext)", "about": "standard padded base64 (aboutCiphertext)", "avatar": "raw sealed bytes PUT to the presigned URL"},
+  "avatarMaxSealedBytes": 1048576,
+  "vectors": {
+    "profileKeyHex": "1111111111111111111111111111111111111111111111111111111111111111",
+    "nonceHex": "222222222222222222222222",
+    "name": {
+      "fieldKeyHex": "426f902493abdf01c743656ac7c9a89d0b61412bae749e61a63851adfdab6678",
+      "plaintext": "Mara Lindqvist",
+      "sealedBase64": "ASIiIiIiIiIiIiIiIpmtwUSlstdschM+TaHlQh3vaSifYmYAShiLAfnonBEpYb/3YI1RTkbXxyhvA6DGtc2922tQe0ZKuh60m3VBMB6ao+nECyIJfXan7x5lLHiBbQOurtrlDGRCDEKjHtlBSFwQMqzbKjHLBR2O4i36jcBLqG4Bz4EhgipM5z7bYrTIZhnAjKAHScV3D5SeCYCRWQ=="
+    },
+    "about": {
+      "fieldKeyHex": "f76816813fe9c9f4cc459b923783769ee7fcfbdcd829fa22681e65e2c2adeadb",
+      "plaintext": "Out walking 🙂",
+      "sealedBase64": "ASIiIiIiIiIiIiIiImGiXcL2JScdfc2Mh3Sao77jHyr7Zcf/BYsTV5T1pMv1sFp5NYg1PxNgNR3LLd6BgZr0ALIwh75O5IT/ulErBHSZ9Sj92uVj3xbWZpkvQsKi2vDoUYE5p40c5WgVkuTrsznjjxY6F3+j0xCIEtImopL0CfV6LlqdO56ujdFPHxNnblPUWNdiqgOzg+3iG4syO3C++ke2fJT5bkIhIqkWRocXmO6W0n/aTucyeQP4Mx8NgikFs4fli1Uj4JiZkSbf3FtBT+It+ZqFoEqfUvkouiRsH4NaEDRccx3cVLomqliS8DjS9VMw64Bv6RRW1IhqODf2UDvnOFrsyKTNWBx7H5c6BhDkCZZTWplrq74Lkwd9Bh/+6o23dTiNjfra123mni0hwBYsyoC0iXpkokJjV0JzKcSoKR6S0VBMSFRcgUeObrLQyXcNlujb1AwBq7lpNYLjjXbiG42za0EVQezQSwVnpKGjvru9yh7PAJQsjyG7/U6mnEwWRVbMtAlsl/CDqwMIxvxTb/WVUMWy29TzOQYZcNh2UMjkhbNGejHmv9cCSyqmwhOmPrH1X8yYmEbKV9JBF7ZQeMNbkCCbHR5q90P6quE2lCfmIQf+dXQJQlKUAW5M53Z/RoUadat8Po3HxviY7dvqYoRNeRIaDfMUdQQmthc8fq6iggvntq/un3fCaHQMR4jWnsESFm+VnyqQxg=="
+    },
+    "avatar": {
+      "fieldKeyHex": "962840da3c9fa37f3d8af51e5e652919b59d17ca7349ad14b8dd96c780b5f68e",
+      "plaintextHex": "ffd8ffe000104a464946",
+      "sealedHex": "012222222222222222222222221a052124a905849381c0370cdcbb1f168b453a93d6b0de5df9e3"
+    }
+  },
+  "contentProfileKey": {
+    "field": "text.profileKey (optional; standard base64 of exactly 32 bytes; never on receipt or typing)",
+    "vectorJson": "{\"body\":\"hello\",\"kind\":\"text\",\"profileKey\":\"ERERERERERERERERERERERERERERERERERERERERERE=\",\"timestamp\":1800000000000,\"v\":1}",
+    "malformedKeyRule": "ignored; the text is still stored with no key learned"
+  }
+}

@@ -5,7 +5,9 @@ import SwiftUI
 /// The New message sheet: a Username field (`nickname.NN`) and Find (MSGR-4.9-IOS), which looks the username up through
 /// `ChatListModel.openConversation(username:)` and opens (creating when needed) the conversation with its account; an
 /// unknown username reads "No one has that username" beneath the field. Find is enabled once the field holds text, the
-/// launch has a lookup and none is in flight. The typed name is never logged. DEBUG builds only add a developer field
+/// launch has a lookup and none is in flight. The typed name is never logged. Find contacts (MSGR-2.9-IOS) pushes the
+/// contact-discovery screen when this launch has discovery; the Contacts prompt is asked for only there, on Continue,
+/// never by opening this sheet. DEBUG builds only add a developer field
 /// that opens the direct conversation for a pasted aci; Release builds never compile it.
 struct NewMessageSheet: View {
     let model: ChatListModel?
@@ -14,6 +16,7 @@ struct NewMessageSheet: View {
     @State private var username = ""
     @State private var isLookingUp = false
     @State private var lookupMessage: String?
+    @State private var findContacts: FindContactsModel?
     #if DEBUG
         @State private var developerAci = ""
         @State private var aciRefused = false
@@ -37,6 +40,19 @@ struct NewMessageSheet: View {
                         .font(ChatListStyle.captionFont)
                         .foregroundStyle(ChatListStyle.requestSubtitle)
                 }
+                if model?.canFindContacts == true {
+                    Button {
+                        findContacts = model?.makeFindContacts()
+                    } label: {
+                        Label("Find contacts", systemImage: "person.crop.circle.badge.magnifyingglass")
+                            .font(ChatListStyle.bodySemiBoldFont)
+                            .frame(maxWidth: .infinity, minHeight: ChatListStyle.minHitTarget, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(ChatListStyle.selectedChipFill)
+                    .accessibilityIdentifier("new-message-find-contacts")
+                }
                 #if DEBUG
                     developerSection
                 #endif
@@ -46,6 +62,21 @@ struct NewMessageSheet: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(ChatListStyle.screenBackground.ignoresSafeArea())
             .navigationTitle("New message")
+            .navigationDestination(isPresented: Binding(
+                get: { findContacts != nil },
+                set: {
+                    if !$0 {
+                        findContacts = nil
+                    }
+                }
+            )) {
+                if let findContacts {
+                    FindContactsView(model: findContacts) { conversationID in
+                        dismiss()
+                        onOpened(conversationID)
+                    }
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

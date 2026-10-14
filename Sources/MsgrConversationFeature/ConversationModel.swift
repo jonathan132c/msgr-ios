@@ -125,7 +125,8 @@ public final class ConversationModel {
 
     // MARK: - Lifecycle
 
-    /// Opens the store and starts observing the conversation. Idempotent while an observation runs.
+    /// Opens the store and starts observing the conversation, and asks the shell to refresh a stale peer profile
+    /// (MSGR-2.9-IOS; the title then arrives through the same observation). Idempotent while an observation runs.
     public func start() {
         guard observation == nil else { return }
         let store: MessageStore
@@ -135,6 +136,9 @@ public final class ConversationModel {
             phase = .failed
             return
         }
+        let messaging = messaging
+        let conversationID = conversationID
+        Task { await messaging.conversationOpened(conversationID: conversationID) }
         let stream = store.conversation(conversationID)
         observation = Task { [weak self] in
             do {

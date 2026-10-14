@@ -11,6 +11,15 @@ struct EnvelopeSource {
     let receivedAt: Int64
 }
 
+/// One incoming text's fields, as `MessageStore.apply` writes them.
+struct IncomingText {
+    let timestamp: Int64
+    let body: String
+    let quote: QuoteReference?
+    /// The sender's shared profile key (MSGR-2.9-IOS), when the document carried one.
+    let profileKey: Data?
+}
+
 /// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
 struct DuplicateEnvelope: Error {}
 
@@ -24,8 +33,12 @@ extension MessageStore {
         db: Database
     ) throws -> IncomingApplyOutcome {
         switch content {
-        case let .text(timestamp, body, quote):
-            try applyText(timestamp: timestamp, body: body, quote: quote, from: source, db: db)
+        case let .text(timestamp, body, quote, profileKey):
+            try applyText(
+                IncomingText(timestamp: timestamp, body: body, quote: quote, profileKey: profileKey),
+                from: source,
+                db: db
+            )
         case let .receipt(type, timestamps):
             try applyReceipt(type, timestamps: timestamps, from: source, db: db)
         case let .typing(started):
@@ -37,15 +50,19 @@ extension MessageStore {
         }
     }
 
-    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state.
+    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state. A shared profile key
+    /// (MSGR-2.9-IOS) is learned in this same transaction, so it is never stored without the message that carried it
+    /// (or the other way round); a key of the wrong length was already dropped by the content parser.
     private static func applyText(
-        timestamp: Int64,
-        body: String,
-        quote: QuoteReference?,
+        _ text: IncomingText,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
+        let (timestamp, body, quote) = (text.timestamp, text.body, text.quote)
         let conversationID = try directConversation(db, creatingFor: source.aci)
+        if let profileKey = text.profileKey, profileKey.count == PeerProfileStore.keyLength {
+            _ = try PeerProfileStore.learnProfileKey(db, aci: source.aci, key: profileKey)
+        }
         let id = UUID().uuidString.lowercased()
         try insert(
             db,
@@ -177,7 +194,8 @@ extension MessageStore {
         )
     }
 
-    /// The direct conversation with `aci` (lowercased), created untitled when none exists.
+    /// The direct conversation with `aci` (lowercased), created when none exists: titled with the peer's known name
+    /// (MSGR-2.9-IOS `PeerProfileStore`), untitled when none is known.
     static func directConversation(_ db: Database, creatingFor aci: String) throws -> String {
         if let existing = try directConversation(db, of: aci) {
             return existing
@@ -187,6 +205,7 @@ extension MessageStore {
             sql: "INSERT INTO conversations (id, kind, recipient_aci) VALUES (?, 'direct', ?)",
             arguments: [id, aci]
         )
+        try PeerProfileStore.refreshTitle(db, aci: aci)
         return id
     }
 

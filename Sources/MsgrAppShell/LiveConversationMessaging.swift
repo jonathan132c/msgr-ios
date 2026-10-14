@@ -26,20 +26,30 @@ actor LiveConversationMessaging: ConversationMessaging {
     private let baseURL: URL
     private let credential: DeviceCredential
     private let preferences: @Sendable () -> PrivacyPreferences
+    private let profiles: ProfileHub?
     private var parts: Parts?
 
+    /// `profiles` (MSGR-2.9-IOS) supplies the profile key every outgoing text carries and refreshes a stale peer
+    /// profile when the conversation opens; nil sends without a key.
     init(
         database: LaunchDatabase,
         keychain: any KeychainStoring,
         baseURL: URL,
         credential: DeviceCredential,
-        preferences: @escaping @Sendable () -> PrivacyPreferences
+        preferences: @escaping @Sendable () -> PrivacyPreferences,
+        profiles: ProfileHub? = nil
     ) {
         self.database = database
         self.keychain = keychain
         self.baseURL = baseURL
         self.credential = credential
         self.preferences = preferences
+        self.profiles = profiles
+    }
+
+    func conversationOpened(conversationID: String) async {
+        guard let refresher = try? profiles?.parts(for: credential).refresher else { return }
+        await refresher.refresh(conversationID: conversationID, ifOlderThan: ProfileHub.staleAfter)
     }
 
     func sendText(conversationID: String, body: String, quoteMessageID: String?) async throws {
@@ -66,11 +76,14 @@ actor LiveConversationMessaging: ConversationMessaging {
         }
         let opened = try database.database()
         let messages = MessageStore(database: opened)
+        let profiles = profiles
+        let credential = credential
         let sender = MessageSender(
             store: MsgrSignalProtocolStore(database: opened, keychain: keychain),
             messages: messages,
             client: MsgrClient(baseURL: baseURL, credential: credential),
-            preferences: preferences
+            preferences: preferences,
+            localProfileKey: { profiles?.localProfileKey(for: credential) }
         )
         let built = Parts(
             messages: messages,

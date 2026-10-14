@@ -1,6 +1,7 @@
 #if canImport(UIKit)
     import Foundation
     import UIKit
+    import UserNotifications
 
     /// The app delegate the thin `@main` entry adapts (`@UIApplicationDelegateAdaptor`), for the APNs callbacks SwiftUI
     /// has no scene-level hook for (MSGR-4.7-IOS). Every behaviour lives here, in the shell, behind `DeliveryHub`:
@@ -13,16 +14,28 @@
     /// - launch also installs the app-switcher shield (MSGR-4.8-IOS), unconditionally: it is always on, registered or
     ///   not, App lock or not, UI-test launch or not.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
-    public final class MsgrAppDelegate: NSObject, UIApplicationDelegate {
+    public final class MsgrAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
         public func application(
             _ application: UIApplication,
             didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
         ) -> Bool {
+            UNUserNotificationCenter.current().delegate = self
             AppSwitcherShield.install()
             if DeliveryHub.resolve() != nil {
                 application.registerForRemoteNotifications()
             }
             return true
+        }
+
+        public nonisolated func userNotificationCenter(
+            _: UNUserNotificationCenter,
+            didReceive response: UNNotificationResponse
+        ) async {
+            guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+                  let messageID = response.notification.request.content
+                  .userInfo[NotificationRoute.messageKey] as? String
+            else { return }
+            await MainActor.run { NotificationRoute.shared.receive(messageID: messageID) }
         }
 
         public func application(

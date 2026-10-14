@@ -1,7 +1,7 @@
 #!/bin/sh
 # Asserts the generated (source, not built) Info.plist keeps App Transport Security strict, an https://
-# MSGR_BASE_URL, the two keys the TestFlight upload needs, the Face ID usage string App lock needs, and the camera
-# usage string the safety-number scanner needs.
+# MSGR_BASE_URL, the two keys the TestFlight upload needs, the Face ID usage string App lock needs, the camera
+# usage string the safety-number scanner needs, and the Contacts usage string Find contacts needs.
 #
 #   sh scripts/check_info_plist.sh [plist] [resolved MSGR_BASE_URL]
 #
@@ -9,7 +9,8 @@
 # MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
 # or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when
 # NSFaceIDUsageDescription is missing or empty (App lock would never offer Face ID), or when
-# NSCameraUsageDescription is missing or empty (scanning a safety number would terminate the app). A `$(SETTING)`
+# NSCameraUsageDescription is missing or empty (scanning a safety number would terminate the app), or when
+# NSContactsUsageDescription is missing or empty (Find contacts would terminate the app). A `$(SETTING)`
 # MSGR_BASE_URL is resolved through `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument
 # supplies the resolved value.
 set -eu
@@ -67,5 +68,10 @@ camera=$(plutil -extract NSCameraUsageDescription raw -o - "$plist" 2>/dev/null)
     fail "$plist has no NSCameraUsageDescription; scanning a safety number would terminate the app"
 [ -n "$camera" ] || fail "NSCameraUsageDescription is empty; scanning a safety number would terminate the app"
 
+# MSGR-2.9-IOS: Find contacts reads the address book; iOS terminates an app that does so without a usage string.
+contacts=$(plutil -extract NSContactsUsageDescription raw -o - "$plist" 2>/dev/null) ||
+    fail "$plist has no NSContactsUsageDescription; Find contacts would terminate the app"
+[ -n "$contacts" ] || fail "NSContactsUsageDescription is empty; Find contacts would terminate the app"
+
 echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url, orientations set, build number from the build setting," \
-    "Face ID and camera usage strings set)"
+    "Face ID, camera and Contacts usage strings set)"

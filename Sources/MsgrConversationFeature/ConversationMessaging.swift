@@ -16,6 +16,13 @@ public protocol ConversationMessaging: Sendable {
     /// Reset secure session (offered on an Undecryptable row, MSGR-4.7-IOS): archive every session with the peer so
     /// the next send starts fresh ones.
     func resetSecureSession(conversationID: String) async throws
+    /// The conversation was opened (MSGR-2.9-IOS): the shell re-fetches the peer's profile when it is stale, so an
+    /// edited name reaches the header and the chat row. Best-effort; the default does nothing.
+    func conversationOpened(conversationID: String) async
+}
+
+public extension ConversationMessaging {
+    func conversationOpened(conversationID _: String) async {}
 }
 
 /// Messaging that does nothing: previews, the UI-test launch (which must never reach a server), and a shell without a

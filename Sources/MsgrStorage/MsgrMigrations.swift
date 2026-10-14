@@ -17,6 +17,7 @@ enum MsgrMigrations {
         "v7_preferences",
         "v8_username",
         "v8_identity_change",
+        "v9_profiles", "v9_discovery", // MSGR-2.9-IOS, registered by MsgrMigrations+V9.swift
     ]
 
     static var migrator: DatabaseMigrator {
@@ -301,6 +302,7 @@ enum MsgrMigrations {
             END;
             """)
         }
+        registerV9(&migrator)
         return migrator
     }
 }

@@ -1,6 +1,7 @@
 import MsgrChatsFeature
 import MsgrDesign
 import MsgrSettingsFeature
+import MsgrStorage
 import SwiftUI
 
 /// The four-tab navigation the Main artboard's bottom bar shows (design/msgr/Main.dc.html) — Chats, Calls, Stories,
@@ -18,16 +19,23 @@ struct MainTabView: View {
     let makeConversation: ConversationFactory?
     let privacy: PrivacySettingsModel?
     let makeUsername: UsernameFactory?
+    /// The Profile and Notifications screens (MSGR-2.9-IOS); nil opens nothing.
+    var makeProfile: ProfileFactory?
+    var makeNotifications: NotificationsFactory?
     @State private var selection: MsgrTab = .chats
+    @State private var chatPath: [String] = []
 
     var body: some View {
         TabView(selection: $selection) {
             ForEach(MsgrTab.allCases) { tab in
                 tab.screen(
                     chatList: chatList,
+                    chatPath: $chatPath,
                     makeConversation: makeConversation,
                     privacy: privacy,
-                    makeUsername: makeUsername
+                    makeUsername: makeUsername,
+                    makeProfile: makeProfile,
+                    makeNotifications: makeNotifications
                 )
                 .background(TabBarIdentifiers())
                 .tabItem {
@@ -37,6 +45,16 @@ struct MainTabView: View {
             }
         }
         .tint(MsgrColor.accent)
+        .task(id: NotificationRoute.shared.pendingMessageID) {
+            guard makeConversation != nil else { return }
+            let database = AppEnvironment.launch.database
+            if let conversation = await NotificationRoute.shared.resolve(using: { messageID in
+                try MessageStore(database: database.database()).notificationConversation(messageID: messageID)
+            }) {
+                selection = .chats
+                chatPath = [conversation]
+            }
+        }
     }
 }
 
@@ -78,15 +96,24 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     @MainActor @ViewBuilder
     func screen(
         chatList: ChatListModel?,
+        chatPath: Binding<[String]> = .constant([]),
         makeConversation: ConversationFactory?,
         privacy: PrivacySettingsModel?,
-        makeUsername: UsernameFactory?
+        makeUsername: UsernameFactory?,
+        makeProfile: ProfileFactory? = nil,
+        makeNotifications: NotificationsFactory? = nil
     ) -> some View {
         switch self {
-        case .chats: ChatsView(model: chatList, makeConversation: makeConversation)
+        case .chats: ChatsView(model: chatList, makeConversation: makeConversation, path: chatPath)
         case .calls: CallsView()
         case .stories: StoriesView()
-        case .settings: SettingsView(privacy: privacy, makeUsername: makeUsername)
+        case .settings:
+            SettingsView(
+                privacy: privacy,
+                makeUsername: makeUsername,
+                makeProfile: makeProfile,
+                makeNotifications: makeNotifications
+            )
         }
     }
 }

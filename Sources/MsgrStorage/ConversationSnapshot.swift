@@ -66,8 +66,9 @@ public struct QuoteReference: Equatable, Sendable {
 
 /// One decrypted, parsed content document, as `MessageStore.apply` writes it.
 public enum IncomingContent: Equatable, Sendable {
-    /// A text message: its content timestamp (what receipts name), its body and the quote it carries.
-    case text(timestamp: Int64, body: String, quote: QuoteReference?)
+    /// A text message: its content timestamp (what receipts name), its body, the quote it carries and, since
+    /// MSGR-2.9-IOS, the sender's 32-byte profile key when the document shared one (learned in the same transaction).
+    case text(timestamp: Int64, body: String, quote: QuoteReference?, profileKey: Data? = nil)
     /// A delivery or read receipt for the sender's view of OUR outgoing messages with these timestamps.
     case receipt(ReceiptType, timestamps: [Int64])
     /// The peer started (true) or stopped (false) typing.

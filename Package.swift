@@ -59,8 +59,11 @@ let package = Package(
         // https-only MSGR_BASE_URL launch check. MSGR-4.7-IOS adds live delivery's transport: MessageSocket (an
         // actor over URLSessionWebSocketTask, acks only after the handler committed, 1 s … 60 s ±20 % reconnects,
         // 4409 terminal) and ReconnectBackoff. MSGR-4.9-IOS adds UsernameManager (reserve / confirm with one 410
-        // re-reserve / delete / lookup by the CryptoKit SHA-256 of the name, never the name). Foundation (+ CryptoKit
-        // for that lookup digest only) — no UI, so it sits beside MsgrDesign; no logging (SwiftLint no_logging_in_api).
+        // re-reserve / delete / lookup by the CryptoKit SHA-256 of the name, never the name). MSGR-2.9-IOS adds the
+        // profile, avatar object-store (no Authorization), discoverability and discovery routes, and DiscoveryManager
+        // (number hashes as a CryptoKit HMAC-SHA256 lookup digest, batches of at most 1,000, paced). Foundation (+
+        // CryptoKit for those lookup digests only) — no UI, so it sits beside MsgrDesign; no logging (SwiftLint
+        // no_logging_in_api).
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
         .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI", "MsgrCore"]),
 
@@ -102,7 +105,9 @@ let package = Package(
         // serialize() bytes. MSGR-4.8-IOS adds PreferencesStore (the v7 one-row `preferences` table, read as MsgrCore's
         // PrivacyPreferences — the downward MsgrStorage -> MsgrCore edge). MSGR-2.7-IOS adds SafetyNumberStore (the
         // LibSignalClient fingerprint, scan comparison and the per-contact verified flag, with no LibSignalClient type
-        // in its public API) and the v8 identity-change notice. No SwiftUI, no logging (SwiftLint
+        // in its public API) and the v8 identity-change notice. MSGR-2.9-IOS adds the v9 profile tables: ProfileStore
+        // (the account's one profile key), PeerProfileStore (shared keys, decrypted profiles, same-transaction
+        // conversation titles) and DiscoveredContactStore (hashes and acis only). No SwiftUI, no logging (SwiftLint
         // no_logging_in_storage); builds and tests on macOS.
         .target(
             name: "MsgrStorage",
@@ -132,7 +137,9 @@ let package = Package(
         // receipts and typing gated on PrivacyPreferences), EnvelopeProcessor (decrypt, then ONE MessageStore
         // transaction with the processed_envelopes guid) and ReadReceiptCoordinator. MSGR-4.7-IOS adds
         // DeliveryCoordinator (the websocket and the GET /messages drain through one FIFO gate into EnvelopeProcessor;
-        // an undecryptable envelope becomes an Undecryptable row and is acked). Never imports MsgrRegistration or
+        // an undecryptable envelope becomes an Undecryptable row and is acked). MSGR-2.9-IOS adds private profiles:
+        // ProfileCipher (LibSignalClient HKDF + AES-256-GCM, docs/profile-cipher.md), ProfileManager and
+        // ProfileRefresher, and the profile key every outgoing text carries. Never imports MsgrRegistration or
         // SwiftUI; no logging (SwiftLint no_logging_in_protocol).
         .target(
             name: "MsgrProtocol",
@@ -160,7 +167,8 @@ let package = Package(
         // observation, the pure ChatRowPresenter, ChatListStyle (every visual value, mapped to MsgrDesign tokens), the
         // chat list views and the new-message / new-folder sheets. Deliberately NO MsgrAPI (search can never reach the
         // network), no GRDB and no LibSignalClient: storage is reached only through MsgrStorage's public API. New
-        // message's username lookup (MSGR-4.9-IOS) goes through the UsernameResolving seam the shell fills.
+        // message's username lookup (MSGR-4.9-IOS) goes through the UsernameResolving seam the shell fills, and Find
+        // contacts (MSGR-2.9-IOS) through the ContactDiscovering seam.
         .target(
             name: "MsgrChatsFeature",
             dependencies: [
@@ -217,7 +225,9 @@ let package = Package(
         // fills, so this target links NO MsgrStorage, GRDB or LibSignalClient; it links MsgrAPI only for
         // ClientRegistrationLock (PUT / DELETE /accounts/registration-lock) and the username routes, and
         // MsgrSecurity for the AppLockController the App lock switch drives. The PIN passes through it, so it has no
-        // logging call (SwiftLint no_logging_of_secrets).
+        // logging call (SwiftLint no_logging_of_secrets). MSGR-2.9-IOS adds Who can find me by number
+        // (ClientDiscoverability), the Profile screen (ProfileEditing seam) and the Notifications screen
+        // (NotificationAuthorizing seam).
         .target(
             name: "MsgrSettingsFeature",
             dependencies: [
@@ -258,11 +268,14 @@ let package = Package(
                 "MsgrSettingsFeature",
             ]
         ),
-        // Simulator-free setup lifecycle tests: initialization scheduling, failures and retry recovery.
+        // Simulator-free setup lifecycle tests: initialization scheduling, failures and retry recovery; MSGR-2.9-IOS
+        // adds the push-token retry, the notification-permission and profile lifecycle, and Find contacts' wiring.
         .testTarget(
             name: "MsgrAppShellTests",
             dependencies: [
                 "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI",
+                // MSGR-2.9-IOS: the shell's seams it fills (notifications, profiles, Find contacts) are these modules'.
+                "MsgrCore", "MsgrChatsFeature", "MsgrSettingsFeature",
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]
         ),

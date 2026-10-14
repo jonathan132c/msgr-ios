@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MsgrCore
 
 /// The chat list's reads and writes over the encrypted database (MSGR-4.5-IOS): conversations, their folders, the
 /// note-to-self conversation, and a live `chatList` observation.
@@ -40,27 +41,42 @@ public final class ConversationStore: Sendable {
         }
     }
 
-    /// The id of the direct conversation with `aci`, creating it (untitled) when none exists. `aci` must be a UUID; it
-    /// is stored lowercased. Throws `.invalidAci` for anything else.
+    /// The id of the direct conversation with `aci`, creating it when none exists. `aci` must be a UUID; it is stored
+    /// lowercased. Throws `.invalidAci` for anything else.
+    ///
+    /// `knownUsername` (MSGR-2.9-IOS) is the validated username the user looked up to reach `aci`: it is remembered as
+    /// the peer's local fallback name in the SAME transaction (`PeerProfileStore`), so the conversation is titled with
+    /// it (unless a decrypted profile name is already known) and no second conversation can appear in between. A new
+    /// conversation with a peer whose name is already known is titled at once; with nothing known it stays untitled.
     @discardableResult
-    public func openOrCreateDirectConversation(aci: String) throws(MsgrStorageError) -> String {
+    public func openOrCreateDirectConversation(
+        aci: String,
+        knownUsername: Username? = nil
+    ) throws(MsgrStorageError) -> String {
         guard let uuid = UUID(uuidString: aci.trimmingCharacters(in: .whitespacesAndNewlines)) else {
             throw .invalidAci
         }
         let normalized = uuid.uuidString.lowercased()
         return try write { db in
+            let id: String
             if let existing = try String.fetchOne(
                 db,
                 sql: "SELECT id FROM conversations WHERE kind = 'direct' AND recipient_aci = ?",
                 arguments: [normalized]
             ) {
-                return existing
+                id = existing
+            } else {
+                id = UUID().uuidString.lowercased()
+                try db.execute(
+                    sql: "INSERT INTO conversations (id, kind, recipient_aci) VALUES (?, 'direct', ?)",
+                    arguments: [id, normalized]
+                )
             }
-            let id = UUID().uuidString.lowercased()
-            try db.execute(
-                sql: "INSERT INTO conversations (id, kind, recipient_aci) VALUES (?, 'direct', ?)",
-                arguments: [id, normalized]
-            )
+            if let knownUsername {
+                try PeerProfileStore.rememberUsername(db, aci: normalized, username: knownUsername)
+            } else {
+                try PeerProfileStore.refreshTitle(db, aci: normalized)
+            }
             return id
         }
     }

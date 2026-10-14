@@ -38,6 +38,8 @@ final class MsgrDatabaseTests: XCTestCase {
                 "v7_preferences",
                 "v8_username",
                 "v8_identity_change",
+                "v9_profiles",
+                "v9_discovery",
             ]
         )
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)

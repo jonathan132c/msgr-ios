@@ -24,6 +24,9 @@ import MsgrStorage
 ///   both the content and the batch timestamp, strictly increasing per sender, so receipts name exactly it.
 /// - Read receipts and typing indicators are gated on `preferences()` (MSGR-4.8-IOS; on by default); delivery receipts
 ///   never are.
+/// - Every outgoing TEXT carries this account's profile key (`localProfileKey()`, MSGR-2.9-IOS) so a peer — including
+///   one in a conversation that predates profiles — can fetch and decrypt the profile; receipts and typing indicators
+///   never carry it (a delivery receipt goes to anyone who messages this account). No key, no field.
 /// - An actor, so encrypt-and-submit rounds never interleave their session writes. Nothing here logs.
 public actor MessageSender {
     let store: MsgrSignalProtocolStore
@@ -31,6 +34,7 @@ public actor MessageSender {
     let client: MsgrClient
     let clock: PreKeyClock
     let preferences: @Sendable () -> PrivacyPreferences
+    let localProfileKey: @Sendable () -> Data?
     private let context = NullContext()
     private var lastTimestamp: Int64 = 0
 
@@ -41,13 +45,15 @@ public actor MessageSender {
         messages: MessageStore,
         client: MsgrClient,
         clock: PreKeyClock = .system,
-        preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults }
+        preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults },
+        localProfileKey: @escaping @Sendable () -> Data? = { nil }
     ) {
         self.store = store
         self.messages = messages
         self.client = client
         self.clock = clock
         self.preferences = preferences
+        self.localProfileKey = localProfileKey
     }
 
     // MARK: - Public API
@@ -88,7 +94,8 @@ public actor MessageSender {
                     authorAci: $0.authorAci ?? local.name,
                     text: $0.text ?? ""
                 )
-            }
+            },
+            profileKey: localProfileKey()
         )
         try await submit(document, timestamp: timestamp, to: recipient)
         try storage { try messages.markSent(messageID: id) }

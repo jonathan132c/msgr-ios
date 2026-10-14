@@ -5,8 +5,9 @@ import MsgrStorage
 /// The plaintext both clients encrypt (MSGR-4.6-IOS; `docs/content-schema.md` is the cross-client contract and its
 /// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has three kinds:
 ///
-/// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"}}`
-///   (`quote` absent when the text quotes nothing);
+/// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"},
+///   "profileKey":"<base64>"}` (`quote` absent when the text quotes nothing; `profileKey`, MSGR-2.9-IOS, absent when
+///   the sender shares none — an optional FIELD, not a new kind, so a client that predates it still reads the text);
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
 /// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`.
 ///
@@ -16,6 +17,10 @@ import MsgrStorage
 /// - Decoding is tolerant: any key order, unknown fields ignored. It never throws: a document that is not valid JSON,
 ///   has `v != 1`, an unknown `kind`, or a known kind with a missing / mistyped field decodes to `.unsupported`, which
 ///   the receiver stores as an Unsupported system row instead of dropping it.
+/// - A text's `profileKey` is standard base64 of exactly 32 bytes; anything else (not a string, not base64, another
+///   length) is ignored and the text still decodes with `profileKey` nil — a malformed key never costs the message.
+///   Only texts carry it: receipts and typing indicators reach message-request strangers automatically, so sharing the
+///   key there would hand the profile to anyone who messages this account.
 public enum ContentDocument: Equatable, Sendable {
     /// The one version this build writes and reads.
     public static let version = 1
@@ -33,7 +38,10 @@ public enum ContentDocument: Equatable, Sendable {
         }
     }
 
-    case text(timestamp: Int64, body: String, quote: Quote?)
+    /// A profile key's only valid length in bytes.
+    public static let profileKeyLength = 32
+
+    case text(timestamp: Int64, body: String, quote: Quote?, profileKey: Data? = nil)
     case receipt(ReceiptType, timestamps: [Int64])
     case typing(TypingAction, timestamp: Int64)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
@@ -68,15 +76,19 @@ public enum ContentDocument: Equatable, Sendable {
         var type: String?
         var timestamps: [Int64]?
         var action: String?
+        var profileKey: LenientString?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
             switch document {
-            case let .text(timestamp, body, quote):
+            case let .text(timestamp, body, quote, profileKey):
                 kind = "text"
                 self.timestamp = timestamp
                 self.body = body
                 self.quote = quote
+                self.profileKey = profileKey.flatMap { key in
+                    key.count == ContentDocument.profileKeyLength ? LenientString(key.base64EncodedString()) : nil
+                }
             case let .receipt(type, timestamps):
                 kind = "receipt"
                 self.type = type.rawValue
@@ -95,7 +107,7 @@ public enum ContentDocument: Equatable, Sendable {
             switch kind {
             case "text":
                 guard let timestamp, let body else { break }
-                return .text(timestamp: timestamp, body: body, quote: quote)
+                return .text(timestamp: timestamp, body: body, quote: quote, profileKey: decodedProfileKey)
             case "receipt":
                 guard let type = type.flatMap(ReceiptType.init(rawValue:)), let timestamps else { break }
                 return .receipt(type, timestamps: timestamps)
@@ -106,6 +118,34 @@ public enum ContentDocument: Equatable, Sendable {
                 break
             }
             return .unsupported(timestamp: timestamp)
+        }
+
+        /// The text's profile key when it is base64 of exactly 32 bytes, else nil.
+        private var decodedProfileKey: Data? {
+            guard let raw = profileKey?.value,
+                  let key = Data(base64Encoded: raw),
+                  key.count == ContentDocument.profileKeyLength
+            else { return nil }
+            return key
+        }
+    }
+
+    /// A string field that decodes to nil instead of failing when it holds another JSON type, so a malformed
+    /// optional field (a number where a base64 string belongs) never turns a readable text into `.unsupported`.
+    private struct LenientString: Codable {
+        let value: String?
+
+        init(_ value: String) {
+            self.value = value
+        }
+
+        init(from decoder: any Decoder) throws {
+            value = try? decoder.singleValueContainer().decode(String.self)
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
         }
     }
 }
