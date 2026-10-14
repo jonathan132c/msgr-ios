@@ -12,8 +12,10 @@ import UniformTypeIdentifiers
 ///
 /// Invariants:
 /// - Only a `stored` file is ever decrypted; a pending, failed or consumed one throws `.unavailable`.
-/// - `consumeViewOnce` deletes the file FIRST and marks the row consumed only after the delete succeeded, so the
-///   "View-once photo · opened" label can never appear while the photo still exists on disk.
+/// - `openViewOnce` consumes the photo as it opens it: the bytes are read into memory, the file is deleted FIRST and
+///   the row marked consumed only after the delete succeeded, so the "View-once photo · opened" label can never
+///   appear while the photo still exists on disk, and killing the app while the viewer is up cannot re-show it. A
+///   failed delete throws and the photo is not shown.
 /// - A voice message's waveform is computed once (decrypted to a protected temp file, read with `AVAudioFile`, reduced
 ///   by `WaveformSampler`), stored, and the temp file deleted.
 /// - Nothing here logs.
@@ -42,14 +44,10 @@ struct LocalConversationAttachmentAccess: ConversationAttachmentAccess {
     func openViewOnce(messageID: String) async throws -> Data {
         let record = try viewOnceRecord(messageID: messageID)
         guard record.state == .stored, let file = record.localFile else { throw AccessError.unavailable }
-        return try store.read(file)
-    }
-
-    func consumeViewOnce(messageID: String) async throws {
-        let record = try viewOnceRecord(messageID: messageID)
-        guard record.state == .stored, let file = record.localFile else { return }
+        let data = try store.read(file)
         try store.delete(fileID: file.fileID)
         try messages().markConsumed(messageID: messageID, position: record.position)
+        return data
     }
 
     func waveform(messageID: String) async throws -> [UInt8] {

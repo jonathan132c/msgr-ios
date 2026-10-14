@@ -2,9 +2,10 @@ import MsgrDesign
 import SwiftUI
 
 /// The full-screen view-once viewer (MSGR-5.5-IOS): the photo, shown once, hosted in MsgrDesign's `SecureContainer`
-/// so a screenshot or recording shows black while Block screenshots is on (MSGR-4.8-IOS). Closing it (the Close button,
-/// or the cover being dismissed any other way) calls `ConversationModel.closeViewOnce`, which deletes the file and
-/// marks it consumed — the bubble then reads "View-once photo · opened".
+/// so a screenshot or recording shows black while Block screenshots is on (MSGR-4.8-IOS). The photo was consumed as it
+/// opened (file deleted, row marked consumed; the bubble reads "View-once photo · opened"), so it shows only the
+/// in-memory bytes; closing it (the Close button, or the cover being dismissed any other way) calls
+/// `ConversationModel.closeViewOnce`, which drops them.
 struct ViewOnceViewer: View {
     let presentation: ViewOncePresentation
     let blockScreenshots: Bool

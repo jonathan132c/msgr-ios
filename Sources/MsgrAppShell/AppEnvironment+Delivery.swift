@@ -44,7 +44,7 @@ extension AppEnvironment {
     ) throws -> DeliveryModel.Parts {
         let database = try database.database()
         let store = MsgrSignalProtocolStore(database: database, keychain: keychain)
-        let messages = MessageStore(database: database)
+        let messages = MessageStore(database: database, attachmentFiles: attachmentFiles)
         let preferences = preferences
         let processor = EnvelopeProcessor(
             store: store,
@@ -68,7 +68,8 @@ extension AppEnvironment {
             makeSocket: { onEvent in MessageSocket(request: request, onEvent: onEvent) },
             afterDrain: hooks.afterDrain,
             onNewText: hooks.onNewText,
-            onReplaced: hooks.onReplaced
+            onReplaced: hooks.onReplaced,
+            onAttachmentAcked: hooks.onAttachmentAcked
         )
         return DeliveryModel.Parts(
             coordinator: coordinator,

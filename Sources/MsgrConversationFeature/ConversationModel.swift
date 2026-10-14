@@ -21,7 +21,7 @@ import Observation
 ///   `start()`.
 /// - Attachments (MSGR-5.5-IOS, `ConversationModel+Attachments`): a file over the cap is refused here ("This file is
 ///   too large") before anything reaches the messaging layer; decrypted files come only through the local
-///   `ConversationAttachmentAccess`; a view-once photo is consumed when its viewer closes; each `start()` asks the
+///   `ConversationAttachmentAccess`; a view-once photo is consumed as its viewer opens; each `start()` asks the
 ///   messaging layer once to fetch the conversation's pending downloads.
 @Observable
 @MainActor

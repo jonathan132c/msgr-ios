@@ -229,7 +229,8 @@ public extension ConversationModel {
 
     // MARK: - View once
 
-    /// Opens an incoming, not yet opened view-once photo full-screen. Anything else is ignored.
+    /// Opens an incoming, not yet opened view-once photo full-screen, consuming it as it opens (the access layer
+    /// deletes the file, then marks it consumed, before the bytes are shown). Anything else is ignored.
     func openViewOnce(messageID: String) {
         guard viewOnce == nil,
               let row = rows.first(where: { $0.id == messageID }),
@@ -246,12 +247,9 @@ public extension ConversationModel {
         }
     }
 
-    /// The viewer closed: the photo is deleted, then marked consumed (the bubble then reads "· opened").
+    /// The viewer closed: its in-memory photo is dropped. The file was already deleted and the row consumed at open.
     func closeViewOnce() {
-        guard let shown = viewOnce else { return }
         viewOnce = nil
-        let access = attachmentAccess
-        Task { try? await access.consumeViewOnce(messageID: shown.messageID) }
     }
 
     /// Asks the messaging layer to download the conversation's pending files (once per `start()`).

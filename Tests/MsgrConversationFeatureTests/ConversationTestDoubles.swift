@@ -209,14 +209,13 @@ final class ManualSleeper: @unchecked Sendable {
 }
 
 /// A `ConversationAttachmentAccess` over in-memory bytes that records view-once consumption: `openViewOnce` serves
-/// `photo` until `consumeViewOnce` deletes it.
+/// `photo` once, consuming it (deleted, recorded) as it does.
 final class FakeAttachmentAccess: ConversationAttachmentAccess, @unchecked Sendable {
     struct Missing: Error {}
 
     private let lock = NSLock()
     private var photo: Data?
     private var consumed: [String] = []
-    private var consumptionWaiters: [XCTestExpectation] = []
     let bars: [UInt8]
 
     init(photo: Data? = Data([1, 2, 3]), bars: [UInt8] = Array(repeating: 9, count: 24)) {
@@ -226,20 +225,6 @@ final class FakeAttachmentAccess: ConversationAttachmentAccess, @unchecked Senda
 
     var consumedMessages: [String] {
         lock.withLock { consumed }
-    }
-
-    /// Fulfils `expectation` once a view-once photo was consumed (now or later).
-    func fulfill(_ expectation: XCTestExpectation, whenConsumed _: Void = ()) {
-        let already = lock.withLock {
-            if !consumed.isEmpty {
-                return true
-            }
-            consumptionWaiters.append(expectation)
-            return false
-        }
-        if already {
-            expectation.fulfill()
-        }
     }
 
     func imageData(messageID _: String, position _: Int) async throws -> Data {
@@ -255,18 +240,13 @@ final class FakeAttachmentAccess: ConversationAttachmentAccess, @unchecked Senda
 
     func closeTempFile(_: URL) async {}
 
-    func openViewOnce(messageID _: String) async throws -> Data {
-        try await imageData(messageID: "", position: 0)
-    }
-
-    func consumeViewOnce(messageID: String) async throws {
-        let waiters = lock.withLock {
+    func openViewOnce(messageID: String) async throws -> Data {
+        try lock.withLock { () throws -> Data in
+            guard let shown = photo else { throw Missing() }
             photo = nil
             consumed.append(messageID)
-            defer { consumptionWaiters.removeAll() }
-            return consumptionWaiters
+            return shown
         }
-        waiters.forEach { $0.fulfill() }
     }
 
     func waveform(messageID _: String) async throws -> [UInt8] {

@@ -272,19 +272,19 @@ final class ConversationModelAttachmentTests: XCTestCase {
 
     // MARK: - View once
 
-    func testAViewOncePhotoIsShownOnceAndConsumedOnClose() async throws {
+    func testAViewOncePhotoIsConsumedAsItOpensAndShownOnce() async throws {
         let model = try await started()
         let id = try XCTUnwrap(seeded).viewOnce
         model.openViewOnce(messageID: id)
         await waitUntil("the viewer opens") { model.viewOnce?.messageID == id }
         XCTAssertEqual(model.viewOnce?.imageData, Data([1, 2, 3]))
+        // Consumed while the viewer is still up: a process killed now cannot show it again.
+        XCTAssertEqual(access.consumedMessages, [id])
 
         model.closeViewOnce()
+
         XCTAssertNil(model.viewOnce)
-        let consumed = expectation(description: "consumed")
-        access.fulfill(consumed)
-        await fulfillment(of: [consumed], timeout: 1)
-        XCTAssertEqual(access.consumedMessages, [id])
+        XCTAssertEqual(access.consumedMessages, [id], "closing consumed it a second time")
     }
 
     func testOnlyAnOpenableViewOncePhotoOpens() async throws {

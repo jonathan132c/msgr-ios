@@ -8,8 +8,9 @@ import MsgrStorage
 import XCTest
 
 /// MSGR-5.5-IOS: the shell's local file access over a real encrypted temp database and attachment store — a view-once
-/// photo is read once, its file is DELETED before the row reads consumed, and a second open fails; the voice waveform
-/// is computed once from the decoded fixture audio and stored; send failures map to the screen's refusals.
+/// photo is consumed by its one open (read into memory, its file DELETED before the row reads consumed), and a second
+/// open fails; the voice waveform is computed once from the decoded fixture audio and stored; send failures map to the
+/// screen's refusals.
 final class LocalConversationAttachmentAccessTests: XCTestCase {
     private var directory: URL?
 
@@ -69,7 +70,7 @@ final class LocalConversationAttachmentAccessTests: XCTestCase {
         )
     }
 
-    func testAViewOncePhotoIsDeletedBeforeItReadsConsumed() async throws {
+    func testOpeningAViewOncePhotoDeletesItAndMarksItConsumed() async throws {
         let seeded = try seeded()
         let (access, store, messages, photo) = (seeded.access, seeded.store, seeded.messages, seeded.photo)
         let ids = (viewOnce: seeded.viewOnceID, voice: seeded.voiceID)
@@ -78,8 +79,6 @@ final class LocalConversationAttachmentAccessTests: XCTestCase {
 
         let shown = try await access.openViewOnce(messageID: ids.viewOnce)
         XCTAssertEqual(shown, UITestFixtureMedia.photo())
-
-        try await access.consumeViewOnce(messageID: ids.viewOnce)
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path), "the view-once file is still on disk")
         let record = try messages.attachment(messageID: ids.viewOnce, position: 0)

@@ -48,6 +48,11 @@ struct AppEnvironment: Sendable {
     /// overlapping download passes fetch each file once.
     let attachmentDownloads = AttachmentDownloadClaims()
 
+    /// Removes expired disappearing messages' files from `attachmentStore` (every store that runs `deleteExpired`).
+    var attachmentFiles: any AttachmentFileRemoving {
+        EncryptedAttachmentFileRemover(store: attachmentStore)
+    }
+
     /// Built on first access (the first `ShellView`), exactly once.
     static let launch: AppEnvironment = {
         let keychain = makeKeychain()
@@ -269,6 +274,7 @@ extension AppEnvironment {
         keychain: any KeychainStoring,
         attachmentStore: EncryptedAttachmentStore
     ) -> LaunchDatabase {
+        let files = EncryptedAttachmentFileRemover(store: attachmentStore)
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 return LaunchDatabase { () throws(MsgrStorageError) in
@@ -276,7 +282,7 @@ extension AppEnvironment {
                         keychain: keychain,
                         attachmentStore: attachmentStore
                     )
-                    ExpiryJob.purge(database, now: Date())
+                    ExpiryJob.purge(database, attachmentFiles: files, now: Date())
                     return database
                 }
             }
@@ -285,7 +291,7 @@ extension AppEnvironment {
         // (the chat list first) can read it.
         return LaunchDatabase { () throws(MsgrStorageError) in
             let database = try MsgrDatabase.open(at: MsgrDatabase.defaultURL(), keychain: keychain)
-            ExpiryJob.purge(database, now: Date())
+            ExpiryJob.purge(database, attachmentFiles: files, now: Date())
             return database
         }
     }

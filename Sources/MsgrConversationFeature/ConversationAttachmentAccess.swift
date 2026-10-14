@@ -5,8 +5,9 @@ import Foundation
 /// real encrypted store offline. The shell fills it with `EncryptedAttachmentStore` + `MessageStore`.
 ///
 /// Invariants for implementations: plaintext is returned in memory or as a `.complete`-protected temp file the screen
-/// hands back to `closeTempFile` when its viewer closes; `consumeViewOnce` deletes the file FIRST and only then marks
-/// the row consumed, so "View-once photo · opened" can never show while the file still exists.
+/// hands back to `closeTempFile` when its viewer closes. `openViewOnce` CONSUMES the photo as it opens it: it reads the
+/// bytes into memory, deletes the file FIRST and only then marks the row consumed, so "View-once photo · opened" can
+/// never show while the file still exists, and a process killed while the viewer is up cannot show it again.
 public protocol ConversationAttachmentAccess: Sendable {
     /// The decrypted bytes of an image (a thumbnail, the view-once viewer).
     func imageData(messageID: String, position: Int) async throws -> Data
@@ -14,10 +15,9 @@ public protocol ConversationAttachmentAccess: Sendable {
     func openTempFile(messageID: String, position: Int) async throws -> URL
     /// Deletes a temp file `openTempFile` returned.
     func closeTempFile(_ url: URL) async
-    /// The view-once photo of `messageID`; throws once it was consumed.
+    /// The view-once photo of `messageID`, consumed by this call (file deleted, then row marked consumed); throws
+    /// once it was consumed, and when the delete fails (the photo is then not shown).
     func openViewOnce(messageID: String) async throws -> Data
-    /// Deletes the view-once photo of `messageID`, then marks it consumed.
-    func consumeViewOnce(messageID: String) async throws
     /// A voice message's 24 bars, computed once from its decoded samples and stored.
     func waveform(messageID: String) async throws -> [UInt8]
 }
@@ -42,8 +42,6 @@ public struct NoopConversationAttachmentAccess: ConversationAttachmentAccess {
     public func openViewOnce(messageID _: String) async throws -> Data {
         throw Unavailable()
     }
-
-    public func consumeViewOnce(messageID _: String) async throws {}
 
     public func waveform(messageID _: String) async throws -> [UInt8] {
         throw Unavailable()
