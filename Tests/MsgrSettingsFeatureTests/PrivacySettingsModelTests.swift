@@ -38,6 +38,25 @@ final class PrivacySettingsModelTests: XCTestCase {
         XCTAssertEqual(model.preferences, store.current)
     }
 
+    /// MSGR-5.3-IOS: the Disappearing messages list saves the default timer through the same seam, and a refused save
+    /// throws (so that screen puts its selection back) and leaves the row as it was.
+    func testTheDefaultTimerSavesAndARefusalThrows() throws {
+        let store = InMemoryPreferences()
+        let model = makeModel(store: store)
+
+        try model.setDefaultTimer(604_800)
+
+        XCTAssertEqual(store.current.defaultTimerSeconds, 604_800)
+        XCTAssertEqual(model.sections.flatMap(\.rows).first { $0.kind == .defaultTimer }?.valueText, "1 week")
+
+        store.failSaves()
+        XCTAssertThrowsError(try model.setDefaultTimer(30)) { error in
+            XCTAssertEqual(error as? DefaultTimerNotSaved, DefaultTimerNotSaved())
+        }
+        XCTAssertEqual(model.preferences.defaultTimerSeconds, 604_800)
+        XCTAssertEqual(model.failure, .couldNotSave)
+    }
+
     func testTheModelStartsFromTheStoredPreferences() {
         var stored = PrivacyPreferences.defaults
         stored.typingIndicators = false

@@ -12,6 +12,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case viewed
         case typing(TypingAction)
         case resetSecureSession(conversationID: String)
+        case setTimer(conversationID: String, seconds: Int)
     }
 
     /// Thrown by a `sendText` that was told to fail.
@@ -66,6 +67,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
 
     func resetSecureSession(conversationID: String) async throws {
         record(.resetSecureSession(conversationID: conversationID))
+    }
+
+    func setTimer(conversationID: String, seconds: Int) async throws {
+        record(.setTimer(conversationID: conversationID, seconds: seconds))
     }
 
     private func record(_ call: Call) {

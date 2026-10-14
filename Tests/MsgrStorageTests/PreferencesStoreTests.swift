@@ -25,7 +25,8 @@ final class PreferencesStoreTests: XCTestCase {
         appLock: true,
         blockScreenshots: false,
         alwaysRelayCalls: true,
-        registrationLockOn: true
+        registrationLockOn: true,
+        defaultTimerSeconds: 604_800
     )
 
     func testAWriteReadsBackWhole() throws {
@@ -60,6 +61,39 @@ final class PreferencesStoreTests: XCTestCase {
         let root = try XCTUnwrap(directory)
         let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
         try database.queue.write { db in try db.execute(sql: "DELETE FROM preferences") }
+
+        XCTAssertThrowsError(try PreferencesStore(database: database).read()) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .corruptRecord)
+        }
+    }
+
+    // MARK: - Default timer (MSGR-5.3-IOS)
+
+    /// Red if `default_timer_seconds` is missing from either the INSERT list or the ON CONFLICT SET of the upsert.
+    func testTheDefaultTimerRoundTripsThroughTheUpsert() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        let store = PreferencesStore(database: database)
+        XCTAssertEqual(try store.read().defaultTimerSeconds, 0, "new chats start with the timer Off")
+
+        var preferences = PrivacyPreferences.defaults
+        preferences.defaultTimerSeconds = 300
+        try store.write(preferences)
+        XCTAssertEqual(try store.read().defaultTimerSeconds, 300)
+
+        preferences.readReceipts = false
+        try store.write(preferences)
+        XCTAssertEqual(try store.read().defaultTimerSeconds, 300, "an unrelated write kept the timer")
+
+        preferences.defaultTimerSeconds = 0
+        try store.write(preferences)
+        XCTAssertEqual(try store.read().defaultTimerSeconds, 0)
+    }
+
+    func testANegativeStoredTimerIsCorrupt() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        try database.queue.write { db in try db.execute(sql: "UPDATE preferences SET default_timer_seconds = -1") }
 
         XCTAssertThrowsError(try PreferencesStore(database: database).read()) { error in
             XCTAssertEqual(error as? MsgrStorageError, .corruptRecord)

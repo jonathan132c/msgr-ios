@@ -16,6 +16,9 @@ public protocol ConversationMessaging: Sendable {
     /// Reset secure session (offered on an Undecryptable row, MSGR-4.7-IOS): archive every session with the peer so
     /// the next send starts fresh ones.
     func resetSecureSession(conversationID: String) async throws
+    /// Disappearing messages (MSGR-5.3-IOS): set the conversation's timer to `seconds` (0 = Off), store the
+    /// "You set disappearing messages to …" row and tell the peer (a `timerUpdate` document).
+    func setTimer(conversationID: String, seconds: Int) async throws
 }
 
 /// Messaging that does nothing: previews, the UI-test launch (which must never reach a server), and a shell without a
@@ -30,4 +33,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func sendTyping(_: TypingAction, conversationID _: String) async throws {}
 
     public func resetSecureSession(conversationID _: String) async throws {}
+
+    public func setTimer(conversationID _: String, seconds _: Int) async throws {}
 }
