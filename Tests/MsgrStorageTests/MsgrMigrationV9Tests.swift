@@ -96,7 +96,6 @@ final class MsgrMigrationV9Tests: XCTestCase {
     }
 }
 
-
 /// MSGR-5.7-IOS: `v10_interactions_requests`. A version-9 database keeps every conversation and message (rowids,
 /// columns — v9's timer columns included —, indexes, the bump trigger); v4's `message_request` flag is backfilled into
 /// `request_state`; nothing starts blocked; 'droppedContent' becomes a valid system_type; the reactions / edits / pins

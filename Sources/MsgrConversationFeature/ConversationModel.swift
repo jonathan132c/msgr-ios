@@ -279,12 +279,6 @@ public final class ConversationModel {
         }
     }
 
-    func sendTyping(_ action: TypingAction) {
-        let messaging = messaging
-        let conversationID = conversationID
-        Task { try? await messaging.sendTyping(action, conversationID: conversationID) }
-    }
-
     // MARK: - Snapshot
 
     private func apply(_ snapshot: ConversationSnapshot) {
@@ -348,5 +342,14 @@ public final class ConversationModel {
         let messaging = messaging
         let conversationID = conversationID
         Task { try? await messaging.conversationViewed(conversationID: conversationID) }
+    }
+}
+
+/// Kept outside the class body (its length limit); the composer and the edit path both send typing through it.
+extension ConversationModel {
+    func sendTyping(_ action: TypingAction) {
+        let messaging = messaging
+        let conversationID = conversationID
+        Task { try? await messaging.sendTyping(action, conversationID: conversationID) }
     }
 }
