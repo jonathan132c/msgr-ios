@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MsgrCore
 
 /// One reaction write: the emoji, whether it is taken back, and when (ms-epoch).
 struct ReactionChange {
@@ -44,6 +45,7 @@ public extension MessageStore {
         at timestamp: Int64
     ) throws(MsgrStorageError) {
         try write { db in
+            guard ReactionEmoji.isValid(emoji) else { throw MsgrStorageError.invalidReaction }
             guard try Self.messageExists(db, messageID) else { throw MsgrStorageError.messageNotFound }
             try Self.setReaction(
                 db,
@@ -117,6 +119,7 @@ public extension MessageStore {
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
+        guard ReactionEmoji.isValid(change.emoji) else { return .ignored }
         guard let conversationID = try directConversation(db, of: source.aci),
               let messageID = try targetMessage(db, conversationID: conversationID, target: target, sender: source.aci)
         else { return .ignored }

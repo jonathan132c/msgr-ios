@@ -212,3 +212,5 @@ Padded length: 160 bytes.
 ```
 
 (64 bytes before padding.)
+
+Reaction emoji validation: exactly one emoji grapheme, at most 64 UTF-8 bytes. Emoji presentation, skin tones, ZWJ sequences, regional-indicator flags and keycaps are accepted; free text, control characters and oversized sequences are unsupported. The same validation protects local and received reaction writes.

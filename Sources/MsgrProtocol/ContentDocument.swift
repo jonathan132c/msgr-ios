@@ -174,7 +174,7 @@ public enum ContentDocument: Equatable, Sendable {
                 guard let timestamp, let expireTimerSeconds, expireTimerSeconds >= 0 else { break }
                 return .timerUpdate(timestamp: timestamp, expireTimerSeconds: expireTimerSeconds)
             case "reaction":
-                guard let timestamp, let target, let emoji, !emoji.isEmpty else { break }
+                guard let timestamp, let target, let emoji, ReactionEmoji.isValid(emoji) else { break }
                 return .reaction(timestamp: timestamp, target: target, emoji: emoji, remove: remove ?? false)
             case "edit":
                 guard let timestamp, let targetTimestamp, let body else { break }

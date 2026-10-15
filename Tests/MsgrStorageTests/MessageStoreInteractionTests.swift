@@ -108,6 +108,33 @@ final class MessageStoreInteractionTests: XCTestCase {
         XCTAssertEqual(message.reactions, [MessageReaction(emoji: "👍", count: 2, includesMine: true)])
     }
 
+    func testInvalidReactionsCannotEnterStorageOrRemoveAnExistingReaction() throws {
+        let store = try XCTUnwrap(store)
+        let (conversation, ids) = try chat(outgoing: [1])
+        for (index, emoji) in ["Read · 14:02", String(repeating: "👍", count: 1000)].enumerated() {
+            let outcome = try store.apply(
+                .reaction(
+                    target: InteractionTarget(timestamp: 1, authorAci: Self.me),
+                    emoji: emoji,
+                    remove: false,
+                    timestamp: 6
+                ),
+                guid: "invalid-\(index)", sourceAci: Self.peer, sourceDeviceId: 1, receivedAt: 7
+            )
+            XCTAssertEqual(outcome, .ignored)
+            XCTAssertTrue(try store.isProcessed(guid: "invalid-\(index)"))
+            XCTAssertThrowsError(try store.recordOwnReaction(
+                messageID: ids[0], emoji: emoji, remove: false, localAci: Self.me, at: 8
+            )) { XCTAssertEqual($0 as? MsgrStorageError, .invalidReaction) }
+        }
+        XCTAssertTrue(try XCTUnwrap(store.snapshot(conversationID: conversation).messages.first).reactions.isEmpty)
+        try store.recordOwnReaction(messageID: ids[0], emoji: "👍", remove: false, localAci: Self.me, at: 9)
+        XCTAssertThrowsError(try store.recordOwnReaction(
+            messageID: ids[0], emoji: "invalid", remove: true, localAci: Self.me, at: 10
+        ))
+        XCTAssertEqual(try XCTUnwrap(store.snapshot(conversationID: conversation).messages.first).reactions.count, 1)
+    }
+
     // MARK: - Edits
 
     func testAnOwnEditKeepsTheOldBodyAndIsRefusedAfter24Hours() throws {
