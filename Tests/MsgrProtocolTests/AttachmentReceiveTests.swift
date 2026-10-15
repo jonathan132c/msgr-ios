@@ -11,7 +11,7 @@ import XCTest
 /// key (AC4's wrapping, on macOS) and drops the transport key; a tampered download is `failed` and leaves no file; a
 /// network failure leaves the row `pending`.
 final class AttachmentReceiveTests: XCTestCase {
-    private var directory: URL?
+    var directory: URL?
 
     override func setUpWithError() throws {
         directory = try ProtocolFixture.tempDirectory()
@@ -26,14 +26,14 @@ final class AttachmentReceiveTests: XCTestCase {
     /// Alice sends `payload` as a file to Bob; returns Bob's stored message id, the attachment id and the ciphertext
     /// the
     /// object store received.
-    private struct Delivered {
+    struct Delivered {
         let bob: MessagingParty
         let messageID: String
         let id: String
         let ciphertext: Data
     }
 
-    private func deliver(_ payload: Data, root: URL) async throws -> Delivered {
+    func deliver(_ payload: Data, root: URL) async throws -> Delivered {
         let alice = try MessagingFixture.party("alice", in: root)
         let bob = try MessagingFixture.party("bob", in: root)
         try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
