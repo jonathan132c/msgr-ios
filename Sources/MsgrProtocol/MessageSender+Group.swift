@@ -21,14 +21,22 @@ import MsgrStorage
 /// - Every per-member 1:1 fan-out (key, sender-key distribution, session repair) runs at most `fanOutWidth` sends
 ///   concurrently and attempts EVERY member even when one fails; the first failure (in member order) is thrown after
 ///   the whole fan-out finished. Nothing here logs.
+/// - The roster a send reads is the stored one; `GroupManager.sendText` (the shell's path) refreshes it from the server
+///   first, and without a confirmed roster no new sender key is distributed (`rosterConfirmed`).
 public extension MessageSender {
     /// Stores `body` as a pending outgoing text in the group conversation `conversationID`, sends it to every member
     /// and marks it `sent`. Returns the message id; on a failure the row stays pending.
+    ///
+    /// `rosterConfirmed` is false when the caller could not take the roster from the server first
+    /// (`GroupManager.sendText`): then a group whose sender key still has to be distributed (first send, or after a
+    /// rotation) fails with `.network` before anything leaves, so the new chain never reaches a member only the stale
+    /// roster still lists.
     @discardableResult
     func sendGroupText(
         conversationID: String,
         body: String,
-        groups: GroupStore
+        groups: GroupStore,
+        rosterConfirmed: Bool = true
     ) async throws(MessageSendFailure) -> String {
         guard let record = try storage({ try groups.group(conversationID: conversationID) }) else {
             throw .conversationNotFound
@@ -39,6 +47,7 @@ public extension MessageSender {
             try messages.insertOutgoing(conversationID: conversationID, body: body, quote: nil, timestamp: timestamp)
         }
         let document = ContentDocument.text(timestamp: timestamp, body: body, quote: nil, expireTimerSeconds: timer)
+        guard rosterConfirmed || record.senderKeyDistributed else { throw .network }
         try await submitGroup(document, timestamp: timestamp, record: record, groups: groups)
         try storage { try messages.markSent(messageID: id) }
         return id

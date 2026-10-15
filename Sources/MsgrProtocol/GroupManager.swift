@@ -126,6 +126,32 @@ public actor GroupManager {
         return saved
     }
 
+    // MARK: - Send
+
+    /// Sends `body` to the group conversation `conversationID` after taking the roster from the server (`refresh`).
+    /// Only the device that removes a member updates its own roster, and a voluntary leave rotates nothing for the
+    /// remaining members, so every other member learns of a removal or leave only from the server: without this refresh
+    /// the next send would hand this device's (post-rotation) sender key to whoever the stale roster still lists. When
+    /// the roster cannot be fetched (offline), a group whose sender key still has to be distributed fails with
+    /// `.network` and nothing leaves (`MessageSender.sendGroupText`'s `rosterConfirmed`). Returns the message id.
+    @discardableResult
+    public func sendText(conversationID: String, body: String) async throws(MessageSendFailure) -> String {
+        let stored: GroupRecord?
+        do throws(MsgrStorageError) {
+            stored = try groups.group(conversationID: conversationID)
+        } catch {
+            throw .storage
+        }
+        guard let stored else { throw .conversationNotFound }
+        let refreshed = try? await refresh(groupID: stored.id)
+        return try await sender.sendGroupText(
+            conversationID: conversationID,
+            body: body,
+            groups: groups,
+            rosterConfirmed: refreshed != nil
+        )
+    }
+
     // MARK: - Update
 
     /// Applies `change` as one PATCH (see the type's invariants for the 409 retry), stores the result, rotates and
@@ -204,6 +230,11 @@ public actor GroupManager {
 
     /// Joins through invite link `linkId`. A `pending` answer stores the group as pending (the screen shows "Waiting
     /// for an admin to approve"); the group key arrives as a `groupKey` document once an admin approves.
+    ///
+    /// A stored copy this account is not on the roster of is a placeholder seeded by an unverified 1:1 sender (any
+    /// `groupKey` or group text for an unknown group creates one), so it is reset — no key, the joined revision, only
+    /// this account on the roster, every sender key forgotten — and the server's roster is fetched (best effort), so
+    /// the real admin's `groupKey` is the one that applies.
     public func join(linkId: String) async throws(GroupFailure) -> GroupJoinOutcome {
         let own = try ownAci()
         let joined: JoinGroupResponse
@@ -213,15 +244,25 @@ public actor GroupManager {
             throw Self.failure(error)
         }
         let pending = joined.role == GroupRole.pending.rawValue
-        var record = try storage { try groups.group(id: joined.id) }
-            ?? GroupRecord(id: joined.id, key: nil, revision: joined.revision, name: nil)
-        record.revision = max(record.revision, joined.revision)
-        record.membership = pending ? .pending : .member
-        if record.role(of: own) == nil {
-            record.members.append(GroupMember(aci: own, role: pending ? .pending : .member))
+        let stored = try storage { try groups.group(id: joined.id) }
+        let conversationID: String
+        if var record = stored, record.role(of: own) != nil {
+            record.revision = max(record.revision, joined.revision)
+            record.membership = pending ? .pending : .member
+            let saved = record
+            conversationID = try storage { try groups.save(saved) }
+        } else {
+            let reset = GroupRecord(
+                id: joined.id,
+                key: nil,
+                revision: joined.revision,
+                name: nil,
+                membership: pending ? .pending : .member,
+                members: [GroupMember(aci: own, role: pending ? .pending : .member)]
+            )
+            conversationID = try storage { try groups.resetPlaceholder(reset) }
         }
-        let saved = record
-        let conversationID = try storage { try groups.save(saved) }
-        return GroupJoinOutcome(groupID: saved.id, conversationID: conversationID, isPending: pending)
+        _ = try? await refresh(groupID: joined.id)
+        return GroupJoinOutcome(groupID: joined.id.lowercased(), conversationID: conversationID, isPending: pending)
     }
 }

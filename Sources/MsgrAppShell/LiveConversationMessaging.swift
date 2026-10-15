@@ -17,7 +17,7 @@ import MsgrStorage
 ///
 /// MSGR-6.3-IOS: the same actor is the conversation's `GroupManaging` (LiveConversationMessaging+Groups), so a group's
 /// sends, key distribution and roster changes share ONE `MessageSender`; a group conversation's texts and timer go
-/// through the group path (`sendGroupText`, `GroupManager.update`).
+/// through the group path (`GroupManager.sendText`, `GroupManager.update`).
 actor LiveConversationMessaging: ConversationMessaging {
     struct Parts {
         let messages: MessageStore
@@ -51,7 +51,8 @@ actor LiveConversationMessaging: ConversationMessaging {
     func sendText(conversationID: String, body: String, quoteMessageID: String?) async throws {
         let parts = try resolve()
         if try parts.groups.group(conversationID: conversationID) != nil {
-            try await parts.sender.sendGroupText(conversationID: conversationID, body: body, groups: parts.groups)
+            // Refreshes the roster first, so a member removed (or gone) elsewhere gets no sender key.
+            try await parts.manager.sendText(conversationID: conversationID, body: body)
             return
         }
         try await parts.sender.sendText(conversationID: conversationID, body: body, quoteMessageID: quoteMessageID)

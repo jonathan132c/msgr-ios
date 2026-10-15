@@ -4,6 +4,10 @@ import SwiftUI
     import UIKit
 #endif
 
+// Each sheet is presented in its own controller, outside the Group info screen's secure container, so every sheet
+// registers as the sensitive `.conversation` screen itself (the name and description, the join link, decrypted
+// bodies and sender names); `msgrBlockScreenshots` reaches the sheets through the environment.
+
 /// Edit: the group's name and description, saved through the seam (the state is re-sealed and PATCHed).
 struct GroupEditSheet: View {
     let model: GroupInfoModel
@@ -48,6 +52,7 @@ struct GroupEditSheet: View {
         }
         .padding(GroupInfoStyle.screenPadding)
         .background(GroupInfoStyle.screenBackground.ignoresSafeArea())
+        .msgrSensitiveScreen(.conversation)
         .presentationDetents([.medium])
         .onAppear {
             name = model.info?.name ?? ""
@@ -112,6 +117,7 @@ struct InviteLinkSheet: View {
         .foregroundStyle(GroupInfoStyle.rowLabel)
         .padding(GroupInfoStyle.screenPadding)
         .background(GroupInfoStyle.screenBackground.ignoresSafeArea())
+        .msgrSensitiveScreen(.conversation)
         .presentationDetents([.medium])
     }
 
@@ -170,6 +176,7 @@ struct GroupMatchesSheet: View {
         .foregroundStyle(GroupInfoStyle.rowLabel)
         .padding(GroupInfoStyle.screenPadding)
         .background(GroupInfoStyle.screenBackground.ignoresSafeArea())
+        .msgrSensitiveScreen(.conversation)
         .presentationDetents([.medium, .large])
     }
 }

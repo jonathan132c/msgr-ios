@@ -32,6 +32,18 @@ public final class GroupStore: Sendable {
         try write { db in try Self.save(record, db: db, newConversationID: conversationID) }
     }
 
+    /// Replaces a placeholder group (one this account never joined, seeded by an unverified 1:1 `groupKey` or text)
+    /// with `record` and forgets every sender key of the group, in one transaction, so nothing the seeding sender chose
+    /// survives a real join. Returns the conversation id.
+    @discardableResult
+    public func resetPlaceholder(_ record: GroupRecord) throws(MsgrStorageError) -> String {
+        try write { db in
+            let conversationID = try Self.save(record, db: db)
+            try Self.clearSenderKeys(db, groupID: record.id)
+            return conversationID
+        }
+    }
+
     /// Replaces the group key with `key` at `revision` and forgets every sender key of the group (this device's and
     /// every member's), so the next send redistributes under a fresh chain.
     public func rotateKey(groupID: String, key: Data, revision: Int) throws(MsgrStorageError) {
