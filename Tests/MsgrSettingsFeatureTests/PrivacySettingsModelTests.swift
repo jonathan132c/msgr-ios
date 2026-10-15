@@ -238,7 +238,7 @@ final class PrivacySettingsModelTests: XCTestCase {
         XCTAssertTrue(confirmed)
         XCTAssertEqual(discoverability.requests, [false])
         XCTAssertEqual(store.current.findByNumber, .nobody)
-        XCTAssertEqual(store.synced, [.nobody])
+        XCTAssertEqual(store.synced, [], "only the shared coordinator may acknowledge server state")
         XCTAssertEqual(store.current.numberVisibility, PrivacyPreferences.defaults.numberVisibility)
         XCTAssertEqual(model.sections.flatMap(\.rows).first { $0.kind == .findByNumber }?.valueText, "Nobody")
     }
@@ -262,11 +262,11 @@ final class PrivacySettingsModelTests: XCTestCase {
         let retried = await model.setFindByNumber(.nobody)
         XCTAssertTrue(retried)
         XCTAssertEqual(discoverability.requests, [false, false])
-        XCTAssertEqual(store.synced, [.nobody])
+        XCTAssertEqual(store.synced, [], "only the shared coordinator may acknowledge server state")
         XCTAssertNil(model.failure)
     }
 
-    func testPickingTheSameValueSendsNothing() async {
+    func testPickingTheSameValueStillInvokesTheCoordinator() async {
         let discoverability = RecordingDiscoverability()
         let model = PrivacySettingsModel(
             store: SyncRecordingPreferences(),
@@ -275,6 +275,6 @@ final class PrivacySettingsModelTests: XCTestCase {
             discoverability: discoverability
         )
         _ = await model.setFindByNumber(.everyone)
-        XCTAssertEqual(discoverability.requests, [])
+        XCTAssertEqual(discoverability.requests, [true])
     }
 }

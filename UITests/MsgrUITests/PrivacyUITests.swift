@@ -80,7 +80,7 @@ final class PrivacyUITests: XCTestCase {
     func testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber() {
         let app = Self.openPrivacy()
         let row = Self.element("privacy-row-find-by-number", in: app)
-        XCTAssertEqual(row.value as? String, "Everyone")
+        XCTAssertEqual(row.value as? String, "Choose…", "a fresh device must not guess the account’s choice")
         let seeNumber = Self.element("privacy-row-number-visibility", in: app).value as? String
         row.tap()
 

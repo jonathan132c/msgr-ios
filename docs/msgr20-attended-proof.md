@@ -1,11 +1,38 @@
 # MSGR-20 attended device proof — 2026-10-14
 
+## Current release follow-up: 0.16.1 (16.1)
+
+The operator installed the corrected TestFlight release on Kate’s phone. This is release commit
+`e20c05fe34321f2eb45d8c230e605dc2c801c0c8`, whose complete tree matches PR head
+`ede857c752e8dc1c66f950c60fc2f7edbd9550d6`. Build 0.15.1 (15.1) had been cut from main
+without this PR and is not evidence for this feature.
+
+The attended request was: “On Kate’s phone, leave msgr in the background on the unlocked
+Home Screen for 60 seconds, then send a message from the other phone. What exact notification
+title/body appears, does tapping open the existing conversation, and is the message present
+exactly once?” The operator replied: **“It works. I verified”**.
+
+This is the user’s confirmation of the requested timed normal-background notification, tap
+and single-message flow on TestFlight 0.16.1 (16.1), using the production APNs environment.
+The earlier paired devices were an iPhone 15 Pro and iPhone 17 Pro. The latest answer does
+not identify Kate’s model or repeat the authorization state. It supplies no literal title/body
+strings or screenshot; those are not claimed as independently captured observations.
+The app’s notification body remains generic “New message”; this ticket does not add plaintext previews.
+
+The subsequent repair changes discoverability synchronization, Privacy settings and an additive
+database migration. Notification construction, delivery, routing, profile resolution and encryption
+sources are unchanged from the tested release. The final CI and acceptance review separately
+cover that repair. Locked, terminated and force-quit cases remain subject to the limits below.
+
+## Historical build-12 trial
+
+
 This records the attended follow-up to `manual-tests.md`. Times are America/Vancouver.
 The tested code was commit `261dc019b7fe5921c640b6dec13ebe39b30aba0b`, TestFlight
 0.1.0 (12), on an iPhone 15 Pro sender and an iPhone 17 Pro recipient, iOS 26.7.1 (23H30).
 The tested commit is the branch HEAD before this documentation-only proof update. Its commit
 subject is `fix: complete WebSocket ping callbacks only once (MSGR-20)`; it includes the
-once-only ping continuation fix and its regression tests. No application code changed after that build.
+once-only ping continuation fix and its regression tests. That statement applied to the build-12 trial only; subsequent application changes required the current release follow-up above.
 The iPhone 15 used a separate synthetic test account. The original recipient's backend
 registration, device identity and public identity key were verified unchanged after setup.
 No server code, push payload or Keychain protection class was changed.

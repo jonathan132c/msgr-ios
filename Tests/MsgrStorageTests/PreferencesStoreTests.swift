@@ -163,7 +163,10 @@ final class PreferencesStoreTests: XCTestCase {
         let root = try XCTUnwrap(directory)
         let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
         let store = PreferencesStore(database: database)
-        XCTAssertEqual(try store.pendingDiscoverability(), .everyone, "a fresh install's choice has not been sent")
+        XCTAssertNil(try store.pendingDiscoverability(), "an installation default is not a choice")
+        XCTAssertNil(try store.discoverabilityChoice())
+        try store.writeDiscoverabilityChoice(.everyone)
+        XCTAssertEqual(try store.pendingDiscoverability(), .everyone)
         XCTAssertTrue(try store.markDiscoverabilitySynced(.everyone))
         XCTAssertNil(try store.pendingDiscoverability())
 

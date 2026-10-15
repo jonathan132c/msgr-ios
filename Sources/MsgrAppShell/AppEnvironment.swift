@@ -231,7 +231,7 @@ struct AppEnvironment: Sendable {
             registrationLock: ClientRegistrationLock(client: client),
             appLock: appLock,
             account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false),
-            discoverability: ClientDiscoverability(client: client)
+            discoverability: LiveDiscoverability(hub: profiles, credential: credential)
         )
     }
 

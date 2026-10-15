@@ -71,16 +71,24 @@ public struct PrivacySection: Identifiable, Equatable, Sendable {
 /// Rows owned by tickets not built yet are inert and honest: Linked devices (MSGR-7.3-IOS) and Secure backups
 /// (MSGR-9.3-IOS).
 public enum PrivacyRowPresenter {
-    public static func sections(preferences: PrivacyPreferences, account: AccountSummary) -> [PrivacySection] {
+    public static func sections(
+        preferences: PrivacyPreferences, account: AccountSummary, hasDiscoverabilityChoice: Bool = true
+    ) -> [PrivacySection] {
         [
-            reachSection(preferences: preferences, account: account),
+            reachSection(
+                preferences: preferences,
+                account: account,
+                hasDiscoverabilityChoice: hasDiscoverabilityChoice
+            ),
             messagesSection(preferences: preferences),
             deviceSection(preferences: preferences),
             accountSection(preferences: preferences, account: account),
         ]
     }
 
-    private static func reachSection(preferences: PrivacyPreferences, account: AccountSummary) -> PrivacySection {
+    private static func reachSection(
+        preferences: PrivacyPreferences, account: AccountSummary, hasDiscoverabilityChoice: Bool
+    ) -> PrivacySection {
         PrivacySection(id: "reach", title: "How people reach you", rows: [
             PrivacyRow(
                 kind: .username,
@@ -99,7 +107,10 @@ public enum PrivacyRowPresenter {
             PrivacyRow(
                 kind: .findByNumber,
                 label: "Who can find me by number",
-                content: .value(preferences.findByNumber.displayName, isUsername: false),
+                content: .value(
+                    hasDiscoverabilityChoice ? preferences.findByNumber.displayName : "Choose…",
+                    isUsername: false
+                ),
                 showsChevron: false,
                 isInteractive: true
             ),

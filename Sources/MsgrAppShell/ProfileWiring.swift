@@ -73,27 +73,6 @@ final class ProfileHub: @unchecked Sendable {
     }
 }
 
-/// Re-sends "Who can find me by number" until the server has it (MSGR-2.9-IOS): reads the stored choice when it is
-/// not marked synced, sends `PUT /accounts/discoverability {byNumber}` and marks it synced only after a 2xx. Run on
-/// every foreground, so a change made offline (or a fresh install's default) reaches the server.
-struct DiscoverabilitySync: Sendable {
-    let preferences: PreferencesStore
-    let client: MsgrClient
-
-    /// True when nothing is owed afterwards.
-    @discardableResult
-    func syncIfNeeded() async -> Bool {
-        guard let pending = try? preferences.pendingDiscoverability() else { return true }
-        do {
-            try await client.setDiscoverability(byNumber: pending.isDiscoverable)
-        } catch {
-            return false
-        }
-        _ = try? preferences.markDiscoverabilitySynced(pending)
-        return true
-    }
-}
-
 /// The Profile screen's editing over `ProfileManager` (MSGR-2.9-IOS): the edit is validated by MsgrCore's types,
 /// stored, sealed and uploaded; a failed upload is reported as saved locally (it stays owed and is retried on the
 /// next foreground).

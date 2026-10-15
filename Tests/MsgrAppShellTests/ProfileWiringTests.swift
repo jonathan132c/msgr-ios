@@ -57,6 +57,103 @@ final class ProfileWiringTests: XCTestCase {
         XCTAssertEqual(bodies, [#"{"byNumber":false}"#, #"{"byNumber":false}"#])
     }
 
+    func testForegroundRetriesNeverOverlapDiscoverabilityWrites() async throws {
+        let fixture = try ShellFixture()
+        self.fixture = fixture
+        let preferences = PreferencesStore(database: fixture.database)
+        var prefs = try preferences.read()
+        prefs.findByNumber = .nobody
+        try preferences.write(prefs)
+        prefs.findByNumber = .everyone
+        try preferences.write(prefs)
+        let sync = DiscoverabilitySync(preferences: preferences, client: fixture.server.client)
+        let route = "PUT /v1/accounts/discoverability"
+        fixture.server.on(route, RouteResponse(status: 204, body: Data()), RouteResponse(status: 204, body: Data()))
+        let firstArrived = expectation(description: "first PUT parked")
+        fixture.server.hold(route) { firstArrived.fulfill() }
+        let first = Task { await sync.syncIfNeeded() }
+        await fulfillment(of: [firstArrived], timeout: 2)
+
+        prefs.findByNumber = .nobody
+        try preferences.write(prefs)
+        let overlapping = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in fixture.server.requests(route).count > 1 }, object: nil
+        )
+        overlapping.isInverted = true
+        let second = Task { await sync.syncIfNeeded() }
+        await fulfillment(of: [overlapping], timeout: 1.2)
+        fixture.server.release(route)
+        let firstResult = await first.value
+        let secondResult = await second.value
+        XCTAssertTrue(firstResult)
+        XCTAssertTrue(secondResult)
+        XCTAssertNil(try preferences.pendingDiscoverability())
+    }
+
+    @MainActor
+    func testLivePrivacyAndForegroundShareTheWriterAndFirstEveryoneIsExplicit() async throws {
+        let fixture = try ShellFixture()
+        self.fixture = fixture
+        let route = "PUT /v1/accounts/discoverability"
+        fixture.server.on(route, RouteResponse(status: 204, body: Data()), RouteResponse(status: 204, body: Data()))
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RouteStubURLProtocol.self]
+        let hub = ProfileHub(
+            database: fixture.launch,
+            baseURL: fixture.server.client.baseURL,
+            session: URLSession(configuration: config)
+        )
+        let cache = PrivacyPreferencesCache(database: fixture.launch)
+        let environment = AppEnvironment(
+            baseURL: fixture.server.client.baseURL,
+            keychain: fixture.keychain,
+            database: fixture.launch,
+            preferences: cache,
+            profiles: hub
+        )
+        let model = environment.makePrivacySettings(credential: fixture.credential, appLock: environment.makeAppLock())
+        XCTAssertEqual(model.sections.flatMap(\.rows).first { $0.kind == .findByNumber }?.valueText, "Choose…")
+        let sync = try hub.parts(for: fixture.credential).discoverability
+        let firstArrived = expectation(description: "explicit Everyone parked")
+        fixture.server.hold(route) { firstArrived.fulfill() }
+        let everyone = Task { await model.setFindByNumber(.everyone) }
+        await fulfillment(of: [firstArrived], timeout: 2)
+        let nobody = Task { await model.setFindByNumber(.nobody) }
+        let foreground = Task { await sync.syncIfNeeded() }
+        let persisted = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            (try? PreferencesStore(database: fixture.database).read().findByNumber) == .nobody
+        }, object: nil)
+        await fulfillment(of: [persisted], timeout: 2)
+        let overlapping = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            fixture.server.requests(route).count > 1
+        }, object: nil)
+        overlapping.isInverted = true
+        await fulfillment(of: [overlapping], timeout: 1.2)
+        fixture.server.release(route)
+        let results = await [everyone.value, nobody.value, foreground.value]
+        XCTAssertEqual(results, [true, true, true])
+        XCTAssertEqual(
+            fixture.server.requests(route).compactMap(\.httpBody),
+            [Data(#"{"byNumber":true}"#.utf8), Data(#"{"byNumber":false}"#.utf8)]
+        )
+        XCTAssertNil(try PreferencesStore(database: fixture.database).pendingDiscoverability())
+        XCTAssertEqual(model.preferences.findByNumber, .nobody)
+        _ = await sync.syncIfNeeded()
+        XCTAssertEqual(fixture.server.requests(route).count, 2)
+    }
+
+    func testUnknownLocalDefaultDoesNotOverwriteAnExistingRemoteNobody() async throws {
+        let fixture = try ShellFixture()
+        self.fixture = fixture
+        let route = "PUT /v1/accounts/discoverability"
+        fixture.server.on(route, RouteResponse(status: 204, body: Data()))
+        let preferences = PreferencesStore(database: fixture.database)
+        let sync = DiscoverabilitySync(preferences: preferences, client: fixture.server.client)
+        let synced = await sync.syncIfNeeded()
+        XCTAssertTrue(synced)
+        XCTAssertEqual(fixture.server.requests(route).count, 0, "unknown local state must preserve remote Nobody")
+    }
+
     func testTheEditorReportsAFailedUploadAsSavedLocallyAndTheForegroundRetryUploadsIt() async throws {
         let fixture = try ShellFixture()
         self.fixture = fixture

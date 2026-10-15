@@ -85,6 +85,9 @@ public final class PreferencesStore: Sendable {
                         block_screenshots = excluded.block_screenshots,
                         always_relay_calls = excluded.always_relay_calls,
                         registration_lock = excluded.registration_lock,
+                        discoverability_chosen = CASE
+                            WHEN find_by_number = excluded.find_by_number THEN discoverability_chosen ELSE 1
+                        END,
                         discoverability_synced = CASE
                             WHEN find_by_number = excluded.find_by_number THEN discoverability_synced ELSE 0
                         END,
@@ -140,6 +143,33 @@ public final class PreferencesStore: Sendable {
         }
     }
 
+    /// Nil means this device has no confirmed or explicit choice. It must not infer the remote account's state.
+    public func discoverabilityChoice() throws(MsgrStorageError) -> FindByNumber? {
+        do {
+            return try database.queue.read { db in
+                guard let row = try Row.fetchOne(db, sql: "SELECT * FROM preferences WHERE id = 1"),
+                      let chosen = row["discoverability_chosen"] as Bool?,
+                      let value = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:))
+                else { throw MsgrStorageError.corruptRecord }
+                return chosen ? value : nil
+            }
+        } catch { throw .readFailed }
+    }
+
+    /// An explicit picker action, including Everyone when the installation default already reads Everyone.
+    public func writeDiscoverabilityChoice(_ value: FindByNumber) throws(MsgrStorageError) {
+        do {
+            try database.queue.write { db in
+                try db.execute(sql: """
+                UPDATE preferences SET discoverability_synced = CASE
+                    WHEN discoverability_chosen = 1 AND find_by_number = ? THEN discoverability_synced ELSE 0 END,
+                    discoverability_chosen = 1, find_by_number = ? WHERE id = 1
+                """, arguments: [value.rawValue, value.rawValue])
+                guard db.changesCount == 1 else { throw MsgrStorageError.writeFailed }
+            }
+        } catch { throw .writeFailed }
+    }
+
     /// The stored "Who can find me by number" when the server has not confirmed it yet, else nil.
     public func pendingDiscoverability() throws(MsgrStorageError) -> FindByNumber? {
         let row: Row?
@@ -147,7 +177,10 @@ public final class PreferencesStore: Sendable {
             row = try database.queue.read { db in
                 try Row.fetchOne(
                     db,
-                    sql: "SELECT find_by_number, discoverability_synced FROM preferences WHERE id = 1"
+                    sql: """
+                    SELECT find_by_number, discoverability_synced, discoverability_chosen
+                    FROM preferences WHERE id = 1
+                    """
                 )
             }
         } catch {
@@ -155,9 +188,10 @@ public final class PreferencesStore: Sendable {
         }
         guard let row,
               let value = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:)),
+              let chosen = row["discoverability_chosen"] as Bool?,
               let synced = row["discoverability_synced"] as Bool?
         else { throw .corruptRecord }
-        return synced ? nil : value
+        return chosen && !synced ? value : nil
     }
 
     /// The server answered 2xx to `PUT /accounts/discoverability` for `value`: marks it synced. False (nothing
@@ -167,7 +201,10 @@ public final class PreferencesStore: Sendable {
         do {
             return try database.queue.write { db in
                 try db.execute(
-                    sql: "UPDATE preferences SET discoverability_synced = 1 WHERE id = 1 AND find_by_number = ?",
+                    sql: """
+                    UPDATE preferences SET discoverability_synced = 1
+                    WHERE id = 1 AND discoverability_chosen = 1 AND find_by_number = ?
+                    """,
                     arguments: [value.rawValue]
                 )
                 return db.changesCount == 1

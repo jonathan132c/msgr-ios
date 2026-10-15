@@ -114,7 +114,9 @@ final class MsgrMigrationV9Tests: XCTestCase {
 
         // Launch 1: the production open (migrates to v9) and the launch-time key creation.
         let first = try MsgrDatabase.open(at: url, keychain: keychain)
-        XCTAssertEqual(first.migrationsAppliedAtOpen, ["v9_disappearing", "v9_profiles", "v9_discovery"])
+        XCTAssertEqual(first.migrationsAppliedAtOpen, [
+            "v9_disappearing", "v9_profiles", "v9_discovery", "v10_discoverability_intent",
+        ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
         try first.close()
@@ -190,7 +192,10 @@ final class MsgrMigrationV9Tests: XCTestCase {
         XCTAssertEqual(columns, ["number_hash", "aci", "matched_at"])
         let profileColumns = try queue.read { db in try db.columns(in: "local_profile").map(\.name) }
         XCTAssertFalse(profileColumns.contains { $0.contains("number") || $0.contains("phone") })
-        XCTAssertEqual(MsgrMigrations.identifiers.suffix(2), ["v9_profiles", "v9_discovery"])
+        XCTAssertEqual(
+            MsgrMigrations.identifiers.suffix(3),
+            ["v9_profiles", "v9_discovery", "v10_discoverability_intent"]
+        )
     }
 }
 
@@ -263,9 +268,9 @@ final class MsgrMigrationV9DisappearingTests: XCTestCase {
 
         let preferenceColumns = try queue.read { db in try db.columns(in: "preferences") }
         // v9_disappearing's column directly follows v8's `username`; MSGR-2.9-IOS's find_by_number /
-        // discoverability_synced come after it, so the table has 12 columns.
+        // discoverability_synced and v10 discoverability_chosen follow it, so the table has 13 columns.
         XCTAssertEqual(preferenceColumns.map(\.name).firstIndex(of: "default_timer_seconds"), 9)
-        XCTAssertEqual(preferenceColumns.count, 12)
+        XCTAssertEqual(preferenceColumns.count, 13)
         XCTAssertTrue(try XCTUnwrap(preferenceColumns.first { $0.name == "default_timer_seconds" }).isNotNull)
     }
 

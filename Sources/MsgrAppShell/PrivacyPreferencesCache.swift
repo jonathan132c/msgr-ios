@@ -61,6 +61,21 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
         cached = preferences
     }
 
+    func loadDiscoverabilityChoice() throws -> FindByNumber? {
+        try PreferencesStore(database: database.database()).discoverabilityChoice()
+    }
+
+    func saveDiscoverabilityChoice(_ value: FindByNumber) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let store = try PreferencesStore(database: database.database())
+        try store.writeDiscoverabilityChoice(value)
+        if var cached {
+            cached.findByNumber = value
+            self.cached = cached
+        }
+    }
+
     /// The server confirmed "Who can find me by number" (MSGR-2.9-IOS). The cached preferences are unchanged (the sync
     /// flag is not part of them).
     func markDiscoverabilitySynced(_ value: FindByNumber) throws {

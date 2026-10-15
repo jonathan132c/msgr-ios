@@ -15,7 +15,7 @@ import Observation
 ///   on submit and on dismiss; the PIN is never stored, saved or logged. `registrationLockOn` changes only after the
 ///   server answered 2xx, so the row reads the server's answer.
 /// - Who can find me by number (MSGR-2.9-IOS) is saved locally first, then sent through `DiscoverabilitySetting`; it is
-///   marked synced (`PrivacyPreferencesStoring.markDiscoverabilitySynced`) only after the server answered 2xx. A
+///   acknowledged by the shared shell coordinator only after the server answered 2xx. A
 ///   failed send keeps the local choice and says it will be sent later — the shell re-sends an unsynced choice on the
 ///   next foreground. It never touches Who can see my number.
 @MainActor
@@ -45,6 +45,7 @@ public final class PrivacySettingsModel {
         }
     }
 
+    public private(set) var hasDiscoverabilityChoice = false
     public private(set) var preferences: PrivacyPreferences
     /// The account facts the rows show; the username changes when the Username screen confirms or deletes one.
     public private(set) var account: AccountSummary
@@ -87,6 +88,7 @@ public final class PrivacySettingsModel {
         self.account = account
         do {
             preferences = try store.load()
+            hasDiscoverabilityChoice = try store.loadDiscoverabilityChoice() != nil
         } catch {
             preferences = .defaults
             failure = .couldNotLoad
@@ -95,7 +97,9 @@ public final class PrivacySettingsModel {
 
     /// The four sections and twelve rows the screen draws.
     public var sections: [PrivacySection] {
-        PrivacyRowPresenter.sections(preferences: preferences, account: account)
+        PrivacyRowPresenter.sections(
+            preferences: preferences, account: account, hasDiscoverabilityChoice: hasDiscoverabilityChoice
+        )
     }
 
     /// Whether the current PIN entries could be submitted (the button's enabled state).
@@ -129,10 +133,17 @@ public final class PrivacySettingsModel {
     /// server confirmed it (or nothing needed sending).
     @discardableResult
     public func setFindByNumber(_ value: FindByNumber) async -> Bool {
-        let before = preferences.findByNumber
-        update { $0.findByNumber = value }
-        guard preferences.findByNumber == value else { return false }
-        guard value != before || failure == .discoverabilityPending else { return true }
+        do {
+            try store.saveDiscoverabilityChoice(value)
+            preferences.findByNumber = value
+            hasDiscoverabilityChoice = true
+            if failure == .couldNotSave || failure == .couldNotLoad {
+                failure = nil
+            }
+        } catch {
+            failure = .couldNotSave
+            return false
+        }
         guard let discoverability else { return true }
         do {
             try await discoverability.set(byNumber: value.isDiscoverable)
@@ -140,7 +151,6 @@ public final class PrivacySettingsModel {
             failure = .discoverabilityPending
             return false
         }
-        try? store.markDiscoverabilitySynced(value)
         if failure == .discoverabilityPending {
             failure = nil
         }

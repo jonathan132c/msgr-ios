@@ -41,6 +41,7 @@ final class MsgrDatabaseTests: XCTestCase {
                 "v9_disappearing",
                 "v9_profiles",
                 "v9_discovery",
+                "v10_discoverability_intent",
             ]
         )
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)

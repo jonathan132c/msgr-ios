@@ -19,6 +19,7 @@ enum MsgrMigrations {
         // v9_disappearing is MSGR-5.3-IOS (shipped first; MsgrMigrations+Disappearing.swift), v9_profiles and
         // v9_discovery are MSGR-2.9-IOS (MsgrMigrations+V9.swift).
         "v9_disappearing", "v9_profiles", "v9_discovery",
+        "v10_discoverability_intent",
     ]
 
     static var migrator: DatabaseMigrator {
@@ -303,8 +304,7 @@ enum MsgrMigrations {
             END;
             """)
         }
-        registerDisappearing(&migrator)
-        registerV9(&migrator)
+        registerFeatureMigrations(&migrator)
         return migrator
     }
 }
