@@ -68,6 +68,16 @@ struct AppEnvironment: Sendable {
         CredentialStore(keychain: keychain)
     }
 
+    /// A locked background launch waits for protected storage; read failures remain retryable after unlock.
+    @MainActor
+    func launchState() -> LaunchState {
+        #if canImport(UIKit)
+            return credentialStore.launchState(protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
+        #else
+            return credentialStore.launchState()
+        #endif
+    }
+
     /// A fresh registration for this device.
     @MainActor
     func makeRegistrationMachine() -> RegistrationMachine {

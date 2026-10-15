@@ -209,7 +209,7 @@
             switch arguments[index + 1] {
             case "empty":
                 return InMemoryKeychain()
-            case "registered":
+            case "registered", "locked-registered":
                 let keychain = InMemoryKeychain()
                 let credential = DeviceCredential(
                     aci: "00000000-0000-4000-8000-000000000001",
@@ -219,6 +219,11 @@
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {
                     preconditionFailure("the UI-test registration could not be seeded")
                 }
+                #if canImport(UIKit)
+                    if arguments[index + 1] == "locked-registered" {
+                        return UITestLockedKeychain(backing: keychain)
+                    }
+                #endif
                 return keychain
             default:
                 return nil

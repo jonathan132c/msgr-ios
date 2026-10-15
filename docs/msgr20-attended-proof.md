@@ -12,17 +12,28 @@ Home Screen for 60 seconds, then send a message from the other phone. What exact
 title/body appears, does tapping open the existing conversation, and is the message present
 exactly once?” The operator replied: **“It works. I verified”**.
 
-This is the user’s confirmation of the requested timed normal-background notification, tap
-and single-message flow on TestFlight 0.16.1 (16.1), using the production APNs environment.
-The earlier paired devices were an iPhone 15 Pro and iPhone 17 Pro. The latest answer does
-not identify Kate’s model or repeat the authorization state. It supplies no literal title/body
-strings or screenshot; those are not claimed as independently captured observations.
-The app’s notification body remains generic “New message”; this ticket does not add plaintext previews.
+The operator subsequently identified the recipient as an **iPhone 17 on “latest iOS”** and
+confirmed the notification showed the sender’s name as title and **“New message”** as body.
+A numeric OS version and screenshot were not supplied.
 
-The subsequent repair changes discoverability synchronization, Privacy settings and an additive
-database migration. Notification construction, delivery, routing, profile resolution and encryption
-sources are unchanged from the tested release. The final CI and acceptance review separately
-cover that repair. Locked, terminated and force-quit cases remain subject to the limits below.
+**The initial success does not complete acceptance.** The operator then reported that after
+leaving the app, incoming messages remained Sent at the sender, reopening showed the
+phone-number registration screen, and only a full force quit/relaunch restored delivery.
+This new report supersedes the earlier successful normal-background trial for AC8.
+
+Code diagnosis found that `CredentialStore.launchState()` classified all Keychain read failures
+as `needsRegistration`, and the shell kept that route without retrying on foreground or unlock.
+A locked background cold launch can therefore latch the phone-number screen even though the
+account remains stored. The exact Keychain status on Kate’s phone has not been captured.
+A regression reproduced the incorrect registration route for `errSecInteractionNotAllowed`
+(-25308) before the repair. Secure reads now wait when unavailable, preserve the account,
+and retry on startup, foreground, protected-data availability and an explicit retry action.
+Keychain accessibility remains `WhenUnlockedThisDeviceOnly`.
+
+The repaired source requires a new TestFlight build and an attended background/lock → incoming
+message → unlock/open trial without force quitting. The account, conversations, notification
+title/body and single-message delivery must be checked again. Build 16 cannot prove the new
+startup recovery behavior.
 
 ## Historical build-12 trial
 

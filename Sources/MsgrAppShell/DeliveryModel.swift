@@ -336,7 +336,7 @@ enum DeliveryHub {
             return current
         }
         let environment = AppEnvironment.launch
-        guard case let .registered(credential) = environment.credentialStore.launchState() else { return nil }
+        guard case let .registered(credential) = environment.launchState() else { return nil }
         return environment.makeDelivery(credential: credential, preKeySetup: nil)
     }
 }

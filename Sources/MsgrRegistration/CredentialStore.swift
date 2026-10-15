@@ -7,6 +7,8 @@ import MsgrSecurity
 public enum LaunchState: Equatable, Sendable {
     /// No complete registration is stored: show registration.
     case needsRegistration
+    /// Protected storage cannot be read yet: wait and retry without offering registration.
+    case unavailable
     /// A complete registration is stored: show the tab shell.
     case registered(DeviceCredential)
 }
@@ -51,8 +53,10 @@ public struct CredentialStore: Sendable {
     /// `.registered` only for a complete, well-formed registration; anything partial or corrupt is deleted.
     ///
     /// A Keychain READ error (for example the item is not accessible yet) deletes nothing and reports
-    /// `.needsRegistration`, so a transient failure can never destroy a good credential.
-    public func launchState() -> LaunchState {
+    /// `.unavailable`, so a transient failure neither destroys a good credential nor offers registration.
+    /// The protected-data preflight prevents a locked launch from interpreting inaccessible items as missing.
+    public func launchState(protectedDataAvailable: Bool = true) -> LaunchState {
+        guard protectedDataAvailable else { return .unavailable }
         let credentialData: Data?
         let pairData: Data?
         let registrationIdData: Data?
@@ -61,7 +65,7 @@ public struct CredentialStore: Sendable {
             pairData = try keychain.get(.identityKeyPair)
             registrationIdData = try keychain.get(.registrationId)
         } catch {
-            return .needsRegistration
+            return .unavailable
         }
         guard let credentialData else { return .needsRegistration }
         guard let stored = try? JSONDecoder().decode(StoredCredential.self, from: credentialData),
