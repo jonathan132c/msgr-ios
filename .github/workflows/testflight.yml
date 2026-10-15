@@ -4,7 +4,8 @@
 #
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 of the .p8). Variable: APPLE_TEAM_ID.
 # One-time prerequisite in App Store Connect: an app record for bundle id com.jonathanecole.msgr ("msgr Private Messenger", created 2026-10-08; app.msgr.ios is taken by another team).
-# Build number = this workflow's run number; the marketing version stays what project.yml/xcodegen set.
+# Each upload gets a new version train: <project major>.<run number>.<run attempt>.
+# Build = <run number>.<run attempt>. See docs/testflight-releases.md before resetting this workflow.
 name: TestFlight
 
 on:
@@ -29,10 +30,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.version.outputs.mode }}
+      app_version: ${{ steps.version.outputs.app_version }}
+      build_number: ${{ steps.version.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plan and validate release identity before signing
+        id: version
+        env:
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+          INPUT_APP_VERSION: ${{ inputs.app_version }}
+        run: python3 .github/testflight/version.py plan
+
   upload:
-    if: ${{ !inputs.build_number }}
+    needs: version
+    if: ${{ needs.version.outputs.mode == 'upload' }}
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}
+      build_number: ${{ steps.version.outputs.build_number }}
     runs-on: [self-hosted, macOS, nightly]
     timeout-minutes: 90
     env:
@@ -43,6 +61,11 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v4
+      # Re-run failed jobs can reuse the successful version job from an earlier attempt.
+      # Replan here so every archive uses THIS upload attempt, never a cached tuple.
+      - name: Plan this upload attempt
+        id: version
+        run: python3 .github/testflight/version.py plan
       - name: Credentials present
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -54,18 +77,23 @@ jobs:
       - name: Generate project
         run: xcodegen generate --quiet
       - name: Archive
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
           xcodebuild archive -quiet -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             -skipPackagePluginValidation -skipMacroValidation \
-            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="${{ github.run_number }}"
-      - name: Read archived marketing version
-        id: version
+            DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$APP_VERSION"
+      - name: Verify archive and app carry the exact planned identity
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
-          version=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/app.xcarchive/Info.plist")
-          echo "app_version=$version" >> "$GITHUB_OUTPUT"
+          python3 .github/testflight/version.py verify "$RUNNER_TEMP/app.xcarchive" \
+            --app-version "$APP_VERSION" --build-number "$BUILD_NUMBER"
       - name: Upload to TestFlight
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
@@ -77,15 +105,15 @@ jobs:
         run: rm -rf "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/app.xcarchive" "$RUNNER_TEMP/export"
 
   distribute:
-    needs: upload
-    if: ${{ !cancelled() && (needs.upload.result == 'success' || (needs.upload.result == 'skipped' && inputs.build_number != '')) }}
+    needs: [version, upload]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (needs.upload.result == 'success' || (needs.upload.result == 'skipped' && needs.version.outputs.mode == 'distribute')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       ASC_APP_ID: '6820404982'
       TESTFLIGHT_GROUP_ID: '41137072-d75e-431f-a487-5480f49a0e48'
-      BUILD_NUMBER: ${{ inputs.build_number || github.run_number }}
-      APP_VERSION: ${{ inputs.app_version || needs.upload.outputs.app_version }}
+      BUILD_NUMBER: ${{ needs.version.outputs.mode == 'distribute' && needs.version.outputs.build_number || needs.upload.outputs.build_number }}
+      APP_VERSION: ${{ needs.version.outputs.mode == 'distribute' && needs.version.outputs.app_version || needs.upload.outputs.app_version }}
       FASTLANE_SKIP_UPDATE_CHECK: '1'
       FASTLANE_HIDE_CHANGELOG: '1'
       FASTLANE_OPT_OUT_USAGE: '1'
