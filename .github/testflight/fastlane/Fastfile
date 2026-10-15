@@ -5,7 +5,9 @@ lane :external do
   required.each do |name|
     UI.user_error!("Missing #{name}") if ENV.fetch(name, "").strip.empty?
   end
-  UI.user_error!("Invalid build number") unless ENV.fetch("BUILD_NUMBER").match?(/\A[0-9]+\z/)
+  UI.user_error!("Invalid build number") unless ENV.fetch("BUILD_NUMBER").match?(/\A[1-9][0-9]{0,3}(?:\.(?:0|[1-9][0-9]?)){0,2}\z/)
+
+  UI.user_error!("Invalid app version") unless ENV.fetch("APP_VERSION").match?(/\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z/)
 
   api_key = app_store_connect_api_key(
     key_id: ENV.fetch("ASC_KEY_ID"),
@@ -25,6 +27,7 @@ lane :external do
     wait_for_build_beta_detail_processing: true
   )
   UI.user_error!("Build number mismatch") unless build.version == ENV.fetch("BUILD_NUMBER")
+  UI.user_error!("App version mismatch") unless build.app_version == ENV.fetch("APP_VERSION")
   UI.user_error!("Resolve export compliance in App Store Connect") if build.uses_non_exempt_encryption.nil?
 
   upload_to_testflight(

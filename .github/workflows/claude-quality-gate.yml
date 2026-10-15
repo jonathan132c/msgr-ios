@@ -19,6 +19,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test release identity, archive verification and workflow wiring
+        run: python3 -m unittest discover -s .github/testflight -p 'test_*.py'
+      - name: Test exact TestFlight distribution
+        run: ruby .github/testflight/check.rb
+
   package:
     # TODO: GitHub's hosted macOS runners are slow + metered — switch to a self-hosted macOS runner.
     runs-on: macos-26
@@ -81,7 +90,7 @@ jobs:
 
   build:
     if: always()
-    needs: [package, simulator]
+    needs: [package, simulator, release-config]
     runs-on: ubuntu-latest
     steps:
       - name: Require every gate
