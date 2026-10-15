@@ -102,7 +102,7 @@ public actor EnvelopeProcessor {
             let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
             return .storedText(messageID: messageID, deliveryReceiptSent: sent)
         case let .storedAttachment(messageID, _):
-            guard case let .attachment(timestamp, _, _) = content else { return .applied(applied) }
+            guard case let .attachment(timestamp, _, _, _) = content else { return .applied(applied) }
             let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
             return .storedAttachment(messageID: messageID, deliveryReceiptSent: sent)
         default:
@@ -175,7 +175,7 @@ public actor EnvelopeProcessor {
                 quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
                 expireTimerSeconds: timer
             )
-        case let .attachment(timestamp, body, attachments):
+        case let .attachment(timestamp, body, attachments, timer):
             .attachment(
                 timestamp: timestamp,
                 body: body,
@@ -194,7 +194,8 @@ public actor EnvelopeProcessor {
                         transportNonce: file.nonce,
                         state: .pending
                     )
-                }
+                },
+                expireTimerSeconds: timer
             )
         case let .timerUpdate(timestamp, seconds):
             .timerUpdate(timestamp: timestamp, expireTimerSeconds: seconds)

@@ -70,8 +70,9 @@ public enum IncomingContent: Equatable, Sendable {
     /// disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device reads it.
     case text(timestamp: Int64, body: String, quote: QuoteReference?, expireTimerSeconds: Int? = nil)
     /// An attachment message (MSGR-5.5-IOS): its content timestamp, its optional caption and its files, each still
-    /// `pending` with the transport key and digest from the envelope (the download happens later, outside the apply).
-    case attachment(timestamp: Int64, body: String?, attachments: [NewAttachment])
+    /// `pending` with the transport key and digest from the envelope (the download happens later, outside the apply),
+    /// and the sender's disappearing-message timer (nil = none), whose countdown starts when this device reads it.
+    case attachment(timestamp: Int64, body: String?, attachments: [NewAttachment], expireTimerSeconds: Int? = nil)
     /// A delivery or read receipt for the sender's view of OUR outgoing messages with these timestamps.
     case receipt(ReceiptType, timestamps: [Int64])
     /// The peer started (true) or stopped (false) typing.

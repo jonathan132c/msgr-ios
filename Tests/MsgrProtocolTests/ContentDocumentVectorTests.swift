@@ -123,7 +123,7 @@ final class ContentDocumentVectorTests: XCTestCase {
     func testTheAttachmentVectorsDecodeToTheirFiles() throws {
         let vectors = try Self.vectors()
         let photo = try XCTUnwrap(vectors.first { $0.name.hasPrefix("Photo attachment") })
-        guard case let .attachment(timestamp, body, files) = ContentDocument.decode(photo.json) else {
+        guard case let .attachment(timestamp, body, files, _) = ContentDocument.decode(photo.json) else {
             return XCTFail("the photo vector did not decode as an attachment")
         }
         XCTAssertEqual(timestamp, 1_800_000_420_000)
@@ -136,7 +136,7 @@ final class ContentDocumentVectorTests: XCTestCase {
         XCTAssertEqual(files.first?.width, 2048)
 
         let voice = try XCTUnwrap(vectors.first { $0.name.hasPrefix("Voice message") })
-        guard case let .attachment(_, caption, voiceFiles) = ContentDocument.decode(voice.json) else {
+        guard case let .attachment(_, caption, voiceFiles, _) = ContentDocument.decode(voice.json) else {
             return XCTFail("the voice vector did not decode as an attachment")
         }
         XCTAssertEqual(caption, "Listen to this")

@@ -11,8 +11,9 @@ import MsgrStorage
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
 /// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`;
 /// - `{"v":1,"kind":"timerUpdate","timestamp":<ms>,"expireTimerSeconds":<n>}` (MSGR-5.3-IOS; 0 turns the timer off);
-/// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…"}` (MSGR-5.5-IOS; `body` is the
-///   optional caption, see `Attachment`).
+/// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…","expireTimerSeconds":<n>}`
+///   (MSGR-5.5-IOS; `body` is the optional caption, see `Attachment`; `expireTimerSeconds` as on a text, absent when
+///   the sender's chat has no disappearing-message timer).
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
@@ -41,8 +42,9 @@ public enum ContentDocument: Equatable, Sendable {
 
     /// A text; `expireTimerSeconds` is the sender's disappearing-message timer, nil when it has none.
     case text(timestamp: Int64, body: String, quote: Quote?, expireTimerSeconds: Int? = nil)
-    /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file.
-    case attachment(timestamp: Int64, body: String?, attachments: [Attachment])
+    /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file. `expireTimerSeconds` is
+    /// the sender's disappearing-message timer, nil when it has none (as on a text).
+    case attachment(timestamp: Int64, body: String?, attachments: [Attachment], expireTimerSeconds: Int? = nil)
     case receipt(ReceiptType, timestamps: [Int64])
     case typing(TypingAction, timestamp: Int64)
     /// The sender changed the chat's disappearing-message timer to `expireTimerSeconds` (0 = Off).
@@ -91,11 +93,12 @@ public enum ContentDocument: Equatable, Sendable {
                 self.body = body
                 self.quote = quote
                 expireTimerSeconds = timer
-            case let .attachment(timestamp, body, attachments):
+            case let .attachment(timestamp, body, attachments, timer):
                 kind = "attachment"
                 self.timestamp = timestamp
                 self.body = body
                 self.attachments = attachments.map(AttachmentWire.init)
+                expireTimerSeconds = timer
             case let .receipt(type, timestamps):
                 kind = "receipt"
                 self.type = type.rawValue
@@ -126,7 +129,15 @@ public enum ContentDocument: Equatable, Sendable {
                 guard let timestamp, let wires = attachments, !wires.isEmpty else { break }
                 let parsed = wires.compactMap(\.attachment)
                 guard parsed.count == wires.count else { break }
-                return .attachment(timestamp: timestamp, body: body, attachments: parsed)
+                if let expireTimerSeconds, expireTimerSeconds < 0 {
+                    break
+                }
+                return .attachment(
+                    timestamp: timestamp,
+                    body: body,
+                    attachments: parsed,
+                    expireTimerSeconds: expireTimerSeconds
+                )
             case "receipt":
                 guard let type = type.flatMap(ReceiptType.init(rawValue:)), let timestamps else { break }
                 return .receipt(type, timestamps: timestamps)

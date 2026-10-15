@@ -71,6 +71,7 @@ extension MessageSender {
             viewOnce: source.viewOnce,
             width: prepared.width
         )
+        let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
         let timestamp = nextTimestamp()
         let id: String
         do {
@@ -88,7 +89,12 @@ extension MessageSender {
             }
             throw error
         }
-        let document = ContentDocument.attachment(timestamp: timestamp, body: body, attachments: [file])
+        let document = ContentDocument.attachment(
+            timestamp: timestamp,
+            body: body,
+            attachments: [file],
+            expireTimerSeconds: timer
+        )
         try await submit(document, timestamp: timestamp, to: recipient)
         try storage { try messages.markSent(messageID: id) }
         return id

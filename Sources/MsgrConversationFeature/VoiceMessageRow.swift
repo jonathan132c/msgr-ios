@@ -161,7 +161,8 @@ enum VoiceWaveform {
 #if os(iOS)
     /// Plays one decrypted voice file: `AVAudioPlayer` with `enableRate`, the proximity sensor on while playing, and
     /// the route switched to the earpiece while the phone is held to the ear (`overrideOutputAudioPort(.none)` on a
-    /// `.playAndRecord` session) and to the speaker otherwise. Hands the temp file back when playback ends.
+    /// `.playAndRecord` session WITHOUT `.defaultToSpeaker`, so `.none` falls back to the receiver) and to the speaker
+    /// otherwise (`VoicePlaybackRoute`). Hands the temp file back when playback ends.
     @MainActor
     @Observable
     final class VoicePlayer: NSObject, AVAudioPlayerDelegate {
@@ -191,7 +192,11 @@ enum VoiceWaveform {
             self.rate = rate
             player.rate = rate
             let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker])
+            try? session.setCategory(
+                .playAndRecord,
+                mode: .spokenAudio,
+                options: VoicePlaybackRoute.categoryDefaultsToSpeaker ? [.defaultToSpeaker] : []
+            )
             try? session.setActive(true)
             UIDevice.current.isProximityMonitoringEnabled = true
             proximityObserver = NotificationCenter.default.addObserver(
@@ -233,9 +238,13 @@ enum VoiceWaveform {
             progress = min(player.currentTime / player.duration, 1)
         }
 
-        /// The earpiece while the phone is at the ear, the speaker otherwise.
+        /// The earpiece while the phone is at the ear, the speaker otherwise (`VoicePlaybackRoute`).
         private static func route(nearEar: Bool) {
-            try? AVAudioSession.sharedInstance().overrideOutputAudioPort(nearEar ? .none : .speaker)
+            let port: AVAudioSession.PortOverride = switch VoicePlaybackRoute.forProximity(nearEar: nearEar) {
+            case .earpiece: .none
+            case .speaker: .speaker
+            }
+            try? AVAudioSession.sharedInstance().overrideOutputAudioPort(port)
         }
 
         nonisolated func audioPlayerDidFinishPlaying(_: AVAudioPlayer, successfully _: Bool) {

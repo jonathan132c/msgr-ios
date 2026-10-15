@@ -21,6 +21,16 @@ struct IncomingText {
     let expireTimerSeconds: Int?
 }
 
+/// One incoming attachment message (MSGR-5.5-IOS) as `MessageStore.apply` stores it.
+struct IncomingAttachment {
+    let timestamp: Int64
+    /// The optional caption.
+    let body: String?
+    let attachments: [NewAttachment]
+    /// The sender's timer (MSGR-5.3-IOS), or nil.
+    let expireTimerSeconds: Int?
+}
+
 /// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
 struct DuplicateEnvelope: Error {}
 
@@ -40,8 +50,17 @@ extension MessageStore {
                 from: source,
                 db: db
             )
-        case let .attachment(timestamp, body, attachments):
-            try applyAttachment(timestamp: timestamp, body: body, attachments: attachments, from: source, db: db)
+        case let .attachment(timestamp, body, attachments, timer):
+            try applyAttachment(
+                IncomingAttachment(
+                    timestamp: timestamp,
+                    body: body,
+                    attachments: attachments,
+                    expireTimerSeconds: timer
+                ),
+                from: source,
+                db: db
+            )
         case let .receipt(type, timestamps):
             try applyReceipt(type, timestamps: timestamps, from: source, db: db)
         case let .typing(started):

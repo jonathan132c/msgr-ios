@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MsgrCore
 
 /// Attachment messages (MSGR-5.5-IOS): the `attachments` child rows (v8) of a kind-'text' message whose body is the
 /// optional caption.
@@ -14,6 +15,8 @@ public extension MessageStore {
     // MARK: - Writes
 
     /// Inserts a pending outgoing attachment message (status NULL) with `attachments` in order, and returns its id.
+    /// Like `insertOutgoing`, a disappearing-message timer on the conversation (MSGR-5.3-IOS) is kept on the row, which
+    /// expires `timer` after `timestamp`; `deleteExpired` then removes the row and its stored files.
     @discardableResult
     func insertOutgoingAttachment(
         conversationID: String,
@@ -24,6 +27,7 @@ public extension MessageStore {
         let id = UUID().uuidString.lowercased()
         try write { db in
             guard try Self.conversationExists(db, conversationID) else { throw MsgrStorageError.conversationNotFound }
+            let timer = try Self.timerSeconds(db, conversationID)
             try Self.insert(
                 db,
                 NewMessage(
@@ -31,7 +35,10 @@ public extension MessageStore {
                     conversationID: conversationID,
                     timestamp: timestamp,
                     body: body,
-                    direction: .outgoing
+                    direction: .outgoing,
+                    expireTimerSeconds: timer,
+                    expiresAt: ExpiryRule.outgoingExpiry(sentAt: Self.date(timestamp), timerSeconds: timer)
+                        .map(Self.milliseconds)
                 )
             )
             try Self.insertAttachments(db, messageID: id, attachments)
@@ -147,11 +154,10 @@ extension MessageStore {
     """
 
     /// Inserts an incoming attachment message (the caption as its body) with its `pending` files, bumps the unread
-    /// count and clears the peer's typing state — inside `apply`'s transaction.
+    /// count and clears the peer's typing state — inside `apply`'s transaction. As for a text, the sender's timer is
+    /// kept on the row with NO expiry: the countdown starts when this device reads it (`markRead`, MSGR-5.3-IOS).
     static func applyAttachment(
-        timestamp: Int64,
-        body: String?,
-        attachments: [NewAttachment],
+        _ message: IncomingAttachment,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
@@ -162,15 +168,18 @@ extension MessageStore {
             NewMessage(
                 id: id,
                 conversationID: conversationID,
-                timestamp: timestamp,
-                body: body,
+                timestamp: message.timestamp,
+                body: message.body,
                 senderAci: source.aci,
                 direction: .incoming,
-                guid: source.guid
+                guid: source.guid,
+                expireTimerSeconds: DisappearingTimer.isOn(message.expireTimerSeconds)
+                    ? DisappearingTimer.normalized(message.expireTimerSeconds) : nil,
+                expiresAt: nil
             ),
             senderDeviceId: source.deviceId
         )
-        try insertAttachments(db, messageID: id, attachments)
+        try insertAttachments(db, messageID: id, message.attachments)
         try db.execute(
             sql: "UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?",
             arguments: [conversationID]
