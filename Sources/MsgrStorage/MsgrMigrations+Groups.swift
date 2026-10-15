@@ -58,5 +58,12 @@ extension MsgrMigrations {
             );
             """)
         }
+        // `v11_group_confirmation`: `server_confirmed` = 0 marks a placeholder group (seeded by an unverified 1:1
+        // `groupKey` or group text for an unknown id). Such a group takes the next `groupKey` from any sender, so a
+        // planted key can never block the real admin's; `GroupManager.refresh` sets it to 1 once the server's state
+        // opens under the stored key. Rows stored before v11 default to 1 (confirmed).
+        migrator.registerMigration("v11_group_confirmation") { db in
+            try db.execute(sql: "ALTER TABLE groups ADD COLUMN server_confirmed INTEGER NOT NULL DEFAULT 1")
+        }
     }
 }

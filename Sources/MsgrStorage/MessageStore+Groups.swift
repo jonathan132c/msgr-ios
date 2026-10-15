@@ -64,9 +64,13 @@ extension MessageStore {
         return .storedText(messageID: id, conversationID: conversationID)
     }
 
-    /// Stores a member's `groupKey`. A key that is not 32 bytes, from a sender that is not an active member of a group
-    /// this device knows, or older than the stored revision is ignored (only the guid is recorded). A different key
-    /// rotates the stored one: every sender key of the group is forgotten and the next send redistributes.
+    /// Stores a member's `groupKey`. A key that is not 32 bytes is ignored (only the guid is recorded). An unknown
+    /// group becomes an unconfirmed placeholder holding the key. An unconfirmed placeholder takes the next key from
+    /// ANY sender at any revision (its roster and revision are only what an unverified 1:1 sender chose, so they cannot
+    /// gate the real admin's key; `GroupManager.refresh` keeps a key only when the server's state opens under it). A
+    /// confirmed group ignores a sender that is not an active member and a revision older than the stored one. A
+    /// different key rotates the stored one: every sender key of the group is forgotten and the next send
+    /// redistributes.
     static func applyGroupKey(
         groupID: String,
         key: Data,
@@ -78,7 +82,7 @@ extension MessageStore {
         guard key.count == 32, UUID(uuidString: id) != nil else { return .ignored }
         guard let stored = try Row.fetchOne(
             db,
-            sql: "SELECT group_key, revision FROM groups WHERE id = ?",
+            sql: "SELECT group_key, revision, server_confirmed FROM groups WHERE id = ?",
             arguments: [id]
         ) else {
             _ = try GroupStore.save(
@@ -87,20 +91,23 @@ extension MessageStore {
                     key: key,
                     revision: revision,
                     name: nil,
-                    members: [GroupMember(aci: source.aci, role: .member)]
+                    members: [GroupMember(aci: source.aci, role: .member)],
+                    serverConfirmed: false
                 ),
                 db: db
             )
             return .groupKeyApplied(groupID: id)
         }
-        let role = try String.fetchOne(
-            db,
-            sql: "SELECT role FROM group_members WHERE group_id = ? AND aci = ?",
-            arguments: [id, source.aci]
-        )
-        let storedRevision: Int = stored["revision"]
-        guard role == GroupRole.admin.rawValue || role == GroupRole.member.rawValue, revision >= storedRevision else {
-            return .ignored
+        let confirmed: Bool = stored["server_confirmed"]
+        if confirmed {
+            let role = try String.fetchOne(
+                db,
+                sql: "SELECT role FROM group_members WHERE group_id = ? AND aci = ?",
+                arguments: [id, source.aci]
+            )
+            let storedRevision: Int = stored["revision"]
+            let active = role == GroupRole.admin.rawValue || role == GroupRole.member.rawValue
+            guard active, revision >= storedRevision else { return .ignored }
         }
         let storedKey: Data? = stored["group_key"]
         if storedKey == key {
@@ -110,15 +117,15 @@ extension MessageStore {
                 sql: "UPDATE groups SET group_key = ?, revision = ?, sender_key_distributed = 0 WHERE id = ?",
                 arguments: [key, revision, id]
             )
-            if storedKey != nil {
+            if storedKey != nil || !confirmed {
                 try GroupStore.clearSenderKeys(db, groupID: id)
             }
         }
         return .groupKeyApplied(groupID: id)
     }
 
-    /// The conversation of `groupID`, creating an untitled placeholder group (no key yet, `sender` on its roster) when
-    /// none exists.
+    /// The conversation of `groupID`, creating an untitled, unconfirmed placeholder group (no key yet, `sender` on its
+    /// roster) when none exists.
     private static func groupConversation(
         _ db: Database,
         groupID: String,
@@ -133,7 +140,8 @@ extension MessageStore {
                 key: nil,
                 revision: 0,
                 name: nil,
-                members: [GroupMember(aci: sender, role: .member)]
+                members: [GroupMember(aci: sender, role: .member)],
+                serverConfirmed: false
             ),
             db: db
         )

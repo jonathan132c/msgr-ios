@@ -91,6 +91,10 @@ public struct GroupRecord: Equatable, Sendable {
     public var members: [GroupMember]
     /// Whether this device's current sender key reached every member.
     public var senderKeyDistributed: Bool
+    /// False for a placeholder: a group seeded by an unverified 1:1 `groupKey` or group text for an id this device did
+    /// not know (its roster and key are only what that sender chose). Such a group takes the next `groupKey` from
+    /// anyone; `GroupManager.refresh` confirms it once the server's state opens under the stored key.
+    public var serverConfirmed: Bool
 
     public init(
         id: String,
@@ -105,7 +109,8 @@ public struct GroupRecord: Equatable, Sendable {
         inviteLinkApproval: Bool = false,
         membership: GroupMembership = .member,
         members: [GroupMember] = [],
-        senderKeyDistributed: Bool = false
+        senderKeyDistributed: Bool = false,
+        serverConfirmed: Bool = true
     ) {
         self.id = id.lowercased()
         self.key = key
@@ -120,6 +125,7 @@ public struct GroupRecord: Equatable, Sendable {
         self.membership = membership
         self.members = members
         self.senderKeyDistributed = senderKeyDistributed
+        self.serverConfirmed = serverConfirmed
     }
 
     /// The role of `aci` (any case), or nil when it is not on the roster.

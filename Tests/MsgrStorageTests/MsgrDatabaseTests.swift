@@ -40,6 +40,7 @@ final class MsgrDatabaseTests: XCTestCase {
                 "v8_identity_change",
                 "v9_disappearing",
                 "v10_groups",
+                "v11_group_confirmation",
             ]
         )
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)

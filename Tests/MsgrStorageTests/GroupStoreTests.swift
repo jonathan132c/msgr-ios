@@ -193,6 +193,14 @@ final class GroupStoreTests: XCTestCase {
             receivedAt: 1
         )
         XCTAssertEqual(stale, .ignored, "an older revision replaced the key")
+        let fromStranger = try messages.apply(
+            .groupKey(groupID: groupID, key: newKey, revision: 9),
+            guid: "k2s",
+            sourceAci: UUID().uuidString.lowercased(),
+            sourceDeviceId: 1,
+            receivedAt: 1
+        )
+        XCTAssertEqual(fromStranger, .ignored, "a sender outside the roster replaced a confirmed group's key")
         XCTAssertEqual(try groups.group(id: groupID)?.key, Data(repeating: 1, count: 32))
 
         let rotated = try messages.apply(
@@ -205,7 +213,13 @@ final class GroupStoreTests: XCTestCase {
         XCTAssertEqual(rotated, .groupKeyApplied(groupID: groupID))
         XCTAssertEqual(try groups.group(id: groupID)?.key, newKey)
         XCTAssertEqual(try groups.group(id: groupID)?.revision, 5)
+    }
 
+    func testAGroupKeyForAnUnknownGroupMakesAnUnconfirmedPlaceholder() throws {
+        let party = try Fixture.party(name: "alice", in: XCTUnwrap(directory))
+        let groups = GroupStore(database: party.database)
+        let messages = MessageStore(database: party.database)
+        let newKey = Data(repeating: 7, count: 32)
         let unknownGroup = UUID().uuidString.lowercased()
         let first = try messages.apply(
             .groupKey(groupID: unknownGroup, key: newKey, revision: 1),
@@ -218,6 +232,53 @@ final class GroupStoreTests: XCTestCase {
         let placeholder = try XCTUnwrap(groups.group(id: unknownGroup))
         XCTAssertNil(placeholder.name)
         XCTAssertEqual(placeholder.role(of: ines), .member)
+    }
+
+    /// A stranger's `groupKey` (or group text) for an unknown group makes a placeholder holding only the stranger; the
+    /// real admin — not on that roster, at a lower revision — must still replace the key, and every sender key the
+    /// placeholder gathered is forgotten.
+    func testAPlaceholderNeverBlocksTheRealAdminsKey() throws {
+        let party = try Fixture.party(name: "alice", in: XCTUnwrap(directory))
+        let groups = GroupStore(database: party.database)
+        let messages = MessageStore(database: party.database)
+        let stranger = UUID().uuidString.lowercased()
+        let real = Data(repeating: 0x2B, count: 32)
+        let seeds: [(String, (String) -> IncomingContent)] = [
+            ("key", { .groupKey(groupID: $0, key: Data(repeating: 0x66, count: 32), revision: 99) }),
+            ("text", { .groupText(groupID: $0, timestamp: 1, body: "hi", quote: nil, expireTimerSeconds: nil) }),
+        ]
+        for (seed, content) in seeds {
+            let id = UUID().uuidString.lowercased()
+            _ = try messages.apply(
+                content(id),
+                guid: "seed-\(seed)",
+                sourceAci: stranger,
+                sourceDeviceId: 1,
+                receivedAt: 1
+            )
+            let distribution = try XCTUnwrap(UUID(uuidString: id))
+            _ = try SenderKeyDistributionMessage(
+                from: ProtocolAddress(name: stranger, deviceId: 1),
+                distributionId: distribution,
+                store: party.store,
+                context: NullContext()
+            )
+
+            let outcome = try messages.apply(
+                .groupKey(groupID: id, key: real, revision: 3),
+                guid: "real-\(seed)",
+                sourceAci: ines,
+                sourceDeviceId: 1,
+                receivedAt: 2
+            )
+
+            XCTAssertEqual(outcome, .groupKeyApplied(groupID: id), "a \(seed) placeholder blocked the admin's key")
+            let stored = try XCTUnwrap(groups.group(id: id))
+            XCTAssertEqual(stored.key, real, seed)
+            XCTAssertEqual(stored.revision, 3, seed)
+            XCTAssertFalse(stored.senderKeyDistributed, seed)
+            XCTAssertEqual(try party.store.senderKeyCount(distributionId: distribution), 0, seed)
+        }
     }
 }
 

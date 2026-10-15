@@ -9,9 +9,9 @@ import MsgrCore
 /// - A group's conversation is a `conversations` row of kind `group`: its title is the group name and its
 ///   `timer_seconds` the group's disappearing-message timer, so every existing reader (chat list, conversation screen,
 ///   expiry job) works unchanged.
-/// - The group key lives only in `groups.group_key` inside this SQLCipher database. Rotating it (`rotateKey`) deletes
-///   EVERY `sender_keys` row of the group's distribution id and clears `sender_key_distributed`, in one transaction,
-///   so the next send redistributes and nothing sealed under an old chain is reused.
+/// - The group key lives only in `groups.group_key` (SQLCipher). `rotateKey` (and `forgetSenderKeys`, keeping the
+///   key, for a member who left) deletes EVERY `sender_keys` row of the group and clears `sender_key_distributed`.
+/// - `server_confirmed` (v11) is 0 only for a placeholder seeded by an unverified 1:1 sender (see `applyGroupKey`).
 /// - Every read and write is one transaction on the one `MsgrDatabase.queue`; no GRDB type crosses this API.
 /// - Screens get `GroupInfoSnapshot` (opaque `memberID`s, never an aci). Nothing here logs; errors are payload-free.
 public final class GroupStore: Sendable {
@@ -53,6 +53,18 @@ public final class GroupStore: Sendable {
                 arguments: [key, revision, groupID.lowercased()]
             )
             guard db.changesCount > 0 else { throw MsgrStorageError.conversationNotFound }
+            try Self.clearSenderKeys(db, groupID: groupID)
+        }
+    }
+
+    /// Forgets every sender key of the group and clears `sender_key_distributed`, keeping the group key: an active
+    /// member left, so the next send redistributes a chain the leaver never received.
+    public func forgetSenderKeys(groupID: String) throws(MsgrStorageError) {
+        try write { db in
+            try db.execute(
+                sql: "UPDATE groups SET sender_key_distributed = 0 WHERE id = ?",
+                arguments: [groupID.lowercased()]
+            )
             try Self.clearSenderKeys(db, groupID: groupID)
         }
     }
@@ -283,22 +295,23 @@ extension GroupStore {
             INSERT INTO groups (
                 id, conversation_id, group_key, revision, description, avatar_attachment_id, add_members,
                 send_messages, edit_info, pin_messages, invite_link_id, invite_link_approval, membership,
-                sender_key_distributed
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                sender_key_distributed, server_confirmed
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (id) DO UPDATE SET
                 group_key = excluded.group_key, revision = excluded.revision, description = excluded.description,
                 avatar_attachment_id = excluded.avatar_attachment_id, add_members = excluded.add_members,
                 send_messages = excluded.send_messages, edit_info = excluded.edit_info,
                 pin_messages = excluded.pin_messages, invite_link_id = excluded.invite_link_id,
                 invite_link_approval = excluded.invite_link_approval, membership = excluded.membership,
-                sender_key_distributed = excluded.sender_key_distributed
+                sender_key_distributed = excluded.sender_key_distributed,
+                server_confirmed = excluded.server_confirmed
             """,
             arguments: [
                 record.id, conversationID, record.key, record.revision, record.description,
                 record.avatarAttachmentId, record.permissions.addMembers.rawValue,
                 record.permissions.sendMessages.rawValue, record.permissions.editInfo.rawValue,
                 record.permissions.pinMessages.rawValue, record.inviteLinkId, record.inviteLinkApproval ? 1 : 0,
-                record.membership.rawValue, record.senderKeyDistributed ? 1 : 0,
+                record.membership.rawValue, record.senderKeyDistributed ? 1 : 0, record.serverConfirmed ? 1 : 0,
             ]
         )
         try replaceMembers(record, db: db)
@@ -380,7 +393,8 @@ extension GroupStore {
             inviteLinkApproval: row["invite_link_approval"],
             membership: membership,
             members: members,
-            senderKeyDistributed: row["sender_key_distributed"]
+            senderKeyDistributed: row["sender_key_distributed"],
+            serverConfirmed: row["server_confirmed"]
         )
     }
 }

@@ -83,10 +83,9 @@ public enum IncomingContent: Equatable, Sendable {
     /// MSGR-6.3-IOS: a text sent to group `groupID` (the envelope's group tag), decrypted with the sender's sender key;
     /// stored in the group's conversation (created untitled when the group is not known yet).
     case groupText(groupID: String, timestamp: Int64, body: String, quote: QuoteReference?, expireTimerSeconds: Int?)
-    /// MSGR-6.3-IOS: a member sent the group key (a 1:1 `groupKey` document) at `revision`. Applied only when the group
-    /// is
-    /// unknown here or the sender is an active member, and only when `revision` is not older than the stored one; a
-    /// different key rotates it (every sender key of the group is forgotten).
+    /// MSGR-6.3-IOS: a member sent the group key (a 1:1 `groupKey` document) at `revision`. Applied when the group is
+    /// unknown here or an unconfirmed placeholder, else only from an active member at a revision not older than the
+    /// stored one; a different key rotates it (every sender key of the group is forgotten).
     case groupKey(groupID: String, key: Data, revision: Int)
     /// MSGR-6.3-IOS: the sender's sender-key distribution message for `groupID` was processed into the protocol store
     /// before the transaction; only the guid is recorded.

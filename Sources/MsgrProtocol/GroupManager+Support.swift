@@ -167,6 +167,13 @@ extension GroupManager {
         }
     }
 
+    /// The members of `previous` that were active (not pending), are not this account and are absent from `current`:
+    /// whoever holds this group's sender keys but is no longer on the server's roster.
+    static func departed(from previous: [GroupMember], to current: [GroupMember], own: String) -> [String] {
+        let remaining = Set(current.map(\.aci))
+        return previous.filter { $0.role != .pending && $0.aci != own && !remaining.contains($0.aci) }.map(\.aci)
+    }
+
     static func unique(_ acis: [String]) -> [String] {
         var seen = Set<String>()
         return acis.filter { seen.insert($0).inserted }

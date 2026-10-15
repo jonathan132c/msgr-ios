@@ -10,9 +10,12 @@ import MsgrStorage
 ///   tests), kept only in the encrypted store; the name, description, avatar and timer reach the relay only as
 ///   `stateCiphertext` (AES-GCM under that key, `GroupStateCipher`).
 /// - The key reaches a member only inside a 1:1 LibSignalClient-encrypted `groupKey` document: to each added or
-///   approved member, and — whenever an active member is removed — a NEW key (and the state re-sealed under it, in the
-///   same PATCH) goes to every remaining member, while every sender key of the group is forgotten so the next send
-///   redistributes.
+///   approved member, and — whenever an admin removes an active member — a NEW key (and the state re-sealed under it,
+///   in the same PATCH) goes to every remaining member, while every sender key of the group is forgotten so the next
+///   send redistributes. A voluntary leave rotates no key: every remaining member forgets the group's sender keys on
+///   its next `refresh` (which `sendText` runs first), so no later chain reaches the leaver.
+/// - A placeholder (seeded by an unverified 1:1 `groupKey` or group text) is unconfirmed until `refresh` opens the
+///   server's state under its key; a key the state does not open under is forgotten.
 /// - `PATCH /groups/{id}` carries the revision the change was planned against. A 409 refetches (`GET`), re-plans the
 ///   change on the fresh copy and retries EXACTLY once with the revision the 409 named; a second 409 is
 ///   `.revisionConflict`.
@@ -93,6 +96,14 @@ public actor GroupManager {
 
     /// `GET /groups/{id}`: replaces the local roster, permissions and revision with the server's and decrypts the state
     /// with the stored key (keeping the stored state when there is no key yet). Returns the stored record.
+    ///
+    /// - A state that opens under the stored key confirms the group (`serverConfirmed`). A placeholder's key the state
+    ///   does NOT open under was planted by the unverified 1:1 sender that seeded it: it is forgotten with every sender
+    ///   key, and the group stays unconfirmed, so the real admin's `groupKey` still applies. A confirmed group keeps
+    ///   its key either way (a relay serving garbage cannot make it drop one).
+    /// - An active member who is gone from the server's roster (a voluntary leave, which rotates nothing) makes this
+    ///   device forget every sender key of the group and clear `senderKeyDistributed`, so the next send redistributes a
+    ///   chain the leaver never received; the leaver is no longer owed the key.
     @discardableResult
     public func refresh(groupID: String) async throws(GroupFailure) -> GroupRecord {
         let own = try ownAci()
@@ -103,7 +114,8 @@ public actor GroupManager {
             throw Self.failure(error)
         }
         var record = try storage { try groups.group(id: groupID) }
-            ?? GroupRecord(id: response.id, key: nil, revision: 0, name: nil)
+            ?? GroupRecord(id: response.id, key: nil, revision: 0, name: nil, serverConfirmed: false)
+        let previous = record.members
         record.revision = response.revision
         record.members = response.members.compactMap { wire in
             GroupRole(rawValue: wire.role).map { GroupMember(aci: wire.aci, role: $0) }
@@ -115,23 +127,43 @@ public actor GroupManager {
         case nil: .left
         default: .member
         }
-        if let key = record.key, let state = try? GroupStateCipher.open(response.stateCiphertext, key: key) {
-            record.name = state.name
-            record.description = state.description
-            record.avatarAttachmentId = state.avatarAttachmentId
-            record.timerSeconds = state.timerSeconds
+        let departed = Self.departed(from: previous, to: record.members, own: own)
+        var forget = !departed.isEmpty
+        if let key = record.key {
+            if let state = try? GroupStateCipher.open(response.stateCiphertext, key: key) {
+                record.name = state.name
+                record.description = state.description
+                record.avatarAttachmentId = state.avatarAttachmentId
+                record.timerSeconds = state.timerSeconds
+                record.serverConfirmed = true
+            } else if !record.serverConfirmed {
+                record.key = nil
+                forget = true
+            }
+        }
+        if forget {
+            record.senderKeyDistributed = false
         }
         let saved = record
-        try storage { _ = try groups.save(saved) }
+        try storage {
+            _ = try groups.save(saved)
+            if forget {
+                try groups.forgetSenderKeys(groupID: saved.id)
+            }
+            if !departed.isEmpty {
+                try groups.removePendingKeyRecipients(groupID: saved.id, departed)
+            }
+        }
         return saved
     }
 
     // MARK: - Send
 
     /// Sends `body` to the group conversation `conversationID` after taking the roster from the server (`refresh`).
-    /// Only the device that removes a member updates its own roster, and a voluntary leave rotates nothing for the
-    /// remaining members, so every other member learns of a removal or leave only from the server: without this refresh
-    /// the next send would hand this device's (post-rotation) sender key to whoever the stale roster still lists. When
+    /// Only the device that removes a member updates its own roster, and a voluntary leave rotates no key, so every
+    /// other member learns of a removal or leave only from the server: without this refresh the next send would hand
+    /// this device's sender key to whoever the stale roster still lists, and after a leave would keep using a chain the
+    /// leaver holds (the refresh forgets the group's sender keys, so this send redistributes a fresh one). When
     /// the roster cannot be fetched (offline), a group whose sender key still has to be distributed fails with
     /// `.network` and nothing leaves (`MessageSender.sendGroupText`'s `rosterConfirmed`). Returns the message id.
     @discardableResult
@@ -161,6 +193,10 @@ public actor GroupManager {
     public func update(groupID: String, _ change: GroupChange) async throws(GroupFailure) -> GroupRecord {
         let own = try ownAci()
         guard var record = try storage({ try groups.group(id: groupID) }) else { throw .notFound }
+        if !record.serverConfirmed, let fresh = try? await refresh(groupID: record.id) {
+            // Never re-seal the state under a placeholder's unverified key.
+            record = fresh
+        }
         var retried = false
         while true {
             let plan = try Self.plan(change, on: record, newKey: makeKey)
@@ -183,7 +219,8 @@ public actor GroupManager {
     }
 
     /// Leaves the group: removes this account from the roster (a pending joiner may only do this) and forgets every
-    /// sender key of the group.
+    /// sender key of the group. No key is rotated; the remaining members forget their sender keys on their next
+    /// `refresh`, so their next send redistributes a chain this account never receives.
     public func leave(groupID: String) async throws(GroupFailure) {
         let own = try ownAci()
         guard var record = try storage({ try groups.group(id: groupID) }) else { throw .notFound }
@@ -258,7 +295,8 @@ public actor GroupManager {
                 revision: joined.revision,
                 name: nil,
                 membership: pending ? .pending : .member,
-                members: [GroupMember(aci: own, role: pending ? .pending : .member)]
+                members: [GroupMember(aci: own, role: pending ? .pending : .member)],
+                serverConfirmed: false
             )
             conversationID = try storage { try groups.resetPlaceholder(reset) }
         }
