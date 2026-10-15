@@ -32,23 +32,31 @@ public actor MessageSender {
     let client: MsgrClient
     let clock: PreKeyClock
     let preferences: @Sendable () -> PrivacyPreferences
+    /// Where attachment ciphertext is PUT (MSGR-5.5-IOS): the background session on iOS, any session in tests.
+    let transport: any AttachmentObjectTransport
+    /// Where a sent attachment's local copy is kept, re-sealed under its own key (and its outbox ciphertext waits).
+    let attachmentStore: EncryptedAttachmentStore
     private let context = NullContext()
     private var lastTimestamp: Int64 = 0
 
     /// `client` must carry this device's credential: its aci and device id are the local protocol address, and
-    /// `/keys` and `/messages` are device-auth routes.
+    /// `/keys` and `/messages` are device-auth routes. `transport` and `attachmentStore` serve `sendAttachment`.
     public init(
         store: MsgrSignalProtocolStore,
         messages: MessageStore,
         client: MsgrClient,
         clock: PreKeyClock = .system,
-        preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults }
+        preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults },
+        transport: any AttachmentObjectTransport = URLSessionAttachmentTransport(),
+        attachmentStore: EncryptedAttachmentStore = EncryptedAttachmentStore()
     ) {
         self.store = store
         self.messages = messages
         self.client = client
         self.clock = clock
         self.preferences = preferences
+        self.transport = transport
+        self.attachmentStore = attachmentStore
     }
 
     // MARK: - Public API
@@ -204,10 +212,11 @@ public actor MessageSender {
     }
 
     /// What a submission error means once no retry is left.
-    private static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
+    static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
         switch error {
         case .mismatchedDevices, .staleDevices: .deviceListRejected
         case .missingCredential: .missingCredential
+        case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
         default: .network
         }
     }

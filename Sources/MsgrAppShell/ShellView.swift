@@ -146,8 +146,18 @@ public struct ShellView: View {
                 break
             }
         }
+        .overlay(alignment: .bottomTrailing) { uiTestProbe }
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
         .preferredColorScheme(.dark)
+    }
+
+    /// DEBUG UI-test launches only: whether the seeded view-once photo's file still exists (`UITestAttachmentProbe`).
+    @ViewBuilder private var uiTestProbe: some View {
+        #if DEBUG
+            if let file = UITestAttachmentProbe.seededViewOncePhoto {
+                UITestAttachmentProbeView(file: file)
+            }
+        #endif
     }
 
     /// The Username screen (MSGR-4.9-IOS) for the registered credential, tied to the Privacy screen's model so its

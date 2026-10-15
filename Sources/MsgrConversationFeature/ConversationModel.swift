@@ -23,6 +23,10 @@ import Observation
 /// - Nothing here reaches the network or logs: sending goes through the injected `ConversationMessaging`.
 /// - The store is opened lazily by the injected factory on `start()`; a failure is `.failed`, retried by the next
 ///   `start()`.
+/// - Attachments (MSGR-5.5-IOS, `ConversationModel+Attachments`): a file over the cap is refused here ("This file is
+///   too large") before anything reaches the messaging layer; decrypted files come only through the local
+///   `ConversationAttachmentAccess`; a view-once photo is consumed as its viewer opens; each `start()` asks the
+///   messaging layer once to fetch the conversation's pending downloads.
 @Observable
 @MainActor
 public final class ConversationModel {
@@ -78,6 +82,23 @@ public final class ConversationModel {
         ConversationPresenter.safetyNumberChangedText(name: header.name)
     }
 
+    // MARK: Attachments (MSGR-5.5-IOS)
+
+    /// The file picked from the library, the camera or Files, shown in the preview sheet until sent or cancelled.
+    public internal(set) var attachmentDraft: AttachmentDraft?
+    /// The preview sheet's View once toggle (images only).
+    public var attachmentViewOnce = false
+    /// "This file is too large", a rate-limit line or "Couldn't open attachment"; cleared by the next send.
+    public internal(set) var attachmentNotice: String?
+    /// The voice recorder's state.
+    public internal(set) var recording: RecordingState = .idle
+    /// Each voice message's chosen speed (1x until its chip is tapped).
+    public internal(set) var playbackSpeeds: [String: PlaybackSpeed] = [:]
+    /// Waveforms computed this session, by message id (stored ones come with the row).
+    public internal(set) var waveforms: [String: [UInt8]] = [:]
+    /// The view-once photo on screen, or nil.
+    public internal(set) var viewOnce: ViewOncePresentation?
+
     /// The composer's text. Changing it drives the outgoing typing indicator.
     public var draft = "" {
         didSet {
@@ -104,6 +125,10 @@ public final class ConversationModel {
 
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore
     @ObservationIgnored let messaging: any ConversationMessaging
+    @ObservationIgnored let attachmentAccess: any ConversationAttachmentAccess
+    @ObservationIgnored let recorder: (any VoiceRecording)?
+    /// The in-flight `recorder.start()`: a stop or cancel awaits it, so a release before start completes still stops.
+    @ObservationIgnored var recordingStart: Task<Void, Never>?
     @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
     @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
@@ -119,13 +144,16 @@ public final class ConversationModel {
     /// Which pin the banner shows (advanced by each tap).
     @ObservationIgnored var pinnedIndex = 0
 
-    /// `makeStore` opens the encrypted store; `messaging` sends; `safetyNumbers` backs the Verify screen and Accept;
-    /// `now`, `calendar` and `locale` format times and drive the typing schedule; `sleep` waits out the 5 s idle and
-    /// 15 s incoming-typing windows (tests inject one).
+    /// `makeStore` opens the encrypted store; `messaging` sends; `attachments` decrypts stored files locally;
+    /// `recorder` records voice messages (nil: recording is unavailable); `safetyNumbers` backs the Verify screen and
+    /// Accept; `now`, `calendar` and `locale` format times and drive the typing schedule; `sleep` waits out the 5 s
+    /// idle and 15 s incoming-typing windows (tests inject one).
     public init(
         conversationID: String,
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> MessageStore,
         messaging: any ConversationMessaging,
+        attachments: any ConversationAttachmentAccess = NoopConversationAttachmentAccess(),
+        recorder: (any VoiceRecording)? = nil,
         safetyNumbers: any SafetyNumberVerifying = NoopSafetyNumbers(),
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
@@ -135,6 +163,8 @@ public final class ConversationModel {
         self.conversationID = conversationID
         self.makeStore = makeStore
         self.messaging = messaging
+        attachmentAccess = attachments
+        self.recorder = recorder
         self.safetyNumbers = safetyNumbers
         self.now = now
         self.sleep = sleep
@@ -155,6 +185,7 @@ public final class ConversationModel {
         }
         self.store = store
         let stream = store.conversation(conversationID)
+        fetchPendingAttachments()
         observation = Task { [weak self] in
             do {
                 for try await snapshot in stream {

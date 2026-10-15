@@ -5,28 +5,33 @@ import MsgrSecurity
 @testable import MsgrStorage
 import XCTest
 
-/// Records which messages' attachment files were removed, deleting a real temp file per message so a test can watch
+/// Records which messages' attachment files were removed, deleting a real temp file per file id so a test can watch
 /// the file itself disappear.
 final class RecordingAttachmentFiles: AttachmentFileRemoving, @unchecked Sendable {
     private let lock = NSLock()
     private var files: [String: URL] = [:]
-    private var removedIDs: [String] = []
+    private var removedFiles: [(messageID: String, fileIDs: [String])] = []
 
-    func attach(_ file: URL, to messageID: String) {
-        lock.withLock { files[messageID] = file }
+    /// `fileID` (an `attachments.local_file`) lives at `file`.
+    func store(_ file: URL, as fileID: String) {
+        lock.withLock { files[fileID] = file }
     }
 
     var removed: [String] {
-        lock.withLock { removedIDs }
+        lock.withLock { removedFiles.map(\.messageID) }
     }
 
-    func removeAttachmentFiles(messageID: String) {
-        let file = lock.withLock { () -> URL? in
-            removedIDs.append(messageID)
-            return files.removeValue(forKey: messageID)
+    var removedFileIDs: [[String]] {
+        lock.withLock { removedFiles.map(\.fileIDs) }
+    }
+
+    func removeAttachmentFiles(messageID: String, fileIDs: [String]) {
+        let urls = lock.withLock { () -> [URL] in
+            removedFiles.append((messageID, fileIDs))
+            return fileIDs.compactMap { files.removeValue(forKey: $0) }
         }
-        if let file {
-            try? FileManager.default.removeItem(at: file)
+        for url in urls {
+            try? FileManager.default.removeItem(at: url)
         }
     }
 }
@@ -288,7 +293,9 @@ final class MessageStoreTimerTests: XCTestCase {
         }
         let file = try XCTUnwrap(directory).appendingPathComponent("attachment.bin")
         try Data("photo".utf8).write(to: file)
-        attachments.attach(file, to: expiring)
+        let fileID = "7c2e3f40-5162-4374-a859-6a7b8c9daebf"
+        try storedAttachment(fileID, of: expiring)
+        attachments.store(file, as: fileID)
 
         XCTAssertTrue(try store.deleteExpired(now: MessageStore.date(Self.start)).isEmpty, "nothing due yet")
         XCTAssertEqual(try store.nextExpiry(), MessageStore.date(Self.start + 1000))
@@ -299,6 +306,7 @@ final class MessageStoreTimerTests: XCTestCase {
         XCTAssertFalse(try exists(expiring), "the row is gone")
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "its attachment file is gone")
         XCTAssertEqual(attachments.removed, [expiring])
+        XCTAssertEqual(attachments.removedFileIDs, [[fileID]], "the file id was read before the cascade took its row")
         XCTAssertNil(try column("quote_text", of: reply) as String?, "the quote of it is gone")
         XCTAssertNil(try column("quote_timestamp", of: reply) as Int64?)
         XCTAssertEqual(try column("body", of: reply) as String?, "about that", "the replying message survives")
@@ -339,5 +347,20 @@ final class MessageStoreTimerTests: XCTestCase {
         try store.deleteExpired(now: MessageStore.date(Self.start + 1000))
 
         XCTAssertEqual(try column("quote_text", of: reply) as String?, "same instant")
+    }
+}
+
+extension MessageStoreTimerTests {
+    /// Gives `messageID` one stored attachment whose local file is `fileID` (the columns the expiry path reads).
+    func storedAttachment(_ fileID: String, of messageID: String) throws {
+        try XCTUnwrap(database).queue.write { db in
+            try db.execute(
+                sql: """
+                INSERT INTO attachments (message_id, position, content_type, size, view_once, digest, local_file, state)
+                VALUES (?, 0, 'image/jpeg', 5, 0, ?, ?, 'stored')
+                """,
+                arguments: [messageID, Data(count: 32), fileID]
+            )
+        }
     }
 }

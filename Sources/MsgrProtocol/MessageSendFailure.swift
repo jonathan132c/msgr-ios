@@ -1,4 +1,5 @@
-/// Why a send (a text, a receipt or a typing indicator) did not reach the server. Payload-free on purpose: no case
+/// Why a send (a text, an attachment, a receipt or a typing indicator) did not reach the server. Payload-free on
+/// purpose: no case
 /// carries a body, an aci, a key or an underlying error description, so it can be shown or reported without leaking.
 public enum MessageSendFailure: Error, Equatable, Sendable {
     /// The client carries no device credential, so there is no local address to send from.
@@ -25,6 +26,13 @@ public enum MessageSendFailure: Error, Equatable, Sendable {
     /// MSGR-5.7-IOS: the message is not this device's own text, or its 24 h edit window has passed. Nothing was
     /// written or sent.
     case editNotAllowed
+    /// The attachment's sealed size is over the server's 100 MiB cap (MSGR-5.5-IOS); nothing was requested.
+    case attachmentTooLarge
+    /// The server rate-limited the request (429): `retryAfter` seconds when it named a delay.
+    case rateLimited(retryAfter: Int64?)
+    /// The attachment could not be prepared (an undecodable image, an unreadable file) or its ciphertext was not
+    /// accepted by the object store; the message was not sent.
+    case attachmentUploadFailed
 }
 
 /// Why an incoming envelope could not be applied. Payload-free, like `MessageSendFailure`. A thrown envelope is NOT

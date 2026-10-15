@@ -1,3 +1,4 @@
+import Foundation
 import MsgrCore
 
 /// What the conversation screen asks the messaging layer to do. The app shell fills it with MsgrProtocol's
@@ -35,9 +36,73 @@ public protocol ConversationMessaging: Sendable {
     func unblock(conversationID: String) async throws
     /// Report: block, then delete the conversation's messages and record the report on this device only.
     func report(conversationID: String) async throws
+    /// Strips (images), seals, uploads and sends `draft` to the conversation's peer (MSGR-5.5-IOS). Throws
+    /// `AttachmentSendRefusal` — `.tooLarge`, `.rateLimited(retryAfter:)` or `.failed` — never an underlying error.
+    func sendAttachment(conversationID: String, draft: AttachmentDraft) async throws
+    /// Downloads the conversation's pending incoming attachments into the encrypted store (the screen opened).
+    func fetchPendingAttachments(conversationID: String) async
     /// Disappearing messages (MSGR-5.3-IOS): set the conversation's timer to `seconds` (0 = Off), store the
     /// "You set disappearing messages to …" row and tell the peer (a `timerUpdate` document).
     func setTimer(conversationID: String, seconds: Int) async throws
+}
+
+/// One file the user picked or recorded, as the screen hands it to the messaging layer (MSGR-5.5-IOS). The bytes are
+/// in memory (a photo, a recording) or in a file the picker handed over; nothing here is ever logged.
+public struct AttachmentDraft: Hashable, Sendable {
+    public enum Content: Hashable, Sendable {
+        case data(Data)
+        case file(URL)
+    }
+
+    public let content: Content
+    public let contentType: String
+    public let fileName: String?
+    /// The plaintext size, for the early "too large" check.
+    public let byteCount: Int64
+    /// A voice message's length in milliseconds.
+    public let durationMs: Int64?
+    public var viewOnce: Bool
+    /// Whether `.file` is a private copy the screen made (a picked document): deleted once sent or cancelled.
+    public let ownsFile: Bool
+
+    public init(
+        content: Content,
+        contentType: String,
+        fileName: String?,
+        byteCount: Int64,
+        durationMs: Int64? = nil,
+        viewOnce: Bool = false,
+        ownsFile: Bool = false
+    ) {
+        self.content = content
+        self.contentType = contentType
+        self.fileName = fileName
+        self.byteCount = byteCount
+        self.durationMs = durationMs
+        self.viewOnce = viewOnce
+        self.ownsFile = ownsFile
+    }
+
+    /// Deletes the private copy, when this draft owns one.
+    func discardOwnedFile() {
+        guard ownsFile, case let .file(url) = content else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Whether View once is offered: images only.
+    public var isImage: Bool {
+        contentType.lowercased().hasPrefix("image/")
+    }
+}
+
+/// Why an attachment was not sent, as the screen shows it. Feature-owned so the screen never sees a protocol error.
+public enum AttachmentSendRefusal: Error, Equatable, Sendable {
+    /// Over the 100 MiB cap: "This file is too large".
+    case tooLarge
+    /// The server rate-limited uploads; `retryAfter` seconds when it named a delay.
+    case rateLimited(retryAfter: Int64?)
+    /// Anything else (offline, the upload failed): "Message not sent."
+    case failed
 }
 
 /// Messaging that does nothing: previews, the UI-test launch (which must never reach a server), and a shell without a
@@ -71,6 +136,10 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func unblock(conversationID _: String) async throws {}
 
     public func report(conversationID _: String) async throws {}
+
+    public func sendAttachment(conversationID _: String, draft _: AttachmentDraft) async throws {}
+
+    public func fetchPendingAttachments(conversationID _: String) async {}
 
     public func setTimer(conversationID _: String, seconds _: Int) async throws {}
 }

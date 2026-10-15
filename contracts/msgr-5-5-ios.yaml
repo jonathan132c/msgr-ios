@@ -1,0 +1,130 @@
+# MSGR-5.5-IOS: attachments, view-once photos and voice messages over the encrypted attachment store.
+#
+# EXPOSES the chunked AEAD construction every client seals attachment blobs with (identical in MSGR-5.4-ANDROID,
+# MSGR-5.5-IOS, MSGR-9.2-ANDROID and MSGR-9.3-IOS). The machine-readable parameters and test vector live in
+# schemas/chunked-aead-v1.json; Tests/MsgrProtocolTests/AttachmentCipherTests.swift reads that file and reproduces it.
+# A later ticket exposing this name must carry an IDENTICAL spec.
+#
+# DEPENDS ON the wire shapes MSGR-5.4-ANDROID published: what this client decodes from the relay's attachment routes
+# (Sources/MsgrAPI/AttachmentWireTypes.swift) and from a peer's attachment content document
+# (Sources/MsgrProtocol/ContentDocument+Attachment.swift). Fields the iOS decoder tolerates being absent
+# (fileName, duration, width, height, body) carry no `optional: false` assertion.
+key: MSGR-5.5-IOS
+exposes:
+- name: chunked-aead-v1
+  type: mock
+  spec:
+    path: schemas/chunked-aead-v1.json
+    fields:
+    - algorithm
+    - keyBytes
+    - baseNonceBytes
+    - tagBytes
+    - chunkPlaintextBytes
+    - chunkNonce
+    - associatedData
+    - output
+    - vector
+- name: upload-url-request
+  type: mock
+  spec:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+dependsOn:
+- name: upload-url-response
+  requires:
+    fields:
+    - attachmentId
+    - uploadUrl
+    - uploadHeaders
+    wire:
+      attachmentId:
+        name: attachmentId
+        nullable: false
+        optional: false
+      uploadUrl:
+        name: uploadUrl
+        nullable: false
+        optional: false
+      uploadHeaders:
+        name: uploadHeaders
+        nullable: false
+        optional: false
+- name: download-url-response
+  requires:
+    fields:
+    - downloadUrl
+    wire:
+      downloadUrl:
+        name: downloadUrl
+        nullable: false
+        optional: false
+- name: attachment-pointer
+  requires:
+    fields:
+    - attachmentId
+    - key
+    - nonce
+    - digest
+    - size
+    - contentType
+    - fileName
+    - duration
+    - viewOnce
+    - width
+    - height
+    wire:
+      attachmentId:
+        name: attachmentId
+        optional: false
+      key:
+        name: key
+        optional: false
+      nonce:
+        name: nonce
+        optional: false
+      digest:
+        name: digest
+        optional: false
+      size:
+        name: size
+        optional: false
+      contentType:
+        name: contentType
+        optional: false
+      fileName:
+        name: fileName
+      duration:
+        name: duration
+      viewOnce:
+        name: viewOnce
+        optional: false
+      width:
+        name: width
+      height:
+        name: height
+- name: content-document-attachment
+  requires:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - attachments
+    wire:
+      v:
+        name: v
+        optional: false
+      kind:
+        name: kind
+        optional: false
+      timestamp:
+        name: timestamp
+        optional: false
+      attachments:
+        name: attachments
+        optional: false

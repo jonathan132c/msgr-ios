@@ -39,6 +39,7 @@ final class MsgrDatabaseTests: XCTestCase {
                 "v8_username",
                 "v8_identity_change",
                 "v9_disappearing",
+                "v9_attachments",
                 "v10_interactions_requests",
             ]
         )

@@ -231,7 +231,11 @@ final class ExpiryJobTests: XCTestCase {
     func testTheLaunchPurgeDeletesExpiredRowsBeforeAnyoneReads() throws {
         let seeded = try seedExpiringMessage()
 
-        try ExpiryJob.purge(XCTUnwrap(database), now: Self.start.addingTimeInterval(1))
+        try ExpiryJob.purge(
+            XCTUnwrap(database),
+            attachmentFiles: NoAttachmentFiles(),
+            now: Self.start.addingTimeInterval(1)
+        )
 
         XCTAssertFalse(try exists(seeded.expiring))
         XCTAssertTrue(try exists(seeded.survivor))

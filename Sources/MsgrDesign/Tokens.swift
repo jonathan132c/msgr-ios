@@ -19,6 +19,9 @@ public enum MsgrColor {
     /// The quoted-reply block inside an outgoing bubble: `onAccent` at 12 % over `accent`
     /// (design/msgr/Conversation.dc.html, `rgba(17,26,0,0.12)`).
     public static let quoteOnAccent = Color(hex: 0x111A00).opacity(0.12)
+    /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's
+    /// `#4A565B`); the played portion is `accent`.
+    public static let waveformRest = Color(hex: 0x4A565B)
     /// The Username screen's warning panel behind `warn` text (design/msgr/Username.dc.html, `#2A1A14`).
     public static let warnSurface = Color(hex: 0x2A1A14)
     /// No fill: an unselected Timer row and an empty radio (design/msgr/Timer.dc.html, `transparent`).
@@ -386,14 +389,4 @@ public enum MsgrMetric {
     public static let usernameFooterButtonCornerRadius: CGFloat = 16
     /// Gap between the footer buttons.
     public static let usernameFooterGap: CGFloat = 4
-}
-
-extension Color {
-    init(hex: UInt32) {
-        self.init(
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
-        )
-    }
 }

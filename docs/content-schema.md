@@ -1,8 +1,9 @@
 # Content document schema (v1)
 
-The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt, typing indicator or
-disappearing-message timer change (MSGR-4.6-IOS; timers MSGR-5.3-IOS), reaction, edit or pin (MSGR-5.7-IOS).
-MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vectors below are pinned on iOS by
+The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt, typing indicator,
+disappearing-message timer change, attachment message, reaction, edit or pin (MSGR-4.6-IOS; timers MSGR-5.3-IOS;
+attachments MSGR-5.5-IOS; reactions, edits and pins MSGR-5.7-IOS). MSGR-3.6-ANDROID must produce **the same bytes**
+for the same document; the vectors below are pinned on iOS by
 `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which reads this file.
 
 ## Shapes
@@ -18,10 +19,57 @@ MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vect
 | `reaction` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `emoji`, `remove` | The sender reacted with `emoji` (non-empty) to the message whose content `timestamp` is `targetTimestamp` and whose author is `targetAuthorAci`. One reaction per sender per message: a new one replaces the sender's previous one; `remove: true` clears it. `timestamp` is the reaction's own send time. |
 | `edit` | `v`, `kind`, `timestamp`, `targetTimestamp`, `body` | The sender replaced the body of ITS OWN message at `targetTimestamp` with `body`. A receiver accepts it only from that message's author and only when `timestamp` is no more than 24 h (86 400 000 ms) after `targetTimestamp`; anything else is dropped and shown as a "dropped content" system row. The previous body is kept locally for the Edited history. |
 | `pin` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `unpin` | The sender pinned (`unpin: false`) or unpinned (`unpin: true`) the message (`targetTimestamp`, `targetAuthorAci`) for both sides of the 1:1 chat. At most 3 messages are pinned per chat: a fourth pin releases the oldest. |
+| `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds` | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
 
 `v` is always `1`. `remove` and `unpin` are always written; a reader treats an absent one as `false`. A reaction or pin
 names a message by (`targetTimestamp`, `targetAuthorAci`): in a 1:1 chat the author is either the sender of the
 reaction / pin (the peer) or the receiver itself.
+
+### Attachment files
+
+Each element of `attachments` describes one file whose bytes live, sealed, in the object store (MSGR-5.1-SERVER). The
+key that opens them travels **only here**, inside the Signal-encrypted envelope; the relay never sees it.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `attachmentId` | string | The server-minted id from `POST /v1/attachments/upload-url` (a lowercase UUID). The receiver fetches `GET /v1/attachments/{attachmentId}/download-url`. |
+| `contentType` | string | The MIME type. Images are always `image/jpeg` (re-encoded without metadata); a voice message is `audio/mp4` (AAC in `.m4a`). |
+| `digest` | base64 | SHA-256 of the **ciphertext** (32 bytes). The receiver verifies it before decrypting anything. |
+| `duration` | integer, optional | A voice message's length in **milliseconds**. |
+| `fileName` | string, optional | The original name, for files (images carry `.jpg`). |
+| `height`, `width` | integers, optional | An image's pixel size, after downscaling and orientation. |
+| `key` | base64 | The 32-byte AES-256 key of the chunked AEAD below. |
+| `nonce` | base64 | The 12-byte base nonce of the chunked AEAD below. |
+| `size` | integer | The **plaintext** byte count. |
+| `viewOnce` | bool | A view-once image: shown full-screen once, then deleted by the receiver. |
+
+Binary fields are standard base64 (RFC 4648 §4, `+` and `/`, with `=` padding). A receiver treats the whole document
+as **Unsupported** when `attachments` is missing or empty, or any file lacks (or mistypes) a required field, has an
+`attachmentId` that is not a UUID, a `key` that is not 32 bytes, a `nonce` that is not 12 bytes, a `digest` that is not
+32 bytes, or a negative `size` / `duration`.
+
+## Chunked AEAD (attachment blobs)
+
+The object store only ever receives the output of this construction (identical in MSGR-5.4-ANDROID, MSGR-5.5-IOS,
+MSGR-9.2-ANDROID and MSGR-9.3-IOS). It is AES-256-GCM (Apple CryptoKit on iOS) with a fresh random 32-byte key and
+12-byte base nonce per attachment:
+
+- The plaintext is split into 1 MiB (1 048 576-byte) chunks, the last possibly shorter; an empty input is **one** empty
+  final chunk.
+- Chunk `i` (from 0) uses the 12-byte base nonce with its last 4 bytes XORed with `i` as a big-endian uint32, and
+  AAD = `i` as a big-endian uint32 followed by one byte, `0x01` on the final chunk and `0x00` otherwise. So no two
+  chunks share a nonce, and reordering, dropping or truncating chunks (or appending bytes) fails to open: a reader
+  treats the chunk that ends the stream as final, and only a chunk the sender sealed as final verifies that way.
+- The output is each chunk's ciphertext followed by its 16-byte tag, concatenated: `size + 16 × max(1, ⌈size / 1 MiB⌉)`
+  bytes. The server's 100 MiB cap applies to this ciphertext length.
+
+Test vector: key = 32 bytes of `0x44`, base nonce = 12 bytes of `0x55`, plaintext = 1 048 676 bytes where byte `n` =
+`n mod 251` → output of 1 048 708 bytes whose SHA-256 is
+`2692b291c6c5b0079c360ea89925b29d1f16a6d56a636b93fd013b72dc0ddefa` (pinned by
+`Tests/MsgrProtocolTests/AttachmentCipherTests.swift`).
+
+The parameters and vectors are also machine-readable in `contracts/schemas/chunked-aead-v1.json`, the shared fixture
+`contracts/msgr-5-5-ios.yaml` publishes for the other three tickets; `AttachmentCipherTests` reproduces it.
 
 ## Canonical encoding (what a sender writes)
 
@@ -172,6 +220,26 @@ Padded length: 160 bytes.
 ```
 
 (148 bytes before padding.)
+
+### Photo attachment (view once)
+
+Padded length: 480 bytes.
+
+```json
+{"attachments":[{"attachmentId":"0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35","contentType":"image/jpeg","digest":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=","height":1536,"key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"MzMzMzMzMzMzMzMz","size":412337,"viewOnce":true,"width":2048}],"kind":"attachment","timestamp":1800000420000,"v":1}
+```
+
+(345 bytes before padding.)
+
+### Voice message
+
+Padded length: 480 bytes.
+
+```json
+{"attachments":[{"attachmentId":"7d2c9b10-3e4f-4a5b-8c6d-9e0f1a2b3c4d","contentType":"audio/mp4","digest":"q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s=","duration":42000,"key":"ZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmZmY=","nonce":"d3d3d3d3d3d3d3d3","size":168902,"viewOnce":false}],"body":"Listen to this","kind":"attachment","timestamp":1800000480000,"v":1}
+```
+
+(359 bytes before padding.)
 
 ### Text with a disappearing-message timer
 

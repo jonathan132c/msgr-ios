@@ -144,6 +144,8 @@ public final class MessageStore: Sendable {
     /// Applies one decrypted envelope from `sourceAci` in ONE transaction, recording `guid` in `processed_envelopes`:
     /// - `.text`: finds or creates the direct conversation, inserts an incoming row, bumps the unread count and clears
     ///   the peer's typing state;
+    /// - `.attachment` (MSGR-5.5-IOS): the same for an attachment message, plus its `pending` file rows
+    ///   (`.storedAttachment`); nothing is downloaded here;
     /// - `.receipt`: raises the matching outgoing rows of the sender's conversation, forward only;
     /// - `.typing`: sets (`started`, at `receivedAt`) or clears (`stopped`) the sender's conversation typing state;
     /// - `.unsupported`: inserts an Unsupported system row;

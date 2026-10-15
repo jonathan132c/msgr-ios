@@ -21,6 +21,16 @@ struct IncomingText {
     let expireTimerSeconds: Int?
 }
 
+/// One incoming attachment message (MSGR-5.5-IOS) as `MessageStore.apply` stores it.
+struct IncomingAttachment {
+    let timestamp: Int64
+    /// The optional caption.
+    let body: String?
+    let attachments: [NewAttachment]
+    /// The sender's timer (MSGR-5.3-IOS), or nil.
+    let expireTimerSeconds: Int?
+}
+
 /// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
 struct DuplicateEnvelope: Error {}
 
@@ -37,6 +47,17 @@ extension MessageStore {
         case let .text(timestamp, body, quote, timer):
             try applyText(
                 IncomingText(timestamp: timestamp, body: body, quote: quote, expireTimerSeconds: timer),
+                from: source,
+                db: db
+            )
+        case let .attachment(timestamp, body, attachments, timer):
+            try applyAttachment(
+                IncomingAttachment(
+                    timestamp: timestamp,
+                    body: body,
+                    attachments: attachments,
+                    expireTimerSeconds: timer
+                ),
                 from: source,
                 db: db
             )
@@ -319,7 +340,9 @@ extension MessageStore {
             """,
             arguments: [conversationID, limit]
         )
-        let reactions = try fetchReactions(db, messageIDs: rows.map { $0["id"] })
+        let ids = rows.map { row -> String in row["id"] }
+        let reactions = try fetchReactions(db, messageIDs: ids)
+        let attachments = try descriptors(db, messageIDs: ids)
         guard let requestState = ConversationRequestState(rawValue: conversation["request_state"]) else {
             throw MsgrStorageError.corruptRecord
         }
@@ -331,7 +354,11 @@ extension MessageStore {
             typingSince: typingSince,
             messages: rows.map { row in
                 let id: String = row["id"]
-                return try message(from: row, reactions: reactions[id] ?? [])
+                return try snapshotMessage(
+                    from: row,
+                    reactions: reactions[id] ?? [],
+                    attachments: attachments[id] ?? []
+                )
             },
             safetyNumberChanged: conversation["safety_number_changed"],
             pinnedMessageIDs: fetchPinnedIDs(db, conversationID),
@@ -354,32 +381,6 @@ extension MessageStore {
             FROM conversations c WHERE c.id = ?
             """,
             arguments: [conversationID]
-        )
-    }
-
-    /// One `ConversationMessage` from a `fetchSnapshot` row; the quote author arrives resolved to me / peer / unknown,
-    /// never an aci.
-    private static func message(from row: Row, reactions: [MessageReaction]) throws -> ConversationMessage {
-        guard let direction = MessageDirection(rawValue: row["direction"]),
-              let kind = MessageKind(rawValue: row["kind"])
-        else { throw MsgrStorageError.corruptRecord }
-        let systemRaw: String? = row["system_type"]
-        let statusRaw: String? = row["status"]
-        let quoteAuthor: String? = row["quote_author"]
-        return try ConversationMessage(
-            id: row["id"],
-            direction: direction,
-            kind: kind,
-            systemType: systemRaw.flatMap(SystemMessageType.init(rawValue:)),
-            timestamp: row["timestamp"],
-            body: row["body"],
-            status: statusRaw.flatMap(MessageStatus.init(rawValue:)),
-            quote: quoteAuthor.map { raw in
-                guard let author = QuoteAuthor(rawValue: raw) else { throw MsgrStorageError.corruptRecord }
-                return QuotePreview(author: author, text: row["quote_text"])
-            },
-            editedAt: row["edited_at"],
-            reactions: reactions
         )
     }
 

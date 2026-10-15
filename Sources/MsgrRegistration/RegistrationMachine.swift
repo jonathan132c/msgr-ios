@@ -230,7 +230,7 @@ public final class RegistrationMachine {
         case .unauthorized: .server(status: 401)
         case .locked: .server(status: 423)
         case .mismatchedDevices: .server(status: 409)
-        case .missingCredential: .server(status: 0)
+        case .missingCredential, .invalidAttachmentID, .insecureObjectURL: .server(status: 0)
         case let .undecodableResponse(status): .server(status: status)
         }
     }

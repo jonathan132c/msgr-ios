@@ -20,6 +20,10 @@ public enum EnvelopeOutcome: Equatable, Sendable {
     case duplicate
     /// A text was stored as `messageID`; `deliveryReceipt` says whether its delivery receipt went out.
     case storedText(messageID: String, deliveryReceipt: DeliveryReceiptOutcome)
+    /// An attachment message was stored as `messageID` with its files pending download (MSGR-5.5-IOS); acknowledged
+    /// like a text (its delivery receipt is held for a pending request exactly as a text's). Nothing was downloaded:
+    /// `AttachmentDownloader` fetches the files after the envelope is acked.
+    case storedAttachment(messageID: String, deliveryReceipt: DeliveryReceiptOutcome)
     /// A receipt, typing indicator, reaction, edit, pin, unsupported document or undecryptable envelope was applied
     /// (see `IncomingApplyOutcome`).
     case applied(IncomingApplyOutcome)
@@ -48,9 +52,12 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 ///   a message that can still be decrypted is never deleted from the server. Other failures still throw:
 ///   `.storage` / `.missingCredential` are transient (never ack them); `.unsupportedEnvelopeType` / `.invalidEnvelope`
 ///   are poison the caller records with `MessageStore.markProcessed` and acks.
-/// - After a text commits, a delivery receipt goes back to the sender (never gated on a preference); a receipt that
-///   fails is reported, not thrown, because the message itself is stored. MSGR-5.7-IOS: the receipt is HELD while the
-///   conversation is a pending message request (or the peer is blocked) — Accept sends it from the unacknowledged row.
+/// - After a text or an attachment message commits, a delivery receipt goes back to the sender (never gated on a
+///   preference); a receipt that fails is reported, not thrown, because the message itself is stored. MSGR-5.7-IOS:
+///   the receipt is HELD while the conversation is a pending message request (or the peer is blocked) — Accept sends
+///   it from the unacknowledged row.
+/// - An attachment document's transport keys and digests are written in the same transaction as the guid (rows
+///   `pending`); no download runs here or before the caller's ack (MSGR-5.5-IOS).
 /// - MSGR-5.7-IOS: an envelope from a blocked aci is decrypted (so the ratchet stays in step for a later unblock) but
 ///   never applied: only its guid is recorded (`markProcessed`), so the caller acks it and no message row exists. A
 ///   transient store failure still throws and is never acked.
@@ -117,15 +124,37 @@ public actor EnvelopeProcessor {
             return .duplicate
         case let .storedText(messageID, conversationID):
             guard case let .text(timestamp, _, _, _) = content else { return .applied(applied) }
-            let access = try storage { try messages.access(conversationID: conversationID) }
-            guard access.allowsReceiptsAndTyping else {
-                return .storedText(messageID: messageID, deliveryReceipt: .held)
-            }
-            let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
-            return .storedText(messageID: messageID, deliveryReceipt: sent ? .sent : .failed)
+            let receipt = try await deliveryReceipt(
+                messageID: messageID,
+                conversationID: conversationID,
+                timestamp: timestamp,
+                to: envelope.sourceAci
+            )
+            return .storedText(messageID: messageID, deliveryReceipt: receipt)
+        case let .storedAttachment(messageID, conversationID):
+            guard case let .attachment(timestamp, _, _, _) = content else { return .applied(applied) }
+            let receipt = try await deliveryReceipt(
+                messageID: messageID,
+                conversationID: conversationID,
+                timestamp: timestamp,
+                to: envelope.sourceAci
+            )
+            return .storedAttachment(messageID: messageID, deliveryReceipt: receipt)
         default:
             return .applied(applied)
         }
+    }
+
+    /// Holds the delivery receipt for a pending request or blocked peer (MSGR-5.7-IOS); otherwise sends it.
+    private func deliveryReceipt(
+        messageID: String,
+        conversationID: String,
+        timestamp: Int64,
+        to aci: String
+    ) async throws(EnvelopeFailure) -> DeliveryReceiptOutcome {
+        let access = try storage { try messages.access(conversationID: conversationID) }
+        guard access.allowsReceiptsAndTyping else { return .held }
+        return await acknowledge(messageID: messageID, timestamp: timestamp, to: aci) ? .sent : .failed
     }
 
     /// Sends the delivery receipt for one stored text and marks the row delivered; false when either step failed.
@@ -191,6 +220,28 @@ public actor EnvelopeProcessor {
                 timestamp: timestamp,
                 body: body,
                 quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+                expireTimerSeconds: timer
+            )
+        case let .attachment(timestamp, body, attachments, timer):
+            .attachment(
+                timestamp: timestamp,
+                body: body,
+                attachments: attachments.map { file in
+                    NewAttachment(
+                        remoteID: file.attachmentId,
+                        contentType: file.contentType,
+                        fileName: file.fileName,
+                        size: file.size,
+                        durationMs: file.duration,
+                        width: file.width,
+                        height: file.height,
+                        viewOnce: file.viewOnce,
+                        digest: file.digest,
+                        transportKey: file.key,
+                        transportNonce: file.nonce,
+                        state: .pending
+                    )
+                },
                 expireTimerSeconds: timer
             )
         case let .timerUpdate(timestamp, seconds):

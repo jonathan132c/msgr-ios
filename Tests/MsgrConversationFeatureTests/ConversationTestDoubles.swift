@@ -19,6 +19,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case block
         case unblock
         case report
+        case attachment(AttachmentDraft)
         case setTimer(conversationID: String, seconds: Int)
     }
 
@@ -28,6 +29,11 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [Call] = []
     private var failNextText = false
+    private var nextAttachmentRefusal: (any Error)?
+    /// `fetchPendingAttachments` calls, kept apart from `calls` (every `start()` makes one) so the exact-sequence
+    /// assertions on sends and typing stay unaffected.
+    private var fetches: [String] = []
+    private var fetchWaiters: [XCTestExpectation] = []
     private var waiters: [(condition: ([Call]) -> Bool, expectation: XCTestExpectation)] = []
 
     var calls: [Call] {
@@ -46,6 +52,11 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         if holds {
             expectation.fulfill()
         }
+    }
+
+    /// Makes the next `sendAttachment` record its call, then throw `error`.
+    func failNextAttachment(with error: any Error) {
+        lock.withLock { nextAttachmentRefusal = error }
     }
 
     /// Makes the next `sendText` record its call, then throw `SendFailed`.
@@ -102,6 +113,45 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
 
     func report(conversationID _: String) async throws {
         record(.report)
+    }
+
+    func sendAttachment(conversationID _: String, draft: AttachmentDraft) async throws {
+        let failure = lock.withLock {
+            defer { nextAttachmentRefusal = nil }
+            return nextAttachmentRefusal
+        }
+        record(.attachment(draft))
+        if let failure {
+            throw failure
+        }
+    }
+
+    func fetchPendingAttachments(conversationID: String) async {
+        let waiters = lock.withLock {
+            fetches.append(conversationID)
+            defer { fetchWaiters.removeAll() }
+            return fetchWaiters
+        }
+        waiters.forEach { $0.fulfill() }
+    }
+
+    /// The conversations whose pending downloads were requested, in order.
+    var pendingFetches: [String] {
+        lock.withLock { fetches }
+    }
+
+    /// Fulfils `expectation` once a pending-download fetch was requested (now or later).
+    func fulfillOnFetch(_ expectation: XCTestExpectation) {
+        let already = lock.withLock {
+            if !fetches.isEmpty {
+                return true
+            }
+            fetchWaiters.append(expectation)
+            return false
+        }
+        if already {
+            expectation.fulfill()
+        }
     }
 
     func setTimer(conversationID: String, seconds: Int) async throws {
@@ -190,6 +240,84 @@ final class ManualSleeper: @unchecked Sendable {
             return all
         }
         all.forEach { $0.continuation.resume(throwing: CancellationError()) }
+    }
+}
+
+/// A `ConversationAttachmentAccess` over in-memory bytes that records view-once consumption: `openViewOnce` serves
+/// `photo` once, consuming it (deleted, recorded) as it does.
+final class FakeAttachmentAccess: ConversationAttachmentAccess, @unchecked Sendable {
+    struct Missing: Error {}
+
+    private let lock = NSLock()
+    private var photo: Data?
+    private var consumed: [String] = []
+    let bars: [UInt8]
+
+    init(photo: Data? = Data([1, 2, 3]), bars: [UInt8] = Array(repeating: 9, count: 24)) {
+        self.photo = photo
+        self.bars = bars
+    }
+
+    var consumedMessages: [String] {
+        lock.withLock { consumed }
+    }
+
+    func imageData(messageID _: String, position _: Int) async throws -> Data {
+        try lock.withLock { () throws -> Data in
+            guard let photo else { throw Missing() }
+            return photo
+        }
+    }
+
+    func openTempFile(messageID _: String, position _: Int) async throws -> URL {
+        throw Missing()
+    }
+
+    func closeTempFile(_: URL) async {}
+
+    func openViewOnce(messageID: String) async throws -> Data {
+        try lock.withLock { () throws -> Data in
+            guard let shown = photo else { throw Missing() }
+            photo = nil
+            consumed.append(messageID)
+            return shown
+        }
+    }
+
+    func waveform(messageID _: String) async throws -> [UInt8] {
+        bars
+    }
+}
+
+/// A `VoiceRecording` that "records" `voice` and reports what happened to it.
+final class FakeRecorder: VoiceRecording, @unchecked Sendable {
+    private let lock = NSLock()
+    private var events: [String] = []
+    let voice: RecordedVoice?
+
+    init(voice: RecordedVoice?) {
+        self.voice = voice
+    }
+
+    var recorded: [String] {
+        lock.withLock { events }
+    }
+
+    func start() async throws {
+        lock.withLock { events.append("start") }
+    }
+
+    func stop() async -> RecordedVoice? {
+        lock.withLock { events.append("stop") }
+        return voice
+    }
+
+    func cancel() async {
+        lock.withLock { events.append("cancel") }
+    }
+
+    func discard(_: RecordedVoice) async {
+        lock.withLock { events.append("discard") }
     }
 }
 

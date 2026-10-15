@@ -26,6 +26,12 @@ public enum MsgrAPIError: Error, Equatable, Sendable {
     case missingCredential
     /// A 2xx response whose body did not decode as the route's response type.
     case undecodableResponse(status: Int)
+    /// An attachment id (from a peer's message or the server) that is not a UUID; nothing was sent for it
+    /// (MSGR-5.5-IOS).
+    case invalidAttachmentID
+    /// The server returned an attachment upload / download URL that is not an absolute https URL; it was not used
+    /// (MSGR-5.5-IOS).
+    case insecureObjectURL
 }
 
 public extension MsgrAPIError {

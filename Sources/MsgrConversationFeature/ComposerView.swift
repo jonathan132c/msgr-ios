@@ -2,8 +2,13 @@ import MsgrDesign
 import SwiftUI
 
 /// The composer row (design/msgr/Conversation.dc.html): Add attachment, the Message field, then the 44 pt accent
-/// button — Record voice message while the draft is empty, Send once there is text. Attachment and voice recording are
-/// present but inert until MSGR-5.5-IOS. Above it, the reply being written (`quote`) with a 44 pt clear button.
+/// button — Record voice message while the draft is empty, Send once there is text. Above it, the reply being written
+/// (`quote`) with a 44 pt clear button.
+///
+/// MSGR-5.5-IOS (iOS): Add attachment is a menu of Photo Library (`PhotosPicker`), Camera and File (`.fileImporter`);
+/// a pick opens `AttachmentPreviewSheet` (with View once for images). Record voice message is hold-to-record,
+/// slide-up-to-lock (`VoiceRecorderButton`); while recording, the field shows the recording strip. On macOS (`swift
+/// build`) both stay inert.
 ///
 /// The field sets `textContentType(.none)`, so no AutoFill or other system text service is offered message text.
 ///
@@ -101,22 +106,40 @@ struct ComposerView: View {
                 quoteBar(quote)
             }
             HStack(spacing: ConversationStyle.composerGap) {
-                // Add attachment and Record voice message stay disabled (inert, and announced as dimmed, like the
-                // header's call buttons) until MSGR-5.5-IOS.
-                tileButton(systemName: "plus", label: "Add attachment", identifier: "conversation-add-attachment") {}
-                    .disabled(true)
-                field
-                if model.canSend {
+                #if os(iOS)
+                    AttachmentMenu(model: model) {
+                        tileLabel(systemName: "plus")
+                    }
+                    .accessibilityLabel("Add attachment")
+                    .accessibilityIdentifier("conversation-add-attachment")
+                #else
+                    tileButton(
+                        systemName: "plus",
+                        label: "Add attachment",
+                        identifier: "conversation-add-attachment"
+                    ) {}
+                        .disabled(true)
+                #endif
+                if model.recording == .idle {
+                    field
+                } else {
+                    recordingStrip
+                }
+                if model.canSend, model.recording == .idle {
                     sendButton(systemName: "arrow.up", label: "Send", identifier: "conversation-send") {
                         model.send()
                     }
                 } else {
-                    sendButton(
-                        systemName: "mic",
-                        label: "Record voice message",
-                        identifier: "conversation-record-voice"
-                    ) {}
-                        .disabled(true)
+                    #if os(iOS)
+                        VoiceRecorderButton(model: model)
+                    #else
+                        sendButton(
+                            systemName: "mic",
+                            label: "Record voice message",
+                            identifier: "conversation-record-voice"
+                        ) {}
+                            .disabled(true)
+                    #endif
                 }
             }
         }
@@ -174,6 +197,30 @@ struct ComposerView: View {
         )
     }
 
+    /// Replaces the field while a voice message records, and reads "Sending…" (no live dot) while it is sent.
+    private var recordingStrip: some View {
+        HStack(spacing: ConversationStyle.composerGap) {
+            if ConversationPresenter.recordingStripShowsLiveDot(for: model.recording) {
+                Circle()
+                    .fill(ConversationStyle.recordingIndicator)
+                    .frame(width: ConversationStyle.systemIconSize / 2, height: ConversationStyle.systemIconSize / 2)
+                    .accessibilityHidden(true)
+            }
+            Text(ConversationPresenter.recordingStripText(for: model.recording))
+                .font(ConversationStyle.captionFont)
+                .foregroundStyle(ConversationStyle.placeholder)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, ConversationStyle.composerFieldPadding)
+        .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
+        .background(
+            ConversationStyle.fieldFill,
+            in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("conversation-recording")
+    }
+
     private func quoteBar(_ quote: ConversationModel.QuoteDraft) -> some View {
         HStack(spacing: ConversationStyle.composerGap) {
             VStack(alignment: .leading, spacing: ConversationStyle.quoteSpacing) {
@@ -214,18 +261,22 @@ struct ComposerView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            glyph(systemName)
-                .foregroundStyle(ConversationStyle.attachmentForeground)
-                .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
-                .background(
-                    ConversationStyle.attachmentFill,
-                    in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
-                )
-                .contentShape(Rectangle())
+            tileLabel(systemName: systemName)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
+    }
+
+    private func tileLabel(systemName: String) -> some View {
+        glyph(systemName)
+            .foregroundStyle(ConversationStyle.attachmentForeground)
+            .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
+            .background(
+                ConversationStyle.attachmentFill,
+                in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
+            )
+            .contentShape(Rectangle())
     }
 
     private func sendButton(

@@ -205,7 +205,8 @@ public final class ConversationStore: Sendable {
 
     /// The listed conversations: accepted ones (or, with `requests`, the unblocked pending requests), filtered by
     /// `query`, pinned first, then newest first with message-less conversations last, then by id. `latest_body` is the
-    /// newest message's body (ties: last inserted).
+    /// newest message's body (ties: last inserted), `latest_content_type` (with its duration, view-once flag and name)
+    /// that message's first file, when it has one.
     private static func fetchEntries(
         _ db: Database,
         _ query: ChatListQuery,
@@ -217,12 +218,19 @@ public final class ConversationStore: Sendable {
             db,
             sql: """
             SELECT * FROM (
-                SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
-                    (SELECT m.body FROM messages m WHERE m.conversation_id = c.id
-                     ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_body,
-                    \(MessageStore.verifiedSQL) AS is_verified
-                FROM conversations c
-                WHERE \(state)
+                SELECT x.*, latest.body AS latest_body, a.content_type AS latest_content_type,
+                    a.duration_ms AS latest_duration_ms, a.view_once AS latest_view_once,
+                    a.file_name AS latest_file_name
+                FROM (
+                    SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
+                        (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
+                         ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_id,
+                        \(MessageStore.verifiedSQL) AS is_verified
+                    FROM conversations c
+                    WHERE \(state)
+                ) x
+                LEFT JOIN messages latest ON latest.id = x.latest_id
+                LEFT JOIN attachments a ON a.message_id = x.latest_id AND a.position = 0
             )
             \(filter)
             ORDER BY pinned DESC, last_message_at IS NULL, last_message_at DESC, id
@@ -241,6 +249,7 @@ public final class ConversationStore: Sendable {
                 lastMessageAt: row["last_message_at"],
                 latestBody: row["latest_body"],
                 draft: row["draft"],
+                latestAttachment: latestAttachment(row),
                 isVerified: row["is_verified"]
             )
         }
@@ -293,6 +302,21 @@ public final class ConversationStore: Sendable {
             throw error
         } catch {
             throw .writeFailed
+        }
+    }
+}
+
+extension ConversationStore {
+    /// The latest message's first file as the chat list summarizes it (MSGR-5.5-IOS), or nil without one.
+    static func latestAttachment(_ row: Row) -> AttachmentSummary? {
+        let contentType: String? = row["latest_content_type"]
+        return contentType.map {
+            AttachmentSummary(
+                contentType: $0,
+                durationMs: row["latest_duration_ms"],
+                viewOnce: row["latest_view_once"] ?? false,
+                fileName: row["latest_file_name"]
+            )
         }
     }
 }

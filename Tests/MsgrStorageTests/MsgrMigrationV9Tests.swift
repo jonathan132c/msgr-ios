@@ -52,9 +52,11 @@ final class MsgrMigrationV9Tests: XCTestCase {
                 MsgrMigrations.identifiers.sorted()
             )
         }
+        let identifiers = MsgrMigrations.identifiers
         XCTAssertEqual(
-            MsgrMigrations.identifiers.firstIndex(of: "v9_disappearing"),
-            MsgrMigrations.identifiers.firstIndex(of: "v8_identity_change").map { $0 + 1 }
+            identifiers.firstIndex(of: "v9_disappearing"),
+            identifiers.firstIndex(of: "v8_identity_change").map { $0 + 1 },
+            "v9_disappearing directly follows the version-8 migrations"
         )
     }
 
@@ -114,10 +116,10 @@ final class MsgrMigrationV10Tests: XCTestCase {
     }
 
     /// A version-9 database with an accepted chat, a pending request and three messages (one carrying v9's timer
-    /// columns), migrated to the latest schema.
+    /// columns and a v9_attachments file row), migrated to the latest schema.
     private func upgradedVersion9Database() throws -> DatabaseQueue {
         let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
-        try MsgrMigrations.migrator.migrate(queue, upTo: "v9_disappearing")
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v9_attachments")
         try queue.write { db in
             try db.execute(sql: """
             INSERT INTO conversations (id, kind, title, recipient_aci, last_message_at)
@@ -133,6 +135,8 @@ final class MsgrMigrationV10Tests: XCTestCase {
             VALUES (3, 'm-early', 'c1', 'g3', 5, 'first', 'text', 'incoming');
             INSERT INTO messages (rowid, id, conversation_id, timestamp, kind, system_type)
             VALUES (9, 'm-sys', 'c1', 4, 'system', 'identityChanged');
+            INSERT INTO attachments (message_id, position, content_type, size, view_once, digest, state)
+            VALUES ('m-late', 0, 'image/jpeg', 10, 0, x'00', 'pending');
             """)
         }
         try MsgrMigrations.migrator.migrate(queue)
@@ -188,6 +192,11 @@ final class MsgrMigrationV10Tests: XCTestCase {
             XCTAssertEqual(
                 try String.fetchOne(db, sql: "SELECT system_type FROM messages WHERE id = 'm-sys'"),
                 "identityChanged"
+            )
+            XCTAssertEqual(
+                try String.fetchAll(db, sql: "SELECT message_id FROM attachments"),
+                ["m-late"],
+                "v9_attachments rows survive the messages rebuild"
             )
         }
     }
@@ -248,7 +257,7 @@ final class MsgrMigrationV10Tests: XCTestCase {
         }
 
         try queue.read { db in
-            for table in ["reactions", "message_edits", "pins"] {
+            for table in ["reactions", "message_edits", "pins", "attachments"] {
                 XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table)"), 0, table)
             }
         }

@@ -72,6 +72,8 @@ extension PreKeyManager {
             .stop(.rejected(status: 409))
         case .staleDevices:
             .stop(.rejected(status: 410))
+        case .invalidAttachmentID, .insecureObjectURL:
+            .stop(.rejected(status: 0))
         case let .undecodableResponse(status):
             .stop(.rejected(status: status))
         }
