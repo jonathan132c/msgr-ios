@@ -69,7 +69,7 @@ extension MessageStore {
     /// ANY sender at any revision (its roster and revision are only what an unverified 1:1 sender chose, so they cannot
     /// gate the real admin's key; `GroupManager.refresh` keeps a key only when the server's state opens under it). A
     /// confirmed group ignores a sender that is not an active member and a revision older than the stored one. A
-    /// different key rotates the stored one: every sender key of the group is forgotten and the next send
+    /// different key from an admin rotates the stored one: every sender key of the group is forgotten and the next send
     /// redistributes.
     static func applyGroupKey(
         groupID: String,
@@ -98,6 +98,8 @@ extension MessageStore {
             )
             return .groupKeyApplied(groupID: id)
         }
+        let storedKey: Data? = stored["group_key"]
+        var acceptedRevision = revision
         let confirmed: Bool = stored["server_confirmed"]
         if confirmed {
             let role = try String.fetchOne(
@@ -108,14 +110,19 @@ extension MessageStore {
             let storedRevision: Int = stored["revision"]
             let active = role == GroupRole.admin.rawValue || role == GroupRole.member.rawValue
             guard active, revision >= storedRevision else { return .ignored }
+            if role != GroupRole.admin.rawValue {
+                // A member may forward the current key or supply the first key, but only an admin rotates it.
+                guard storedKey == nil || storedKey == key else { return .ignored }
+                // The member's claimed revision must not fence out a subsequent legitimate admin rotation.
+                acceptedRevision = storedRevision
+            }
         }
-        let storedKey: Data? = stored["group_key"]
         if storedKey == key {
-            try db.execute(sql: "UPDATE groups SET revision = ? WHERE id = ?", arguments: [revision, id])
+            try db.execute(sql: "UPDATE groups SET revision = ? WHERE id = ?", arguments: [acceptedRevision, id])
         } else {
             try db.execute(
                 sql: "UPDATE groups SET group_key = ?, revision = ?, sender_key_distributed = 0 WHERE id = ?",
-                arguments: [key, revision, id]
+                arguments: [key, acceptedRevision, id]
             )
             if storedKey != nil || !confirmed {
                 try GroupStore.clearSenderKeys(db, groupID: id)

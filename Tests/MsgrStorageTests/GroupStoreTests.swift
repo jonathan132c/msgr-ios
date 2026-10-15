@@ -8,11 +8,11 @@ import XCTest
 /// info snapshot (no aci, "You" first), key rotation clearing every sender key, and the incoming group writes
 /// `MessageStore.apply` makes (group texts with sender names, the `groupKey` acceptance rules).
 final class GroupStoreTests: XCTestCase {
-    private var directory: URL?
-    private let groupID = "0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00"
-    private let own = "00000000-0000-4000-8000-000000000001"
-    private let ines = "8b0f5a7e-3c2d-4e61-9f8a-1d2c3b4a5e6f"
-    private let priya = "5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21"
+    var directory: URL?
+    let groupID = "0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00"
+    let own = "00000000-0000-4000-8000-000000000001"
+    let ines = "8b0f5a7e-3c2d-4e61-9f8a-1d2c3b4a5e6f"
+    let priya = "5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21"
 
     override func setUpWithError() throws {
         directory = try Fixture.tempDirectory()
@@ -24,7 +24,7 @@ final class GroupStoreTests: XCTestCase {
         }
     }
 
-    private func record(key: Data? = Data(repeating: 1, count: 32)) -> GroupRecord {
+    func record(key: Data? = Data(repeating: 1, count: 32)) -> GroupRecord {
         GroupRecord(
             id: groupID.uppercased(),
             key: key,
