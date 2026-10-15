@@ -106,8 +106,7 @@
 
         /// A copy of `url` in `tmp/msgr-outgoing/` (created with `.complete` protection), or nil.
         private static func privateCopy(of url: URL) -> URL? {
-            let directory = FileManager.default.temporaryDirectory
-                .appendingPathComponent("msgr-outgoing", isDirectory: true)
+            let directory = AttachmentScratch.directory(AttachmentScratch.outgoingName)
             do {
                 try FileManager.default.createDirectory(
                     at: directory,

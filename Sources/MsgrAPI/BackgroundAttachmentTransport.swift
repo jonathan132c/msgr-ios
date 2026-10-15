@@ -27,14 +27,34 @@
         private var bodies: [Int: Data] = [:]
         private var eventsDelivered: (@Sendable () -> Void)?
 
+        /// The longest one transfer may take, waiting for connectivity included. A background task otherwise keeps the
+        /// 7-day default and waits for a network, so `run` would stay suspended: the sequential download pass (and
+        /// every later one behind it) would stall, and a voice send would stay `.sending`. When it fires the task
+        /// completes with `URLError.timedOut`, a `.transport` failure: a download stays `pending` for the next pass.
+        /// 15 minutes outlasts the presigned GET's 10-minute validity (a request must START within it) and stays inside
+        /// the PUT's 1 hour.
+        public static let resourceTimeout: TimeInterval = 15 * 60
+        /// The longest a transfer may sit without receiving data.
+        public static let requestTimeout: TimeInterval = 60
+
         override private init() {
             super.init()
+            let configuration = Self.makeConfiguration()
+            let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+            lock.withLock { self.session = session }
+        }
+
+        /// The background session's configuration: relaunches the app for its events, never discretionary, no cache,
+        /// and bounded by `resourceTimeout` / `requestTimeout`. Public so the app-hosted tests can assert it
+        /// (building a configuration opens no session).
+        public static func makeConfiguration() -> URLSessionConfiguration {
             let configuration = URLSessionConfiguration.background(withIdentifier: Self.identifier)
             configuration.sessionSendsLaunchEvents = true
             configuration.isDiscretionary = false
             configuration.urlCache = nil
-            let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
-            lock.withLock { self.session = session }
+            configuration.timeoutIntervalForResource = resourceTimeout
+            configuration.timeoutIntervalForRequest = requestTimeout
+            return configuration
         }
 
         public func put(fileAt file: URL, to url: URL, headers: [String: String]) async throws(MsgrAPIError) {

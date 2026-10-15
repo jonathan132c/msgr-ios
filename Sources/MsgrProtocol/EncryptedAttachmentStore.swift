@@ -25,7 +25,8 @@ public enum AttachmentStoreError: Error, Equatable, Sendable {
 ///   chunk by chunk and re-seals each chunk straight into the store file under the new per-file key: plaintext is never
 ///   written to disk. A chunk that fails to verify deletes the partial file.
 /// - Plaintext leaves only as memory (`read`) or as a decrypted temp file under `tmp/` with `.complete` protection
-///   (`exportProtectedTemp`), which the caller deletes with `closeTemp` when the viewer closes.
+///   (`exportProtectedTemp`), which the caller deletes with `closeTemp` when the viewer closes; whatever a dead process
+///   left there is deleted at the next cold launch (`purgeTemporary`).
 /// - File names are server- and peer-independent UUIDs this store generates; any other name is refused, so a record can
 ///   never point outside the root. Nothing here logs.
 public final class EncryptedAttachmentStore: Sendable {
@@ -177,6 +178,14 @@ public final class EncryptedAttachmentStore: Sendable {
     public func closeTemp(_ url: URL) {
         guard url.deletingLastPathComponent().standardizedFileURL == temporary.standardizedFileURL else { return }
         try? FileManager.default.removeItem(at: url)
+    }
+
+    /// Deletes every decrypted temp file under `tmp/`, including those a crash, kill or jetsam left behind while a
+    /// viewer was open (only `closeTemp` deletes one otherwise, and iOS never purges Application Support). The shell
+    /// calls it once at cold launch, before any viewer exists; the next `exportProtectedTemp` recreates the directory.
+    /// Sealed files are untouched.
+    public func purgeTemporary() {
+        try? FileManager.default.removeItem(at: temporary)
     }
 
     /// Deletes `fileID`'s file. Succeeds when it is already gone.

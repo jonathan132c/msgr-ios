@@ -147,10 +147,7 @@ struct VoiceRecorderButton: View {
 
         /// `tmp/msgr-voice`, created with `.complete` protection.
         private static func directory() throws -> URL {
-            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
-                "msgr-voice",
-                isDirectory: true
-            )
+            let directory = AttachmentScratch.directory(AttachmentScratch.voiceName)
             try FileManager.default.createDirectory(
                 at: directory,
                 withIntermediateDirectories: true,
