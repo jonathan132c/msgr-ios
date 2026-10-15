@@ -7,8 +7,8 @@ import Foundation
 /// characters (longer input is cut, like `DeviceName`). It is a person's name, so `description` is redacted: an
 /// accidental interpolation never puts it in a log line. It only ever leaves the device as `ProfileCipher` ciphertext.
 public struct ProfileName: Equatable, Hashable, Sendable {
-    /// The longest name kept, in characters; it also fits `ProfileCipher`'s 128-byte name bucket at 2 bytes a
-    /// character (longer UTF-8 is refused by the cipher, never truncated mid-character).
+    /// The longest name kept, in characters. The live editor also checks the cipher's UTF-8 byte limit before
+    /// saving: Unicode characters can use more than two bytes, and over-budget text is refused without truncation.
     public static let maxLength = 64
 
     public let value: String

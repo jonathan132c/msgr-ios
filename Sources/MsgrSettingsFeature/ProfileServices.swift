@@ -27,7 +27,11 @@ public enum ProfileSaveResult: Equatable, Sendable {
 
 /// Why a save was refused.
 public enum ProfileEditFailure: Error, Equatable, Sendable {
-    /// The photo is too large even after resizing, or a field does not fit.
+    /// The name does not fit its encrypted field, or contains an unsupported NUL character.
+    case invalidName
+    /// The about text does not fit its encrypted field, or contains an unsupported NUL character.
+    case invalidAbout
+    /// The photo is too large even after resizing.
     case tooLarge
     /// It could not be stored on this device.
     case couldNotSave

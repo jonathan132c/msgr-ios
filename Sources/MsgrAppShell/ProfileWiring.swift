@@ -86,6 +86,13 @@ struct LiveProfileEditor: ProfileEditing {
     }
 
     func save(_ profile: EditableProfile) async throws(ProfileEditFailure) -> ProfileSaveResult {
+        // Validate the exact plaintext before truncating value types or building services that create a key.
+        let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let about = profile.about.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard name.count <= ProfileName.maxLength, name.utf8.count <= ProfileCipher.nameBucket,
+              !name.contains("\0") else { throw .invalidName }
+        guard about.count <= ProfileAbout.maxLength, about.utf8.count <= ProfileCipher.aboutBucket,
+              !about.contains("\0") else { throw .invalidAbout }
         let manager: ProfileManager
         do {
             manager = try hub.parts(for: credential).manager
@@ -94,8 +101,8 @@ struct LiveProfileEditor: ProfileEditing {
         }
         do throws(ProfileFailure) {
             try await manager.save(
-                name: ProfileName(profile.name),
-                about: ProfileAbout(profile.about) ?? .empty,
+                name: ProfileName(name),
+                about: ProfileAbout(about) ?? .empty,
                 avatar: profile.avatar
             )
             return .uploaded

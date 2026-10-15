@@ -191,6 +191,27 @@ final class ProfileWiringTests: XCTestCase {
         XCTAssertEqual(fixture.server.requests("PUT /v1/profile").count, 2)
     }
 
+    func testLiveEditorRefusesOverlengthTextBeforeValueTypesCanTruncateIt() async throws {
+        let fixture = try ShellFixture()
+        self.fixture = fixture
+        let hub = ProfileHub(database: fixture.launch, baseURL: fixture.server.client.baseURL)
+        let editor = LiveProfileEditor(hub: hub, credential: fixture.credential)
+        for edit in [
+            EditableProfile(name: String(repeating: "a", count: 65), about: "", avatar: nil),
+            EditableProfile(name: "Mara", about: String(repeating: "a", count: 141), avatar: nil),
+            EditableProfile(name: "Mara\0", about: "", avatar: nil),
+        ] {
+            do {
+                _ = try await editor.save(edit)
+                XCTFail("invalid text was silently truncated or saved")
+            } catch {
+                XCTAssertTrue(error == .invalidName || error == .invalidAbout)
+            }
+        }
+        XCTAssertNil(try ProfileStore(database: fixture.database).localProfileKey(), "validation created a key")
+        XCTAssertTrue(fixture.server.requests.isEmpty)
+    }
+
     func testTheEditorReportsAFailedUploadAsSavedLocallyAndTheForegroundRetryUploadsIt() async throws {
         let fixture = try ShellFixture()
         self.fixture = fixture

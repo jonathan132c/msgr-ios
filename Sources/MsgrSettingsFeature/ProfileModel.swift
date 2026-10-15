@@ -119,6 +119,10 @@ public final class ProfileModel {
                 show("Saved on this phone. msgr will upload it when you are back online.", failure: false)
                 return false
             }
+        } catch .invalidName {
+            show("That name is too long or contains an unsupported character.", failure: true)
+        } catch .invalidAbout {
+            show("That about text is too long or contains an unsupported character.", failure: true)
         } catch .tooLarge {
             show("That photo is too large. Try another one.", failure: true)
         } catch {
