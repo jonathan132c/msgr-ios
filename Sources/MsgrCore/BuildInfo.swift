@@ -2,7 +2,13 @@ import Foundation
 
 /// The installed app's marketing version, including the version stamped by release CI.
 public enum BuildInfo {
-    /// SwiftPM tools and previews have no application plist, so use the local development version there.
-    public static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        ?? "0.1.0"
+    /// Tools and previews can have their own version; only msgr's application plist identifies this release.
+    public static let version = version(in: .main)
+
+    static func version(in bundle: Bundle) -> String {
+        guard bundle.bundleIdentifier == "com.jonathanecole.msgr",
+              let value = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        else { return "0.1.0" }
+        return value
+    }
 }
