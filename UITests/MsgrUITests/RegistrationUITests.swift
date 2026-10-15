@@ -16,7 +16,8 @@ final class RegistrationUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["Unlock to open msgr"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["launch-retry"].exists)
-        XCTAssertGreaterThanOrEqual(app.buttons["launch-retry"].frame.height, 44)
+        // AX subtracts fractional screen coordinates; tolerate roundoff far below a physical pixel.
+        XCTAssertGreaterThanOrEqual(app.buttons["launch-retry"].frame.height + 1e-9, 44)
         XCTAssertFalse(
             app.textFields["registration-number-field"].exists,
             "Unreadable credentials must never offer replacement registration"
