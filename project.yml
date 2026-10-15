@@ -44,9 +44,10 @@ targets:
         # App/Assets.xcassets/AppIcon.appiconset; actool writes CFBundleIconName into the built Info.plist.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # The build number TestFlight requires to rise on every upload: testflight.yml passes
-        # CURRENT_PROJECT_VERSION=<run number>; the plist below reads it.
+        # CURRENT_PROJECT_VERSION=<run number>.<run attempt>; the plist below reads it.
         CURRENT_PROJECT_VERSION: "1"
-        # Keep equal to BuildInfo.version (Sources/MsgrCore), the app's own statement of the same number.
+        # Local development version. TestFlight CI overrides this with <major>.<run>.<attempt>;
+        # BuildInfo reads the installed plist so the app reports that same release version.
         MARKETING_VERSION: "0.1.0"
     info:
       path: App/Info.plist
