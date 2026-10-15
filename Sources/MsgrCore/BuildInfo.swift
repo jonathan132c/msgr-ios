@@ -1,4 +1,8 @@
-/// The app's marketing version, stated once so every surface (about screen, bug report, log line) agrees.
+import Foundation
+
+/// The installed app's marketing version, including the version stamped by release CI.
 public enum BuildInfo {
-    public static let version = "0.1.0"
+    /// SwiftPM tools and previews have no application plist, so use the local development version there.
+    public static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        ?? "0.1.0"
 }
