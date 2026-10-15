@@ -38,14 +38,17 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public let action: SystemAction?
     /// A system row recording that the peer's safety number changed (MSGR-2.7-IOS); drawn with a shield.
     public let isSafetyNumberChange: Bool
-    /// Whether the row can be swiped to quote (texts only).
+    /// The message's files, formatted (MSGR-5.5-IOS); empty for a text or a system row.
+    public var attachments: [AttachmentRowContent] = []
+    /// Whether the row can be swiped to quote: texts, and attachment messages that carry a caption.
     public var isQuotable: Bool {
-        kind != .system
+        kind != .system && (attachments.isEmpty || !text.isEmpty)
     }
 
-    /// `<text>, <caption>` (plus `, replying to <author>: <quote>` for a quoted reply).
+    /// `<attachments>, <text>, <caption>` (plus `, replying to <author>: <quote>` for a quoted reply).
     public var accessibilityLabel: String {
-        var label = caption.isEmpty ? text : "\(text), \(caption)"
+        let content = (attachments.map(\.label) + (text.isEmpty ? [] : [text])).joined(separator: ", ")
+        var label = caption.isEmpty ? content : "\(content), \(caption)"
         if let quoteAuthor {
             label += ", replying to \(quoteAuthor): \(quoteText ?? "")"
         }
@@ -156,7 +159,8 @@ public struct ConversationPresenter: Sendable {
             quoteAuthor: message.quote.map { Self.quoteAuthor($0.author, peerName: peerName) },
             quoteText: message.quote.map { $0.text ?? "" },
             action: nil,
-            isSafetyNumberChange: false
+            isSafetyNumberChange: false,
+            attachments: message.attachments.map { attachment($0, outgoing: outgoing) }
         )
     }
 

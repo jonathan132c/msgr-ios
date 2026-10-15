@@ -9,7 +9,11 @@ import MsgrStorage
 /// The conversation screen's messaging over the real pipeline: MsgrProtocol's `MessageSender` and
 /// `ReadReceiptCoordinator` on the shared encrypted database, an authenticated `MsgrClient` for this device's
 /// credential, and the persisted privacy preferences (`preferences`, the shell's `PrivacyPreferencesCache` reader —
-/// deliberately no default, so every caller must wire the stored choice, MSGR-4.8-IOS).
+/// deliberately no default, so every caller must wire the stored choice, MSGR-4.8-IOS). Attachments (MSGR-5.5-IOS) go
+/// through the same `MessageSender` (`sendAttachment`) with the shell's `transport` and `attachmentStore`, and
+/// `AttachmentDownloader` fetches the conversation's pending files (sharing `downloadClaims` with delivery's, so the
+/// two never fetch the same file at once); a `MessageSendFailure` is mapped to the feature's
+/// `AttachmentSendRefusal`, so the screen never sees a protocol error.
 ///
 /// Built lazily, on the first call, so opening the screen never opens the database or touches the network by itself; a
 /// failure to open is thrown to the caller and retried on the next call. An actor, so the parts are built once. Nothing
@@ -19,6 +23,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         let messages: MessageStore
         let sender: MessageSender
         let receipts: ReadReceiptCoordinator
+        let downloader: AttachmentDownloader
     }
 
     private let database: LaunchDatabase
@@ -26,6 +31,9 @@ actor LiveConversationMessaging: ConversationMessaging {
     private let baseURL: URL
     private let credential: DeviceCredential
     private let preferences: @Sendable () -> PrivacyPreferences
+    private let transport: any AttachmentObjectTransport
+    private let attachmentStore: EncryptedAttachmentStore
+    private let downloadClaims: AttachmentDownloadClaims
     private var parts: Parts?
 
     init(
@@ -33,13 +41,19 @@ actor LiveConversationMessaging: ConversationMessaging {
         keychain: any KeychainStoring,
         baseURL: URL,
         credential: DeviceCredential,
-        preferences: @escaping @Sendable () -> PrivacyPreferences
+        preferences: @escaping @Sendable () -> PrivacyPreferences,
+        transport: any AttachmentObjectTransport,
+        attachmentStore: EncryptedAttachmentStore,
+        downloadClaims: AttachmentDownloadClaims
     ) {
         self.database = database
         self.keychain = keychain
         self.baseURL = baseURL
         self.credential = credential
         self.preferences = preferences
+        self.transport = transport
+        self.attachmentStore = attachmentStore
+        self.downloadClaims = downloadClaims
     }
 
     func sendText(conversationID: String, body: String, quoteMessageID: String?) async throws {
@@ -60,6 +74,49 @@ actor LiveConversationMessaging: ConversationMessaging {
         try await resolve().sender.resetSecureSession(conversationID: conversationID)
     }
 
+    func sendAttachment(conversationID: String, draft: AttachmentDraft) async throws {
+        let sender: MessageSender
+        do {
+            sender = try resolve().sender
+        } catch {
+            throw AttachmentSendRefusal.failed
+        }
+        do throws(MessageSendFailure) {
+            try await sender.sendAttachment(conversationID: conversationID, source: Self.source(draft))
+        } catch {
+            throw Self.refusal(error)
+        }
+    }
+
+    func fetchPendingAttachments(conversationID: String) async {
+        guard let downloader = try? resolve().downloader else { return }
+        await downloader.downloadPending(conversationID: conversationID)
+    }
+
+    /// The protocol layer's source for a screen draft.
+    static func source(_ draft: AttachmentDraft) -> OutgoingAttachmentSource {
+        let content: OutgoingAttachmentSource.Content = switch draft.content {
+        case let .data(data): .data(data)
+        case let .file(url): .file(url)
+        }
+        return OutgoingAttachmentSource(
+            content: content,
+            contentType: draft.contentType,
+            fileName: draft.fileName,
+            durationMs: draft.durationMs,
+            viewOnce: draft.viewOnce
+        )
+    }
+
+    /// What a send failure means on screen: too large, rate-limited, or not sent.
+    static func refusal(_ failure: MessageSendFailure) -> AttachmentSendRefusal {
+        switch failure {
+        case .attachmentTooLarge: .tooLarge
+        case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
+        default: .failed
+        }
+    }
+
     func setTimer(conversationID: String, seconds: Int) async throws {
         try await resolve().sender.sendTimerUpdate(conversationID: conversationID, seconds: seconds)
     }
@@ -70,16 +127,26 @@ actor LiveConversationMessaging: ConversationMessaging {
         }
         let opened = try database.database()
         let messages = MessageStore(database: opened)
+        let client = MsgrClient(baseURL: baseURL, credential: credential)
         let sender = MessageSender(
             store: MsgrSignalProtocolStore(database: opened, keychain: keychain),
             messages: messages,
-            client: MsgrClient(baseURL: baseURL, credential: credential),
-            preferences: preferences
+            client: client,
+            preferences: preferences,
+            transport: transport,
+            attachmentStore: attachmentStore
         )
         let built = Parts(
             messages: messages,
             sender: sender,
-            receipts: ReadReceiptCoordinator(messages: messages, sender: sender)
+            receipts: ReadReceiptCoordinator(messages: messages, sender: sender),
+            downloader: AttachmentDownloader(
+                messages: messages,
+                client: client,
+                transport: transport,
+                store: attachmentStore,
+                claims: downloadClaims
+            )
         )
         parts = built
         return built

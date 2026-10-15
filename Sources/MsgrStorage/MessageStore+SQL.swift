@@ -21,6 +21,16 @@ struct IncomingText {
     let expireTimerSeconds: Int?
 }
 
+/// One incoming attachment message (MSGR-5.5-IOS) as `MessageStore.apply` stores it.
+struct IncomingAttachment {
+    let timestamp: Int64
+    /// The optional caption.
+    let body: String?
+    let attachments: [NewAttachment]
+    /// The sender's timer (MSGR-5.3-IOS), or nil.
+    let expireTimerSeconds: Int?
+}
+
 /// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
 struct DuplicateEnvelope: Error {}
 
@@ -37,6 +47,17 @@ extension MessageStore {
         case let .text(timestamp, body, quote, timer):
             try applyText(
                 IncomingText(timestamp: timestamp, body: body, quote: quote, expireTimerSeconds: timer),
+                from: source,
+                db: db
+            )
+        case let .attachment(timestamp, body, attachments, timer):
+            try applyAttachment(
+                IncomingAttachment(
+                    timestamp: timestamp,
+                    body: body,
+                    attachments: attachments,
+                    expireTimerSeconds: timer
+                ),
                 from: source,
                 db: db
             )
@@ -305,13 +326,14 @@ extension MessageStore {
             """,
             arguments: [conversationID, limit]
         )
+        let attachments = try descriptors(db, messageIDs: rows.map { row -> String in row["id"] })
         return try ConversationSnapshot(
             id: conversation["id"],
             title: conversation["title"],
             isVerified: conversation["is_verified"],
             timerSeconds: conversation["timer_seconds"],
             typingSince: typingSince,
-            messages: rows.map(message(from:)),
+            messages: rows.map { try message(from: $0, attachments: attachments) },
             safetyNumberChanged: conversation["safety_number_changed"]
         )
     }
@@ -335,7 +357,10 @@ extension MessageStore {
 
     /// One `ConversationMessage` from a `fetchSnapshot` row; the quote author arrives resolved to me / peer / unknown,
     /// never an aci.
-    private static func message(from row: Row) throws -> ConversationMessage {
+    private static func message(
+        from row: Row,
+        attachments: [String: [AttachmentDescriptor]]
+    ) throws -> ConversationMessage {
         guard let direction = MessageDirection(rawValue: row["direction"]),
               let kind = MessageKind(rawValue: row["kind"])
         else { throw MsgrStorageError.corruptRecord }
@@ -353,7 +378,8 @@ extension MessageStore {
             quote: quoteAuthor.map { raw in
                 guard let author = QuoteAuthor(rawValue: raw) else { throw MsgrStorageError.corruptRecord }
                 return QuotePreview(author: author, text: row["quote_text"])
-            }
+            },
+            attachments: attachments[row["id"]] ?? []
         )
     }
 

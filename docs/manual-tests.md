@@ -152,6 +152,50 @@ with it, B shows A's `hello` live while open, and "MSGR-4.7-IOS — APNs sandbox
 - Screenshot / screen-recording blocking on the conversation screen is checked by "MSGR-4.8-IOS — block
   screenshots".
 
+## MSGR-5.5-IOS — two-device photo, voice and view-once round trip
+
+Optional live check of attachments against a local msgr-server with the MSGR-5.1-SERVER attachment routes and an
+object store configured. `AttachmentSendTests`, `AttachmentReceiveTests`, `AttachmentCipherTests` and
+`ImageMetadataStripperTests` prove the same path in-process on every `swift test`; `AttachmentFileProtectionTests`
+(app-hosted) and `ConversationAttachmentUITests` cover the simulator legs. `AttachmentFileProtectionTests` reads the
+protection attribute back on every run, but the iOS simulator reports none at all (measured on iOS 17.5, even for a
+file written with `.completeFileProtection`), so there it can only check the class the store applied. Running it on a
+device (`xcodebuild test -only-testing:MsgrAppTests/AttachmentFileProtectionTests -destination 'platform=iOS,id=<udid>'`,
+signed) asserts `NSFileProtectionComplete` itself; step 8 is the locked-device check.
+
+**AC4's protection-class leg is device-only evidence.** A simulator run of `AttachmentFileProtectionTests` proves the
+file is wrapped (the envelope's transport key does not open it, the row's per-file key does), that the file and its
+directory are excluded from backup, and that the store applied `.complete` through the real
+`FileManager.setAttributes` (the spy calls it first and rethrows its error). It does NOT prove the file system reports
+`NSFileProtectionComplete`. Closing that leg needs a receipt from the device run above or from step 8; no code change
+can produce it on a simulator.
+
+**Actions**
+
+1. Do steps 1–3 of "MSGR-4.6-IOS — two-device text round trip" (A and B registered, A's conversation with B open),
+   preferably with B on a physical iPhone.
+2. On A: **Add attachment** → **Photo Library** → pick a photo taken with Location on → **Send**.
+3. On the server, list the object store bucket and download the new object (`aws s3 cp s3://<bucket>/<key> obj`).
+4. On A: **Add attachment** → **Photo Library** → pick a photo → turn **View once** on → **Send**.
+5. On A: hold **Record voice message**, speak for about 5 s, release.
+6. On B: open the conversation. Tap the photo; tap the view-once bubble, look, close the viewer; tap the voice
+   message's play button, hold the phone to your ear, then tap the speed chip twice.
+7. On B, export the received photo (share → Save to Files) and inspect it: `exiftool photo.jpg` (or `mdls`).
+8. On B (a physical device), lock the phone and, from a Mac with the device's container downloaded via Xcode
+   (Devices and Simulators → the app → Download Container), check `Application Support/attachments/`.
+
+**Expected observation**
+
+- Step 3: the object is ciphertext — `file obj` says `data`, and it does not open as an image.
+- Step 6: the photo shows; the view-once photo opens full-screen once, and after closing the bubble reads
+  **View-once photo · opened** (A's bubble reads **View-once photo · sent**) and tapping it again shows nothing; the
+  voice row shows the play button, 24 bars filling with progress and **0:05 · 1x** → **1.5x** → **2x**; audio moves
+  to the earpiece while the phone is at the ear.
+- Step 7: no GPS, no EXIF (no DateTimeOriginal, no camera make or model); the long edge is at most 2048 px.
+- Step 8: every file under `attachments/` is ciphertext named by a UUID, excluded from backup
+  (`xattr -l` shows `com.apple.metadata:com_apple_backup_excludeItem`), and the view-once photo's file is gone.
+- Nothing about the attachments (keys, URLs, file names) appears in the Xcode console or the device log.
+
 ## MSGR-4.7-IOS — APNs sandbox wake
 
 The one live-delivery path `swift test` cannot reach: a real APNs content-available push waking a backgrounded app.

@@ -1,17 +1,17 @@
 #!/bin/sh
 # Asserts the generated (source, not built) Info.plist keeps App Transport Security strict, an https://
-# MSGR_BASE_URL, the two keys the TestFlight upload needs, the Face ID usage string App lock needs, and the camera
-# usage string the safety-number scanner needs.
+# MSGR_BASE_URL, the two keys the TestFlight upload needs, the Face ID usage string App lock needs, and the camera and
+# microphone usage strings the safety-number scanner and attachments need.
 #
 #   sh scripts/check_info_plist.sh [plist] [resolved MSGR_BASE_URL]
 #
 # Fails (exit 1) when the plist has NSAllowsArbitraryLoads (any variant) or NSExceptionDomains anywhere, or when
 # MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
 # or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when
-# NSFaceIDUsageDescription is missing or empty (App lock would never offer Face ID), or when
-# NSCameraUsageDescription is missing or empty (scanning a safety number would terminate the app). A `$(SETTING)`
-# MSGR_BASE_URL is resolved through `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument
-# supplies the resolved value.
+# NSFaceIDUsageDescription is missing or empty (App lock would never offer Face ID), or when NSCameraUsageDescription
+# or NSMicrophoneUsageDescription is missing or empty (MSGR-2.7-IOS / MSGR-5.5-IOS: scanning a safety number, the
+# camera and the voice recorder would terminate the app). A `$(SETTING)` MSGR_BASE_URL is resolved through
+# `xcodebuild -showBuildSettings` on Msgr.xcodeproj unless the second argument supplies the resolved value.
 set -eu
 
 plist=${1:-App/Info.plist}
@@ -61,11 +61,12 @@ faceid=$(plutil -extract NSFaceIDUsageDescription raw -o - "$plist" 2>/dev/null)
     fail "$plist has no NSFaceIDUsageDescription; App lock would never offer Face ID (passcode only)"
 [ -n "$faceid" ] || fail "NSFaceIDUsageDescription is empty; App lock would never offer Face ID (passcode only)"
 
-# MSGR-2.7-IOS: Verify safety number's Scan code opens the camera; iOS terminates an app that does so without a
-# usage string.
-camera=$(plutil -extract NSCameraUsageDescription raw -o - "$plist" 2>/dev/null) ||
-    fail "$plist has no NSCameraUsageDescription; scanning a safety number would terminate the app"
-[ -n "$camera" ] || fail "NSCameraUsageDescription is empty; scanning a safety number would terminate the app"
+# MSGR-2.7-IOS: Verify safety number's Scan code and MSGR-5.5-IOS: Add attachment's Camera open the camera, and Record
+# voice message the microphone; iOS terminates an app that does so without a usage string.
+for key in NSCameraUsageDescription NSMicrophoneUsageDescription; do
+    usage=$(plutil -extract "$key" raw -o - "$plist" 2>/dev/null) || fail "$plist has no $key; the app would crash on first use"
+    [ -n "$usage" ] || fail "$key is empty; the app would crash on first use"
+done
 
 echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url, orientations set, build number from the build setting," \
-    "Face ID and camera usage strings set)"
+    "Face ID, camera and microphone usage strings set)"

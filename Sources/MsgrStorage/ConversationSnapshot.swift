@@ -69,6 +69,10 @@ public enum IncomingContent: Equatable, Sendable {
     /// A text message: its content timestamp (what receipts name), its body, the quote it carries and the sender's
     /// disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device reads it.
     case text(timestamp: Int64, body: String, quote: QuoteReference?, expireTimerSeconds: Int? = nil)
+    /// An attachment message (MSGR-5.5-IOS): its content timestamp, its optional caption and its files, each still
+    /// `pending` with the transport key and digest from the envelope (the download happens later, outside the apply),
+    /// and the sender's disappearing-message timer (nil = none), whose countdown starts when this device reads it.
+    case attachment(timestamp: Int64, body: String?, attachments: [NewAttachment], expireTimerSeconds: Int? = nil)
     /// A delivery or read receipt for the sender's view of OUR outgoing messages with these timestamps.
     case receipt(ReceiptType, timestamps: [Int64])
     /// The peer started (true) or stopped (false) typing.
@@ -88,6 +92,8 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case duplicate
     /// A text was stored as message `messageID` in `conversationID`.
     case storedText(messageID: String, conversationID: String)
+    /// An attachment message was stored as message `messageID` in `conversationID`, its files `pending` download.
+    case storedAttachment(messageID: String, conversationID: String)
     /// An unsupported document was stored as system row `messageID`.
     case storedUnsupported(messageID: String)
     /// An envelope that failed to decrypt was stored as Undecryptable system row `messageID`.
@@ -147,6 +153,8 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
     public let body: String?
     public let status: MessageStatus?
     public let quote: QuotePreview?
+    /// The message's files in document order (MSGR-5.5-IOS); empty for a text. Carries no key or remote id.
+    public let attachments: [AttachmentDescriptor]
 
     public init(
         id: String,
@@ -156,7 +164,8 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
         timestamp: Int64,
         body: String?,
         status: MessageStatus?,
-        quote: QuotePreview?
+        quote: QuotePreview?,
+        attachments: [AttachmentDescriptor] = []
     ) {
         self.id = id
         self.direction = direction
@@ -166,6 +175,7 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
         self.body = body
         self.status = status
         self.quote = quote
+        self.attachments = attachments
     }
 }
 

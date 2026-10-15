@@ -37,7 +37,8 @@ public enum SocketAckDecision: Equatable, Sendable {
 /// Invariants:
 /// - Frames are handled ONE at a time, in arrival order: each is decoded as an `IncomingEnvelope` (an undecodable frame
 ///   is ignored) and handed to `handler`, and `{"ack": guid}` is sent ONLY after the handler returned `.ack` — i.e.
-///   after the processor's transaction committed. `.retryLater` sends nothing and reconnects after a backoff.
+///   after the processor's transaction committed. `.retryLater` sends nothing and reconnects after a backoff. Once the
+///   ack frame was sent, `afterAck` gets its guid (the owner's post-ack work: attachment downloads, MSGR-5.5-IOS).
 /// - Close code 4409 (another connection for this device) is terminal: state `.replaced`, a `.replaced` event, no
 ///   further attempt. Any other close, error or failed connect reconnects after
 ///   `jitter(ReconnectBackoff.delay(afterFailures:))` — 1 s, 2 s, 4 s … 60 s — and a successfully handled frame resets
@@ -88,14 +89,18 @@ public actor MessageSocket {
         self.onEvent = onEvent
     }
 
-    /// Starts connecting and handling frames with `handler`. A no-op while running or once replaced.
-    public func start(handler: @escaping @Sendable (IncomingEnvelope) async -> SocketAckDecision) {
+    /// Starts connecting and handling frames with `handler`; `afterAck` is told each guid whose ack frame was sent. A
+    /// no-op while running or once replaced.
+    public func start(
+        handler: @escaping @Sendable (IncomingEnvelope) async -> SocketAckDecision,
+        afterAck: @escaping @Sendable (String) async -> Void = { _ in }
+    ) {
         guard loop == nil, state != .replaced else { return }
         generation += 1
         failures = 0
         let current = generation
         state = .connecting
-        loop = Task { await self.run(generation: current, handler: handler) }
+        loop = Task { await self.run(generation: current, handler: handler, afterAck: afterAck) }
     }
 
     /// Ends the connection and the reconnect loop. `start` may run it again (unless replaced).
@@ -119,7 +124,8 @@ public actor MessageSocket {
 
     private func run(
         generation current: Int,
-        handler: @escaping @Sendable (IncomingEnvelope) async -> SocketAckDecision
+        handler: @escaping @Sendable (IncomingEnvelope) async -> SocketAckDecision,
+        afterAck: @escaping @Sendable (String) async -> Void
     ) async {
         while isCurrent(current) {
             state = .connecting
@@ -138,7 +144,7 @@ public actor MessageSocket {
             state = .connected
             await onEvent(.connected)
             let pinger = startPinging(opened)
-            let end = await receiveFrames(opened, generation: current, handler: handler)
+            let end = await receiveFrames(opened, generation: current, handler: handler, afterAck: afterAck)
             pinger?.cancel()
             opened.cancel(code: Self.normalCloseCode)
             guard isCurrent(current) else { return }
@@ -158,7 +164,8 @@ public actor MessageSocket {
     private func receiveFrames(
         _ connection: any WebSocketConnection,
         generation current: Int,
-        handler: @Sendable (IncomingEnvelope) async -> SocketAckDecision
+        handler: @Sendable (IncomingEnvelope) async -> SocketAckDecision,
+        afterAck: @Sendable (String) async -> Void
     ) async -> ConnectionEnd {
         while isCurrent(current) {
             let payload: Data
@@ -181,6 +188,7 @@ public actor MessageSocket {
                 return .closed(code: nil)
             }
             failures = 0
+            await afterAck(envelope.guid)
         }
         return .closed(code: nil)
     }

@@ -3,21 +3,26 @@ import MsgrCore
 import MsgrStorage
 
 /// The plaintext both clients encrypt (MSGR-4.6-IOS; `docs/content-schema.md` is the cross-client contract and its
-/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has four kinds:
+/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has five kinds:
 ///
 /// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"},
 ///   "expireTimerSeconds":<n>}` (`quote` absent when the text quotes nothing, `expireTimerSeconds` absent when the
 ///   sender's chat has no disappearing-message timer — MSGR-5.3-IOS);
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
 /// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`;
-/// - `{"v":1,"kind":"timerUpdate","timestamp":<ms>,"expireTimerSeconds":<n>}` (MSGR-5.3-IOS; 0 turns the timer off).
+/// - `{"v":1,"kind":"timerUpdate","timestamp":<ms>,"expireTimerSeconds":<n>}` (MSGR-5.3-IOS; 0 turns the timer off);
+/// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…","expireTimerSeconds":<n>}`
+///   (MSGR-5.5-IOS; `body` is the optional caption, see `Attachment`; `expireTimerSeconds` as on a text, absent when
+///   the sender's chat has no disappearing-message timer).
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
 ///   produce the same bytes for the same document.
 /// - Decoding is tolerant: any key order, unknown fields ignored. It never throws: a document that is not valid JSON,
 ///   has `v != 1`, an unknown `kind`, or a known kind with a missing / mistyped field decodes to `.unsupported`, which
-///   the receiver stores as an Unsupported system row instead of dropping it.
+///   the receiver stores as an Unsupported system row instead of dropping it. An attachment document is unsupported
+///   unless every file has a UUID `attachmentId`, a 32-byte `key`, a 12-byte `nonce`, a 32-byte `digest`, a
+///   non-negative `size`, a `contentType` and `viewOnce`, and there is at least one file.
 public enum ContentDocument: Equatable, Sendable {
     /// The one version this build writes and reads.
     public static let version = 1
@@ -37,6 +42,9 @@ public enum ContentDocument: Equatable, Sendable {
 
     /// A text; `expireTimerSeconds` is the sender's disappearing-message timer, nil when it has none.
     case text(timestamp: Int64, body: String, quote: Quote?, expireTimerSeconds: Int? = nil)
+    /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file. `expireTimerSeconds` is
+    /// the sender's disappearing-message timer, nil when it has none (as on a text).
+    case attachment(timestamp: Int64, body: String?, attachments: [Attachment], expireTimerSeconds: Int? = nil)
     case receipt(ReceiptType, timestamps: [Int64])
     case typing(TypingAction, timestamp: Int64)
     /// The sender changed the chat's disappearing-message timer to `expireTimerSeconds` (0 = Off).
@@ -73,6 +81,7 @@ public enum ContentDocument: Equatable, Sendable {
         var type: String?
         var timestamps: [Int64]?
         var action: String?
+        var attachments: [AttachmentWire]?
         var expireTimerSeconds: Int?
 
         init(_ document: ContentDocument) {
@@ -83,6 +92,12 @@ public enum ContentDocument: Equatable, Sendable {
                 self.timestamp = timestamp
                 self.body = body
                 self.quote = quote
+                expireTimerSeconds = timer
+            case let .attachment(timestamp, body, attachments, timer):
+                kind = "attachment"
+                self.timestamp = timestamp
+                self.body = body
+                self.attachments = attachments.map(AttachmentWire.init)
                 expireTimerSeconds = timer
             case let .receipt(type, timestamps):
                 kind = "receipt"
@@ -110,6 +125,19 @@ public enum ContentDocument: Equatable, Sendable {
                     break
                 }
                 return .text(timestamp: timestamp, body: body, quote: quote, expireTimerSeconds: expireTimerSeconds)
+            case "attachment":
+                guard let timestamp, let wires = attachments, !wires.isEmpty else { break }
+                let parsed = wires.compactMap(\.attachment)
+                guard parsed.count == wires.count else { break }
+                if let expireTimerSeconds, expireTimerSeconds < 0 {
+                    break
+                }
+                return .attachment(
+                    timestamp: timestamp,
+                    body: body,
+                    attachments: parsed,
+                    expireTimerSeconds: expireTimerSeconds
+                )
             case "receipt":
                 guard let type = type.flatMap(ReceiptType.init(rawValue:)), let timestamps else { break }
                 return .receipt(type, timestamps: timestamps)

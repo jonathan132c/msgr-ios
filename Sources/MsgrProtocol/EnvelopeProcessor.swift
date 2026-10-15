@@ -10,6 +10,9 @@ public enum EnvelopeOutcome: Equatable, Sendable {
     /// A text was stored as `messageID`; `deliveryReceiptSent` is false when the delivery receipt could not be
     /// submitted (the message is still stored; the row stays unacknowledged).
     case storedText(messageID: String, deliveryReceiptSent: Bool)
+    /// An attachment message was stored as `messageID` with its files pending download (MSGR-5.5-IOS); acknowledged
+    /// like a text. Nothing was downloaded: `AttachmentDownloader` fetches the files after the envelope is acked.
+    case storedAttachment(messageID: String, deliveryReceiptSent: Bool)
     /// A receipt, typing indicator, unsupported document or undecryptable envelope was applied (see
     /// `IncomingApplyOutcome`).
     case applied(IncomingApplyOutcome)
@@ -35,8 +38,10 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 ///   a message that can still be decrypted is never deleted from the server. Other failures still throw:
 ///   `.storage` / `.missingCredential` are transient (never ack them); `.unsupportedEnvelopeType` / `.invalidEnvelope`
 ///   are poison the caller records with `MessageStore.markProcessed` and acks.
-/// - After a text commits, a delivery receipt goes back to the sender (never gated on a preference); a receipt that
-///   fails is reported, not thrown, because the message itself is stored.
+/// - After a text or an attachment message commits, a delivery receipt goes back to the sender (never gated on a
+///   preference); a receipt that fails is reported, not thrown, because the message itself is stored.
+/// - An attachment document's transport keys and digests are written in the same transaction as the guid (rows
+///   `pending`); no download runs here or before the caller's ack (MSGR-5.5-IOS).
 /// - An actor; nothing here logs.
 public actor EnvelopeProcessor {
     let store: MsgrSignalProtocolStore
@@ -96,6 +101,10 @@ public actor EnvelopeProcessor {
             guard case let .text(timestamp, _, _, _) = content else { return .applied(applied) }
             let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
             return .storedText(messageID: messageID, deliveryReceiptSent: sent)
+        case let .storedAttachment(messageID, _):
+            guard case let .attachment(timestamp, _, _, _) = content else { return .applied(applied) }
+            let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
+            return .storedAttachment(messageID: messageID, deliveryReceiptSent: sent)
         default:
             return .applied(applied)
         }
@@ -164,6 +173,28 @@ public actor EnvelopeProcessor {
                 timestamp: timestamp,
                 body: body,
                 quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+                expireTimerSeconds: timer
+            )
+        case let .attachment(timestamp, body, attachments, timer):
+            .attachment(
+                timestamp: timestamp,
+                body: body,
+                attachments: attachments.map { file in
+                    NewAttachment(
+                        remoteID: file.attachmentId,
+                        contentType: file.contentType,
+                        fileName: file.fileName,
+                        size: file.size,
+                        durationMs: file.duration,
+                        width: file.width,
+                        height: file.height,
+                        viewOnce: file.viewOnce,
+                        digest: file.digest,
+                        transportKey: file.key,
+                        transportNonce: file.nonce,
+                        state: .pending
+                    )
+                },
                 expireTimerSeconds: timer
             )
         case let .timerUpdate(timestamp, seconds):

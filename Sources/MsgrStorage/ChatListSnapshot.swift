@@ -50,6 +50,8 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     public let latestBody: String?
     /// The unsent composer text, or nil.
     public let draft: String?
+    /// What the newest message carries when it has a file (MSGR-5.5-IOS): its first file's summary, else nil.
+    public let latestAttachment: AttachmentSummary?
     /// Whether the peer's safety number was verified (MSGR-2.7-IOS): the same rule as
     /// `ConversationSnapshot.isVerified` — every stored device key of the peer is verified. Always false for groups
     /// and note to self.
@@ -65,6 +67,7 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         lastMessageAt: Int64?,
         latestBody: String?,
         draft: String?,
+        latestAttachment: AttachmentSummary? = nil,
         isVerified: Bool = false
     ) {
         self.id = id
@@ -76,6 +79,7 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         self.lastMessageAt = lastMessageAt
         self.latestBody = latestBody
         self.draft = draft
+        self.latestAttachment = latestAttachment
         self.isVerified = isVerified
     }
 }

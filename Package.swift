@@ -16,6 +16,11 @@
 //
 // SQLCipher (inside the duckduckgo/GRDB.swift fork's prebuilt GRDB.xcframework) is the database-at-rest cipher ONLY:
 // it encrypts msgr.sqlite pages and is never used for message cryptography. Only MsgrStorage links it.
+//
+// Apple CryptoKit's AES-256-GCM (a system framework, no package edge) is the attachment BLOB cipher ONLY
+// (MSGR-5.5-IOS, MsgrProtocol's AttachmentCipher: the cross-client chunked AEAD of docs/content-schema.md); the blob's
+// key travels inside a LibSignalClient-encrypted content document. ImageIO, AVFoundation and QuickLook are system
+// frameworks too.
 import PackageDescription
 
 let package = Package(
@@ -59,8 +64,11 @@ let package = Package(
         // https-only MSGR_BASE_URL launch check. MSGR-4.7-IOS adds live delivery's transport: MessageSocket (an
         // actor over URLSessionWebSocketTask, acks only after the handler committed, 1 s … 60 s ±20 % reconnects,
         // 4409 terminal) and ReconnectBackoff. MSGR-4.9-IOS adds UsernameManager (reserve / confirm with one 410
-        // re-reserve / delete / lookup by the CryptoKit SHA-256 of the name, never the name). Foundation (+ CryptoKit
-        // for that lookup digest only) — no UI, so it sits beside MsgrDesign; no logging (SwiftLint no_logging_in_api).
+        // re-reserve / delete / lookup by the CryptoKit SHA-256 of the name, never the name). MSGR-5.5-IOS adds the
+        // attachment routes (upload-url / download-url, UUID ids and https presigned URLs only) and
+        // AttachmentObjectTransport (ciphertext PUT / GET on presigned URLs, never the device credential; the iOS
+        // background session). Foundation (+ CryptoKit for that lookup digest only) — no UI, so it sits beside
+        // MsgrDesign; no logging (SwiftLint no_logging_in_api).
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
         .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI", "MsgrCore"]),
 
@@ -132,8 +140,10 @@ let package = Package(
         // receipts and typing gated on PrivacyPreferences), EnvelopeProcessor (decrypt, then ONE MessageStore
         // transaction with the processed_envelopes guid) and ReadReceiptCoordinator. MSGR-4.7-IOS adds
         // DeliveryCoordinator (the websocket and the GET /messages drain through one FIFO gate into EnvelopeProcessor;
-        // an undecryptable envelope becomes an Undecryptable row and is acked). Never imports MsgrRegistration or
-        // SwiftUI; no logging (SwiftLint no_logging_in_protocol).
+        // an undecryptable envelope becomes an Undecryptable row and is acked). MSGR-5.5-IOS adds attachments:
+        // AttachmentCipher (CryptoKit chunked AES-256-GCM), ImageMetadataStripper (ImageIO), EncryptedAttachmentStore,
+        // MessageSender.sendAttachment and AttachmentDownloader. Never imports MsgrRegistration or SwiftUI; no logging
+        // (SwiftLint no_logging_in_protocol).
         .target(
             name: "MsgrProtocol",
             dependencies: [
@@ -183,10 +193,11 @@ let package = Package(
         // live observation, the pure ConversationPresenter, ConversationStyle (every visual value, mapped to MsgrDesign
         // tokens) and the header / bubble / composer views. Sending, receipts and typing go through the
         // ConversationMessaging seam the app shell fills with MsgrProtocol, so this target links NO MsgrAPI,
-        // MsgrProtocol,
-        // GRDB or LibSignalClient — like ChatsFeature it reaches storage only through MsgrStorage's public API.
-        // MSGR-2.7-IOS adds Verify safety number (CoreImage QR code; AVFoundation scanner on iOS only) behind the
-        // SafetyNumberVerifying seam, which the shell fills with MsgrStorage's SafetyNumberStore.
+        // MsgrProtocol, GRDB or LibSignalClient — like ChatsFeature it reaches storage only through MsgrStorage's
+        // public API. MSGR-2.7-IOS adds Verify safety number (CoreImage QR code; AVFoundation scanner on iOS only)
+        // behind the SafetyNumberVerifying seam, which the shell fills with MsgrStorage's SafetyNumberStore.
+        // MSGR-5.5-IOS's attachments (pickers, the voice recorder and player, Quick Look, the view-once viewer)
+        // decrypt files only through the ConversationAttachmentAccess seam the shell fills.
         .target(
             name: "MsgrConversationFeature",
             dependencies: [
@@ -258,11 +269,13 @@ let package = Package(
                 "MsgrSettingsFeature",
             ]
         ),
-        // Simulator-free setup lifecycle tests: initialization scheduling, failures and retry recovery.
+        // Simulator-free setup lifecycle tests: initialization scheduling, failures and retry recovery; the local
+        // attachment access (view-once consumption, the waveform) and the send-failure mapping (MSGR-5.5-IOS).
         .testTarget(
             name: "MsgrAppShellTests",
             dependencies: [
-                "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI",
+                "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI", "MsgrConversationFeature",
+                "MsgrCore",
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]
         ),
