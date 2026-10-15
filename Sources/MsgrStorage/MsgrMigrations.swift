@@ -288,12 +288,17 @@ enum MsgrMigrations {
             END;
             """)
         }
+        // v9_disappearing shipped first (MSGR-5.3-IOS), so v9_attachments (MSGR-5.5-IOS) follows it: a fresh install
+        // and an upgraded device apply the same order.
         registerDisappearing(&migrator)
+        registerAttachments(in: &migrator)
+        // v10_groups / v11_group_confirmation (MSGR-6.3-IOS) follow the shipped v9 migrations.
         registerGroups(&migrator)
         return migrator
     }
 }
 
+/// Kept outside the enum body so the migrator stays within SwiftLint's type_body_length.
 extension MsgrMigrations {
     /// The identifiers, in application order.
     static let identifiers = [
@@ -307,6 +312,7 @@ extension MsgrMigrations {
         "v8_username",
         "v8_identity_change",
         "v9_disappearing",
+        "v9_attachments",
         "v10_groups",
         "v11_group_confirmation",
     ]

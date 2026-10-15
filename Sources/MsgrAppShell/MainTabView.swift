@@ -31,7 +31,10 @@ struct MainTabView: View {
                 )
                 .background(TabBarIdentifiers())
                 .tabItem {
+                    // SwiftUI re-applies each tab's accessibility properties after launch (iOS 26), replacing a
+                    // `TabBarIdentifiers` stamp with the symbol name unless the label carries the identifier itself.
                     Label(tab.title, systemImage: tab.systemImage)
+                        .accessibilityIdentifier(tab.accessibilityIdentifier)
                 }
                 .tag(tab)
             }
@@ -41,7 +44,7 @@ struct MainTabView: View {
 }
 
 /// The bottom bar's tabs, in the design's order. `accessibilityIdentifier` is stable for UI tests; it reaches
-/// the tab bar buttons through `TabBarIdentifiers`, not through the `.tabItem` label.
+/// the tab bar buttons through the `.tabItem` label and, where SwiftUI does not carry it over, `TabBarIdentifiers`.
 enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     case chats
     case calls

@@ -1,5 +1,6 @@
 #if canImport(UIKit)
     import Foundation
+    import MsgrAPI
     import UIKit
 
     /// The app delegate the thin `@main` entry adapts (`@UIApplicationDelegateAdaptor`), for the APNs callbacks SwiftUI
@@ -12,6 +13,8 @@
     ///   window with what it stored. Every path completes, so iOS keeps waking the app.
     /// - launch also installs the app-switcher shield (MSGR-4.8-IOS), unconditionally: it is always on, registered or
     ///   not, App lock or not, UI-test launch or not.
+    /// - a relaunch for the attachment background session (MSGR-5.5-IOS) hands its completion handler to
+    ///   `BackgroundAttachmentTransport`, which calls it once the session delivered its events.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
     public final class MsgrAppDelegate: NSObject, UIApplicationDelegate {
         public func application(
@@ -30,6 +33,19 @@
             didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
         ) {
             DeliveryHub.resolve()?.registerPushToken(deviceToken)
+        }
+
+        public func application(
+            _: UIApplication,
+            handleEventsForBackgroundURLSession identifier: String,
+            completionHandler: @escaping () -> Void
+        ) {
+            let completion = UncheckedCompletion(run: completionHandler)
+            guard BackgroundAttachmentTransport.shared.handleEvents(identifier: identifier, completion: completion.call)
+            else {
+                completionHandler()
+                return
+            }
         }
 
         public func application(_: UIApplication, didFailToRegisterForRemoteNotificationsWithError _: any Error) {
@@ -53,6 +69,16 @@
             } catch {
                 return .failed
             }
+        }
+    }
+
+    /// UIKit's background-session completion handler, carried to the transport (UIKit calls it on the main queue,
+    /// which is where the transport calls it back).
+    private struct UncheckedCompletion: @unchecked Sendable {
+        let run: () -> Void
+
+        var call: @Sendable () -> Void {
+            { run() }
         }
     }
 

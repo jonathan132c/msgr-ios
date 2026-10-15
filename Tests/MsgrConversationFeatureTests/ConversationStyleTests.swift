@@ -68,6 +68,44 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertFalse(SwipeToQuote.quotes(CGSize(width: 30, height: 0)), "a short drag quoted")
     }
 
+    /// MSGR-5.5-IOS: the voice note and the view-once photo as the artboard draws them.
+    func testTheVoiceNoteAndViewOnceMatchTheArtboard() {
+        XCTAssertEqual(ConversationStyle.voicePlaySize, 44)
+        XCTAssertEqual(ConversationStyle.voicePlayCornerRadius, 15)
+        assertColor(ConversationStyle.voicePlayFill, 0xC8F169, "voicePlayFill")
+        assertColor(ConversationStyle.voicePlayGlyph, 0x111A00, "voicePlayGlyph")
+        XCTAssertEqual(ConversationStyle.waveformBarWidth, 3)
+        XCTAssertEqual(ConversationStyle.waveformBarGap, 3)
+        XCTAssertEqual(ConversationStyle.waveformBarCornerRadius, 2)
+        XCTAssertEqual(ConversationStyle.waveformMaxHeight, 28)
+        assertColor(ConversationStyle.waveformPlayed, 0xC8F169, "waveformPlayed")
+        assertColor(ConversationStyle.waveformRest, 0x4A565B, "waveformRest")
+        assertColor(ConversationStyle.voiceChipText, 0x9BA7A6, "voiceChipText")
+        XCTAssertEqual(ConversationStyle.voiceChipSize, 13)
+        XCTAssertEqual(ConversationStyle.viewOnceHeight, 48)
+        assertColor(ConversationStyle.viewOnceBorder, 0xC8F169, "viewOnceBorder")
+        XCTAssertEqual(VoiceWaveform.levels(nil).count, 24, "a waveform always draws 24 bars")
+        XCTAssertEqual(VoiceWaveform.height(255), 28)
+        XCTAssertEqual(VoiceWaveform.height(0), ConversationStyle.waveformMinHeight)
+    }
+
+    /// An outgoing bubble is `accent`: its voice row must not draw the tile or the bars in `accent` too; an incoming
+    /// row keeps the artboard's colours.
+    func testTheVoiceRowStaysVisibleInAnOutgoingBubble() {
+        let incoming = ConversationStyle.voicePalette(outgoing: false)
+        assertColor(incoming.playFill, 0xC8F169, "incoming playFill")
+        assertColor(incoming.playGlyph, 0x111A00, "incoming playGlyph")
+        assertColor(incoming.played, 0xC8F169, "incoming played")
+        assertColor(incoming.rest, 0x4A565B, "incoming rest")
+
+        let outgoing = ConversationStyle.voicePalette(outgoing: true)
+        assertColor(ConversationStyle.outgoingFill, 0xC8F169, "outgoingFill")
+        assertColor(outgoing.playFill, 0x111A00, "outgoing playFill")
+        assertColor(outgoing.playGlyph, 0xC8F169, "outgoing playGlyph")
+        assertColor(outgoing.played, 0x111A00, "outgoing played")
+        assertColor(outgoing.rest, 0x2E3D0A, "outgoing rest")
+    }
+
     /// MSGR-2.7-IOS: the blocked-send banner and the Verify screen map to MsgrDesign tokens; the digits are
     /// JetBrains Mono and the badge is the header's accent check.
     func testSafetyNumberTokens() {

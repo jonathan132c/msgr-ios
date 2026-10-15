@@ -29,6 +29,10 @@ import MsgrStorage
 /// (`preferences`): the conversation's and delivery's `MessageSender`s read it on every receipt and typing send, the
 /// Privacy screen (`makePrivacySettings`) saves through it, and the app lock (`makeAppLock`) starts from it.
 ///
+/// Attachments (MSGR-5.5-IOS): ONE `EncryptedAttachmentStore` (`Application Support/attachments`) and ONE object
+/// transport (the background session on iOS) per process, shared by the conversation screens' sending and local file
+/// access and by delivery's downloads. A DEBUG UI-test launch's store lives in a fresh temporary directory.
+///
 /// The encrypted database is opened ONCE per process (`LaunchDatabase`) and shared, keeping the one-`DatabaseQueue`
 /// invariant. In a DEBUG UI-test launch it is a throwaway SQLCipher file in a fresh temporary directory, keyed through
 /// the in-memory keychain and optionally seeded (`-msgr-ui-test-chats`), so a UI test never touches the real
@@ -38,16 +42,29 @@ struct AppEnvironment: Sendable {
     let keychain: any KeychainStoring
     let database: LaunchDatabase
     let preferences: PrivacyPreferencesCache
+    let attachmentStore: EncryptedAttachmentStore
+    let attachmentTransport: any AttachmentObjectTransport
+    /// The one in-flight set every `AttachmentDownloader` shares (delivery's and each conversation screen's), so
+    /// overlapping download passes fetch each file once.
+    let attachmentDownloads = AttachmentDownloadClaims()
+
+    /// Removes expired disappearing messages' files from `attachmentStore` (every store that runs `deleteExpired`).
+    var attachmentFiles: any AttachmentFileRemoving {
+        EncryptedAttachmentFileRemover(store: attachmentStore)
+    }
 
     /// Built on first access (the first `ShellView`), exactly once.
     static let launch: AppEnvironment = {
         let keychain = makeKeychain()
-        let database = makeDatabase(keychain: keychain)
+        let attachmentStore = makeAttachmentStore()
+        let database = makeDatabase(keychain: keychain, attachmentStore: attachmentStore)
         return AppEnvironment(
             baseURL: MsgrBaseURL.requireFromMainBundle(),
             keychain: keychain,
             database: database,
-            preferences: PrivacyPreferencesCache(database: database)
+            preferences: PrivacyPreferencesCache(database: database),
+            attachmentStore: attachmentStore,
+            attachmentTransport: makeAttachmentTransport()
         )
     }()
 
@@ -120,15 +137,7 @@ struct AppEnvironment: Sendable {
                 )
             }
         #endif
-        let groups = LiveGroupCreator(
-            messaging: LiveConversationMessaging(
-                database: launchDatabase,
-                keychain: keychain,
-                baseURL: baseURL,
-                credential: credential,
-                preferences: { [preferences] in preferences.current() }
-            )
-        )
+        let groups = LiveGroupCreator(messaging: makeLiveMessaging(credential: credential))
         return ChatListModel(makeStore: makeStore, usernameResolver: resolver, groupCreator: groups)
     }
 
@@ -146,16 +155,20 @@ struct AppEnvironment: Sendable {
         let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore = {
             try MessageStore(database: launchDatabase.database())
         }
+        // Local file access is the real encrypted store in every launch: it never reaches the network.
+        let attachments = LocalConversationAttachmentAccess(database: launchDatabase, store: attachmentStore)
         #if DEBUG
             if UITestLaunchMode.isActive() {
-                guard UITestLaunchMode.chatsFixture() == .conversation else {
+                let fixture = UITestLaunchMode.chatsFixture()
+                guard fixture == .conversation || fixture == .conversationAttachments else {
                     // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
                     return ConversationModel(
                         conversationID: conversationID,
                         makeStore: makeStore,
                         messaging: NoopConversationMessaging(),
+                        attachments: attachments,
                         safetyNumbers: FixtureSafetyNumbers(),
-                        groups: UITestLaunchMode.chatsFixture() == .group ? FixtureGroupManaging() : NoopGroupManaging()
+                        groups: fixture == .group ? FixtureGroupManaging() : NoopGroupManaging()
                     )
                 }
                 let calendar = UITestLaunchMode.fixtureCalendar
@@ -164,6 +177,7 @@ struct AppEnvironment: Sendable {
                     conversationID: conversationID,
                     makeStore: makeStore,
                     messaging: NoopConversationMessaging(),
+                    attachments: attachments,
                     safetyNumbers: FixtureSafetyNumbers(),
                     now: { now },
                     calendar: calendar,
@@ -172,17 +186,13 @@ struct AppEnvironment: Sendable {
             }
         #endif
         // One actor is both the messaging and the group seam (MSGR-6.3-IOS), so they share one MessageSender.
-        let live = LiveConversationMessaging(
-            database: launchDatabase,
-            keychain: keychain,
-            baseURL: baseURL,
-            credential: credential,
-            preferences: { [preferences] in preferences.current() }
-        )
+        let live = makeLiveMessaging(credential: credential)
         return ConversationModel(
             conversationID: conversationID,
             makeStore: makeStore,
             messaging: live,
+            attachments: attachments,
+            recorder: Self.makeRecorder(),
             safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential),
             groups: live
         )
@@ -240,78 +250,6 @@ struct AppEnvironment: Sendable {
         #endif
     }
 
-    /// Live delivery for the registered `credential` (MSGR-4.7-IOS), or nil in a DEBUG UI-test launch (no network,
-    /// no socket, no push). There is ONE per process (`DeliveryHub.current`): a second call returns it, now handing
-    /// drains' prekey rotation to `preKeySetup`. The database, the protocol stack (store, MessageStore, MessageSender,
-    /// EnvelopeProcessor) and the socket are built on the model's first trigger.
-    @MainActor
-    func makeDelivery(credential: DeviceCredential, preKeySetup: PreKeySetupModel?) -> DeliveryModel? {
-        #if DEBUG
-            if UITestLaunchMode.isActive() {
-                return nil
-            }
-        #endif
-        if let existing = DeliveryHub.current {
-            existing.preKeySetup = preKeySetup ?? existing.preKeySetup
-            return existing
-        }
-        let keychain = keychain
-        let launchDatabase = database
-        let preferences = preferences
-        let client = MsgrClient(baseURL: baseURL, credential: credential)
-        let delivery = DeliveryModel(
-            client: client,
-            makeParts: { hooks in
-                let database = try launchDatabase.database()
-                let store = MsgrSignalProtocolStore(database: database, keychain: keychain)
-                let messages = MessageStore(database: database)
-                let processor = EnvelopeProcessor(
-                    store: store,
-                    messages: messages,
-                    sender: MessageSender(
-                        store: store,
-                        messages: messages,
-                        client: client,
-                        preferences: { preferences.current() }
-                    ),
-                    localAci: credential.aci,
-                    localDeviceId: credential.deviceId
-                )
-                let request = try client.webSocketRequest()
-                let coordinator = DeliveryCoordinator(
-                    processor: processor,
-                    messages: messages,
-                    client: client,
-                    makeSocket: { onEvent in MessageSocket(request: request, onEvent: onEvent) },
-                    afterDrain: hooks.afterDrain,
-                    onNewText: hooks.onNewText,
-                    onReplaced: hooks.onReplaced
-                )
-                return DeliveryModel.Parts(coordinator: coordinator, messages: messages)
-            },
-            notifier: Self.makeNotifier(),
-            registerForPush: Self.registerForPush
-        )
-        delivery.preKeySetup = preKeySetup
-        DeliveryHub.current = delivery
-        return delivery
-    }
-
-    private static func makeNotifier() -> (any NewMessageNotifying)? {
-        #if os(iOS)
-            LocalMessageNotifier()
-        #else
-            nil
-        #endif
-    }
-
-    @MainActor
-    private static func registerForPush() {
-        #if canImport(UIKit)
-            UIApplication.shared.registerForRemoteNotifications()
-        #endif
-    }
-
     /// The name sent (encrypted) at registration: the device model ("iPhone"); the user can rename it later.
     @MainActor
     static var deviceName: DeviceName {
@@ -329,12 +267,19 @@ struct AppEnvironment: Sendable {
 
 /// The launch-time builders of the shared database and Keychain (kept apart from the screen factories above).
 extension AppEnvironment {
-    private static func makeDatabase(keychain: any KeychainStoring) -> LaunchDatabase {
+    private static func makeDatabase(
+        keychain: any KeychainStoring,
+        attachmentStore: EncryptedAttachmentStore
+    ) -> LaunchDatabase {
+        let files = EncryptedAttachmentFileRemover(store: attachmentStore)
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 return LaunchDatabase { () throws(MsgrStorageError) in
-                    let database = try UITestLaunchMode.openSeededDatabase(keychain: keychain)
-                    ExpiryJob.purge(database, now: Date())
+                    let database = try UITestLaunchMode.openSeededDatabase(
+                        keychain: keychain,
+                        attachmentStore: attachmentStore
+                    )
+                    ExpiryJob.purge(database, attachmentFiles: files, now: Date())
                     return database
                 }
             }
@@ -343,7 +288,7 @@ extension AppEnvironment {
         // (the chat list first) can read it.
         return LaunchDatabase { () throws(MsgrStorageError) in
             let database = try MsgrDatabase.open(at: MsgrDatabase.defaultURL(), keychain: keychain)
-            ExpiryJob.purge(database, now: Date())
+            ExpiryJob.purge(database, attachmentFiles: files, now: Date())
             return database
         }
     }

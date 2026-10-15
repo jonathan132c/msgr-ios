@@ -52,9 +52,11 @@ final class MsgrMigrationV9Tests: XCTestCase {
                 MsgrMigrations.identifiers.sorted()
             )
         }
+        let identifiers = MsgrMigrations.identifiers
         XCTAssertEqual(
-            MsgrMigrations.identifiers.firstIndex(of: "v9_disappearing"),
-            MsgrMigrations.identifiers.firstIndex(of: "v8_identity_change").map { $0 + 1 }
+            identifiers.firstIndex(of: "v9_disappearing"),
+            identifiers.firstIndex(of: "v8_identity_change").map { $0 + 1 },
+            "v9_disappearing directly follows the version-8 migrations"
         )
     }
 

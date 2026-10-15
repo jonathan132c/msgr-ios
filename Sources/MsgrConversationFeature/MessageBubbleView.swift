@@ -4,10 +4,11 @@ import SwiftUI
 /// One row of the message list (design/msgr/Conversation.dc.html): an incoming bubble (left, `surface2`, the time
 /// beneath), an outgoing bubble (right, `accent`, an optional quote block above the body and the status line below),
 /// or a centred, muted system line. Dragging a bubble right past `swipeToQuoteDistance` quotes it (`onQuote`);
-/// VoiceOver
-/// gets the same as a Reply action.
+/// VoiceOver gets the same as a Reply action. An attachment message (MSGR-5.5-IOS) draws its files above the caption
+/// (`AttachmentContentView`); a view-once photo draws as the dashed `ViewOnceBubble` instead of a bubble.
 struct MessageBubbleView: View {
     let row: ConversationRow
+    let model: ConversationModel
     let onQuote: () -> Void
     /// Reset secure session, for a system row whose `action` offers it.
     var onResetSession: () -> Void = {}
@@ -17,6 +18,25 @@ struct MessageBubbleView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        if let viewOnce = row.attachments.first(where: \.isViewOnce), row.kind != .system {
+            VStack(
+                alignment: row.kind == .outgoing ? .trailing : .leading,
+                spacing: ConversationStyle.incomingSpacing
+            ) {
+                ViewOnceBubble(messageID: row.id, content: viewOnce, outgoing: row.kind == .outgoing, model: model)
+                Text(row.caption)
+                    .font(ConversationStyle.statusFont)
+                    .foregroundStyle(ConversationStyle.incomingTime)
+                    .frame(maxWidth: .infinity, alignment: row.kind == .outgoing ? .trailing : .leading)
+                    .accessibilityIdentifier("message-time-\(row.id)")
+            }
+        } else {
+            content
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch row.kind {
         case .system:
             systemRow
@@ -88,11 +108,16 @@ struct MessageBubbleView: View {
                 quoteBlock(author: author, text: row.quoteText ?? "", onAccent: outgoing)
                     .layoutValue(key: BubblePart.self, value: .fillsWidth)
             }
-            Text(row.text)
-                .font(ConversationStyle.bodyFont)
-                .foregroundStyle(outgoing ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
-                .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
-                .accessibilityIdentifier("message-body-\(row.id)")
+            ForEach(row.attachments, id: \.position) { attachment in
+                AttachmentContentView(messageID: row.id, content: attachment, outgoing: outgoing, model: model)
+            }
+            if !row.text.isEmpty || row.attachments.isEmpty {
+                Text(row.text)
+                    .font(ConversationStyle.bodyFont)
+                    .foregroundStyle(outgoing ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
+                    .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
+                    .accessibilityIdentifier("message-body-\(row.id)")
+            }
             Text(row.caption)
                 .font(ConversationStyle.statusFont)
                 .foregroundStyle(outgoing ? ConversationStyle.outgoingStatus : ConversationStyle.incomingTime)
@@ -114,9 +139,13 @@ struct MessageBubbleView: View {
         .frame(maxWidth: ConversationStyle.bubbleMaxWidth, alignment: outgoing ? .trailing : .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("message-bubble-\(row.id)")
-        .accessibilityAction(named: "Reply", onQuote)
+        .accessibilityAction(named: "Reply") {
+            if row.isQuotable {
+                onQuote()
+            }
+        }
         .offset(x: dragOffset)
-        .simultaneousGesture(swipeToQuote)
+        .simultaneousGesture(swipeToQuote, including: row.isQuotable ? .all : .subviews)
     }
 
     private func quoteBlock(author: String, text: String, onAccent: Bool) -> some View {

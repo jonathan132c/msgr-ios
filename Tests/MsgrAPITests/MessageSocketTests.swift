@@ -36,6 +36,15 @@ final class MessageSocketTests: XCTestCase {
         }
     }
 
+    /// Every `afterAck` call: the guid and what the connection had sent by then.
+    private actor AfterAckRecorder {
+        private(set) var calls: [(guid: String, sent: [String])] = []
+
+        func record(_ guid: String, sent: [String]) {
+            calls.append((guid, sent))
+        }
+    }
+
     private static func envelope(_ guid: String, timestamp: Int64 = 1) -> IncomingEnvelope {
         IncomingEnvelope(
             guid: guid,
@@ -245,6 +254,40 @@ final class MessageSocketTests: XCTestCase {
         await fulfillment(of: [replaced], timeout: 10)
 
         XCTAssertEqual(connection.sent, [#"{"ack":"g-2"}"#])
+    }
+
+    func testAfterAckRunsOnlyOnceTheAckFrameWasSentAndNeverForARetry() async throws {
+        let acked = try Self.frame(Self.envelope("g-1"))
+        let retried = try Self.frame(Self.envelope("g-2"))
+        let connection = ScriptedConnection([.text(acked), .text(retried)])
+        let connector = ScriptedConnector([
+            connection,
+            ScriptedConnection([.closed(code: MessageSocket.replacedCloseCode)]),
+        ])
+        let replaced = expectation(description: "replaced")
+        let socket = try MessageSocket(
+            request: URLRequest(url: XCTUnwrap(URL(string: "wss://example.test/v1/websocket"))),
+            connector: connector,
+            sleep: { _ in },
+            jitter: ReconnectBackoff.noJitter,
+            pingInterval: nil,
+            onEvent: {
+                if $0 == .replaced {
+                    replaced.fulfill()
+                }
+            }
+        )
+        let afterAcks = AfterAckRecorder()
+
+        await socket.start(
+            handler: { $0.guid == "g-1" ? .ack : .retryLater },
+            afterAck: { guid in await afterAcks.record(guid, sent: connection.sent) }
+        )
+        await fulfillment(of: [replaced], timeout: 10)
+
+        let calls = await afterAcks.calls
+        XCTAssertEqual(calls.map(\.guid), ["g-1"], "a frame that was not acked ran afterAck")
+        XCTAssertEqual(calls.first?.sent, [#"{"ack":"g-1"}"#], "afterAck ran before the ack frame was sent")
     }
 }
 
