@@ -154,6 +154,43 @@ final class ProfileWiringTests: XCTestCase {
         XCTAssertEqual(fixture.server.requests(route).count, 0, "unknown local state must preserve remote Nobody")
     }
 
+    @MainActor
+    func testUnicodeProfileErrorsIdentifyTheFieldAndKeepTheStoredProfile() async throws {
+        let fixture = try ShellFixture()
+        self.fixture = fixture
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RouteStubURLProtocol.self]
+        let hub = ProfileHub(
+            database: fixture.launch,
+            baseURL: fixture.server.client.baseURL,
+            session: URLSession(configuration: config)
+        )
+        fixture.server.on("PUT /v1/profile", RouteResponse(status: 204, body: Data()))
+        let editor = LiveProfileEditor(hub: hub, credential: fixture.credential)
+        _ = try await editor.save(EditableProfile(name: "Mara", about: "Original", avatar: nil))
+        let model = ProfileModel(editor: editor)
+        await model.load()
+        model.name = String(repeating: "界", count: 43)
+        let invalidName = await model.save()
+        XCTAssertFalse(invalidName)
+        XCTAssertEqual(model.message, "That name is too long or contains an unsupported character.")
+        XCTAssertEqual(model.name, String(repeating: "界", count: 43), "keep the draft for correction")
+        XCTAssertEqual(fixture.server.requests("PUT /v1/profile").count, 1)
+        XCTAssertEqual(try ProfileStore(database: fixture.database).localProfile()?.name, "Mara")
+        model.name = "Mara"
+        model.about = String(repeating: "😀", count: 129)
+        let invalidAbout = await model.save()
+        XCTAssertFalse(invalidAbout)
+        XCTAssertEqual(model.message, "That about text is too long or contains an unsupported character.")
+        XCTAssertEqual(try ProfileStore(database: fixture.database).localProfile()?.about, "Original")
+        XCTAssertEqual(fixture.server.requests("PUT /v1/profile").count, 1)
+        model.name = String(repeating: "😀", count: 32)
+        model.about = String(repeating: "😀", count: 128)
+        let boundary = await model.save()
+        XCTAssertTrue(boundary, "valid 128/512-byte text must still upload")
+        XCTAssertEqual(fixture.server.requests("PUT /v1/profile").count, 2)
+    }
+
     func testTheEditorReportsAFailedUploadAsSavedLocallyAndTheForegroundRetryUploadsIt() async throws {
         let fixture = try ShellFixture()
         self.fixture = fixture
