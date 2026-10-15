@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import LibSignalClient
 import MsgrCore
 
 /// The conversation screen's and the message pipeline's reads and writes over the encrypted database (MSGR-4.6-IOS):
@@ -8,7 +9,7 @@ import MsgrCore
 ///
 /// Invariants:
 /// - Every read and write goes through the one `MsgrDatabase.queue`; no GRDB type crosses this API, and nothing here
-///   calls LibSignalClient (decryption happens before `apply`, outside any transaction).
+///   calls LibSignalClient. Scoped envelope operations reuse the protocol transaction connection.
 /// - `apply` is ONE transaction: the envelope guid goes into `processed_envelopes` first, so a replay finds it taken
 ///   and the whole transaction rolls back (`.duplicate`) — the message, receipt or typing write and the guid row
 ///   commit together or not at all.
@@ -131,13 +132,17 @@ public final class MessageStore: Sendable {
 
     /// Whether the envelope `guid` was already applied (checked BEFORE decrypting: a second decrypt would fail on the
     /// advanced ratchet).
-    public func isProcessed(guid: String) throws(MsgrStorageError) -> Bool {
-        try read { db in
-            try Bool.fetchOne(
-                db,
-                sql: "SELECT EXISTS (SELECT 1 FROM processed_envelopes WHERE guid = ?)",
-                arguments: [guid]
-            ) ?? false
+    public func isProcessed(guid: String, context: StoreContext = NullContext()) throws(MsgrStorageError) -> Bool {
+        do {
+            return try database.withProtocolDatabase(context: context) { db in
+                try Bool.fetchOne(
+                    db,
+                    sql: "SELECT EXISTS (SELECT 1 FROM processed_envelopes WHERE guid = ?)",
+                    arguments: [guid]
+                ) ?? false
+            }
+        } catch {
+            throw .readFailed
         }
     }
 
@@ -156,10 +161,11 @@ public final class MessageStore: Sendable {
         guid: String,
         sourceAci: String,
         sourceDeviceId: Int,
-        receivedAt: Int64
+        receivedAt: Int64,
+        context: StoreContext = NullContext()
     ) throws(MsgrStorageError) -> IncomingApplyOutcome {
         do {
-            return try database.queue.write { db in
+            return try database.withProtocolDatabase(context: context) { db in
                 do {
                     try db.execute(
                         sql: "INSERT INTO processed_envelopes (guid, processed_at) VALUES (?, ?)",

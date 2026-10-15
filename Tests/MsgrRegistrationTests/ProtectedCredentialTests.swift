@@ -12,7 +12,9 @@ final class ProtectedCredentialTests: XCTestCase {
         let keychain = RecoveringKeychain(backing: backing, failingRead: nil)
         let store = CredentialStore(keychain: keychain)
 
-        XCTAssertEqual(store.launchState(protectedDataAvailable: false), .unavailable)
+        let inspection = store.inspectLaunch(protectedDataAvailable: false)
+        XCTAssertEqual(inspection.state, .unavailable)
+        XCTAssertEqual(inspection.reason, .protectedDataUnavailable)
         XCTAssertEqual(keychain.reads, 0)
         XCTAssertEqual(keychain.deletes, 0)
         XCTAssertEqual(try backing.get(.deviceCredential), Data("incomplete".utf8))
@@ -28,14 +30,32 @@ final class ProtectedCredentialTests: XCTestCase {
             let keychain = RecoveringKeychain(backing: backing, failingRead: failingRead)
             let store = CredentialStore(keychain: keychain)
 
-            XCTAssertEqual(store.launchState(), .unavailable, "read #\(failingRead)")
+            let blocked = store.inspectLaunch()
+            XCTAssertEqual(blocked.state, .unavailable, "read #\(failingRead)")
+            XCTAssertEqual(blocked.reason, .readFailed)
             XCTAssertEqual(keychain.deletes, 0)
             XCTAssertEqual(try CredentialStore.registrationItems.map { try backing.get($0) }, before)
             keychain.unlock()
-            XCTAssertEqual(store.launchState(), .registered(credential))
+            let recovered = store.inspectLaunch()
+            XCTAssertEqual(recovered.state, .registered(credential))
+            XCTAssertEqual(recovered.reason, .registered)
             XCTAssertEqual(keychain.deletes, 0)
             XCTAssertEqual(try CredentialStore.registrationItems.map { try backing.get($0) }, before)
         }
+    }
+
+    func testMissingAndInvalidRegistrationHaveDistinctReasonsFromUnreadableStorage() throws {
+        let keychain = InMemoryKeychain()
+        let store = CredentialStore(keychain: keychain)
+        let missing = store.inspectLaunch()
+        XCTAssertEqual(missing.state, .needsRegistration)
+        XCTAssertEqual(missing.reason, .registrationMissing)
+        try store.save(credential: credential, identityKeyPair: .generate(), registrationId: 42)
+        try keychain.set(Data("not a credential".utf8), for: .deviceCredential)
+        let invalid = store.inspectLaunch()
+        XCTAssertEqual(invalid.state, .needsRegistration)
+        XCTAssertEqual(invalid.reason, .registrationInvalid)
+        XCTAssertEqual(keychain.accounts, [], "diagnostics preserve the existing corrupt-item policy")
     }
 }
 

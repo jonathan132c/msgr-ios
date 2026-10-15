@@ -24,10 +24,9 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 /// - `prekey` envelopes go through `signalDecryptPreKey`, `ciphertext` through `signalDecrypt`, both over the
 ///   MSGR-4.3-IOS stores; any other type is `.unsupportedEnvelopeType`. The plaintext is unpadded and parsed as a
 ///   `ContentDocument`; an unknown kind becomes an Unsupported system row, never dropped.
-/// - The message / receipt / typing write and the guid's `processed_envelopes` row are ONE transaction
-///   (`MessageStore.apply`). Decryption commits its own session writes first (LibSignalClient never runs inside a
-///   database transaction here), so a crash between the two loses that one message: its redelivery fails to decrypt
-///   and is recorded as Undecryptable.
+/// - Decryption's protocol-state changes, message / receipt / typing write and processed guid share ONE transaction.
+///   A failed save or crash rolls them all back, so the same ciphertext can be decrypted on redelivery. Scoped
+///   StoreContext callbacks reuse that transaction's connection without re-entering the database queue.
 /// - Poison-proof (MSGR-4.7-IOS): an envelope LibSignalClient refuses (`.decryptionFailed`) is NOT thrown; it is
 ///   applied as an Undecryptable system row with its guid, in one transaction, and returns
 ///   `.applied(.storedUndecryptable)`, so the caller acks it and the queue moves on. A store callback failing inside
@@ -46,7 +45,6 @@ public actor EnvelopeProcessor {
     let clock: PreKeyClock
     let localAci: String
     let localDeviceId: Int
-    private let context = NullContext()
 
     /// `localAci` / `localDeviceId` are this device's credential identifiers (the address envelopes are encrypted to).
     public init(
@@ -67,38 +65,62 @@ public actor EnvelopeProcessor {
 
     /// Decrypts `envelope`, applies its content in one transaction, and acknowledges a text with a delivery receipt.
     public func process(_ envelope: IncomingEnvelope) async throws(EnvelopeFailure) -> EnvelopeOutcome {
-        if try storage({ try messages.isProcessed(guid: envelope.guid) }) {
-            return .duplicate
-        }
-        let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
-        let local = try address(localAci, localDeviceId)
-        let content: IncomingContent
-        do throws(EnvelopeFailure) {
-            let plaintext = try decrypt(envelope, from: source, to: local)
-            content = Self.content(ContentDocument.decode(ContentPadding.unpad(plaintext)), envelope: envelope)
-        } catch .decryptionFailed {
-            // Poison-proof: the envelope is recorded (and so acked by the caller) as an Undecryptable row instead of
-            // being redelivered forever. Nothing of the ciphertext is stored.
-            content = .undecryptable(timestamp: envelope.timestamp)
-        }
-        let applied = try storage {
-            try messages.apply(
-                content,
-                guid: envelope.guid,
-                sourceAci: envelope.sourceAci,
-                sourceDeviceId: envelope.sourceDeviceId,
-                receivedAt: Int64(clamping: clock.nowMilliseconds)
-            )
-        }
+        let (applied, timestamp) = try applyAtomically(envelope)
         switch applied {
         case .duplicate:
             return .duplicate
         case let .storedText(messageID, _):
-            guard case let .text(timestamp, _, _, _, _) = content else { return .applied(applied) }
+            guard let timestamp else { return .applied(applied) }
             let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
             return .storedText(messageID: messageID, deliveryReceiptSent: sent)
         default:
             return .applied(applied)
+        }
+    }
+
+    /// No await or network work inside this boundary: every protocol callback and message write uses its context.
+    private func applyAtomically(
+        _ envelope: IncomingEnvelope
+    ) throws(EnvelopeFailure) -> (IncomingApplyOutcome, Int64?) {
+        do {
+            return try store.withTransaction { context in
+                if try messages.isProcessed(guid: envelope.guid, context: context) {
+                    return (.duplicate, nil)
+                }
+                let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
+                let local = try address(localAci, localDeviceId)
+                let plaintext = try decrypt(envelope, from: source, to: local, context: context)
+                let content = Self.content(ContentDocument.decode(ContentPadding.unpad(plaintext)), envelope: envelope)
+                let applied = try messages.apply(
+                    content,
+                    guid: envelope.guid,
+                    sourceAci: envelope.sourceAci,
+                    sourceDeviceId: envelope.sourceDeviceId,
+                    receivedAt: Int64(clamping: clock.nowMilliseconds),
+                    context: context
+                )
+                let timestamp: Int64? = if case let .text(value, _, _, _, _) = content {
+                    value
+                } else {
+                    nil
+                }
+                return (applied, timestamp)
+            }
+        } catch EnvelopeFailure.decryptionFailed {
+            // First roll back any callbacks the refused ciphertext ran, then record a poison placeholder alone.
+            return try storage {
+                try (messages.apply(
+                    .undecryptable(timestamp: envelope.timestamp),
+                    guid: envelope.guid,
+                    sourceAci: envelope.sourceAci,
+                    sourceDeviceId: envelope.sourceDeviceId,
+                    receivedAt: Int64(clamping: clock.nowMilliseconds)
+                ), nil)
+            }
+        } catch let failure as EnvelopeFailure {
+            throw failure
+        } catch {
+            throw .storage
         }
     }
 
@@ -116,7 +138,8 @@ public actor EnvelopeProcessor {
     private func decrypt(
         _ envelope: IncomingEnvelope,
         from source: ProtocolAddress,
-        to local: ProtocolAddress
+        to local: ProtocolAddress,
+        context: StoreContext
     ) throws(EnvelopeFailure) -> Data {
         do {
             switch envelope.type {

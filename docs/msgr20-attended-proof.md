@@ -35,6 +35,46 @@ message → unlock/open trial without force quitting. The account, conversations
 title/body and single-message delivery must be checked again. Build 16 cannot prove the new
 startup recovery behavior.
 
+## Build 17 failed follow-up and delivery repair
+
+TestFlight 0.17.1 (17.1), source `f6217165397f955be214771717047f90ee6b675e`,
+failed the attended follow-up. The operator sent two messages; one arrived, the
+first appeared as an undecryptable message, and no push notification appeared.
+Reopening still asked for a phone number. The operator's reported version was
+`0.171.1`; CoreDevice separately confirmed 0.17.1 (17.1) on the connected iPhone
+17 Pro. That metadata alone does not identify it as the operator's recipient.
+These failures supersede earlier passing notification reports. AC8 remains open.
+
+A real-ciphertext regression forced the first incoming-message save to fail after
+decryption. The old implementation retained its advanced session, then stored an
+undecryptable placeholder on replay while the second text succeeded. The repair
+commits protocol-state changes and message acceptance together through a scoped
+LibSignal StoreContext on the same SQLCipher connection. Failure rolls both back;
+network receipts and transport ACKs remain after commit. Tests also cover ordinary
+ciphertext after a database close/reopen, protocol-store callback failure, duplicate
+replay and unchanged identity-change trust behavior. This reproduces a compatible
+failure mechanism; no device storage failure has been directly observed.
+
+Fixed startup reason identifiers now distinguish protected data unavailable, read
+failure, missing registration and invalid registration, as well as the prekey
+re-register state and the explicit re-register action. The shell logs only those
+closed enum values under `com.jonathanecole.msgr` / `startup`. It never logs a
+credential, phone, address, key, item name, message or underlying error. Startup
+routing and credential-validation policy are unchanged: the purpose is to capture
+the actual next device decision rather than infer another Keychain cause.
+
+A separate server regression found that a registered but non-acknowledging socket
+suppressed push. The server repair checks durable pending mail after an ACK grace
+and preserves ordinary wake debounce with a trailing recheck. Its proof uses real
+Postgres, HTTP enqueue and a real WebSocket left unacknowledged; a provider test
+sender records the content-free wake before the receiving client's ACK deletes mail.
+This is automated transport evidence, not evidence that Apple displayed a banner.
+
+The next release must pass the attended normal-Home-Screen trial again, preserving
+the existing account and conversation, decrypting both messages exactly once, and
+showing the sender name / generic New message notification with the correct tap route.
+No acceptance, merge or successful phone result is claimed by these repairs.
+
 ## Historical build-12 trial
 
 

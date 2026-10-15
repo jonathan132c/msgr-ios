@@ -71,11 +71,15 @@ struct AppEnvironment: Sendable {
     /// A locked background launch waits for protected storage; read failures remain retryable after unlock.
     @MainActor
     func launchState() -> LaunchState {
+        let inspection: LaunchInspection
         #if canImport(UIKit)
-            return credentialStore.launchState(protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
+            inspection = credentialStore
+                .inspectLaunch(protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
         #else
-            return credentialStore.launchState()
+            inspection = credentialStore.inspectLaunch()
         #endif
+        StartupTrace.record(inspection.reason)
+        return inspection.state
     }
 
     /// A fresh registration for this device.

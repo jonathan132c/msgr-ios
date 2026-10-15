@@ -94,6 +94,7 @@ public struct ShellView: View {
             case .registered:
                 if preKeySetup?.state == .reregisterRequired {
                     ReregisterRequiredView {
+                        StartupTrace.record(.reregisterRequested)
                         let signingOut = delivery
                         Task { await signingOut?.signOut() }
                         NotificationRoute.shared.clear()
@@ -142,6 +143,11 @@ public struct ShellView: View {
                 expiryJob?.deactivate()
             default:
                 break
+            }
+        }
+        .onChange(of: preKeySetup?.state, initial: true) { _, state in
+            if state == .reregisterRequired {
+                StartupTrace.record(.preKeyReregisterRequired)
             }
         }
         .task {
