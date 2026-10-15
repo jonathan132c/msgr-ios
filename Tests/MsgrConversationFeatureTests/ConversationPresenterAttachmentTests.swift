@@ -66,6 +66,25 @@ final class ConversationPresenterAttachmentTests: XCTestCase {
         XCTAssertEqual(voice.label, "Voice message, 0:42")
     }
 
+    /// The recording strip: "slide up to lock" only while the button is held, "Recording" once locked, and
+    /// "Sending…" once the microphone stopped and the recording is being sent (never the slide hint).
+    func testTheRecordingStripReadsEachRecorderState() {
+        XCTAssertEqual(ConversationPresenter.recordingStripText(for: .recording), "Recording · slide up to lock")
+        XCTAssertEqual(ConversationPresenter.recordingStripText(for: .locked), "Recording")
+        let sending = ConversationPresenter.recordingStripText(for: .sending)
+        XCTAssertEqual(sending, "Sending…")
+        XCTAssertFalse(sending.contains("slide up to lock"), "a voice message being sent still offers the slide")
+        XCTAssertFalse(ConversationPresenter.recordingStripShowsLiveDot(for: .sending), "the mic stopped")
+        XCTAssertTrue(ConversationPresenter.recordingStripShowsLiveDot(for: .recording))
+        XCTAssertTrue(ConversationPresenter.recordingStripShowsLiveDot(for: .locked))
+    }
+
+    /// The waveform is ONE VoiceOver element ("Waveform", "24 bars"), not one stop per bar.
+    func testTheWaveformIsOneAccessibilityElementWithItsBarCount() {
+        XCTAssertEqual(VoiceWaveform.accessibilityValue(VoiceWaveform.levels(nil)), "24 bars")
+        XCTAssertEqual(VoiceWaveform.accessibilityLabel, "Waveform")
+    }
+
     func testAFileShowsItsNameAndSize() {
         let file = presenter.attachment(descriptor("application/pdf", fileName: "contract.pdf"), outgoing: true)
         XCTAssertEqual(file.kind, .file(name: "contract.pdf", size: presenter.fileSize(1_234_567)))

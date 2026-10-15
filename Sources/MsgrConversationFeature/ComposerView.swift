@@ -153,14 +153,16 @@ struct ComposerView: View {
             )
     }
 
-    /// Replaces the field while a voice message records.
+    /// Replaces the field while a voice message records, and reads "Sending…" (no live dot) while it is sent.
     private var recordingStrip: some View {
         HStack(spacing: ConversationStyle.composerGap) {
-            Circle()
-                .fill(ConversationStyle.recordingIndicator)
-                .frame(width: ConversationStyle.systemIconSize / 2, height: ConversationStyle.systemIconSize / 2)
-                .accessibilityHidden(true)
-            Text(model.recording == .locked ? "Recording" : "Recording · slide up to lock")
+            if ConversationPresenter.recordingStripShowsLiveDot(for: model.recording) {
+                Circle()
+                    .fill(ConversationStyle.recordingIndicator)
+                    .frame(width: ConversationStyle.systemIconSize / 2, height: ConversationStyle.systemIconSize / 2)
+                    .accessibilityHidden(true)
+            }
+            Text(ConversationPresenter.recordingStripText(for: model.recording))
                 .font(ConversationStyle.captionFont)
                 .foregroundStyle(ConversationStyle.placeholder)
             Spacer(minLength: 0)

@@ -20,6 +20,8 @@ struct VoiceMessageRow: View {
     let position: Int
     let durationMs: Int64
     let outgoing: Bool
+    /// The presenter's label ("Voice message, 0:42"), read by VoiceOver for the row.
+    let label: String
     let model: ConversationModel
 
     #if os(iOS)
@@ -48,6 +50,8 @@ struct VoiceMessageRow: View {
             waveform
             chip
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(label)
         .onAppear { model.loadWaveform(messageID: messageID) }
         #if os(iOS)
             .onDisappear { player.stop() }
@@ -87,13 +91,13 @@ struct VoiceMessageRow: View {
                 RoundedRectangle(cornerRadius: ConversationStyle.waveformBarCornerRadius, style: .continuous)
                     .fill(index < played ? palette.played : palette.rest)
                     .frame(width: ConversationStyle.waveformBarWidth, height: VoiceWaveform.height(level))
-                    .accessibilityElement()
-                    .accessibilityLabel("Waveform bar \(index + 1)")
-                    .accessibilityIdentifier("voice-waveform-bar")
             }
         }
         .frame(height: ConversationStyle.waveformMaxHeight)
-        .accessibilityElement(children: .contain)
+        // One VoiceOver stop for the whole waveform ("Waveform, 24 bars"), never one per bar.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(VoiceWaveform.accessibilityLabel)
+        .accessibilityValue(VoiceWaveform.accessibilityValue(bars))
         .accessibilityIdentifier("voice-waveform")
     }
 
@@ -133,6 +137,14 @@ struct VoiceMessageRow: View {
 /// The waveform's pure geometry: always `WaveformSampler.barCount` bars (flat until the stored bars are known), each
 /// scaled between the minimum and the 28 pt maximum.
 enum VoiceWaveform {
+    /// The waveform's single VoiceOver element label.
+    static let accessibilityLabel = "Waveform"
+
+    /// The waveform's VoiceOver value: its bar count ("24 bars").
+    static func accessibilityValue(_ bars: [UInt8]) -> String {
+        "\(bars.count) bars"
+    }
+
     static func levels(_ stored: [UInt8]?) -> [UInt8] {
         guard let stored, stored.count == WaveformSampler.barCount else {
             return [UInt8](repeating: 0, count: WaveformSampler.barCount)

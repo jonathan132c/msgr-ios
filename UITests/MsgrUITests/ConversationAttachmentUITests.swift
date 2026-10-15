@@ -38,7 +38,8 @@ final class ConversationAttachmentUITests: XCTestCase {
         XCTAssertFalse(viewer.waitForExistence(timeout: 2), "an opened view-once photo was shown again")
     }
 
-    /// AC6: the 42-second voice message shows "0:42 · 1x", 24 waveform bars, and the chip cycles 1x → 1.5x → 2x → 1x.
+    /// AC6: the 42-second voice message shows "0:42 · 1x", 24 waveform bars (read as one "24 bars" element), and the
+    /// chip cycles 1x → 1.5x → 2x → 1x.
     @MainActor
     func testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed() {
         let app = Self.openConversation()
@@ -47,8 +48,12 @@ final class ConversationAttachmentUITests: XCTestCase {
         XCTAssertEqual(chip.label, "0:42 · 1x")
         Self.assertHitTarget(chip.frame.height, "speed chip height")
 
+        // The 24 bars are one VoiceOver element ("Waveform", value "24 bars"), never 24 separate stops.
+        let waveform = Self.element("voice-waveform", in: app)
+        XCTAssertTrue(waveform.waitForExistence(timeout: 10), "no voice waveform")
+        XCTAssertEqual(waveform.value as? String, "24 bars")
         let bars = app.descendants(matching: .any).matching(identifier: "voice-waveform-bar")
-        XCTAssertEqual(bars.count, 24)
+        XCTAssertEqual(bars.count, 0, "each waveform bar is its own accessibility element")
         let play = app.buttons["voice-play"]
         XCTAssertTrue(play.exists, "no play button")
         Self.assertHitTarget(play.frame.height, "play button height")

@@ -52,6 +52,28 @@ public extension ConversationPresenter {
     /// The early (and the send path's) refusal over the 100 MiB cap.
     static let tooLargeText = "This file is too large"
 
+    /// The recording strip while the record button is held.
+    static let recordingHoldText = "Recording · slide up to lock"
+    /// The recording strip once the recording is locked (hands-free).
+    static let recordingLockedText = "Recording"
+    /// The recording strip once the microphone stopped and the voice message is being sealed and sent.
+    static let sendingVoiceText = "Sending…"
+
+    /// What the recording strip reads for `state`: the slide hint only while the button is held, "Recording" once
+    /// locked, "Sending…" once the microphone stopped (the slide no longer does anything).
+    static func recordingStripText(for state: RecordingState) -> String {
+        switch state {
+        case .idle, .recording: recordingHoldText
+        case .locked: recordingLockedText
+        case .sending: sendingVoiceText
+        }
+    }
+
+    /// Whether the recording strip shows the live recording dot: not once the microphone stopped (`.sending`).
+    static func recordingStripShowsLiveDot(for state: RecordingState) -> Bool {
+        state != .sending
+    }
+
     /// The voice chip: "<m:ss> · <speed>" ("0:42 · 1x").
     static func voiceChip(durationMs: Int64, speed: PlaybackSpeed) -> String {
         "\(VoiceDuration.text(milliseconds: durationMs)) · \(speed.label)"

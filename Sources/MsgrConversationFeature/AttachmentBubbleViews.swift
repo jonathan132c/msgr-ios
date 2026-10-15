@@ -27,6 +27,7 @@ struct AttachmentContentView: View {
                 position: content.position,
                 durationMs: durationMs,
                 outgoing: outgoing,
+                label: content.label,
                 model: model
             )
         case let .file(name, size):
