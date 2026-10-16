@@ -9,6 +9,41 @@ final class RegistrationUITests: XCTestCase {
     }
 
     @MainActor
+    func testSwissNumberEnablesContinueWhenTypedInInternationalFormat() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "empty"]
+        app.launch()
+
+        let field = app.textFields["registration-number-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let continueButton = app.buttons["registration-continue"]
+        field.tap()
+        field.typeText("+4179123456")
+        XCTAssertFalse(continueButton.isEnabled)
+        field.typeText("7")
+        XCTAssertEqual(field.value as? String, "+41 791 234 567")
+        XCTAssertEqual(app.buttons["registration-country"].label, "Country code")
+        XCTAssertTrue(continueButton.isEnabled)
+    }
+
+    @MainActor
+    func testSwitzerlandPickerSelectionPreservesNationalDigitsAndEnablesContinue() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "empty"]
+        app.launch()
+
+        let field = app.textFields["registration-number-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("+1791234567")
+        XCTAssertFalse(app.buttons["registration-continue"].isEnabled)
+        app.buttons["registration-country"].tap()
+        app.buttons["Switzerland +41"].tap()
+        XCTAssertEqual(field.value as? String, "+41 791 234 567")
+        XCTAssertTrue(app.buttons["registration-continue"].isEnabled)
+    }
+
+    @MainActor
     func testUnreadableExistingAccountRecoversOnForegroundWithoutRelaunchOrRegistration() {
         let app = XCUIApplication()
         app.launchArguments += ["-msgr-ui-test-keychain", "locked-registered", "-msgr-ui-test-chats", "artboard"]

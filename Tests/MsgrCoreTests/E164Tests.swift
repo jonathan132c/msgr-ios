@@ -42,6 +42,22 @@ final class E164Tests: XCTestCase {
         XCTAssertNil(E164("+336123456789"))
     }
 
+    func testSwissNumbersUseThePickerCallingCodeAndNineNationalDigits() throws {
+        let code = try XCTUnwrap(CallingCode.all.first { $0.region == "CH" })
+        XCTAssertEqual(code.displayName, "Switzerland")
+        XCTAssertEqual(code.prefix, "+41")
+        XCTAssertEqual(code.nationalDigits, 9 ... 9)
+        for input in ["+41791234567", "+41 79 123 45 67", "+41 32 765 43 21"] {
+            let number = try XCTUnwrap(E164(input))
+            XCTAssertEqual(number.callingCode, code)
+            XCTAssertEqual(number.nationalNumber.count, 9)
+        }
+        XCTAssertEqual(E164("+41 79 123 45 67")?.value, "+41791234567")
+        XCTAssertNil(E164("+4179123456"), "eight national digits are incomplete")
+        XCTAssertNil(E164("+417912345678"), "ten national digits are too many")
+        XCTAssertNil(E164("+410791234567"), "the domestic trunk zero must be omitted after +41")
+    }
+
     func testNationalNumberMayNotStartWithZero() {
         XCTAssertNil(E164("+440700900123"))
     }
