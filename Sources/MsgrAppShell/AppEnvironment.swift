@@ -29,6 +29,9 @@ import MsgrStorage
 /// (`preferences`): the conversation's and delivery's `MessageSender`s read it on every receipt and typing send, the
 /// Privacy screen (`makePrivacySettings`) saves through it, and the app lock (`makeAppLock`) starts from it.
 ///
+/// Private profiles (MSGR-2.9-IOS) go through ONE `ProfileHub` (`profiles`, ProfileWiring.swift) over the same
+/// database: delivery's `MessageSender`, the conversation screens' sender and the Settings screens share its key,
+/// refresher and uploader; Find contacts (`makeContactDiscovery`, DiscoveryWiring.swift) is New message's.
 /// Attachments (MSGR-5.5-IOS): ONE `EncryptedAttachmentStore` (`Application Support/attachments`) and ONE object
 /// transport (the background session on iOS) per process, shared by the conversation screens' sending and local file
 /// access and by delivery's downloads. A DEBUG UI-test launch's store lives in a fresh temporary directory.
@@ -42,6 +45,7 @@ struct AppEnvironment: Sendable {
     let keychain: any KeychainStoring
     let database: LaunchDatabase
     let preferences: PrivacyPreferencesCache
+    let profiles: ProfileHub
     let attachmentStore: EncryptedAttachmentStore
     let attachmentTransport: any AttachmentObjectTransport
     /// The one in-flight set every `AttachmentDownloader` shares (delivery's and each conversation screen's), so
@@ -56,13 +60,15 @@ struct AppEnvironment: Sendable {
     /// Built on first access (the first `ShellView`), exactly once.
     static let launch: AppEnvironment = {
         let keychain = makeKeychain()
+        let baseURL = MsgrBaseURL.requireFromMainBundle()
         let attachmentStore = makeAttachmentStore()
         let database = makeDatabase(keychain: keychain, attachmentStore: attachmentStore)
         return AppEnvironment(
-            baseURL: MsgrBaseURL.requireFromMainBundle(),
+            baseURL: baseURL,
             keychain: keychain,
             database: database,
             preferences: PrivacyPreferencesCache(database: database),
+            profiles: ProfileHub(database: database, baseURL: baseURL),
             attachmentStore: attachmentStore,
             attachmentTransport: makeAttachmentTransport()
         )
@@ -76,6 +82,20 @@ struct AppEnvironment: Sendable {
     /// Reads and writes the registration's Keychain items as one unit.
     var credentialStore: CredentialStore {
         CredentialStore(keychain: keychain)
+    }
+
+    /// A locked background launch waits for protected storage; read failures remain retryable after unlock.
+    @MainActor
+    func launchState() -> LaunchState {
+        let inspection: LaunchInspection
+        #if canImport(UIKit)
+            inspection = credentialStore
+                .inspectLaunch(protectedDataAvailable: UIApplication.shared.isProtectedDataAvailable)
+        #else
+            inspection = credentialStore.inspectLaunch()
+        #endif
+        StartupTrace.record(inspection.reason)
+        return inspection.state
     }
 
     /// A fresh registration for this device.
@@ -133,11 +153,20 @@ struct AppEnvironment: Sendable {
                     now: { now },
                     calendar: calendar,
                     locale: Locale(identifier: "en_US_POSIX"),
-                    usernameResolver: resolver
+                    usernameResolver: resolver,
+                    contactDiscovery: UITestLaunchMode.contactDiscovery(),
+                    openSystemSettings: {}
                 )
             }
         #endif
-        return ChatListModel(makeStore: makeStore, usernameResolver: resolver)
+        let groups = LiveGroupCreator(messaging: makeLiveMessaging(credential: credential))
+        return ChatListModel(
+            makeStore: makeStore,
+            usernameResolver: resolver,
+            contactDiscovery: makeContactDiscovery(credential: credential),
+            openSystemSettings: { Self.openSystemSettings() },
+            groupCreator: groups
+        )
     }
 
     #if DEBUG
@@ -167,13 +196,18 @@ struct AppEnvironment: Sendable {
         let attachments = LocalConversationAttachmentAccess(database: launchDatabase, store: attachmentStore)
         #if DEBUG
             if UITestLaunchMode.isActive() {
-                guard let fixture = UITestLaunchMode.chatsFixture(), Self.conversationFixtures.contains(fixture) else {
+                let fixture = UITestLaunchMode.chatsFixture()
+                let fixtureMessaging: any ConversationMessaging = UITestConversationMessaging.isActive
+                    ? UITestConversationMessaging(database: launchDatabase) : NoopConversationMessaging()
+                guard let fixture, Self.conversationFixtures.contains(fixture) else {
+                    // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
                     return ConversationModel(
                         conversationID: conversationID,
                         makeStore: makeStore,
-                        messaging: NoopConversationMessaging(),
+                        messaging: fixtureMessaging,
                         attachments: attachments,
-                        safetyNumbers: FixtureSafetyNumbers()
+                        safetyNumbers: FixtureSafetyNumbers(),
+                        groups: fixture == .group ? FixtureGroupManaging() : NoopGroupManaging()
                     )
                 }
                 let calendar = UITestLaunchMode.fixtureCalendar
@@ -181,7 +215,7 @@ struct AppEnvironment: Sendable {
                 return ConversationModel(
                     conversationID: conversationID,
                     makeStore: makeStore,
-                    messaging: NoopConversationMessaging(),
+                    messaging: fixtureMessaging,
                     attachments: attachments,
                     safetyNumbers: FixtureSafetyNumbers(),
                     now: { now },
@@ -190,22 +224,16 @@ struct AppEnvironment: Sendable {
                 )
             }
         #endif
+        // One actor is both the messaging and the group seam (MSGR-6.3-IOS), so they share one MessageSender.
+        let live = makeLiveMessaging(credential: credential)
         return ConversationModel(
             conversationID: conversationID,
             makeStore: makeStore,
-            messaging: LiveConversationMessaging(
-                database: launchDatabase,
-                keychain: keychain,
-                baseURL: baseURL,
-                credential: credential,
-                preferences: { [preferences] in preferences.current() },
-                transport: attachmentTransport,
-                attachmentStore: attachmentStore,
-                downloadClaims: attachmentDownloads
-            ),
+            messaging: live,
             attachments: attachments,
             recorder: Self.makeRecorder(),
-            safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential)
+            safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential),
+            groups: live
         )
     }
 
@@ -245,11 +273,13 @@ struct AppEnvironment: Sendable {
             }
         #endif
         let username = try? UsernamePreferenceStore(database: database).loadUsername()
+        let client = MsgrClient(baseURL: baseURL, credential: credential)
         return PrivacySettingsModel(
             store: preferences,
-            registrationLock: ClientRegistrationLock(client: MsgrClient(baseURL: baseURL, credential: credential)),
+            registrationLock: ClientRegistrationLock(client: client),
             appLock: appLock,
-            account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false)
+            account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false),
+            discoverability: LiveDiscoverability(hub: profiles, credential: credential)
         )
     }
 

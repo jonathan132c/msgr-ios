@@ -46,6 +46,8 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public var reactions: [ReactionPill] = []
     /// The message is one of the chat's pinned messages (MSGR-5.7-IOS).
     public var isPinned = false
+    /// The sender's name above an incoming bubble in a group (MSGR-6.3-IOS); nil elsewhere. Never an aci.
+    public var senderName: String?
     /// The message's files, formatted (MSGR-5.5-IOS); empty for a text or a system row.
     public var attachments: [AttachmentRowContent] = []
     /// Whether the row can be swiped to quote: texts, and attachment messages that carry a caption.
@@ -58,6 +60,9 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public var accessibilityLabel: String {
         let content = (attachments.map(\.label) + (text.isEmpty ? [] : [text])).joined(separator: ", ")
         var label = caption.isEmpty ? content : "\(content), \(caption)"
+        if let senderName {
+            label = "\(senderName): \(label)"
+        }
         if let quoteAuthor {
             label += ", replying to \(quoteAuthor): \(quoteText ?? "")"
         }
@@ -80,6 +85,8 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     public let isVerified: Bool
     /// "Disappears after 1 week" while a disappearing-message timer is set (MSGR-5.3-IOS); "" when it is Off.
     public let subtitle: String
+    /// A group conversation (MSGR-6.3-IOS): the name block opens Group info instead of Verify safety number.
+    public var isGroup = false
 }
 
 /// Maps a storage `ConversationSnapshot` to what the screen shows. Pure: the calendar and locale are passed in, so the
@@ -136,7 +143,8 @@ public struct ConversationPresenter: Sendable {
             initials: AvatarMonogram.initials(for: name),
             tintIndex: AvatarMonogram.tintIndex(for: snapshot.id, count: tintCount),
             isVerified: snapshot.isVerified,
-            subtitle: DisappearingTimer.subtitle(seconds: snapshot.timerSeconds)
+            subtitle: DisappearingTimer.subtitle(seconds: snapshot.timerSeconds),
+            isGroup: snapshot.isGroup
         )
     }
 
@@ -190,6 +198,7 @@ public struct ConversationPresenter: Sendable {
         row.reactions = message.reactions.map {
             ReactionPill(emoji: $0.emoji, count: $0.count, isMine: $0.includesMine)
         }
+        row.senderName = outgoing ? nil : message.senderName
         return row
     }
 

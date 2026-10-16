@@ -2,38 +2,6 @@ import Foundation
 import GRDB
 import MsgrCore
 
-/// Where one envelope came from, as `MessageStore.apply` records it.
-struct EnvelopeSource {
-    let guid: String
-    /// The sender's aci, lowercased.
-    let aci: String
-    let deviceId: Int
-    /// ms-epoch.
-    let receivedAt: Int64
-}
-
-/// One incoming text as `MessageStore.apply` stores it.
-struct IncomingText {
-    let timestamp: Int64
-    let body: String
-    let quote: QuoteReference?
-    /// The sender's timer (MSGR-5.3-IOS), or nil.
-    let expireTimerSeconds: Int?
-}
-
-/// One incoming attachment message (MSGR-5.5-IOS) as `MessageStore.apply` stores it.
-struct IncomingAttachment {
-    let timestamp: Int64
-    /// The optional caption.
-    let body: String?
-    let attachments: [NewAttachment]
-    /// The sender's timer (MSGR-5.3-IOS), or nil.
-    let expireTimerSeconds: Int?
-}
-
-/// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
-struct DuplicateEnvelope: Error {}
-
 /// `MessageStore`'s SQL: every statement runs inside a transaction the public API opened on the one database queue.
 extension MessageStore {
     // MARK: - Apply
@@ -44,9 +12,12 @@ extension MessageStore {
         db: Database
     ) throws -> IncomingApplyOutcome {
         switch content {
-        case let .text(timestamp, body, quote, timer):
+        case let .text(timestamp, body, quote, profileKey, timer):
             try applyText(
-                IncomingText(timestamp: timestamp, body: body, quote: quote, expireTimerSeconds: timer),
+                IncomingText(
+                    timestamp: timestamp, body: body, quote: quote,
+                    profileKey: profileKey, expireTimerSeconds: timer
+                ),
                 from: source,
                 db: db
             )
@@ -82,17 +53,40 @@ extension MessageStore {
             try applyPin(target: target, unpin: unpin, timestamp: timestamp, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
+        case let .groupText(groupID, timestamp, body, quote, timer):
+            try applyGroupText(
+                groupID: groupID,
+                IncomingText(
+                    timestamp: timestamp,
+                    body: body,
+                    quote: quote,
+                    profileKey: nil,
+                    expireTimerSeconds: timer
+                ),
+                from: source,
+                db: db
+            )
+        case let .groupKey(groupID, key, revision):
+            try applyGroupKey(groupID: groupID, key: key, revision: revision, from: source, db: db)
+        case let .senderKeyDistribution(groupID):
+            .senderKeyRecorded(groupID: groupID.lowercased())
         }
     }
 
-    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state. The sender's timer is kept
-    /// on the row with NO expiry: the countdown starts when this device reads it (`markRead`, MSGR-5.3-IOS).
+    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state. A shared profile key
+    /// (MSGR-2.9-IOS) is learned in this same transaction, so it is never stored without the message that carried it
+    /// (or the other way round); a key of the wrong length was already dropped by the content parser. The sender's
+    /// timer is kept on the row with NO expiry: the countdown starts when this device reads it (`markRead`,
+    /// MSGR-5.3-IOS).
     private static func applyText(
         _ text: IncomingText,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
         let conversationID = try directConversation(db, creatingFor: source.aci)
+        if let profileKey = text.profileKey, profileKey.count == PeerProfileStore.keyLength {
+            _ = try PeerProfileStore.learnProfileKey(db, aci: source.aci, key: profileKey)
+        }
         let id = UUID().uuidString.lowercased()
         let quote = text.quote
         try insert(
@@ -228,11 +222,12 @@ extension MessageStore {
         )
     }
 
-    /// The direct conversation with `aci` (lowercased), created untitled with the default timer for new chats when none
-    /// exists. Only the RECEIVE path creates through here, so a conversation it creates is a message request
-    /// (MSGR-5.7-IOS): an incoming envelope from an aci with no conversation — and so no message this device ever sent
-    /// it — is `pending`. A conversation the user starts is created by
-    /// `ConversationStore.openOrCreateDirectConversation`, `accepted`.
+    /// The direct conversation with `aci` (lowercased), created when none exists: with the default timer for new
+    /// chats, titled with the peer's known name (MSGR-2.9-IOS `PeerProfileStore`), untitled when none is known. Only
+    /// the RECEIVE path creates through here, so a conversation it creates is a message request (MSGR-5.7-IOS): an
+    /// incoming envelope from an aci with no conversation — and so no message this device ever sent it — is
+    /// `pending`. A conversation the user starts is created by `ConversationStore.openOrCreateDirectConversation`,
+    /// `accepted`.
     static func directConversation(_ db: Database, creatingFor aci: String) throws -> String {
         if let existing = try directConversation(db, of: aci) {
             return existing
@@ -245,6 +240,7 @@ extension MessageStore {
             """,
             arguments: [id, aci]
         )
+        try PeerProfileStore.refreshTitle(db, aci: aci)
         return id
     }
 
@@ -322,6 +318,7 @@ extension MessageStore {
         guard let requestState = ConversationRequestState(rawValue: conversation["request_state"]) else {
             throw MsgrStorageError.corruptRecord
         }
+        let kind: String = conversation["kind"]
         return try ConversationSnapshot(
             id: conversation["id"],
             title: conversation["title"],
@@ -339,7 +336,8 @@ extension MessageStore {
             safetyNumberChanged: conversation["safety_number_changed"],
             pinnedMessageIDs: fetchPinnedIDs(db, conversationID),
             requestState: requestState,
-            isBlocked: conversation["blocked"]
+            isBlocked: conversation["blocked"],
+            isGroup: kind == ConversationKind.group.rawValue
         )
     }
 
@@ -349,7 +347,7 @@ extension MessageStore {
         try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.title, c.timer_seconds, c.request_state, c.blocked,
+            SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked,
                 \(verifiedSQL) AS is_verified,
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
@@ -358,9 +356,5 @@ extension MessageStore {
             """,
             arguments: [conversationID]
         )
-    }
-
-    static func placeholders(_ count: Int) -> String {
-        Array(repeating: "?", count: count).joined(separator: ", ")
     }
 }

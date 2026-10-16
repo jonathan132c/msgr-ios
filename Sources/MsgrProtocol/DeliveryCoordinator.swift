@@ -38,6 +38,11 @@ public struct DrainResult: Equatable, Sendable {
 ///   it stops only BETWEEN pages and envelopes — never between an envelope's commit and its DELETE — returns what it
 ///   stored, and skips `afterDrain`; what it did not delete stays queued for the next drain. The deadline belongs to
 ///   the drain in flight: a joiner can only bring it closer, and a new drain starts without one.
+/// - Profiles (MSGR-2.9-IOS): after an envelope that stored a text — the only kind that shares a profile key — and
+/// after
+///   every full drain, `profiles.refreshPending()` runs on a task of its own, OUTSIDE the FIFO gate and after the ack
+///   decision, so a profile fetch never delays an ack or the next envelope. A fetch that failed earlier is retried
+///   there once its backoff passed, without the peer sharing the key again.
 /// - An incoming attachment message asks for its download (`onAttachmentAcked`) only AFTER its envelope was acked:
 ///   on the socket once its ack frame was sent; on the pull path through `afterDrain`, which runs after the drain's
 ///   DELETEs. `onNewText` (the notification) never starts one, and a text never asks for one (MSGR-5.5-IOS).
@@ -62,6 +67,7 @@ public actor DeliveryCoordinator {
     private let afterDrain: @Sendable () async -> Void
     private let onNewText: @Sendable (String) async -> Void
     private let onReplaced: @Sendable () async -> Void
+    private let profiles: ProfileRefresher?
     private let onAttachmentAcked: @Sendable () async -> Void
     /// Socket guids whose envelope stored an attachment message, until their ack frame was sent.
     private var attachmentsAwaitingAck: Set<String> = []
@@ -88,6 +94,7 @@ public actor DeliveryCoordinator {
         afterDrain: @escaping @Sendable () async -> Void = {},
         onNewText: @escaping @Sendable (String) async -> Void = { _ in },
         onReplaced: @escaping @Sendable () async -> Void = {},
+        profiles: ProfileRefresher? = nil,
         onAttachmentAcked: @escaping @Sendable () async -> Void = {}
     ) {
         self.processor = processor
@@ -99,6 +106,7 @@ public actor DeliveryCoordinator {
         self.afterDrain = afterDrain
         self.onNewText = onNewText
         self.onReplaced = onReplaced
+        self.profiles = profiles
         self.onAttachmentAcked = onAttachmentAcked
     }
 
@@ -252,6 +260,7 @@ public actor DeliveryCoordinator {
             guard page.more, !page.messages.isEmpty else { break }
         }
         await afterDrain()
+        refreshProfiles()
         return .success(DrainResult(newTexts: newTexts))
     }
 
@@ -296,9 +305,16 @@ public actor DeliveryCoordinator {
         let outcome = await apply(envelope)
         releaseGate()
         if let text = outcome.newText {
+            refreshProfiles()
             await onNewText(text)
         }
         return outcome
+    }
+
+    /// Starts `profiles.refreshPending()` on its own task (never awaited here, so it cannot hold the gate or an ack).
+    private func refreshProfiles() {
+        guard let profiles else { return }
+        Task { await profiles.refreshPending() }
     }
 
     private func apply(_ envelope: IncomingEnvelope) async -> Handled {

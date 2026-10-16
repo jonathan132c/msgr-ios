@@ -100,6 +100,9 @@ struct ComposerView: View {
 
     private var composerRow: some View {
         VStack(spacing: ConversationStyle.composerGap) {
+            if !model.mentionCandidates.isEmpty {
+                mentionBar
+            }
             if model.editingMessageID != nil {
                 editingBar
             } else if let quote = model.quote {
@@ -220,5 +223,34 @@ struct ComposerView: View {
             .resizable()
             .scaledToFit()
             .frame(width: ConversationStyle.iconSize, height: ConversationStyle.iconSize)
+    }
+}
+
+extension ComposerView {
+    /// @mention autocomplete (MSGR-6.3-IOS): one 44 pt button per matching member name.
+    private var mentionBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: ConversationStyle.composerGap) {
+                ForEach(model.mentionCandidates, id: \.self) { name in
+                    Button { model.insertMention(name) } label: {
+                        Text("@\(name)")
+                            .font(ConversationStyle.quoteAuthorFont)
+                            .foregroundStyle(ConversationStyle.fieldText)
+                            .padding(.horizontal, ConversationStyle.quoteHorizontalPadding)
+                            .frame(minHeight: ConversationStyle.minHitTarget)
+                            .background(
+                                ConversationStyle.quoteOnSurfaceFill,
+                                in: RoundedRectangle(
+                                    cornerRadius: ConversationStyle.quoteCornerRadius,
+                                    style: .continuous
+                                )
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("conversation-mention-\(name)")
+                }
+            }
+        }
+        .accessibilityIdentifier("conversation-mentions")
     }
 }

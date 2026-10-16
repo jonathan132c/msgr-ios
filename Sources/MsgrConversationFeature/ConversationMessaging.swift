@@ -36,6 +36,9 @@ public protocol ConversationMessaging: Sendable {
     func unblock(conversationID: String) async throws
     /// Report: block, then delete the conversation's messages and record the report on this device only.
     func report(conversationID: String) async throws
+    /// The conversation was opened (MSGR-2.9-IOS): the shell re-fetches the peer's profile when it is stale, so an
+    /// edited name reaches the header and the chat row. Best-effort; the default does nothing.
+    func conversationOpened(conversationID: String) async
     /// Strips (images), seals, uploads and sends `draft` to the conversation's peer (MSGR-5.5-IOS). Throws
     /// `AttachmentSendRefusal` — `.tooLarge`, `.rateLimited(retryAfter:)` or `.failed` — never an underlying error.
     func sendAttachment(conversationID: String, draft: AttachmentDraft) async throws
@@ -44,6 +47,10 @@ public protocol ConversationMessaging: Sendable {
     /// Disappearing messages (MSGR-5.3-IOS): set the conversation's timer to `seconds` (0 = Off), store the
     /// "You set disappearing messages to …" row and tell the peer (a `timerUpdate` document).
     func setTimer(conversationID: String, seconds: Int) async throws
+}
+
+public extension ConversationMessaging {
+    func conversationOpened(conversationID _: String) async {}
 }
 
 /// One file the user picked or recorded, as the screen hands it to the messaging layer (MSGR-5.5-IOS). The bytes are

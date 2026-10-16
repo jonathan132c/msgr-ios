@@ -116,6 +116,13 @@ struct MessageBubbleView: View {
     private var bubble: some View {
         let outgoing = row.kind == .outgoing
         return BubbleStack(spacing: outgoing ? ConversationStyle.outgoingSpacing : ConversationStyle.incomingSpacing) {
+            if let sender = row.senderName {
+                // MSGR-6.3-IOS: who wrote an incoming group message.
+                Text(sender)
+                    .font(ConversationStyle.senderNameFont)
+                    .foregroundStyle(ConversationStyle.senderName)
+                    .accessibilityIdentifier("message-sender-\(row.id)")
+            }
             if let author = row.quoteAuthor {
                 quoteBlock(author: author, text: row.quoteText ?? "", onAccent: outgoing)
                     .layoutValue(key: BubblePart.self, value: .fillsWidth)

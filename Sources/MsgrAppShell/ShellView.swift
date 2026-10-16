@@ -1,3 +1,4 @@
+import MsgrAPI
 import MsgrChatsFeature
 import MsgrDesign
 import MsgrRegistration
@@ -30,8 +31,15 @@ import SwiftUI
 /// `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below. The Privacy screen's Username row pushes the Username
 /// screen (MSGR-4.9-IOS), built per push by `usernameFactory`.
 ///
-/// Every launch of a registered device (and a completed registration) reconciles the local block flags with the
-/// server's block list (`AppEnvironment.reconcileBlocks`, MSGR-5.7-IOS), best-effort, never in a UI-test launch.
+/// Every launch of a registered device (and a completed registration or recovered launch) reconciles the local block
+/// flags with the server's block list (`AppEnvironment.reconcileBlocks`, MSGR-5.7-IOS), best-effort, never in a UI-test
+/// launch.
+///
+/// Profiles (MSGR-2.9-IOS): a registered launch and a registration completion both create the account's one profile
+/// key off the main actor (`AppEnvironment.prepareProfiles`), so an account upgraded from build 8 gets its key without
+/// re-registering. The Settings tab's Profile and Notifications rows push their screens (`profileFactory`,
+/// `notificationsFactory`). When registration completes in an active scene the delivery model's foreground — APNs
+/// registration and the permission check — runs right away rather than waiting for a scene change.
 ///
 /// Disappearing messages (MSGR-5.3-IOS): a registered device owns ONE `ExpiryJob`, activated on every return to the
 /// foreground (a sweep, then a timer armed to the nearest expiry) and deactivated in the background; delivery sweeps it
@@ -44,14 +52,18 @@ public struct ShellView: View {
     @State private var appLock: AppLockController?
     @State private var privacy: PrivacySettingsModel?
     @State private var expiryJob: ExpiryJob?
+    @State private var foregroundStarted = false
+    /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
+    @State private var groupJoin: GroupJoinState?
     @Environment(\.scenePhase) private var scenePhase
 
     public init() {
         let environment = AppEnvironment.launch
         TabBarStyle.install()
-        let route = environment.credentialStore.launchState()
+        let route = environment.launchState()
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
+            environment.prepareProfiles(credential: credential)
             let setup = environment.makePreKeySetup(credential: credential)
             _preKeySetup = State(initialValue: setup)
             _chatList = State(initialValue: environment.makeChatList(credential: credential))
@@ -72,29 +84,29 @@ public struct ShellView: View {
             switch route {
             case .needsRegistration:
                 RegistrationRootView { credential in
-                    let setup = AppEnvironment.launch.makePreKeySetup(credential: credential)
-                    setup?.start()
-                    preKeySetup = setup
-                    chatList = AppEnvironment.launch.makeChatList(credential: credential)
-                    let live = AppEnvironment.launch.makeDelivery(credential: credential, preKeySetup: setup)
-                    live?.foreground()
-                    delivery = live
-                    let lock = AppEnvironment.launch.makeAppLock()
-                    appLock = lock
-                    privacy = AppEnvironment.launch.makePrivacySettings(credential: credential, appLock: lock)
-                    AppEnvironment.launch.reconcileBlocks(credential: credential)
-                    let expiry = AppEnvironment.launch.makeExpiryJob()
-                    live?.expiryJob = expiry
-                    expiry.activate()
-                    expiryJob = expiry
-                    route = .registered(credential)
+                    installRegistration(credential)
+                }
+            case .unavailable:
+                ContentUnavailableView {
+                    Label("Unlock to open msgr", systemImage: "lock")
+                } description: {
+                    Text("Unlock your device to continue. If it is already unlocked, try again.")
+                } actions: {
+                    Button(action: retryLaunch) {
+                        Text("Try again")
+                            .frame(minHeight: MsgrMetric.minHitTarget)
+                    }
+                    .accessibilityIdentifier("launch-retry")
                 }
             case .registered:
                 if preKeySetup?.state == .reregisterRequired {
                     ReregisterRequiredView {
+                        StartupTrace.record(.reregisterRequested)
                         let signingOut = delivery
                         Task { await signingOut?.signOut() }
+                        NotificationRoute.shared.clear()
                         delivery = nil
+                        foregroundStarted = false
                         AppEnvironment.launch.credentialStore.clear()
                         preKeySetup = nil
                         chatList?.stop()
@@ -112,20 +124,17 @@ public struct ShellView: View {
                         chatList: chatList,
                         makeConversation: conversationFactory,
                         privacy: privacy,
-                        makeUsername: usernameFactory
+                        makeUsername: usernameFactory,
+                        makeProfile: profileFactory,
+                        makeNotifications: notificationsFactory
                     )
                     .overlay(alignment: .top) {
-                        if delivery?.state == .signedInElsewhere {
+                        if let groupJoin {
+                            GroupJoinBanner(state: groupJoin) { self.groupJoin = nil }
+                        } else if delivery?.state == .signedInElsewhere {
                             SignedInElsewhereBanner()
                         } else if preKeySetup?.state == .finishing {
                             FinishingSetupBanner()
-                        }
-                    }
-                    .task {
-                        preKeySetup?.start()
-                        if scenePhase == .active {
-                            delivery?.foreground()
-                            expiryJob?.activate()
                         }
                     }
                 }
@@ -134,11 +143,10 @@ public struct ShellView: View {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
-                appLock?.willEnterForeground()
-                preKeySetup?.rotateIfNeeded()
-                delivery?.foreground()
-                expiryJob?.activate()
+                retryLaunch()
+                activateServices()
             case .background:
+                foregroundStarted = false
                 appLock?.didEnterBackground()
                 delivery?.background()
                 expiryJob?.deactivate()
@@ -146,9 +154,76 @@ public struct ShellView: View {
                 break
             }
         }
+        .onChange(of: preKeySetup?.state, initial: true) { _, state in
+            if state == .reregisterRequired {
+                StartupTrace.record(.preKeyReregisterRequired)
+            }
+        }
+        .task {
+            retryLaunch()
+            preKeySetup?.start()
+            activateServices()
+        }
+        .modifier(ProtectedDataRecovery(onAvailable: retryLaunch))
+        .onOpenURL(perform: openInviteLink)
         .overlay(alignment: .bottomTrailing) { uiTestProbe }
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
         .preferredColorScheme(.dark)
+    }
+
+    /// Retry only an unreadable launch, never replace a live account or interrupt registration.
+    private func retryLaunch() {
+        guard route == .unavailable else { return }
+        let next = AppEnvironment.launch.launchState()
+        if case let .registered(credential) = next {
+            installRegistration(credential)
+        } else {
+            route = next
+        }
+    }
+
+    /// Both registration and recovery build the existing account's normal services exactly once.
+    private func installRegistration(_ credential: DeviceCredential) {
+        let environment = AppEnvironment.launch
+        environment.prepareProfiles(credential: credential)
+        let setup = environment.makePreKeySetup(credential: credential)
+        preKeySetup = setup
+        chatList = environment.makeChatList(credential: credential)
+        let live = environment.makeDelivery(credential: credential, preKeySetup: setup)
+        delivery = live
+        let lock = environment.makeAppLock()
+        appLock = lock
+        privacy = environment.makePrivacySettings(credential: credential, appLock: lock)
+        environment.reconcileBlocks(credential: credential)
+        let expiry = environment.makeExpiryJob()
+        live?.expiryJob = expiry
+        expiryJob = expiry
+        route = .registered(credential)
+        setup?.start()
+        activateServices()
+    }
+
+    /// Startup, recovery and scene callbacks can coincide; activate once per background/foreground cycle.
+    private func activateServices() {
+        guard scenePhase == .active, case .registered = route, !foregroundStarted else { return }
+        foregroundStarted = true
+        appLock?.willEnterForeground()
+        preKeySetup?.rotateIfNeeded()
+        delivery?.foreground()
+        expiryJob?.activate()
+    }
+
+    /// Invite links (MSGR-6.3-IOS): `<base>/g/<linkId>` joins the group (`POST /groups/join/{linkId}`) for the
+    /// registered credential; a pending answer shows "Waiting for an admin to approve". Other URLs are ignored.
+    private func openInviteLink(_ url: URL) {
+        let environment = AppEnvironment.launch
+        guard case let .registered(credential) = route,
+              let linkId = GroupInviteLink.linkId(from: url, base: environment.baseURL)
+        else { return }
+        groupJoin = .joining
+        Task {
+            groupJoin = await environment.joinGroup(linkId: linkId, credential: credential)
+        }
     }
 
     /// DEBUG UI-test launches only: whether the seeded view-once photo's file still exists (`UITestAttachmentProbe`).
@@ -167,6 +242,18 @@ public struct ShellView: View {
         return {
             AppEnvironment.launch.makeUsername(credential: credential, privacy: privacy)
         }
+    }
+
+    /// The Profile screen (MSGR-2.9-IOS) for the registered credential; nil before registration.
+    private var profileFactory: ProfileFactory? {
+        guard case let .registered(credential) = route else { return nil }
+        return { AppEnvironment.launch.makeProfile(credential: credential) }
+    }
+
+    /// The Notifications screen (MSGR-2.9-IOS); nil before registration.
+    private var notificationsFactory: NotificationsFactory? {
+        guard case .registered = route else { return nil }
+        return { AppEnvironment.launch.makeNotificationSetup() }
     }
 
     /// The conversation screens for the registered credential (MSGR-4.6-IOS), or nil before registration.

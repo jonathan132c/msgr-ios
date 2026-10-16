@@ -36,7 +36,7 @@ struct ConversationHeader: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: onVerify)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("conversation-safety-number")
+            .accessibilityIdentifier(content.isGroup ? "conversation-group-info" : "conversation-safety-number")
             // Disappearing messages (MSGR-5.3-IOS): the Timer screen.
             HeaderButton(
                 systemName: "timer",
@@ -80,7 +80,10 @@ struct ConversationHeader: View {
                     .foregroundStyle(ConversationStyle.headerForeground)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isButton)
-                    .accessibilityHint(ConversationPresenter.verifySafetyNumberTitle)
+                    .accessibilityHint(
+                        content.isGroup ? GroupInfoPresenter.groupInfoTitle : ConversationPresenter
+                            .verifySafetyNumberTitle
+                    )
                     .accessibilityAction { onVerify() }
                     .accessibilityIdentifier("conversation-title")
                 if content.isVerified {

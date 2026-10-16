@@ -1,0 +1,291 @@
+import MsgrCore
+import MsgrDesign
+import MsgrStorage
+import SwiftUI
+
+/// The Group info screen (MSGR-6.3-IOS), laid out as design/msgr/Group.dc.html top to bottom: Back to chats and Edit
+/// (only while `canEditInfo`), the 72 pt initials avatar with the name and member line, the action row (Call — disabled
+/// until group calls, MSGR-10.4-XREPO —, Mentions, Search, Poll — disabled, future), the Permissions card (four rows,
+/// "Admins only" / "All members", a picker for admins), the Invite link and Disappearing messages card, the admins'
+/// Requests (Approve / Reject), the Members list (You first, role lines, Admin badges) and the destructive Leave group.
+/// A pending joiner sees "Waiting for an admin to approve" instead of the roster. Every value comes from
+/// `GroupInfoStyle` and `GroupInfoPresenter`; every control is at least 44 pt. Registered as the sensitive
+/// `.conversation` screen: the roster and the group's name are conversation content.
+public struct GroupInfoScreenView: View {
+    @Bindable private var model: GroupInfoModel
+    private let onBack: @MainActor () -> Void
+    @State private var timer: TimerModel?
+    @State private var permissionPicker: GroupPermissionRow?
+
+    /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    public init(model: GroupInfoModel, onBack: @escaping @MainActor () -> Void) {
+        self.model = model
+        self.onBack = onBack
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: GroupInfoStyle.screenGap) {
+                    if let info = model.info {
+                        content(info)
+                    } else if model.phase == .failed {
+                        Text(GroupInfoPresenter.loadFailedText)
+                            .font(GroupInfoStyle.bodyFont)
+                            .foregroundStyle(GroupInfoStyle.memberLine)
+                            .padding(.horizontal, GroupInfoStyle.screenPadding)
+                            .accessibilityIdentifier("group-load-failed")
+                    }
+                }
+                .padding(.bottom, GroupInfoStyle.leaveBottomPadding)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(GroupInfoStyle.screenBackground.ignoresSafeArea())
+        .msgrSensitiveScreen(.conversation)
+        .task { await model.load() }
+        .onChange(of: model.didLeave) { _, left in
+            if left {
+                onBack()
+            }
+        }
+        .sheet(isPresented: $model.isEditing) { GroupEditSheet(model: model) }
+        .sheet(isPresented: $model.isShowingInviteLink) { InviteLinkSheet(model: model) }
+        .sheet(item: $model.matchList) { list in GroupMatchesSheet(model: model, list: list) }
+        .confirmationDialog(
+            permissionPicker?.title ?? "",
+            isPresented: isPickingPermission,
+            titleVisibility: .visible
+        ) {
+            ForEach(GroupAccess.allCases, id: \.self) { access in
+                Button(GroupInfoPresenter.value(access)) {
+                    if let row = permissionPicker {
+                        model.setPermission(row.kind, to: access)
+                    }
+                }
+            }
+        }
+        .confirmationDialog(GroupInfoPresenter.leave, isPresented: $model.isConfirmingLeave) {
+            Button(GroupInfoPresenter.leaveConfirm, role: .destructive) { model.leave() }
+        }
+        .navigationDestination(isPresented: isShowingTimer) {
+            if let timer {
+                TimerScreenView(model: timer) { self.timer = nil }
+                #if os(iOS)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .toolbar(.hidden, for: .tabBar)
+                #endif
+                    .navigationBarBackButtonHidden(true)
+            }
+        }
+    }
+
+    private var isPickingPermission: Binding<Bool> {
+        Binding(get: { permissionPicker != nil }, set: {
+            if !$0 {
+                permissionPicker = nil
+            }
+        })
+    }
+
+    private var isShowingTimer: Binding<Bool> {
+        Binding(get: { timer != nil }, set: {
+            if !$0 {
+                timer = nil
+            }
+        })
+    }
+
+    @ViewBuilder
+    private func content(_ info: GroupInfo) -> some View {
+        hero
+        actionRow
+        if info.isPending {
+            Text(GroupInfoPresenter.pendingText)
+                .font(GroupInfoStyle.bodyFont)
+                .foregroundStyle(GroupInfoStyle.rowLabel)
+                .padding(GroupInfoStyle.rowPadding)
+                .frame(maxWidth: .infinity, minHeight: GroupInfoStyle.permissionRowHeight, alignment: .leading)
+                .background(GroupInfoStyle.cardFill, in: cardShape)
+                .padding(.horizontal, GroupInfoStyle.screenPadding)
+                .accessibilityIdentifier("group-pending")
+        } else {
+            permissions(info)
+            linkAndTimerCard
+            if info.isAdmin, !info.requests.isEmpty {
+                GroupRequestsSection(model: model, requests: info.requests)
+            }
+            GroupMembersSection(members: info.members)
+        }
+        if let failure = model.failureText {
+            Text(failure)
+                .font(GroupInfoStyle.captionFont)
+                .foregroundStyle(GroupInfoStyle.failure)
+                .padding(.horizontal, GroupInfoStyle.screenPadding)
+                .accessibilityIdentifier("group-action-failed")
+        }
+        Button { model.isConfirmingLeave = true } label: {
+            Text(GroupInfoPresenter.leave)
+                .font(GroupInfoStyle.strongFont)
+                .foregroundStyle(GroupInfoStyle.leaveForeground)
+                .frame(maxWidth: .infinity, minHeight: GroupInfoStyle.leaveHeight)
+                .background(GroupInfoStyle.leaveFill, in: cardShape)
+                .contentShape(cardShape)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, GroupInfoStyle.screenPadding)
+        .accessibilityIdentifier("group-leave")
+    }
+
+    private var cardShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: GroupInfoStyle.cardCornerRadius, style: .continuous)
+    }
+
+    private var header: some View {
+        HStack {
+            Button(action: onBack) {
+                Image(systemName: "chevron.left")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: GroupInfoStyle.backIconSize, height: GroupInfoStyle.backIconSize)
+                    .foregroundStyle(GroupInfoStyle.headerForeground)
+                    .frame(width: GroupInfoStyle.minHitTarget, height: GroupInfoStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(GroupInfoPresenter.backLabel)
+            .accessibilityIdentifier("group-back")
+            Spacer(minLength: 0)
+            if model.info?.canEditInfo == true {
+                Button(GroupInfoPresenter.edit) { model.isEditing = true }
+                    .buttonStyle(.plain)
+                    .font(GroupInfoStyle.strongFont)
+                    .foregroundStyle(GroupInfoStyle.editForeground)
+                    .padding(.horizontal, GroupInfoStyle.editPadding)
+                    .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
+                    .contentShape(Rectangle())
+                    .accessibilityIdentifier("group-edit")
+            }
+        }
+        .padding(.horizontal, GroupInfoStyle.headerInset)
+        .frame(minHeight: GroupInfoStyle.headerHeight)
+    }
+
+    private var hero: some View {
+        let tint = GroupInfoStyle.tint(index: model.tintIndex)
+        return HStack(spacing: GroupInfoStyle.heroGap) {
+            Text(model.initials)
+                .font(GroupInfoStyle.avatarFont)
+                .foregroundStyle(tint.foreground)
+                .frame(width: GroupInfoStyle.avatarSize, height: GroupInfoStyle.avatarSize)
+                .background(
+                    tint.background,
+                    in: RoundedRectangle(cornerRadius: GroupInfoStyle.avatarCornerRadius, style: .continuous)
+                )
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: GroupInfoStyle.heroLineGap) {
+                Text(model.name)
+                    .font(GroupInfoStyle.nameFont)
+                    .tracking(GroupInfoStyle.nameTracking)
+                    .foregroundStyle(GroupInfoStyle.name)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("group-name")
+                Text(model.memberLine)
+                    .font(GroupInfoStyle.bodyFont)
+                    .foregroundStyle(GroupInfoStyle.memberLine)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("group-member-line")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, GroupInfoStyle.screenPadding)
+    }
+}
+
+/// The action row and the two cards (kept out of the struct body only for its length limit).
+extension GroupInfoScreenView {
+    private var actionRow: some View {
+        HStack(spacing: GroupInfoStyle.actionGap) {
+            ForEach(GroupInfoPresenter.actions, id: \.identifier) { action in
+                Button { perform(action.identifier) } label: {
+                    VStack(spacing: GroupInfoStyle.actionInnerGap) {
+                        Image(systemName: action.symbol)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: GroupInfoStyle.iconSize, height: GroupInfoStyle.iconSize)
+                        Text(action.label)
+                            .font(GroupInfoStyle.captionFont)
+                    }
+                    .foregroundStyle(GroupInfoStyle.actionForeground)
+                    .frame(maxWidth: .infinity, minHeight: GroupInfoStyle.actionHeight)
+                    .background(GroupInfoStyle.actionFill, in: cardShape)
+                    .contentShape(cardShape)
+                }
+                .buttonStyle(.plain)
+                // Call waits for group calls (MSGR-10.4-XREPO); Poll is a future ticket.
+                .disabled(!action.isEnabled)
+                .accessibilityLabel(action.label)
+                .accessibilityIdentifier(action.identifier)
+            }
+        }
+        .padding(.top, GroupInfoStyle.actionTopPadding)
+        .padding(.horizontal, GroupInfoStyle.screenPadding)
+    }
+
+    private func perform(_ identifier: String) {
+        switch identifier {
+        case "group-action-mentions": model.showMentions()
+        case "group-action-search": model.showSearch()
+        default: break
+        }
+    }
+
+    private func permissions(_ info: GroupInfo) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            GroupSectionHeader(title: GroupInfoPresenter.permissionsTitle, identifier: "group-permissions-title")
+            VStack(spacing: 0) {
+                let rows = model.permissionRows
+                ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                    GroupValueRow(
+                        title: row.title,
+                        value: row.value,
+                        identifier: row.identifier,
+                        height: GroupInfoStyle.permissionRowHeight,
+                        showsDivider: index < rows.count - 1,
+                        action: info.isAdmin ? { permissionPicker = row } : nil
+                    )
+                }
+            }
+            .background(GroupInfoStyle.cardFill, in: cardShape)
+        }
+        .padding(.horizontal, GroupInfoStyle.screenPadding)
+    }
+
+    private var linkAndTimerCard: some View {
+        VStack(spacing: 0) {
+            GroupValueRow(
+                title: GroupInfoPresenter.inviteLinkTitle,
+                value: model.inviteLinkValue,
+                identifier: "group-invite-link",
+                height: GroupInfoStyle.linkRowHeight,
+                showsDivider: true,
+                symbol: "link",
+                action: { model.isShowingInviteLink = true }
+            )
+            GroupValueRow(
+                title: GroupInfoPresenter.disappearingTitle,
+                value: model.timerValue,
+                identifier: "group-disappearing",
+                height: GroupInfoStyle.linkRowHeight,
+                showsDivider: false,
+                symbol: "timer",
+                action: model.info?.canEditInfo == true ? { timer = model.makeTimerModel() } : nil
+            )
+        }
+        .background(GroupInfoStyle.cardFill, in: cardShape)
+        .padding(.horizontal, GroupInfoStyle.screenPadding)
+    }
+}

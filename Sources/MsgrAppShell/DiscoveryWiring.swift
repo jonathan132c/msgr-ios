@@ -1,0 +1,92 @@
+import Foundation
+import MsgrAPI
+import MsgrChatsFeature
+import MsgrCore
+import MsgrStorage
+
+/// Find contacts' live seam (MSGR-2.9-IOS): the address book (`ContactNumberSource`), each number normalised to E.164
+/// with the device region's calling code (`E164(addressBook:defaultCallingCode:)`; a number that does not normalise is
+/// skipped, never guessed), MsgrAPI's `DiscoveryManager` (only HMAC hashes leave), and the matches stored as hashes
+/// and acis in `DiscoveredContactStore`. Contact names are joined back to the matches in memory, for the picker only.
+/// A contact with no name shows as "Contact on msgr", never as its number.
+struct LiveContactDiscovery: ContactDiscovering {
+    let source: any ContactNumberSource
+    let manager: DiscoveryManager
+    let store: @Sendable () throws -> DiscoveredContactStore
+    let region: CallingCode
+    let now: @Sendable () -> Date
+
+    func access() async -> ContactsAccess {
+        source.access()
+    }
+
+    func requestAccess() async -> ContactsAccess {
+        guard source.access() == .notDetermined else { return source.access() }
+        return await source.requestAccess()
+    }
+
+    func discover() async throws(ContactDiscoveryFailure) -> [DiscoveredContact] {
+        let access = source.access()
+        guard access == .authorized || access == .limited else { return [] }
+        let contacts: [AddressBookContact]
+        do {
+            contacts = try source.contacts()
+        } catch {
+            throw .failed
+        }
+        var names: [E164: String] = [:]
+        for contact in contacts {
+            for raw in contact.numbers {
+                guard let number = E164(addressBook: raw, defaultCallingCode: region), names[number] == nil else {
+                    continue
+                }
+                names[number] = contact.displayName
+            }
+        }
+        let outcome: DiscoveryOutcome
+        do throws(DiscoveryFailure) {
+            outcome = try await manager.discover(Array(names.keys))
+        } catch .rateLimited {
+            throw .rateLimited
+        } catch {
+            throw .failed
+        }
+        let matches = outcome.matches.map { DiscoveredMatch(numberHash: $0.numberHash, aci: $0.aci) }
+        try? store().replaceMatches(matches, now: Int64((now().timeIntervalSince1970 * 1000).rounded()))
+        var seen = Set<String>()
+        return outcome.matches.compactMap { match in
+            guard seen.insert(match.aci).inserted else { return nil }
+            let name = names[match.number]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return DiscoveredContact(aci: match.aci, displayName: name.isEmpty ? "Contact on msgr" : name)
+        }
+    }
+
+    /// The calling code national numbers are read with: the device region's, else +1.
+    static func deviceRegion(_ locale: Locale = .current) -> CallingCode {
+        locale.region.flatMap { CallingCode.forRegion($0.identifier) } ?? .unitedStates
+    }
+}
+
+extension AppEnvironment {
+    /// Find contacts for `credential`, or nil where there is no address book (the macOS package build). Building it
+    /// never asks for Contacts access. A DEBUG UI-test launch gets the scripted one (`-msgr-ui-test-contacts`) or none.
+    func makeContactDiscovery(credential: DeviceCredential) -> (any ContactDiscovering)? {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return UITestLaunchMode.contactDiscovery()
+            }
+        #endif
+        #if canImport(Contacts) && os(iOS)
+            let launchDatabase = database
+            return LiveContactDiscovery(
+                source: LiveContactsNumberSource(),
+                manager: DiscoveryManager(client: MsgrClient(baseURL: baseURL, credential: credential)),
+                store: { try DiscoveredContactStore(database: launchDatabase.database()) },
+                region: LiveContactDiscovery.deviceRegion(),
+                now: { Date() }
+            )
+        #else
+            return nil
+        #endif
+    }
+}

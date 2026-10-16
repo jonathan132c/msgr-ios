@@ -2,6 +2,7 @@
     import Foundation
     import MsgrAPI
     import UIKit
+    import UserNotifications
 
     /// The app delegate the thin `@main` entry adapts (`@UIApplicationDelegateAdaptor`), for the APNs callbacks SwiftUI
     /// has no scene-level hook for (MSGR-4.7-IOS). Every behaviour lives here, in the shell, behind `DeliveryHub`:
@@ -16,16 +17,28 @@
     /// - a relaunch for the attachment background session (MSGR-5.5-IOS) hands its completion handler to
     ///   `BackgroundAttachmentTransport`, which calls it once the session delivered its events.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
-    public final class MsgrAppDelegate: NSObject, UIApplicationDelegate {
+    public final class MsgrAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
         public func application(
             _ application: UIApplication,
             didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
         ) -> Bool {
+            UNUserNotificationCenter.current().delegate = self
             AppSwitcherShield.install()
             if DeliveryHub.resolve() != nil {
                 application.registerForRemoteNotifications()
             }
             return true
+        }
+
+        public nonisolated func userNotificationCenter(
+            _: UNUserNotificationCenter,
+            didReceive response: UNNotificationResponse
+        ) async {
+            guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+                  let messageID = response.notification.request.content
+                  .userInfo[NotificationRoute.messageKey] as? String
+            else { return }
+            await MainActor.run { NotificationRoute.shared.receive(messageID: messageID) }
         }
 
         public func application(

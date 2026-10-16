@@ -34,13 +34,13 @@ extension MsgrSignalProtocolStore: IdentityKeyStore {
     public func saveIdentity(
         _ identity: IdentityKey,
         for address: ProtocolAddress,
-        context _: StoreContext
+        context: StoreContext
     ) throws -> IdentityChange {
         let name = address.name
         let deviceId = address.deviceId
         let newKey = identity.serialize()
         let changedAt = Int64((now().timeIntervalSince1970 * 1000).rounded())
-        return try database.queue.write { db in
+        return try database.withProtocolDatabase(context: context) { db in
             let existing = try Data.fetchOne(
                 db,
                 sql: "SELECT identity_key FROM identity_keys WHERE address = ? AND device_id = ?",
@@ -74,7 +74,7 @@ extension MsgrSignalProtocolStore: IdentityKeyStore {
         _ identity: IdentityKey,
         for address: ProtocolAddress,
         direction: Direction,
-        context _: StoreContext
+        context: StoreContext
     ) throws -> Bool {
         if direction == .receiving {
             return true
@@ -82,7 +82,7 @@ extension MsgrSignalProtocolStore: IdentityKeyStore {
         let name = address.name
         let deviceId = address.deviceId
         let candidate = identity.serialize()
-        return try database.queue.write { db in
+        return try database.withProtocolDatabase(context: context) { db in
             guard let row = try Row.fetchOne(
                 db,
                 sql: "SELECT identity_key, trust FROM identity_keys WHERE address = ? AND device_id = ?",
@@ -95,10 +95,11 @@ extension MsgrSignalProtocolStore: IdentityKeyStore {
         }
     }
 
-    public func identity(for address: ProtocolAddress, context _: StoreContext) throws -> IdentityKey? {
+    public func identity(for address: ProtocolAddress, context: StoreContext) throws -> IdentityKey? {
         let bytes = try recordBytes(
             sql: "SELECT identity_key FROM identity_keys WHERE address = ? AND device_id = ?",
-            arguments: [address.name, address.deviceId]
+            arguments: [address.name, address.deviceId],
+            context: context
         )
         return try bytes.map { try IdentityKey(bytes: $0) }
     }

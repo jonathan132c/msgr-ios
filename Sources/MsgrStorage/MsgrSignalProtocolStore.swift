@@ -6,8 +6,8 @@ import MsgrSecurity
 /// LibSignalClient's six protocol stores over the encrypted database, as one object.
 ///
 /// Invariants:
-/// - Every method body is exactly one `database.queue.write` transaction (reads included), and nothing calls back into
-///   LibSignalClient from inside it — GRDB forbids re-entering the queue.
+/// - Callbacks use one `database.queue.write` transaction (reads included), or reuse the connection owned by
+///   `withTransaction` through its scoped StoreContext. LibSignal never re-enters the GRDB queue.
 /// - Records are stored as their `serialize()` bytes and rebuilt only through LibSignalClient's `init(bytes:)`;
 ///   no field of a record is ever parsed here.
 /// - `identityKeyPair()` and `localRegistrationId()` read the Keychain items registration wrote (`CredentialStore`);
@@ -21,7 +21,7 @@ import MsgrSecurity
 ///   `identityChanged` system row is inserted into the peer's direct conversation (when one exists) at `now()`, once
 ///   per new key — another device row already holding the new key means the notice was already written. The unread
 ///   count is not touched.
-/// - The `context` parameter is ignored. Nothing here logs.
+/// - A scoped context is valid only inside its synchronous operation, on its owning queue. Nothing here logs.
 public final class MsgrSignalProtocolStore: Sendable {
     let database: MsgrDatabase
     let keychain: any KeychainStoring
@@ -92,13 +92,15 @@ public final class MsgrSignalProtocolStore: Sendable {
     }
 
     /// Archives the current session state for `address` (a 409 extra device or a 410 stale one), so the next send
-    /// fetches a fresh bundle instead of encrypting to it. A no-op when no session is stored. Load and store are each
-    /// their own transaction; LibSignalClient runs between them, never inside one.
+    /// fetches a fresh bundle instead of encrypting to it. A no-op when no session is stored. The load, transform and
+    /// store share one transaction, so another protocol operation cannot overwrite its update.
     public func archiveSession(for address: ProtocolAddress) throws {
-        guard let bytes = try sessionBytes(for: address) else { return }
-        let record = try SessionRecord(bytes: bytes)
-        record.archiveCurrentState()
-        try storeSession(record, for: address, context: NullContext())
+        try withTransaction { context in
+            guard let bytes = try sessionBytes(for: address, context: context) else { return }
+            let record = try SessionRecord(bytes: bytes)
+            record.archiveCurrentState()
+            try storeSession(record, for: address, context: context)
+        }
     }
 
     /// Archives every stored device session of `name` (an aci) through `archiveSession(for:)`: Reset secure session
@@ -111,14 +113,20 @@ public final class MsgrSignalProtocolStore: Sendable {
     }
 
     /// One statement's single BLOB, read inside the write queue.
-    func recordBytes(sql: String, arguments: StatementArguments) throws -> Data? {
-        try database.queue.write { db in try Data.fetchOne(db, sql: sql, arguments: arguments) }
+    func recordBytes(
+        sql: String,
+        arguments: StatementArguments,
+        context: StoreContext = NullContext()
+    ) throws -> Data? {
+        try database
+            .withProtocolDatabase(context: context) { db in try Data.fetchOne(db, sql: sql, arguments: arguments) }
     }
 
-    private func sessionBytes(for address: ProtocolAddress) throws -> Data? {
+    private func sessionBytes(for address: ProtocolAddress, context: StoreContext = NullContext()) throws -> Data? {
         try recordBytes(
             sql: "SELECT record FROM sessions WHERE address = ? AND device_id = ?",
-            arguments: [address.name, address.deviceId]
+            arguments: [address.name, address.deviceId],
+            context: context
         )
     }
 }
@@ -126,16 +134,20 @@ public final class MsgrSignalProtocolStore: Sendable {
 // MARK: PreKeyStore
 
 extension MsgrSignalProtocolStore: PreKeyStore {
-    public func loadPreKey(id: UInt32, context _: StoreContext) throws -> PreKeyRecord {
-        guard let bytes = try recordBytes(sql: "SELECT record FROM pre_keys WHERE id = ?", arguments: [id]) else {
+    public func loadPreKey(id: UInt32, context: StoreContext) throws -> PreKeyRecord {
+        guard let bytes = try recordBytes(
+            sql: "SELECT record FROM pre_keys WHERE id = ?",
+            arguments: [id],
+            context: context
+        ) else {
             throw SignalError.invalidKeyIdentifier("no prekey with this identifier")
         }
         return try PreKeyRecord(bytes: bytes)
     }
 
-    public func storePreKey(_ record: PreKeyRecord, id: UInt32, context _: StoreContext) throws {
+    public func storePreKey(_ record: PreKeyRecord, id: UInt32, context: StoreContext) throws {
         let bytes = record.serialize()
-        try database.queue.write { db in
+        try database.withProtocolDatabase(context: context) { db in
             try db.execute(
                 sql: "INSERT OR REPLACE INTO pre_keys (id, record) VALUES (?, ?)",
                 arguments: [id, bytes]
@@ -143,8 +155,8 @@ extension MsgrSignalProtocolStore: PreKeyStore {
         }
     }
 
-    public func removePreKey(id: UInt32, context _: StoreContext) throws {
-        try database.queue.write { db in
+    public func removePreKey(id: UInt32, context: StoreContext) throws {
+        try database.withProtocolDatabase(context: context) { db in
             try db.execute(sql: "DELETE FROM pre_keys WHERE id = ?", arguments: [id])
         }
     }
@@ -153,18 +165,22 @@ extension MsgrSignalProtocolStore: PreKeyStore {
 // MARK: SignedPreKeyStore
 
 extension MsgrSignalProtocolStore: SignedPreKeyStore {
-    public func loadSignedPreKey(id: UInt32, context _: StoreContext) throws -> SignedPreKeyRecord {
-        let bytes = try recordBytes(sql: "SELECT record FROM signed_pre_keys WHERE id = ?", arguments: [id])
+    public func loadSignedPreKey(id: UInt32, context: StoreContext) throws -> SignedPreKeyRecord {
+        let bytes = try recordBytes(
+            sql: "SELECT record FROM signed_pre_keys WHERE id = ?",
+            arguments: [id],
+            context: context
+        )
         guard let bytes else {
             throw SignalError.invalidKeyIdentifier("no signed prekey with this identifier")
         }
         return try SignedPreKeyRecord(bytes: bytes)
     }
 
-    public func storeSignedPreKey(_ record: SignedPreKeyRecord, id: UInt32, context _: StoreContext) throws {
+    public func storeSignedPreKey(_ record: SignedPreKeyRecord, id: UInt32, context: StoreContext) throws {
         let bytes = record.serialize()
         let createdAt = Int64(clamping: record.timestamp)
-        try database.queue.write { db in
+        try database.withProtocolDatabase(context: context) { db in
             try db.execute(
                 sql: "INSERT OR REPLACE INTO signed_pre_keys (id, record, created_at) VALUES (?, ?, ?)",
                 arguments: [id, bytes, createdAt]
@@ -176,8 +192,12 @@ extension MsgrSignalProtocolStore: SignedPreKeyStore {
 // MARK: KyberPreKeyStore
 
 extension MsgrSignalProtocolStore: KyberPreKeyStore {
-    public func loadKyberPreKey(id: UInt32, context _: StoreContext) throws -> KyberPreKeyRecord {
-        let bytes = try recordBytes(sql: "SELECT record FROM kyber_pre_keys WHERE id = ?", arguments: [id])
+    public func loadKyberPreKey(id: UInt32, context: StoreContext) throws -> KyberPreKeyRecord {
+        let bytes = try recordBytes(
+            sql: "SELECT record FROM kyber_pre_keys WHERE id = ?",
+            arguments: [id],
+            context: context
+        )
         guard let bytes else {
             throw SignalError.invalidKeyIdentifier("no kyber prekey with this identifier")
         }
@@ -185,10 +205,10 @@ extension MsgrSignalProtocolStore: KyberPreKeyStore {
     }
 
     /// Stores (or replaces) a Kyber prekey; a replaced record starts unused again.
-    public func storeKyberPreKey(_ record: KyberPreKeyRecord, id: UInt32, context _: StoreContext) throws {
+    public func storeKyberPreKey(_ record: KyberPreKeyRecord, id: UInt32, context: StoreContext) throws {
         let bytes = record.serialize()
         let createdAt = Int64(clamping: record.timestamp)
-        try database.queue.write { db in
+        try database.withProtocolDatabase(context: context) { db in
             try db.execute(
                 sql: "INSERT OR REPLACE INTO kyber_pre_keys (id, record, created_at, used) VALUES (?, ?, ?, 0)",
                 arguments: [id, bytes, createdAt]
@@ -209,10 +229,10 @@ extension MsgrSignalProtocolStore: KyberPreKeyStore {
         id: UInt32,
         signedPreKeyId: UInt32,
         baseKey: PublicKey,
-        context _: StoreContext
+        context: StoreContext
     ) throws {
         let baseKeyBytes = baseKey.serialize()
-        let outcome: KyberUse = try database.queue.write { db in
+        let outcome: KyberUse = try database.withProtocolDatabase(context: context) { db in
             guard let row = try Row.fetchOne(
                 db,
                 sql: "SELECT used, last_resort FROM kyber_pre_keys WHERE id = ?",
@@ -263,28 +283,28 @@ private enum KyberUse {
 // MARK: SessionStore
 
 extension MsgrSignalProtocolStore: SessionStore {
-    public func loadSession(for address: ProtocolAddress, context _: StoreContext) throws -> SessionRecord? {
-        let bytes = try sessionBytes(for: address)
+    public func loadSession(for address: ProtocolAddress, context: StoreContext) throws -> SessionRecord? {
+        let bytes = try sessionBytes(for: address, context: context)
         return try bytes.map { try SessionRecord(bytes: $0) }
     }
 
     public func loadExistingSessions(
         for addresses: [ProtocolAddress],
-        context _: StoreContext
+        context: StoreContext
     ) throws -> [SessionRecord] {
         try addresses.map { address in
-            guard let bytes = try sessionBytes(for: address) else {
+            guard let bytes = try sessionBytes(for: address, context: context) else {
                 throw SignalError.sessionNotFound("no session for a requested address")
             }
             return try SessionRecord(bytes: bytes)
         }
     }
 
-    public func storeSession(_ record: SessionRecord, for address: ProtocolAddress, context _: StoreContext) throws {
+    public func storeSession(_ record: SessionRecord, for address: ProtocolAddress, context: StoreContext) throws {
         let bytes = record.serialize()
         let name = address.name
         let deviceId = address.deviceId
-        try database.queue.write { db in
+        try database.withProtocolDatabase(context: context) { db in
             try db.execute(
                 sql: "INSERT OR REPLACE INTO sessions (address, device_id, record) VALUES (?, ?, ?)",
                 arguments: [name, deviceId, bytes]
@@ -300,13 +320,13 @@ extension MsgrSignalProtocolStore: SenderKeyStore {
         from sender: ProtocolAddress,
         distributionId: UUID,
         record: SenderKeyRecord,
-        context _: StoreContext
+        context: StoreContext
     ) throws {
         let bytes = record.serialize()
         let name = sender.name
         let deviceId = sender.deviceId
         let distribution = distributionId.uuidString
-        try database.queue.write { db in
+        try database.withProtocolDatabase(context: context) { db in
             try db.execute(
                 sql: """
                 INSERT OR REPLACE INTO sender_keys (sender, device_id, distribution_id, record) VALUES (?, ?, ?, ?)
@@ -319,11 +339,12 @@ extension MsgrSignalProtocolStore: SenderKeyStore {
     public func loadSenderKey(
         from sender: ProtocolAddress,
         distributionId: UUID,
-        context _: StoreContext
+        context: StoreContext
     ) throws -> SenderKeyRecord? {
         let bytes = try recordBytes(
             sql: "SELECT record FROM sender_keys WHERE sender = ? AND device_id = ? AND distribution_id = ?",
-            arguments: [sender.name, sender.deviceId, distributionId.uuidString]
+            arguments: [sender.name, sender.deviceId, distributionId.uuidString],
+            context: context
         )
         return try bytes.map { try SenderKeyRecord(bytes: $0) }
     }

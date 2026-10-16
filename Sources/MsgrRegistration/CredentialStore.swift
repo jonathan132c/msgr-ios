@@ -7,8 +7,25 @@ import MsgrSecurity
 public enum LaunchState: Equatable, Sendable {
     /// No complete registration is stored: show registration.
     case needsRegistration
+    /// Protected storage cannot be read yet: wait and retry without offering registration.
+    case unavailable
     /// A complete registration is stored: show the tab shell.
     case registered(DeviceCredential)
+}
+
+/// A fixed diagnostic identifier, independent of every credential value and underlying error description.
+public enum LaunchReason: String, Equatable, Sendable {
+    case protectedDataUnavailable
+    case readFailed
+    case registrationMissing
+    case registrationInvalid
+    case registered
+}
+
+/// The routing decision and its payload-free reason from the SAME read, so diagnostics never perform another read.
+public struct LaunchInspection: Equatable, Sendable {
+    public let state: LaunchState
+    public let reason: LaunchReason
 }
 
 /// Writes and reads the registration's Keychain items as one unit, and decides launch routing from them.
@@ -51,8 +68,17 @@ public struct CredentialStore: Sendable {
     /// `.registered` only for a complete, well-formed registration; anything partial or corrupt is deleted.
     ///
     /// A Keychain READ error (for example the item is not accessible yet) deletes nothing and reports
-    /// `.needsRegistration`, so a transient failure can never destroy a good credential.
-    public func launchState() -> LaunchState {
+    /// `.unavailable`, so a transient failure neither destroys a good credential nor offers registration.
+    /// The protected-data preflight prevents a locked launch from interpreting inaccessible items as missing.
+    public func launchState(protectedDataAvailable: Bool = true) -> LaunchState {
+        inspectLaunch(protectedDataAvailable: protectedDataAvailable).state
+    }
+
+    /// Performs the normal launch check once and adds only a fixed reason. It preserves the routing/storage policy.
+    public func inspectLaunch(protectedDataAvailable: Bool = true) -> LaunchInspection {
+        guard protectedDataAvailable else {
+            return LaunchInspection(state: .unavailable, reason: .protectedDataUnavailable)
+        }
         let credentialData: Data?
         let pairData: Data?
         let registrationIdData: Data?
@@ -61,9 +87,11 @@ public struct CredentialStore: Sendable {
             pairData = try keychain.get(.identityKeyPair)
             registrationIdData = try keychain.get(.registrationId)
         } catch {
-            return .needsRegistration
+            return LaunchInspection(state: .unavailable, reason: .readFailed)
         }
-        guard let credentialData else { return .needsRegistration }
+        guard let credentialData else {
+            return LaunchInspection(state: .needsRegistration, reason: .registrationMissing)
+        }
         guard let stored = try? JSONDecoder().decode(StoredCredential.self, from: credentialData),
               let pairData, (try? IdentityKeyPair(bytes: pairData)) != nil,
               let registrationIdData,
@@ -72,9 +100,9 @@ public struct CredentialStore: Sendable {
               RegistrationMaterial.registrationIdRange.contains(registrationId)
         else {
             clear()
-            return .needsRegistration
+            return LaunchInspection(state: .needsRegistration, reason: .registrationInvalid)
         }
-        return .registered(stored.credential)
+        return LaunchInspection(state: .registered(stored.credential), reason: .registered)
     }
 
     /// Best-effort delete of every registration item.

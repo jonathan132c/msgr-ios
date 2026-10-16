@@ -288,11 +288,10 @@ enum MsgrMigrations {
             END;
             """)
         }
-        // v9_disappearing shipped first (MSGR-5.3-IOS), so v9_attachments (MSGR-5.5-IOS) follows it, and
-        // v10_interactions_requests (MSGR-5.7-IOS) follows both: a fresh install and an upgraded device apply the same
-        // order.
-        registerDisappearing(&migrator)
-        registerAttachments(in: &migrator)
+        // The shipped feature migrations (v9_disappearing, v9_attachments, the groups, profiles and discoverability
+        // ones) run first, in their shipped order; v10_interactions_requests (MSGR-5.7-IOS) follows all of them, so a
+        // fresh install and an upgraded device apply the same order.
+        registerFeatureMigrations(&migrator)
         registerInteractionsRequests(&migrator)
         return migrator
     }
@@ -313,6 +312,11 @@ extension MsgrMigrations {
         "v8_identity_change",
         "v9_disappearing",
         "v9_attachments",
+        "v10_groups",
+        "v11_group_confirmation",
+        "v9_profiles",
+        "v9_discovery",
+        "v10_discoverability_intent",
         "v10_interactions_requests",
     ]
 }

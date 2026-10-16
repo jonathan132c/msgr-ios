@@ -15,6 +15,10 @@ import MsgrCore
 ///   refuses is `.corruptRecord`, never shown.
 /// - A row that does not hold what its columns promise (an unknown visibility) is `.corruptRecord`, never guessed.
 /// - The registration lock is stored only as the server's last confirmed on/off; no PIN is representable here.
+/// - "Who can find me by number" (`find_by_number`, v9, MSGR-2.9-IOS) is stored with whether the server confirmed it
+///   (`discoverability_synced`): a `write` that changes it clears the flag in the same statement, and only
+///   `markDiscoverabilitySynced` for the value the server confirmed sets it again, so a change is re-sent until the
+///   server has it.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class PreferencesStore: Sendable {
     private let database: MsgrDatabase
@@ -42,6 +46,7 @@ public final class PreferencesStore: Sendable {
               let blockScreenshots = row["block_screenshots"] as Bool?,
               let alwaysRelayCalls = row["always_relay_calls"] as Bool?,
               let registrationLockOn = row["registration_lock"] as Bool?,
+              let findByNumber = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:)),
               let defaultTimerSeconds = row["default_timer_seconds"] as Int?,
               defaultTimerSeconds >= 0
         else {
@@ -55,6 +60,7 @@ public final class PreferencesStore: Sendable {
             blockScreenshots: blockScreenshots,
             alwaysRelayCalls: alwaysRelayCalls,
             registrationLockOn: registrationLockOn,
+            findByNumber: findByNumber,
             defaultTimerSeconds: defaultTimerSeconds
         )
     }
@@ -68,9 +74,9 @@ public final class PreferencesStore: Sendable {
                     sql: """
                     INSERT INTO preferences (
                         id, read_receipts, typing_indicators, number_visibility, app_lock, block_screenshots,
-                        always_relay_calls, registration_lock, default_timer_seconds
+                        always_relay_calls, registration_lock, find_by_number, default_timer_seconds
                     )
-                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         read_receipts = excluded.read_receipts,
                         typing_indicators = excluded.typing_indicators,
@@ -79,6 +85,13 @@ public final class PreferencesStore: Sendable {
                         block_screenshots = excluded.block_screenshots,
                         always_relay_calls = excluded.always_relay_calls,
                         registration_lock = excluded.registration_lock,
+                        discoverability_chosen = CASE
+                            WHEN find_by_number = excluded.find_by_number THEN discoverability_chosen ELSE 1
+                        END,
+                        discoverability_synced = CASE
+                            WHEN find_by_number = excluded.find_by_number THEN discoverability_synced ELSE 0
+                        END,
+                        find_by_number = excluded.find_by_number,
                         default_timer_seconds = excluded.default_timer_seconds
                     """,
                     arguments: [
@@ -89,6 +102,7 @@ public final class PreferencesStore: Sendable {
                         preferences.blockScreenshots,
                         preferences.alwaysRelayCalls,
                         preferences.registrationLockOn,
+                        preferences.findByNumber.rawValue,
                         DisappearingTimer.normalized(preferences.defaultTimerSeconds),
                     ]
                 )
@@ -124,6 +138,77 @@ public final class PreferencesStore: Sendable {
                 return db.changesCount
             }
             guard changed == 1 else { throw MsgrStorageError.writeFailed }
+        } catch {
+            throw .writeFailed
+        }
+    }
+
+    /// Nil means this device has no confirmed or explicit choice. It must not infer the remote account's state.
+    public func discoverabilityChoice() throws(MsgrStorageError) -> FindByNumber? {
+        do {
+            return try database.queue.read { db in
+                guard let row = try Row.fetchOne(db, sql: "SELECT * FROM preferences WHERE id = 1"),
+                      let chosen = row["discoverability_chosen"] as Bool?,
+                      let value = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:))
+                else { throw MsgrStorageError.corruptRecord }
+                return chosen ? value : nil
+            }
+        } catch { throw .readFailed }
+    }
+
+    /// An explicit picker action, including Everyone when the installation default already reads Everyone.
+    public func writeDiscoverabilityChoice(_ value: FindByNumber) throws(MsgrStorageError) {
+        do {
+            try database.queue.write { db in
+                try db.execute(sql: """
+                UPDATE preferences SET discoverability_synced = CASE
+                    WHEN discoverability_chosen = 1 AND find_by_number = ? THEN discoverability_synced ELSE 0 END,
+                    discoverability_chosen = 1, find_by_number = ? WHERE id = 1
+                """, arguments: [value.rawValue, value.rawValue])
+                guard db.changesCount == 1 else { throw MsgrStorageError.writeFailed }
+            }
+        } catch { throw .writeFailed }
+    }
+
+    /// The stored "Who can find me by number" when the server has not confirmed it yet, else nil.
+    public func pendingDiscoverability() throws(MsgrStorageError) -> FindByNumber? {
+        let row: Row?
+        do {
+            row = try database.queue.read { db in
+                try Row.fetchOne(
+                    db,
+                    sql: """
+                    SELECT find_by_number, discoverability_synced, discoverability_chosen
+                    FROM preferences WHERE id = 1
+                    """
+                )
+            }
+        } catch {
+            throw .readFailed
+        }
+        guard let row,
+              let value = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:)),
+              let chosen = row["discoverability_chosen"] as Bool?,
+              let synced = row["discoverability_synced"] as Bool?
+        else { throw .corruptRecord }
+        return chosen && !synced ? value : nil
+    }
+
+    /// The server answered 2xx to `PUT /accounts/discoverability` for `value`: marks it synced. False (nothing
+    /// written) when the stored value changed meanwhile, so the newer choice is still sent.
+    @discardableResult
+    public func markDiscoverabilitySynced(_ value: FindByNumber) throws(MsgrStorageError) -> Bool {
+        do {
+            return try database.queue.write { db in
+                try db.execute(
+                    sql: """
+                    UPDATE preferences SET discoverability_synced = 1
+                    WHERE id = 1 AND discoverability_chosen = 1 AND find_by_number = ?
+                    """,
+                    arguments: [value.rawValue]
+                )
+                return db.changesCount == 1
+            }
         } catch {
             throw .writeFailed
         }

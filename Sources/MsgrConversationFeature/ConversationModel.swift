@@ -109,6 +109,9 @@ public final class ConversationModel {
         }
     }
 
+    /// The group's member names (this account excluded), loaded once the snapshot says it is a group (MSGR-6.3-IOS).
+    public internal(set) var rosterNames: [String] = []
+
     /// Whether the conversation is on screen (set by the view's appear / disappear).
     public var isVisible = false {
         didSet { reportViewedIfNeeded() }
@@ -131,6 +134,8 @@ public final class ConversationModel {
     /// The in-flight `recorder.start()`: a stop or cancel awaits it, so a release before start completes still stops.
     @ObservationIgnored var recordingStart: Task<Void, Never>?
     @ObservationIgnored let safetyNumbers: any SafetyNumberVerifying
+    @ObservationIgnored let groups: any GroupManaging
+    @ObservationIgnored var rosterLoaded = false
     @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored let presenter: ConversationPresenter
@@ -156,6 +161,7 @@ public final class ConversationModel {
         attachments: any ConversationAttachmentAccess = NoopConversationAttachmentAccess(),
         recorder: (any VoiceRecording)? = nil,
         safetyNumbers: any SafetyNumberVerifying = NoopSafetyNumbers(),
+        groups: any GroupManaging = NoopGroupManaging(),
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
@@ -167,6 +173,7 @@ public final class ConversationModel {
         attachmentAccess = attachments
         self.recorder = recorder
         self.safetyNumbers = safetyNumbers
+        self.groups = groups
         self.now = now
         self.sleep = sleep
         presenter = ConversationPresenter(calendar: calendar, locale: locale)
@@ -174,7 +181,8 @@ public final class ConversationModel {
 
     // MARK: - Lifecycle
 
-    /// Opens the store and starts observing the conversation. Idempotent while an observation runs.
+    /// Opens the store and starts observing the conversation, and asks the shell to refresh a stale peer profile
+    /// (MSGR-2.9-IOS; the title then arrives through the same observation). Idempotent while an observation runs.
     public func start() {
         guard observation == nil else { return }
         let store: MessageStore
@@ -185,6 +193,9 @@ public final class ConversationModel {
             return
         }
         self.store = store
+        let messaging = messaging
+        let conversationID = conversationID
+        Task { await messaging.conversationOpened(conversationID: conversationID) }
         let stream = store.conversation(conversationID)
         fetchPendingAttachments()
         observation = Task { [weak self] in
@@ -310,6 +321,7 @@ public final class ConversationModel {
         phase = .ready
         refreshTyping()
         reportViewedIfNeeded()
+        loadRosterIfNeeded()
     }
 
     /// Shows or clears the typing row for the latest snapshot, and schedules the 15 s expiry.
@@ -355,7 +367,8 @@ public final class ConversationModel {
     }
 }
 
-/// Kept outside the class body (its length limit); the composer and the edit path both send typing through it.
+/// Kept outside the class body (its length limit); the composer and the edit path both send typing through it. The
+/// Verify safety number and Timer screen models live in `ConversationModel+Screens`.
 extension ConversationModel {
     func sendTyping(_ action: TypingAction) {
         let messaging = messaging

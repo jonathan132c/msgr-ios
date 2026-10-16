@@ -1,0 +1,95 @@
+# MSGR-2.9-IOS — private profiles, contact discovery, discoverability, profile-key sharing.
+#
+# What iOS SENDS (exposes) and what it DECODES from msgr-server (dependsOn). The wire shapes are the
+# Codable bodies in Sources/MsgrAPI/WireTypes+Profile.swift; the server routes are MSGR-2.2-SERVER
+# (src/profiles/routes.ts) and MSGR-2.3-SERVER (src/discovery/routes.ts) on msgr-server main.
+# Contract names match MSGR-2.8-ANDROID's record so both clients pin the same shapes.
+#
+# Cross-repo guarantees this client relies on but does not implement (server-owned, already tested there):
+#   - an account with byNumber:false is never returned by POST /discovery/numbers
+#     (msgr-server src/discovery/routes.test.ts "AC1: an account with byNumber: false is absent ...");
+#   - GET /profile/{aci} returns the stored ciphertexts verbatim plus the public identityKey
+#     (msgr-server src/profiles/routes.ts, required: [nameCiphertext, aboutCiphertext, identityKey]).
+# iOS proves it SENDS byNumber:false (Tests/MsgrAPITests/ProfileRoutesTests.swift,
+# Tests/MsgrAppShellTests/ProfileWiringTests.swift) and that its sealed profile round-trips through
+# the PUT/GET bodies (Tests/MsgrProtocolTests/ProfileManagerTests.swift, ProfileLifecycleTests.swift).
+key: MSGR-2.9-IOS
+exposes:
+- name: profile-cipher-v1
+  type: mock
+  spec:
+    path: schemas/profile-cipher-v1.json   # shared vectors; pinned against docs/profile-cipher.md by ProfileCipherVectorTests
+    fields: [profileKeyBytes, kdf, fieldInfo, algorithm, nonceBytes, tagBytes, sealedForm, versionByte, paddingBuckets, vectors]
+- name: content-profile-key
+  type: mock
+  spec:
+    fields: [profileKey]
+    wire:
+      profileKey: {name: profileKey, nullable: false, optional: true}
+- name: profile-put-request
+  type: mock
+  spec:
+    fields: [nameCiphertext, aboutCiphertext, avatarKey]
+    wire:
+      nameCiphertext: {name: nameCiphertext, nullable: false, optional: false}
+      aboutCiphertext: {name: aboutCiphertext, nullable: false, optional: false}
+      avatarKey: {name: avatarKey, nullable: false, optional: true}
+- name: avatar-upload-url-request
+  type: mock
+  spec:
+    fields: [contentLength]
+    wire:
+      contentLength: {name: contentLength, nullable: false, optional: false}
+- name: avatar-blob-put
+  type: mock
+  spec:
+    fields: [content-length]
+    wire:
+      content-length: {name: Content-Length, nullable: false, optional: false}
+- name: discovery-numbers-request
+  type: mock
+  spec:
+    fields: [hashes]
+    wire:
+      hashes: {name: hashes, nullable: false, optional: false}
+- name: discoverability-request
+  type: mock
+  spec:
+    fields: [byNumber]
+    wire:
+      byNumber: {name: byNumber, nullable: false, optional: false}
+dependsOn:
+- name: profile-get-response
+  requires:
+    fields: [nameCiphertext, aboutCiphertext, identityKey, avatarUrl]
+    wire:
+      nameCiphertext: {name: nameCiphertext, nullable: false, optional: false}
+      aboutCiphertext: {name: aboutCiphertext, nullable: false, optional: false}
+      identityKey: {name: identityKey, nullable: false}
+      avatarUrl: {name: avatarUrl, nullable: false}
+- name: avatar-upload-url-response
+  requires:
+    fields: [avatarKey, uploadUrl, uploadHeaders]
+    wire:
+      avatarKey: {name: avatarKey, nullable: false, optional: false}
+      uploadUrl: {name: uploadUrl, nullable: false, optional: false}
+      uploadHeaders: {name: uploadHeaders, nullable: false, optional: false}
+- name: discovery-pepper-response
+  requires:
+    fields: [pepper]
+    wire:
+      pepper: {name: pepper, nullable: false, optional: false}
+- name: discovery-numbers-response
+  requires:
+    fields: [matches]
+    wire:
+      matches: {name: matches, nullable: false, optional: false}
+- name: content-document-attachment
+  # MSGR-5.5-IOS's attachment document: this build keeps it as an Unsupported row (never lost, never
+  # failed) even when it carries a profileKey — Tests/MsgrProtocolTests/ProfileKeyCompatibilityTests.swift.
+  requires:
+    fields: [v, kind, timestamp]
+    wire:
+      v: {name: v, optional: false}
+      kind: {name: kind, optional: false}
+      timestamp: {name: timestamp, optional: false}

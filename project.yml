@@ -14,6 +14,9 @@ settings:
     # The production host (msgr-server's deploy/.env MSGR_DOMAIN): sslip.io resolves the name to the host's
     # static IP, so there is no domain to own.
     MSGR_BASE_URL: https://chat.3-135-66-6.sslip.io
+    # MSGR-6.3-IOS: the host of MSGR_BASE_URL, for the invite links' universal-link entitlement (<base>/g/<linkId>).
+    # Keep it equal to MSGR_BASE_URL's host; the server must serve the matching apple-app-site-association file.
+    MSGR_APPLINKS_HOST: chat.3-135-66-6.sslip.io
 targets:
   Msgr:
     type: application
@@ -29,10 +32,14 @@ targets:
     # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
     # Push Notifications (MSGR-4.7-IOS): xcodegen generates App/Msgr.entitlements (gitignored, like Info.plist) with
     # the APNs environment. The App ID must have the Push Notifications capability enabled for signing to succeed.
+    # Invite links (MSGR-6.3-IOS): Associated Domains registers applinks for the server host, so <base>/g/<linkId>
+    # opens the app (ShellView.onOpenURL -> POST /groups/join/{linkId}); the App ID needs the capability too.
     entitlements:
       path: App/Msgr.entitlements
       properties:
         aps-environment: development
+        com.apple.developer.associated-domains:
+          - applinks:$(MSGR_APPLINKS_HOST)
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -75,6 +82,10 @@ targets:
         # no usage string. plist-check asserts both.
         NSCameraUsageDescription: Take a photo to send, or scan a contact's safety number QR code to verify your end-to-end encrypted conversation.
         NSMicrophoneUsageDescription: Record voice messages to send in an end-to-end encrypted chat.
+        # MSGR-2.9-IOS: Find contacts reads the address book's phone numbers (asked only when the user taps Continue
+        # there, never at launch); without this key iOS terminates the app on the first Contacts access. plist-check
+        # asserts it.
+        NSContactsUsageDescription: Find which of your contacts use msgr. Numbers are scrambled on your phone before anything is sent, and names never leave it.
         # Read by MsgrBaseURL at launch; a non-https value is a fatal error naming this key.
         MSGR_BASE_URL: $(MSGR_BASE_URL)
         # App Transport Security stays at Apple's strict default: there is deliberately NO

@@ -223,3 +223,128 @@ final class ScriptedUsernameManager: UsernameManaging, @unchecked Sendable {
         return nil
     }
 }
+
+/// A `DiscoverabilitySetting` that records every `byNumber` it was asked to send and fails as scripted (MSGR-2.9-IOS).
+final class RecordingDiscoverability: DiscoverabilitySetting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var sent: [Bool] = []
+    private var failures: Int
+
+    init(failures: Int = 0) {
+        self.failures = failures
+    }
+
+    var requests: [Bool] {
+        lock.withLock { sent }
+    }
+
+    func set(byNumber: Bool) async throws {
+        try lock.withLock {
+            sent.append(byNumber)
+            if failures > 0 {
+                failures -= 1
+                throw URLError(.notConnectedToInternet)
+            }
+        }
+    }
+}
+
+/// `InMemoryPreferences` that also records which find-by-number values were marked synced.
+final class SyncRecordingPreferences: PrivacyPreferencesStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored = PrivacyPreferences.defaults
+    private var marks: [FindByNumber] = []
+
+    var current: PrivacyPreferences {
+        lock.withLock { stored }
+    }
+
+    var synced: [FindByNumber] {
+        lock.withLock { marks }
+    }
+
+    func load() throws -> PrivacyPreferences {
+        lock.withLock { stored }
+    }
+
+    func save(_ preferences: PrivacyPreferences) throws {
+        lock.withLock { stored = preferences }
+    }
+
+    func markDiscoverabilitySynced(_ value: FindByNumber) throws {
+        lock.withLock { marks.append(value) }
+    }
+}
+
+/// A `NotificationAuthorizing` that answers a scripted status and records every prompt (MSGR-2.9-IOS).
+final class RecordingAuthorizer: NotificationAuthorizing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: NotificationAuthorization
+    private let grants: Bool
+    private var prompts = 0
+    private var reads = 0
+
+    init(_ status: NotificationAuthorization, grants: Bool = true) {
+        current = status
+        self.grants = grants
+    }
+
+    var requestCount: Int {
+        lock.withLock { prompts }
+    }
+
+    var statusReads: Int {
+        lock.withLock { reads }
+    }
+
+    func set(_ status: NotificationAuthorization) {
+        lock.withLock { current = status }
+    }
+
+    func status() async -> NotificationAuthorization {
+        lock.withLock {
+            reads += 1
+            return current
+        }
+    }
+
+    func requestAlertSound() async -> Bool {
+        lock.withLock {
+            prompts += 1
+            if current == .notDetermined {
+                current = grants ? .authorized : .denied
+            }
+            return current == .authorized
+        }
+    }
+}
+
+/// A `ProfileEditing` that keeps the profile in memory and answers each save as scripted.
+final class RecordingProfileEditor: ProfileEditing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: EditableProfile
+    private var saves: [EditableProfile] = []
+    private var outcomes: [Result<ProfileSaveResult, ProfileEditFailure>]
+
+    init(_ profile: EditableProfile = .empty, outcomes: [Result<ProfileSaveResult, ProfileEditFailure>] = []) {
+        stored = profile
+        self.outcomes = outcomes
+    }
+
+    var saved: [EditableProfile] {
+        lock.withLock { saves }
+    }
+
+    func load() async throws -> EditableProfile {
+        lock.withLock { stored }
+    }
+
+    func save(_ profile: EditableProfile) async throws(ProfileEditFailure) -> ProfileSaveResult {
+        let outcome: Result<ProfileSaveResult, ProfileEditFailure> = lock.withLock {
+            saves.append(profile)
+            stored = profile
+            return outcomes.isEmpty ? .success(.uploaded) : outcomes.removeFirst()
+        }
+        return try outcome.get()
+    }
+}

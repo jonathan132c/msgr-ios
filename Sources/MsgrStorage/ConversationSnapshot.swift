@@ -105,9 +105,17 @@ public struct QuoteReference: Equatable, Sendable {
 
 /// One decrypted, parsed content document, as `MessageStore.apply` writes it.
 public enum IncomingContent: Equatable, Sendable {
-    /// A text message: its content timestamp (what receipts name), its body, the quote it carries and the sender's
-    /// disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device reads it.
-    case text(timestamp: Int64, body: String, quote: QuoteReference?, expireTimerSeconds: Int? = nil)
+    /// A text message: its content timestamp (what receipts name), its body, the quote it carries, since
+    /// MSGR-2.9-IOS the sender's 32-byte profile key when the document shared one (learned in the same transaction),
+    /// and the sender's disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device
+    /// reads it.
+    case text(
+        timestamp: Int64,
+        body: String,
+        quote: QuoteReference?,
+        profileKey: Data? = nil,
+        expireTimerSeconds: Int? = nil
+    )
     /// An attachment message (MSGR-5.5-IOS): its content timestamp, its optional caption and its files, each still
     /// `pending` with the transport key and digest from the envelope (the download happens later, outside the apply),
     /// and the sender's disappearing-message timer (nil = none), whose countdown starts when this device reads it.
@@ -130,6 +138,16 @@ public enum IncomingContent: Equatable, Sendable {
     case pin(target: InteractionTarget, unpin: Bool, timestamp: Int64)
     /// The peer changed the conversation's disappearing-message timer (MSGR-5.3-IOS) at `timestamp`; 0 is Off.
     case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
+    /// MSGR-6.3-IOS: a text sent to group `groupID` (the envelope's group tag), decrypted with the sender's sender key;
+    /// stored in the group's conversation (created untitled when the group is not known yet).
+    case groupText(groupID: String, timestamp: Int64, body: String, quote: QuoteReference?, expireTimerSeconds: Int?)
+    /// MSGR-6.3-IOS: a member sent the group key (a 1:1 `groupKey` document) at `revision`. Applied when the group is
+    /// unknown here or an unconfirmed placeholder, else only from an active member at a revision not older than the
+    /// stored one; a different key rotates it (every sender key of the group is forgotten).
+    case groupKey(groupID: String, key: Data, revision: Int)
+    /// MSGR-6.3-IOS: the sender's sender-key distribution message for `groupID` was processed into the protocol store
+    /// before the transaction; only the guid is recorded.
+    case senderKeyDistribution(groupID: String)
 }
 
 /// What one `MessageStore.apply` did.
@@ -159,6 +177,10 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case storedDroppedContent(messageID: String)
     /// The sender's conversation timer was set (MSGR-5.3-IOS) and its change stored as system row `messageID`.
     case timerApplied(messageID: String, conversationID: String)
+    /// A group key was stored (or rotated) for `groupID` (MSGR-6.3-IOS).
+    case groupKeyApplied(groupID: String)
+    /// A sender-key distribution was recorded for `groupID` (MSGR-6.3-IOS).
+    case senderKeyRecorded(groupID: String)
     /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
     /// typing indicator, reaction or pin was only recorded.
     case ignored
@@ -213,6 +235,11 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
     public let editedAt: Int64?
     /// The reactions under the bubble, one per emoji, most reacted first (ties: the earliest reaction first).
     public let reactions: [MessageReaction]
+    /// The sender's name on an incoming text in a group conversation (MSGR-6.3-IOS): the sender's direct conversation
+    /// title, else the roster's display name, else "Unknown". Nil outside groups and on outgoing or system rows. Never
+    /// an
+    /// aci.
+    public let senderName: String?
     /// The message's files in document order (MSGR-5.5-IOS); empty for a text. Carries no key or remote id.
     public let attachments: [AttachmentDescriptor]
 
@@ -227,8 +254,10 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
         quote: QuotePreview?,
         editedAt: Int64? = nil,
         reactions: [MessageReaction] = [],
+        senderName: String? = nil,
         attachments: [AttachmentDescriptor] = []
     ) {
+        self.senderName = senderName
         self.id = id
         self.direction = direction
         self.kind = kind
@@ -270,6 +299,8 @@ public struct ConversationSnapshot: Equatable, Sendable {
     public let requestState: ConversationRequestState
     /// Whether the peer is blocked (MSGR-5.7-IOS): the composer is replaced by "You blocked this person · Unblock".
     public let isBlocked: Bool
+    /// Whether this is a group conversation (MSGR-6.3-IOS): the header opens Group info instead of Verify.
+    public let isGroup: Bool
 
     public init(
         id: String,
@@ -281,8 +312,10 @@ public struct ConversationSnapshot: Equatable, Sendable {
         safetyNumberChanged: Bool = false,
         pinnedMessageIDs: [String] = [],
         requestState: ConversationRequestState = .accepted,
-        isBlocked: Bool = false
+        isBlocked: Bool = false,
+        isGroup: Bool = false
     ) {
+        self.isGroup = isGroup
         self.id = id
         self.title = title
         self.isVerified = isVerified

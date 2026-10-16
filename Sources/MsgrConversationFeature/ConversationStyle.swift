@@ -63,6 +63,8 @@ enum ConversationStyle {
     static let incomingFill = MsgrColor.surface2
     static let incomingText = MsgrColor.text
     static let incomingTime = MsgrColor.muted
+    /// The sender's name above an incoming bubble in a group (MSGR-6.3-IOS): accent, like the Edit and badge accents.
+    static let senderName = MsgrColor.accent
     static let incomingVerticalPadding = MsgrMetric.incomingBubbleVerticalPadding
     static let incomingHorizontalPadding = MsgrMetric.incomingBubbleHorizontalPadding
     static let incomingSpacing = MsgrMetric.incomingBubbleSpacing
@@ -277,6 +279,11 @@ enum ConversationStyle {
     /// A reaction pill's emoji and count (Hanken 400, 12 pt).
     static var reactionFont: Font {
         MsgrFont.scaled(MsgrFont.bodyRegular, size: statusSize)
+    }
+
+    /// A group bubble's sender name (Hanken 600, 13 pt; MSGR-6.3-IOS).
+    static var senderNameFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: quoteSize)
     }
 
     /// The voice chip (Hanken 500, 13 pt).

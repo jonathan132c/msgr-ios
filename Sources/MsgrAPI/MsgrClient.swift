@@ -204,6 +204,7 @@ public struct MsgrClient: Sendable {
         case post = "POST"
         case put = "PUT"
         case delete = "DELETE"
+        case patch = "PATCH"
     }
 
     enum RouteAuth {
@@ -251,7 +252,7 @@ public struct MsgrClient: Sendable {
         try await send(.get, path, auth: .device)
     }
 
-    private func send<Response: Decodable>(
+    func send<Response: Decodable>(
         _ method: Method,
         _ path: [String],
         auth: RouteAuth,
@@ -267,7 +268,7 @@ public struct MsgrClient: Sendable {
         return try await perform(makeRequest(method, path, auth: auth, body: data))
     }
 
-    private func send<Response: Decodable>(
+    func send<Response: Decodable>(
         _ method: Method,
         _ path: [String],
         auth: RouteAuth
@@ -275,7 +276,21 @@ public struct MsgrClient: Sendable {
         try await perform(makeRequest(method, path, auth: auth))
     }
 
-    private func perform<Response: Decodable>(_ request: URLRequest) async throws(MsgrAPIError) -> Response {
+    func perform<Response: Decodable>(_ request: URLRequest) async throws(MsgrAPIError) -> Response {
+        let (data, http) = try await performRaw(request)
+        if Response.self == EmptyBody.self, let empty = EmptyBody() as? Response {
+            return empty
+        }
+        do {
+            return try MsgrWire.makeDecoder().decode(Response.self, from: data)
+        } catch {
+            throw .undecodableResponse(status: http.statusCode)
+        }
+    }
+
+    /// Sends `request` as it is and returns the 2xx body; a non-2xx is mapped like every route. Used directly only for
+    /// the object store's absolute presigned URLs (MSGR-2.9-IOS avatars), which carry no `Authorization` header.
+    func performRaw(_ request: URLRequest) async throws(MsgrAPIError) -> (Data, HTTPURLResponse) {
         let data: Data
         let response: URLResponse
         do {
@@ -295,14 +310,7 @@ public struct MsgrClient: Sendable {
                 retryAfterHeader: http.value(forHTTPHeaderField: "Retry-After")
             )
         }
-        if Response.self == EmptyBody.self, let empty = EmptyBody() as? Response {
-            return empty
-        }
-        do {
-            return try MsgrWire.makeDecoder().decode(Response.self, from: data)
-        } catch {
-            throw .undecodableResponse(status: http.statusCode)
-        }
+        return (data, http)
     }
 
     /// Maps a non-2xx response to its `MsgrAPIError` case. A payload-bearing status whose body does not match

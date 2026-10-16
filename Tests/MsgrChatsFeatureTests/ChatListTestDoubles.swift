@@ -87,3 +87,60 @@ final class FakeUsernameResolver: UsernameResolving, @unchecked Sendable {
         return answer
     }
 }
+
+/// A `ContactDiscovering` with a scripted permission and matches; records every prompt and every discovery
+/// (MSGR-2.9-IOS).
+final class FakeContactDiscovery: ContactDiscovering, @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: ContactsAccess
+    private let afterPrompt: ContactsAccess
+    private let found: [DiscoveredContact]
+    private let failure: ContactDiscoveryFailure?
+    private var prompts = 0
+    private var runs = 0
+
+    init(
+        _ access: ContactsAccess,
+        afterPrompt: ContactsAccess = .authorized,
+        found: [DiscoveredContact] = [],
+        failure: ContactDiscoveryFailure? = nil
+    ) {
+        current = access
+        self.afterPrompt = afterPrompt
+        self.found = found
+        self.failure = failure
+    }
+
+    var requests: Int {
+        lock.withLock { prompts }
+    }
+
+    var discoveries: Int {
+        lock.withLock { runs }
+    }
+
+    func access() async -> ContactsAccess {
+        lock.withLock { current }
+    }
+
+    func requestAccess() async -> ContactsAccess {
+        lock.withLock {
+            prompts += 1
+            if current == .notDetermined {
+                current = afterPrompt
+            }
+            return current
+        }
+    }
+
+    func discover() async throws(ContactDiscoveryFailure) -> [DiscoveredContact] {
+        let (failure, found) = lock.withLock {
+            runs += 1
+            return (self.failure, self.found)
+        }
+        if let failure {
+            throw failure
+        }
+        return found
+    }
+}
