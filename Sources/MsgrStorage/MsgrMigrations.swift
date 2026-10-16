@@ -292,6 +292,8 @@ enum MsgrMigrations {
         // and an upgraded device apply the same order.
         registerDisappearing(&migrator)
         registerAttachments(in: &migrator)
+        // v10_groups / v11_group_confirmation (MSGR-6.3-IOS) follow the shipped v9 migrations.
+        registerGroups(&migrator)
         return migrator
     }
 }
@@ -311,5 +313,7 @@ extension MsgrMigrations {
         "v8_identity_change",
         "v9_disappearing",
         "v9_attachments",
+        "v10_groups",
+        "v11_group_confirmation",
     ]
 }

@@ -413,3 +413,37 @@ every `swift test`; this is the live version.
   send (step 3), so it is gone no later than on B; on B it stays until it is read, then vanishes 30 s later.
 - Both chat lists then preview the previous surviving message (or the timer-change row), never `this will vanish`.
 - Nothing of the message body appears in the Xcode console, either device log or the server log.
+
+## MSGR-6.3-IOS — invite link with approval
+
+Live check of joining a group through an invite link that needs an admin's approval, on a real msgr-server.
+`GroupMessagingTests` (sender-key distribution before the one fan-out batch, identical content per device, both members
+decrypting; the opaque `stateCiphertext`; the key rotation after a removal), `GroupManagerTests` (the bounded 409 retry,
+invite links, a pending join) and `GroupInfoUITests` (the artboard screen) prove the same path on every run; this is the
+live version.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" on two simulators, **A** and **B** (for example
+   `xcrun simctl boot "iPhone 15"` and `xcrun simctl boot "iPhone 15 Pro"`), both against the same live local server,
+   each registered with its own test number, and wait until **Finishing setup…** disappears on both. Build both with
+   `MSGR_APPLINKS_HOST` set to the server's host; for a local server without an `apple-app-site-association` file, use
+   `applinks:<host>?mode=developer` and turn on Settings › Developer › Associated Domains Development.
+2. On **A**: **Chats** → **New message** → under **New group** type `Tenants Union`, leave **Admin approval** on and tap
+   **Create group**. In the group conversation tap the header, then **Invite link** → **Copy**.
+3. On **B**: open the copied link (`xcrun simctl openurl <B's udid> "<the link>"`, or paste it into Notes and tap it).
+4. On **A**: go back to the conversation, tap the header again (Group info reloads) and look for B.
+5. On **A**: tap **Approve** next to B.
+6. On **A**: send `welcome` in the group. Read both simulators' Xcode consoles and the server's request log.
+
+**Expected observation**
+
+- After step 3, B shows the banner **Waiting for an admin to approve**; B's chat list shows no readable group yet.
+- After step 4, A's Group info shows B under **Requests** with **Approve** and **Reject**, and the member line still
+  counts only A.
+- After step 5, B moves to **Members**, A's conversation shows "You approved <B's name, or Unknown>", and B receives the
+  group key (B's chat list gains the group conversation).
+- After step 6, B receives A's next message, `welcome`, in the group conversation (with A's name above the bubble).
+- The server log shows `POST /v1/groups`, `POST /v1/groups/<id>/invite-link`, `POST /v1/groups/join/<linkId>`,
+  `PATCH /v1/groups/<id>` and `PUT /v1/groups/<id>/messages` — never the group name, B's name or `welcome`; nothing of
+  them appears in either Xcode console.

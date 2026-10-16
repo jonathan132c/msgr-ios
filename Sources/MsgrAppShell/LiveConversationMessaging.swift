@@ -18,18 +18,24 @@ import MsgrStorage
 /// Built lazily, on the first call, so opening the screen never opens the database or touches the network by itself; a
 /// failure to open is thrown to the caller and retried on the next call. An actor, so the parts are built once. Nothing
 /// here logs, and no error it throws carries a body or an aci.
+///
+/// MSGR-6.3-IOS: the same actor is the conversation's `GroupManaging` (LiveConversationMessaging+Groups), so a group's
+/// sends, key distribution and roster changes share ONE `MessageSender`; a group conversation's texts and timer go
+/// through the group path (`GroupManager.sendText`, `GroupManager.update`).
 actor LiveConversationMessaging: ConversationMessaging {
-    private struct Parts {
+    struct Parts {
         let messages: MessageStore
         let sender: MessageSender
         let receipts: ReadReceiptCoordinator
+        let groups: GroupStore
+        let manager: GroupManager
         let downloader: AttachmentDownloader
     }
 
     private let database: LaunchDatabase
     private let keychain: any KeychainStoring
-    private let baseURL: URL
-    private let credential: DeviceCredential
+    let baseURL: URL
+    let credential: DeviceCredential
     private let preferences: @Sendable () -> PrivacyPreferences
     private let transport: any AttachmentObjectTransport
     private let attachmentStore: EncryptedAttachmentStore
@@ -57,7 +63,13 @@ actor LiveConversationMessaging: ConversationMessaging {
     }
 
     func sendText(conversationID: String, body: String, quoteMessageID: String?) async throws {
-        try await resolve().sender.sendText(conversationID: conversationID, body: body, quoteMessageID: quoteMessageID)
+        let parts = try resolve()
+        if try parts.groups.group(conversationID: conversationID) != nil {
+            // Refreshes the roster first, so a member removed (or gone) elsewhere gets no sender key.
+            try await parts.manager.sendText(conversationID: conversationID, body: body)
+            return
+        }
+        try await parts.sender.sendText(conversationID: conversationID, body: body, quoteMessageID: quoteMessageID)
     }
 
     func conversationViewed(conversationID: String) async throws {
@@ -118,10 +130,15 @@ actor LiveConversationMessaging: ConversationMessaging {
     }
 
     func setTimer(conversationID: String, seconds: Int) async throws {
-        try await resolve().sender.sendTimerUpdate(conversationID: conversationID, seconds: seconds)
+        let parts = try resolve()
+        if try parts.groups.group(conversationID: conversationID) != nil {
+            try await setTimer(seconds: seconds, conversationID: conversationID)
+            return
+        }
+        try await parts.sender.sendTimerUpdate(conversationID: conversationID, seconds: seconds)
     }
 
-    private func resolve() throws -> Parts {
+    func resolve() throws -> Parts {
         if let parts {
             return parts
         }
@@ -136,10 +153,13 @@ actor LiveConversationMessaging: ConversationMessaging {
             transport: transport,
             attachmentStore: attachmentStore
         )
+        let groups = GroupStore(database: opened)
         let built = Parts(
             messages: messages,
             sender: sender,
             receipts: ReadReceiptCoordinator(messages: messages, sender: sender),
+            groups: groups,
+            manager: GroupManager(groups: groups, sender: sender, client: client),
             downloader: AttachmentDownloader(
                 messages: messages,
                 client: client,

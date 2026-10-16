@@ -137,7 +137,8 @@ struct AppEnvironment: Sendable {
                 )
             }
         #endif
-        return ChatListModel(makeStore: makeStore, usernameResolver: resolver)
+        let groups = LiveGroupCreator(messaging: makeLiveMessaging(credential: credential))
+        return ChatListModel(makeStore: makeStore, usernameResolver: resolver, groupCreator: groups)
     }
 
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
@@ -160,12 +161,14 @@ struct AppEnvironment: Sendable {
             if UITestLaunchMode.isActive() {
                 let fixture = UITestLaunchMode.chatsFixture()
                 guard fixture == .conversation || fixture == .conversationAttachments else {
+                    // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
                     return ConversationModel(
                         conversationID: conversationID,
                         makeStore: makeStore,
                         messaging: NoopConversationMessaging(),
                         attachments: attachments,
-                        safetyNumbers: FixtureSafetyNumbers()
+                        safetyNumbers: FixtureSafetyNumbers(),
+                        groups: fixture == .group ? FixtureGroupManaging() : NoopGroupManaging()
                     )
                 }
                 let calendar = UITestLaunchMode.fixtureCalendar
@@ -182,22 +185,16 @@ struct AppEnvironment: Sendable {
                 )
             }
         #endif
+        // One actor is both the messaging and the group seam (MSGR-6.3-IOS), so they share one MessageSender.
+        let live = makeLiveMessaging(credential: credential)
         return ConversationModel(
             conversationID: conversationID,
             makeStore: makeStore,
-            messaging: LiveConversationMessaging(
-                database: launchDatabase,
-                keychain: keychain,
-                baseURL: baseURL,
-                credential: credential,
-                preferences: { [preferences] in preferences.current() },
-                transport: attachmentTransport,
-                attachmentStore: attachmentStore,
-                downloadClaims: attachmentDownloads
-            ),
+            messaging: live,
             attachments: attachments,
             recorder: Self.makeRecorder(),
-            safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential)
+            safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential),
+            groups: live
         )
     }
 

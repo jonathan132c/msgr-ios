@@ -35,7 +35,7 @@ final class ContentDocumentVectorTests: XCTestCase {
 
     func testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented() throws {
         let vectors = try Self.vectors()
-        XCTAssertEqual(vectors.count, 13, "docs/content-schema.md lost a vector")
+        XCTAssertEqual(vectors.count, 15, "docs/content-schema.md lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
             XCTAssertEqual(ContentPadding.pad(vector.json).count, vector.paddedLength, vector.name)
@@ -193,5 +193,29 @@ final class ContentDocumentVectorTests: XCTestCase {
             ContentDocument.decode(Data(#"{"v":1,"kind":"typing","action":"paused","timestamp":9}"#.utf8)),
             .unsupported(timestamp: 9)
         )
+    }
+
+    /// MSGR-6.3-IOS: the two group hand-off documents decode from the doc's vectors and refuse malformed fields.
+    func testGroupDocumentsDecodeAndRefuseMalformedFields() throws {
+        let groupID = "0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00"
+        let vectors = try Self.vectors()
+        let key = try XCTUnwrap(vectors.first { $0.name == "Group key" })
+        XCTAssertEqual(
+            ContentDocument.decode(key.json),
+            .groupKey(groupId: groupID, key: Data(0 ..< 32), revision: 3)
+        )
+        let distribution = try XCTUnwrap(vectors.first { $0.name == "Sender-key distribution" })
+        XCTAssertEqual(
+            ContentDocument.decode(distribution.json),
+            .senderKeyDistribution(groupId: groupID, distributionMessage: Data([0x33] + Array(1 ..< 48)))
+        )
+        let shortKey = Data(#"{"v":1,"kind":"groupKey","groupId":"g","key":"AAEC","revision":1}"#.utf8)
+        XCTAssertEqual(ContentDocument.decode(shortKey), .unsupported(timestamp: nil), "a key that is not 32 bytes")
+        let noRevision = Data(
+            #"{"v":1,"kind":"groupKey","groupId":"g","key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}"#.utf8
+        )
+        XCTAssertEqual(ContentDocument.decode(noRevision), .unsupported(timestamp: nil))
+        let empty = Data(#"{"v":1,"kind":"senderKeyDistribution","groupId":"g","distributionMessage":""}"#.utf8)
+        XCTAssertEqual(ContentDocument.decode(empty), .unsupported(timestamp: nil))
     }
 }

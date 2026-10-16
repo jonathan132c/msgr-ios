@@ -185,6 +185,7 @@ public struct MsgrClient: Sendable {
         case post = "POST"
         case put = "PUT"
         case delete = "DELETE"
+        case patch = "PATCH"
     }
 
     enum RouteAuth {
@@ -232,7 +233,7 @@ public struct MsgrClient: Sendable {
         try await send(.get, path, auth: .device)
     }
 
-    private func send<Response: Decodable>(
+    func send<Response: Decodable>(
         _ method: Method,
         _ path: [String],
         auth: RouteAuth,
@@ -248,7 +249,7 @@ public struct MsgrClient: Sendable {
         return try await perform(makeRequest(method, path, auth: auth, body: data))
     }
 
-    private func send<Response: Decodable>(
+    func send<Response: Decodable>(
         _ method: Method,
         _ path: [String],
         auth: RouteAuth

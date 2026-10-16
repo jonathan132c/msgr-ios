@@ -94,6 +94,9 @@ public final class ConversationModel {
         }
     }
 
+    /// The group's member names (this account excluded), loaded once the snapshot says it is a group (MSGR-6.3-IOS).
+    public internal(set) var rosterNames: [String] = []
+
     /// Whether the conversation is on screen (set by the view's appear / disappear).
     public var isVisible = false {
         didSet { reportViewedIfNeeded() }
@@ -116,6 +119,8 @@ public final class ConversationModel {
     /// The in-flight `recorder.start()`: a stop or cancel awaits it, so a release before start completes still stops.
     @ObservationIgnored var recordingStart: Task<Void, Never>?
     @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
+    @ObservationIgnored let groups: any GroupManaging
+    @ObservationIgnored var rosterLoaded = false
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let presenter: ConversationPresenter
@@ -137,6 +142,7 @@ public final class ConversationModel {
         attachments: any ConversationAttachmentAccess = NoopConversationAttachmentAccess(),
         recorder: (any VoiceRecording)? = nil,
         safetyNumbers: any SafetyNumberVerifying = NoopSafetyNumbers(),
+        groups: any GroupManaging = NoopGroupManaging(),
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
@@ -148,6 +154,7 @@ public final class ConversationModel {
         attachmentAccess = attachments
         self.recorder = recorder
         self.safetyNumbers = safetyNumbers
+        self.groups = groups
         self.now = now
         self.sleep = sleep
         presenter = ConversationPresenter(calendar: calendar, locale: locale)
@@ -254,21 +261,6 @@ public final class ConversationModel {
         }
     }
 
-    /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
-    public func makeSafetyNumberModel() -> SafetyNumberModel {
-        SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
-    }
-
-    /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
-    /// through the messaging seam (stores it, inserts the system row, tells the peer).
-    public func makeTimerModel() -> TimerModel {
-        let messaging = messaging
-        let conversationID = conversationID
-        return TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
-            try await messaging.setTimer(conversationID: conversationID, seconds: $0)
-        }
-    }
-
     private func composerChanged() {
         let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
         if let action {
@@ -306,6 +298,7 @@ public final class ConversationModel {
         phase = .ready
         refreshTyping()
         reportViewedIfNeeded()
+        loadRosterIfNeeded()
     }
 
     /// Shows or clears the typing row for the latest snapshot, and schedules the 15 s expiry.
@@ -346,5 +339,24 @@ public final class ConversationModel {
         let messaging = messaging
         let conversationID = conversationID
         Task { try? await messaging.conversationViewed(conversationID: conversationID) }
+    }
+}
+
+// MARK: - Screen models
+
+public extension ConversationModel {
+    /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
+    func makeSafetyNumberModel() -> SafetyNumberModel {
+        SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
+    }
+
+    /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
+    /// through the messaging seam (stores it, inserts the system row, tells the peer).
+    func makeTimerModel() -> TimerModel {
+        let messaging = messaging
+        let conversationID = conversationID
+        return TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
+            try await messaging.setTimer(conversationID: conversationID, seconds: $0)
+        }
     }
 }

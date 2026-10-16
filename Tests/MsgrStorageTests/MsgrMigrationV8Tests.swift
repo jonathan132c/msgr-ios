@@ -232,7 +232,12 @@ final class MsgrMigrationV9AttachmentsTests: XCTestCase {
                 MsgrMigrations.identifiers.sorted()
             )
         }
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v9_attachments")
+        let identifiers = MsgrMigrations.identifiers
+        XCTAssertEqual(
+            identifiers.firstIndex(of: "v9_attachments"),
+            identifiers.firstIndex(of: "v9_disappearing").map { $0 + 1 },
+            "v9_attachments directly follows v9_disappearing"
+        )
     }
 
     func testDeletingAMessageDeletesItsFiles() throws {

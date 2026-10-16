@@ -71,6 +71,17 @@ extension MessageStore {
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
+        case let .groupText(groupID, timestamp, body, quote, timer):
+            try applyGroupText(
+                groupID: groupID,
+                IncomingText(timestamp: timestamp, body: body, quote: quote, expireTimerSeconds: timer),
+                from: source,
+                db: db
+            )
+        case let .groupKey(groupID, key, revision):
+            try applyGroupKey(groupID: groupID, key: key, revision: revision, from: source, db: db)
+        case let .senderKeyDistribution(groupID):
+            .senderKeyRecorded(groupID: groupID.lowercased())
         }
     }
 
@@ -306,7 +317,7 @@ extension MessageStore {
             sql: """
             SELECT * FROM (
                 SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
-                    m.quote_text, m.rowid AS row_order,
+                    m.quote_text, m.rowid AS row_order, \(groupSenderNameSQL) AS sender_name,
                     CASE
                         WHEN m.quote_timestamp IS NULL THEN NULL
                         WHEN m.quote_author_aci = c.recipient_aci THEN 'peer'
@@ -334,7 +345,8 @@ extension MessageStore {
             timerSeconds: conversation["timer_seconds"],
             typingSince: typingSince,
             messages: rows.map { try message(from: $0, attachments: attachments) },
-            safetyNumberChanged: conversation["safety_number_changed"]
+            safetyNumberChanged: conversation["safety_number_changed"],
+            isGroup: (conversation["kind"] as String) == ConversationKind.group.rawValue
         )
     }
 
@@ -344,7 +356,7 @@ extension MessageStore {
         try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.title, c.timer_seconds,
+            SELECT c.id, c.kind, c.title, c.timer_seconds,
                 \(verifiedSQL) AS is_verified,
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
@@ -379,11 +391,8 @@ extension MessageStore {
                 guard let author = QuoteAuthor(rawValue: raw) else { throw MsgrStorageError.corruptRecord }
                 return QuotePreview(author: author, text: row["quote_text"])
             },
+            senderName: row["sender_name"],
             attachments: attachments[row["id"]] ?? []
         )
-    }
-
-    static func placeholders(_ count: Int) -> String {
-        Array(repeating: "?", count: count).joined(separator: ", ")
     }
 }

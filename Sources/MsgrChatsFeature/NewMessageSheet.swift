@@ -37,6 +37,12 @@ struct NewMessageSheet: View {
                         .font(ChatListStyle.captionFont)
                         .foregroundStyle(ChatListStyle.requestSubtitle)
                 }
+                if model?.canCreateGroups == true {
+                    NewGroupSection(model: model) { conversationID in
+                        dismiss()
+                        onOpened(conversationID)
+                    }
+                }
                 #if DEBUG
                     developerSection
                 #endif
@@ -111,4 +117,58 @@ struct NewMessageSheet: View {
             }
         }
     #endif
+}
+
+/// New group (MSGR-6.3-IOS): a name, the Admin approval switch for its invite link, and Create group, which opens the
+/// new group conversation. Members join through the invite link (Group info → Invite link → Share or Copy).
+private struct NewGroupSection: View {
+    let model: ChatListModel?
+    let onCreated: @MainActor (String) -> Void
+
+    @State private var name = ""
+    @State private var approval = true
+    @State private var isCreating = false
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: ChatListStyle.chipSpacing) {
+            Text("New group")
+                .font(ChatListStyle.bodySemiBoldFont)
+                .foregroundStyle(ChatListStyle.requestSubtitle)
+                .accessibilityAddTraits(.isHeader)
+            SheetField(placeholder: "Group name", text: $name, identifier: "new-group-name")
+            Toggle("Admin approval", isOn: $approval)
+                .font(ChatListStyle.captionFont)
+                .frame(minHeight: ChatListStyle.minHitTarget)
+                .accessibilityIdentifier("new-group-approval")
+            Button("Create group", action: create)
+                .font(ChatListStyle.bodySemiBoldFont)
+                .frame(minHeight: ChatListStyle.minHitTarget)
+                .disabled(isCreating || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityIdentifier("new-group-create")
+            if failed {
+                Text("The group could not be created. Try again.")
+                    .font(ChatListStyle.captionFont)
+                    .foregroundStyle(ChatListStyle.errorText)
+                    .accessibilityIdentifier("new-group-error")
+            }
+        }
+    }
+
+    private func create() {
+        guard let model else { return }
+        isCreating = true
+        failed = false
+        let typed = name
+        let approval = approval
+        Task {
+            let created = await model.createGroup(name: typed, inviteApproval: approval)
+            isCreating = false
+            if let created {
+                onCreated(created)
+            } else {
+                failed = true
+            }
+        }
+    }
 }

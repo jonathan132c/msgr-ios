@@ -3,7 +3,7 @@ import MsgrCore
 import MsgrStorage
 
 /// The plaintext both clients encrypt (MSGR-4.6-IOS; `docs/content-schema.md` is the cross-client contract and its
-/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has five kinds:
+/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has seven kinds:
 ///
 /// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"},
 ///   "expireTimerSeconds":<n>}` (`quote` absent when the text quotes nothing, `expireTimerSeconds` absent when the
@@ -13,7 +13,10 @@ import MsgrStorage
 /// - `{"v":1,"kind":"timerUpdate","timestamp":<ms>,"expireTimerSeconds":<n>}` (MSGR-5.3-IOS; 0 turns the timer off);
 /// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…","expireTimerSeconds":<n>}`
 ///   (MSGR-5.5-IOS; `body` is the optional caption, see `Attachment`; `expireTimerSeconds` as on a text, absent when
-///   the sender's chat has no disappearing-message timer).
+///   the sender's chat has no disappearing-message timer);
+/// - `{"v":1,"kind":"groupKey","groupId":"…","key":"<base64, 32 bytes>","revision":<n>}` (MSGR-6.3-IOS, always 1:1);
+/// - `{"v":1,"kind":"senderKeyDistribution","groupId":"…","distributionMessage":"<base64>"}` (MSGR-6.3-IOS, always
+///   1:1: the sender's LibSignalClient `SenderKeyDistributionMessage` for distribution id = the group id).
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
@@ -49,6 +52,12 @@ public enum ContentDocument: Equatable, Sendable {
     case typing(TypingAction, timestamp: Int64)
     /// The sender changed the chat's disappearing-message timer to `expireTimerSeconds` (0 = Off).
     case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
+    /// The group key of `groupId` at `revision` (MSGR-6.3-IOS): 32 bytes, sent 1:1 to each member device when it is
+    /// added and to every remaining one when the key rotates after a removal.
+    case groupKey(groupId: String, key: Data, revision: Int)
+    /// The sender's sender-key distribution message for `groupId` (MSGR-6.3-IOS), sent 1:1 before its first group
+    /// message and again after every rotation.
+    case senderKeyDistribution(groupId: String, distributionMessage: Data)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -83,6 +92,10 @@ public enum ContentDocument: Equatable, Sendable {
         var action: String?
         var attachments: [AttachmentWire]?
         var expireTimerSeconds: Int?
+        var groupId: String?
+        var key: Data?
+        var revision: Int?
+        var distributionMessage: Data?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -111,6 +124,15 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "timerUpdate"
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
+            case let .groupKey(groupId, key, revision):
+                kind = "groupKey"
+                self.groupId = groupId
+                self.key = key
+                self.revision = revision
+            case let .senderKeyDistribution(groupId, message):
+                kind = "senderKeyDistribution"
+                self.groupId = groupId
+                distributionMessage = message
             case .unsupported:
                 break
             }
@@ -147,6 +169,14 @@ public enum ContentDocument: Equatable, Sendable {
             case "timerUpdate":
                 guard let timestamp, let expireTimerSeconds, expireTimerSeconds >= 0 else { break }
                 return .timerUpdate(timestamp: timestamp, expireTimerSeconds: expireTimerSeconds)
+            case "groupKey":
+                guard let groupId, !groupId.isEmpty, let key, key.count == 32, let revision,
+                      revision >= 0 else { break }
+                return .groupKey(groupId: groupId, key: key, revision: revision)
+            case "senderKeyDistribution":
+                guard let groupId, !groupId.isEmpty, let distributionMessage,
+                      !distributionMessage.isEmpty else { break }
+                return .senderKeyDistribution(groupId: groupId, distributionMessage: distributionMessage)
             default:
                 break
             }
