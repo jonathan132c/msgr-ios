@@ -16,6 +16,11 @@
 //
 // SQLCipher (inside the duckduckgo/GRDB.swift fork's prebuilt GRDB.xcframework) is the database-at-rest cipher ONLY:
 // it encrypts msgr.sqlite pages and is never used for message cryptography. Only MsgrStorage links it.
+//
+// Apple CryptoKit's AES-256-GCM (a system framework, no package edge) is the attachment BLOB cipher ONLY
+// (MSGR-5.5-IOS, MsgrProtocol's AttachmentCipher: the cross-client chunked AEAD of docs/content-schema.md); the blob's
+// key travels inside a LibSignalClient-encrypted content document. ImageIO, AVFoundation and QuickLook are system
+// frameworks too.
 import PackageDescription
 
 let package = Package(
@@ -64,6 +69,11 @@ let package = Package(
         // (number hashes as a CryptoKit HMAC-SHA256 lookup digest, batches of at most 1,000, paced). Foundation (+
         // CryptoKit for those lookup digests only) — no UI, so it sits beside MsgrDesign; no logging (SwiftLint
         // no_logging_in_api).
+        // MSGR-5.5-IOS also adds the
+        // attachment routes (upload-url / download-url, UUID ids and https presigned URLs only) and
+        // AttachmentObjectTransport (ciphertext PUT / GET on presigned URLs, never the device credential; the iOS
+        // background session). Foundation (+ CryptoKit for that lookup digest only) — no UI, so it sits beside
+        // MsgrDesign; no logging (SwiftLint no_logging_in_api).
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
         .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI", "MsgrCore"]),
 
@@ -141,6 +151,10 @@ let package = Package(
         // ProfileCipher (LibSignalClient HKDF + AES-256-GCM, docs/profile-cipher.md), ProfileManager and
         // ProfileRefresher, and the profile key every outgoing text carries. Never imports MsgrRegistration or
         // SwiftUI; no logging (SwiftLint no_logging_in_protocol).
+        // MSGR-5.5-IOS also adds attachments:
+        // AttachmentCipher (CryptoKit chunked AES-256-GCM), ImageMetadataStripper (ImageIO), EncryptedAttachmentStore,
+        // MessageSender.sendAttachment and AttachmentDownloader. Never imports MsgrRegistration or SwiftUI; no logging
+        // (SwiftLint no_logging_in_protocol).
         .target(
             name: "MsgrProtocol",
             dependencies: [
@@ -191,10 +205,11 @@ let package = Package(
         // live observation, the pure ConversationPresenter, ConversationStyle (every visual value, mapped to MsgrDesign
         // tokens) and the header / bubble / composer views. Sending, receipts and typing go through the
         // ConversationMessaging seam the app shell fills with MsgrProtocol, so this target links NO MsgrAPI,
-        // MsgrProtocol,
-        // GRDB or LibSignalClient — like ChatsFeature it reaches storage only through MsgrStorage's public API.
-        // MSGR-2.7-IOS adds Verify safety number (CoreImage QR code; AVFoundation scanner on iOS only) behind the
-        // SafetyNumberVerifying seam, which the shell fills with MsgrStorage's SafetyNumberStore.
+        // MsgrProtocol, GRDB or LibSignalClient — like ChatsFeature it reaches storage only through MsgrStorage's
+        // public API. MSGR-2.7-IOS adds Verify safety number (CoreImage QR code; AVFoundation scanner on iOS only)
+        // behind the SafetyNumberVerifying seam, which the shell fills with MsgrStorage's SafetyNumberStore.
+        // MSGR-5.5-IOS's attachments (pickers, the voice recorder and player, Quick Look, the view-once viewer)
+        // decrypt files only through the ConversationAttachmentAccess seam the shell fills.
         .target(
             name: "MsgrConversationFeature",
             dependencies: [
@@ -268,13 +283,11 @@ let package = Package(
                 "MsgrSettingsFeature",
             ]
         ),
-        // Simulator-free setup lifecycle tests: initialization scheduling, failures and retry recovery; MSGR-2.9-IOS
-        // adds the push-token retry, the notification-permission and profile lifecycle, and Find contacts' wiring.
+        // Simulator-free setup, profile, permission and attachment lifecycle tests.
         .testTarget(
             name: "MsgrAppShellTests",
             dependencies: [
-                "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI",
-                // MSGR-2.9-IOS: the shell's seams it fills (notifications, profiles, Find contacts) are these modules'.
+                "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI", "MsgrConversationFeature",
                 "MsgrCore", "MsgrChatsFeature", "MsgrSettingsFeature",
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]

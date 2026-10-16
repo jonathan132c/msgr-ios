@@ -3,6 +3,8 @@ import GRDB
 extension MsgrMigrations {
     static func registerFeatureMigrations(_ migrator: inout DatabaseMigrator) {
         registerDisappearing(&migrator)
+        registerAttachments(in: &migrator)
+        registerGroups(&migrator)
         registerV9(&migrator)
         registerV10(&migrator)
     }

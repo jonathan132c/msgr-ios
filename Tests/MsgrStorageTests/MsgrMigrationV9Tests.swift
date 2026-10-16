@@ -115,7 +115,8 @@ final class MsgrMigrationV9Tests: XCTestCase {
         // Launch 1: the production open (migrates to v9) and the launch-time key creation.
         let first = try MsgrDatabase.open(at: url, keychain: keychain)
         XCTAssertEqual(first.migrationsAppliedAtOpen, [
-            "v9_disappearing", "v9_profiles", "v9_discovery", "v10_discoverability_intent",
+            "v9_disappearing", "v9_attachments", "v10_groups", "v11_group_confirmation",
+            "v9_profiles", "v9_discovery", "v10_discoverability_intent",
         ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
@@ -248,10 +249,11 @@ final class MsgrMigrationV9DisappearingTests: XCTestCase {
                 MsgrMigrations.identifiers.sorted()
             )
         }
+        let identifiers = MsgrMigrations.identifiers
         XCTAssertEqual(
-            MsgrMigrations.identifiers.firstIndex(of: "v9_disappearing"),
-            MsgrMigrations.identifiers.firstIndex(of: "v8_identity_change").map { $0 + 1 },
-            "v9_disappearing shipped first (MSGR-5.3-IOS); MSGR-2.9-IOS's v9 migrations are appended after it"
+            identifiers.firstIndex(of: "v9_disappearing"),
+            identifiers.firstIndex(of: "v8_identity_change").map { $0 + 1 },
+            "v9_disappearing directly follows the version-8 migrations"
         )
     }
 

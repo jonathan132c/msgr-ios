@@ -185,6 +185,7 @@ public struct MsgrClient: Sendable {
         case post = "POST"
         case put = "PUT"
         case delete = "DELETE"
+        case patch = "PATCH"
     }
 
     enum RouteAuth {
@@ -216,6 +217,20 @@ public struct MsgrClient: Sendable {
         }
         request.httpBody = body
         return request
+    }
+
+    /// A device-auth route with a JSON body (for routes declared in extensions, e.g. the attachment routes).
+    func sendJSON<Response: Decodable>(
+        _ method: Method,
+        _ path: [String],
+        body: some Encodable
+    ) async throws(MsgrAPIError) -> Response {
+        try await send(method, path, auth: .device, body: body)
+    }
+
+    /// A device-auth `GET` (for routes declared in extensions, e.g. the attachment routes).
+    func getJSON<Response: Decodable>(_ path: [String]) async throws(MsgrAPIError) -> Response {
+        try await send(.get, path, auth: .device)
     }
 
     func send<Response: Decodable>(

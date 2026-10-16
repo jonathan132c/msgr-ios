@@ -19,6 +19,9 @@ public enum MsgrColor {
     /// The quoted-reply block inside an outgoing bubble: `onAccent` at 12 % over `accent`
     /// (design/msgr/Conversation.dc.html, `rgba(17,26,0,0.12)`).
     public static let quoteOnAccent = Color(hex: 0x111A00).opacity(0.12)
+    /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's
+    /// `#4A565B`); the played portion is `accent`.
+    public static let waveformRest = Color(hex: 0x4A565B)
     /// The Username screen's warning panel behind `warn` text (design/msgr/Username.dc.html, `#2A1A14`).
     public static let warnSurface = Color(hex: 0x2A1A14)
     /// No fill: an unselected Timer row and an empty radio (design/msgr/Timer.dc.html, `transparent`).
@@ -27,6 +30,9 @@ public enum MsgrColor {
     public static let timerSelectedFill = Color(hex: 0x1F2A14)
     /// The Timer screen's unselected radio ring (design/msgr/Timer.dc.html, `2px solid #4A565B`).
     public static let timerInactiveRing = Color(hex: 0x4A565B)
+    /// The Group info screen's destructive Leave group button fill, under `warn` text (design/msgr/Group.dc.html,
+    /// `#3A1F18`).
+    public static let dangerSurface = Color(hex: 0x3A1F18)
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation
@@ -278,31 +284,6 @@ public enum MsgrMetric {
     /// Horizontal padding inside the message field.
     public static let composerFieldPadding: CGFloat = 14
 
-    // MARK: Safety numbers (MSGR-2.7-IOS)
-
-    /// A safety-number digit group (JetBrains Mono 500, `MsgrFont.monoMedium`).
-    public static let safetyNumberDigitSize: CGFloat = 20
-    /// Horizontal gap between two digit groups on one line.
-    public static let safetyNumberGroupGap: CGFloat = 16
-    /// Vertical gap between two lines of digit groups.
-    public static let safetyNumberLineGap: CGFloat = 10
-    /// Side of the safety-number QR code.
-    public static let safetyNumberQRSize: CGFloat = 200
-    /// Corner radius of the tile the QR code and the digits sit on.
-    public static let safetyNumberTileCornerRadius: CGFloat = 20
-    /// Padding inside that tile.
-    public static let safetyNumberTilePadding: CGFloat = 16
-    /// Gap between the Verify screen's sections.
-    public static let safetyNumberSectionGap: CGFloat = 20
-    /// Side of the camera viewfinder the QR scanner draws.
-    public static let scannerViewfinderSize: CGFloat = 260
-    /// Minimum height of the banner that replaces the composer while a changed safety number blocks sending.
-    public static let sendBlockedBannerMinHeight: CGFloat = 64
-    /// Corner radius of that banner and of the Verify screen's match / mismatch banner.
-    public static let safetyNumberBannerCornerRadius: CGFloat = 16
-    /// Padding inside those banners.
-    public static let safetyNumberBannerPadding: CGFloat = 12
-
     // MARK: Privacy (design/msgr/Privacy.dc.html)
 
     /// Height of a pushed settings screen's header (back chevron + title).
@@ -386,14 +367,4 @@ public enum MsgrMetric {
     public static let usernameFooterButtonCornerRadius: CGFloat = 16
     /// Gap between the footer buttons.
     public static let usernameFooterGap: CGFloat = 4
-}
-
-extension Color {
-    init(hex: UInt32) {
-        self.init(
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
-        )
-    }
 }

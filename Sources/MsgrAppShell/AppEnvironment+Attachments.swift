@@ -1,0 +1,73 @@
+import Foundation
+import MsgrAPI
+import MsgrConversationFeature
+import MsgrProtocol
+
+/// The attachment parts of the composition root (MSGR-5.5-IOS): ONE encrypted attachment store, ONE object transport
+/// and, on iOS, the live voice recorder.
+extension AppEnvironment {
+    /// `Application Support/attachments`, or a fresh temporary directory in a DEBUG UI-test launch. Built once per
+    /// process (`launch`), before any viewer or composer exists, so this is where the plaintext a dead process left
+    /// behind is purged.
+    static func makeAttachmentStore() -> EncryptedAttachmentStore {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return EncryptedAttachmentStore(root: UITestLaunchMode.attachmentRoot)
+            }
+        #endif
+        let store = EncryptedAttachmentStore()
+        purgeLeftoverPlaintext(store: store)
+        return store
+    }
+
+    /// Deletes every plaintext copy a previous process could have left by dying mid-view or mid-send: the store's
+    /// decrypted temp files (`Application Support/attachments/tmp`, never purged by iOS) and the conversation screen's
+    /// scratch directories under `systemTemporary`. Call only at cold launch, when nothing can be using them.
+    static func purgeLeftoverPlaintext(
+        store: EncryptedAttachmentStore,
+        systemTemporary: URL = FileManager.default.temporaryDirectory
+    ) {
+        store.purgeTemporary()
+        AttachmentScratch.purge(in: systemTemporary)
+    }
+
+    /// The background session on iOS (uploads and downloads finish while the app is backgrounded); `.shared` elsewhere.
+    static func makeAttachmentTransport() -> any AttachmentObjectTransport {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                // A UI-test launch never reaches the network; it needs no background session either.
+                return URLSessionAttachmentTransport()
+            }
+        #endif
+        #if os(iOS)
+            return BackgroundAttachmentTransport.shared
+        #else
+            return URLSessionAttachmentTransport()
+        #endif
+    }
+
+    /// The live messaging pipeline for `credential`, wired to the ONE shared attachment store, object transport and
+    /// download claims. Every caller (the conversation screen, New group, invite-link joins — MSGR-6.3-IOS) builds it
+    /// here, so none can fall back to a private store or transport.
+    func makeLiveMessaging(credential: DeviceCredential) -> LiveConversationMessaging {
+        LiveConversationMessaging(
+            database: database,
+            keychain: keychain,
+            baseURL: baseURL,
+            credential: credential,
+            preferences: { [preferences] in preferences.current() },
+            profiles: profiles,
+            transport: attachmentTransport,
+            attachmentStore: attachmentStore,
+            downloadClaims: attachmentDownloads
+        )
+    }
+
+    static func makeRecorder() -> (any VoiceRecording)? {
+        #if os(iOS)
+            AudioVoiceRecorder()
+        #else
+            nil
+        #endif
+    }
+}

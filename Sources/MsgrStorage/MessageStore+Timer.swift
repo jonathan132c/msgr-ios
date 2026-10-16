@@ -2,19 +2,21 @@ import Foundation
 import GRDB
 import MsgrCore
 
-/// Removes the files of an expired message's attachments (MSGR-5.3-IOS). Attachments land with MSGR-5.5-IOS, which
-/// supplies the real remover; until then `NoAttachmentFiles` is the default. Called once per deleted message, after
-/// the deleting transaction committed, so a failed delete never loses a file whose row survives.
+/// Removes the files of an expired message's attachments (MSGR-5.3-IOS; the live remover is the shell's
+/// `EncryptedAttachmentFileRemover`, MSGR-5.5-IOS). Called once per deleted message that had stored files, after the
+/// deleting transaction committed, so a failed delete never loses a file whose row survives. The file ids are read
+/// inside that transaction, BEFORE the delete: the `attachments` rows naming them go with the message
+/// (`ON DELETE CASCADE`).
 public protocol AttachmentFileRemoving: Sendable {
-    /// Deletes every file stored for `messageID`'s attachments; a message without attachments is a no-op.
-    func removeAttachmentFiles(messageID: String)
+    /// Deletes `fileIDs`, the local files `messageID`'s attachments were stored in.
+    func removeAttachmentFiles(messageID: String, fileIDs: [String])
 }
 
-/// The remover before MSGR-5.5-IOS: no message has attachment files yet.
+/// No files to remove: stores that never delete expired messages, and tests that do not exercise attachments.
 public struct NoAttachmentFiles: AttachmentFileRemoving {
     public init() {}
 
-    public func removeAttachmentFiles(messageID _: String) {}
+    public func removeAttachmentFiles(messageID _: String, fileIDs _: [String]) {}
 }
 
 /// Disappearing messages (MSGR-5.3-IOS): the conversation timer, the timer-change system rows, the read-time countdown
@@ -25,7 +27,8 @@ public struct NoAttachmentFiles: AttachmentFileRemoving {
 /// - A timer change always inserts its system row in the SAME transaction that set the timer, so every device that
 ///   applied the change also shows it.
 /// - `deleteExpired` removes every row whose `expires_at` is at or before `now`, scrubs the quote of every row that
-///   quoted one, and only then (after commit) removes their attachment files. Nothing here logs a body.
+///   quoted one, and only then (after commit) removes their attachment files, whose ids it read before the delete.
+///   Nothing here logs a body.
 extension MessageStore {
     /// SQL for the timer a NEW conversation starts with: the Privacy screen's default (`preferences`), NULL when Off.
     static let defaultTimerSQL = "(SELECT NULLIF(default_timer_seconds, 0) FROM preferences WHERE id = 1)"
@@ -150,7 +153,7 @@ extension MessageStore {
     @discardableResult
     public func deleteExpired(now: Date) throws(MsgrStorageError) -> [String] {
         let cutoff = Self.milliseconds(now)
-        let deleted: [String] = try writeRow { db in
+        let deleted: (ids: [String], files: [(messageID: String, fileIDs: [String])]) = try writeRow { db in
             let rows = try Row.fetchAll(
                 db,
                 sql: """
@@ -166,17 +169,41 @@ extension MessageStore {
                 try Self.scrubQuotes(of: row, db: db)
             }
             let ids: [String] = rows.map { $0["id"] }
-            guard !ids.isEmpty else { return [] }
+            guard !ids.isEmpty else { return ([], []) }
+            // Read before the delete: the cascade takes the rows that name the files.
+            let files = try Self.localFiles(of: ids, db: db)
             try db.execute(
                 sql: "DELETE FROM messages WHERE id IN (\(Self.placeholders(ids.count)))",
                 arguments: StatementArguments(ids)
             )
-            return ids
+            return (ids, files)
         }
-        for id in deleted {
-            attachmentFiles.removeAttachmentFiles(messageID: id)
+        for entry in deleted.files {
+            attachmentFiles.removeAttachmentFiles(messageID: entry.messageID, fileIDs: entry.fileIDs)
         }
-        return deleted
+        return deleted.ids
+    }
+
+    /// The local file ids of `messageIDs`' attachments, grouped per message in `messageIDs` order (messages without a
+    /// stored file are left out).
+    private static func localFiles(
+        of messageIDs: [String],
+        db: Database
+    ) throws -> [(messageID: String, fileIDs: [String])] {
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+            SELECT message_id, local_file FROM attachments
+            WHERE message_id IN (\(placeholders(messageIDs.count))) AND local_file IS NOT NULL
+            ORDER BY message_id, position
+            """,
+            arguments: StatementArguments(messageIDs)
+        )
+        var byMessage: [String: [String]] = [:]
+        for row in rows {
+            byMessage[row["message_id"], default: []].append(row["local_file"])
+        }
+        return messageIDs.compactMap { id in byMessage[id].map { (id, $0) } }
     }
 
     /// Clears the quote of every other row in the deleted message's conversation that quotes it: same quoted

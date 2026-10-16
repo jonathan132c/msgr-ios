@@ -14,6 +14,9 @@ settings:
     # The production host (msgr-server's deploy/.env MSGR_DOMAIN): sslip.io resolves the name to the host's
     # static IP, so there is no domain to own.
     MSGR_BASE_URL: https://chat.3-135-66-6.sslip.io
+    # MSGR-6.3-IOS: the host of MSGR_BASE_URL, for the invite links' universal-link entitlement (<base>/g/<linkId>).
+    # Keep it equal to MSGR_BASE_URL's host; the server must serve the matching apple-app-site-association file.
+    MSGR_APPLINKS_HOST: chat.3-135-66-6.sslip.io
 targets:
   Msgr:
     type: application
@@ -29,10 +32,14 @@ targets:
     # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
     # Push Notifications (MSGR-4.7-IOS): xcodegen generates App/Msgr.entitlements (gitignored, like Info.plist) with
     # the APNs environment. The App ID must have the Push Notifications capability enabled for signing to succeed.
+    # Invite links (MSGR-6.3-IOS): Associated Domains registers applinks for the server host, so <base>/g/<linkId>
+    # opens the app (ShellView.onOpenURL -> POST /groups/join/{linkId}); the App ID needs the capability too.
     entitlements:
       path: App/Msgr.entitlements
       properties:
         aps-environment: development
+        com.apple.developer.associated-domains:
+          - applinks:$(MSGR_APPLINKS_HOST)
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -69,9 +76,12 @@ targets:
         # MSGR-11.17-IOS: App lock's LAContextAuthenticator (MSGR-4.8-IOS) evaluates .deviceOwnerAuthentication;
         # without this key Face ID is never offered and the lock falls back to the passcode. plist-check asserts it.
         NSFaceIDUsageDescription: Unlock msgr with Face ID when App lock is on.
-        # MSGR-2.7-IOS: Verify safety number's Scan code reads the peer's QR with the camera; without this key iOS
-        # terminates the app on the first camera access. plist-check asserts it.
-        NSCameraUsageDescription: Scan a contact's safety number QR code to verify your conversation is end-to-end encrypted.
+        # MSGR-2.7-IOS: Verify safety number's Scan code reads the peer's QR with the camera; MSGR-5.5-IOS: Add
+        # attachment's Camera takes a photo with it and Record voice message uses the microphone. Without these keys
+        # iOS terminates the app on first access. Photo Library uses PhotosPicker, which runs out of process and needs
+        # no usage string. plist-check asserts both.
+        NSCameraUsageDescription: Take a photo to send, or scan a contact's safety number QR code to verify your end-to-end encrypted conversation.
+        NSMicrophoneUsageDescription: Record voice messages to send in an end-to-end encrypted chat.
         # MSGR-2.9-IOS: Find contacts reads the address book's phone numbers (asked only when the user taps Continue
         # there, never at launch); without this key iOS terminates the app on the first Contacts access. plist-check
         # asserts it.
@@ -100,7 +110,10 @@ targets:
     dependencies:
       - target: Msgr
       - package: Msgr
-        products: [MsgrAppShell, MsgrDesign, MsgrSecurity]
+        # MsgrStorage / MsgrProtocol / MsgrCore: AttachmentFileProtectionTests (MSGR-5.5-IOS) reads back the iOS file
+        # protection and backup exclusion of a received attachment. MsgrAPI: BackgroundAttachmentTransportTests pins
+        # the iOS-only background session's bounded timeouts.
+        products: [MsgrAppShell, MsgrDesign, MsgrSecurity, MsgrStorage, MsgrProtocol, MsgrCore, MsgrAPI]
     settings:
       base:
         SWIFT_VERSION: "6.0"

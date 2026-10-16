@@ -67,7 +67,7 @@ extension AppEnvironment {
         let hub = profiles
         let preferences = preferences
         let store = MsgrSignalProtocolStore(database: database, keychain: keychain)
-        let messages = MessageStore(database: database)
+        let messages = MessageStore(database: database, attachmentFiles: attachmentFiles)
         let profileParts = try? hub.parts(for: credential)
         let processor = EnvelopeProcessor(
             store: store,
@@ -77,7 +77,9 @@ extension AppEnvironment {
                 messages: messages,
                 client: client,
                 preferences: { preferences.current() },
-                localProfileKey: { hub.localProfileKey(for: credential) }
+                localProfileKey: { hub.localProfileKey(for: credential) },
+                transport: attachmentTransport,
+                attachmentStore: attachmentStore
             ),
             localAci: credential.aci,
             localDeviceId: credential.deviceId
@@ -91,8 +93,17 @@ extension AppEnvironment {
             afterDrain: hooks.afterDrain,
             onNewText: hooks.onNewText,
             onReplaced: hooks.onReplaced,
-            profiles: profileParts?.refresher
+            profiles: profileParts?.refresher,
+            onAttachmentAcked: hooks.onAttachmentAcked
         )
-        return DeliveryModel.Parts(coordinator: coordinator, messages: messages, profiles: profileParts)
+        return DeliveryModel.Parts(
+            coordinator: coordinator,
+            messages: messages,
+            profiles: profileParts,
+            downloader: AttachmentDownloader(
+                messages: messages, client: client, transport: attachmentTransport,
+                store: attachmentStore, claims: attachmentDownloads
+            )
+        )
     }
 }

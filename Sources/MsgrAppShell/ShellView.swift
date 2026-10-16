@@ -49,6 +49,8 @@ public struct ShellView: View {
     @State private var privacy: PrivacySettingsModel?
     @State private var expiryJob: ExpiryJob?
     @State private var foregroundStarted = false
+    /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
+    @State private var groupJoin: GroupJoinState?
     @Environment(\.scenePhase) private var scenePhase
 
     public init() {
@@ -122,7 +124,9 @@ public struct ShellView: View {
                         makeNotifications: notificationsFactory
                     )
                     .overlay(alignment: .top) {
-                        if delivery?.state == .signedInElsewhere {
+                        if let groupJoin {
+                            GroupJoinBanner(state: groupJoin) { self.groupJoin = nil }
+                        } else if delivery?.state == .signedInElsewhere {
                             SignedInElsewhereBanner()
                         } else if preKeySetup?.state == .finishing {
                             FinishingSetupBanner()
@@ -156,6 +160,8 @@ public struct ShellView: View {
             activateServices()
         }
         .modifier(ProtectedDataRecovery(onAvailable: retryLaunch))
+        .onOpenURL(perform: openInviteLink)
+        .overlay(alignment: .bottomTrailing) { uiTestProbe }
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
         .preferredColorScheme(.dark)
     }
@@ -199,6 +205,28 @@ public struct ShellView: View {
         preKeySetup?.rotateIfNeeded()
         delivery?.foreground()
         expiryJob?.activate()
+    }
+
+    /// Invite links (MSGR-6.3-IOS): `<base>/g/<linkId>` joins the group (`POST /groups/join/{linkId}`) for the
+    /// registered credential; a pending answer shows "Waiting for an admin to approve". Other URLs are ignored.
+    private func openInviteLink(_ url: URL) {
+        let environment = AppEnvironment.launch
+        guard case let .registered(credential) = route,
+              let linkId = GroupInviteLink.linkId(from: url, base: environment.baseURL)
+        else { return }
+        groupJoin = .joining
+        Task {
+            groupJoin = await environment.joinGroup(linkId: linkId, credential: credential)
+        }
+    }
+
+    /// DEBUG UI-test launches only: whether the seeded view-once photo's file still exists (`UITestAttachmentProbe`).
+    @ViewBuilder private var uiTestProbe: some View {
+        #if DEBUG
+            if let file = UITestAttachmentProbe.seededViewOncePhoto {
+                UITestAttachmentProbeView(file: file)
+            }
+        #endif
     }
 
     /// The Username screen (MSGR-4.9-IOS) for the registered credential, tied to the Privacy screen's model so its

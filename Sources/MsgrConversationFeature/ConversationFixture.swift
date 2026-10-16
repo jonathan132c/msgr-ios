@@ -11,8 +11,9 @@
     /// first: the system row "You set disappearing messages to 1 week", the incoming "Did the draft agreement come
     /// through?" at 13:58 (read), the outgoing "Yes, reading it now. Sending notes tonight." at 14:02 quoting it
     /// (status read), and the incoming "Call me when you're free" at 14:06 (unread); Mara started typing at
-    /// `artboardNow` (14:07). The artboard's pinned bar, voice note, view-once photo and reaction belong to other
-    /// tickets and are not seeded.
+    /// `artboardNow` (14:07). The artboard's pinned bar and reaction belong to other tickets and are not seeded; its
+    /// view-once photo and voice note (MSGR-5.5-IOS) are seeded only by `seedAttachments` (the
+    /// `-msgr-ui-test-chats conversation-attachments` launch).
     public enum ConversationFixture {
         /// The conversation's id (the same as the chat-list fixture's Mara row).
         public static let conversationID = "mara-okafor"
@@ -58,6 +59,84 @@
                 sourceDeviceId: 1,
                 receivedAt: milliseconds(artboardNow(calendar: calendar))
             )
+        }
+
+        /// The view-once photo's and the voice message's attachment ids (made up; never fetched).
+        public static let viewOnceAttachmentID = "5a0c1d2e-3f40-4152-8637-48596a7b8c9d"
+        public static let voiceAttachmentID = "6b1d2e3f-4051-4263-9748-596a7b8c9dae"
+
+        /// Adds, after `seed`, an incoming view-once photo at 14:03 and an incoming 42-second voice message at 14:04,
+        /// both already stored in the encrypted attachment store as `viewOncePhoto` / `voice` (the caller sealed them),
+        /// then re-applies Mara's typing (an incoming message clears it). Returns their message ids.
+        @discardableResult
+        public static func seedAttachments(
+            messages: MessageStore,
+            calendar: Calendar,
+            viewOncePhoto: AttachmentLocalFile,
+            voice: AttachmentLocalFile,
+            voiceMilliseconds: Int64 = 42000
+        ) throws(MsgrStorageError) -> (viewOnce: String, voice: String) {
+            let photoID = try storedIncoming(
+                messages: messages,
+                guid: "fixture-view-once",
+                at: milliseconds(at(calendar, hour: 14, minute: 3)),
+                file: NewAttachment(
+                    remoteID: viewOnceAttachmentID,
+                    contentType: "image/jpeg",
+                    size: 1,
+                    width: 320,
+                    height: 240,
+                    viewOnce: true,
+                    digest: Data(count: 32),
+                    transportKey: Data(count: 32),
+                    transportNonce: Data(count: 12),
+                    state: .pending
+                ),
+                stored: viewOncePhoto
+            )
+            let voiceID = try storedIncoming(
+                messages: messages,
+                guid: "fixture-voice",
+                at: milliseconds(at(calendar, hour: 14, minute: 4)),
+                file: NewAttachment(
+                    remoteID: voiceAttachmentID,
+                    contentType: "audio/mp4",
+                    size: 1,
+                    durationMs: voiceMilliseconds,
+                    digest: Data(count: 32),
+                    transportKey: Data(count: 32),
+                    transportNonce: Data(count: 12),
+                    state: .pending
+                ),
+                stored: voice
+            )
+            try messages.apply(
+                .typing(started: true),
+                guid: "fixture-typing-after-attachments",
+                sourceAci: peerAci,
+                sourceDeviceId: 1,
+                receivedAt: milliseconds(artboardNow(calendar: calendar))
+            )
+            return (photoID, voiceID)
+        }
+
+        private static func storedIncoming(
+            messages: MessageStore,
+            guid: String,
+            at timestamp: Int64,
+            file: NewAttachment,
+            stored: AttachmentLocalFile
+        ) throws(MsgrStorageError) -> String {
+            let outcome = try messages.apply(
+                .attachment(timestamp: timestamp, body: nil, attachments: [file]),
+                guid: guid,
+                sourceAci: peerAci,
+                sourceDeviceId: 1,
+                receivedAt: timestamp
+            )
+            guard case let .storedAttachment(messageID, _) = outcome else { throw .writeFailed }
+            try messages.markStored(messageID: messageID, position: 0, file: stored)
+            return messageID
         }
 
         /// The four artboard rows, oldest first.

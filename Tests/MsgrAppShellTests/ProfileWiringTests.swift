@@ -2,6 +2,7 @@ import Foundation
 import MsgrAPI
 @testable import MsgrAppShell
 import MsgrCore
+import MsgrProtocol
 import MsgrSettingsFeature
 @testable import MsgrStorage
 import XCTest
@@ -109,7 +110,9 @@ final class ProfileWiringTests: XCTestCase {
             keychain: fixture.keychain,
             database: fixture.launch,
             preferences: cache,
-            profiles: hub
+            profiles: hub,
+            attachmentStore: EncryptedAttachmentStore(root: fixture.directory.appendingPathComponent("attachments")),
+            attachmentTransport: URLSessionAttachmentTransport()
         )
         let model = environment.makePrivacySettings(credential: fixture.credential, appLock: environment.makeAppLock())
         XCTAssertEqual(model.sections.flatMap(\.rows).first { $0.kind == .findByNumber }?.valueText, "Choose…")

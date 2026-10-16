@@ -83,6 +83,8 @@ final class RouteStubURLProtocol: URLProtocol {
     struct Server {
         let host: String
         let client: MsgrClient
+        /// The stubbed session itself, for transports that take absolute URLs on this host (presigned object URLs).
+        let session: URLSession
 
         /// Queues `responses` (in order) for `route`, e.g. `"POST /v1/registration"`.
         func on(_ route: String, _ responses: RouteResponse...) {
@@ -126,7 +128,11 @@ final class RouteStubURLProtocol: URLProtocol {
             preconditionFailure("stub host did not form a URL")
         }
         let session = URLSession(configuration: configuration)
-        return Server(host: host, client: MsgrClient(baseURL: baseURL, credential: credential, session: session))
+        return Server(
+            host: host,
+            client: MsgrClient(baseURL: baseURL, credential: credential, session: session),
+            session: session
+        )
     }
 
     static func route(of request: URLRequest) -> String {

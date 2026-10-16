@@ -10,6 +10,9 @@ public enum EnvelopeOutcome: Equatable, Sendable {
     /// A text was stored as `messageID`; `deliveryReceiptSent` is false when the delivery receipt could not be
     /// submitted (the message is still stored; the row stays unacknowledged).
     case storedText(messageID: String, deliveryReceiptSent: Bool)
+    /// An attachment message was stored as `messageID` with its files pending download (MSGR-5.5-IOS); acknowledged
+    /// like a text. Nothing was downloaded: `AttachmentDownloader` fetches the files after the envelope is acked.
+    case storedAttachment(messageID: String, deliveryReceiptSent: Bool)
     /// A receipt, typing indicator, unsupported document or undecryptable envelope was applied (see
     /// `IncomingApplyOutcome`).
     case applied(IncomingApplyOutcome)
@@ -37,6 +40,10 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 /// - A text's shared profile key (MSGR-2.9-IOS) is learned inside that same `MessageStore.apply` transaction.
 /// - After a text commits, a delivery receipt goes back to the sender (never gated on a preference); a receipt that
 ///   fails is reported, not thrown, because the message itself is stored.
+/// - After a text or an attachment message commits, a delivery receipt goes back to the sender (never gated on a
+///   preference); a receipt that fails is reported, not thrown, because the message itself is stored.
+/// - An attachment document's transport keys and digests are written in the same transaction as the guid (rows
+///   `pending`); no download runs here or before the caller's ack (MSGR-5.5-IOS).
 /// - An actor; nothing here logs.
 public actor EnvelopeProcessor {
     let store: MsgrSignalProtocolStore
@@ -70,9 +77,15 @@ public actor EnvelopeProcessor {
         case .duplicate:
             return .duplicate
         case let .storedText(messageID, _):
-            guard let timestamp else { return .applied(applied) }
+            guard let timestamp else {
+                return .storedText(messageID: messageID, deliveryReceiptSent: false)
+            }
             let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
             return .storedText(messageID: messageID, deliveryReceiptSent: sent)
+        case let .storedAttachment(messageID, _):
+            guard let timestamp else { return .applied(applied) }
+            let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
+            return .storedAttachment(messageID: messageID, deliveryReceiptSent: sent)
         default:
             return .applied(applied)
         }
@@ -89,8 +102,18 @@ public actor EnvelopeProcessor {
                 }
                 let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
                 let local = try address(localAci, localDeviceId)
-                let plaintext = try decrypt(envelope, from: source, to: local, context: context)
-                let content = Self.content(ContentDocument.decode(ContentPadding.unpad(plaintext)), envelope: envelope)
+                let content: IncomingContent
+                if let groupID = envelope.groupId {
+                    let plaintext = try decryptGroup(envelope, from: source, context: context)
+                    content = Self.groupContent(
+                        ContentDocument.decode(ContentPadding.unpad(plaintext)), groupID: groupID, envelope: envelope
+                    )
+                } else {
+                    let plaintext = try decrypt(envelope, from: source, to: local, context: context)
+                    let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
+                    content = try receiveSenderKey(document, from: source, context: context)
+                        ?? Self.content(document, envelope: envelope)
+                }
                 let applied = try messages.apply(
                     content,
                     guid: envelope.guid,
@@ -99,10 +122,9 @@ public actor EnvelopeProcessor {
                     receivedAt: Int64(clamping: clock.nowMilliseconds),
                     context: context
                 )
-                let timestamp: Int64? = if case let .text(value, _, _, _, _) = content {
-                    value
-                } else {
-                    nil
+                let timestamp: Int64? = switch content {
+                case let .text(value, _, _, _, _), let .attachment(value, _, _, _): value
+                default: nil
                 }
                 return (applied, timestamp)
             }
@@ -191,12 +213,39 @@ public actor EnvelopeProcessor {
                 profileKey: profileKey,
                 expireTimerSeconds: timer
             )
+        case let .attachment(timestamp, body, attachments, timer):
+            .attachment(
+                timestamp: timestamp,
+                body: body,
+                attachments: attachments.map { file in
+                    NewAttachment(
+                        remoteID: file.attachmentId,
+                        contentType: file.contentType,
+                        fileName: file.fileName,
+                        size: file.size,
+                        durationMs: file.duration,
+                        width: file.width,
+                        height: file.height,
+                        viewOnce: file.viewOnce,
+                        digest: file.digest,
+                        transportKey: file.key,
+                        transportNonce: file.nonce,
+                        state: .pending
+                    )
+                },
+                expireTimerSeconds: timer
+            )
         case let .timerUpdate(timestamp, seconds):
             .timerUpdate(timestamp: timestamp, expireTimerSeconds: seconds)
         case let .receipt(type, timestamps):
             .receipt(type, timestamps: timestamps)
         case let .typing(action, _):
             .typing(started: action == .started)
+        case let .groupKey(groupID, key, revision):
+            .groupKey(groupID: groupID, key: key, revision: revision)
+        case .senderKeyDistribution:
+            // Only reached when `receiveSenderKey` refused it; kept as Unsupported, never dropped.
+            .unsupported(timestamp: envelope.timestamp)
         case let .unsupported(timestamp):
             .unsupported(timestamp: timestamp ?? envelope.timestamp)
         }
@@ -214,6 +263,85 @@ public actor EnvelopeProcessor {
             return try body()
         } catch {
             throw .storage
+        }
+    }
+}
+
+// MARK: - Groups (MSGR-6.3-IOS)
+
+extension EnvelopeProcessor {
+    /// `groupDecrypt` of a group fan-out envelope (type `ciphertext`) through the sender-key store; a refusal (no
+    /// sender key from that sender yet, a key that was rotated away) is `.decryptionFailed`, recorded as Undecryptable.
+    ///
+    /// The relay's `groupId` tag is untrusted: the SenderKeyMessage's own distribution id (the group it was encrypted
+    /// for) must equal it, checked BEFORE decrypting, or a relay could re-tag group A's ciphertext into group B's
+    /// transcript. A mismatch is refused like any other undecryptable message and never advances the sender-key chain.
+    private func decryptGroup(
+        _ envelope: IncomingEnvelope,
+        from source: ProtocolAddress,
+        context: StoreContext
+    ) throws(EnvelopeFailure) -> Data {
+        guard envelope.type == "ciphertext" else { throw .unsupportedEnvelopeType }
+        guard let tagged = envelope.groupId.flatMap(UUID.init(uuidString:)),
+              let message = try? SenderKeyMessage(bytes: envelope.content),
+              message.distributionId == tagged
+        else { throw .decryptionFailed }
+        do {
+            return try groupDecrypt(envelope.content, from: source, store: store, context: context)
+        } catch is SignalError {
+            throw .decryptionFailed
+        } catch {
+            throw .storage
+        }
+    }
+
+    /// Processes a 1:1 `senderKeyDistribution` document into the sender-key store (LibSignalClient, inside the
+    /// envelope's
+    /// transaction) and returns what to record; nil for any other document. A message that does not parse or names a
+    /// different distribution id than its group returns nil, so it is stored as Unsupported.
+    private func receiveSenderKey(
+        _ document: ContentDocument,
+        from source: ProtocolAddress,
+        context: StoreContext
+    ) throws(EnvelopeFailure) -> IncomingContent? {
+        guard case let .senderKeyDistribution(groupID, bytes) = document else { return nil }
+        let message: SenderKeyDistributionMessage
+        do {
+            message = try SenderKeyDistributionMessage(bytes: bytes)
+        } catch {
+            return nil
+        }
+        guard let expected = UUID(uuidString: groupID), message.distributionId == expected else { return nil }
+        do {
+            try processSenderKeyDistributionMessage(message, from: source, store: store, context: context)
+        } catch is SignalError {
+            return nil
+        } catch {
+            throw .storage
+        }
+        return .senderKeyDistribution(groupID: groupID)
+    }
+
+    /// What a decrypted group document means for storage: a text goes to the group's conversation; anything else a
+    /// group fan-out cannot carry is Unsupported.
+    static func groupContent(
+        _ document: ContentDocument,
+        groupID: String,
+        envelope: IncomingEnvelope
+    ) -> IncomingContent {
+        switch document {
+        case let .text(timestamp, body, quote, _, timer):
+            .groupText(
+                groupID: groupID.lowercased(),
+                timestamp: timestamp,
+                body: body,
+                quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+                expireTimerSeconds: timer
+            )
+        case let .unsupported(timestamp):
+            .unsupported(timestamp: timestamp ?? envelope.timestamp)
+        default:
+            .unsupported(timestamp: envelope.timestamp)
         }
     }
 }

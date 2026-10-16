@@ -37,17 +37,23 @@ public actor MessageSender {
     let clock: PreKeyClock
     let preferences: @Sendable () -> PrivacyPreferences
     let localProfileKey: @Sendable () -> Data?
+    /// Where attachment ciphertext is PUT (MSGR-5.5-IOS): the background session on iOS, any session in tests.
+    let transport: any AttachmentObjectTransport
+    /// Where a sent attachment's local copy is kept, re-sealed under its own key (and its outbox ciphertext waits).
+    let attachmentStore: EncryptedAttachmentStore
     private var lastTimestamp: Int64 = 0
 
     /// `client` must carry this device's credential: its aci and device id are the local protocol address, and
-    /// `/keys` and `/messages` are device-auth routes.
+    /// `/keys` and `/messages` are device-auth routes. `transport` and `attachmentStore` serve `sendAttachment`.
     public init(
         store: MsgrSignalProtocolStore,
         messages: MessageStore,
         client: MsgrClient,
         clock: PreKeyClock = .system,
         preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults },
-        localProfileKey: @escaping @Sendable () -> Data? = { nil }
+        localProfileKey: @escaping @Sendable () -> Data? = { nil },
+        transport: any AttachmentObjectTransport = URLSessionAttachmentTransport(),
+        attachmentStore: EncryptedAttachmentStore = EncryptedAttachmentStore()
     ) {
         self.store = store
         self.messages = messages
@@ -55,6 +61,8 @@ public actor MessageSender {
         self.clock = clock
         self.preferences = preferences
         self.localProfileKey = localProfileKey
+        self.transport = transport
+        self.attachmentStore = attachmentStore
     }
 
     // MARK: - Public API
@@ -211,10 +219,11 @@ public actor MessageSender {
     }
 
     /// What a submission error means once no retry is left.
-    private static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
+    static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
         switch error {
         case .mismatchedDevices, .staleDevices: .deviceListRejected
         case .missingCredential: .missingCredential
+        case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
         default: .network
         }
     }
@@ -279,7 +288,7 @@ extension MessageSender {
     }
 
     /// Fetches `GET /keys/{aci}/{deviceId}` (every device when nil) and starts a session from each served bundle.
-    private func establishSessions(
+    func establishSessions(
         _ recipient: String,
         deviceId: Int?,
         local: ProtocolAddress
@@ -336,12 +345,12 @@ extension MessageSender {
     // MARK: - Helpers
 
     /// The peer's devices holding a usable session, ascending.
-    private func activeDevices(_ recipient: String) throws(MessageSendFailure) -> [UInt32] {
+    func activeDevices(_ recipient: String) throws(MessageSendFailure) -> [UInt32] {
         let now = clock.now()
         return try storage { try store.activeSessionDeviceIds(for: recipient, now: now) }
     }
 
-    private func archive(_ recipient: String, deviceId: Int) throws(MessageSendFailure) {
+    func archive(_ recipient: String, deviceId: Int) throws(MessageSendFailure) {
         guard let id = UInt32(exactly: deviceId) else { throw .deviceListRejected }
         let address = try address(recipient, id)
         try storage { try store.archiveSession(for: address) }
@@ -359,7 +368,7 @@ extension MessageSender {
         }
     }
 
-    private func address(_ name: String, _ deviceId: UInt32) throws(MessageSendFailure) -> ProtocolAddress {
+    func address(_ name: String, _ deviceId: UInt32) throws(MessageSendFailure) -> ProtocolAddress {
         do {
             return try ProtocolAddress(name: name, deviceId: deviceId)
         } catch {

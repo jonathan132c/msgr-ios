@@ -76,12 +76,14 @@ public final class ChatListModel {
     @ObservationIgnored private let usernameResolver: (any UsernameResolving)?
     @ObservationIgnored private let contactDiscovery: (any ContactDiscovering)?
     @ObservationIgnored private let openSystemSettings: @MainActor () -> Void
+    @ObservationIgnored let groupCreator: (any GroupCreating)?
 
     /// `makeStore` opens the encrypted store (on the first `start()`, and again on a later one if it threw), off the
     /// main actor; `now`, `calendar` and `locale` format the row times; `searchDebounce` is the typing pause before a
     /// search restarts the observation, waited out by `sleep` (tests inject one); `usernameResolver` is the New message
     /// lookup (nil: Find stays disabled); `contactDiscovery` backs Find contacts (MSGR-2.9-IOS; nil: no entry) and
     /// `openSystemSettings` opens msgr's page in the Settings app.
+    /// lookup (nil: Find stays disabled); `groupCreator` is New group (MSGR-6.3-IOS; nil: not offered).
     public init(
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> ConversationStore,
         now: @escaping @Sendable () -> Date = { Date() },
@@ -91,7 +93,8 @@ public final class ChatListModel {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         usernameResolver: (any UsernameResolving)? = nil,
         contactDiscovery: (any ContactDiscovering)? = nil,
-        openSystemSettings: @escaping @MainActor () -> Void = {}
+        openSystemSettings: @escaping @MainActor () -> Void = {},
+        groupCreator: (any GroupCreating)? = nil
     ) {
         self.makeStore = makeStore
         self.now = now
@@ -102,6 +105,7 @@ public final class ChatListModel {
         self.usernameResolver = usernameResolver
         self.contactDiscovery = contactDiscovery
         self.openSystemSettings = openSystemSettings
+        self.groupCreator = groupCreator
     }
 
     /// Starts observing the current query, first opening the store off the main actor when it is not open yet (a

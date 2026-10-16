@@ -9,13 +9,15 @@ import SwiftUI
 /// Deliberate deviations from the artboard, following the ticket:
 /// - the header avatar is 36 pt (the artboard draws 40) and takes the conversation's chat-list tint
 ///   (`AvatarMonogram.tintIndex`), so a chat looks the same in the list and in the header;
-/// - the trailing composer button is Record voice message (inert until MSGR-5.5-IOS) while the draft is empty and
-///   Send once there is text — the artboard shows only the empty state;
+/// - the trailing composer button is Record voice message (hold to record, slide up to lock; MSGR-5.5-IOS) while the
+///   draft is empty and Send once there is text — the artboard shows only the empty state;
 /// - a muted "Message not sent." line under the list when the last send threw (the artboard has no failure state;
 ///   a per-row failed status and retry need a storage status and are a follow-up);
 /// - a quote bar above the composer shows the reply being written (swipe-to-quote needs one; the artboard has none);
-/// - elements owned by other tickets are not rendered: the pinned-message bar, the voice note, the view-once photo,
-///   the reaction chip and the "Edited ·" prefix;
+/// - the voice note and the view-once photo (MSGR-5.5-IOS) draw as the artboard does; a photo thumbnail, a file row,
+///   the attachment preview sheet and the recording strip have no artboard and reuse the bubble and composer tokens;
+/// - elements owned by other tickets are not rendered: the pinned-message bar, the reaction chip and the "Edited ·"
+///   prefix;
 /// - the header carries a 44 pt Disappearing messages (timer) button before Video call (MSGR-5.3-IOS): the artboard
 ///   links the timer subtitle instead, but that line is under 44 pt and absent while the timer is Off.
 enum ConversationStyle {
@@ -60,6 +62,8 @@ enum ConversationStyle {
     static let incomingFill = MsgrColor.surface2
     static let incomingText = MsgrColor.text
     static let incomingTime = MsgrColor.muted
+    /// The sender's name above an incoming bubble in a group (MSGR-6.3-IOS): accent, like the Edit and badge accents.
+    static let senderName = MsgrColor.accent
     static let incomingVerticalPadding = MsgrMetric.incomingBubbleVerticalPadding
     static let incomingHorizontalPadding = MsgrMetric.incomingBubbleHorizontalPadding
     static let incomingSpacing = MsgrMetric.incomingBubbleSpacing
@@ -114,6 +118,74 @@ enum ConversationStyle {
     /// The Send / Record voice message button: 44 pt square.
     static let sendButtonSize = MsgrMetric.minHitTarget
 
+    // MARK: Attachments (MSGR-5.5-IOS)
+
+    /// The voice note's play button: 44 pt, radius 15, `accent` fill with an `onAccent` glyph.
+    static let voicePlaySize = MsgrMetric.voicePlayButtonSize
+    static let voicePlayCornerRadius = MsgrMetric.voicePlayButtonCornerRadius
+    static let voicePlayFill = MsgrColor.accent
+    static let voicePlayGlyph = MsgrColor.onAccent
+    /// The waveform: 24 bars, 3 pt wide with 3 pt gaps, radius 2, at most 28 pt; played `accent`, unplayed
+    /// `waveformRest` (#4A565B).
+    static let waveformBarWidth = MsgrMetric.waveformBarWidth
+    static let waveformBarGap = MsgrMetric.waveformBarGap
+    static let waveformBarCornerRadius = MsgrMetric.waveformBarCornerRadius
+    static let waveformMaxHeight = MsgrMetric.waveformMaxHeight
+    static let waveformMinHeight = MsgrMetric.waveformMinHeight
+    static let waveformPlayed = MsgrColor.accent
+    static let waveformRest = MsgrColor.waveformRest
+    /// Inside an outgoing bubble (`outgoingFill` = `accent`) the accent tile and bars would vanish: the tile is
+    /// `onAccent` with an `accent` glyph, played bars `onAccent`, unplayed `onAccentMuted`.
+    static let voicePlayFillOutgoing = MsgrColor.onAccent
+    static let voicePlayGlyphOutgoing = MsgrColor.accent
+    static let waveformPlayedOutgoing = MsgrColor.onAccent
+    static let waveformRestOutgoing = MsgrColor.onAccentMuted
+    static let voiceRowGap = MsgrMetric.voiceRowGap
+    /// The chip ("0:42 · 1x"): `muted`, 13 pt, at least 44 pt tall to tap.
+    static let voiceChipText = MsgrColor.muted
+    static let voiceChipSize = MsgrMetric.voiceChipSize
+
+    /// The voice row's colours for the bubble it sits in.
+    struct VoicePalette {
+        let playFill: Color
+        let playGlyph: Color
+        let played: Color
+        let rest: Color
+    }
+
+    /// Incoming bubbles (`surface2`) keep the artboard's accent tile and bars; outgoing ones (`accent`) switch to the
+    /// on-accent variants so the tile and the waveform stay visible.
+    static func voicePalette(outgoing: Bool) -> VoicePalette {
+        outgoing
+            ? VoicePalette(
+                playFill: voicePlayFillOutgoing,
+                playGlyph: voicePlayGlyphOutgoing,
+                played: waveformPlayedOutgoing,
+                rest: waveformRestOutgoing
+            )
+            : VoicePalette(
+                playFill: voicePlayFill,
+                playGlyph: voicePlayGlyph,
+                played: waveformPlayed,
+                rest: waveformRest
+            )
+    }
+
+    /// The view-once bubble: 48 pt tall, a dashed `accent` border, `accent` text.
+    static let viewOnceHeight = MsgrMetric.viewOnceBubbleHeight
+    static let viewOnceBorder = MsgrColor.accent
+    static let viewOnceBorderWidth = MsgrMetric.viewOnceBorderWidth
+    static let viewOnceDash = MsgrMetric.dashLength
+    static let viewOnceText = MsgrColor.accent
+    /// The full-screen view-once viewer's backdrop.
+    static let viewerBackground = MsgrColor.background
+    static let attachmentImageMaxHeight = MsgrMetric.attachmentImageMaxHeight
+    static let fileIconSize = MsgrMetric.fileIconSize
+    /// The muted notice line ("This file is too large", the rate-limit line).
+    static let noticeText = MsgrColor.muted
+    /// The recording strip's live dot.
+    static let recordingIndicator = MsgrColor.warn
+
     // MARK: Safety number changed (MSGR-2.7-IOS)
 
     /// The banner that replaces the composer while a changed safety number blocks sending: `surface2` with `warn`
@@ -164,6 +236,16 @@ enum ConversationStyle {
     /// A system row's action button (Hanken 600, 13 pt).
     static var systemActionFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: systemSize)
+    }
+
+    /// A group bubble's sender name (Hanken 600, 13 pt; MSGR-6.3-IOS).
+    static var senderNameFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: quoteSize)
+    }
+
+    /// The voice chip (Hanken 500, 13 pt).
+    static var voiceChipFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyMedium, size: voiceChipSize)
     }
 
     /// A quote's author (Hanken 600, 13 pt).

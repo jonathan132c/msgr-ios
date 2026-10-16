@@ -119,10 +119,14 @@ final class ExpiryJob {
         return task
     }
 
-    /// Deletes what expired before `now` from a freshly opened `database` (the launch purge). Never throws: a failure
-    /// leaves the rows for the next sweep.
-    nonisolated static func purge(_ database: MsgrDatabase, now: Date) {
-        _ = try? MessageStore(database: database).deleteExpired(now: now)
+    /// Deletes what expired before `now` from a freshly opened `database` (the launch purge), and the expired
+    /// messages' files through `attachmentFiles`. Never throws: a failure leaves the rows for the next sweep.
+    nonisolated static func purge(
+        _ database: MsgrDatabase,
+        attachmentFiles: any AttachmentFileRemoving,
+        now: Date
+    ) {
+        _ = try? MessageStore(database: database, attachmentFiles: attachmentFiles).deleteExpired(now: now)
     }
 
     private func arm(_ next: Date?) {
@@ -150,10 +154,12 @@ final class ExpiryJob {
 
 extension AppEnvironment {
     /// The disappearing-message deletion job (MSGR-5.3-IOS) over the shared database: one per registered shell,
-    /// activated while the app is active. A UI-test launch gets one too (it only deletes local rows).
+    /// activated while the app is active; expired messages' attachment files go with them (MSGR-5.5-IOS). A UI-test
+    /// launch gets one too (it only deletes local rows and files).
     @MainActor
     func makeExpiryJob() -> ExpiryJob {
         let launchDatabase = database
-        return ExpiryJob(makeStore: { try MessageStore(database: launchDatabase.database()) })
+        let files = attachmentFiles
+        return ExpiryJob(makeStore: { try MessageStore(database: launchDatabase.database(), attachmentFiles: files) })
     }
 }

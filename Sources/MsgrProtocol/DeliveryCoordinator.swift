@@ -12,7 +12,7 @@ public enum DeliveryFailure: Error, Equatable, Sendable {
 
 /// What one drain applied.
 public struct DrainResult: Equatable, Sendable {
-    /// The ids of the incoming texts stored by this drain, in processing order.
+    /// The ids of the incoming texts and attachment messages stored by this drain, in processing order.
     public let newTexts: [String]
 
     public init(newTexts: [String]) {
@@ -43,6 +43,9 @@ public struct DrainResult: Equatable, Sendable {
 ///   every full drain, `profiles.refreshPending()` runs on a task of its own, OUTSIDE the FIFO gate and after the ack
 ///   decision, so a profile fetch never delays an ack or the next envelope. A fetch that failed earlier is retried
 ///   there once its backoff passed, without the peer sharing the key again.
+/// - An incoming attachment message asks for its download (`onAttachmentAcked`) only AFTER its envelope was acked:
+///   on the socket once its ack frame was sent; on the pull path through `afterDrain`, which runs after the drain's
+///   DELETEs. `onNewText` (the notification) never starts one, and a text never asks for one (MSGR-5.5-IOS).
 /// - Foreground connects; background disconnects after a 10 s grace (cancelled by a return to the foreground). Close
 ///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
 /// - Nothing here logs; failures are payload-free.
@@ -65,6 +68,9 @@ public actor DeliveryCoordinator {
     private let onNewText: @Sendable (String) async -> Void
     private let onReplaced: @Sendable () async -> Void
     private let profiles: ProfileRefresher?
+    private let onAttachmentAcked: @Sendable () async -> Void
+    /// Socket guids whose envelope stored an attachment message, until their ack frame was sent.
+    private var attachmentsAwaitingAck: Set<String> = []
 
     private var socket: MessageSocket?
     private var connected = false
@@ -88,7 +94,8 @@ public actor DeliveryCoordinator {
         afterDrain: @escaping @Sendable () async -> Void = {},
         onNewText: @escaping @Sendable (String) async -> Void = { _ in },
         onReplaced: @escaping @Sendable () async -> Void = {},
-        profiles: ProfileRefresher? = nil
+        profiles: ProfileRefresher? = nil,
+        onAttachmentAcked: @escaping @Sendable () async -> Void = {}
     ) {
         self.processor = processor
         self.messages = messages
@@ -100,6 +107,7 @@ public actor DeliveryCoordinator {
         self.onNewText = onNewText
         self.onReplaced = onReplaced
         self.profiles = profiles
+        self.onAttachmentAcked = onAttachmentAcked
     }
 
     // MARK: - Lifecycle
@@ -116,9 +124,14 @@ public actor DeliveryCoordinator {
             return
         }
         connected = true
-        await socket.start { [weak self] envelope in
-            await self?.handle(envelope) ?? .retryLater
-        }
+        await socket.start(
+            handler: { [weak self] envelope in
+                await self?.socketFrame(envelope) ?? .retryLater
+            },
+            afterAck: { [weak self] guid in
+                await self?.socketAcked(guid)
+            }
+        )
     }
 
     /// Stops the socket.
@@ -160,6 +173,8 @@ public actor DeliveryCoordinator {
     private func socketEvent(_ event: MessageSocketEvent) async {
         switch event {
         case .connected:
+            // A guid whose ack frame never went out is redelivered (a duplicate); this drain's afterDrain covers it.
+            attachmentsAwaitingAck.removeAll()
             startDrain()
         case .disconnected:
             break
@@ -263,7 +278,29 @@ public actor DeliveryCoordinator {
         await process(envelope).decision
     }
 
-    private func process(_ envelope: IncomingEnvelope) async -> (decision: SocketAckDecision, newText: String?) {
+    /// The socket's frame handler: `handle`, remembering an attachment message's guid until its ack frame was sent.
+    private func socketFrame(_ envelope: IncomingEnvelope) async -> SocketAckDecision {
+        let handled = await process(envelope)
+        if handled.decision == .ack, handled.attachment {
+            attachmentsAwaitingAck.insert(envelope.guid)
+        }
+        return handled.decision
+    }
+
+    /// The socket sent `guid`'s ack frame: an attachment message's download may start now.
+    private func socketAcked(_ guid: String) async {
+        guard attachmentsAwaitingAck.remove(guid) != nil else { return }
+        await onAttachmentAcked()
+    }
+
+    /// What one envelope's processing decided: the ack, the stored message to notify, and whether it carries files.
+    private struct Handled {
+        let decision: SocketAckDecision
+        var newText: String?
+        var attachment = false
+    }
+
+    private func process(_ envelope: IncomingEnvelope) async -> Handled {
         await acquireGate()
         let outcome = await apply(envelope)
         releaseGate()
@@ -280,23 +317,29 @@ public actor DeliveryCoordinator {
         Task { await profiles.refreshPending() }
     }
 
-    private func apply(_ envelope: IncomingEnvelope) async -> (decision: SocketAckDecision, newText: String?) {
+    private func apply(_ envelope: IncomingEnvelope) async -> Handled {
         do throws(EnvelopeFailure) {
             let outcome = try await processor.process(envelope)
-            if case let .storedText(messageID, _) = outcome {
-                return (.ack, messageID)
+            switch outcome {
+            case let .storedText(messageID, _):
+                return Handled(decision: .ack, newText: messageID)
+            case let .storedAttachment(messageID, _):
+                // An attachment message notifies like a text ("New message"); its files download after the ack.
+                return Handled(decision: .ack, newText: messageID, attachment: true)
+            default:
+                break
             }
-            return (.ack, nil)
+            return Handled(decision: .ack)
         } catch .unsupportedEnvelopeType, .invalidEnvelope {
             // Poison: it can never be applied. Record the guid so a redelivery is a duplicate, then ack.
             do {
                 try messages.markProcessed(guid: envelope.guid, receivedAt: Int64(clamping: clock.nowMilliseconds))
-                return (.ack, nil)
+                return Handled(decision: .ack)
             } catch {
-                return (.retryLater, nil)
+                return Handled(decision: .retryLater)
             }
         } catch {
-            return (.retryLater, nil)
+            return Handled(decision: .retryLater)
         }
     }
 

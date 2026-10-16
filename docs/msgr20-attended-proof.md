@@ -1,4 +1,22 @@
-# MSGR-20 attended device proof — 2026-10-14
+# MSGR-20 device proof and validation
+
+## Current validation — 2026-10-16
+
+The conversation scrolling regression was reproduced on an iPhone 15 / iOS 17.5 simulator:
+the second locally stored outgoing message remained below the visible message list.
+The repair scrolls after asynchronous message updates and viewport changes. The same UI
+test now passes opening a 60-message conversation, showing the keyboard, sending three
+messages and reopening the conversation. This is simulator evidence, not an attended phone trial.
+
+The branch also preserves both independently shipped database histories: TestFlight
+profiles/discoverability and main attachments/groups. Upgrade tests retain existing history,
+profile keys and privacy choices and check foreign keys and repeat migration. Group decryption
+and sender-key distribution now share the atomic message/GUID transaction; a failed message
+save rolls back the sender-key ratchet and the same ciphertext retries exactly once.
+
+Production APNs notification display and first reopen on the repaired release remain
+**unverified**. The historical trials below retain their original outcomes; earlier successes
+do not supersede the later failure. No new physical-device pass is claimed.
 
 ## Current release follow-up: 0.16.1 (16.1)
 

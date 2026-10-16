@@ -35,7 +35,7 @@ final class ContentDocumentVectorTests: XCTestCase {
 
     func testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented() throws {
         let vectors = try Self.vectors()
-        XCTAssertEqual(vectors.count, 13, "docs/content-schema.md lost a vector")
+        XCTAssertEqual(vectors.count, 17, "docs/content-schema.md lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
             XCTAssertEqual(ContentPadding.pad(vector.json).count, vector.paddedLength, vector.name)
@@ -159,6 +159,64 @@ final class ContentDocumentVectorTests: XCTestCase {
         XCTAssertEqual(ContentDocument.decode(json), .receipt(.read, timestamps: [3, 1]))
     }
 
+    func testTheAttachmentVectorsDecodeToTheirFiles() throws {
+        let vectors = try Self.vectors()
+        let photo = try XCTUnwrap(vectors.first { $0.name.hasPrefix("Photo attachment") })
+        guard case let .attachment(timestamp, body, files, _) = ContentDocument.decode(photo.json) else {
+            return XCTFail("the photo vector did not decode as an attachment")
+        }
+        XCTAssertEqual(timestamp, 1_800_000_420_000)
+        XCTAssertNil(body)
+        XCTAssertEqual(files.count, 1)
+        XCTAssertEqual(files.first?.key, Data(repeating: 0x11, count: 32))
+        XCTAssertEqual(files.first?.nonce, Data(repeating: 0x33, count: 12))
+        XCTAssertEqual(files.first?.digest, Data(repeating: 0x22, count: 32))
+        XCTAssertEqual(files.first?.viewOnce, true)
+        XCTAssertEqual(files.first?.width, 2048)
+
+        let voice = try XCTUnwrap(vectors.first { $0.name.hasPrefix("Voice message") })
+        guard case let .attachment(_, caption, voiceFiles, _) = ContentDocument.decode(voice.json) else {
+            return XCTFail("the voice vector did not decode as an attachment")
+        }
+        XCTAssertEqual(caption, "Listen to this")
+        XCTAssertEqual(voiceFiles.first?.duration, 42000, "duration is integer milliseconds")
+        XCTAssertEqual(voiceFiles.first?.contentType, "audio/mp4")
+        XCTAssertNil(voiceFiles.first?.fileName)
+    }
+
+    func testAMalformedAttachmentIsUnsupported() {
+        let key = Data(repeating: 1, count: 32).base64EncodedString()
+        let nonce = Data(repeating: 2, count: 12).base64EncodedString()
+        let digest = Data(repeating: 3, count: 32).base64EncodedString()
+        let id = "0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35"
+        func document(_ file: String) -> Data {
+            Data(#"{"v":1,"kind":"attachment","timestamp":9,"attachments":[\#(file)]}"#.utf8)
+        }
+        let good = #"{"attachmentId":"\#(id)","contentType":"image/jpeg","digest":"\#(digest)","key":"\#(key)","#
+            + #""nonce":"\#(nonce)","size":1,"viewOnce":false}"#
+        guard case .attachment = ContentDocument.decode(document(good)) else {
+            return XCTFail("the well-formed file did not decode")
+        }
+        let shortKey = Data(repeating: 1, count: 16).base64EncodedString()
+        let malformed = [
+            good.replacingOccurrences(of: key, with: shortKey), // a 16-byte key
+            good.replacingOccurrences(of: nonce, with: key), // a 32-byte nonce
+            good.replacingOccurrences(of: digest, with: nonce), // a 12-byte digest
+            good.replacingOccurrences(of: id, with: "../../etc"), // not a UUID
+            good.replacingOccurrences(of: #","viewOnce":false"#, with: ""), // viewOnce missing
+            good.replacingOccurrences(of: #""size":1"#, with: #""size":-1"#), // negative size
+            good.replacingOccurrences(of: key, with: "not base64!"), // undecodable key
+        ]
+        for file in malformed {
+            XCTAssertEqual(ContentDocument.decode(document(file)), .unsupported(timestamp: 9), file)
+        }
+        XCTAssertEqual(
+            ContentDocument.decode(Data(#"{"v":1,"kind":"attachment","timestamp":9,"attachments":[]}"#.utf8)),
+            .unsupported(timestamp: 9),
+            "no files"
+        )
+    }
+
     func testAnythingUnreadableIsUnsupportedNeverAnError() {
         XCTAssertEqual(ContentDocument.decode(Data("not json".utf8)), .unsupported(timestamp: nil))
         XCTAssertEqual(
@@ -174,5 +232,29 @@ final class ContentDocumentVectorTests: XCTestCase {
             ContentDocument.decode(Data(#"{"v":1,"kind":"typing","action":"paused","timestamp":9}"#.utf8)),
             .unsupported(timestamp: 9)
         )
+    }
+
+    /// MSGR-6.3-IOS: the two group hand-off documents decode from the doc's vectors and refuse malformed fields.
+    func testGroupDocumentsDecodeAndRefuseMalformedFields() throws {
+        let groupID = "0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00"
+        let vectors = try Self.vectors()
+        let key = try XCTUnwrap(vectors.first { $0.name == "Group key" })
+        XCTAssertEqual(
+            ContentDocument.decode(key.json),
+            .groupKey(groupId: groupID, key: Data(0 ..< 32), revision: 3)
+        )
+        let distribution = try XCTUnwrap(vectors.first { $0.name == "Sender-key distribution" })
+        XCTAssertEqual(
+            ContentDocument.decode(distribution.json),
+            .senderKeyDistribution(groupId: groupID, distributionMessage: Data([0x33] + Array(1 ..< 48)))
+        )
+        let shortKey = Data(#"{"v":1,"kind":"groupKey","groupId":"g","key":"AAEC","revision":1}"#.utf8)
+        XCTAssertEqual(ContentDocument.decode(shortKey), .unsupported(timestamp: nil), "a key that is not 32 bytes")
+        let noRevision = Data(
+            #"{"v":1,"kind":"groupKey","groupId":"g","key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="}"#.utf8
+        )
+        XCTAssertEqual(ContentDocument.decode(noRevision), .unsupported(timestamp: nil))
+        let empty = Data(#"{"v":1,"kind":"senderKeyDistribution","groupId":"g","distributionMessage":""}"#.utf8)
+        XCTAssertEqual(ContentDocument.decode(empty), .unsupported(timestamp: nil))
     }
 }

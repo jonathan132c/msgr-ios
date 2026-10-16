@@ -28,6 +28,11 @@ protocol NewMessageNotifying: Sendable {
 ///   (`NewMessageCoalescer`), so a backlog drain does not post one banner per stored text.
 /// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopPushDrain` (background-task expiry) ends it
 ///   early; either way what was stored is reported and the rest stays queued for the next drain.
+/// - An incoming attachment message is a new message like a text ("New message" only); its files are downloaded by
+///   `AttachmentDownloader` only after the envelope was acked — after a socket frame's ack frame was sent
+///   (`onAttachmentAcked`) and after every drain — never inside the envelope's transaction, so the ack-after-commit
+///   contract is unchanged, and never for a text. At most one pass runs at a time (`DownloadPassCoalescer`); a
+///   request meanwhile is one more pass after it (MSGR-5.5-IOS).
 /// - The push token is sent hex-encoded with `PUT /accounts/push` and never logged; `signOut` deletes it
 ///   (best-effort) and stops the coordinator. Nothing here logs.
 /// - MSGR-2.9-IOS: a transient token-upload failure (offline, 5xx, 408, 429) is retried with a bounded backoff (1 s,
@@ -49,18 +54,13 @@ final class DeliveryModel {
     }
 
     /// What `makeCoordinator` built.
-    struct Parts: Sendable {
-        let coordinator: DeliveryCoordinator
-        let messages: MessageStore
-        /// The profile lifecycle (MSGR-2.9-IOS); nil when it could not be built (it is retried by the next build).
-        var profiles: ProfileHub.Parts?
-    }
-
     /// The coordinator's callbacks, routed back to the model.
     struct Hooks: Sendable {
         let afterDrain: @Sendable () async -> Void
         let onNewText: @Sendable (String) async -> Void
         let onReplaced: @Sendable () async -> Void
+        /// A socket frame's attachment message was acked: its files may be downloaded.
+        let onAttachmentAcked: @Sendable () async -> Void
     }
 
     private(set) var state: State = .live
@@ -77,6 +77,8 @@ final class DeliveryModel {
     @ObservationIgnored private let registerForPush: @MainActor () -> Void
     @ObservationIgnored private let sleep: UploadBackoff.Sleeper
     @ObservationIgnored private var parts: Parts?
+    /// Live delivery's download passes, one at a time; nil until `parts` has a downloader.
+    @ObservationIgnored private var downloads: DownloadPassCoalescer?
     @ObservationIgnored private var isAppActive = false
     @ObservationIgnored private var askedForNotifications = false
     @ObservationIgnored private var coalescer = NewMessageCoalescer()
@@ -257,15 +259,26 @@ final class DeliveryModel {
         let hooks = Hooks(
             afterDrain: { [weak self] in await self?.drained() },
             onNewText: { [weak self] messageID in await self?.newText(messageID: messageID) },
-            onReplaced: { [weak self] in await self?.replaced() }
+            onReplaced: { [weak self] in await self?.replaced() },
+            onAttachmentAcked: { [weak self] in await self?.downloadAttachments() }
         )
         parts = try? makeParts(hooks)
+        if let downloader = parts?.downloader {
+            downloads = DownloadPassCoalescer { _ = await downloader.downloadPending() }
+        }
         return parts
     }
 
     private func drained() {
         preKeySetup?.rotateIfNeeded()
+        downloadAttachments()
         expiryJob?.sweep()
+    }
+
+    /// Asks for a download pass over every pending incoming file (a no-op when there is none), coalesced with the one
+    /// already running.
+    private func downloadAttachments() {
+        downloads?.request()
     }
 
     private func replaced() {
