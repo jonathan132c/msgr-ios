@@ -283,15 +283,18 @@ extension AppEnvironment {
                         attachmentStore: attachmentStore
                     )
                     ExpiryJob.purge(database, attachmentFiles: files, now: Date())
+                    files.removeOrphans(in: database, now: Date())
                     return database
                 }
             }
         #endif
         // MSGR-5.3-IOS: what expired while the app was closed is deleted inside the one open, before any consumer
-        // (the chat list first) can read it.
+        // (the chat list first) can read it. MSGR-11.25-IOS: then the files no row names any more (an earlier removal
+        // that failed after its commit) — inside the open, before anything in this process can be writing a new one.
         return LaunchDatabase { () throws(MsgrStorageError) in
             let database = try MsgrDatabase.open(at: MsgrDatabase.defaultURL(), keychain: keychain)
             ExpiryJob.purge(database, attachmentFiles: files, now: Date())
+            files.removeOrphans(in: database, now: Date())
             return database
         }
     }

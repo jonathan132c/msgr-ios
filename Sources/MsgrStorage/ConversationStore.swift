@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MsgrCore
 
 /// The chat list's reads and writes over the encrypted database (MSGR-4.5-IOS): conversations, their folders, the
 /// note-to-self conversation, and a live `chatList` observation.
@@ -69,7 +70,8 @@ public final class ConversationStore: Sendable {
         }
     }
 
-    /// Inserts `conversation`; a nil `timerSeconds` takes the default timer for new chats (MSGR-5.3-IOS), 0 is Off.
+    /// Inserts `conversation`; a nil `timerSeconds` takes the default timer for new chats (MSGR-5.3-IOS), 0 is Off, and
+    /// any other value is stored `DisappearingTimer.normalized`.
     /// Throws `.writeFailed` when its id, or the note-to-self or direct-aci uniqueness, is already taken.
     public func insertConversation(_ conversation: NewConversation) throws(MsgrStorageError) {
         let timerSQL = conversation.timerSeconds == nil ? MessageStore.defaultTimerSQL : "NULLIF(?, 0)"
@@ -86,7 +88,9 @@ public final class ConversationStore: Sendable {
                 conversation.isMessageRequest ? 1 : 0,
             ]
             if let timer = conversation.timerSeconds {
-                arguments += [timer]
+                // Stored normalized like every other timer write (`storeTimer`), so no over-cap value is ever read
+                // back into a content document.
+                arguments += [DisappearingTimer.normalized(timer)]
             }
             try db.execute(
                 sql: """

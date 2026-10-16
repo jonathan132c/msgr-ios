@@ -85,11 +85,17 @@ public actor MessageSender {
                 text: reference.text
             )
         }
-        let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
         let timestamp = nextTimestamp()
-        let id = try storage {
-            try messages.insertOutgoing(conversationID: conversationID, body: body, quote: quote, timestamp: timestamp)
+        // One timer read, in the inserting transaction: the document carries exactly the timer the row stored.
+        let inserted = try storage {
+            try messages.insertOutgoingText(
+                conversationID: conversationID,
+                body: body,
+                quote: quote,
+                timestamp: timestamp
+            )
         }
+        let id = inserted.id
         let document = ContentDocument.text(
             timestamp: timestamp,
             body: body,
@@ -100,7 +106,7 @@ public actor MessageSender {
                     text: $0.text ?? ""
                 )
             },
-            expireTimerSeconds: timer
+            expireTimerSeconds: inserted.timerSeconds
         )
         try await submit(document, timestamp: timestamp, to: recipient)
         try storage { try messages.markSent(messageID: id) }
