@@ -282,6 +282,28 @@ final class ConversationModelInteractionTests: XCTestCase {
         XCTAssertEqual(model.requestNotice, "Blocked and removed. Reports stay on this device for now.")
     }
 
+    func testBlockingAPendingRequestReplacesThePanelWithTheBlockedLineAndUnblockRestoresIt() async throws {
+        let conversation = try strangerRequest()
+        let model = try await started(conversation)
+        XCTAssertEqual(model.composerMode, .messageRequest)
+
+        model.block()
+        await waitForCalls("block") { $0.contains(.block) }
+        // What LiveConversationMessaging does after the PUT answered 2xx: only the block flag changes, the request
+        // stays pending.
+        try XCTUnwrap(conversations).setBlocked(true, conversationID: conversation)
+
+        await waitUntil("the blocked line replaces the request panel") { model.composerMode == .blocked }
+        XCTAssertNil(model.requestNotice, "a successful block shows no failure")
+
+        model.unblock()
+        await waitForCalls("unblock") { $0.contains(.unblock) }
+        try XCTUnwrap(conversations).setBlocked(false, conversationID: conversation)
+
+        await waitUntil("the request panel returns") { model.composerMode == .messageRequest }
+        XCTAssertEqual(messaging.calls, [.block, .unblock], "nothing was viewed or accepted along the way")
+    }
+
     func testABlockedChatShowsTheBlockedLineAndOffersNoMenuActions() async throws {
         let model = try await started()
         try XCTUnwrap(conversations).setBlocked(true, conversationID: ConversationFixture.conversationID)

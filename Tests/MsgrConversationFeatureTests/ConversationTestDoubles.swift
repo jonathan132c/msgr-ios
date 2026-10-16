@@ -4,8 +4,7 @@ import MsgrCore
 import MsgrStorage
 import XCTest
 
-/// A `ConversationMessaging` that records every call and fulfils an expectation once the recorded calls satisfy it, so
-/// a test waits on the call itself (bounded), never on a sleep.
+/// A `ConversationMessaging` that records every call; a test waits on the recorded call (bounded), never a sleep.
 final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
     enum Call: Hashable {
         case text(body: String, quoteMessageID: String?)

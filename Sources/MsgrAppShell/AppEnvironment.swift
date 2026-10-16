@@ -140,6 +140,13 @@ struct AppEnvironment: Sendable {
         return ChatListModel(makeStore: makeStore, usernameResolver: resolver)
     }
 
+    #if DEBUG
+        /// The UI-test chats fixtures that seed the conversation screen (and get the fixture's clock and locale).
+        private static let conversationFixtures: [UITestLaunchMode.ChatsFixture] = [
+            .conversation, .conversationPinned, .conversationAttachments,
+        ]
+    #endif
+
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
     /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use, and
     /// safety numbers come from `LiveSafetyNumbers` (MSGR-2.7-IOS) for the same credential. A DEBUG UI-test launch
@@ -160,10 +167,7 @@ struct AppEnvironment: Sendable {
         let attachments = LocalConversationAttachmentAccess(database: launchDatabase, store: attachmentStore)
         #if DEBUG
             if UITestLaunchMode.isActive() {
-                let fixtures: [UITestLaunchMode.ChatsFixture] = [
-                    .conversation, .conversationPinned, .conversationAttachments,
-                ]
-                guard let fixture = UITestLaunchMode.chatsFixture(), fixtures.contains(fixture) else {
+                guard let fixture = UITestLaunchMode.chatsFixture(), Self.conversationFixtures.contains(fixture) else {
                     return ConversationModel(
                         conversationID: conversationID,
                         makeStore: makeStore,

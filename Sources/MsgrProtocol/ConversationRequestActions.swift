@@ -62,7 +62,14 @@ public struct ConversationRequestActions: Sendable {
         let aci = try storage { try messages.recipientAci(conversationID: conversationID) }
         try await network { () async throws(MsgrAPIError) in try await client.block(aci: aci) }
         let reportedAt = Int64(clamping: clock.nowMilliseconds)
-        try storage { try conversations.report(conversationID: conversationID, reportedAt: reportedAt) }
+        // The deleted messages' stored attachment files (MSGR-5.5-IOS) go with them, through the store's remover.
+        try storage {
+            try conversations.report(
+                conversationID: conversationID,
+                reportedAt: reportedAt,
+                attachmentFiles: messages.attachmentFiles
+            )
+        }
     }
 
     /// The launch reconcile: `GET /accounts/blocks`, then the local flags are made to match it (server wins).

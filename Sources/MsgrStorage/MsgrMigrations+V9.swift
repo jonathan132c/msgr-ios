@@ -2,8 +2,10 @@ import GRDB
 
 extension MsgrMigrations {
     /// `v10_interactions_requests` (MSGR-5.7-IOS): reactions, edits, pins, message requests and blocks. It runs
-    /// after `v9_disappearing` (MSGR-5.3-IOS, already shipped), so the rebuild below keeps that migration's columns
-    /// and index.
+    /// after `v9_disappearing` (MSGR-5.3-IOS) and `v9_attachments` (MSGR-5.5-IOS), both already shipped, so the
+    /// rebuild below keeps v9_disappearing's columns and index. `v9_attachments` added no `messages` column; its
+    /// `attachments` rows reference `messages(id)` and survive the DROP TABLE because the migrator runs each
+    /// migration with foreign keys disabled (deferred check before commit), the rebuilt table keeping every `id`.
     ///
     /// - `conversations.request_state` ('pending' | 'accepted') replaces v4's `message_request` flag, which is
     ///   backfilled into it (1 -> 'pending', 0 -> 'accepted') and no longer read. A conversation an incoming envelope

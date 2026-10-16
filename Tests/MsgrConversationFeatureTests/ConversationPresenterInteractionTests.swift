@@ -71,7 +71,7 @@ final class ConversationPresenterInteractionTests: XCTestCase {
         ), index: 0))
     }
 
-    func testARequestOutranksABlockWhichOutranksAChangedSafetyNumber() {
+    func testABlockOutranksARequestWhichOutranksAChangedSafetyNumber() {
         func mode(_ state: ConversationRequestState, blocked: Bool, changed: Bool) -> ComposerMode {
             ConversationPresenter.composerMode(for: ConversationSnapshot(
                 id: "c",
@@ -85,7 +85,11 @@ final class ConversationPresenterInteractionTests: XCTestCase {
                 isBlocked: blocked
             ))
         }
-        XCTAssertEqual(mode(.pending, blocked: true, changed: true), .messageRequest)
+        // Block leaves request_state alone, so a blocked request is pending AND blocked: it must show the blocked
+        // line (with Unblock), never the Accept / Block / Report panel again.
+        XCTAssertEqual(mode(.pending, blocked: true, changed: true), .blocked)
+        XCTAssertEqual(mode(.pending, blocked: true, changed: false), .blocked)
+        XCTAssertEqual(mode(.pending, blocked: false, changed: true), .messageRequest)
         XCTAssertEqual(mode(.accepted, blocked: true, changed: true), .blocked)
         XCTAssertEqual(mode(.accepted, blocked: false, changed: true), .safetyNumberChanged)
         XCTAssertEqual(mode(.accepted, blocked: false, changed: false), .compose)

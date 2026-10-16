@@ -29,6 +29,8 @@ final class AttachmentSendTests: XCTestCase {
         let bob = try MessagingFixture.party("bob", in: root)
         try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
         bob.server.on(bob.putMessages(to: alice.aci), ProtocolFixture.accepted)
+        // Bob knows Alice: an accepted chat, so his delivery receipt is not held (MSGR-5.7-IOS).
+        _ = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
 
         let photo = try AttachmentFixture.photo()
         XCTAssertGreaterThan(photo.count, 900_000, "the fixture photo is about 1 MiB")
@@ -107,7 +109,7 @@ final class AttachmentSendTests: XCTestCase {
         guard case let .storedAttachment(bobMessageID, receiptSent) = outcome else {
             return XCTFail("unexpected \(outcome)")
         }
-        XCTAssertTrue(receiptSent)
+        XCTAssertEqual(receiptSent, .sent)
         let received = try XCTUnwrap(bob.messages.attachments(messageID: bobMessageID).first)
         XCTAssertEqual(received.transportKey?.count, 32)
         XCTAssertEqual(received.transportNonce?.count, 12)

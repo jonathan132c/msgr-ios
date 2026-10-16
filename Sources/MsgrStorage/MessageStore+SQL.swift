@@ -315,31 +315,7 @@ extension MessageStore {
             sql: "SELECT updated_at FROM conversation_typing WHERE conversation_id = ?",
             arguments: [conversationID]
         )
-        let rows = try Row.fetchAll(
-            db,
-            sql: """
-            SELECT * FROM (
-                SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
-                    m.quote_text, m.edited_at, m.rowid AS row_order,
-                    CASE
-                        WHEN m.quote_timestamp IS NULL THEN NULL
-                        WHEN m.quote_author_aci = c.recipient_aci THEN 'peer'
-                        WHEN EXISTS (
-                            SELECT 1 FROM messages o
-                            WHERE o.conversation_id = m.conversation_id AND o.direction = 'outgoing'
-                                AND o.timestamp = m.quote_timestamp
-                        ) THEN 'me'
-                        ELSE 'unknown'
-                    END AS quote_author
-                FROM messages m JOIN conversations c ON c.id = m.conversation_id
-                WHERE m.conversation_id = ?
-                ORDER BY m.timestamp DESC, m.rowid DESC
-                LIMIT ?
-            )
-            ORDER BY timestamp, row_order
-            """,
-            arguments: [conversationID, limit]
-        )
+        let rows = try Row.fetchAll(db, sql: snapshotRowsSQL, arguments: [conversationID, limit])
         let ids = rows.map { row -> String in row["id"] }
         let reactions = try fetchReactions(db, messageIDs: ids)
         let attachments = try descriptors(db, messageIDs: ids)

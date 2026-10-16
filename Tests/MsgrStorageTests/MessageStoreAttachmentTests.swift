@@ -70,6 +70,8 @@ final class MessageStoreAttachmentTests: XCTestCase {
 
     func testAnIncomingAttachmentIsAppliedPendingAndTheScreenSeesNoKey() throws {
         let store = try XCTUnwrap(store)
+        // An accepted chat (MSGR-5.7-IOS): one an incoming envelope creates is a pending request, never listed.
+        _ = try XCTUnwrap(conversations).openOrCreateDirectConversation(aci: Self.peer)
         let (messageID, conversationID) = try applyAttachment(
             [Self.file(), Self.file(contentType: "audio/mp4", durationMs: 42000)],
             body: "look"
@@ -164,6 +166,8 @@ final class MessageStoreAttachmentTests: XCTestCase {
     }
 
     func testTheChatListSummarizesACaptionlessAttachment() throws {
+        // An accepted chat (MSGR-5.7-IOS): one an incoming envelope creates is a pending request, never listed.
+        _ = try XCTUnwrap(conversations).openOrCreateDirectConversation(aci: Self.peer)
         _ = try applyAttachment([Self.file(viewOnce: true)])
         let entry = try XCTUnwrap(ConversationStore(database: XCTUnwrap(database)).snapshot(ChatListQuery()).entries
             .first)

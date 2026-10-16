@@ -28,8 +28,9 @@ public final class MessageStore: Sendable {
     static let conversationWindow = 1000
 
     let database: MsgrDatabase
-    /// Removes an expired message's attachment files (MSGR-5.3-IOS; MSGR-5.5-IOS fills it, a no-op until then).
-    let attachmentFiles: any AttachmentFileRemoving
+    /// Removes a deleted message's attachment files (MSGR-5.3-IOS expiry; MSGR-5.5-IOS fills it; MSGR-5.7-IOS's Delete
+    /// for me, and Report through `ConversationRequestActions`, use it too).
+    public let attachmentFiles: any AttachmentFileRemoving
     /// Where observation snapshots are delivered; consumers hop to their own actor.
     let observationQueue = DispatchQueue(label: "msgr.storage.conversation-observation")
 

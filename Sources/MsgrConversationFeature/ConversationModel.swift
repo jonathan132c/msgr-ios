@@ -16,10 +16,11 @@ import Observation
 ///   draft; `acceptSafetyNumber()` accepts through the `SafetyNumberVerifying` seam, and the next snapshot unblocks.
 ///   An accept that throws sets `acceptFailed` (the banner says so); the next accept, or an unblocked snapshot, clears
 ///   it, so it never outlives the change it reported.
-/// - Message requests and blocks (MSGR-5.7-IOS): `composerMode` follows the snapshot — a pending request shows Accept /
-///   Block / Report and a blocked peer "You blocked this person · Unblock" instead of the composer; while either holds,
-///   `send()` sends nothing and the screen never reports itself viewed (no read receipt), and the messaging layer
-///   refuses typing and receipts too. Reactions, edits and pins go through the seam (`ConversationModel+Interactions`).
+/// - Message requests and blocks (MSGR-5.7-IOS): `composerMode` follows the snapshot — a blocked peer shows "You
+///   blocked this person · Unblock" (even on a still-pending request) and a pending request Accept / Block / Report
+///   instead of the composer; while either holds, `send()` sends nothing and the screen never reports itself viewed
+///   (no read receipt), and the messaging layer refuses typing and receipts too. Reactions, edits and pins go
+///   through the seam (`ConversationModel+Interactions`).
 /// - Nothing here reaches the network or logs: sending goes through the injected `ConversationMessaging`.
 /// - The store is opened lazily by the injected factory on `start()`; a failure is `.failed`, retried by the next
 ///   `start()`.
@@ -129,7 +130,7 @@ public final class ConversationModel {
     @ObservationIgnored let recorder: (any VoiceRecording)?
     /// The in-flight `recorder.start()`: a stop or cancel awaits it, so a release before start completes still stops.
     @ObservationIgnored var recordingStart: Task<Void, Never>?
-    @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
+    @ObservationIgnored let safetyNumbers: any SafetyNumberVerifying
     @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored let presenter: ConversationPresenter
@@ -255,13 +256,6 @@ public final class ConversationModel {
         }
     }
 
-    /// Reset secure session (an Undecryptable row's button): fire-and-forget through the messaging seam, like typing.
-    public func resetSecureSession() {
-        let messaging = messaging
-        let conversationID = conversationID
-        Task { try? await messaging.resetSecureSession(conversationID: conversationID) }
-    }
-
     /// "Accept new safety number" (the blocked composer's button), through the safety-number seam: the observed
     /// snapshot lifts `isSendBlocked` once storage committed it; a write that throws sets `acceptFailed` and leaves the
     /// banner up. Accepting does not verify the contact.
@@ -275,21 +269,6 @@ public final class ConversationModel {
             } catch {
                 self?.acceptFailed = true
             }
-        }
-    }
-
-    /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
-    public func makeSafetyNumberModel() -> SafetyNumberModel {
-        SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
-    }
-
-    /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
-    /// through the messaging seam (stores it, inserts the system row, tells the peer).
-    public func makeTimerModel() -> TimerModel {
-        let messaging = messaging
-        let conversationID = conversationID
-        return TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
-            try await messaging.setTimer(conversationID: conversationID, seconds: $0)
         }
     }
 

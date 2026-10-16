@@ -208,7 +208,7 @@ enum ConversationStyle {
     static let reactionHorizontalPadding = MsgrMetric.badgePadding
     static let reactionVerticalPadding = MsgrMetric.quoteSpacing
     static let reactionSpacing = MsgrMetric.quoteSpacing
-    /// How far the pill row overlaps the bubble's bottom edge, as the artboard draws it.
+    /// The gap between the bubble and the reaction pills under it.
     static let reactionRowSpacing = MsgrMetric.quoteSpacing
     /// The More sheet's emoji buttons: at least 44 pt.
     static let reactionPickerCell = MsgrMetric.minHitTarget

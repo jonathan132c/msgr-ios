@@ -89,11 +89,18 @@ public extension MessageStore {
         }
     }
 
-    /// Delete for me: removes `messageID` (and, by cascade, its reactions, edits and pin) from this device only.
+    /// Delete for me: removes `messageID` (and, by cascade, its reactions, edits, pin and attachment rows) from this
+    /// device only. Its stored attachment files (MSGR-5.5-IOS) are read before the delete and removed through
+    /// `attachmentFiles` only after the transaction committed, as `deleteExpired` does.
     func deleteForMe(messageID: String) throws(MsgrStorageError) {
-        try write { db in
+        let files: [(messageID: String, fileIDs: [String])] = try write { db in
+            let files = try Self.localFiles(of: [messageID], db: db)
             try db.execute(sql: "DELETE FROM messages WHERE id = ?", arguments: [messageID])
             guard db.changesCount == 1 else { throw MsgrStorageError.messageNotFound }
+            return files
+        }
+        for entry in files {
+            attachmentFiles.removeAttachmentFiles(messageID: entry.messageID, fileIDs: entry.fileIDs)
         }
     }
 

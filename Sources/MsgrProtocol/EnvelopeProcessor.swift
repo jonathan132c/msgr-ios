@@ -96,15 +96,7 @@ public actor EnvelopeProcessor {
         let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
         let local = try address(localAci, localDeviceId)
         let blocked = try storage { try messages.isBlocked(aci: envelope.sourceAci) }
-        let content: IncomingContent
-        do throws(EnvelopeFailure) {
-            let plaintext = try decrypt(envelope, from: source, to: local)
-            content = Self.content(ContentDocument.decode(ContentPadding.unpad(plaintext)), envelope: envelope)
-        } catch .decryptionFailed {
-            // Poison-proof: the envelope is recorded (and so acked by the caller) as an Undecryptable row instead of
-            // being redelivered forever. Nothing of the ciphertext is stored.
-            content = .undecryptable(timestamp: envelope.timestamp)
-        }
+        let content = try decryptedContent(envelope, from: source, to: local)
         let receivedAt = Int64(clamping: clock.nowMilliseconds)
         if blocked {
             let recorded = try storage { try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt) }
@@ -168,6 +160,22 @@ public actor EnvelopeProcessor {
         }
     }
 
+    /// The decrypted, decoded content of `envelope`, or an Undecryptable row's content when LibSignalClient refused it.
+    private func decryptedContent(
+        _ envelope: IncomingEnvelope,
+        from source: ProtocolAddress,
+        to local: ProtocolAddress
+    ) throws(EnvelopeFailure) -> IncomingContent {
+        do throws(EnvelopeFailure) {
+            let plaintext = try decrypt(envelope, from: source, to: local)
+            return Self.content(ContentDocument.decode(ContentPadding.unpad(plaintext)), envelope: envelope)
+        } catch .decryptionFailed {
+            // Poison-proof: the envelope is recorded (and so acked by the caller) as an Undecryptable row instead of
+            // being redelivered forever. Nothing of the ciphertext is stored.
+            return .undecryptable(timestamp: envelope.timestamp)
+        }
+    }
+
     private func decrypt(
         _ envelope: IncomingEnvelope,
         from source: ProtocolAddress,
@@ -226,22 +234,7 @@ public actor EnvelopeProcessor {
             .attachment(
                 timestamp: timestamp,
                 body: body,
-                attachments: attachments.map { file in
-                    NewAttachment(
-                        remoteID: file.attachmentId,
-                        contentType: file.contentType,
-                        fileName: file.fileName,
-                        size: file.size,
-                        durationMs: file.duration,
-                        width: file.width,
-                        height: file.height,
-                        viewOnce: file.viewOnce,
-                        digest: file.digest,
-                        transportKey: file.key,
-                        transportNonce: file.nonce,
-                        state: .pending
-                    )
-                },
+                attachments: attachments.map(pendingAttachment),
                 expireTimerSeconds: timer
             )
         case let .timerUpdate(timestamp, seconds):
@@ -268,6 +261,24 @@ public actor EnvelopeProcessor {
         case let .unsupported(timestamp):
             .unsupported(timestamp: timestamp ?? envelope.timestamp)
         }
+    }
+
+    /// One received attachment as a `pending` row: downloaded only after the ack (`AttachmentDownloader`).
+    private static func pendingAttachment(_ file: ContentDocument.Attachment) -> NewAttachment {
+        NewAttachment(
+            remoteID: file.attachmentId,
+            contentType: file.contentType,
+            fileName: file.fileName,
+            size: file.size,
+            durationMs: file.duration,
+            width: file.width,
+            height: file.height,
+            viewOnce: file.viewOnce,
+            digest: file.digest,
+            transportKey: file.key,
+            transportNonce: file.nonce,
+            state: .pending
+        )
     }
 
     private func address(_ name: String, _ deviceId: Int) throws(EnvelopeFailure) -> ProtocolAddress {

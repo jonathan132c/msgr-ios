@@ -105,4 +105,40 @@ final class MessageStoreSnapshotTests: XCTestCase {
         XCTAssertEqual(try store.snapshot(conversationID: conversation).messages.map(\.body), ["a", "b", "c", "d", "e"])
         XCTAssertEqual(MessageStore.conversationWindow, 1000)
     }
+
+    /// MSGR-5.7-IOS: reactions are read only for the snapshot's loaded window, never the whole conversation; a
+    /// reaction on an older, out-of-window message is not fetched, and an empty window issues no query.
+    func testReactionsAreFetchedOnlyForTheWindowedMessages() throws {
+        let store = try requireStore()
+        let conversation = try peerConversation()
+        let ids = try [Int64(10), 20, 30].map { timestamp in
+            try store.insertOutgoing(
+                conversationID: conversation,
+                body: "m\(timestamp)",
+                quote: nil,
+                timestamp: timestamp
+            )
+        }
+        for id in ids {
+            try store.recordOwnReaction(
+                messageID: id,
+                emoji: "👍",
+                remove: false,
+                localAci: "00000000-0000-4000-8000-000000000001",
+                at: 50
+            )
+        }
+
+        let window = try XCTUnwrap(database).queue.read { db in
+            try MessageStore.fetchSnapshot(db, conversation, limit: 2)
+        }
+        let windowed = try XCTUnwrap(window).messages.map(\.id)
+        XCTAssertEqual(windowed, Array(ids.suffix(2)))
+        let reactions = try XCTUnwrap(database).queue.read { db in
+            try MessageStore.fetchReactions(db, messageIDs: windowed)
+        }
+        XCTAssertEqual(Set(reactions.keys), Set(windowed), "the out-of-window message's reaction is not loaded")
+        let none = try XCTUnwrap(database).queue.read { db in try MessageStore.fetchReactions(db, messageIDs: []) }
+        XCTAssertTrue(none.isEmpty)
+    }
 }

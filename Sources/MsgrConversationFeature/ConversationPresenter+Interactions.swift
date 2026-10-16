@@ -99,13 +99,15 @@ public extension ConversationPresenter {
         return age >= 0 && age <= MessageStore.editWindow
     }
 
-    /// What replaces the composer for `snapshot`: a pending request first, then a block, then a changed safety number.
+    /// What replaces the composer for `snapshot`: a block first, then a pending request, then a changed safety number.
+    /// Block leaves `request_state` alone (Unblock puts a chat back exactly where it was), so a blocked request is
+    /// pending AND blocked; it shows "You blocked this person · Unblock", never the Accept / Block / Report panel.
     static func composerMode(for snapshot: ConversationSnapshot) -> ComposerMode {
-        if snapshot.requestState == .pending {
-            return .messageRequest
-        }
         if snapshot.isBlocked {
             return .blocked
+        }
+        if snapshot.requestState == .pending {
+            return .messageRequest
         }
         return snapshot.safetyNumberChanged ? .safetyNumberChanged : .compose
     }

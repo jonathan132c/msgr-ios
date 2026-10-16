@@ -128,9 +128,14 @@ public extension ConversationStore {
 
     /// Report, in ONE transaction: blocks the direct conversation, deletes its messages and records the peer's aci
     /// with `reportedAt` (ms-epoch) in `reports`. Nothing leaves the device from here. Throws `.conversationNotFound`
-    /// for an unknown or peer-less conversation.
-    func report(conversationID: String, reportedAt: Int64) throws(MsgrStorageError) {
-        try write { db in
+    /// for an unknown or peer-less conversation. The deleted messages' stored attachment files (MSGR-5.5-IOS) are read
+    /// before the delete and removed through `attachmentFiles` only after the transaction committed.
+    func report(
+        conversationID: String,
+        reportedAt: Int64,
+        attachmentFiles: any AttachmentFileRemoving = NoAttachmentFiles()
+    ) throws(MsgrStorageError) {
+        let files: [(messageID: String, fileIDs: [String])] = try write { db in
             guard let aci = try String.fetchOne(
                 db,
                 sql: "SELECT recipient_aci FROM conversations WHERE id = ? AND kind = 'direct'",
@@ -139,6 +144,12 @@ public extension ConversationStore {
             try db.execute(sql: "UPDATE conversations SET blocked = 1, unread_count = 0 WHERE id = ?", arguments: [
                 conversationID,
             ])
+            let messageIDs = try String.fetchAll(
+                db,
+                sql: "SELECT id FROM messages WHERE conversation_id = ?",
+                arguments: [conversationID]
+            )
+            let files = try messageIDs.isEmpty ? [] : MessageStore.localFiles(of: messageIDs, db: db)
             try db.execute(sql: "DELETE FROM messages WHERE conversation_id = ?", arguments: [conversationID])
             try db.execute(
                 sql: "DELETE FROM conversation_typing WHERE conversation_id = ?",
@@ -148,6 +159,10 @@ public extension ConversationStore {
                 sql: "INSERT INTO reports (aci, reported_at) VALUES (?, ?)",
                 arguments: [aci, reportedAt]
             )
+            return files
+        }
+        for entry in files {
+            attachmentFiles.removeAttachmentFiles(messageID: entry.messageID, fileIDs: entry.fileIDs)
         }
     }
 

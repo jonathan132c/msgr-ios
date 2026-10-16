@@ -185,8 +185,8 @@ extension MessageStore {
     }
 
     /// The local file ids of `messageIDs`' attachments, grouped per message in `messageIDs` order (messages without a
-    /// stored file are left out).
-    private static func localFiles(
+    /// stored file are left out). Shared with Delete for me and Report (MSGR-5.7-IOS), which delete rows the same way.
+    static func localFiles(
         of messageIDs: [String],
         db: Database
     ) throws -> [(messageID: String, fileIDs: [String])] {
