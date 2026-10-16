@@ -32,6 +32,16 @@ final class PhoneNumberFormatterTests: XCTestCase {
         XCTAssertEqual(PhoneNumberFormatter.format("+33612"), "+33 612")
     }
 
+    func testSwissNumberFormatsAsTypedAndStillParses() {
+        var field = ""
+        for character in "+41791234567" {
+            field = PhoneNumberFormatter.format(field + String(character))
+        }
+        XCTAssertEqual(field, "+41 791 234 567")
+        XCTAssertEqual(PhoneNumberFormatter.format(field), field)
+        XCTAssertEqual(E164(field)?.value, "+41791234567")
+    }
+
     func testUnknownCodeKeepsDigitsBehindPlus() {
         XCTAssertEqual(PhoneNumberFormatter.format("+999"), "+999")
     }
