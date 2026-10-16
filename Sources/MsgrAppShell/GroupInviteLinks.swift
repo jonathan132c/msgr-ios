@@ -40,13 +40,7 @@ extension AppEnvironment {
                 return .pending
             }
         #endif
-        let live = LiveConversationMessaging(
-            database: database,
-            keychain: keychain,
-            baseURL: baseURL,
-            credential: credential,
-            preferences: { [preferences] in preferences.current() }
-        )
+        let live = makeLiveMessaging(credential: credential)
         guard let outcome = try? await live.join(linkId: linkId) else { return .failed }
         return outcome.isPending ? .pending : .joined
     }

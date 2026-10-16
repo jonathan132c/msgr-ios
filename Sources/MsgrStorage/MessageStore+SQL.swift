@@ -395,8 +395,4 @@ extension MessageStore {
             attachments: attachments[row["id"]] ?? []
         )
     }
-
-    static func placeholders(_ count: Int) -> String {
-        Array(repeating: "?", count: count).joined(separator: ", ")
-    }
 }

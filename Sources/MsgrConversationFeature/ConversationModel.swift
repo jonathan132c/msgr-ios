@@ -261,21 +261,6 @@ public final class ConversationModel {
         }
     }
 
-    /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
-    public func makeSafetyNumberModel() -> SafetyNumberModel {
-        SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
-    }
-
-    /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
-    /// through the messaging seam (stores it, inserts the system row, tells the peer).
-    public func makeTimerModel() -> TimerModel {
-        let messaging = messaging
-        let conversationID = conversationID
-        return TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
-            try await messaging.setTimer(conversationID: conversationID, seconds: $0)
-        }
-    }
-
     private func composerChanged() {
         let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
         if let action {
@@ -354,5 +339,24 @@ public final class ConversationModel {
         let messaging = messaging
         let conversationID = conversationID
         Task { try? await messaging.conversationViewed(conversationID: conversationID) }
+    }
+}
+
+// MARK: - Screen models
+
+public extension ConversationModel {
+    /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
+    func makeSafetyNumberModel() -> SafetyNumberModel {
+        SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
+    }
+
+    /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
+    /// through the messaging seam (stores it, inserts the system row, tells the peer).
+    func makeTimerModel() -> TimerModel {
+        let messaging = messaging
+        let conversationID = conversationID
+        return TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
+            try await messaging.setTimer(conversationID: conversationID, seconds: $0)
+        }
     }
 }
