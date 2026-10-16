@@ -23,8 +23,8 @@ public final class MsgrDatabase: Sendable {
     /// The file name under Application Support.
     public static let fileName = "msgr.sqlite"
 
-    /// The serialized connection. Never call LibSignalClient from inside a `write`/`read` block: GRDB forbids
-    /// re-entering the queue, and libsignal calls back into the stores.
+    /// The serialized connection. LibSignal inside a transaction must use protocolTransaction and its scoped context,
+    /// so every callback reuses this connection instead of re-entering the queue.
     let queue: DatabaseQueue
 
     /// The migration identifiers this `open` newly applied, in order (empty when the schema was already current).

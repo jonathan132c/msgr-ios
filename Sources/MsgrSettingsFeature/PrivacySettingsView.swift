@@ -67,6 +67,20 @@ public struct PrivacySettingsView: View {
             Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog(
+            "Who can find me by number",
+            isPresented: $model.isPickingFindByNumber,
+            titleVisibility: .visible
+        ) {
+            ForEach(FindByNumber.allCases, id: \.self) { value in
+                Button(value.displayName) { Task { await model.setFindByNumber(value) } }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "People who already have your number can find you on msgr. Your number is never shown on your profile."
+            )
+        }
+        .confirmationDialog(
             "Registration lock PIN",
             isPresented: $model.isChoosingRegistrationLockAction,
             titleVisibility: .visible
@@ -125,6 +139,7 @@ public struct PrivacySettingsView: View {
         case .username: onOpenUsername()
         case .defaultTimer: onOpenDefaultTimer()
         case .numberVisibility: model.isPickingVisibility = true
+        case .findByNumber: model.isPickingFindByNumber = true
         case .registrationLock: model.registrationLockTapped()
         default: break
         }

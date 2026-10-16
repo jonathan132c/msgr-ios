@@ -174,6 +174,26 @@ public struct ConversationView: View {
     }
 
     private var messageList: some View {
+        ScrollViewReader { proxy in
+            GeometryReader { viewport in
+                messageScrollView
+                    .task(id: ScrollRevision(lastMessageID: model.rows.last?.id, height: viewport.size.height)) {
+                        // The database observation arrives asynchronously. Scroll only after SwiftUI installs
+                        // the new rows, and repeat when the keyboard changes the available viewport.
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        proxy.scrollTo("conversation-bottom", anchor: .bottom)
+                    }
+            }
+        }
+    }
+
+    private struct ScrollRevision: Equatable {
+        let lastMessageID: String?
+        let height: CGFloat
+    }
+
+    private var messageScrollView: some View {
         ScrollView {
             LazyVStack(spacing: ConversationStyle.messageSpacing) {
                 ForEach(model.rows) { row in
@@ -211,6 +231,10 @@ public struct ConversationView: View {
                         .foregroundStyle(ConversationStyle.systemText)
                         .accessibilityIdentifier("conversation-load-failed")
                 }
+                Color.clear
+                    .frame(height: 1)
+                    .id("conversation-bottom")
+                    .accessibilityHidden(true)
             }
             .padding(.top, ConversationStyle.listTopPadding)
             .padding(.horizontal, ConversationStyle.listHorizontalPadding)

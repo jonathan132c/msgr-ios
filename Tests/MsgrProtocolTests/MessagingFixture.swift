@@ -53,6 +53,7 @@ enum MessagingFixture {
         deviceId: Int = 1,
         identity: IdentityKeyPair = IdentityKeyPair.generate(),
         preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults },
+        localProfileKey: @escaping @Sendable () -> Data? = { nil },
         clock: PreKeyClock = .system
     ) throws -> MessagingParty {
         let party = try ProtocolFixture.party(name: name, in: directory, identity: identity)
@@ -65,7 +66,8 @@ enum MessagingFixture {
             messages: messages,
             client: server.client,
             clock: clock,
-            preferences: preferences
+            preferences: preferences,
+            localProfileKey: localProfileKey
         )
         return MessagingParty(
             party: party,

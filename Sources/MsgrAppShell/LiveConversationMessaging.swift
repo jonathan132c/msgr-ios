@@ -37,17 +37,21 @@ actor LiveConversationMessaging: ConversationMessaging {
     let baseURL: URL
     let credential: DeviceCredential
     private let preferences: @Sendable () -> PrivacyPreferences
+    private let profiles: ProfileHub?
     private let transport: any AttachmentObjectTransport
     private let attachmentStore: EncryptedAttachmentStore
     private let downloadClaims: AttachmentDownloadClaims
     private var parts: Parts?
 
+    /// `profiles` (MSGR-2.9-IOS) supplies the profile key every outgoing text carries and refreshes a stale peer
+    /// profile when the conversation opens; nil sends without a key.
     init(
         database: LaunchDatabase,
         keychain: any KeychainStoring,
         baseURL: URL,
         credential: DeviceCredential,
         preferences: @escaping @Sendable () -> PrivacyPreferences,
+        profiles: ProfileHub? = nil,
         transport: any AttachmentObjectTransport,
         attachmentStore: EncryptedAttachmentStore,
         downloadClaims: AttachmentDownloadClaims
@@ -57,9 +61,15 @@ actor LiveConversationMessaging: ConversationMessaging {
         self.baseURL = baseURL
         self.credential = credential
         self.preferences = preferences
+        self.profiles = profiles
         self.transport = transport
         self.attachmentStore = attachmentStore
         self.downloadClaims = downloadClaims
+    }
+
+    func conversationOpened(conversationID: String) async {
+        guard let refresher = try? profiles?.parts(for: credential).refresher else { return }
+        await refresher.refresh(conversationID: conversationID, ifOlderThan: ProfileHub.staleAfter)
     }
 
     func sendText(conversationID: String, body: String, quoteMessageID: String?) async throws {
@@ -144,12 +154,15 @@ actor LiveConversationMessaging: ConversationMessaging {
         }
         let opened = try database.database()
         let messages = MessageStore(database: opened)
+        let profiles = profiles
+        let credential = credential
         let client = MsgrClient(baseURL: baseURL, credential: credential)
         let sender = MessageSender(
             store: MsgrSignalProtocolStore(database: opened, keychain: keychain),
             messages: messages,
             client: client,
             preferences: preferences,
+            localProfileKey: { profiles?.localProfileKey(for: credential) },
             transport: transport,
             attachmentStore: attachmentStore
         )

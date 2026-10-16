@@ -44,7 +44,10 @@ final class MsgrMigrationV10Tests: XCTestCase {
                 MsgrMigrations.identifiers.sorted()
             )
         }
-        XCTAssertEqual(MsgrMigrations.identifiers.suffix(2), ["v10_groups", "v11_group_confirmation"])
+        XCTAssertEqual(
+            MsgrMigrations.identifiers.firstIndex(of: "v11_group_confirmation"),
+            MsgrMigrations.identifiers.firstIndex(of: "v10_groups").map { $0 + 1 }
+        )
     }
 
     /// `v11_group_confirmation`: a group stored before it is confirmed; only a placeholder is saved unconfirmed.

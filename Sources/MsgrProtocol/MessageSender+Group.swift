@@ -104,13 +104,15 @@ extension MessageSender {
         try await ensureSessions(recipients, groupID: record.id, distributionId: distributionId, local: local)
         let content: Data
         do {
-            content = try groupEncrypt(
-                ContentPadding.pad(document.encoded()),
-                from: local,
-                distributionId: distributionId,
-                store: store,
-                context: context
-            ).serialize()
+            content = try store.withTransaction { context in
+                try groupEncrypt(
+                    ContentPadding.pad(document.encoded()),
+                    from: local,
+                    distributionId: distributionId,
+                    store: store,
+                    context: context
+                ).serialize()
+            }
         } catch {
             throw .encryptionFailed
         }
@@ -138,13 +140,15 @@ extension MessageSender {
         local: ProtocolAddress
     ) throws(MessageSendFailure) -> ContentDocument {
         do {
-            let message = try SenderKeyDistributionMessage(
-                from: local,
-                distributionId: distributionId,
-                store: store,
-                context: context
-            )
-            return .senderKeyDistribution(groupId: groupID, distributionMessage: Data(message.serialize()))
+            return try store.withTransaction { context in
+                let message = try SenderKeyDistributionMessage(
+                    from: local,
+                    distributionId: distributionId,
+                    store: store,
+                    context: context
+                )
+                return .senderKeyDistribution(groupId: groupID, distributionMessage: Data(message.serialize()))
+            }
         } catch {
             throw .encryptionFailed
         }
@@ -179,7 +183,7 @@ extension MessageSender {
                 let address = try address(aci, deviceId)
                 let registrationId: UInt32
                 do {
-                    guard let session = try store.loadSession(for: address, context: context) else { continue }
+                    guard let session = try store.loadSession(for: address, context: NullContext()) else { continue }
                     registrationId = try session.remoteRegistrationId()
                 } catch {
                     throw .encryptionFailed

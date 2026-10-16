@@ -288,12 +288,7 @@ enum MsgrMigrations {
             END;
             """)
         }
-        // v9_disappearing shipped first (MSGR-5.3-IOS), so v9_attachments (MSGR-5.5-IOS) follows it: a fresh install
-        // and an upgraded device apply the same order.
-        registerDisappearing(&migrator)
-        registerAttachments(in: &migrator)
-        // v10_groups / v11_group_confirmation (MSGR-6.3-IOS) follow the shipped v9 migrations.
-        registerGroups(&migrator)
+        registerFeatureMigrations(&migrator)
         return migrator
     }
 }
@@ -315,5 +310,8 @@ extension MsgrMigrations {
         "v9_attachments",
         "v10_groups",
         "v11_group_confirmation",
+        "v9_profiles",
+        "v9_discovery",
+        "v10_discoverability_intent",
     ]
 }

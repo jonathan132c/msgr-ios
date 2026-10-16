@@ -66,9 +66,17 @@ public struct QuoteReference: Equatable, Sendable {
 
 /// One decrypted, parsed content document, as `MessageStore.apply` writes it.
 public enum IncomingContent: Equatable, Sendable {
-    /// A text message: its content timestamp (what receipts name), its body, the quote it carries and the sender's
-    /// disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device reads it.
-    case text(timestamp: Int64, body: String, quote: QuoteReference?, expireTimerSeconds: Int? = nil)
+    /// A text message: its content timestamp (what receipts name), its body, the quote it carries, since
+    /// MSGR-2.9-IOS the sender's 32-byte profile key when the document shared one (learned in the same transaction),
+    /// and the sender's disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device
+    /// reads it.
+    case text(
+        timestamp: Int64,
+        body: String,
+        quote: QuoteReference?,
+        profileKey: Data? = nil,
+        expireTimerSeconds: Int? = nil
+    )
     /// An attachment message (MSGR-5.5-IOS): its content timestamp, its optional caption and its files, each still
     /// `pending` with the transport key and digest from the envelope (the download happens later, outside the apply),
     /// and the sender's disappearing-message timer (nil = none), whose countdown starts when this device reads it.

@@ -24,18 +24,23 @@ import MsgrStorage
 ///   both the content and the batch timestamp, strictly increasing per sender, so receipts name exactly it.
 /// - Read receipts and typing indicators are gated on `preferences()` (MSGR-4.8-IOS; on by default); delivery receipts
 ///   never are.
-/// - An actor, so encrypt-and-submit rounds never interleave their session writes. Nothing here logs.
+/// - Every outgoing TEXT carries this account's profile key (`localProfileKey()`, MSGR-2.9-IOS) so a peer — including
+///   one in a conversation that predates profiles — can fetch and decrypt the profile; receipts and typing indicators
+///   never carry it (a delivery receipt goes to anyone who messages this account). No key, no field.
+/// - Each synchronous encrypt or bundle operation owns one database transaction across every store callback,
+///   serializing its session updates with other senders and receivers. Network awaits hold no transaction. Nothing
+/// logs.
 public actor MessageSender {
     let store: MsgrSignalProtocolStore
     let messages: MessageStore
     let client: MsgrClient
     let clock: PreKeyClock
     let preferences: @Sendable () -> PrivacyPreferences
+    let localProfileKey: @Sendable () -> Data?
     /// Where attachment ciphertext is PUT (MSGR-5.5-IOS): the background session on iOS, any session in tests.
     let transport: any AttachmentObjectTransport
     /// Where a sent attachment's local copy is kept, re-sealed under its own key (and its outbox ciphertext waits).
     let attachmentStore: EncryptedAttachmentStore
-    let context = NullContext()
     private var lastTimestamp: Int64 = 0
 
     /// `client` must carry this device's credential: its aci and device id are the local protocol address, and
@@ -46,6 +51,7 @@ public actor MessageSender {
         client: MsgrClient,
         clock: PreKeyClock = .system,
         preferences: @escaping @Sendable () -> PrivacyPreferences = { .defaults },
+        localProfileKey: @escaping @Sendable () -> Data? = { nil },
         transport: any AttachmentObjectTransport = URLSessionAttachmentTransport(),
         attachmentStore: EncryptedAttachmentStore = EncryptedAttachmentStore()
     ) {
@@ -54,6 +60,7 @@ public actor MessageSender {
         self.client = client
         self.clock = clock
         self.preferences = preferences
+        self.localProfileKey = localProfileKey
         self.transport = transport
         self.attachmentStore = attachmentStore
     }
@@ -100,6 +107,7 @@ public actor MessageSender {
                     text: $0.text ?? ""
                 )
             },
+            profileKey: localProfileKey(),
             expireTimerSeconds: timer
         )
         try await submit(document, timestamp: timestamp, to: recipient)
@@ -238,19 +246,21 @@ extension MessageSender {
             let ciphertext: CiphertextMessage
             let registrationId: UInt32
             do {
-                ciphertext = try signalEncrypt(
-                    message: plaintext,
-                    for: address,
-                    localAddress: local,
-                    sessionStore: store,
-                    identityStore: store,
-                    now: now,
-                    context: context
-                )
-                guard let session = try store.loadSession(for: address, context: context) else {
-                    throw MessageSendFailure.encryptionFailed
+                (ciphertext, registrationId) = try store.withTransaction { context in
+                    let encrypted = try signalEncrypt(
+                        message: plaintext,
+                        for: address,
+                        localAddress: local,
+                        sessionStore: store,
+                        identityStore: store,
+                        now: now,
+                        context: context
+                    )
+                    guard let session = try store.loadSession(for: address, context: context) else {
+                        throw MessageSendFailure.encryptionFailed
+                    }
+                    return try (encrypted, session.remoteRegistrationId())
                 }
-                registrationId = try session.remoteRegistrationId()
             } catch let failure as MessageSendFailure {
                 throw failure
             } catch SignalError.untrustedIdentity {
@@ -296,7 +306,19 @@ extension MessageSender {
         let now = clock.now()
         for (id, bundle) in try WireBundle.bundles(from: served) {
             let address = try address(recipient, id)
-            do {
+            try installBundle(bundle, address: address, local: local, now: now)
+        }
+    }
+
+    /// The native bundle stays in one synchronous operation; no non-Sendable handle crosses an actor boundary.
+    private nonisolated func installBundle(
+        _ bundle: LibSignalClient.PreKeyBundle,
+        address: ProtocolAddress,
+        local: ProtocolAddress,
+        now: Date
+    ) throws(MessageSendFailure) {
+        do {
+            try store.withTransaction { context in
                 try processPreKeyBundle(
                     bundle,
                     for: address,
@@ -306,17 +328,17 @@ extension MessageSender {
                     now: now,
                     context: context
                 )
-            } catch let failure as MessageSendFailure {
-                throw failure
-            } catch SignalError.untrustedIdentity {
-                // LibSignalClient checks trust BEFORE it would save the bundle's identity, so a key change seen only
-                // here would otherwise never be stored or shown. Record it (changedUnverified + the change notice),
-                // then refuse the send: recording never trusts it.
-                try storage { _ = try store.saveIdentity(bundle.identityKey, for: address, context: context) }
-                throw .untrustedIdentity
-            } catch {
-                throw .invalidBundle
             }
+        } catch let failure as MessageSendFailure {
+            throw failure
+        } catch SignalError.untrustedIdentity {
+            // LibSignalClient checks trust BEFORE it would save the bundle's identity, so a key change seen only
+            // here would otherwise never be stored or shown. Record it (changedUnverified + the change notice),
+            // then refuse the send: recording never trusts it.
+            try storage { _ = try store.saveIdentity(bundle.identityKey, for: address, context: NullContext()) }
+            throw .untrustedIdentity
+        } catch {
+            throw .invalidBundle
         }
     }
 
@@ -363,7 +385,7 @@ extension MessageSender {
     }
 
     /// Runs one store call, passing `.conversationNotFound` through and mapping anything else to `.storage`.
-    func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
+    nonisolated func storage<T>(_ body: () throws -> T) throws(MessageSendFailure) -> T {
         do {
             return try body()
         } catch MsgrStorageError.conversationNotFound {

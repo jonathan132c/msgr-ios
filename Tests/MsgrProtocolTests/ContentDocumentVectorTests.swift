@@ -35,12 +35,18 @@ final class ContentDocumentVectorTests: XCTestCase {
 
     func testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented() throws {
         let vectors = try Self.vectors()
-        XCTAssertEqual(vectors.count, 15, "docs/content-schema.md lost a vector")
+        XCTAssertEqual(vectors.count, 17, "docs/content-schema.md lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
             XCTAssertEqual(ContentPadding.pad(vector.json).count, vector.paddedLength, vector.name)
             if case .unsupported = document {
                 XCTAssertTrue(vector.name.hasPrefix("Unknown kind"), "\(vector.name) did not decode")
+            } else if vector.name.hasPrefix("Malformed profile key") {
+                XCTAssertEqual(
+                    document,
+                    .text(timestamp: 1_800_000_000_000, body: "hello", quote: nil, profileKey: nil),
+                    "a malformed key must drop the key, never the text"
+                )
             } else {
                 XCTAssertEqual(
                     String(bytes: document.encoded(), encoding: .utf8),
@@ -50,6 +56,39 @@ final class ContentDocumentVectorTests: XCTestCase {
             }
         }
         XCTAssertTrue(vectors.contains { $0.name.hasPrefix("Unknown kind") })
+        let withKey = try XCTUnwrap(vectors.first { $0.name == "Text with a profile key" })
+        XCTAssertEqual(
+            ContentDocument.decode(withKey.json),
+            .text(timestamp: 1_800_000_000_000, body: "hello", quote: nil, profileKey: Data(repeating: 0x11, count: 32))
+        )
+    }
+
+    func testTheExistingVectorsCarryNoProfileKeySoOldDocumentsAreUnchanged() throws {
+        let plain = try XCTUnwrap(Self.vectors().first { $0.name == "Text" })
+        XCTAssertEqual(
+            ContentDocument.decode(plain.json),
+            .text(timestamp: 1_800_000_000_000, body: "hello", quote: nil, profileKey: nil)
+        )
+        XCTAssertEqual(
+            String(
+                bytes: ContentDocument.text(timestamp: 1_800_000_000_000, body: "hello", quote: nil).encoded(),
+                encoding: .utf8
+            ),
+            #"{"body":"hello","kind":"text","timestamp":1800000000000,"v":1}"#
+        )
+    }
+
+    func testAnyMalformedProfileKeyIsIgnoredAndTheTextKept() {
+        for raw in [#"12"#, #""not base64!""#, #""AAAA""#, #"null"#, #"{"k":1}"#] {
+            let json = Data(#"{"v":1,"kind":"text","timestamp":9,"body":"x","profileKey":\#(raw)}"#.utf8)
+            XCTAssertEqual(
+                ContentDocument.decode(json),
+                .text(timestamp: 9, body: "x", quote: nil, profileKey: nil),
+                raw
+            )
+        }
+        let wrongLength = ContentDocument.text(timestamp: 1, body: "x", quote: nil, profileKey: Data(count: 31))
+        XCTAssertEqual(String(bytes: wrongLength.encoded(), encoding: .utf8)?.contains("profileKey"), false)
     }
 
     func testEncodingIsSortedCompactAndKeepsSlashesAndNonASCII() {

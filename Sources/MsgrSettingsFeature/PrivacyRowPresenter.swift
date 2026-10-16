@@ -64,21 +64,31 @@ public struct PrivacySection: Identifiable, Equatable, Sendable {
 /// artboard's order and with its labels. Pure, so the order, labels, values and which rows are inert are pinned by
 /// `swift test` without a simulator.
 ///
-/// Username opens the Username screen (MSGR-4.9-IOS); Default timer for new chats reads the stored
-/// `defaultTimerSeconds` ("Off", "1 week", …) and opens the Disappearing messages list (MSGR-5.3-IOS). Rows owned by
-/// tickets not built yet are inert and honest: Linked devices (MSGR-7.3-IOS), Secure backups (MSGR-9.3-IOS), and Who
-/// can find me by number, which reads "Everyone" (display-only until MSGR-2.3-SERVER has an iOS consumer).
+/// Username opens the Username screen (MSGR-4.9-IOS). Who can find me by number (MSGR-2.9-IOS) shows the stored
+/// `PrivacyPreferences.findByNumber` and opens its Everyone / Nobody chooser; it is separate from Who can see my
+/// number. Default timer for new chats reads the stored `defaultTimerSeconds` ("Off", "1 week", …) and opens the
+/// Disappearing messages list (MSGR-5.3-IOS).
+/// Rows owned by tickets not built yet are inert and honest: Linked devices (MSGR-7.3-IOS) and Secure backups
+/// (MSGR-9.3-IOS).
 public enum PrivacyRowPresenter {
-    public static func sections(preferences: PrivacyPreferences, account: AccountSummary) -> [PrivacySection] {
+    public static func sections(
+        preferences: PrivacyPreferences, account: AccountSummary, hasDiscoverabilityChoice: Bool = true
+    ) -> [PrivacySection] {
         [
-            reachSection(preferences: preferences, account: account),
+            reachSection(
+                preferences: preferences,
+                account: account,
+                hasDiscoverabilityChoice: hasDiscoverabilityChoice
+            ),
             messagesSection(preferences: preferences),
             deviceSection(preferences: preferences),
             accountSection(preferences: preferences, account: account),
         ]
     }
 
-    private static func reachSection(preferences: PrivacyPreferences, account: AccountSummary) -> PrivacySection {
+    private static func reachSection(
+        preferences: PrivacyPreferences, account: AccountSummary, hasDiscoverabilityChoice: Bool
+    ) -> PrivacySection {
         PrivacySection(id: "reach", title: "How people reach you", rows: [
             PrivacyRow(
                 kind: .username,
@@ -97,9 +107,12 @@ public enum PrivacyRowPresenter {
             PrivacyRow(
                 kind: .findByNumber,
                 label: "Who can find me by number",
-                content: .value(NumberVisibility.everyone.displayName, isUsername: false),
+                content: .value(
+                    hasDiscoverabilityChoice ? preferences.findByNumber.displayName : "Choose…",
+                    isUsername: false
+                ),
                 showsChevron: false,
-                isInteractive: false
+                isInteractive: true
             ),
         ])
     }

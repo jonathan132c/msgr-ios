@@ -13,6 +13,7 @@ final class PrivacyPreferencesTests: XCTestCase {
         XCTAssertTrue(defaults.blockScreenshots, "screenshots are blocked unless the user turns it off")
         XCTAssertFalse(defaults.alwaysRelayCalls)
         XCTAssertFalse(defaults.registrationLockOn)
+        XCTAssertEqual(defaults.findByNumber, .everyone, "the server's own default (MSGR-2.3-SERVER migration 0001)")
         XCTAssertEqual(defaults.defaultTimerSeconds, 0, "new chats start with disappearing messages Off")
     }
 
@@ -49,6 +50,18 @@ final class PrivacyPreferencesTests: XCTestCase {
         XCTAssertEqual(NumberVisibility.allCases, [.nobody, .myContacts, .everyone])
         XCTAssertEqual(NumberVisibility.allCases.map(\.displayName), ["Nobody", "My contacts", "Everyone"])
         XCTAssertEqual(NumberVisibility.allCases.map(\.rawValue), ["nobody", "myContacts", "everyone"])
+    }
+
+    func testFindByNumberLabelsStoredValuesAndWireFlag() {
+        XCTAssertEqual(FindByNumber.allCases, [.everyone, .nobody])
+        XCTAssertEqual(FindByNumber.allCases.map(\.displayName), ["Everyone", "Nobody"])
+        XCTAssertEqual(FindByNumber.allCases.map(\.rawValue), ["everyone", "nobody"])
+        XCTAssertTrue(FindByNumber.everyone.isDiscoverable)
+        XCTAssertFalse(FindByNumber.nobody.isDiscoverable)
+        var prefs = PrivacyPreferences.defaults
+        prefs.findByNumber = .nobody
+        XCTAssertNotEqual(prefs, .defaults)
+        XCTAssertEqual(prefs.numberVisibility, PrivacyPreferences.defaults.numberVisibility, "the two are separate")
     }
 
     func testEverySensitiveScreenTheTicketNamesIsRegistered() {

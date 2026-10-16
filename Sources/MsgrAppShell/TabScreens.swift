@@ -10,6 +10,13 @@ typealias ConversationFactory = @MainActor (String) -> ConversationModel
 /// Builds the Username screen's model (`AppEnvironment.makeUsername`, MSGR-4.9-IOS).
 typealias UsernameFactory = @MainActor () -> UsernameModel
 
+/// Builds the Profile screen's model (`AppEnvironment.makeProfile`, MSGR-2.9-IOS).
+typealias ProfileFactory = @MainActor () -> ProfileModel
+
+/// Builds the Notifications screen's model (`AppEnvironment.makeNotificationSetup`, MSGR-2.9-IOS); nil where there is
+/// no notification center.
+typealias NotificationsFactory = @MainActor () -> NotificationSetupModel?
+
 /// The Chats tab: the chat list (MSGR-4.5-IOS, `ChatListView`) at the root of a navigation stack whose rows (and the
 /// New
 /// message sheet) push the conversation screen (MSGR-4.6-IOS) with the tab bar hidden; its Back button pops it.
@@ -19,16 +26,18 @@ typealias UsernameFactory = @MainActor () -> UsernameModel
 public struct ChatsView: View {
     private let model: ChatListModel?
     private let makeConversation: ConversationFactory?
-    @State private var path: [String] = []
+    @Binding private var path: [String]
 
     public init() {
         model = nil
         makeConversation = nil
+        _path = .constant([])
     }
 
-    init(model: ChatListModel?, makeConversation: ConversationFactory?) {
+    init(model: ChatListModel?, makeConversation: ConversationFactory?, path: Binding<[String]> = .constant([])) {
         self.model = model
         self.makeConversation = makeConversation
+        _path = path
     }
 
     public var body: some View {
@@ -95,173 +104,6 @@ public struct StoriesView: View {
     public var body: some View {
         PlaceholderScreen(title: "Stories", identifier: "stories")
     }
-}
-
-/// The Settings tab: its title and a Privacy row (at least 44 pt) that pushes the Privacy screen (MSGR-4.8-IOS) with
-/// the navigation and tab bars hidden, as the artboard draws it edge to edge; its Back button pops it. `ShellView`
-/// passes the registered device's `PrivacySettingsModel` and the Username screen factory: Privacy's Username row pushes
-/// the Username screen (MSGR-4.9-IOS) the same way. The public `init()` has neither — it renders the title and the
-/// row (the app-hosted tests host it) and the row opens nothing. The rest of the settings list lands with the account
-/// tickets.
-public struct SettingsView: View {
-    private let privacy: PrivacySettingsModel?
-    private let makeUsername: UsernameFactory?
-    @State private var path: [SettingsRoute] = []
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    public init() {
-        privacy = nil
-        makeUsername = nil
-    }
-
-    init(privacy: PrivacySettingsModel?, makeUsername: UsernameFactory? = nil) {
-        self.privacy = privacy
-        self.makeUsername = makeUsername
-    }
-
-    public var body: some View {
-        NavigationStack(path: $path) {
-            VStack(alignment: .leading, spacing: 0) {
-                MsgrScreenTitle(text: "Settings", identifier: "title-settings")
-                    .frame(minHeight: MsgrMetric.headerHeight, alignment: .leading)
-                    .padding(.horizontal, MsgrMetric.screenPadding)
-                Button {
-                    if privacy != nil {
-                        path.append(.privacy)
-                    }
-                } label: {
-                    HStack {
-                        Text("Privacy")
-                            .font(MsgrFont.scaled(MsgrFont.bodyMedium, size: MsgrMetric.bodySize))
-                            .foregroundStyle(MsgrColor.text)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(height: MsgrMetric.chevronSize)
-                            .foregroundStyle(MsgrColor.muted)
-                    }
-                    .padding(.horizontal, MsgrMetric.screenPadding)
-                    .frame(minHeight: MsgrMetric.minHitTarget)
-                    .background(
-                        MsgrColor.surface,
-                        in: RoundedRectangle(cornerRadius: MsgrMetric.requestRowCornerRadius, style: .continuous)
-                    )
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("settings-row-privacy")
-                .padding(.horizontal, MsgrMetric.requestRowInset)
-                .padding(.top, MsgrMetric.sectionSpacing)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(MsgrColor.background.ignoresSafeArea())
-            #if os(iOS)
-                .toolbar(.hidden, for: .navigationBar)
-            #endif
-                .navigationDestination(for: SettingsRoute.self) { route in
-                    switch route {
-                    case .privacy:
-                        if let privacy {
-                            PrivacySettingsView(
-                                model: privacy,
-                                onBack: pop,
-                                onOpenUsername: {
-                                    if makeUsername != nil {
-                                        path.append(.username)
-                                    }
-                                },
-                                onOpenDefaultTimer: { path.append(.defaultTimer) }
-                            )
-                            #if os(iOS)
-                            .toolbar(.hidden, for: .navigationBar)
-                            .toolbar(.hidden, for: .tabBar)
-                            #endif
-                            .navigationBarBackButtonHidden(true)
-                        }
-                    case .username:
-                        if let makeUsername {
-                            UsernameScreen(makeModel: makeUsername, onBack: pop)
-                        }
-                    case .defaultTimer:
-                        if let privacy {
-                            DefaultTimerScreen(privacy: privacy, onBack: pop)
-                        }
-                    }
-                }
-        }
-    }
-}
-
-extension SettingsView {
-    private func pop() {
-        if !path.isEmpty {
-            path.removeLast()
-        }
-    }
-}
-
-/// One pushed Username screen (MSGR-4.9-IOS): its model is built once per push (held in `@State`), and the system
-/// navigation and tab bars are hidden so the screen draws its own header, as the artboard does; Back pops it.
-private struct UsernameScreen: View {
-    @State private var model: UsernameModel
-    private let onBack: @MainActor () -> Void
-
-    init(makeModel: UsernameFactory, onBack: @escaping @MainActor () -> Void) {
-        _model = State(initialValue: makeModel())
-        self.onBack = onBack
-    }
-
-    var body: some View {
-        UsernameView(model: model, onBack: onBack)
-        #if os(iOS)
-            .toolbar(.hidden, for: .navigationBar)
-            .toolbar(.hidden, for: .tabBar)
-        #endif
-            .navigationBarBackButtonHidden(true)
-    }
-}
-
-/// Privacy's Default timer for new chats (MSGR-5.3-IOS): the conversation feature's Disappearing messages list, its
-/// model built once per push from the stored `defaultTimerSeconds` and saving through the Privacy model (and so the
-/// shared preferences cache and the encrypted store). Bars hidden, Back pops it.
-private struct DefaultTimerScreen: View {
-    @State private var model: TimerModel
-    private let onBack: @MainActor () -> Void
-
-    init(privacy: PrivacySettingsModel, onBack: @escaping @MainActor () -> Void) {
-        _model = State(initialValue: Self.makeModel(privacy: privacy))
-        self.onBack = onBack
-    }
-
-    /// The Timer screen's model in preference mode.
-    static func makeModel(privacy: PrivacySettingsModel) -> TimerModel {
-        TimerModel(
-            selectedSeconds: privacy.preferences.defaultTimerSeconds,
-            backLabel: TimerPresenter.backToPrivacy
-        ) { seconds in
-            try await privacy.setDefaultTimer(seconds)
-        }
-    }
-
-    var body: some View {
-        TimerScreenView(model: model, onBack: onBack)
-        #if os(iOS)
-            .toolbar(.hidden, for: .navigationBar)
-            .toolbar(.hidden, for: .tabBar)
-        #endif
-            .navigationBarBackButtonHidden(true)
-    }
-}
-
-/// Where the Settings tab's rows lead.
-enum SettingsRoute: Hashable {
-    case privacy
-    /// Privacy's Username row (MSGR-4.9-IOS).
-    case username
-    /// Privacy's Default timer for new chats row (MSGR-5.3-IOS).
-    case defaultTimer
 }
 
 /// A tab's placeholder: its title in the display face at the artboard's header position, on the background.

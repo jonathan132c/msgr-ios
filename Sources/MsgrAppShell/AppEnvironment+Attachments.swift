@@ -56,6 +56,7 @@ extension AppEnvironment {
             baseURL: baseURL,
             credential: credential,
             preferences: { [preferences] in preferences.current() },
+            profiles: profiles,
             transport: attachmentTransport,
             attachmentStore: attachmentStore,
             downloadClaims: attachmentDownloads

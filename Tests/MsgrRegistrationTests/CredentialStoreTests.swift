@@ -114,11 +114,40 @@ final class CredentialStoreTests: XCTestCase {
         XCTAssertEqual(keychain.accounts, ["registrationId"], "harmless; the next save clears it")
     }
 
+    func testLockedKeychainDoesNotOfferRegistration() {
+        let keychain = UnreadableKeychain()
+
+        XCTAssertNotEqual(
+            CredentialStore(keychain: keychain).launchState(),
+            .needsRegistration,
+            "A locked phone must wait for its existing account, not offer a new registration"
+        )
+        XCTAssertEqual(keychain.deletes, 0)
+    }
+
     func testAReadErrorDeletesNothing() {
         let keychain = UnreadableKeychain()
 
-        XCTAssertEqual(CredentialStore(keychain: keychain).launchState(), .needsRegistration)
+        XCTAssertEqual(CredentialStore(keychain: keychain).launchState(), .unavailable)
         XCTAssertEqual(keychain.deletes, 0)
+    }
+
+    func testLockedLaunchPreservesTheAccountAndUnlockRestoresItWithoutRegistration() throws {
+        let keychain = InMemoryKeychain()
+        let store = CredentialStore(keychain: keychain)
+        try store.save(credential: credential, identityKeyPair: .generate(), registrationId: 42)
+        let original = try CredentialStore.registrationItems.map { try keychain.get($0) }
+
+        XCTAssertEqual(store.launchState(protectedDataAvailable: false), .unavailable)
+        XCTAssertEqual(try CredentialStore.registrationItems.map { try keychain.get($0) }, original)
+        XCTAssertEqual(store.launchState(protectedDataAvailable: true), .registered(credential))
+        XCTAssertEqual(try CredentialStore.registrationItems.map { try keychain.get($0) }, original)
+    }
+
+    func testLockedEmptyKeychainDoesNotPretendTheAccountIsMissingUntilUnlock() {
+        let store = CredentialStore(keychain: InMemoryKeychain())
+        XCTAssertEqual(store.launchState(protectedDataAvailable: false), .unavailable)
+        XCTAssertEqual(store.launchState(protectedDataAvailable: true), .needsRegistration)
     }
 
     func testDbKeyIsNotARegistrationItem() throws {

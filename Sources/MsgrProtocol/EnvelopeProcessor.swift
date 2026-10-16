@@ -27,10 +27,9 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 /// - `prekey` envelopes go through `signalDecryptPreKey`, `ciphertext` through `signalDecrypt`, both over the
 ///   MSGR-4.3-IOS stores; any other type is `.unsupportedEnvelopeType`. The plaintext is unpadded and parsed as a
 ///   `ContentDocument`; an unknown kind becomes an Unsupported system row, never dropped.
-/// - The message / receipt / typing write and the guid's `processed_envelopes` row are ONE transaction
-///   (`MessageStore.apply`). Decryption commits its own session writes first (LibSignalClient never runs inside a
-///   database transaction here), so a crash between the two loses that one message: its redelivery fails to decrypt
-///   and is recorded as Undecryptable.
+/// - Decryption's protocol-state changes, message / receipt / typing write and processed guid share ONE transaction.
+///   A failed save or crash rolls them all back, so the same ciphertext can be decrypted on redelivery. Scoped
+///   StoreContext callbacks reuse that transaction's connection without re-entering the database queue.
 /// - Poison-proof (MSGR-4.7-IOS): an envelope LibSignalClient refuses (`.decryptionFailed`) is NOT thrown; it is
 ///   applied as an Undecryptable system row with its guid, in one transaction, and returns
 ///   `.applied(.storedUndecryptable)`, so the caller acks it and the queue moves on. A store callback failing inside
@@ -38,6 +37,9 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 ///   a message that can still be decrypted is never deleted from the server. Other failures still throw:
 ///   `.storage` / `.missingCredential` are transient (never ack them); `.unsupportedEnvelopeType` / `.invalidEnvelope`
 ///   are poison the caller records with `MessageStore.markProcessed` and acks.
+/// - A text's shared profile key (MSGR-2.9-IOS) is learned inside that same `MessageStore.apply` transaction.
+/// - After a text commits, a delivery receipt goes back to the sender (never gated on a preference); a receipt that
+///   fails is reported, not thrown, because the message itself is stored.
 /// - After a text or an attachment message commits, a delivery receipt goes back to the sender (never gated on a
 ///   preference); a receipt that fails is reported, not thrown, because the message itself is stored.
 /// - An attachment document's transport keys and digests are written in the same transaction as the guid (rows
@@ -50,7 +52,6 @@ public actor EnvelopeProcessor {
     let clock: PreKeyClock
     let localAci: String
     let localDeviceId: Int
-    private let context = NullContext()
 
     /// `localAci` / `localDeviceId` are this device's credential identifiers (the address envelopes are encrypted to).
     public init(
@@ -71,57 +72,77 @@ public actor EnvelopeProcessor {
 
     /// Decrypts `envelope`, applies its content in one transaction, and acknowledges a text with a delivery receipt.
     public func process(_ envelope: IncomingEnvelope) async throws(EnvelopeFailure) -> EnvelopeOutcome {
-        if try storage({ try messages.isProcessed(guid: envelope.guid) }) {
-            return .duplicate
-        }
-        let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
-        let local = try address(localAci, localDeviceId)
-        let content: IncomingContent
-        do throws(EnvelopeFailure) {
-            if let groupID = envelope.groupId {
-                // MSGR-6.3-IOS: a group fan-out carries one sender-key message, decrypted with the sender's sender key.
-                let plaintext = try decryptGroup(envelope, from: source)
-                content = Self.groupContent(
-                    ContentDocument.decode(ContentPadding.unpad(plaintext)),
-                    groupID: groupID,
-                    envelope: envelope
-                )
-            } else {
-                let plaintext = try decrypt(envelope, from: source, to: local)
-                let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
-                content = try receiveSenderKey(document, from: source) ?? Self.content(document, envelope: envelope)
-            }
-        } catch .decryptionFailed {
-            // Poison-proof: the envelope is recorded (and so acked by the caller) as an Undecryptable row instead of
-            // being redelivered forever. Nothing of the ciphertext is stored.
-            content = .undecryptable(timestamp: envelope.timestamp)
-        }
-        let applied = try storage {
-            try messages.apply(
-                content,
-                guid: envelope.guid,
-                sourceAci: envelope.sourceAci,
-                sourceDeviceId: envelope.sourceDeviceId,
-                receivedAt: Int64(clamping: clock.nowMilliseconds)
-            )
-        }
+        let (applied, timestamp) = try applyAtomically(envelope)
         switch applied {
         case .duplicate:
             return .duplicate
         case let .storedText(messageID, _):
-            // A group text is acknowledged by the group fan-out itself; no 1:1 delivery receipt goes back.
-            if case .groupText = content {
+            guard let timestamp else {
                 return .storedText(messageID: messageID, deliveryReceiptSent: false)
             }
-            guard case let .text(timestamp, _, _, _) = content else { return .applied(applied) }
             let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
             return .storedText(messageID: messageID, deliveryReceiptSent: sent)
         case let .storedAttachment(messageID, _):
-            guard case let .attachment(timestamp, _, _, _) = content else { return .applied(applied) }
+            guard let timestamp else { return .applied(applied) }
             let sent = await acknowledge(messageID: messageID, timestamp: timestamp, to: envelope.sourceAci)
             return .storedAttachment(messageID: messageID, deliveryReceiptSent: sent)
         default:
             return .applied(applied)
+        }
+    }
+
+    /// No await or network work inside this boundary: every protocol callback and message write uses its context.
+    private func applyAtomically(
+        _ envelope: IncomingEnvelope
+    ) throws(EnvelopeFailure) -> (IncomingApplyOutcome, Int64?) {
+        do {
+            return try store.withTransaction { context in
+                if try messages.isProcessed(guid: envelope.guid, context: context) {
+                    return (.duplicate, nil)
+                }
+                let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
+                let local = try address(localAci, localDeviceId)
+                let content: IncomingContent
+                if let groupID = envelope.groupId {
+                    let plaintext = try decryptGroup(envelope, from: source, context: context)
+                    content = Self.groupContent(
+                        ContentDocument.decode(ContentPadding.unpad(plaintext)), groupID: groupID, envelope: envelope
+                    )
+                } else {
+                    let plaintext = try decrypt(envelope, from: source, to: local, context: context)
+                    let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
+                    content = try receiveSenderKey(document, from: source, context: context)
+                        ?? Self.content(document, envelope: envelope)
+                }
+                let applied = try messages.apply(
+                    content,
+                    guid: envelope.guid,
+                    sourceAci: envelope.sourceAci,
+                    sourceDeviceId: envelope.sourceDeviceId,
+                    receivedAt: Int64(clamping: clock.nowMilliseconds),
+                    context: context
+                )
+                let timestamp: Int64? = switch content {
+                case let .text(value, _, _, _, _), let .attachment(value, _, _, _): value
+                default: nil
+                }
+                return (applied, timestamp)
+            }
+        } catch EnvelopeFailure.decryptionFailed {
+            // First roll back any callbacks the refused ciphertext ran, then record a poison placeholder alone.
+            return try storage {
+                try (messages.apply(
+                    .undecryptable(timestamp: envelope.timestamp),
+                    guid: envelope.guid,
+                    sourceAci: envelope.sourceAci,
+                    sourceDeviceId: envelope.sourceDeviceId,
+                    receivedAt: Int64(clamping: clock.nowMilliseconds)
+                ), nil)
+            }
+        } catch let failure as EnvelopeFailure {
+            throw failure
+        } catch {
+            throw .storage
         }
     }
 
@@ -139,7 +160,8 @@ public actor EnvelopeProcessor {
     private func decrypt(
         _ envelope: IncomingEnvelope,
         from source: ProtocolAddress,
-        to local: ProtocolAddress
+        to local: ProtocolAddress,
+        context: StoreContext
     ) throws(EnvelopeFailure) -> Data {
         do {
             switch envelope.type {
@@ -183,11 +205,12 @@ public actor EnvelopeProcessor {
     /// What `document` means for storage; an unsupported document without a timestamp of its own takes the envelope's.
     static func content(_ document: ContentDocument, envelope: IncomingEnvelope) -> IncomingContent {
         switch document {
-        case let .text(timestamp, body, quote, timer):
+        case let .text(timestamp, body, quote, profileKey, timer):
             .text(
                 timestamp: timestamp,
                 body: body,
                 quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+                profileKey: profileKey,
                 expireTimerSeconds: timer
             )
         case let .attachment(timestamp, body, attachments, timer):
@@ -255,7 +278,8 @@ extension EnvelopeProcessor {
     /// transcript. A mismatch is refused like any other undecryptable message and never advances the sender-key chain.
     private func decryptGroup(
         _ envelope: IncomingEnvelope,
-        from source: ProtocolAddress
+        from source: ProtocolAddress,
+        context: StoreContext
     ) throws(EnvelopeFailure) -> Data {
         guard envelope.type == "ciphertext" else { throw .unsupportedEnvelopeType }
         guard let tagged = envelope.groupId.flatMap(UUID.init(uuidString:)),
@@ -263,7 +287,7 @@ extension EnvelopeProcessor {
               message.distributionId == tagged
         else { throw .decryptionFailed }
         do {
-            return try groupDecrypt(envelope.content, from: source, store: store, context: NullContext())
+            return try groupDecrypt(envelope.content, from: source, store: store, context: context)
         } catch is SignalError {
             throw .decryptionFailed
         } catch {
@@ -271,12 +295,14 @@ extension EnvelopeProcessor {
         }
     }
 
-    /// Processes a 1:1 `senderKeyDistribution` document into the sender-key store (LibSignalClient, outside any
+    /// Processes a 1:1 `senderKeyDistribution` document into the sender-key store (LibSignalClient, inside the
+    /// envelope's
     /// transaction) and returns what to record; nil for any other document. A message that does not parse or names a
     /// different distribution id than its group returns nil, so it is stored as Unsupported.
     private func receiveSenderKey(
         _ document: ContentDocument,
-        from source: ProtocolAddress
+        from source: ProtocolAddress,
+        context: StoreContext
     ) throws(EnvelopeFailure) -> IncomingContent? {
         guard case let .senderKeyDistribution(groupID, bytes) = document else { return nil }
         let message: SenderKeyDistributionMessage
@@ -287,7 +313,7 @@ extension EnvelopeProcessor {
         }
         guard let expected = UUID(uuidString: groupID), message.distributionId == expected else { return nil }
         do {
-            try processSenderKeyDistributionMessage(message, from: source, store: store, context: NullContext())
+            try processSenderKeyDistributionMessage(message, from: source, store: store, context: context)
         } catch is SignalError {
             return nil
         } catch {
@@ -304,7 +330,7 @@ extension EnvelopeProcessor {
         envelope: IncomingEnvelope
     ) -> IncomingContent {
         switch document {
-        case let .text(timestamp, body, quote, timer):
+        case let .text(timestamp, body, quote, _, timer):
             .groupText(
                 groupID: groupID.lowercased(),
                 timestamp: timestamp,

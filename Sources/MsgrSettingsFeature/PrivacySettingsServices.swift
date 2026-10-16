@@ -8,6 +8,33 @@ public protocol PrivacyPreferencesStoring: Sendable {
     func load() throws -> PrivacyPreferences
     /// Replaces the stored preferences.
     func save(_ preferences: PrivacyPreferences) throws
+    /// Nil until a choice is known on this device.
+    func loadDiscoverabilityChoice() throws -> FindByNumber?
+    /// Persist an explicit picker action, including a selection equal to the local default.
+    func saveDiscoverabilityChoice(_ value: FindByNumber) throws
+    /// The server confirmed "Who can find me by number" as `value` (MSGR-2.9-IOS), so it is not re-sent. The default
+    /// does nothing (a store without a sync flag re-sends nothing on its own).
+    func markDiscoverabilitySynced(_ value: FindByNumber) throws
+}
+
+public extension PrivacyPreferencesStoring {
+    func markDiscoverabilitySynced(_: FindByNumber) throws {}
+    func loadDiscoverabilityChoice() throws -> FindByNumber? {
+        try load().findByNumber
+    }
+
+    func saveDiscoverabilityChoice(_ value: FindByNumber) throws {
+        var preferences = try load()
+        preferences.findByNumber = value
+        try save(preferences)
+    }
+}
+
+/// Tells the server whether contact discovery may match this account by its number (`PUT /accounts/discoverability
+/// {byNumber}`, MSGR-2.3-SERVER; MSGR-2.9-IOS). The live shell serializes this with foreground retries. It never sends
+/// a number.
+public protocol DiscoverabilitySetting: Sendable {
+    func set(byNumber: Bool) async throws
 }
 
 /// Sets and clears the account's registration-lock PIN on the server (`PUT` / `DELETE /accounts/registration-lock`,
