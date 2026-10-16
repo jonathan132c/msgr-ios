@@ -50,12 +50,41 @@ struct TabBarIdentifiers: View {
                 stamp()
             }
 
+            /// The bar being watched and the observations that re-stamp it (see `watch(_:)`).
+            private weak var watchedBar: UITabBar?
+            private var watchedItems: [UITabBarItem] = []
+            private var observations: [NSKeyValueObservation] = []
+
             func stamp() {
-                guard let items = (tabBarController ?? Self.tabBarController(in: view.window?.rootViewController))?
-                    .tabBar.items else { return }
-                for (item, identifier) in zip(items, TabBarIdentifiers.identifiers) {
+                guard let tabBar = (tabBarController ?? Self.tabBarController(in: view.window?.rootViewController))?
+                    .tabBar, let items = tabBar.items else { return }
+                // Only a differing identifier is written, so the observation below cannot loop on its own stamp.
+                let pairs = zip(items, TabBarIdentifiers.identifiers).filter { $0.accessibilityIdentifier != $1 }
+                for (item, identifier) in pairs {
                     item.accessibilityIdentifier = identifier
                 }
+                watch(tabBar)
+            }
+
+            /// SwiftUI re-applies the `.tabItem`s whenever the tab view re-renders (a notification route, a pushed
+            /// chat), replacing the bar's items or resetting an item's identifier to its image name — without updating
+            /// this representable. Watching the bar's items and each item's identifier re-stamps on exactly that
+            /// signal.
+            private func watch(_ tabBar: UITabBar) {
+                let items = tabBar.items ?? []
+                guard watchedBar !== tabBar || !watchedItems.elementsEqual(items, by: ===) else { return }
+                watchedBar = tabBar
+                watchedItems = items
+                observations = [tabBar.observe(\.items) { [weak self] _, _ in self?.restampOnMain() }]
+                observations += items.map { item in
+                    item.observe(\.accessibilityIdentifier) { [weak self] _, _ in self?.restampOnMain() }
+                }
+            }
+
+            /// KVO calls back synchronously inside UIKit's own update; stamping on the next main-actor turn lets that
+            /// update finish first.
+            private nonisolated func restampOnMain() {
+                Task { @MainActor [weak self] in self?.stamp() }
             }
 
             private static func tabBarController(in root: UIViewController?) -> UITabBarController? {

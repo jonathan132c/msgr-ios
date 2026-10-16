@@ -107,4 +107,41 @@ final class ChatListUsernameLookupTests: XCTestCase {
         let outcome = await model.openConversation(username: "rowan.42")
         XCTAssertEqual(outcome, .failed)
     }
+
+    // MARK: - MSGR-2.9-IOS: the username is the fallback name
+
+    func testTheLookedUpUsernameTitlesTheRowInsteadOfUnknownAndNoDuplicateAppears() async throws {
+        let aci = "8c4a2e6b-1f3d-4a5b-9c7d-0e1f2a3b4c5d"
+        let store = try XCTUnwrap(store)
+        // A build-8 conversation with this peer already exists, untitled ("Unknown").
+        let existing = try store.openOrCreateDirectConversation(aci: aci)
+        let model = try lookupModel(FakeUsernameResolver(.found(aci: aci)))
+        started = model
+        model.start()
+        await waitUntil("the untitled row loads") { model.rows.contains { $0.id == existing && $0.name == "Unknown" } }
+
+        let outcome = await model.openConversation(username: "Rowan.42")
+
+        XCTAssertEqual(outcome, .opened(conversationID: existing), "the existing conversation is reused")
+        await waitUntil("the row reads the username") {
+            model.rows.contains { $0.id == existing && $0.name == "rowan.42" }
+        }
+        XCTAssertEqual(model.rows.filter { $0.name == "rowan.42" }.count, 1)
+        XCTAssertFalse(model.rows.contains { $0.name == aci }, "an aci was shown")
+    }
+
+    func testFindContactsIsOfferedOnlyWithDiscoveryAndBuildingItNeverAsksForContacts() async throws {
+        let store = try XCTUnwrap(store)
+        let without = ChatListModel(makeStore: { store })
+        XCTAssertFalse(without.canFindContacts)
+        XCTAssertNil(without.makeFindContacts())
+
+        let discovery = FakeContactDiscovery(.notDetermined)
+        let model = ChatListModel(makeStore: { store }, contactDiscovery: discovery)
+        XCTAssertTrue(model.canFindContacts)
+        let find = try XCTUnwrap(model.makeFindContacts())
+        await find.start()
+        XCTAssertEqual(discovery.requests, 0, "opening Find contacts prompted for Contacts")
+        XCTAssertEqual(find.phase, .needsPermission)
+    }
 }

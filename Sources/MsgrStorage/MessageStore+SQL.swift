@@ -2,38 +2,6 @@ import Foundation
 import GRDB
 import MsgrCore
 
-/// Where one envelope came from, as `MessageStore.apply` records it.
-struct EnvelopeSource {
-    let guid: String
-    /// The sender's aci, lowercased.
-    let aci: String
-    let deviceId: Int
-    /// ms-epoch.
-    let receivedAt: Int64
-}
-
-/// One incoming text as `MessageStore.apply` stores it.
-struct IncomingText {
-    let timestamp: Int64
-    let body: String
-    let quote: QuoteReference?
-    /// The sender's timer (MSGR-5.3-IOS), or nil.
-    let expireTimerSeconds: Int?
-}
-
-/// One incoming attachment message (MSGR-5.5-IOS) as `MessageStore.apply` stores it.
-struct IncomingAttachment {
-    let timestamp: Int64
-    /// The optional caption.
-    let body: String?
-    let attachments: [NewAttachment]
-    /// The sender's timer (MSGR-5.3-IOS), or nil.
-    let expireTimerSeconds: Int?
-}
-
-/// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.
-struct DuplicateEnvelope: Error {}
-
 /// `MessageStore`'s SQL: every statement runs inside a transaction the public API opened on the one database queue.
 extension MessageStore {
     // MARK: - Apply
@@ -44,9 +12,12 @@ extension MessageStore {
         db: Database
     ) throws -> IncomingApplyOutcome {
         switch content {
-        case let .text(timestamp, body, quote, timer):
+        case let .text(timestamp, body, quote, profileKey, timer):
             try applyText(
-                IncomingText(timestamp: timestamp, body: body, quote: quote, expireTimerSeconds: timer),
+                IncomingText(
+                    timestamp: timestamp, body: body, quote: quote,
+                    profileKey: profileKey, expireTimerSeconds: timer
+                ),
                 from: source,
                 db: db
             )
@@ -71,17 +42,40 @@ extension MessageStore {
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
+        case let .groupText(groupID, timestamp, body, quote, timer):
+            try applyGroupText(
+                groupID: groupID,
+                IncomingText(
+                    timestamp: timestamp,
+                    body: body,
+                    quote: quote,
+                    profileKey: nil,
+                    expireTimerSeconds: timer
+                ),
+                from: source,
+                db: db
+            )
+        case let .groupKey(groupID, key, revision):
+            try applyGroupKey(groupID: groupID, key: key, revision: revision, from: source, db: db)
+        case let .senderKeyDistribution(groupID):
+            .senderKeyRecorded(groupID: groupID.lowercased())
         }
     }
 
-    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state. The sender's timer is kept
-    /// on the row with NO expiry: the countdown starts when this device reads it (`markRead`, MSGR-5.3-IOS).
+    /// Inserts an incoming row, bumps the unread count and clears the peer's typing state. A shared profile key
+    /// (MSGR-2.9-IOS) is learned in this same transaction, so it is never stored without the message that carried it
+    /// (or the other way round); a key of the wrong length was already dropped by the content parser. The sender's
+    /// timer is kept on the row with NO expiry: the countdown starts when this device reads it (`markRead`,
+    /// MSGR-5.3-IOS).
     private static func applyText(
         _ text: IncomingText,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
         let conversationID = try directConversation(db, creatingFor: source.aci)
+        if let profileKey = text.profileKey, profileKey.count == PeerProfileStore.keyLength {
+            _ = try PeerProfileStore.learnProfileKey(db, aci: source.aci, key: profileKey)
+        }
         let id = UUID().uuidString.lowercased()
         let quote = text.quote
         try insert(
@@ -217,8 +211,8 @@ extension MessageStore {
         )
     }
 
-    /// The direct conversation with `aci` (lowercased), created untitled with the default timer for new chats when
-    /// none exists.
+    /// The direct conversation with `aci` (lowercased), created when none exists: with the default timer for new
+    /// chats, titled with the peer's known name (MSGR-2.9-IOS `PeerProfileStore`), untitled when none is known.
     static func directConversation(_ db: Database, creatingFor aci: String) throws -> String {
         if let existing = try directConversation(db, of: aci) {
             return existing
@@ -231,6 +225,7 @@ extension MessageStore {
             """,
             arguments: [id, aci]
         )
+        try PeerProfileStore.refreshTitle(db, aci: aci)
         return id
     }
 
@@ -311,7 +306,7 @@ extension MessageStore {
             sql: """
             SELECT * FROM (
                 SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
-                    m.quote_text, m.rowid AS row_order,
+                    m.quote_text, m.rowid AS row_order, \(groupSenderNameSQL) AS sender_name,
                     CASE
                         WHEN m.quote_timestamp IS NULL THEN NULL
                         WHEN m.quote_author_aci = c.recipient_aci THEN 'peer'
@@ -339,7 +334,8 @@ extension MessageStore {
             timerSeconds: conversation["timer_seconds"],
             typingSince: typingSince,
             messages: rows.map { try message(from: $0, attachments: attachments) },
-            safetyNumberChanged: conversation["safety_number_changed"]
+            safetyNumberChanged: conversation["safety_number_changed"],
+            isGroup: (conversation["kind"] as String) == ConversationKind.group.rawValue
         )
     }
 
@@ -349,7 +345,7 @@ extension MessageStore {
         try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.title, c.timer_seconds,
+            SELECT c.id, c.kind, c.title, c.timer_seconds,
                 \(verifiedSQL) AS is_verified,
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
@@ -384,11 +380,8 @@ extension MessageStore {
                 guard let author = QuoteAuthor(rawValue: raw) else { throw MsgrStorageError.corruptRecord }
                 return QuotePreview(author: author, text: row["quote_text"])
             },
+            senderName: row["sender_name"],
             attachments: attachments[row["id"]] ?? []
         )
-    }
-
-    static func placeholders(_ count: Int) -> String {
-        Array(repeating: "?", count: count).joined(separator: ", ")
     }
 }

@@ -1,0 +1,122 @@
+import Foundation
+import Observation
+
+/// Find contacts' state (MSGR-2.9-IOS), macOS-buildable so every permission path is pinned by `swift test`.
+///
+/// Invariants:
+/// - The Contacts prompt appears ONLY from `continueWithContacts()` — a tap on this screen — and only while access is
+///   `.notDetermined`; opening the screen (or launching the app) never prompts.
+/// - Denied or restricted access offers Open Settings with copy that never claims a prompt will appear, performs no
+///   discovery and no network request; messaging stays usable.
+/// - Limited access discovers only the contacts the user shared (the seam reads only those) and says so.
+/// - Choosing a match opens (creating when needed) the direct conversation through the injected `open`.
+@MainActor
+@Observable
+public final class FindContactsModel {
+    public enum Phase: Equatable, Sendable {
+        /// Reading the permission.
+        case checking
+        /// Not asked yet: explain, then ask on Continue.
+        case needsPermission
+        /// Denied or restricted: only the Settings app can change it.
+        case blocked(ContactsAccess)
+        case searching
+        /// The matches (possibly none).
+        case results([DiscoveredContact])
+        case failed(ContactDiscoveryFailure)
+    }
+
+    public private(set) var phase: Phase = .checking
+    /// True when only a user-picked subset of contacts is readable (iOS 18 limited access).
+    public private(set) var isLimited = false
+
+    @ObservationIgnored private let discovering: any ContactDiscovering
+    @ObservationIgnored private let openSettingsApp: @MainActor () -> Void
+    @ObservationIgnored private let open: @MainActor (String) -> String?
+
+    /// `open` opens the direct conversation for an aci and returns its id (nil on failure).
+    public init(
+        discovering: any ContactDiscovering,
+        openSettings: @escaping @MainActor () -> Void,
+        open: @escaping @MainActor (String) -> String?
+    ) {
+        self.discovering = discovering
+        openSettingsApp = openSettings
+        self.open = open
+    }
+
+    /// What the screen explains.
+    public var explanation: String {
+        switch phase {
+        case .checking, .searching:
+            "Looking for your contacts on msgr…"
+        case .needsPermission:
+            "msgr can check which of your contacts use msgr. Their numbers are scrambled on this phone before "
+                + "anything is sent, and names never leave it."
+        case .blocked(.restricted):
+            "Contacts access is restricted on this phone, so msgr cannot look for your contacts. You can still "
+                + "message anyone by username."
+        case .blocked:
+            "msgr does not have access to your contacts. To find them, allow Contacts for msgr in the Settings "
+                + "app. You can still message anyone by username."
+        case let .results(found) where found.isEmpty:
+            isLimited ? "None of the contacts you shared with msgr use it yet."
+                : "None of your contacts use msgr yet."
+        case .results:
+            isLimited ? "From the contacts you shared with msgr." : "Your contacts on msgr."
+        case .failed(.rateLimited):
+            "msgr has looked up many numbers today. Try again later."
+        case .failed:
+            "Could not look for your contacts. Check your connection and try again."
+        }
+    }
+
+    /// Whether the screen offers Open Settings (blocked access, or limited access to share more).
+    public var offersSettings: Bool {
+        if case .blocked = phase {
+            return true
+        }
+        return isLimited
+    }
+
+    /// Reads the permission (the screen's `.task`) and discovers when allowed. Never prompts.
+    public func start() async {
+        phase = .checking
+        await proceed(with: discovering.access())
+    }
+
+    /// Continue on the explanation: the one place the Contacts prompt is shown.
+    public func continueWithContacts() async {
+        guard phase == .needsPermission else { return }
+        await proceed(with: discovering.requestAccess())
+    }
+
+    public func openSettings() {
+        openSettingsApp()
+    }
+
+    /// Opens the conversation with `contact`; its id, or nil.
+    public func choose(_ contact: DiscoveredContact) -> String? {
+        open(contact.aci)
+    }
+
+    private func proceed(with access: ContactsAccess) async {
+        isLimited = access == .limited
+        switch access {
+        case .notDetermined:
+            phase = .needsPermission
+        case .denied, .restricted:
+            phase = .blocked(access)
+        case .limited, .authorized:
+            phase = .searching
+            do throws(ContactDiscoveryFailure) {
+                let found = try await discovering.discover()
+                phase = .results(found.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName)
+                        == .orderedAscending
+                })
+            } catch {
+                phase = .failed(error)
+            }
+        }
+    }
+}

@@ -74,11 +74,16 @@ public final class ChatListModel {
     @ObservationIgnored private var opening: Task<Void, Never>?
     @ObservationIgnored private var pendingSearch: Task<Void, Never>?
     @ObservationIgnored private let usernameResolver: (any UsernameResolving)?
+    @ObservationIgnored private let contactDiscovery: (any ContactDiscovering)?
+    @ObservationIgnored private let openSystemSettings: @MainActor () -> Void
+    @ObservationIgnored let groupCreator: (any GroupCreating)?
 
     /// `makeStore` opens the encrypted store (on the first `start()`, and again on a later one if it threw), off the
     /// main actor; `now`, `calendar` and `locale` format the row times; `searchDebounce` is the typing pause before a
     /// search restarts the observation, waited out by `sleep` (tests inject one); `usernameResolver` is the New message
-    /// lookup (nil: Find stays disabled).
+    /// lookup (nil: Find stays disabled); `contactDiscovery` backs Find contacts (MSGR-2.9-IOS; nil: no entry) and
+    /// `openSystemSettings` opens msgr's page in the Settings app.
+    /// lookup (nil: Find stays disabled); `groupCreator` is New group (MSGR-6.3-IOS; nil: not offered).
     public init(
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> ConversationStore,
         now: @escaping @Sendable () -> Date = { Date() },
@@ -86,7 +91,10 @@ public final class ChatListModel {
         locale: Locale = .autoupdatingCurrent,
         searchDebounce: Duration = .milliseconds(250),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        usernameResolver: (any UsernameResolving)? = nil
+        usernameResolver: (any UsernameResolving)? = nil,
+        contactDiscovery: (any ContactDiscovering)? = nil,
+        openSystemSettings: @escaping @MainActor () -> Void = {},
+        groupCreator: (any GroupCreating)? = nil
     ) {
         self.makeStore = makeStore
         self.now = now
@@ -95,6 +103,9 @@ public final class ChatListModel {
         self.searchDebounce = searchDebounce
         self.sleep = sleep
         self.usernameResolver = usernameResolver
+        self.contactDiscovery = contactDiscovery
+        self.openSystemSettings = openSystemSettings
+        self.groupCreator = groupCreator
     }
 
     /// Starts observing the current query, first opening the store off the main actor when it is not open yet (a
@@ -161,16 +172,36 @@ public final class ChatListModel {
         usernameResolver != nil
     }
 
+    /// Whether New message offers Find contacts (MSGR-2.9-IOS).
+    public var canFindContacts: Bool {
+        contactDiscovery != nil
+    }
+
+    /// Find contacts (MSGR-2.9-IOS) for the New message sheet, or nil when this launch has no discovery. Building it
+    /// never asks for Contacts access.
+    public func makeFindContacts() -> FindContactsModel? {
+        guard let contactDiscovery else { return nil }
+        return FindContactsModel(
+            discovering: contactDiscovery,
+            openSettings: openSystemSettings,
+            open: { [weak self] aci in try? self?.openDirectConversation(aci: aci) }
+        )
+    }
+
     /// New message's Find (MSGR-4.9-IOS): canonicalises `raw` (`Username`, so `Rowan.42` is `rowan.42`), looks it up,
     /// and opens (creating when needed) the direct conversation with the account it points at. Text that cannot be a
-    /// username is `.notFound` without any lookup. Nothing here logs the name.
+    /// username is `.notFound` without any lookup. The validated username is remembered as the peer's local fallback
+    /// name in the same transaction (MSGR-2.9-IOS), so the conversation reads it instead of "Unknown" until a decrypted
+    /// profile name arrives. Nothing here logs the name.
     public func openConversation(username raw: String) async -> UsernameLookupOutcome {
         guard let username = Username(raw) else { return .notFound }
         guard let usernameResolver else { return .failed }
         switch await usernameResolver.aci(for: username) {
         case let .found(aci):
             do throws(MsgrStorageError) {
-                return try .opened(conversationID: openDirectConversation(aci: aci))
+                return try .opened(
+                    conversationID: requireStore().openOrCreateDirectConversation(aci: aci, knownUsername: username)
+                )
             } catch {
                 return .failed
             }

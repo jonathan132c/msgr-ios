@@ -108,6 +108,7 @@ public struct CallingCode: Equatable, Hashable, Sendable, Identifiable {
         CallingCode(dialCode: "33", region: "FR", displayName: "France", nationalDigits: 9 ... 9),
         CallingCode(dialCode: "34", region: "ES", displayName: "Spain", nationalDigits: 9 ... 9),
         CallingCode(dialCode: "39", region: "IT", displayName: "Italy", nationalDigits: 6 ... 11),
+        CallingCode(dialCode: "41", region: "CH", displayName: "Switzerland", nationalDigits: 9 ... 9),
         CallingCode(dialCode: "31", region: "NL", displayName: "Netherlands", nationalDigits: 9 ... 9),
         CallingCode(dialCode: "46", region: "SE", displayName: "Sweden", nationalDigits: 7 ... 10),
         CallingCode(dialCode: "7", region: "RU", displayName: "Russia", nationalDigits: 10 ... 10),

@@ -52,8 +52,13 @@ final class PrivacyRowPresenterTests: XCTestCase {
         XCTAssertEqual(rows.filter(\.showsChevron).map(\.kind), [.username, .defaultTimer, .secureBackups])
         XCTAssertEqual(
             rows.filter { !$0.isInteractive }.map(\.kind),
-            [.findByNumber, .linkedDevices, .secureBackups],
+            [.linkedDevices, .secureBackups],
             "Default timer for new chats opens the Disappearing messages list (MSGR-5.3-IOS)"
+        )
+        XCTAssertEqual(
+            rows.first { $0.kind == .findByNumber }?.isInteractive,
+            true,
+            "Who can find me by number opens its chooser (MSGR-2.9-IOS)"
         )
         XCTAssertEqual(rows.first { $0.kind == .defaultTimer }?.isInteractive, true)
         XCTAssertEqual(
@@ -74,6 +79,18 @@ final class PrivacyRowPresenterTests: XCTestCase {
         XCTAssertEqual(values[.secureBackups], "Off")
         XCTAssertEqual(values[.blockScreenshots], "On")
         XCTAssertEqual(values[.appLock], "Off")
+    }
+
+    func testFindByNumberShowsTheStoredChoiceSeparatelyFromWhoCanSeeMyNumber() {
+        var preferences = PrivacyPreferences.defaults
+        preferences.findByNumber = .nobody
+        preferences.numberVisibility = .everyone
+        let values = Dictionary(uniqueKeysWithValues: PrivacyRowPresenter.sections(
+            preferences: preferences,
+            account: .unknown
+        ).flatMap(\.rows).map { ($0.kind, $0.valueText) })
+        XCTAssertEqual(values[.findByNumber], "Nobody")
+        XCTAssertEqual(values[.numberVisibility], "Everyone")
     }
 
     func testTheFixtureShowsTheArtboardValues() {

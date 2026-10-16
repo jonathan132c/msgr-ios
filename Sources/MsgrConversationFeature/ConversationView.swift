@@ -18,6 +18,8 @@ public struct ConversationView: View {
     @State private var safetyNumber: SafetyNumberModel?
     /// The pushed Timer screen's model (MSGR-5.3-IOS), built once per push.
     @State private var timer: TimerModel?
+    /// The pushed Group info screen's model (MSGR-6.3-IOS), built once per push.
+    @State private var groupInfo: GroupInfoModel?
 
     @Environment(\.scenePhase) private var scenePhase
     /// Passed on to the view-once viewer's SecureContainer (MSGR-4.8-IOS's Block screenshots).
@@ -35,7 +37,7 @@ public struct ConversationView: View {
             ConversationHeader(
                 content: model.header,
                 onBack: onBack,
-                onVerify: openSafetyNumber,
+                onVerify: openHeaderDestination,
                 onTimer: { timer = model.makeTimerModel() }
             )
             messageList
@@ -70,6 +72,16 @@ public struct ConversationView: View {
         .navigationDestination(isPresented: isShowingSafetyNumber) {
             if let safetyNumber {
                 SafetyNumberView(model: safetyNumber) { self.safetyNumber = nil }
+                #if os(iOS)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .toolbar(.hidden, for: .tabBar)
+                #endif
+                    .navigationBarBackButtonHidden(true)
+            }
+        }
+        .navigationDestination(isPresented: isShowingGroupInfo) {
+            if let groupInfo {
+                GroupInfoScreenView(model: groupInfo) { self.groupInfo = nil }
                 #if os(iOS)
                     .toolbar(.hidden, for: .navigationBar)
                     .toolbar(.hidden, for: .tabBar)
@@ -144,11 +156,44 @@ public struct ConversationView: View {
         )
     }
 
-    private func openSafetyNumber() {
-        safetyNumber = model.makeSafetyNumberModel()
+    private var isShowingGroupInfo: Binding<Bool> {
+        Binding(get: { groupInfo != nil }, set: {
+            if !$0 {
+                groupInfo = nil
+            }
+        })
+    }
+
+    /// The name block's destination: Group info for a group (MSGR-6.3-IOS), Verify safety number otherwise.
+    private func openHeaderDestination() {
+        if model.isGroup {
+            groupInfo = model.makeGroupInfoModel()
+        } else {
+            safetyNumber = model.makeSafetyNumberModel()
+        }
     }
 
     private var messageList: some View {
+        ScrollViewReader { proxy in
+            GeometryReader { viewport in
+                messageScrollView
+                    .task(id: ScrollRevision(lastMessageID: model.rows.last?.id, height: viewport.size.height)) {
+                        // The database observation arrives asynchronously. Scroll only after SwiftUI installs
+                        // the new rows, and repeat when the keyboard changes the available viewport.
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        proxy.scrollTo("conversation-bottom", anchor: .bottom)
+                    }
+            }
+        }
+    }
+
+    private struct ScrollRevision: Equatable {
+        let lastMessageID: String?
+        let height: CGFloat
+    }
+
+    private var messageScrollView: some View {
         ScrollView {
             LazyVStack(spacing: ConversationStyle.messageSpacing) {
                 ForEach(model.rows) { row in
@@ -186,6 +231,10 @@ public struct ConversationView: View {
                         .foregroundStyle(ConversationStyle.systemText)
                         .accessibilityIdentifier("conversation-load-failed")
                 }
+                Color.clear
+                    .frame(height: 1)
+                    .id("conversation-bottom")
+                    .accessibilityHidden(true)
             }
             .padding(.top, ConversationStyle.listTopPadding)
             .padding(.horizontal, ConversationStyle.listHorizontalPadding)

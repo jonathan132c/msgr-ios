@@ -9,6 +9,78 @@ final class RegistrationUITests: XCTestCase {
     }
 
     @MainActor
+    func testSwissNumberEnablesContinueWhenTypedInInternationalFormat() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "empty"]
+        app.launch()
+
+        let field = app.textFields["registration-number-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let continueButton = app.buttons["registration-continue"]
+        field.tap()
+        field.typeText("+4179123456")
+        XCTAssertFalse(continueButton.isEnabled)
+        field.typeText("7")
+        XCTAssertEqual(field.value as? String, "+41 791 234 567")
+        XCTAssertEqual(app.buttons["registration-country"].label, "Country code")
+        XCTAssertTrue(continueButton.isEnabled)
+    }
+
+    @MainActor
+    func testSwitzerlandPickerSelectionPreservesNationalDigitsAndEnablesContinue() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "empty"]
+        app.launch()
+
+        let field = app.textFields["registration-number-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("+1791234567")
+        XCTAssertFalse(app.buttons["registration-continue"].isEnabled)
+        app.buttons["registration-country"].tap()
+        app.buttons["Switzerland +41"].tap()
+        XCTAssertEqual(field.value as? String, "+41 791 234 567")
+        XCTAssertTrue(app.buttons["registration-continue"].isEnabled)
+    }
+
+    @MainActor
+    func testUnreadableExistingAccountRecoversOnForegroundWithoutRelaunchOrRegistration() {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "locked-registered", "-msgr-ui-test-chats", "artboard"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Unlock to open msgr"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["launch-retry"].exists)
+        // AX subtracts fractional screen coordinates; tolerate roundoff far below a physical pixel.
+        XCTAssertGreaterThanOrEqual(app.buttons["launch-retry"].frame.height + 1e-9, 44)
+        XCTAssertFalse(
+            app.textFields["registration-number-field"].exists,
+            "Unreadable credentials must never offer replacement registration"
+        )
+        app.buttons["launch-retry"].tap()
+        XCTAssertTrue(app.buttons["launch-retry"].exists, "A read that still fails must keep waiting")
+
+        XCUIDevice.shared.press(.home)
+        app.activate()
+
+        XCTAssertTrue(
+            app.tabBars.firstMatch.waitForExistence(timeout: 10),
+            "The real foreground event must restore the same account without terminating the app"
+        )
+        XCTAssertFalse(app.textFields["registration-number-field"].exists)
+        XCTAssertFalse(app.buttons["launch-retry"].exists)
+        XCTAssertTrue(
+            app.staticTexts["Mara Okafor"].firstMatch.waitForExistence(timeout: 10),
+            "The existing seeded conversation must survive recovery"
+        )
+        // A second transition cannot replace the restored account or take it back to registration.
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.textFields["registration-number-field"].exists)
+    }
+
+    @MainActor
     func testContinueStaysDisabledUntilTheNumberIsValidAndTheFieldShowsItFormatted() {
         let app = XCUIApplication()
         app.launchArguments += ["-msgr-ui-test-keychain", "empty"]

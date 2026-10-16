@@ -46,6 +46,23 @@ extension AppEnvironment {
         #endif
     }
 
+    /// The live messaging pipeline for `credential`, wired to the ONE shared attachment store, object transport and
+    /// download claims. Every caller (the conversation screen, New group, invite-link joins — MSGR-6.3-IOS) builds it
+    /// here, so none can fall back to a private store or transport.
+    func makeLiveMessaging(credential: DeviceCredential) -> LiveConversationMessaging {
+        LiveConversationMessaging(
+            database: database,
+            keychain: keychain,
+            baseURL: baseURL,
+            credential: credential,
+            preferences: { [preferences] in preferences.current() },
+            profiles: profiles,
+            transport: attachmentTransport,
+            attachmentStore: attachmentStore,
+            downloadClaims: attachmentDownloads
+        )
+    }
+
     static func makeRecorder() -> (any VoiceRecording)? {
         #if os(iOS)
             AudioVoiceRecorder()

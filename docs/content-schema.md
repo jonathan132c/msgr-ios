@@ -1,7 +1,8 @@
 # Content document schema (v1)
 
 The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt, typing indicator,
-disappearing-message timer change or attachment message (MSGR-4.6-IOS; timers MSGR-5.3-IOS; attachments MSGR-5.5-IOS).
+disappearing-message timer change, attachment message or group key / sender-key hand-off, and for one group message
+(MSGR-4.6-IOS; timers MSGR-5.3-IOS; attachments MSGR-5.5-IOS; groups MSGR-6.3-IOS).
 MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vectors below are pinned on iOS by
 `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which reads this file.
 
@@ -11,13 +12,41 @@ MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vect
 
 | `kind` | Fields | Meaning |
 | --- | --- | --- |
-| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `expireTimerSeconds` | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
+| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds` | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
 | `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
 | `timerUpdate` | `v`, `kind`, `timestamp`, `expireTimerSeconds` | MSGR-5.3-IOS: the sender changed the chat's disappearing-message timer to `expireTimerSeconds` seconds (`0` = off; the Timer screen offers 30, 300, 3600, 28800, 86400, 604800, 2419200 or a custom 1 – 2419200). The receiver stores it on the conversation and shows "<Name> set disappearing messages to <label>" (or "<Name> turned off disappearing messages"). A missing or negative `expireTimerSeconds` makes it Unsupported. |
 | `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. |
+| `groupKey` | `v`, `kind`, `groupId`, `key`, `revision` | MSGR-6.3-IOS, always sent **1:1** (never in a group fan-out): the group key of `groupId` (the server's lowercase UUID) at server `revision`. `key` is the 32-byte key, standard base64 with padding. A creator or admin sends it to each member device when the member is added or approved, and a new one to every remaining member whenever an active member is removed (the state is re-sealed under it in the same `PATCH`). A receiver stores it when it does not know the group yet or the sender is an active member and `revision` is not older than its own; a different key forgets every sender key of the group. A key that is not 32 bytes, a negative `revision` or an empty `groupId` makes it Unsupported. |
+| `senderKeyDistribution` | `v`, `kind`, `groupId`, `distributionMessage` | MSGR-6.3-IOS, always sent **1:1**: the sender's LibSignalClient `SenderKeyDistributionMessage` (`serialize()`, standard base64) for distribution id = `groupId`. Sent to every member before the sender's first group message and again after every key rotation. A receiver processes it into its sender-key store (`processSenderKeyDistributionMessage`); one whose distribution id is not `groupId` is Unsupported. |
 | `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds` | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
 
 `v` is always `1`.
+
+### Profile keys (MSGR-2.9-IOS)
+
+- `profileKey` is an optional **field** of `text`, not a new kind: a client that predates it ignores the unknown field
+  and still shows the text, whereas a new kind would reach it as an "Unsupported message" row.
+- A sender attaches its key to **every outgoing text**, so a conversation that predates profiles learns the key with
+  its next text. It is **never** attached to `receipt` or `typing` documents: delivery receipts go automatically to
+  anyone who messages the account (message requests included), so sharing the key there would hand the profile to
+  strangers.
+- A receiver accepts only standard base64 of exactly 32 bytes. Anything else — not a string, not base64, another
+  length — is ignored and the text is still stored with no key learned; a malformed key never costs the message.
+### Group messages (MSGR-6.3-IOS)
+
+A group message is an ordinary `text` document, padded as below and encrypted ONCE with LibSignalClient's
+`groupEncrypt` (sender key, distribution id = the group id). `PUT /groups/{id}/messages` carries those same bytes for
+every member device with envelope type `ciphertext`; the relay delivers each copy with a `groupId` tag, and a receiver
+runs `groupDecrypt` for any envelope carrying one. Anything but a `text` arriving that way is Unsupported.
+
+### Group state (`stateCiphertext`, MSGR-6.3-IOS)
+
+The group's name, description, avatar and timer never reach the relay in plaintext. Clients seal the canonical JSON
+`{"avatarAttachmentId":"…","description":"…","name":"…","timerSeconds":<n>}` (same canonical encoding as below;
+`avatarAttachmentId` omitted when there is none; `timerSeconds` 0 = off) with **AES-256-GCM** under the 32-byte group
+key and send CryptoKit's combined form: a fresh random 12-byte nonce, then the ciphertext, then the 16-byte tag. No
+padding, no associated data. For example the artboard group's state is
+`{"description":"Building updates and meeting notes","name":"Tenants Union","timerSeconds":2419200}` before sealing.
 
 ### Attachment files
 
@@ -125,6 +154,27 @@ Padded length: 320 bytes.
 
 (234 bytes before padding.)
 
+### Text with a profile key
+
+Padded length: 160 bytes.
+
+```json
+{"body":"hello","kind":"text","profileKey":"ERERERERERERERERERERERERERERERERERERERERERE=","timestamp":1800000000000,"v":1}
+```
+
+(122 bytes before padding; the key is 32 × `0x11`.)
+
+### Malformed profile key (the text is kept, the key is ignored)
+
+Padded length: 160 bytes.
+
+```json
+{"body":"hello","kind":"text","profileKey":"EREREQ==","timestamp":1800000000000,"v":1}
+```
+
+(86 bytes before padding; the key decodes to 4 bytes, so it is dropped and the document reads as the plain `Text`
+vector.)
+
 ### Delivery receipt
 
 Padded length: 160 bytes.
@@ -214,6 +264,26 @@ Padded length: 160 bytes.
 ```
 
 (77 bytes before padding.)
+
+### Group key
+
+Padded length: 160 bytes.
+
+```json
+{"groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","key":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","kind":"groupKey","revision":3,"v":1}
+```
+
+(140 bytes before padding.)
+
+### Sender-key distribution
+
+Padded length: 320 bytes.
+
+```json
+{"distributionMessage":"MwECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4v","groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","kind":"senderKeyDistribution","v":1}
+```
+
+(176 bytes before padding.)
 
 ### Unknown kind (stored as an Unsupported system row)
 

@@ -13,8 +13,8 @@
     /// DEBUG builds only: lets a UI test pick the app's keychain with a launch argument, so it can show registration
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
     /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
-    /// `artboard-no-request`, `conversation`, `conversation-attachments` or `empty`) in a throwaway database (and, for
-    /// attachments, a throwaway encrypted attachment store). The whole file is compiled out of
+    /// `artboard-no-request`, `conversation`, `conversation-attachments`, `group` or `empty`) in a throwaway database
+    /// (and, for attachments, a throwaway encrypted attachment store). The whole file is compiled out of
     /// Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
@@ -75,6 +75,63 @@
             }
         }
 
+        /// `-msgr-ui-test-contacts fixture|denied` (MSGR-2.9-IOS): Find contacts over a scripted address book and
+        /// discovery, never Contacts or the network. `fixture` starts undetermined, is granted on Continue and finds
+        /// Mara Okafor; `denied` is refused for good.
+        static let contactsArgument = "-msgr-ui-test-contacts"
+
+        /// The scripted Find contacts the launch asks for; nil (no entry) without the argument.
+        static func contactDiscovery(
+            arguments: [String] = ProcessInfo.processInfo.arguments
+        ) -> (any ContactDiscovering)? {
+            guard let index = arguments.firstIndex(of: contactsArgument), arguments.indices.contains(index + 1) else {
+                return nil
+            }
+            return ContactDiscoveryStub(denied: arguments[index + 1] == "denied")
+        }
+
+        final class ContactDiscoveryStub: ContactDiscovering, @unchecked Sendable {
+            private let lock = NSLock()
+            private var current: ContactsAccess
+
+            init(denied: Bool) {
+                current = denied ? .denied : .notDetermined
+            }
+
+            func access() async -> ContactsAccess {
+                lock.withLock { current }
+            }
+
+            func requestAccess() async -> ContactsAccess {
+                lock.withLock {
+                    if current == .notDetermined {
+                        current = .authorized
+                    }
+                    return current
+                }
+            }
+
+            func discover() async throws(ContactDiscoveryFailure) -> [DiscoveredContact] {
+                guard await access() == .authorized else { return [] }
+                return [DiscoveredContact(aci: "00000000-0000-4000-8000-0000000000aa", displayName: "Mara Okafor")]
+            }
+        }
+
+        /// The UI-test Profile editor (MSGR-2.9-IOS): keeps the edit in memory and reports it uploaded, no network.
+        final class ProfileEditor: ProfileEditing, @unchecked Sendable {
+            private let lock = NSLock()
+            private var stored = EditableProfile.empty
+
+            func load() async throws -> EditableProfile {
+                lock.withLock { stored }
+            }
+
+            func save(_ profile: EditableProfile) async throws(ProfileEditFailure) -> ProfileSaveResult {
+                lock.withLock { stored = profile }
+                return .uploaded
+            }
+        }
+
         /// What the UI-test database is seeded with.
         enum ChatsFixture: String {
             /// The Main artboard's seven conversations, two folders and one message request.
@@ -88,6 +145,9 @@
             case conversationAttachments = "conversation-attachments"
             /// Nothing but Note to Self.
             case empty
+            /// The Group artboard's "Tenants Union" (`GroupInfoFixture`, MSGR-6.3-IOS), besides Note to Self; its info
+            /// screen is the in-memory `FixtureGroupManaging`.
+            case group
         }
 
         /// The calendar the chat fixture is seeded and formatted in: Gregorian in the simulator's time zone.
@@ -146,6 +206,13 @@
                     includeRequest: fixture == .artboard
                 )
             }
+            if fixture == .group {
+                try GroupInfoFixture.seed(
+                    groups: GroupStore(database: database),
+                    conversations: ConversationStore(database: database),
+                    now: ConversationFixture.artboardNow(calendar: fixtureCalendar)
+                )
+            }
             if fixture == .conversation || fixture == .conversationAttachments {
                 try ConversationFixture.seed(
                     conversations: ConversationStore(database: database),
@@ -165,6 +232,7 @@
                 )
                 UITestAttachmentProbe.recordViewOncePhoto(attachmentStore.url(for: photo.fileID))
             }
+            try UITestConversationMessaging.seed(database)
             return database
         }
 
@@ -176,7 +244,7 @@
             switch arguments[index + 1] {
             case "empty":
                 return InMemoryKeychain()
-            case "registered":
+            case "registered", "locked-registered":
                 let keychain = InMemoryKeychain()
                 let credential = DeviceCredential(
                     aci: "00000000-0000-4000-8000-000000000001",
@@ -186,6 +254,11 @@
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {
                     preconditionFailure("the UI-test registration could not be seeded")
                 }
+                #if canImport(UIKit)
+                    if arguments[index + 1] == "locked-registered" {
+                        return UITestLockedKeychain(backing: keychain)
+                    }
+                #endif
                 return keychain
             default:
                 return nil

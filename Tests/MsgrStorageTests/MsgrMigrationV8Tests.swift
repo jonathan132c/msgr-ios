@@ -78,7 +78,8 @@ final class MsgrMigrationV8Tests: XCTestCase {
     }
 
     func testTheUsernameIsTheOnlyNewColumnAndItIsNullableText() throws {
-        // v8's own schema: v9 adds default_timer_seconds, which MsgrMigrationV9Tests pins.
+        // v8's own schema: v9 adds default_timer_seconds (MSGR-5.3-IOS) and find_by_number / discoverability_synced
+        // (MSGR-2.9-IOS), pinned by MsgrMigrationV9DisappearingTests and MsgrMigrationV9Tests.
         let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
         try MsgrMigrations.migrator.migrate(queue, upTo: "v8_identity_change")
 
@@ -232,7 +233,12 @@ final class MsgrMigrationV9AttachmentsTests: XCTestCase {
                 MsgrMigrations.identifiers.sorted()
             )
         }
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v9_attachments")
+        let identifiers = MsgrMigrations.identifiers
+        XCTAssertEqual(
+            identifiers.firstIndex(of: "v9_attachments"),
+            identifiers.firstIndex(of: "v9_disappearing").map { $0 + 1 },
+            "v9_attachments directly follows v9_disappearing"
+        )
     }
 
     func testDeletingAMessageDeletesItsFiles() throws {

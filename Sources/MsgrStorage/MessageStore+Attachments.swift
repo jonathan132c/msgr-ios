@@ -209,6 +209,11 @@ extension MessageStore {
         }
     }
 
+    /// `count` comma-separated `?` bind markers for an `IN (...)` list.
+    static func placeholders(_ count: Int) -> String {
+        Array(repeating: "?", count: count).joined(separator: ", ")
+    }
+
     /// The descriptors of `messageIDs`' files, by message id, each list in document order.
     static func descriptors(_ db: Database, messageIDs: [String]) throws -> [String: [AttachmentDescriptor]] {
         guard !messageIDs.isEmpty else { return [:] }
