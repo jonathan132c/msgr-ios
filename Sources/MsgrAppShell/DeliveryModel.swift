@@ -2,15 +2,17 @@ import Foundation
 import MsgrAPI
 import MsgrConversationFeature
 import MsgrProtocol
+import MsgrSecurity
 import MsgrSettingsFeature
 import MsgrStorage
 import Observation
 
 /// Posts the local "new message" notification. The live one is `LocalMessageNotifier` (iOS only); macOS builds get
-/// none. Implementations receive a display title and an opaque local message id — never a body, aci or number.
+/// none. Implementations receive a display title, the text only when `DeliveryModel` allowed a preview (MSGR-4.10-IOS;
+/// no default, so each must decide) and an opaque local message id — never an aci or a number.
 protocol NewMessageNotifying: Sendable {
-    /// Shows "New message" under `title`.
-    func notify(title: String, messageID: String) async
+    /// Shows `preview` — or "New message" when it is nil — under `title`, routing a tap by `messageID`.
+    func notify(title: String, preview: String?, messageID: String) async
 }
 
 /// Live delivery from the shell (MSGR-4.7-IOS): owns the registered device's `DeliveryCoordinator` — the websocket
@@ -24,8 +26,10 @@ protocol NewMessageNotifying: Sendable {
 ///   nothing reconnects.
 /// - A new text posts a local notification only while the app is not active (checked again after the title lookup,
 ///   which reads the database off the main actor); the notification carries the conversation's title (or "Unknown")
-///   and the literal "New message" — never the body. During a push wake a conversation title is notified at most once
-///   (`NewMessageCoalescer`), so a backlog drain does not post one banner per stored text.
+///   and, as its body, the literal "New message" unless a preview is allowed. During a push wake a conversation title
+///   is notified at most once (`NewMessageCoalescer`), so a backlog drain does not post one banner per stored text.
+/// - MSGR-4.10-IOS: the body is the locally decrypted text ONLY while "Show message text" is on and the app lock does
+///   not require authentication, decided at post time and failing CLOSED (DeliveryModel+Preview.swift).
 /// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopPushDrain` (background-task expiry) ends it
 ///   early; either way what was stored is reported and the rest stays queued for the next drain.
 /// - An incoming attachment message is a new message like a text ("New message" only); its files are downloaded by
@@ -69,8 +73,13 @@ final class DeliveryModel {
     @ObservationIgnored weak var preKeySetup: PreKeySetupModel?
     /// The disappearing-message job every drained batch sweeps (MSGR-5.3-IOS); nil on a background launch.
     @ObservationIgnored weak var expiryJob: ExpiryJob?
+    /// The shell's app lock (MSGR-4.10-IOS: a preview is hidden while it requires authentication); nil on a background
+    /// launch, where `storedAppLock` decides.
+    @ObservationIgnored weak var appLock: AppLockController?
 
     @ObservationIgnored private let client: MsgrClient
+    @ObservationIgnored private let messagePreviews: @Sendable () -> Bool?
+    @ObservationIgnored private let storedAppLock: @Sendable () -> Bool?
     @ObservationIgnored private let makeParts: @Sendable (Hooks) throws -> Parts
     @ObservationIgnored private let notifier: (any NewMessageNotifying)?
     @ObservationIgnored private let authorizer: (any NotificationAuthorizing)?
@@ -80,6 +89,8 @@ final class DeliveryModel {
     /// Live delivery's download passes, one at a time; nil until `parts` has a downloader.
     @ObservationIgnored private var downloads: DownloadPassCoalescer?
     @ObservationIgnored private var isAppActive = false
+    /// A foreground visit can change privacy settings while a notification lookup is suspended.
+    @ObservationIgnored private var foregroundRevision: UInt64 = 0
     @ObservationIgnored private var askedForNotifications = false
     @ObservationIgnored private var coalescer = NewMessageCoalescer()
     /// The latest APNs token and whether the server confirmed it (re-sent on foreground until it has).
@@ -99,14 +110,17 @@ final class DeliveryModel {
 
     /// `client` carries the device credential (push token routes); `makeParts` opens the database and builds the
     /// coordinator; `authorizer` reads and requests notification permission; `registerForPush` asks the system for an
-    /// APNs token (UIKit only); `sleep` paces the token retry (tests inject one).
+    /// APNs token (UIKit only); `sleep` paces the token retry (tests inject one). `messagePreviews` / `storedAppLock`
+    /// read the stored settings off the main actor, nil when unreadable (the defaults: never a preview, MSGR-4.10-IOS).
     init(
         client: MsgrClient,
         makeParts: @escaping @Sendable (Hooks) throws -> Parts,
         notifier: (any NewMessageNotifying)?,
         authorizer: (any NotificationAuthorizing)? = nil,
         registerForPush: @escaping @MainActor () -> Void = {},
-        sleep: @escaping UploadBackoff.Sleeper = UploadBackoff.taskSleep
+        sleep: @escaping UploadBackoff.Sleeper = UploadBackoff.taskSleep,
+        messagePreviews: @escaping @Sendable () -> Bool? = { nil },
+        storedAppLock: @escaping @Sendable () -> Bool? = { nil }
     ) {
         self.client = client
         self.makeParts = makeParts
@@ -114,6 +128,8 @@ final class DeliveryModel {
         self.authorizer = authorizer
         self.registerForPush = registerForPush
         self.sleep = sleep
+        self.messagePreviews = messagePreviews
+        self.storedAppLock = storedAppLock
     }
 
     // MARK: - Lifecycle
@@ -122,6 +138,7 @@ final class DeliveryModel {
     /// APNs token and ask for notification permission if it was never decided; re-send an unconfirmed push token; run
     /// the profile lifecycle.
     func foreground() {
+        foregroundRevision &+= 1
         isAppActive = true
         if !askedForNotifications {
             askedForNotifications = true
@@ -285,9 +302,11 @@ final class DeliveryModel {
         state = .signedInElsewhere
     }
 
-    /// A text was stored (the coordinator's `onNewText`): post its local notification when the app is not active.
+    /// A text was stored (the coordinator's `onNewText`): post its local notification when the app is not active —
+    /// with the message's text as its body only when `previewAllowed` says so at post time (MSGR-4.10-IOS).
     func newText(messageID: String) async {
         guard !isAppActive, let notifier, let parts else { return }
+        let revision = foregroundRevision
         let messages = parts.messages
         let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
         var title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
@@ -296,98 +315,17 @@ final class DeliveryModel {
             await Self.waitBriefly(Self.profileWaitBudget, sleep: sleep) { await refresher.refreshPending() }
             title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
         }
-        // The lookup suspended: the app may have become active meanwhile.
+        let candidate = await Self.previewCandidate(
+            messageID: messageID,
+            previewsOn: messagePreviews,
+            storedAppLock: storedAppLock,
+            lookup: { try? messages.notificationPreview(messageID: $0) }
+        )
+        // The lookups suspended: the app may have become active meanwhile.
         guard !isAppActive, coalescer.admits(title) else { return }
-        await notifier.notify(title: title, messageID: messageID)
-    }
-
-    /// Runs `work` on its own task and waits for it at most `budget`: whichever finishes first — the work or the
-    /// budget — ends the wait. The work itself is never cancelled by the wait running out (a cancelled fetch would be
-    /// recorded as a failure), and the wait never outlasts the budget (a task group would, since it waits for every
-    /// child, and awaiting a task's value is not cancellable).
-    nonisolated static func waitBriefly(
-        _ budget: Duration,
-        sleep: @escaping UploadBackoff.Sleeper,
-        _ work: @escaping @Sendable () async -> Void
-    ) async {
-        let running = Task { await work() }
-        let first = FirstFinisher()
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            first.arm(continuation)
-            Task {
-                await running.value
-                first.finish()
-            }
-            let timer = Task {
-                try? await sleep(budget)
-                first.finish()
-            }
-            first.onFinish { timer.cancel() }
-        }
-    }
-
-    /// The notification title for `messageID` ("Unknown" when untitled), looked up OFF the main actor: `lookup` is a
-    /// synchronous database read that can wait behind an envelope's write.
-    nonisolated static func notificationTitle(
-        messageID: String,
-        lookup: @escaping @Sendable (String) -> String?
-    ) async -> String {
-        await Task.detached { ConversationPresenter.name(lookup(messageID)) }.value
-    }
-}
-
-/// The process's one `DeliveryModel`, reachable from the app delegate as well as `ShellView`: a content-available push
-/// can launch the app in the background before any scene exists, so the delegate builds it from the stored credential.
-@MainActor
-enum DeliveryHub {
-    static var current: DeliveryModel?
-
-    /// The current model, or one built from `CredentialStore.launchState()` when the device is registered; nil when it
-    /// is not (or in a UI-test launch).
-    static func resolve() -> DeliveryModel? {
-        if let current {
-            return current
-        }
-        let environment = AppEnvironment.launch
-        guard case let .registered(credential) = environment.launchState() else { return nil }
-        return environment.makeDelivery(credential: credential, preKeySetup: nil)
-    }
-}
-
-/// Resumes one continuation exactly once, for whichever of several racers finishes first.
-private final class FirstFinisher: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<Void, Never>?
-    private var finished = false
-    private var cleanup: (@Sendable () -> Void)?
-
-    func arm(_ continuation: CheckedContinuation<Void, Never>) {
-        lock.withLock { self.continuation = continuation }
-    }
-
-    /// Runs `body` once the race is decided (at once if it already is).
-    func onFinish(_ body: @escaping @Sendable () -> Void) {
-        let runNow = lock.withLock {
-            guard !finished else { return true }
-            cleanup = body
-            return false
-        }
-        if runNow {
-            body()
-        }
-    }
-
-    func finish() {
-        let (resume, cleanup) = lock.withLock { () -> (CheckedContinuation<Void, Never>?, (@Sendable () -> Void)?) in
-            guard !finished else { return (nil, nil) }
-            finished = true
-            defer {
-                continuation = nil
-                self.cleanup = nil
-            }
-            return (continuation, self.cleanup)
-        }
-        resume?.resume()
-        cleanup?()
+        // A foreground visit may have disabled previews since the off-main snapshot was read.
+        // Keep the notification and its route, but never publish text from that stale snapshot.
+        let preview = revision == foregroundRevision && previewAllowed(candidate) ? candidate.text : nil
+        await notifier.notify(title: title, preview: preview, messageID: messageID)
     }
 }

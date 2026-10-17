@@ -30,6 +30,16 @@ public extension PrivacyPreferencesStoring {
     }
 }
 
+/// Where the Notifications screen loads and saves "Show message text" (MSGR-4.10-IOS). The app shell fills it with the
+/// encrypted store's `preferences.message_previews` column, which only this setting writes (so the Privacy screen's
+/// own saves can never put back a stale value); tests use an in-memory fake.
+public protocol MessagePreviewStoring: Sendable {
+    /// Whether notifications may show the message's text.
+    func loadMessagePreviews() throws -> Bool
+    /// Stores the choice.
+    func saveMessagePreviews(_ isOn: Bool) throws
+}
+
 /// Tells the server whether contact discovery may match this account by its number (`PUT /accounts/discoverability
 /// {byNumber}`, MSGR-2.3-SERVER; MSGR-2.9-IOS). The live shell serializes this with foreground retries. It never sends
 /// a number.

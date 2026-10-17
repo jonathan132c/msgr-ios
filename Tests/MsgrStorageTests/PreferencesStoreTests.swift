@@ -185,6 +185,51 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertNil(try store.pendingDiscoverability())
     }
 
+    // MARK: - Show message text (MSGR-4.10-IOS)
+
+    func testShowMessageTextIsOnByDefaultAndSurvivesReopening() throws {
+        let root = try XCTUnwrap(directory)
+        let keychain = Fixture.registeredKeychain()
+        let first = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: keychain)
+        let store = PreferencesStore(database: first)
+        XCTAssertTrue(try store.readMessagePreviews(), "a fresh install shows message text")
+
+        try store.writeMessagePreviews(false)
+        XCTAssertFalse(try store.readMessagePreviews())
+        try first.close()
+
+        let reopened = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: keychain)
+        XCTAssertFalse(try PreferencesStore(database: reopened).readMessagePreviews(), "the choice was lost on restart")
+    }
+
+    /// A Privacy screen save carries no "Show message text", so it can never put back a stale one.
+    func testShowMessageTextAndThePrivacyPreferencesNeverOverwriteEachOther() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        let store = PreferencesStore(database: database)
+        try store.writeMessagePreviews(false)
+
+        try store.write(changed)
+        XCTAssertFalse(try store.readMessagePreviews(), "a Privacy save turned previews back on")
+
+        try store.writeMessagePreviews(true)
+        XCTAssertEqual(try store.read(), changed, "the switch touched a Privacy preference")
+    }
+
+    func testAMissingRowIsNeverReadAsOn() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        try database.queue.write { db in try db.execute(sql: "DELETE FROM preferences") }
+        let store = PreferencesStore(database: database)
+
+        XCTAssertThrowsError(try store.readMessagePreviews()) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .corruptRecord)
+        }
+        XCTAssertThrowsError(try store.writeMessagePreviews(true)) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .writeFailed)
+        }
+    }
+
     func testAPreferencesWriteKeepsTheUsernameAndFindByNumber() throws {
         let root = try XCTUnwrap(directory)
         let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())

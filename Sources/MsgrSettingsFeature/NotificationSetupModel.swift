@@ -10,6 +10,10 @@ import Observation
 ///   `.notDetermined`; `.denied` offers Open Settings and its copy never promises that a prompt will appear;
 ///   `.authorized` reports On and requests nothing.
 /// - A grant calls `onAuthorized` (the shell registers for the APNs token).
+/// - "Show message text" (MSGR-4.10-IOS) saves through `MessagePreviewStoring` the moment it changes; a save that fails
+///   reverts the switch and sets `previewFailure`, so the screen never shows a choice that is not stored. While the
+///   stored choice cannot be read the switch shows Off (notifications then show "New message" — the delivery path
+///   fails closed the same way). The detail copy says what a notification shows under the current choice.
 @MainActor
 @Observable
 public final class NotificationSetupModel {
@@ -21,23 +25,62 @@ public final class NotificationSetupModel {
         case openSettings
     }
 
+    /// What a failed "Show message text" action says.
+    public enum PreviewFailure: Equatable, Sendable {
+        case couldNotLoad
+        case couldNotSave
+
+        public var message: String {
+            switch self {
+            case .couldNotLoad: "Could not read your notification settings."
+            case .couldNotSave: "Could not save that setting. Try again."
+            }
+        }
+    }
+
+    /// The switch's label.
+    public static let previewLabel = "Show message text"
+
     /// The last status read; nil before the first read.
     public private(set) var status: NotificationAuthorization?
     /// Whether a prompt is up.
     public private(set) var isRequesting = false
+    /// Whether notifications show the message's text ("Show message text").
+    public private(set) var showsMessageText: Bool
+    /// The last failed "Show message text" load or save.
+    public private(set) var previewFailure: PreviewFailure?
 
     @ObservationIgnored private let authorizer: any NotificationAuthorizing
+    @ObservationIgnored private let previews: (any MessagePreviewStoring)?
     @ObservationIgnored private let openSettingsApp: @MainActor () -> Void
     @ObservationIgnored private let onAuthorized: @MainActor () -> Void
 
+    /// `previews` stores "Show message text" (nil: the switch is hidden and notifications read "New message").
     public init(
         authorizer: any NotificationAuthorizing,
+        previews: (any MessagePreviewStoring)? = nil,
         openSettings: @escaping @MainActor () -> Void,
         onAuthorized: @escaping @MainActor () -> Void = {}
     ) {
         self.authorizer = authorizer
+        self.previews = previews
         openSettingsApp = openSettings
         self.onAuthorized = onAuthorized
+        if let previews {
+            do {
+                showsMessageText = try previews.loadMessagePreviews()
+            } catch {
+                showsMessageText = false
+                previewFailure = .couldNotLoad
+            }
+        } else {
+            showsMessageText = false
+        }
+    }
+
+    /// Whether the screen offers the "Show message text" switch.
+    public var offersPreviewSetting: Bool {
+        previews != nil
     }
 
     /// The status line: "On", "Off", "Not set up", "Delivered quietly" or "On for now"; "Checking…" before a read.
@@ -52,19 +95,25 @@ public final class NotificationSetupModel {
         }
     }
 
+    /// What a notification shows, under the current "Show message text" choice.
+    var shownContent: String {
+        showsMessageText
+            ? "who it is from and what it says, unless App lock is locked"
+            : "who it is from and \"New message\" — never what it says"
+    }
+
     /// What the screen explains under the status.
     public var detail: String {
         switch status {
         case nil:
             ""
         case .notDetermined:
-            "Turn on notifications to see when a message arrives. They show who it is from and \"New message\" — "
-                + "never what it says."
+            "Turn on notifications to see when a message arrives. They show \(shownContent)."
         case .denied:
             "Notifications are off for msgr. To see when a message arrives, turn on Allow Notifications for msgr "
                 + "in the Settings app."
         case .authorized:
-            "You will see when a message arrives: who it is from and \"New message\" — never what it says."
+            "You will see when a message arrives: \(shownContent)."
         case .provisional:
             "Messages arrive quietly in Notification Center, without a banner or sound. To change that, open "
                 + "msgr's notification settings in the Settings app."
@@ -115,5 +164,19 @@ public final class NotificationSetupModel {
         _ = await authorizer.requestAlertSound()
         isRequesting = false
         await refresh()
+    }
+
+    /// "Show message text" was switched: stored at once; a failed save puts the switch back.
+    public func setShowsMessageText(_ isOn: Bool) {
+        guard let previews, isOn != showsMessageText || previewFailure == .couldNotLoad else { return }
+        let previous = showsMessageText
+        showsMessageText = isOn
+        do {
+            try previews.saveMessagePreviews(isOn)
+            previewFailure = nil
+        } catch {
+            showsMessageText = previous
+            previewFailure = .couldNotSave
+        }
     }
 }
