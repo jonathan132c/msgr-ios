@@ -14,10 +14,11 @@ extension ConversationScrollingUITests {
                 && frame.maxY <= list.frame.maxY + 1 && message.isHittable
                 && frame.maxY <= composer.frame.minY + 1
         }
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: nil)], timeout: 8)
         XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: nil)], timeout: 8),
-            .completed,
-            "latest message is offscreen after \(note)"
+            result, .completed,
+            "latest message is offscreen after \(note): message=\(message.frame), list=\(list.frame), "
+                + "composer=\(composer.exists ? composer.frame : .zero), hittable=\(message.isHittable)"
         )
     }
 

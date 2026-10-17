@@ -14,7 +14,9 @@ import CoreGraphics
 ///   bottom settles onto it;
 /// - a keyboard dismissed by a drag that STARTED at the newest message returns there once the keyboard is gone (the
 ///   drag itself scrolled the list; a scroll during the dismissal would pull the keyboard back up), while one that
-///   started in older messages leaves the list where the finger left it;
+///   started in older messages leaves the list where the finger left it; a drag released with the keyboard where it
+///   was (the viewport no taller than when it began, and no hide came) disarms, so a later hide no drag caused (a
+///   long press's menu) never throws a reader of history to the newest message;
 /// - a new last message is NOT decided here: `ConversationView` keeps MSGR-4.11-IOS's follow on `lastMessageID`.
 ///
 /// "At the bottom" is judged from the sample taken BEFORE a height change, because the change itself moves the
@@ -45,10 +47,20 @@ struct ConversationScrollState: Equatable, Sendable {
     private(set) var isAtBottom = true
     private(set) var isDragging = false
     private(set) var last: Sample?
-    /// Whether the latest drag since the keyboard showed began at the newest message; nil without one.
+    /// Whether the latest drag since the keyboard showed began at the newest message; nil without one, and cleared on
+    /// release when that drag left the keyboard where it was.
     private(set) var dragStartedAtBottom: Bool?
     /// A keyboard hide that a drag from the bottom caused: once the keyboard is gone the list returns to the bottom.
     private(set) var followsWhenHidden = false
+    /// The viewport height when the current drag began (the latest sample), nil before any sample.
+    private var dragStartHeight: CGFloat?
+
+    /// Whether the viewport is now taller than when the drag began: the keyboard is still down from where the finger
+    /// found it (an interactive dismissal in progress), not back where it was.
+    private var keyboardMovedDuringDrag: Bool {
+        guard let height = last?.viewportHeight, let dragStartHeight else { return false }
+        return height - dragStartHeight > Self.epsilon
+    }
 
     init(bottomTolerance: CGFloat) {
         self.bottomTolerance = bottomTolerance
@@ -87,7 +99,14 @@ struct ConversationScrollState: Equatable, Sendable {
         if dragging {
             dragStartedAtBottom = isAtBottom
             followsWhenHidden = false
+            dragStartHeight = last?.viewportHeight
             return .none
+        }
+        // A drag released with the keyboard where it began dismissed nothing: it only scrolled above the keyboard, or
+        // the keyboard followed the finger down and sprang back (no will-show need come after the release): a later
+        // hide is not its doing. Judged from the viewport at release, not from whether it ever grew under the finger.
+        if !followsWhenHidden, !keyboardMovedDuringDrag {
+            dragStartedAtBottom = nil
         }
         guard !followsWhenHidden, isAtBottom, let last, last.distanceToBottom > Self.epsilon else { return .none }
         return .followToBottom
@@ -104,7 +123,8 @@ struct ConversationScrollState: Equatable, Sendable {
 
     /// The keyboard is about to hide. On this screen that is an interactive dismissal (a drag on the list); if that
     /// drag began at the newest message, the list returns there once the keyboard is gone. Only the first hide of a
-    /// drag arms it (UIKit may post a second one), and a hide never disarms it.
+    /// drag arms it (UIKit may post a second one), and a hide never disarms it. A drag released without moving the
+    /// keyboard has already disarmed, so a hide it did not cause (a long press's menu) arms nothing.
     mutating func keyboardWillHide() {
         guard dragStartedAtBottom == true else { return }
         dragStartedAtBottom = nil

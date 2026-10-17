@@ -115,8 +115,10 @@ final class ConversationScrollStateTests: XCTestCase {
     func testADismissalDragFromTheBottomReturnsToTheBottomWhenTheKeyboardHides() {
         var state = makeState(height: 340)
         XCTAssertEqual(state.dragChanged(true), .none)
-        // The finger scrolled the list 260 pt into history on its way into the keyboard.
+        // The finger scrolled the list 260 pt into history on its way into the keyboard, which then followed it down
+        // (the viewport grows under the finger, as in the recorded iOS 17.5 trace).
         XCTAssertEqual(state.observe(Sample(viewportHeight: 340, distanceToBottom: 260)), .none)
+        XCTAssertEqual(state.observe(Sample(viewportHeight: 380, distanceToBottom: 260)), .none)
         XCTAssertFalse(state.isAtBottom)
         XCTAssertEqual(state.dragChanged(false), .none)
         state.keyboardWillHide()
@@ -162,6 +164,38 @@ final class ConversationScrollStateTests: XCTestCase {
         XCTAssertFalse(state.followsWhenHidden)
         XCTAssertEqual(state.observe(Sample(viewportHeight: 640, distanceToBottom: 1600)), .none)
         XCTAssertEqual(state.keyboardDidHide(), .none)
+    }
+
+    /// Review finding (PR 35): a drag from the bottom released ABOVE the keyboard left the keyboard where it was, so a
+    /// later hide that no drag caused (a long press's menu) must not throw a reader of history to the newest message.
+    func testAHideAfterADragThatNeverMovedTheKeyboardLeavesHistoryAlone() {
+        var state = makeState(height: 340)
+        XCTAssertEqual(state.dragChanged(true), .none)
+        XCTAssertEqual(state.observe(Sample(viewportHeight: 340, distanceToBottom: 600)), .none)
+        XCTAssertEqual(state.dragChanged(false), .none)
+        // A long press on an old message: its menu takes the keyboard down with no pan.
+        state.keyboardWillHide()
+        XCTAssertFalse(state.followsWhenHidden)
+        XCTAssertEqual(state.observe(Sample(viewportHeight: 640, distanceToBottom: 600)), .none)
+        XCTAssertEqual(state.keyboardDidHide(), .none)
+        XCTAssertFalse(state.isAtBottom)
+    }
+
+    /// Review finding (PR 35, round 2): the keyboard followed a drag from the bottom down, then sprang back before the
+    /// finger lifted (no will-show after release), so the drag ended with the keyboard where it began — a later hide
+    /// that no drag caused (a long press's menu) must not throw a reader of history to the newest message either.
+    func testAHideAfterADragWhoseKeyboardSprangBackLeavesHistoryAlone() {
+        var state = makeState(height: 340)
+        XCTAssertEqual(state.dragChanged(true), .none)
+        XCTAssertEqual(state.observe(Sample(viewportHeight: 380, distanceToBottom: 0)), .none)
+        XCTAssertEqual(state.observe(Sample(viewportHeight: 340, distanceToBottom: 600)), .none)
+        XCTAssertEqual(state.dragChanged(false), .none)
+        XCTAssertNil(state.dragStartedAtBottom, "released with the keyboard back where it began")
+        state.keyboardWillHide()
+        XCTAssertFalse(state.followsWhenHidden)
+        XCTAssertEqual(state.observe(Sample(viewportHeight: 640, distanceToBottom: 600)), .none)
+        XCTAssertEqual(state.keyboardDidHide(), .none)
+        XCTAssertFalse(state.isAtBottom)
     }
 
     func testAHideWithoutADragSinceTheKeyboardShowedUsesThePlainPolicy() {
