@@ -293,6 +293,8 @@ enum MsgrMigrations {
         // fresh install and an upgraded device apply the same order.
         registerFeatureMigrations(&migrator)
         registerInteractionsRequests(&migrator)
+        // MSGR-4.10-IOS: appended after every shipped migration.
+        registerMessagePreviews(&migrator)
         return migrator
     }
 }
@@ -318,5 +320,6 @@ extension MsgrMigrations {
         "v9_discovery",
         "v10_discoverability_intent",
         "v10_interactions_requests",
+        "v12_message_previews",
     ]
 }

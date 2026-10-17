@@ -30,6 +30,10 @@ final class NotificationSetupUITests: XCTestCase {
         let settled = NSPredicate(format: "value != %@", "Checking…")
         expectation(for: settled, evaluatedWith: status)
         waitForExpectations(timeout: 5)
+        // MSGR-4.10-IOS: the "Show message text" switch row, at least 44 pt tall.
+        let preview = app.descendants(matching: .any).matching(identifier: "notifications-show-message-text").firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "Show message text never appeared")
+        XCTAssertGreaterThanOrEqual(preview.frame.height, 44)
         let action = app.buttons["notifications-action"]
 
         switch status.value as? String {

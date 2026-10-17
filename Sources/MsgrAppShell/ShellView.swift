@@ -27,9 +27,10 @@ import SwiftUI
 /// Privacy (MSGR-4.8-IOS): a registered device owns ONE `AppLockController` and ONE `PrivacySettingsModel` (the
 /// Settings tab's Privacy screen). While the app lock is locked the shell shows `AppLockView` INSTEAD of the tabs, so
 /// the conversation list is not in the view hierarchy until the owner authenticates; entering the background stamps the
-/// time and returning after more than 30 s locks again. The persisted Block screenshots preference is published as
-/// `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below. The Privacy screen's Username row pushes the Username
-/// screen (MSGR-4.9-IOS), built per push by `usernameFactory`.
+/// time and returning after more than 30 s locks again. Delivery holds the same controller (weakly), so a notification
+/// hides its message text while the lock requires authentication (MSGR-4.10-IOS). The persisted Block screenshots
+/// preference is published as `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below. The Privacy screen's
+/// Username row pushes the Username screen (MSGR-4.9-IOS), built per push by `usernameFactory`.
 ///
 /// Every launch of a registered device (and a completed registration or recovered launch) reconciles the local block
 /// flags with the server's block list (`AppEnvironment.reconcileBlocks`, MSGR-5.7-IOS), best-effort, never in a UI-test
@@ -70,6 +71,7 @@ public struct ShellView: View {
             let live = environment.makeDelivery(credential: credential, preKeySetup: setup)
             _delivery = State(initialValue: live)
             let lock = environment.makeAppLock()
+            live?.appLock = lock
             _appLock = State(initialValue: lock)
             _privacy = State(initialValue: environment.makePrivacySettings(credential: credential, appLock: lock))
             environment.reconcileBlocks(credential: credential)
@@ -192,6 +194,7 @@ public struct ShellView: View {
         let live = environment.makeDelivery(credential: credential, preKeySetup: setup)
         delivery = live
         let lock = environment.makeAppLock()
+        live?.appLock = lock
         appLock = lock
         privacy = environment.makePrivacySettings(credential: credential, appLock: lock)
         environment.reconcileBlocks(credential: credential)

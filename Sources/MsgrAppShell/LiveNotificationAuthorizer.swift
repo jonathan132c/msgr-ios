@@ -50,12 +50,15 @@ extension AppEnvironment {
     }
 
     /// The Notifications screen's model (MSGR-2.9-IOS) over the LIVE permission — also in a DEBUG UI-test launch, whose
-    /// test accepts the real system prompt — and, on a grant, an APNs registration. Nil without a notification center.
+    /// test accepts the real system prompt — and, on a grant, an APNs registration. "Show message text"
+    /// (MSGR-4.10-IOS) saves through the shared preferences into the encrypted store's own column, which delivery reads
+    /// on every notification. Nil without a notification center.
     @MainActor
     func makeNotificationSetup() -> NotificationSetupModel? {
         guard let authorizer = Self.makeNotificationAuthorizer() else { return nil }
         return NotificationSetupModel(
             authorizer: authorizer,
+            previews: preferences,
             openSettings: { Self.openSystemSettings() },
             onAuthorized: {
                 #if canImport(UIKit)

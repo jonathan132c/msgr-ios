@@ -222,7 +222,9 @@ whose App ID `com.jonathanecole.msgr` has the Push Notifications capability.
 
 - Within 10 s of step 4 the phone shows a local notification whose title is the sender's name (their decrypted
   profile name since MSGR-2.9-IOS, else the username the conversation was started with, else "Unknown") and whose text
-  is "New message" — the message body (`wake test`) appears nowhere in it.
+  is "New message" — the message body (`wake test`) appears nowhere in it. (Since MSGR-4.10-IOS this holds with
+  Settings → Notifications → **Show message text** OFF; with it on — the default — and App lock off, the text is the
+  decrypted `wake test`; see "MSGR-4.10-IOS — notification preview".)
 - The server log shows one APNs request for the phone carrying only `{"aps":{"content-available":1}}` (no alert, no
   body, no sender).
 - Opening the app shows `wake test` in the conversation with the sender, and the sender's outgoing bubble moves on to
@@ -596,3 +598,39 @@ live version.
 - The server log shows `POST /v1/groups`, `POST /v1/groups/<id>/invite-link`, `POST /v1/groups/join/<linkId>`,
   `PATCH /v1/groups/<id>` and `PUT /v1/groups/<id>/messages` — never the group name, B's name or `welcome`; nothing of
   them appears in either Xcode console.
+
+## MSGR-4.10-IOS — notification preview
+
+Live check of "Show message text": the notification body is the locally decrypted text while the setting is on and the
+app lock does not require authentication, and "New message" otherwise. `DeliveryModelPreviewTests` (the production
+`DeliveryModel.newText` path over a real encrypted database: on, off, locked, past the 30 s grace, a background launch
+with App lock on, an unreadable store, a blank text), `LocalMessageNotifierTests` (the whole content surface),
+`PreferencesStoreTests` / `MsgrMigrationMessagePreviewsTests` (persistence, v12) and `NotificationSetupModelTests` (the
+switch) prove the same on every `swift test`; this is the device half.
+
+**Actions**
+
+1. Set up the phone and the second account exactly as steps 1–2 of "MSGR-4.7-IOS — APNs sandbox wake" (a physical
+   iPhone with the Push Notifications entitlement, the APNs sandbox sender on the server, a simulator as the sender).
+2. On the phone: **Settings** → **Notifications**; confirm **Show message text** is on (the default) and App lock is off
+   (**Settings** → **Privacy**). Background the app with the Home gesture, wait at least 10 s, and from the simulator
+   send `preview on`.
+3. On the phone: open the app, **Settings** → **Notifications** → turn **Show message text** off; force-quit the app,
+   relaunch it and check the switch still reads off. Background it, wait 10 s, and send `preview off`.
+4. On the phone: turn **Show message text** back on, then **Settings** → **Privacy** → turn **App lock** on. Return to
+   Home normally, wait at least 31 s (past the 30 s unlock grace), and send `locked wake`.
+5. Tap each notification.
+
+**Expected observation**
+
+- Step 2: the banner's title is the sender's name (as before) and its text is `preview on`.
+- Step 3: the switch survives the relaunch; the banner's text is "New message" — `preview off` appears nowhere in it.
+- Step 4: the banner's text is "New message" — `locked wake` appears nowhere — although the setting is on.
+- Step 5: each tap opens the sender's conversation exactly as before this change (after App lock's authentication in
+  step 4).
+- The server log shows only `{"aps":{"content-available":1}}` pushes (no alert, no body, no sender); nothing of any
+  message text appears in the Xcode console, the device log or the server log.
+
+Step 4 exercises a locked background app. User force-quit suppresses background remote-notification launches until
+the app is relaunched ([Apple's remote notification guide](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/RemoteNotificationsPG/HandlingRemoteNotifications.html)).
+The cold-launch preview policy is covered separately by `DeliveryModelPreviewTests` with no live app-lock controller.

@@ -61,6 +61,19 @@ public final class AppLockController {
         }
     }
 
+    /// Whether opening the app right now would ask for authentication (MSGR-4.10-IOS hides notification previews
+    /// then): enabled AND either locked, or in the background for more than `grace` — `isLocked` itself only turns on
+    /// at the next `willEnterForeground`, so a long background stay must count before it. Measured on the same
+    /// monotonic clock as the lock; never the wall clock.
+    public var requiresAuthentication: Bool {
+        guard isEnabled else { return false }
+        if isLocked {
+            return true
+        }
+        guard let backgroundedAt else { return false }
+        return backgroundedAt.duration(to: now()) > .seconds(Self.grace)
+    }
+
     /// Asks the owner to authenticate; unlocks only on success. Returns whether the app is now unlocked.
     @discardableResult
     public func unlock() async -> Bool {

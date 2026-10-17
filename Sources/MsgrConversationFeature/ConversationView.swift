@@ -1,6 +1,9 @@
 import MsgrCore
 import MsgrDesign
 import SwiftUI
+#if os(iOS)
+    import UIKit
+#endif
 
 /// The conversation screen (MSGR-4.6-IOS), laid out as design/msgr/Conversation.dc.html top to bottom: the header, the
 /// bottom-anchored message list (system rows, bubbles, the typing row) and the composer. Every color, face and size
@@ -239,6 +242,9 @@ public struct ConversationView: View {
     private var messageList: some View {
         ScrollViewReader { proxy in
             GeometryReader { viewport in
+                #if os(iOS)
+                    let keyboard = NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)
+                #endif
                 messageScrollView
                     .task(id: ScrollRevision(lastMessageID: model.rows.last?.id, height: viewport.size.height)) {
                         // The database observation arrives asynchronously. Scroll only after SwiftUI installs
@@ -247,6 +253,13 @@ public struct ConversationView: View {
                         guard !Task.isCancelled else { return }
                         proxy.scrollTo("conversation-bottom", anchor: .bottom)
                     }
+                #if os(iOS)
+                    .onReceive(keyboard) { _ in
+                        // The viewport task can run before the keyboard's animated inset is installed.
+                        // Re-anchor on the keyboard's completion signal, after the final layout exists.
+                        proxy.scrollTo("conversation-bottom", anchor: .bottom)
+                    }
+                #endif
             }
         }
     }

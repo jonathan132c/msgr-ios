@@ -24,6 +24,7 @@ extension AppEnvironment {
             return existing
         }
         let environment = self
+        let preferences = preferences
         let client = MsgrClient(baseURL: baseURL, credential: credential)
         let delivery = DeliveryModel(
             client: client,
@@ -32,7 +33,11 @@ extension AppEnvironment {
             },
             notifier: Self.makeNotifier(),
             authorizer: Self.makeNotificationAuthorizer(),
-            registerForPush: Self.registerForPush
+            registerForPush: Self.registerForPush,
+            // MSGR-4.10-IOS: the preview gate's stored inputs, nil (= hidden) while the store is unreadable. The live
+            // app lock is attached by the shell (`appLock`) once it builds one.
+            messagePreviews: { preferences.storedMessagePreviews() },
+            storedAppLock: { preferences.stored()?.appLock }
         )
         delivery.preKeySetup = preKeySetup
         DeliveryHub.current = delivery

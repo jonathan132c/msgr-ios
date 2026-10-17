@@ -5,6 +5,29 @@ import MsgrSecurity
 @testable import MsgrStorage
 import XCTest
 
+/// Every migration, in the order a fresh install applies them (kept outside the class for its type-body budget).
+private let shippedMigrationOrder = [
+    "v1_protocol_stores",
+    "v2_conversations_messages",
+    "v3_prekey_state",
+    "v4_chat_list",
+    "v5_conversation",
+    "v6_undecryptable",
+    "v7_preferences",
+    "v8_username",
+    "v8_identity_change",
+    "v9_disappearing",
+    "v9_attachments",
+    "v10_groups",
+    "v11_group_confirmation",
+    "v9_profiles",
+    "v9_discovery",
+    "v10_discoverability_intent",
+    "v10_interactions_requests",
+    // MSGR-4.10-IOS: appended after every shipped migration.
+    "v12_message_previews",
+]
+
 final class MsgrDatabaseTests: XCTestCase {
     private var directory: URL?
 
@@ -26,28 +49,7 @@ final class MsgrDatabaseTests: XCTestCase {
     func testMigrationsRunTwiceApplyNothingAndCipherVersionIsSet() throws {
         let database = try MsgrDatabase.open(at: databaseURL(), keychain: InMemoryKeychain())
 
-        XCTAssertEqual(
-            database.migrationsAppliedAtOpen,
-            [
-                "v1_protocol_stores",
-                "v2_conversations_messages",
-                "v3_prekey_state",
-                "v4_chat_list",
-                "v5_conversation",
-                "v6_undecryptable",
-                "v7_preferences",
-                "v8_username",
-                "v8_identity_change",
-                "v9_disappearing",
-                "v9_attachments",
-                "v10_groups",
-                "v11_group_confirmation",
-                "v9_profiles",
-                "v9_discovery",
-                "v10_discoverability_intent",
-                "v10_interactions_requests",
-            ]
-        )
+        XCTAssertEqual(database.migrationsAppliedAtOpen, shippedMigrationOrder)
         XCTAssertEqual(database.migrationsAppliedAtOpen, MsgrMigrations.identifiers)
         XCTAssertEqual(try database.migrate(), [], "a second migration run must apply nothing")
 
