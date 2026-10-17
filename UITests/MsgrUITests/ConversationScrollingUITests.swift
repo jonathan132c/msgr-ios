@@ -104,7 +104,8 @@ final class ConversationScrollingUITests: XCTestCase {
     /// AC2 at the oldest messages (reading history, the newest far out of sight): opening the keyboard, a full
     /// interactive dismissal, opening it again and a cancelled interactive dismissal each keep the reference message
     /// within 8 pt of its pre-transition place in the viewport. At the top edge the dismissal drag only stretches the
-    /// list, which springs back, so the finger leaves no scroll of its own and the comparison is direct.
+    /// list, which springs back, so the finger leaves no scroll of its own and the comparison is direct — except for
+    /// the cancelled dismissal on iOS 26 (see there).
     @MainActor
     func testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage() throws {
         let screen = ConversationScrollingScreen.open()
@@ -124,7 +125,16 @@ final class ConversationScrollingUITests: XCTestCase {
         assertHistoryKept(from: dismissed, to: reopened, "reopening the keyboard at the oldest messages")
 
         let cancelled = try cancelInteractiveDismissal(on: screen, from: reopened, "a cancelled dismissal at the top")
-        assertHistoryKept(from: reopened, to: cancelled, "a cancelled interactive dismissal at the oldest messages")
+        if #available(iOS 26, *) {
+            // iOS 26 does not stretch the list past its top while the keyboard follows the finger, so the finger's
+            // way back up scrolls it by its own travel (measured on iOS 26.2: the offset only rose, 16 to 171 pt,
+            // with no scroll from the app). The 8 pt check of a cancelled dismissal is made in history, where the
+            // finger's travel is symmetric; here the list must still keep the newest message out and clear the bar.
+            assertNewestHidden(cancelled, "a cancelled interactive dismissal at the oldest messages")
+            assertListClearOfComposer(cancelled, "a cancelled interactive dismissal at the oldest messages")
+        } else {
+            assertHistoryKept(from: reopened, to: cancelled, "a cancelled interactive dismissal at the oldest messages")
+        }
     }
 
     /// AC3 at the newest message: a draft grown from one to five lines and shrunk back, and a reply added and

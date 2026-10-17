@@ -81,3 +81,20 @@ The earlier policy re-pinned only when the viewport **shrank**.
 
 `ConversationScrollState.observe` now re-pins in both directions while the reader is at the newest message
 (`testAViewportThatGrowsAtTheNewestMessageRepinsTheBottom`). With that change the test passes.
+
+## iOS 26.2 (CI's simulator)
+
+CI runs the suites on an iPhone 17 with iOS 26.2. There, five of the six scrolling tests failed. A temporary trace of
+the scroll samples and scroll geometry (since removed) showed three causes.
+
+- **The re-pin did not move the list.** When the keyboard shrank the list at the newest message, the re-pin was
+  decided and the `ScrollViewProxy` scroll to the bottom sentinel was issued, but the content offset stayed where it
+  was. On iOS 18 and later the list now scrolls through its `ScrollPosition` (`scrollTo(edge: .bottom)`), for a
+  re-pin and for a new last message alike (`conversationBottomFollow`). iOS 17 keeps the proxy.
+- **The fling had not finished.** `scrollToOldest` stopped while the list was still creeping toward the top, 112 pt
+  below it. It now finishes with slow drags held before release, which leave no momentum.
+- **The finger scrolled the list itself.** The list's pan starts about 3 pt into a touch on iOS 26.2 and about 10 pt
+  on iOS 17.5, so the cancelled dismissal now comes to rest 6 pt below the touch-down. At the top edge, iOS 26 does
+  not stretch the list while the keyboard follows the finger, so the finger's way back up scrolls it by its own travel.
+  The app does not scroll it. On iOS 26 that leg checks only that the newest message stays out and the list stays
+  clear of the composer. The 8 pt check of a cancelled dismissal stays in the history test.

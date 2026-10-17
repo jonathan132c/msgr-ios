@@ -28,6 +28,8 @@ public struct ConversationView: View {
     @State private var groupInfo: GroupInfoModel?
     /// The message list's keyboard / composer scroll policy (MSGR-4.12-IOS); a reference, so samples never re-render.
     @State private var scrolling = ConversationScrollCoordinator()
+    /// Counts the coordinator's re-pin requests; each one restarts the list's follow task.
+    @State private var followRequest = 0
 
     @Environment(\.scenePhase) private var scenePhase
     /// Passed on to the view-once viewer's SecureContainer (MSGR-4.8-IOS's Block screenshots).
@@ -238,19 +240,20 @@ public struct ConversationView: View {
         )
     }
 
-    /// MSGR-4.12-IOS: a new last message still scrolls to the bottom (MSGR-4.11-IOS's follow, unchanged); a viewport
-    /// resize (keyboard, interactive dismissal, draft growth, reply bar) goes through `ConversationScrollCoordinator`,
-    /// which re-pins only a list that was at its newest message and never while the user drags.
+    /// MSGR-4.12-IOS: a new last message still scrolls to the bottom (MSGR-4.11-IOS's follow); a viewport resize
+    /// (keyboard, interactive dismissal, draft growth, reply bar) goes through `ConversationScrollCoordinator`, which
+    /// re-pins only a list that was at its newest message and never while the user drags. `conversationBottomFollow`
+    /// performs both.
     private var messageList: some View {
         ScrollViewReader { proxy in
             messageScrollView
-                .onAppear { scrolling.attach(proxy) }
-                .task(id: model.rows.last?.id) {
-                    // The database observation arrives asynchronously. Scroll only after SwiftUI installs the new rows.
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    proxy.scrollTo(ConversationScrollCoordinator.bottomID, anchor: .bottom)
-                }
+                .onAppear { scrolling.onFollow = { followRequest += 1 } }
+                .conversationBottomFollow(
+                    lastMessageID: model.rows.last?.id,
+                    request: followRequest,
+                    coordinator: scrolling,
+                    proxy: proxy
+                )
         }
     }
 }
