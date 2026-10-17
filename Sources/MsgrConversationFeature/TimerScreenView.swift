@@ -178,14 +178,21 @@ private struct DurationPickerSheet: View {
                 Spacer()
                 Button(TimerPresenter.customConfirm) { model.confirmCustom() }
                     .frame(minHeight: TimerStyle.minHitTarget)
+                    .disabled(!model.canConfirmCustom)
                     .accessibilityIdentifier("timer-custom-set")
             }
             .foregroundStyle(TimerStyle.pickerAction)
             HStack(spacing: 0) {
-                wheel("days", range: TimerPresenter.dayRange, value: $model.customParts.days)
-                wheel("hours", range: 0 ... 23, value: $model.customParts.hours)
-                wheel("minutes", range: 0 ... 59, value: $model.customParts.minutes)
-                wheel("seconds", range: 0 ... 59, value: $model.customParts.seconds)
+                wheel(.days, value: $model.customParts.days)
+                wheel(.hours, value: $model.customParts.hours)
+                wheel(.minutes, value: $model.customParts.minutes)
+                wheel(.seconds, value: $model.customParts.seconds)
+            }
+            if !model.canConfirmCustom {
+                Text(TimerPresenter.customOutOfBoundsText)
+                    .font(TimerStyle.footnoteFont)
+                    .foregroundStyle(TimerStyle.failure)
+                    .accessibilityIdentifier("timer-custom-out-of-bounds")
             }
         }
         .padding(TimerStyle.screenPadding)
@@ -196,10 +203,10 @@ private struct DurationPickerSheet: View {
         .presentationDetents([.medium])
     }
 
-    private func wheel(_ unit: String, range: ClosedRange<Int>, value: Binding<Int>) -> some View {
-        Picker(unit, selection: value) {
-            ForEach(Array(range), id: \.self) { number in
-                Text("\(number) \(unit)")
+    private func wheel(_ unit: TimerPresenter.DurationUnit, value: Binding<Int>) -> some View {
+        Picker(unit.rawValue, selection: value) {
+            ForEach(Array(unit.range), id: \.self) { number in
+                Text(TimerPresenter.wheelLabel(number, unit: unit))
                     .foregroundStyle(TimerStyle.rowLabel)
                     .tag(number)
             }
@@ -209,6 +216,6 @@ private struct DurationPickerSheet: View {
         #endif
         .frame(maxWidth: .infinity)
         .clipped()
-        .accessibilityIdentifier("timer-custom-\(unit)")
+        .accessibilityIdentifier(unit.identifier)
     }
 }

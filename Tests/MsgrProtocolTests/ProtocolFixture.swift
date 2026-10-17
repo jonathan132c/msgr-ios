@@ -28,31 +28,8 @@ struct ProtocolParty {
     }
 }
 
-/// A clock a test moves by hand.
-final class TestClock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var current: Date
-
-    init(_ start: Date = Date(timeIntervalSince1970: 1_800_000_000)) {
-        current = start
-    }
-
-    var now: Date {
-        lock.withLock { current }
-    }
-
-    var milliseconds: Int64 {
-        Int64(now.timeIntervalSince1970 * 1000)
-    }
-
-    func advance(hours: Double) {
-        advance(seconds: hours * 3600)
-    }
-
-    func advance(seconds: TimeInterval) {
-        lock.withLock { current = current.addingTimeInterval(seconds) }
-    }
-
+/// The shared hand-moved clock (TestClock.swift) as the PreKeyManager's clock.
+extension TestClock {
     var clock: PreKeyClock {
         PreKeyClock { [self] in now }
     }

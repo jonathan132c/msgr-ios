@@ -65,28 +65,7 @@ public final class MessageStore: Sendable {
         quote: QuoteReference?,
         timestamp: Int64
     ) throws(MsgrStorageError) -> String {
-        let id = UUID().uuidString.lowercased()
-        try write { db in
-            guard try Self.conversationExists(db, conversationID) else { throw MsgrStorageError.conversationNotFound }
-            let timer = try Self.timerSeconds(db, conversationID)
-            try Self.insert(
-                db,
-                NewMessage(
-                    id: id,
-                    conversationID: conversationID,
-                    timestamp: timestamp,
-                    body: body,
-                    direction: .outgoing,
-                    quoteTimestamp: quote?.timestamp,
-                    quoteAuthorAci: quote?.authorAci?.lowercased(),
-                    quoteText: quote?.text,
-                    expireTimerSeconds: timer,
-                    expiresAt: ExpiryRule.outgoingExpiry(sentAt: Self.date(timestamp), timerSeconds: timer)
-                        .map(Self.milliseconds)
-                )
-            )
-        }
-        return id
+        try insertOutgoingText(conversationID: conversationID, body: body, quote: quote, timestamp: timestamp).id
     }
 
     /// The server accepted `messageID`: a pending row becomes `sent`; a row already further on is left alone.
@@ -336,5 +315,57 @@ public final class MessageStore: Sendable {
         } catch {
             throw .writeFailed
         }
+    }
+}
+
+public extension MessageStore {
+    /// `insertOutgoing`, also returning the timer the row was stored with (MSGR-11.25-IOS): read in the inserting
+    /// transaction, so a sender that builds its content document's `expireTimerSeconds` from it always sends exactly
+    /// the timer the row's expiry and `exclude_from_backup` were derived from — no second read, no window in which the
+    /// conversation's timer can change between the row and the document.
+    @discardableResult
+    func insertOutgoingText(
+        conversationID: String,
+        body: String,
+        quote: QuoteReference?,
+        timestamp: Int64
+    ) throws(MsgrStorageError) -> OutgoingInsert {
+        let id = UUID().uuidString.lowercased()
+        let timer: Int? = try write { db in
+            guard try Self.conversationExists(db, conversationID) else { throw MsgrStorageError.conversationNotFound }
+            let timer = try Self.timerSeconds(db, conversationID)
+            try Self.insert(
+                db,
+                NewMessage(
+                    id: id,
+                    conversationID: conversationID,
+                    timestamp: timestamp,
+                    body: body,
+                    direction: .outgoing,
+                    quoteTimestamp: quote?.timestamp,
+                    quoteAuthorAci: quote?.authorAci?.lowercased(),
+                    quoteText: quote?.text,
+                    expireTimerSeconds: timer,
+                    expiresAt: ExpiryRule.outgoingExpiry(sentAt: Self.date(timestamp), timerSeconds: timer)
+                        .map(Self.milliseconds)
+                ),
+                senderDeviceId: nil,
+                conversationTimer: timer
+            )
+            return timer
+        }
+        return OutgoingInsert(id: id, timerSeconds: timer)
+    }
+}
+
+/// A pending outgoing row just inserted (`MessageStore.insertOutgoingText`): its id and the conversation timer it was
+/// stored with (nil when Off), read in the same transaction as the insert.
+public struct OutgoingInsert: Equatable, Sendable {
+    public let id: String
+    public let timerSeconds: Int?
+
+    public init(id: String, timerSeconds: Int?) {
+        self.id = id
+        self.timerSeconds = timerSeconds
     }
 }

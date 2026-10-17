@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import LibSignalClient
 import MsgrAPI
 import MsgrCore
@@ -163,7 +164,75 @@ final class TimerUpdateTests: XCTestCase {
         )
     }
 
+    /// MSGR-11.25-IOS: a conversation inserted with an over-cap timer stores it normalized, and the text's document
+    /// carries exactly the timer its row was stored with (one read, in the inserting transaction) — never the raw
+    /// over-cap value.
+    func testTheTextsDocumentCarriesTheNormalizedTimerItsRowWasStoredWith() async throws {
+        let root = try XCTUnwrap(directory)
+        let alice = try MessagingFixture.party("alice", in: root, clock: clock.clock)
+        let bob = try MessagingFixture.party("bob", in: root, clock: clock.clock)
+        try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
+        try alice.conversations.insertConversation(NewConversation(
+            id: "over-cap",
+            kind: .direct,
+            title: "Bob",
+            recipientAci: bob.aci.lowercased(),
+            timerSeconds: 9_999_999
+        ))
+        let pair = Pair(alice: alice, bob: bob, conversation: "over-cap")
+
+        let sentID = try await alice.sender.sendText(conversationID: "over-cap", body: "capped")
+
+        XCTAssertTrue(try plaintext(of: pair).contains(#""expireTimerSeconds":2419200,"#), "the 4-week cap")
+        XCTAssertEqual(
+            try MessagingFixture.column(alice.database, "expire_timer_seconds", messageID: sentID) as Int?,
+            2_419_200,
+            "the row and the document agree"
+        )
+    }
+
+    /// MSGR-11.25-IOS: one send reads the conversation's timer exactly ONCE, inside the inserting transaction, counted
+    /// on the connection's statement trace (pre-fix: a separate read before the insert, then the insert's own).
+    func testASendReadsTheConversationTimerOnce() async throws {
+        let pair = try await pair()
+        try pair.alice.messages.setLocalTimer(conversationID: pair.conversation, seconds: 30, timestamp: 1)
+        let recorder = TimerReadRecorder()
+        recorder.attach(to: pair.alice.database)
+
+        try await pair.alice.sender.sendText(conversationID: pair.conversation, body: "once")
+        recorder.detach(from: pair.alice.database)
+
+        XCTAssertEqual(recorder.timerReads, 1, "the timer is read once per send, in the insert's transaction")
+        XCTAssertTrue(try plaintextMentionsTimer(of: pair))
+    }
+
     private func plaintextMentionsTimer(of pair: Pair) throws -> Bool {
         try plaintext(of: pair).contains(#""expireTimerSeconds":30,"#)
+    }
+}
+
+/// Counts the statements that read `conversations.timer_seconds` on a traced connection (GRDB's `Database.trace`).
+private final class TimerReadRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var timerReads: Int {
+        lock.withLock { count }
+    }
+
+    func attach(to database: MsgrDatabase) {
+        database.queue.inDatabase { db in
+            db.trace { [self] event in
+                guard case let .statement(statement) = event else { return }
+                let sql = statement.sql
+                if sql.hasPrefix("SELECT"), sql.contains("timer_seconds FROM conversations") {
+                    lock.withLock { count += 1 }
+                }
+            }
+        }
+    }
+
+    func detach(from database: MsgrDatabase) {
+        database.queue.inDatabase { db in db.trace(nil) }
     }
 }

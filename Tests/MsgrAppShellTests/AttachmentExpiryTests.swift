@@ -104,4 +104,32 @@ final class AttachmentExpiryTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: seeded.voiceFile.path), "the expired file is on disk")
         XCTAssertTrue(FileManager.default.fileExists(atPath: seeded.photoFile.path), "a live file was removed")
     }
+
+    /// MSGR-11.25-IOS: a file whose post-commit removal failed (no row names it any more) is retried by the orphan
+    /// sweep; files rows still name, an unreferenced file younger than the grace (a write about to commit its row),
+    /// and the outbox are kept.
+    func testTheOrphanSweepRemovesOnlyOldUnreferencedFiles() throws {
+        let seeded = try seeded(expiringAt: 1000)
+        let now = Date()
+        let old = now.addingTimeInterval(-2 * EncryptedAttachmentFileRemover.orphanGrace)
+        let orphan = try seeded.store.storeOutgoing(plaintext: Data("left behind".utf8))
+        let fresh = try seeded.store.storeOutgoing(plaintext: Data("row not committed yet".utf8))
+        let orphanFile = try XCTUnwrap(seeded.store.url(for: orphan.fileID))
+        let freshFile = try XCTUnwrap(seeded.store.url(for: fresh.fileID))
+        try FileManager.default.createDirectory(at: seeded.store.outbox, withIntermediateDirectories: true)
+        let outboxFile = seeded.store.outbox.appendingPathComponent(UUID().uuidString.lowercased())
+        try Data("uploading".utf8).write(to: outboxFile)
+        for file in [orphanFile, seeded.voiceFile, seeded.photoFile, outboxFile] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: file.path)
+        }
+
+        let removed = EncryptedAttachmentFileRemover(store: seeded.store).removeOrphans(in: seeded.database, now: now)
+
+        XCTAssertEqual(removed, [orphan.fileID])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: orphanFile.path), "the orphan is still on disk")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: freshFile.path), "a file inside the grace was removed")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: seeded.voiceFile.path), "a referenced file was removed")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: seeded.photoFile.path), "a referenced file was removed")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outboxFile.path), "the outbox was swept")
+    }
 }

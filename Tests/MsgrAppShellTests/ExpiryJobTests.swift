@@ -71,24 +71,6 @@ final class ManualExpiryTimers: ExpiryTimerScheduling, @unchecked Sendable {
     }
 }
 
-/// A clock moved by hand.
-final class ManualClock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var current: Date
-
-    init(_ start: Date) {
-        current = start
-    }
-
-    var now: Date {
-        lock.withLock { current }
-    }
-
-    func advance(seconds: TimeInterval) {
-        lock.withLock { current = current.addingTimeInterval(seconds) }
-    }
-}
-
 /// MSGR-5.3-IOS: the expiry job over a real encrypted temp database, a hand-moved clock and hand-fired timers. AC3's
 /// clock leg: a message expiring 1 s ahead is gone once the clock advanced 1 s and the armed timer fired.
 @MainActor
@@ -98,7 +80,7 @@ final class ExpiryJobTests: XCTestCase {
 
     private var directory: URL?
     private var database: MsgrDatabase?
-    private let clock = ManualClock(start)
+    private let clock = TestClock(start)
     private let timers = ManualExpiryTimers()
 
     override func setUp() async throws {
