@@ -1,0 +1,71 @@
+{
+  "devices" : [
+    {
+      "architecture" : "arm64",
+      "deviceId" : "B53DC168-2E80-4DA4-8049-9363459CBEF2",
+      "deviceName" : "iPhone 15",
+      "modelName" : "iPhone 15",
+      "osBuildNumber" : "21F79",
+      "osVersion" : "17.5",
+      "platform" : "iOS Simulator"
+    }
+  ],
+  "testNodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "duration" : "43s",
+                  "durationInSeconds" : 43.96205508708954,
+                  "name" : "testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "52s",
+                  "durationInSeconds" : 52.817144989967346,
+                  "name" : "testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "27s",
+                  "durationInSeconds" : 27.92418897151947,
+                  "name" : "testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "ConversationScrollingUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            }
+          ],
+          "name" : "MsgrUITests",
+          "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests",
+          "nodeType" : "UI test bundle",
+          "result" : "Passed"
+        }
+      ],
+      "name" : "Msgr",
+      "nodeType" : "Test Plan",
+      "result" : "Passed"
+    }
+  ],
+  "testPlanConfigurations" : [
+    {
+      "configurationId" : "1",
+      "configurationName" : "Test Scheme Action"
+    }
+  ]
+}

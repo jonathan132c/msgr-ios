@@ -4,25 +4,39 @@
     import MsgrCore
     import MsgrStorage
 
-    /// Local storage-backed sends for the scrolling UI regression; never built in Release.
+    /// Local storage-backed sends for the scrolling UI regressions (`-msgr-ui-test-scroll`, with
+    /// `-msgr-ui-test-chats conversation`); never built in Release.
     struct UITestConversationMessaging: ConversationMessaging {
         let database: LaunchDatabase
+
+        /// How many history messages the scroll fixture adds after the artboard chat: at least 80 (MSGR-4.12-IOS),
+        /// `scroll-history-0` the oldest and `scroll-history-83` the newest.
+        static let historyCount = 84
 
         static var isActive: Bool {
             UITestLaunchMode.isActive() && ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-scroll")
         }
 
+        /// Seeds `historyCount` incoming messages of one to four lines (index % 4 + 1), so rows have mixed heights.
+        /// Each body's first line is "Scroll history <index>".
         static func seed(_ database: MsgrDatabase) throws(MsgrStorageError) {
             guard isActive else { return }
             let store = ConversationStore(database: database)
-            for index in 0 ..< 60 {
+            let start = Int64(
+                ConversationFixture.artboardNow(calendar: UITestLaunchMode.fixtureCalendar).timeIntervalSince1970 * 1000
+            )
+            for index in 0 ..< historyCount {
                 try store.insertMessage(NewMessage(
                     id: "scroll-history-\(index)", conversationID: ConversationFixture.conversationID,
-                    timestamp: Int64(ConversationFixture.artboardNow(calendar: UITestLaunchMode.fixtureCalendar)
-                        .timeIntervalSince1970 * 1000) + Int64(index), body: "Scroll history \(index)",
+                    timestamp: start + Int64(index), body: body(index: index),
                     direction: .incoming
                 ))
             }
+        }
+
+        static func body(index: Int) -> String {
+            let extra = (0 ..< index % 4).map { "line \($0 + 2) of message \(index)" }
+            return (["Scroll history \(index)"] + extra).joined(separator: "\n")
         }
 
         func sendText(conversationID: String, body: String, quoteMessageID _: String?) async throws {

@@ -14,8 +14,9 @@
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
     /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
     /// `artboard-no-request`, `conversation`, `conversation-pinned`, `conversation-attachments`, `group` or `empty`)
-    /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store). The whole file is
-    /// compiled out of Release, so no
+    /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store); `-msgr-ui-test-scroll`
+    /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`). The whole
+    /// file is compiled out of Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"
