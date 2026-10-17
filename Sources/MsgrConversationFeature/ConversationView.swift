@@ -1,6 +1,9 @@
 import MsgrCore
 import MsgrDesign
 import SwiftUI
+#if os(iOS)
+    import UIKit
+#endif
 
 /// The conversation screen (MSGR-4.6-IOS), laid out as design/msgr/Conversation.dc.html top to bottom: the header, the
 /// bottom-anchored message list (system rows, bubbles, the typing row) and the composer. Every color, face and size

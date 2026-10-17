@@ -35,6 +35,13 @@ public struct NotificationSetupView: View {
                 .accessibilityLabel("New messages")
                 .accessibilityValue(model.statusText)
                 .accessibilityIdentifier("notifications-status")
+                if model.offersPreviewSetting {
+                    previewToggle
+                    if let failure = model.previewFailure {
+                        SettingsMessage(text: failure.message)
+                            .accessibilityIdentifier("notifications-preview-failure")
+                    }
+                }
                 SettingsMessage(text: model.detail)
                     .accessibilityIdentifier("notifications-detail")
                 if let title = model.actionTitle {
@@ -58,5 +65,28 @@ public struct NotificationSetupView: View {
                 Task { await model.refresh() }
             }
         }
+    }
+
+    /// "Show message text" (MSGR-4.10-IOS): the Privacy screen's switch row (`MsgrSwitchToggleStyle`, at least 44 pt),
+    /// the whole row being the toggle.
+    private var previewToggle: some View {
+        let isOn = Binding(
+            get: { model.showsMessageText },
+            set: { model.setShowsMessageText($0) }
+        )
+        return Toggle(isOn: isOn) {
+            Text(NotificationSetupModel.previewLabel)
+                .font(PrivacySettingsStyle.font(PrivacySettingsStyle.labelFace, PrivacySettingsStyle.labelSize))
+                .foregroundStyle(PrivacySettingsStyle.labelForeground)
+        }
+        .toggleStyle(MsgrSwitchToggleStyle())
+        .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.rowHeight)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(NotificationSetupModel.previewLabel)
+        .accessibilityValue(isOn.wrappedValue ? "1" : "0")
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityAction { isOn.wrappedValue.toggle() }
+        .accessibilityIdentifier("notifications-show-message-text")
     }
 }

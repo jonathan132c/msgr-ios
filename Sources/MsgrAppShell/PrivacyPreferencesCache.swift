@@ -82,3 +82,21 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
         try PreferencesStore(database: database.database()).markDiscoverabilitySynced(value)
     }
 }
+
+/// "Show message text" (MSGR-4.10-IOS): its own column, read from the store every time (not cached: delivery reads it
+/// off the main actor once per notification, and only the Notifications screen writes it).
+extension PrivacyPreferencesCache: MessagePreviewStoring {
+    func loadMessagePreviews() throws -> Bool {
+        try PreferencesStore(database: database.database()).readMessagePreviews()
+    }
+
+    func saveMessagePreviews(_ isOn: Bool) throws {
+        try PreferencesStore(database: database.database()).writeMessagePreviews(isOn)
+    }
+
+    /// The stored choice, or nil while the store cannot be read — which a notification treats as OFF (fail closed:
+    /// an unreadable store during a push wake is exactly when the text must stay hidden).
+    func storedMessagePreviews() -> Bool? {
+        try? loadMessagePreviews()
+    }
+}

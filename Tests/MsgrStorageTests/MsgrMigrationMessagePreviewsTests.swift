@@ -1,0 +1,43 @@
+import Foundation
+import GRDB
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-4.10-IOS: `v12_message_previews` adds "Show message text" (`preferences.message_previews`, NOT NULL, default
+/// on) to an existing preferences row without touching any other choice, and runs after every shipped migration.
+final class MsgrMigrationMessagePreviewsTests: XCTestCase {
+    private var directory: URL?
+
+    override func setUpWithError() throws {
+        directory = try Fixture.tempDirectory()
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    func testAnUpgradedRowGainsTheColumnOnAndKeepsEveryOtherChoice() throws {
+        let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v10_interactions_requests")
+        try queue.write { db in
+            try db.execute(sql: "UPDATE preferences SET read_receipts = 0, app_lock = 1, username = 'mara.42'")
+            XCTAssertFalse(try db.columns(in: "preferences").contains { $0.name == "message_previews" })
+        }
+
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.read { db in
+            let row = try XCTUnwrap(try Row.fetchOne(db, sql: "SELECT * FROM preferences WHERE id = 1"))
+            XCTAssertEqual(row["message_previews"] as Bool?, true)
+            XCTAssertEqual(row["read_receipts"] as Bool?, false)
+            XCTAssertEqual(row["app_lock"] as Bool?, true)
+            XCTAssertEqual(row["username"] as String?, "mara.42")
+            let column = try XCTUnwrap(try db.columns(in: "preferences").first { $0.name == "message_previews" })
+            XCTAssertTrue(column.isNotNull)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM preferences"), 1)
+        }
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v12_message_previews", "it must follow every shipped one")
+    }
+}

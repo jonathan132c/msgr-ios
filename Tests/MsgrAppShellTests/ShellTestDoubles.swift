@@ -42,10 +42,11 @@ final class ScriptedAuthorizer: NotificationAuthorizing, @unchecked Sendable {
     }
 }
 
-/// A `NewMessageNotifying` that records every title it was asked to show.
+/// A `NewMessageNotifying` that records every title, preview and route it was asked to show.
 final class RecordingNotifier: NewMessageNotifying, @unchecked Sendable {
     private let lock = NSLock()
     private var shown: [String] = []
+    private var bodies: [String?] = []
     private var routed: [String] = []
 
     var messageIDs: [String] {
@@ -56,9 +57,15 @@ final class RecordingNotifier: NewMessageNotifying, @unchecked Sendable {
         lock.withLock { shown }
     }
 
-    func notify(title: String, messageID: String) async {
+    /// The preview of each notification, nil where the generic body was asked for.
+    var previews: [String?] {
+        lock.withLock { bodies }
+    }
+
+    func notify(title: String, preview: String?, messageID: String) async {
         lock.withLock {
             shown.append(title)
+            bodies.append(preview)
             routed.append(messageID)
         }
     }

@@ -19,6 +19,8 @@ import MsgrCore
 ///   (`discoverability_synced`): a `write` that changes it clears the flag in the same statement, and only
 ///   `markDiscoverabilitySynced` for the value the server confirmed sets it again, so a change is re-sent until the
 ///   server has it.
+/// - "Show message text" (`message_previews`, v12, MSGR-4.10-IOS) is written only by `writeMessagePreviews`, like the
+///   username, so `write` never touches it.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class PreferencesStore: Sendable {
     private let database: MsgrDatabase
@@ -135,6 +137,37 @@ public final class PreferencesStore: Sendable {
         do {
             let changed = try database.queue.write { db in
                 try db.execute(sql: "UPDATE preferences SET username = ? WHERE id = 1", arguments: [username?.value])
+                return db.changesCount
+            }
+            guard changed == 1 else { throw MsgrStorageError.writeFailed }
+        } catch {
+            throw .writeFailed
+        }
+    }
+
+    /// Whether a new-message notification may show the message's text ("Show message text", MSGR-4.10-IOS; the
+    /// `message_previews` column, v12, on by default). Throws `.readFailed` when the database cannot be read and
+    /// `.corruptRecord` when the row is missing — a caller must treat either as OFF, never as the default.
+    public func readMessagePreviews() throws(MsgrStorageError) -> Bool {
+        let row: Row?
+        do {
+            row = try database.queue.read { db in
+                try Row.fetchOne(db, sql: "SELECT message_previews FROM preferences WHERE id = 1")
+            }
+        } catch {
+            throw .readFailed
+        }
+        guard let row, let isOn = row["message_previews"] as Bool? else { throw .corruptRecord }
+        return isOn
+    }
+
+    /// Stores "Show message text", leaving every other column as it is (the Notifications screen owns it, so a Privacy
+    /// screen `write` of its own columns can never put back a stale value). Throws `.writeFailed` on failure or when
+    /// the row is missing; the previous value is kept.
+    public func writeMessagePreviews(_ isOn: Bool) throws(MsgrStorageError) {
+        do {
+            let changed = try database.queue.write { db in
+                try db.execute(sql: "UPDATE preferences SET message_previews = ? WHERE id = 1", arguments: [isOn])
                 return db.changesCount
             }
             guard changed == 1 else { throw MsgrStorageError.writeFailed }

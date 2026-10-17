@@ -109,6 +109,41 @@ final class MessageStoreDeliveryTests: XCTestCase {
         XCTAssertNil(try store.notificationTitle(messageID: "missing"))
     }
 
+    /// MSGR-4.10-IOS: the notification preview is an incoming text's trimmed body; anything without displayable text
+    /// (blank, a system row, an attachment, an outgoing row, a gone message) is nil, so the banner says "New message".
+    func testNotificationPreviewIsOnlyAnIncomingTextsDisplayableBody() throws {
+        let store = try requireStore()
+        let stored = try apply(.text(timestamp: 1, body: "  See you at 6\n", quote: nil))
+        guard case let .storedText(text, conversation) = stored else { return XCTFail("not stored") }
+        guard case let .storedText(blank, _) = try apply(.text(timestamp: 2, body: " \n\t ", quote: nil)) else {
+            return XCTFail("not stored")
+        }
+        guard case let .storedUndecryptable(system) = try apply(.undecryptable(timestamp: 3)) else {
+            return XCTFail("not stored")
+        }
+        let outgoing = try store.insertOutgoing(conversationID: conversation, body: "mine", quote: nil, timestamp: 4)
+        // An attachment message is a `text` row (its body the caption) with `attachments` children.
+        guard case let .storedText(captioned, _) = try apply(.text(timestamp: 5, body: "caption", quote: nil)) else {
+            return XCTFail("not stored")
+        }
+        try XCTUnwrap(database).queue.write { db in
+            try db.execute(
+                sql: """
+                INSERT INTO attachments (message_id, position, content_type, size, view_once, digest, state)
+                VALUES (?, 0, 'image/jpeg', 10, 1, x'00', 'pending')
+                """,
+                arguments: [captioned]
+            )
+        }
+
+        XCTAssertEqual(try store.notificationPreview(messageID: text), "See you at 6")
+        XCTAssertNil(try store.notificationPreview(messageID: blank), "a blank body is no preview")
+        XCTAssertNil(try store.notificationPreview(messageID: system), "a system row has no displayable text")
+        XCTAssertNil(try store.notificationPreview(messageID: captioned), "an attachment's caption was previewed")
+        XCTAssertNil(try store.notificationPreview(messageID: outgoing))
+        XCTAssertNil(try store.notificationPreview(messageID: "missing"))
+    }
+
     /// MSGR-4.7-IOS Reset secure session: every device session of an aci is archived, other acis are untouched.
     func testArchiveSessionsArchivesEveryDeviceOfTheName() throws {
         let root = try XCTUnwrap(directory)
