@@ -617,8 +617,8 @@ switch) prove the same on every `swift test`; this is the device half.
    send `preview on`.
 3. On the phone: open the app, **Settings** → **Notifications** → turn **Show message text** off; force-quit the app,
    relaunch it and check the switch still reads off. Background it, wait 10 s, and send `preview off`.
-4. On the phone: turn **Show message text** back on, then **Settings** → **Privacy** → turn **App lock** on. Force-quit
-   the app (so the next push cold-launches it, locked), wait 10 s, and send `locked wake`.
+4. On the phone: turn **Show message text** back on, then **Settings** → **Privacy** → turn **App lock** on. Return to
+   Home normally, wait at least 31 s (past the 30 s unlock grace), and send `locked wake`.
 5. Tap each notification.
 
 **Expected observation**
@@ -630,3 +630,7 @@ switch) prove the same on every `swift test`; this is the device half.
   step 4).
 - The server log shows only `{"aps":{"content-available":1}}` pushes (no alert, no body, no sender); nothing of any
   message text appears in the Xcode console, the device log or the server log.
+
+Step 4 exercises a locked background app. User force-quit suppresses background remote-notification launches until
+the app is relaunched ([Apple's remote notification guide](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/RemoteNotificationsPG/HandlingRemoteNotifications.html)).
+The cold-launch preview policy is covered separately by `DeliveryModelPreviewTests` with no live app-lock controller.
