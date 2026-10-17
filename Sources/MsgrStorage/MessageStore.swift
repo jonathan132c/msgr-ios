@@ -173,15 +173,26 @@ public final class MessageStore: Sendable {
 
     /// Records `guid` as processed WITHOUT applying anything: for a poison envelope that can never be applied (its
     /// source cannot form a protocol address, or its type is unknown), so the delivery path can acknowledge it and the
-    /// queue moves on. Returns false when the guid was already recorded.
+    /// queue moves on. Returns false when the guid was already recorded. Inside an envelope's protocol transaction
+    /// (a blocked sender's envelope, MSGR-5.7-IOS) pass its `context`, so the guid commits with the decrypt.
     @discardableResult
-    public func markProcessed(guid: String, receivedAt: Int64) throws(MsgrStorageError) -> Bool {
-        try write { db in
-            try db.execute(
-                sql: "INSERT OR IGNORE INTO processed_envelopes (guid, processed_at) VALUES (?, ?)",
-                arguments: [guid, receivedAt]
-            )
-            return db.changesCount > 0
+    public func markProcessed(
+        guid: String,
+        receivedAt: Int64,
+        context: StoreContext = NullContext()
+    ) throws(MsgrStorageError) -> Bool {
+        do {
+            return try database.withProtocolDatabase(context: context) { db in
+                try db.execute(
+                    sql: "INSERT OR IGNORE INTO processed_envelopes (guid, processed_at) VALUES (?, ?)",
+                    arguments: [guid, receivedAt]
+                )
+                return db.changesCount > 0
+            }
+        } catch let error as MsgrStorageError {
+            throw error
+        } catch {
+            throw .writeFailed
         }
     }
 

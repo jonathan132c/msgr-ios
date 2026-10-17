@@ -119,6 +119,29 @@ public extension MessageStore {
 
     // MARK: - Receiving
 
+    /// `apply`'s reaction / edit / pin kinds; `.ignored` for any other content.
+    internal static func applyInteraction(
+        _ content: IncomingContent,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        switch content {
+        case let .reaction(target, emoji, remove, timestamp):
+            try applyReaction(
+                target: target,
+                change: ReactionChange(emoji: emoji, remove: remove, timestamp: timestamp),
+                from: source,
+                db: db
+            )
+        case let .edit(targetTimestamp, body, timestamp):
+            try applyEdit(targetTimestamp: targetTimestamp, body: body, timestamp: timestamp, from: source, db: db)
+        case let .pin(target, unpin, timestamp):
+            try applyPin(target: target, unpin: unpin, timestamp: timestamp, from: source, db: db)
+        default:
+            .ignored
+        }
+    }
+
     /// A reaction from the envelope's sender.
     internal static func applyReaction(
         target: InteractionTarget,

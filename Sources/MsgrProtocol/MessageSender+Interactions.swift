@@ -103,9 +103,12 @@ public extension MessageSender {
         }
         return submitted
     }
+}
 
-    /// The peer of an accepted, unblocked `conversationID`; `.conversationNotAccepted` otherwise.
-    private func acceptedRecipient(_ conversationID: String) throws(MessageSendFailure) -> String {
+extension MessageSender {
+    /// The peer of an accepted, unblocked `conversationID`; `.conversationNotAccepted` otherwise. Also gates
+    /// `sendTimerUpdate` (MessageSender+Timer).
+    func acceptedRecipient(_ conversationID: String) throws(MessageSendFailure) -> String {
         let recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
         let access = try storage { try messages.access(conversationID: conversationID) }
         guard access.allowsReceiptsAndTyping else { throw .conversationNotAccepted }

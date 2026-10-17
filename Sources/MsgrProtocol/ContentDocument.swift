@@ -169,6 +169,25 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "timerUpdate"
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
+            case .reaction, .edit, .pin:
+                setInteraction(document)
+            case let .groupKey(groupId, key, revision):
+                kind = "groupKey"
+                self.groupId = groupId
+                self.key = key
+                self.revision = revision
+            case let .senderKeyDistribution(groupId, message):
+                kind = "senderKeyDistribution"
+                self.groupId = groupId
+                distributionMessage = message
+            case .unsupported:
+                break
+            }
+        }
+
+        /// The reaction / edit / pin fields (MSGR-5.7-IOS); kept out of `init` for its complexity limit.
+        private mutating func setInteraction(_ document: ContentDocument) {
+            switch document {
             case let .reaction(timestamp, target, emoji, remove):
                 kind = "reaction"
                 self.timestamp = timestamp
@@ -187,16 +206,7 @@ public enum ContentDocument: Equatable, Sendable {
                 targetTimestamp = target.timestamp
                 targetAuthorAci = target.authorAci
                 self.unpin = unpin
-            case let .groupKey(groupId, key, revision):
-                kind = "groupKey"
-                self.groupId = groupId
-                self.key = key
-                self.revision = revision
-            case let .senderKeyDistribution(groupId, message):
-                kind = "senderKeyDistribution"
-                self.groupId = groupId
-                distributionMessage = message
-            case .unsupported:
+            default:
                 break
             }
         }

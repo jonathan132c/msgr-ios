@@ -122,11 +122,6 @@ public final class ConversationModel {
         didSet { reportViewedIfNeeded() }
     }
 
-    /// Whether Send is offered instead of Record voice message: the draft has non-blank text.
-    public var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore
     @ObservationIgnored let messaging: any ConversationMessaging
     @ObservationIgnored let attachmentAccess: any ConversationAttachmentAccess
@@ -226,18 +221,6 @@ public final class ConversationModel {
     }
 
     // MARK: - Composer
-
-    /// Quotes `messageID` in the next send (swipe right on a bubble). Ignored for a system row or an unknown id.
-    public func quote(messageID: String) {
-        guard let row = rows.first(where: { $0.id == messageID }), row.isQuotable else { return }
-        let author = row.kind == .outgoing ? ConversationPresenter.selfName : header.name
-        quote = QuoteDraft(messageID: row.id, author: author, text: row.text)
-    }
-
-    /// Drops the pending quote (the quote bar's clear button).
-    public func clearQuote() {
-        quote = nil
-    }
 
     /// Sends the draft (trimmed) with the pending quote, then clears both. A blank draft sends nothing; neither does
     /// a changed safety number (`isSendBlocked`), which keeps the draft, nor a pending request or a block. While an
@@ -368,6 +351,26 @@ public final class ConversationModel {
         let messaging = messaging
         let conversationID = conversationID
         Task { try? await messaging.conversationViewed(conversationID: conversationID) }
+    }
+}
+
+/// The composer's draft and quote, kept outside the class body (its length limit).
+public extension ConversationModel {
+    /// Whether Send is offered instead of Record voice message: the draft has non-blank text.
+    var canSend: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Quotes `messageID` in the next send (swipe right on a bubble). Ignored for a system row or an unknown id.
+    func quote(messageID: String) {
+        guard let row = rows.first(where: { $0.id == messageID }), row.isQuotable else { return }
+        let author = row.kind == .outgoing ? ConversationPresenter.selfName : header.name
+        quote = QuoteDraft(messageID: row.id, author: author, text: row.text)
+    }
+
+    /// Drops the pending quote (the quote bar's clear button).
+    func clearQuote() {
+        quote = nil
     }
 }
 

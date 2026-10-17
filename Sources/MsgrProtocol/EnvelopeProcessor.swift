@@ -153,28 +153,9 @@ public actor EnvelopeProcessor {
                 if try messages.isProcessed(guid: envelope.guid, context: context) {
                     return .applied(.duplicate, timestamp: nil)
                 }
-                let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
-                let local = try address(localAci, localDeviceId)
                 let receivedAt = Int64(clamping: clock.nowMilliseconds)
-                let content: IncomingContent
-                if let groupID = envelope.groupId {
-                    let plaintext = try decryptGroup(envelope, from: source, context: context)
-                    if try messages.isBlocked(aci: envelope.sourceAci, context: context) {
-                        try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
-                        return .droppedFromBlocked
-                    }
-                    content = Self.groupContent(
-                        ContentDocument.decode(ContentPadding.unpad(plaintext)), groupID: groupID, envelope: envelope
-                    )
-                } else {
-                    let plaintext = try decrypt(envelope, from: source, to: local, context: context)
-                    if try messages.isBlocked(aci: envelope.sourceAci, context: context) {
-                        try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
-                        return .droppedFromBlocked
-                    }
-                    let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
-                    content = try receiveSenderKey(document, from: source, context: context)
-                        ?? Self.content(document, envelope: envelope)
+                guard let content = try decryptedContent(envelope, receivedAt: receivedAt, context: context) else {
+                    return .droppedFromBlocked
                 }
                 let applied = try messages.apply(
                     content,
@@ -215,6 +196,32 @@ public actor EnvelopeProcessor {
         } catch {
             throw .storage
         }
+    }
+
+    /// Decrypts `envelope` inside its transaction (`context`) and returns what to store; nil for a blocked sender,
+    /// whose guid alone is recorded there (the ratchet still advanced, nothing is applied).
+    private func decryptedContent(
+        _ envelope: IncomingEnvelope,
+        receivedAt: Int64,
+        context: StoreContext
+    ) throws -> IncomingContent? {
+        let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
+        let local = try address(localAci, localDeviceId)
+        let plaintext = if envelope.groupId != nil {
+            try decryptGroup(envelope, from: source, context: context)
+        } else {
+            try decrypt(envelope, from: source, to: local, context: context)
+        }
+        if try messages.isBlocked(aci: envelope.sourceAci, context: context) {
+            try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
+            return nil
+        }
+        let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
+        if let groupID = envelope.groupId {
+            return Self.groupContent(document, groupID: groupID, envelope: envelope)
+        }
+        return try receiveSenderKey(document, from: source, context: context)
+            ?? Self.content(document, envelope: envelope)
     }
 
     /// Sends the delivery receipt for one stored text and marks the row delivered; false when either step failed.
@@ -271,73 +278,6 @@ public actor EnvelopeProcessor {
             // transient: the envelope must stay unrecorded and unacked so it still decrypts once the store recovers.
             throw .storage
         }
-    }
-
-    /// What `document` means for storage; an unsupported document without a timestamp of its own takes the envelope's.
-    static func content(_ document: ContentDocument, envelope: IncomingEnvelope) -> IncomingContent {
-        switch document {
-        case let .text(timestamp, body, quote, profileKey, timer):
-            .text(
-                timestamp: timestamp,
-                body: body,
-                quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
-                profileKey: profileKey,
-                expireTimerSeconds: timer
-            )
-        case let .attachment(timestamp, body, attachments, timer):
-            .attachment(
-                timestamp: timestamp,
-                body: body,
-                attachments: attachments.map(pendingAttachment),
-                expireTimerSeconds: timer
-            )
-        case let .timerUpdate(timestamp, seconds):
-            .timerUpdate(timestamp: timestamp, expireTimerSeconds: seconds)
-        case let .receipt(type, timestamps):
-            .receipt(type, timestamps: timestamps)
-        case let .typing(action, _):
-            .typing(started: action == .started)
-        case let .reaction(timestamp, target, emoji, remove):
-            .reaction(
-                target: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci),
-                emoji: emoji,
-                remove: remove,
-                timestamp: timestamp
-            )
-        case let .edit(timestamp, targetTimestamp, body):
-            .edit(targetTimestamp: targetTimestamp, body: body, timestamp: timestamp)
-        case let .pin(timestamp, target, unpin):
-            .pin(
-                target: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci),
-                unpin: unpin,
-                timestamp: timestamp
-            )
-        case let .groupKey(groupID, key, revision):
-            .groupKey(groupID: groupID, key: key, revision: revision)
-        case .senderKeyDistribution:
-            // Only reached when `receiveSenderKey` refused it; kept as Unsupported, never dropped.
-            .unsupported(timestamp: envelope.timestamp)
-        case let .unsupported(timestamp):
-            .unsupported(timestamp: timestamp ?? envelope.timestamp)
-        }
-    }
-
-    /// One received attachment as a `pending` row: downloaded only after the ack (`AttachmentDownloader`).
-    private static func pendingAttachment(_ file: ContentDocument.Attachment) -> NewAttachment {
-        NewAttachment(
-            remoteID: file.attachmentId,
-            contentType: file.contentType,
-            fileName: file.fileName,
-            size: file.size,
-            durationMs: file.duration,
-            width: file.width,
-            height: file.height,
-            viewOnce: file.viewOnce,
-            digest: file.digest,
-            transportKey: file.key,
-            transportNonce: file.nonce,
-            state: .pending
-        )
     }
 
     private func address(_ name: String, _ deviceId: Int) throws(EnvelopeFailure) -> ProtocolAddress {

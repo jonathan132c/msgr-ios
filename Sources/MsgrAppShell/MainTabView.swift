@@ -23,7 +23,7 @@ struct MainTabView: View {
     var makeProfile: ProfileFactory?
     var makeNotifications: NotificationsFactory?
     @State private var selection: MsgrTab = .chats
-    @State private var chatPath: [String] = []
+    @State private var chatPath: [ChatsRoute] = []
 
     var body: some View {
         TabView(selection: $selection) {
@@ -57,7 +57,7 @@ struct MainTabView: View {
                 try MessageStore(database: database.database()).notificationConversation(messageID: messageID)
             }) {
                 selection = .chats
-                chatPath = [conversation]
+                chatPath = [.conversation(conversation)]
             }
         }
     }
@@ -101,7 +101,7 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     @MainActor @ViewBuilder
     func screen(
         chatList: ChatListModel?,
-        chatPath: Binding<[String]> = .constant([]),
+        chatPath: Binding<[ChatsRoute]> = .constant([]),
         makeConversation: ConversationFactory?,
         privacy: PrivacySettingsModel?,
         makeUsername: UsernameFactory?,

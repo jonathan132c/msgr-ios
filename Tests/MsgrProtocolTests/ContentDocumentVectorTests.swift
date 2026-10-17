@@ -233,9 +233,12 @@ final class ContentDocumentVectorTests: XCTestCase {
             .unsupported(timestamp: 9)
         )
     }
+}
 
-    // MARK: - MSGR-5.7-IOS
+// MARK: - MSGR-5.7-IOS and MSGR-6.3-IOS
 
+/// The interaction and group vectors, kept outside the class body (its length limit); the same doc vectors.
+extension ContentDocumentVectorTests {
     func testTheReactionEditAndPinVectorsDecodeToTheirKinds() throws {
         let vectors = try Self.vectors()
         let byName = Dictionary(uniqueKeysWithValues: vectors.map { ($0.name, $0.json) })

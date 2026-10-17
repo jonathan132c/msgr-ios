@@ -40,5 +40,20 @@
         func sendAttachment(conversationID _: String, draft _: AttachmentDraft) async throws {}
         func fetchPendingAttachments(conversationID _: String) async {}
         func setTimer(conversationID _: String, seconds _: Int) async throws {}
+
+        // MSGR-5.7-IOS: the scrolling regression exercises none of these; nothing leaves the device.
+        func sendReaction(
+            conversationID _: String,
+            messageID _: String,
+            emoji _: String,
+            remove _: Bool
+        ) async throws {}
+
+        func sendEdit(conversationID _: String, messageID _: String, body _: String) async throws {}
+        func sendPin(conversationID _: String, messageID _: String, unpin _: Bool) async throws {}
+        func acceptRequest(conversationID _: String) async throws {}
+        func block(conversationID _: String) async throws {}
+        func unblock(conversationID _: String) async throws {}
+        func report(conversationID _: String) async throws {}
     }
 #endif

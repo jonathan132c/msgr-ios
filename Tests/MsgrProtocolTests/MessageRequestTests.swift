@@ -85,6 +85,35 @@ final class MessageRequestTests: XCTestCase {
         XCTAssertEqual(try bob.messages.unreadIncoming(conversationID: request.bobConversation).count, 1)
     }
 
+    /// A timer change is a message to the peer: refused for a pending request (and a blocked chat), nothing written or
+    /// submitted.
+    func testATimerChangeIsRefusedForAPendingRequestAndABlockedChat() async throws {
+        let request = try await request()
+        let (alice, bob) = (request.alice, request.bob)
+        let rowsBefore = try ProtocolFixture.rows(bob.database, "SELECT count(*) FROM messages")
+
+        do throws(MessageSendFailure) {
+            try await bob.sender.sendTimerUpdate(conversationID: request.bobConversation, seconds: 30)
+            XCTFail("a timer change reached a pending request")
+        } catch {
+            XCTAssertEqual(error, .conversationNotAccepted)
+        }
+
+        bob.server.on(blocksRoute("PUT", alice.aci), ProtocolFixture.accepted)
+        try await request.actions.block(conversationID: request.bobConversation)
+        try bob.conversations.acceptRequest(conversationID: request.bobConversation)
+        do throws(MessageSendFailure) {
+            try await bob.sender.sendTimerUpdate(conversationID: request.bobConversation, seconds: 30)
+            XCTFail("a timer change reached a blocked chat")
+        } catch {
+            XCTAssertEqual(error, .conversationNotAccepted)
+        }
+
+        XCTAssertNil(try bob.messages.snapshot(conversationID: request.bobConversation).timerSeconds)
+        XCTAssertEqual(try ProtocolFixture.rows(bob.database, "SELECT count(*) FROM messages"), rowsBefore)
+        XCTAssertTrue(bob.server.requests(bob.putMessages(to: alice.aci)).isEmpty, "a timer update left")
+    }
+
     func testAcceptListsTheChatAndSendsTheHeldDeliveryReceiptOnce() async throws {
         let request = try await request()
         let (alice, bob) = (request.alice, request.bob)

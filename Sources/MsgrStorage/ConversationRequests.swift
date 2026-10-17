@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import LibSignalClient
 
 /// Whether this device may tell a conversation's peer anything about it (MSGR-5.7-IOS): no delivery or read receipt
 /// and no typing indicator goes to a pending message request or to a blocked peer.
@@ -34,16 +35,23 @@ public extension MessageStore {
         return ConversationAccess(requestState: state, isBlocked: row["blocked"])
     }
 
-    /// Whether `aci` (any case) is blocked here: its direct conversation carries the block flag.
-    func isBlocked(aci: String) throws(MsgrStorageError) -> Bool {
-        try read { db in
-            try Bool.fetchOne(
-                db,
-                sql: """
-                SELECT EXISTS (SELECT 1 FROM conversations WHERE kind = 'direct' AND recipient_aci = ? AND blocked = 1)
-                """,
-                arguments: [aci.lowercased()]
-            ) ?? false
+    /// Whether `aci` (any case) is blocked here: its direct conversation carries the block flag. Inside an envelope's
+    /// protocol transaction pass its `context`, so the read reuses that connection instead of re-entering the queue.
+    func isBlocked(aci: String, context: StoreContext = NullContext()) throws(MsgrStorageError) -> Bool {
+        do {
+            return try database.withProtocolDatabase(context: context) { db in
+                try Bool.fetchOne(
+                    db,
+                    sql: """
+                    SELECT EXISTS (
+                        SELECT 1 FROM conversations WHERE kind = 'direct' AND recipient_aci = ? AND blocked = 1
+                    )
+                    """,
+                    arguments: [aci.lowercased()]
+                ) ?? false
+            }
+        } catch {
+            throw .readFailed
         }
     }
 

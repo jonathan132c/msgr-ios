@@ -3,11 +3,13 @@ import GRDB
 
 extension MessageStore {
     /// `fetchSnapshot`'s message rows: the newest `LIMIT ?` messages of conversation `?`, oldest first (timestamp, then
-    /// insertion order), each quote author resolved to `peer` / `me` / `unknown` (see `fetchSnapshot`).
+    /// insertion order), each quote author resolved to `peer` / `me` / `unknown` (see `fetchSnapshot`) and a group
+    /// text's sender name (`groupSenderNameSQL`, MSGR-6.3-IOS).
     static let snapshotRowsSQL = """
     SELECT * FROM (
         SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
             m.quote_text, m.edited_at, m.rowid AS row_order,
+            \(groupSenderNameSQL) AS sender_name,
             CASE
                 WHEN m.quote_timestamp IS NULL THEN NULL
                 WHEN m.quote_author_aci = c.recipient_aci THEN 'peer'
@@ -54,6 +56,7 @@ extension MessageStore {
             },
             editedAt: row["edited_at"],
             reactions: reactions,
+            senderName: row["sender_name"],
             attachments: attachments
         )
     }

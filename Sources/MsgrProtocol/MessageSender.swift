@@ -29,8 +29,7 @@ import MsgrStorage
 ///   one in a conversation that predates profiles — can fetch and decrypt the profile; receipts and typing indicators
 ///   never carry it (a delivery receipt goes to anyone who messages this account). No key, no field.
 /// - Each synchronous encrypt or bundle operation owns one database transaction across every store callback,
-///   serializing its session updates with other senders and receivers. Network awaits hold no transaction. Nothing
-/// logs.
+///   serializing session updates with other senders and receivers. Network awaits hold no transaction. Nothing logs.
 public actor MessageSender {
     let store: MsgrSignalProtocolStore
     let messages: MessageStore

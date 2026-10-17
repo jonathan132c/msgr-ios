@@ -45,7 +45,7 @@ public struct ConversationView: View {
                 onBack: onBack,
                 onVerify: openHeaderDestination,
                 onBlock: blockAction,
-                onTimer: { timer = model.makeTimerModel() }
+                onTimer: timerAction
             )
             pinnedAndMessages
             ComposerView(model: model)
@@ -196,6 +196,13 @@ public struct ConversationView: View {
         return { model.block() }
     }
 
+    /// The header's Disappearing messages: nil (disabled) while the chat is a pending request or blocked, since a
+    /// timer change is sent to the peer (MSGR-5.7-IOS; `MessageSender.sendTimerUpdate` refuses it too).
+    private var timerAction: (() -> Void)? {
+        guard model.composerMode != .messageRequest, model.composerMode != .blocked else { return nil }
+        return { timer = model.makeTimerModel() }
+    }
+
     /// The pinned banner over the message list; a tap scrolls to the pinned message and advances the counter.
     private var pinnedAndMessages: some View {
         ScrollViewReader { proxy in
@@ -248,8 +255,12 @@ public struct ConversationView: View {
         let lastMessageID: String?
         let height: CGFloat
     }
+}
 
-    private var messageScrollView: some View {
+/// The message list's content: the bubbles, then the one-line notices under them. Kept apart from the view's body so
+/// `ConversationView` stays within the type length limit.
+private extension ConversationView {
+    var messageScrollView: some View {
         ScrollView {
             LazyVStack(spacing: ConversationStyle.messageSpacing) {
                 ForEach(model.rows) { row in

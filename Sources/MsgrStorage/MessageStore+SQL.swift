@@ -40,36 +40,12 @@ extension MessageStore {
             try applyUnsupported(timestamp: timestamp, from: source, db: db)
         case let .undecryptable(timestamp):
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
-        case let .reaction(target, emoji, remove, timestamp):
-            try applyReaction(
-                target: target,
-                change: ReactionChange(emoji: emoji, remove: remove, timestamp: timestamp),
-                from: source,
-                db: db
-            )
-        case let .edit(targetTimestamp, body, timestamp):
-            try applyEdit(targetTimestamp: targetTimestamp, body: body, timestamp: timestamp, from: source, db: db)
-        case let .pin(target, unpin, timestamp):
-            try applyPin(target: target, unpin: unpin, timestamp: timestamp, from: source, db: db)
+        case .reaction, .edit, .pin:
+            try applyInteraction(content, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
-        case let .groupText(groupID, timestamp, body, quote, timer):
-            try applyGroupText(
-                groupID: groupID,
-                IncomingText(
-                    timestamp: timestamp,
-                    body: body,
-                    quote: quote,
-                    profileKey: nil,
-                    expireTimerSeconds: timer
-                ),
-                from: source,
-                db: db
-            )
-        case let .groupKey(groupID, key, revision):
-            try applyGroupKey(groupID: groupID, key: key, revision: revision, from: source, db: db)
-        case let .senderKeyDistribution(groupID):
-            .senderKeyRecorded(groupID: groupID.lowercased())
+        case .groupText, .groupKey, .senderKeyDistribution:
+            try applyGroupContent(content, from: source, db: db)
         }
     }
 

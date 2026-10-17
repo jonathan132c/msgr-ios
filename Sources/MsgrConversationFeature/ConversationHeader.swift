@@ -12,7 +12,9 @@ struct ConversationHeader: View {
     let onBack: () -> Void
     var onVerify: () -> Void = {}
     var onBlock: (() -> Void)?
-    var onTimer: () -> Void = {}
+    /// Disappearing messages; nil (the button disabled) while the chat is a pending request or blocked
+    /// (MSGR-5.7-IOS: a timer change is a message to the peer).
+    var onTimer: (() -> Void)? = {}
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -42,8 +44,9 @@ struct ConversationHeader: View {
                 systemName: "timer",
                 label: TimerPresenter.title,
                 identifier: "conversation-timer-button",
-                action: onTimer
+                action: { onTimer?() }
             )
+            .disabled(onTimer == nil)
             // Calling lands with MSGR-8.3-IOS.
             HeaderButton(systemName: "video", label: "Video call", identifier: "conversation-video-call") {}
                 .disabled(true)

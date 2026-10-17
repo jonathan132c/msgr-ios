@@ -230,19 +230,28 @@
                 )
             }
             if fixture == .conversationAttachments {
-                guard let photo = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.photo()),
-                      let voice = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.voice())
-                else { throw .couldNotOpenDatabase }
-                try ConversationFixture.seedAttachments(
-                    messages: MessageStore(database: database),
-                    calendar: fixtureCalendar,
-                    viewOncePhoto: photo,
-                    voice: voice
-                )
-                UITestAttachmentProbe.recordViewOncePhoto(attachmentStore.url(for: photo.fileID))
+                try seedAttachments(into: database, attachmentStore: attachmentStore)
             }
             try UITestConversationMessaging.seed(database)
             return database
+        }
+
+        /// The `conversation-attachments` fixture's files: a view-once photo and a voice message, sealed into
+        /// `attachmentStore` and attached to the seeded conversation.
+        private static func seedAttachments(
+            into database: MsgrDatabase,
+            attachmentStore: EncryptedAttachmentStore
+        ) throws(MsgrStorageError) {
+            guard let photo = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.photo()),
+                  let voice = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.voice())
+            else { throw .couldNotOpenDatabase }
+            try ConversationFixture.seedAttachments(
+                messages: MessageStore(database: database),
+                calendar: fixtureCalendar,
+                viewOncePhoto: photo,
+                voice: voice
+            )
+            UITestAttachmentProbe.recordViewOncePhoto(attachmentStore.url(for: photo.fileID))
         }
 
         /// The in-memory keychain the launch arguments ask for, or nil to use the real one.
