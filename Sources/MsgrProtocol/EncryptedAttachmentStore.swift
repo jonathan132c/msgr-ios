@@ -199,6 +199,30 @@ public final class EncryptedAttachmentStore: Sendable {
         }
     }
 
+    /// The ids of the sealed files directly in the root (never `outbox/` or `tmp/`, never a name that is not one of
+    /// this store's lowercase UUIDs) last modified before `cutoff` (MSGR-11.25-IOS): the candidates of the shell's
+    /// orphan sweep. A file still being written keeps moving its modification date forward, so a cutoff in the past
+    /// never lists it. An unreadable root lists nothing.
+    public func sealedFileIDs(modifiedBefore cutoff: Date) -> [String] {
+        let keys: [URLResourceKey] = [.isRegularFileKey, .contentModificationDateKey]
+        guard let entries = try? FileManager.default.contentsOfDirectory(
+            at: root,
+            includingPropertiesForKeys: keys,
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+        return entries.compactMap { entry -> String? in
+            let name = entry.lastPathComponent
+            guard url(for: name)?.lastPathComponent == name,
+                  let values = try? entry.resourceValues(forKeys: Set(keys)),
+                  values.isRegularFile == true,
+                  let modified = values.contentModificationDate,
+                  modified < cutoff
+            else { return nil }
+            return name
+        }
+        .sorted()
+    }
+
     /// The file's URL inside the root, or nil for a name that is not a UUID.
     public func url(for fileID: String) -> URL? {
         guard let id = UUID(uuidString: fileID) else { return nil }

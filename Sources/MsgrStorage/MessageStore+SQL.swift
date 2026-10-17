@@ -251,7 +251,12 @@ extension MessageStore {
     /// Inserts `message`. `exclude_from_backup` is derived here, for every writer: 1 when the conversation's timer or
     /// the message's own is set and under 1 day (`DisappearingTimer.excludesFromBackup`, MSGR-5.3-IOS).
     static func insert(_ db: Database, _ message: NewMessage, senderDeviceId: Int? = nil) throws {
-        let conversationTimer = try timerSeconds(db, message.conversationID)
+        let timer = try timerSeconds(db, message.conversationID)
+        try insert(db, message, senderDeviceId: senderDeviceId, conversationTimer: timer)
+    }
+
+    /// `insert` for a writer that already read the chat's timer in this transaction (MSGR-11.25-IOS: the send path).
+    static func insert(_ db: Database, _ message: NewMessage, senderDeviceId: Int?, conversationTimer: Int?) throws {
         let excludeFromBackup = DisappearingTimer.excludesFromBackup(timerSeconds: conversationTimer)
             || DisappearingTimer.excludesFromBackup(timerSeconds: message.expireTimerSeconds)
         try db.execute(

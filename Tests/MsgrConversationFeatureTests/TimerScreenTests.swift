@@ -69,6 +69,39 @@ final class TimerPresenterTests: XCTestCase {
         XCTAssertEqual(overLong.totalSeconds, 2_419_200)
         XCTAssertEqual(TimerPresenter.dayRange, 0 ... 28)
     }
+
+    /// MSGR-11.25-IOS: the wheel rows read "1 day" / "2 days", never "1 days"; the identifiers stay fixed.
+    func testWheelLabelsAreSingularOnlyForOne() {
+        let expected: [TimerPresenter.DurationUnit: [String]] = [
+            .days: ["1 day", "2 days", "timer-custom-days"],
+            .hours: ["1 hour", "2 hours", "timer-custom-hours"],
+            .minutes: ["1 minute", "2 minutes", "timer-custom-minutes"],
+            .seconds: ["1 second", "2 seconds", "timer-custom-seconds"],
+        ]
+        XCTAssertEqual(Set(expected.keys), Set(TimerPresenter.DurationUnit.allCases))
+        for (unit, strings) in expected {
+            XCTAssertEqual(
+                [TimerPresenter.wheelLabel(1, unit: unit), TimerPresenter.wheelLabel(2, unit: unit), unit.identifier],
+                strings
+            )
+            XCTAssertEqual(TimerPresenter.wheelLabel(0, unit: unit), "0 \(unit.rawValue)")
+        }
+        XCTAssertEqual(TimerPresenter.DurationUnit.days.range, 0 ... 28)
+        XCTAssertEqual(TimerPresenter.DurationUnit.hours.range, 0 ... 23)
+        XCTAssertEqual(TimerPresenter.DurationUnit.seconds.range, 0 ... 59)
+    }
+
+    /// MSGR-11.25-IOS: the dialed total is reported unclamped, and only 1 second … 4 weeks is within bounds.
+    func testDialedDurationsReportTheirBounds() {
+        let zero = TimerPresenter.DurationParts(days: 0, hours: 0, minutes: 0, seconds: 0)
+        XCTAssertEqual(zero.dialedSeconds, 0)
+        XCTAssertFalse(zero.isWithinBounds)
+        XCTAssertTrue(TimerPresenter.DurationParts(days: 0, hours: 0, minutes: 0, seconds: 1).isWithinBounds)
+        XCTAssertTrue(TimerPresenter.DurationParts(days: 28, hours: 0, minutes: 0, seconds: 0).isWithinBounds)
+        let overLong = TimerPresenter.DurationParts(days: 28, hours: 0, minutes: 0, seconds: 1)
+        XCTAssertEqual(overLong.dialedSeconds, 2_419_201)
+        XCTAssertFalse(overLong.isWithinBounds)
+    }
 }
 
 @MainActor
@@ -132,6 +165,88 @@ final class TimerModelTests: XCTestCase {
         XCTAssertFalse(model.isPickingCustom)
         XCTAssertEqual(saves.saved, [90])
         XCTAssertEqual(model.rows.filter(\.isSelected).map(\.label), ["Custom time"])
+    }
+
+    /// MSGR-11.25-IOS: 0d 0h 0m 0s and 28d + 1 s are refused — the picker stays open and nothing is saved — instead
+    /// of being clamped to 1 s / 4 weeks; the bounds themselves still save.
+    func testAnOutOfBoundsCustomDurationCannotBeSet() async {
+        let saves = Saves()
+        let model = TimerModel(selectedSeconds: 30) { try saves.save($0) }
+        model.select(.custom)
+
+        model.customParts = TimerPresenter.DurationParts(days: 0, hours: 0, minutes: 0, seconds: 0)
+        XCTAssertFalse(model.canConfirmCustom)
+        XCTAssertNil(model.confirmCustom())
+        model.customParts = TimerPresenter.DurationParts(days: 28, hours: 0, minutes: 0, seconds: 1)
+        XCTAssertFalse(model.canConfirmCustom)
+        XCTAssertNil(model.confirmCustom())
+
+        XCTAssertTrue(model.isPickingCustom, "the picker stays open")
+        XCTAssertTrue(saves.saved.isEmpty, "nothing was clamped and saved")
+        XCTAssertEqual(model.selectedSeconds, 30)
+
+        model.customParts = TimerPresenter.DurationParts(days: 28, hours: 0, minutes: 0, seconds: 0)
+        XCTAssertTrue(model.canConfirmCustom)
+        await model.confirmCustom()?.value
+        XCTAssertEqual(saves.saved, [2_419_200])
+        XCTAssertFalse(model.isPickingCustom)
+    }
+
+    /// MSGR-11.25-IOS: a change of the stored timer moves an idle screen's selection.
+    func testAnExternalTimerChangeMovesTheSelection() {
+        let model = TimerModel(selectedSeconds: 30) { _ in }
+
+        model.timerChanged(604_800)
+        XCTAssertEqual(model.selectedSeconds, 604_800)
+        model.timerChanged(nil)
+        XCTAssertEqual(model.selectedSeconds, 0, "nil is Off")
+        model.timerChanged(9_999_999)
+        XCTAssertEqual(model.selectedSeconds, 2_419_200, "normalized")
+    }
+
+    /// MSGR-11.25-IOS: a change arriving while a save is in flight neither overrides the pending pick nor is lost: it
+    /// is applied once the save finished — after the failed save's rollback.
+    func testAnExternalChangeDuringAFailingSaveIsAppliedAfterTheRollback() async {
+        let (outcomes, release) = AsyncStream<Bool>.makeStream()
+        let model = TimerModel(selectedSeconds: 30) { _ in
+            for await succeeded in outcomes {
+                if succeeded {
+                    return
+                }
+                throw SaveFailed()
+            }
+        }
+        let save = model.select(.preset(0))
+        XCTAssertEqual(model.selectedSeconds, 0, "the pick shows at once")
+
+        model.timerChanged(3600)
+        XCTAssertEqual(model.selectedSeconds, 0, "the in-flight pick is not overridden")
+
+        release.yield(false)
+        await save?.value
+
+        XCTAssertTrue(model.saveFailed)
+        XCTAssertEqual(model.selectedSeconds, 3600, "the stored timer, not the stale pre-pick value")
+    }
+
+    func testAnExternalChangeDuringASucceedingSaveKeepsTheLatestStoredTimer() async {
+        let (outcomes, release) = AsyncStream<Bool>.makeStream()
+        let model = TimerModel(selectedSeconds: 30) { _ in
+            for await succeeded in outcomes {
+                if succeeded {
+                    return
+                }
+                throw SaveFailed()
+            }
+        }
+        let save = model.select(.preset(604_800))
+        model.timerChanged(604_800)
+
+        release.yield(true)
+        await save?.value
+
+        XCTAssertFalse(model.saveFailed)
+        XCTAssertEqual(model.selectedSeconds, 604_800)
     }
 
     func testCancellingTheCustomPickerKeepsTheSelection() {

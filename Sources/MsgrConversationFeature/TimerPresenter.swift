@@ -110,13 +110,60 @@ public enum TimerPresenter {
             self.seconds = seconds
         }
 
+        /// The total in seconds exactly as dialed, NOT clamped (0d 0h 0m 0s is 0; 28d plus anything is over 4 weeks).
+        public var dialedSeconds: Int {
+            days * DisappearingTimer.day + hours * DisappearingTimer.hour + minutes * DisappearingTimer.minute + seconds
+        }
+
+        /// Whether the dialed total lies in the custom bounds (1 second up to 4 weeks): only then can it be set
+        /// (MSGR-11.25-IOS), so the saved timer is always the one on the wheels.
+        public var isWithinBounds: Bool {
+            DisappearingTimer.customRange.contains(dialedSeconds)
+        }
+
         /// The total in seconds, clamped to the custom bounds (1 second up to 4 weeks).
         public var totalSeconds: Int {
-            let total = days * DisappearingTimer.day + hours * DisappearingTimer.hour
-                + minutes * DisappearingTimer.minute + seconds
-            return min(max(total, DisappearingTimer.customRange.lowerBound), DisappearingTimer.customRange.upperBound)
+            min(
+                max(dialedSeconds, DisappearingTimer.customRange.lowerBound),
+                DisappearingTimer.customRange.upperBound
+            )
         }
     }
+
+    /// One wheel of the duration picker, with its fixed accessibility key.
+    public enum DurationUnit: String, CaseIterable, Sendable {
+        case days
+        case hours
+        case minutes
+        case seconds
+
+        /// The unit's singular ("day", "hour", "minute", "second").
+        var singular: String {
+            String(rawValue.dropLast())
+        }
+
+        /// The wheel's values: 0 … 28 days (4 weeks), 0 … 23 hours, 0 … 59 minutes and seconds.
+        public var range: ClosedRange<Int> {
+            switch self {
+            case .days: TimerPresenter.dayRange
+            case .hours: 0 ... 23
+            case .minutes, .seconds: 0 ... 59
+            }
+        }
+
+        /// The wheel's accessibility identifier, e.g. `timer-custom-days` (never pluralized by the value).
+        public var identifier: String {
+            "timer-custom-\(rawValue)"
+        }
+    }
+
+    /// The text of one wheel row: "1 day", "2 days", "0 seconds", "1 second" — singular only for exactly 1.
+    public static func wheelLabel(_ number: Int, unit: DurationUnit) -> String {
+        "\(number) \(number == 1 ? unit.singular : unit.rawValue)"
+    }
+
+    /// Shown under the wheels while the dialed duration is outside 1 second … 4 weeks (Set timer is disabled).
+    public static let customOutOfBoundsText = "Pick a time between 1 second and 4 weeks."
 
     /// The picker's day wheel: 0 … 28 (4 weeks).
     public static let dayRange = 0 ... DisappearingTimer.maximumSeconds / DisappearingTimer.day

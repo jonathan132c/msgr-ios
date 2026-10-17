@@ -6,7 +6,8 @@ import MsgrCore
 /// `EncryptedAttachmentFileRemover`, MSGR-5.5-IOS). Called once per deleted message that had stored files, after the
 /// deleting transaction committed, so a failed delete never loses a file whose row survives. The file ids are read
 /// inside that transaction, BEFORE the delete: the `attachments` rows naming them go with the message
-/// (`ON DELETE CASCADE`).
+/// (`ON DELETE CASCADE`). A file that cannot be removed then is no longer in `referencedLocalFileIDs()`, which is
+/// how the shell's orphan sweep finds and retries it (MSGR-11.25-IOS).
 public protocol AttachmentFileRemoving: Sendable {
     /// Deletes `fileIDs`, the local files `messageID`'s attachments were stored in.
     func removeAttachmentFiles(messageID: String, fileIDs: [String])
@@ -154,22 +155,17 @@ extension MessageStore {
     public func deleteExpired(now: Date) throws(MsgrStorageError) -> [String] {
         let cutoff = Self.milliseconds(now)
         let deleted: (ids: [String], files: [(messageID: String, fileIDs: [String])]) = try writeRow { db in
-            let rows = try Row.fetchAll(
+            let ids = try String.fetchAll(
                 db,
                 sql: """
-                SELECT m.id, m.conversation_id, m.timestamp, m.direction,
-                    COALESCE(m.sender_aci, c.recipient_aci) AS author, c.recipient_aci AS peer
-                FROM messages m JOIN conversations c ON c.id = m.conversation_id
-                WHERE m.expires_at IS NOT NULL AND m.expires_at <= ?
-                ORDER BY m.expires_at, m.rowid
+                SELECT id FROM messages
+                WHERE expires_at IS NOT NULL AND expires_at <= ?
+                ORDER BY expires_at, rowid
                 """,
                 arguments: [cutoff]
             )
-            for row in rows {
-                try Self.scrubQuotes(of: row, db: db)
-            }
-            let ids: [String] = rows.map { $0["id"] }
             guard !ids.isEmpty else { return ([], []) }
+            try Self.scrubQuotesOfExpired(cutoff: cutoff, db: db)
             // Read before the delete: the cascade takes the rows that name the files.
             let files = try Self.localFiles(of: ids, db: db)
             try db.execute(
@@ -182,6 +178,16 @@ extension MessageStore {
             attachmentFiles.removeAttachmentFiles(messageID: entry.messageID, fileIDs: entry.fileIDs)
         }
         return deleted.ids
+    }
+
+    /// Every attachment file id a row still names (`attachments.local_file`), lowercased (MSGR-11.25-IOS). The shell's
+    /// orphan sweep keeps exactly these: a file `deleteExpired` could not remove after its commit has no row left
+    /// naming it, so it is not in this set and the next sweep removes it.
+    public func referencedLocalFileIDs() throws(MsgrStorageError) -> Set<String> {
+        let ids: [String] = try readRow { db in
+            try String.fetchAll(db, sql: "SELECT local_file FROM attachments WHERE local_file IS NOT NULL")
+        }
+        return Set(ids.map { $0.lowercased() })
     }
 
     /// The local file ids of `messageIDs`' attachments, grouped per message in `messageIDs` order (messages without a
@@ -206,24 +212,27 @@ extension MessageStore {
         return messageIDs.compactMap { id in byMessage[id].map { (id, $0) } }
     }
 
-    /// Clears the quote of every other row in the deleted message's conversation that quotes it: same quoted
-    /// timestamp, and the quoted author is the deleted message's sender (an incoming one) or not the peer (one this
-    /// device sent).
-    private static func scrubQuotes(of deleted: Row, db: Database) throws {
-        let direction: String = deleted["direction"]
-        let authorMatch = direction == MessageDirection.incoming.rawValue
-            ? "quote_author_aci = ?"
-            : "(quote_author_aci IS NULL OR quote_author_aci IS NOT ?)"
-        let author: String? = direction == MessageDirection.incoming.rawValue ? deleted["author"] : deleted["peer"]
-        let id: String = deleted["id"]
-        let conversationID: String = deleted["conversation_id"]
-        let timestamp: Int64 = deleted["timestamp"]
+    /// Clears, in ONE statement however many messages expired (MSGR-11.25-IOS), the quote of every row that quotes a
+    /// message expiring at or before `cutoff`: another row of the same conversation with the quoted timestamp, whose
+    /// quoted author is the expiring message's sender (an incoming one: `COALESCE(sender_aci, recipient_aci)`; a NULL
+    /// author never matches) or is not the peer (one this device sent: NULL or any other aci).
+    private static func scrubQuotesOfExpired(cutoff: Int64, db: Database) throws {
         try db.execute(
             sql: """
             UPDATE messages SET quote_text = NULL, quote_timestamp = NULL, quote_author_aci = NULL
-            WHERE conversation_id = ? AND id != ? AND quote_timestamp = ? AND \(authorMatch)
+            WHERE quote_timestamp IS NOT NULL AND EXISTS (
+                SELECT 1 FROM messages d JOIN conversations c ON c.id = d.conversation_id
+                WHERE d.expires_at IS NOT NULL AND d.expires_at <= ?
+                    AND d.conversation_id = messages.conversation_id
+                    AND d.id != messages.id
+                    AND d.timestamp = messages.quote_timestamp
+                    AND CASE d.direction
+                        WHEN 'incoming' THEN messages.quote_author_aci = COALESCE(d.sender_aci, c.recipient_aci)
+                        ELSE (messages.quote_author_aci IS NULL OR messages.quote_author_aci IS NOT c.recipient_aci)
+                    END
+            )
             """,
-            arguments: [conversationID, id, timestamp, author]
+            arguments: [cutoff]
         )
     }
 

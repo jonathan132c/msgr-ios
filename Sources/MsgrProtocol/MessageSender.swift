@@ -79,9 +79,7 @@ public actor MessageSender {
         quoteMessageID: String? = nil
     ) async throws(MessageSendFailure) -> String {
         let local = try localAddress()
-        let recipient = try storage {
-            try messages.recipientAci(conversationID: conversationID)
-        }
+        let recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
         var quote: QuoteReference?
         if let quoteMessageID {
             let reference = try storage {
@@ -93,10 +91,15 @@ public actor MessageSender {
                 text: reference.text
             )
         }
-        let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
         let timestamp = nextTimestamp()
-        let id = try storage {
-            try messages.insertOutgoing(conversationID: conversationID, body: body, quote: quote, timestamp: timestamp)
+        // One timer read, in the inserting transaction: the document carries exactly the timer the row stored.
+        let inserted = try storage {
+            try messages.insertOutgoingText(
+                conversationID: conversationID,
+                body: body,
+                quote: quote,
+                timestamp: timestamp
+            )
         }
         let document = ContentDocument.text(
             timestamp: timestamp,
@@ -109,11 +112,11 @@ public actor MessageSender {
                 )
             },
             profileKey: localProfileKey(),
-            expireTimerSeconds: timer
+            expireTimerSeconds: inserted.timerSeconds
         )
         try await submit(document, timestamp: timestamp, to: recipient)
-        try storage { try messages.markSent(messageID: id) }
-        return id
+        try storage { try messages.markSent(messageID: inserted.id) }
+        return inserted.id
     }
 
     /// Sends a receipt for the peer's messages with `timestamps` to `aci`. Returns false without sending anything when
@@ -146,9 +149,7 @@ public actor MessageSender {
     /// peer of `conversationID`, so the next send fetches fresh bundles and starts new sessions. Runs on this actor, so
     /// it never interleaves with an encrypt-and-submit round.
     public func resetSecureSession(conversationID: String) throws(MessageSendFailure) {
-        let recipient = try storage {
-            try messages.recipientAci(conversationID: conversationID)
-        }
+        let recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
         try storage { try store.archiveSessions(forName: recipient) }
     }
 

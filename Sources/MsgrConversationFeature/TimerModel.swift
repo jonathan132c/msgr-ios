@@ -9,7 +9,8 @@ import Observation
 ///
 /// Invariants:
 /// - The selection moves at once and is put back if `save` throws (`saveFailed` says so until the next pick).
-/// - Re-picking the selected value saves nothing; a custom duration is clamped to 1 second … 4 weeks.
+/// - Re-picking the selected value saves nothing; a custom duration outside 1 second … 4 weeks cannot be set.
+/// - `timerChanged` keeps an open screen on the stored timer without ever overriding a save still in flight.
 /// - Nothing here logs or reaches the network itself.
 @Observable
 @MainActor
@@ -58,9 +59,17 @@ public final class TimerModel {
         }
     }
 
-    /// The picker's Set timer: saves its duration (clamped to 1 second … 4 weeks) and closes it.
+    /// Whether the picker's wheels show a duration Set timer can save: 1 second … 4 weeks exactly as dialed
+    /// (MSGR-11.25-IOS). The screen disables Set timer and says why otherwise.
+    public var canConfirmCustom: Bool {
+        customParts.isWithinBounds
+    }
+
+    /// The picker's Set timer: saves the dialed duration and closes it. A duration outside 1 second … 4 weeks is
+    /// refused — the picker stays open and nothing is saved — instead of being silently clamped to another value.
     @discardableResult
     public func confirmCustom() -> Task<Void, Never>? {
+        guard canConfirmCustom else { return nil }
         isPickingCustom = false
         return apply(customParts.totalSeconds)
     }
@@ -70,23 +79,56 @@ public final class TimerModel {
         isPickingCustom = false
     }
 
+    /// The stored timer changed underneath the open screen (MSGR-11.25-IOS): the peer's change, another screen, or the
+    /// store committing this screen's own save. The selection follows it at once — unless a save is in flight, when the
+    /// latest such value is applied as the last save finishes (after any rollback), so a pending pick and its rollback
+    /// are never clobbered. Callers that never call it (Privacy's Default timer) behave as before.
+    public func timerChanged(_ seconds: Int?) {
+        let value = DisappearingTimer.normalized(seconds)
+        guard savesInFlight == 0 else {
+            deferredTimer = value
+            return
+        }
+        if selectedSeconds != value {
+            selectedSeconds = value
+        }
+    }
+
+    @ObservationIgnored private var savesInFlight = 0
+    /// The latest `timerChanged` value seen while a save was in flight.
+    @ObservationIgnored private var deferredTimer: Int?
+
     private func apply(_ seconds: Int) -> Task<Void, Never>? {
         let value = DisappearingTimer.normalized(seconds)
         saveFailed = false
         guard value != selectedSeconds else { return nil }
         let previous = selectedSeconds
         selectedSeconds = value
+        savesInFlight += 1
         let save = save
         return Task { [weak self] in
+            var failed = false
             do {
                 try await save(value)
             } catch {
-                guard let self else { return }
-                if selectedSeconds == value {
-                    selectedSeconds = previous
-                }
-                saveFailed = true
+                failed = true
             }
+            self?.finishSave(value: value, previous: previous, failed: failed)
+        }
+    }
+
+    private func finishSave(value: Int, previous: Int, failed: Bool) {
+        savesInFlight -= 1
+        if failed {
+            if selectedSeconds == value {
+                selectedSeconds = previous
+            }
+            saveFailed = true
+        }
+        guard savesInFlight == 0, let deferred = deferredTimer else { return }
+        deferredTimer = nil
+        if selectedSeconds != deferred {
+            selectedSeconds = deferred
         }
     }
 }

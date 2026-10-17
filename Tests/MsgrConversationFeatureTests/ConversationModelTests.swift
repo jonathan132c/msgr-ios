@@ -242,4 +242,26 @@ final class ConversationModelTests: XCTestCase {
         )
         XCTAssertEqual(timer.selectedSeconds, 30)
     }
+
+    /// MSGR-11.25-IOS: the peer changes the timer while the Timer screen is open; the open screen's selection follows
+    /// the observed snapshot instead of going stale.
+    func testAnOpenTimerScreenFollowsThePeersTimerChange() async throws {
+        let model = try await started()
+        let timer = model.makeTimerModel()
+        XCTAssertEqual(timer.selectedSeconds, 604_800)
+        let messages = try XCTUnwrap(messages)
+
+        DispatchQueue.global().async {
+            _ = try? messages.apply(
+                .timerUpdate(timestamp: 3, expireTimerSeconds: 30),
+                guid: "peer-timer",
+                sourceAci: ConversationFixture.peerAci,
+                sourceDeviceId: 1,
+                receivedAt: 4
+            )
+        }
+
+        await waitUntil("the open Timer screen shows the peer's 30 seconds") { timer.selectedSeconds == 30 }
+        XCTAssertEqual(timer.rows.first { $0.isSelected }?.label, "30 seconds")
+    }
 }

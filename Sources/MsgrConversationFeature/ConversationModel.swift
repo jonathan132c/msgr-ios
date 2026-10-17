@@ -149,6 +149,9 @@ public final class ConversationModel {
     @ObservationIgnored private(set) var store: MessageStore?
     /// Which pin the banner shows (advanced by each tap).
     @ObservationIgnored var pinnedIndex = 0
+    /// The Timer screen's model last vended by `makeTimerModel` (`ConversationModel+Screens`), while the screen holds
+    /// it.
+    @ObservationIgnored weak var timerModel: TimerModel?
 
     /// `makeStore` opens the encrypted store; `messaging` sends; `attachments` decrypts stored files locally;
     /// `recorder` records voice messages (nil: recording is unavailable); `safetyNumbers` backs the Verify screen and
@@ -304,6 +307,7 @@ public final class ConversationModel {
 
     private func apply(_ snapshot: ConversationSnapshot) {
         self.snapshot = snapshot
+        timerModel?.timerChanged(snapshot.timerSeconds)
         header = presenter.header(for: snapshot)
         rows = presenter.rows(for: snapshot)
         isSendBlocked = snapshot.safetyNumberChanged
