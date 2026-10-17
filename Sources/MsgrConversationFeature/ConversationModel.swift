@@ -16,6 +16,11 @@ import Observation
 ///   draft; `acceptSafetyNumber()` accepts through the `SafetyNumberVerifying` seam, and the next snapshot unblocks.
 ///   An accept that throws sets `acceptFailed` (the banner says so); the next accept, or an unblocked snapshot, clears
 ///   it, so it never outlives the change it reported.
+/// - Message requests and blocks (MSGR-5.7-IOS): `composerMode` follows the snapshot — a blocked peer shows "You
+///   blocked this person · Unblock" (even on a still-pending request) and a pending request Accept / Block / Report
+///   instead of the composer; while either holds, `send()` sends nothing and the screen never reports itself viewed
+///   (no read receipt), and the messaging layer refuses typing and receipts too. Reactions, edits and pins go
+///   through the seam (`ConversationModel+Interactions`).
 /// - Nothing here reaches the network or logs: sending goes through the injected `ConversationMessaging`.
 /// - The store is opened lazily by the injected factory on `start()`; a failure is `.failed`, retried by the next
 ///   `start()`.
@@ -53,7 +58,7 @@ public final class ConversationModel {
     /// "Mara is typing" while the peer's last `started` is under 15 s old; nil otherwise.
     public private(set) var typingText: String?
     /// The reply the next send quotes (set by swiping a bubble), or nil.
-    public private(set) var quote: QuoteDraft?
+    public internal(set) var quote: QuoteDraft?
     /// The last send threw (the screen shows "Message not sent."); cleared by the next send.
     public internal(set) var sendFailed = false
     /// The peer's safety number changed and was not accepted yet: the composer shows the change and "Accept new safety
@@ -62,6 +67,16 @@ public final class ConversationModel {
     /// The last "Accept new safety number" threw (the blocked banner shows "Could not save. Try again."); cleared by
     /// the next accept and once the snapshot is no longer blocked.
     public private(set) var acceptFailed = false
+    /// What replaces the composer (MSGR-5.7-IOS).
+    public private(set) var composerMode = ComposerMode.compose
+    /// The pinned banner ("Pinned: <text>", "1 of 3"), or nil without pins (MSGR-5.7-IOS).
+    public internal(set) var pinnedBanner: PinnedBannerContent?
+    /// The own message the composer is editing (its draft replaces the body on Send), or nil.
+    public internal(set) var editingMessageID: String?
+    /// A one-line notice under the list: Report's "Blocked and removed. …", or that a request action failed.
+    public internal(set) var requestNotice: String?
+    /// The last reaction, edit, pin or delete could not be completed.
+    public internal(set) var interactionFailed = false
 
     /// "Your safety number with <name> has changed": the blocked composer's banner.
     public var safetyNumberChangedText: String {
@@ -107,31 +122,31 @@ public final class ConversationModel {
         didSet { reportViewedIfNeeded() }
     }
 
-    /// Whether Send is offered instead of Record voice message: the draft has non-blank text.
-    public var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore
     @ObservationIgnored let messaging: any ConversationMessaging
     @ObservationIgnored let attachmentAccess: any ConversationAttachmentAccess
     @ObservationIgnored let recorder: (any VoiceRecording)?
     /// The in-flight `recorder.start()`: a stop or cancel awaits it, so a release before start completes still stops.
     @ObservationIgnored var recordingStart: Task<Void, Never>?
-    @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
+    @ObservationIgnored let safetyNumbers: any SafetyNumberVerifying
     @ObservationIgnored let groups: any GroupManaging
     @ObservationIgnored var rosterLoaded = false
-    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored let now: @Sendable () -> Date
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
-    @ObservationIgnored private let presenter: ConversationPresenter
+    @ObservationIgnored let presenter: ConversationPresenter
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private var typingExpiry: Task<Void, Never>?
     @ObservationIgnored private var idleStop: Task<Void, Never>?
     @ObservationIgnored private var throttle = TypingThrottle()
-    @ObservationIgnored private var snapshot: ConversationSnapshot?
+    @ObservationIgnored private(set) var snapshot: ConversationSnapshot?
     @ObservationIgnored private var reportedUnread: Set<String> = []
-    /// The Timer screen's model last vended by `makeTimerModel`, while the screen holds it.
-    @ObservationIgnored private weak var timerModel: TimerModel?
+    /// The opened store (Delete for me writes through it).
+    @ObservationIgnored private(set) var store: MessageStore?
+    /// Which pin the banner shows (advanced by each tap).
+    @ObservationIgnored var pinnedIndex = 0
+    /// The Timer screen's model last vended by `makeTimerModel` (`ConversationModel+Screens`), while the screen holds
+    /// it.
+    @ObservationIgnored weak var timerModel: TimerModel?
 
     /// `makeStore` opens the encrypted store; `messaging` sends; `attachments` decrypts stored files locally;
     /// `recorder` records voice messages (nil: recording is unavailable); `safetyNumbers` backs the Verify screen and
@@ -175,6 +190,7 @@ public final class ConversationModel {
             phase = .failed
             return
         }
+        self.store = store
         let messaging = messaging
         let conversationID = conversationID
         Task { await messaging.conversationOpened(conversationID: conversationID) }
@@ -206,24 +222,17 @@ public final class ConversationModel {
 
     // MARK: - Composer
 
-    /// Quotes `messageID` in the next send (swipe right on a bubble). Ignored for a system row or an unknown id.
-    public func quote(messageID: String) {
-        guard let row = rows.first(where: { $0.id == messageID }), row.isQuotable else { return }
-        let author = row.kind == .outgoing ? ConversationPresenter.selfName : header.name
-        quote = QuoteDraft(messageID: row.id, author: author, text: row.text)
-    }
-
-    /// Drops the pending quote (the quote bar's clear button).
-    public func clearQuote() {
-        quote = nil
-    }
-
     /// Sends the draft (trimmed) with the pending quote, then clears both. A blank draft sends nothing; neither does
-    /// a changed safety number (`isSendBlocked`), which keeps the draft. A send that throws sets `sendFailed`; the next
-    /// send clears it.
+    /// a changed safety number (`isSendBlocked`), which keeps the draft, nor a pending request or a block. While an
+    /// own message is being edited (`editingMessageID`) the draft replaces its body instead. A send that throws sets
+    /// `sendFailed`; the next send clears it.
     public func send() {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty, !isSendBlocked else { return }
+        guard !body.isEmpty, !isSendBlocked, composerMode == .compose else { return }
+        if let editing = editingMessageID {
+            sendEdit(messageID: editing, body: body)
+            return
+        }
         let quoteID = quote?.messageID
         let stop = throttle.messageSent(at: now())
         idleStop?.cancel()
@@ -244,13 +253,6 @@ public final class ConversationModel {
         }
     }
 
-    /// Reset secure session (an Undecryptable row's button): fire-and-forget through the messaging seam, like typing.
-    public func resetSecureSession() {
-        let messaging = messaging
-        let conversationID = conversationID
-        Task { try? await messaging.resetSecureSession(conversationID: conversationID) }
-    }
-
     /// "Accept new safety number" (the blocked composer's button), through the safety-number seam: the observed
     /// snapshot lifts `isSendBlocked` once storage committed it; a write that throws sets `acceptFailed` and leaves the
     /// banner up. Accepting does not verify the contact.
@@ -268,6 +270,8 @@ public final class ConversationModel {
     }
 
     private func composerChanged() {
+        // No typing indicator reaches a pending request or a blocked peer (MSGR-5.7-IOS).
+        guard composerMode == .compose else { return }
         let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
         if let action {
             sendTyping(action)
@@ -282,12 +286,6 @@ public final class ConversationModel {
         }
     }
 
-    private func sendTyping(_ action: TypingAction) {
-        let messaging = messaging
-        let conversationID = conversationID
-        Task { try? await messaging.sendTyping(action, conversationID: conversationID) }
-    }
-
     // MARK: - Snapshot
 
     private func apply(_ snapshot: ConversationSnapshot) {
@@ -299,8 +297,13 @@ public final class ConversationModel {
         if !snapshot.safetyNumberChanged {
             acceptFailed = false
         }
+        composerMode = ConversationPresenter.composerMode(for: snapshot)
+        pinnedBanner = presenter.pinnedBanner(for: snapshot, index: pinnedIndex)
         if let quoted = quote, !rows.contains(where: { $0.id == quoted.messageID }) {
             quote = nil
+        }
+        if let editing = editingMessageID, !rows.contains(where: { $0.id == editing }) {
+            editingMessageID = nil
         }
         phase = .ready
         refreshTyping()
@@ -335,7 +338,9 @@ public final class ConversationModel {
 
     /// Calls `conversationViewed` when visible, active and the unread set changed since the last call.
     private func reportViewedIfNeeded() {
-        guard isVisible, isAppActive, let snapshot else { return }
+        guard isVisible, isAppActive, let snapshot,
+              snapshot.requestState == .accepted, !snapshot.isBlocked
+        else { return }
         let unread = Set(
             snapshot.messages
                 .filter { $0.direction == .incoming && $0.kind == .text && $0.status != .read }
@@ -349,25 +354,32 @@ public final class ConversationModel {
     }
 }
 
-// MARK: - Screen models
-
+/// The composer's draft and quote, kept outside the class body (its length limit).
 public extension ConversationModel {
-    /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
-    func makeSafetyNumberModel() -> SafetyNumberModel {
-        SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
+    /// Whether Send is offered instead of Record voice message: the draft has non-blank text.
+    var canSend: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
-    /// through the messaging seam (stores it, inserts the system row, tells the peer). While the screen is open, every
-    /// observed snapshot hands it the stored timer (`TimerModel.timerChanged`, MSGR-11.25-IOS), so a peer's change
-    /// never leaves it showing a stale selection.
-    func makeTimerModel() -> TimerModel {
+    /// Quotes `messageID` in the next send (swipe right on a bubble). Ignored for a system row or an unknown id.
+    func quote(messageID: String) {
+        guard let row = rows.first(where: { $0.id == messageID }), row.isQuotable else { return }
+        let author = row.kind == .outgoing ? ConversationPresenter.selfName : header.name
+        quote = QuoteDraft(messageID: row.id, author: author, text: row.text)
+    }
+
+    /// Drops the pending quote (the quote bar's clear button).
+    func clearQuote() {
+        quote = nil
+    }
+}
+
+/// Kept outside the class body (its length limit); the composer and the edit path both send typing through it. The
+/// Verify safety number and Timer screen models live in `ConversationModel+Screens`.
+extension ConversationModel {
+    func sendTyping(_ action: TypingAction) {
         let messaging = messaging
         let conversationID = conversationID
-        let model = TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
-            try await messaging.setTimer(conversationID: conversationID, seconds: $0)
-        }
-        timerModel = model
-        return model
+        Task { try? await messaging.sendTyping(action, conversationID: conversationID) }
     }
 }

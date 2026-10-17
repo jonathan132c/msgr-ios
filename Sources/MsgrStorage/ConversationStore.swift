@@ -10,7 +10,8 @@ import MsgrCore
 /// - At most one note-to-self conversation (`ensureNoteToSelf` is idempotent) and one direct conversation per aci
 ///   (`openOrCreateDirectConversation` is idempotent); both are also enforced by v4 partial unique indexes.
 /// - Folder names are trimmed, never blank, and unique case-insensitively.
-/// - Message requests are never listed, only counted.
+/// - Message requests (`request_state` = 'pending', MSGR-5.7-IOS) are never listed, only counted — and a blocked
+///   request is not even counted; `requests` lists them (ConversationStore+Requests).
 /// - Search runs locally in SQL (LIKE with `%`, `_` and `\` escaped); nothing here touches the network.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class ConversationStore: Sendable {
@@ -19,9 +20,9 @@ public final class ConversationStore: Sendable {
     /// The note-to-self conversation's title.
     public static let noteToSelfTitle = "Note to Self"
 
-    private let database: MsgrDatabase
+    let database: MsgrDatabase
     /// Where observation snapshots are delivered; consumers hop to their own actor.
-    private let observationQueue = DispatchQueue(label: "msgr.storage.chat-list-observation")
+    let observationQueue = DispatchQueue(label: "msgr.storage.chat-list-observation")
 
     public init(database: MsgrDatabase) {
         self.database = database
@@ -41,8 +42,9 @@ public final class ConversationStore: Sendable {
         }
     }
 
-    /// The id of the direct conversation with `aci`, creating it (with the default timer for new chats, MSGR-5.3-IOS)
-    /// when none exists. `aci` must be a UUID; it is stored lowercased. Throws `.invalidAci` for anything else.
+    /// The id of the direct conversation with `aci`, creating it (accepted: the user started it (MSGR-5.7-IOS); with
+    /// the default timer for new chats, MSGR-5.3-IOS) when none exists. `aci` must be a UUID; it is stored lowercased.
+    /// Throws `.invalidAci` for anything else.
     ///
     /// `knownUsername` (MSGR-2.9-IOS) is the validated username the user looked up to reach `aci`: it is remembered as
     /// the peer's local fallback name in the SAME transaction (`PeerProfileStore`), so the conversation is titled with
@@ -99,7 +101,7 @@ public final class ConversationStore: Sendable {
                 conversation.pinned ? 1 : 0,
                 conversation.folderID,
                 conversation.draft,
-                conversation.isMessageRequest ? 1 : 0,
+                (conversation.isMessageRequest ? ConversationRequestState.pending : .accepted).rawValue,
             ]
             if let timer = conversation.timerSeconds {
                 // Stored normalized like every other timer write (`storeTimer`), so no over-cap value is ever read
@@ -109,7 +111,7 @@ public final class ConversationStore: Sendable {
             try db.execute(
                 sql: """
                 INSERT INTO conversations (
-                    id, kind, recipient_aci, title, unread_count, pinned, folder, draft, message_request, timer_seconds
+                    id, kind, recipient_aci, title, unread_count, pinned, folder, draft, request_state, timer_seconds
                 )
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, \(timerSQL))
                 """,
@@ -210,16 +212,27 @@ public final class ConversationStore: Sendable {
             .map { ChatFolder(id: $0["id"], name: $0["name"], position: $0["position"]) }
         let requestCount = try Int.fetchOne(
             db,
-            sql: "SELECT count(*) FROM conversations WHERE message_request = 1"
+            sql: "SELECT count(*) FROM conversations WHERE request_state = 'pending' AND blocked = 0"
         ) ?? 0
         return try ChatListSnapshot(entries: fetchEntries(db, query), folders: folders, requestCount: requestCount)
     }
 
-    /// The listed conversations: never message requests, filtered by `query`, pinned first, then newest first with
-    /// message-less conversations last, then by id. `latest_body` is the newest message's body (ties: last inserted),
-    /// `latest_content_type` (with its duration, view-once flag and name) that message's first file, when it has one.
-    private static func fetchEntries(_ db: Database, _ query: ChatListQuery) throws -> [ChatListEntry] {
+    /// The pending, unblocked message requests, newest first (MSGR-5.7-IOS).
+    static func fetchRequests(_ db: Database) throws -> [ChatListEntry] {
+        try fetchEntries(db, ChatListQuery(), requests: true)
+    }
+
+    /// The listed conversations: accepted ones (or, with `requests`, the unblocked pending requests), filtered by
+    /// `query`, pinned first, then newest first with message-less conversations last, then by id. `latest_body` is the
+    /// newest message's body (ties: last inserted), `latest_content_type` (with its duration, view-once flag and name)
+    /// that message's first file, when it has one.
+    private static func fetchEntries(
+        _ db: Database,
+        _ query: ChatListQuery,
+        requests: Bool = false
+    ) throws -> [ChatListEntry] {
         let (filter, arguments) = predicates(for: query)
+        let state = requests ? "c.request_state = 'pending' AND c.blocked = 0" : "c.request_state = 'accepted'"
         let rows = try Row.fetchAll(
             db,
             sql: """
@@ -233,7 +246,7 @@ public final class ConversationStore: Sendable {
                          ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_id,
                         \(MessageStore.verifiedSQL) AS is_verified
                     FROM conversations c
-                    WHERE c.message_request = 0
+                    WHERE \(state)
                 ) x
                 LEFT JOIN messages latest ON latest.id = x.latest_id
                 LEFT JOIN attachments a ON a.message_id = x.latest_id AND a.position = 0
@@ -301,7 +314,7 @@ public final class ConversationStore: Sendable {
 
     /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
     /// `.writeFailed`.
-    private func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.write(body)
         } catch let error as MsgrStorageError {

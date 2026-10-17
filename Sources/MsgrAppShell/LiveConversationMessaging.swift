@@ -19,6 +19,11 @@ import MsgrStorage
 /// failure to open is thrown to the caller and retried on the next call. An actor, so the parts are built once. Nothing
 /// here logs, and no error it throws carries a body or an aci.
 ///
+/// MSGR-5.7-IOS: reactions, edits and pins go through `MessageSender`; Accept, Block, Unblock and Report through
+/// MsgrProtocol's `ConversationRequestActions` over the same authenticated client (Report sends only the block `PUT`;
+/// the rest stays on the device). Typing goes through the conversation-gated `sendTyping`, so nothing reaches a pending
+/// request or a blocked peer. The screen never passes an aci: every peer is resolved here from the conversation id.
+///
 /// MSGR-6.3-IOS: the same actor is the conversation's `GroupManaging` (LiveConversationMessaging+Groups), so a group's
 /// sends, key distribution and roster changes share ONE `MessageSender`; a group conversation's texts and timer go
 /// through the group path (`GroupManager.sendText`, `GroupManager.update`).
@@ -27,6 +32,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         let messages: MessageStore
         let sender: MessageSender
         let receipts: ReadReceiptCoordinator
+        let requests: ConversationRequestActions
         let groups: GroupStore
         let manager: GroupManager
         let downloader: AttachmentDownloader
@@ -87,13 +93,44 @@ actor LiveConversationMessaging: ConversationMessaging {
     }
 
     func sendTyping(_ action: TypingAction, conversationID: String) async throws {
-        let parts = try resolve()
-        let aci = try parts.messages.recipientAci(conversationID: conversationID)
-        try await parts.sender.sendTyping(action, to: aci)
+        try await resolve().sender.sendTyping(action, conversationID: conversationID)
     }
 
     func resetSecureSession(conversationID: String) async throws {
         try await resolve().sender.resetSecureSession(conversationID: conversationID)
+    }
+
+    func sendReaction(conversationID: String, messageID: String, emoji: String, remove: Bool) async throws {
+        try await resolve().sender.sendReaction(
+            conversationID: conversationID,
+            messageID: messageID,
+            emoji: emoji,
+            remove: remove
+        )
+    }
+
+    func sendEdit(conversationID: String, messageID: String, body: String) async throws {
+        try await resolve().sender.sendEdit(conversationID: conversationID, messageID: messageID, body: body)
+    }
+
+    func sendPin(conversationID: String, messageID: String, unpin: Bool) async throws {
+        try await resolve().sender.sendPin(conversationID: conversationID, messageID: messageID, unpin: unpin)
+    }
+
+    func acceptRequest(conversationID: String) async throws {
+        try await resolve().requests.accept(conversationID: conversationID)
+    }
+
+    func block(conversationID: String) async throws {
+        try await resolve().requests.block(conversationID: conversationID)
+    }
+
+    func unblock(conversationID: String) async throws {
+        try await resolve().requests.unblock(conversationID: conversationID)
+    }
+
+    func report(conversationID: String) async throws {
+        try await resolve().requests.report(conversationID: conversationID)
     }
 
     func sendAttachment(conversationID: String, draft: AttachmentDraft) async throws {
@@ -153,7 +190,11 @@ actor LiveConversationMessaging: ConversationMessaging {
             return parts
         }
         let opened = try database.database()
-        let messages = MessageStore(database: opened)
+        // Report (MSGR-5.7-IOS) deletes the conversation's messages; their stored attachment files go with them.
+        let messages = MessageStore(
+            database: opened,
+            attachmentFiles: EncryptedAttachmentFileRemover(store: attachmentStore)
+        )
         let profiles = profiles
         let credential = credential
         let client = MsgrClient(baseURL: baseURL, credential: credential)
@@ -171,6 +212,12 @@ actor LiveConversationMessaging: ConversationMessaging {
             messages: messages,
             sender: sender,
             receipts: ReadReceiptCoordinator(messages: messages, sender: sender),
+            requests: ConversationRequestActions(
+                client: client,
+                messages: messages,
+                conversations: ConversationStore(database: opened),
+                sender: sender
+            ),
             groups: groups,
             manager: GroupManager(groups: groups, sender: sender, client: client),
             downloader: AttachmentDownloader(

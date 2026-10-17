@@ -155,6 +155,8 @@ final class TimerUpdateTests: XCTestCase {
 
         clock.advance(seconds: 100)
         let bobConversation = try pair.bob.conversations.openOrCreateDirectConversation(aci: pair.alice.aci)
+        // Alice is new to Bob, so her text opened a message request (MSGR-5.7-IOS), which a view never marks read.
+        try pair.bob.conversations.acceptRequest(conversationID: bobConversation)
         try await ReadReceiptCoordinator(messages: pair.bob.messages, sender: pair.bob.sender)
             .conversationViewed(conversationID: bobConversation)
 

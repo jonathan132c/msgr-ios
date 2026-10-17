@@ -5,12 +5,16 @@ import SwiftUI
 /// its Verified slot and the timer subtitle ("Disappears after 1 week"), then Disappearing messages (opens the Timer
 /// screen, MSGR-5.3-IOS), Video call and Voice call — the calls present but disabled until MSGR-8.3-IOS. The
 /// avatar and name block is one button (at least 44 pt) that opens Verify safety number (MSGR-2.7-IOS); the accent
-/// check is drawn ONLY while `content.isVerified`.
+/// check is drawn ONLY while `content.isVerified`. MSGR-5.7-IOS: when `onBlock` is set (an accepted, unblocked chat)
+/// a 44 pt More menu offers Block.
 struct ConversationHeader: View {
     let content: ConversationHeaderContent
     let onBack: () -> Void
     var onVerify: () -> Void = {}
-    var onTimer: () -> Void = {}
+    var onBlock: (() -> Void)?
+    /// Disappearing messages; nil (the button disabled) while the chat is a pending request or blocked
+    /// (MSGR-5.7-IOS: a timer change is a message to the peer).
+    var onTimer: (() -> Void)? = {}
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -40,13 +44,32 @@ struct ConversationHeader: View {
                 systemName: "timer",
                 label: TimerPresenter.title,
                 identifier: "conversation-timer-button",
-                action: onTimer
+                action: { onTimer?() }
             )
+            .disabled(onTimer == nil)
             // Calling lands with MSGR-8.3-IOS.
             HeaderButton(systemName: "video", label: "Video call", identifier: "conversation-video-call") {}
                 .disabled(true)
             HeaderButton(systemName: "phone", label: "Voice call", identifier: "conversation-voice-call") {}
                 .disabled(true)
+            if let onBlock {
+                Menu {
+                    Button(role: .destructive, action: onBlock) {
+                        Label(ConversationPresenter.blockTitle, systemImage: "hand.raised")
+                    }
+                    .accessibilityIdentifier("conversation-menu-block")
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: ConversationStyle.iconSize, height: ConversationStyle.iconSize)
+                        .foregroundStyle(ConversationStyle.headerForeground)
+                        .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("More")
+                .accessibilityIdentifier("conversation-more")
+            }
         }
         .padding(.horizontal, ConversationStyle.headerInset)
         .frame(minHeight: ConversationStyle.headerHeight)

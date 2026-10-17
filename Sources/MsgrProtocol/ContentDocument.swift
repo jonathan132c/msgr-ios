@@ -3,7 +3,7 @@ import MsgrCore
 import MsgrStorage
 
 /// The plaintext both clients encrypt (MSGR-4.6-IOS; `docs/content-schema.md` is the cross-client contract and its
-/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has seven kinds:
+/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has ten kinds:
 ///
 /// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"},
 ///   "profileKey":"<base64>","expireTimerSeconds":<n>}` (`quote` absent when the text quotes nothing; `profileKey`,
@@ -16,6 +16,12 @@ import MsgrStorage
 /// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…","expireTimerSeconds":<n>}`
 ///   (MSGR-5.5-IOS; `body` is the optional caption, see `Attachment`; `expireTimerSeconds` as on a text, absent when
 ///   the sender's chat has no disappearing-message timer);
+/// - `{"v":1,"kind":"reaction","timestamp":<ms>,"targetTimestamp":<ms>,"targetAuthorAci":"…","emoji":"…",
+///   "remove":<bool>}` (MSGR-5.7-IOS: one reaction per sender per message, replaced on change, `remove` clears it);
+/// - `{"v":1,"kind":"edit","timestamp":<ms>,"targetTimestamp":<ms>,"body":"…"}` (MSGR-5.7-IOS: only the original
+///   sender's, within 24 h of the original);
+/// - `{"v":1,"kind":"pin","timestamp":<ms>,"targetTimestamp":<ms>,"targetAuthorAci":"…","unpin":<bool>}`
+///   (MSGR-5.7-IOS: at most 3 pinned per 1:1 chat);
 /// - `{"v":1,"kind":"groupKey","groupId":"…","key":"<base64, 32 bytes>","revision":<n>}` (MSGR-6.3-IOS, always 1:1);
 /// - `{"v":1,"kind":"senderKeyDistribution","groupId":"…","distributionMessage":"<base64>"}` (MSGR-6.3-IOS, always
 ///   1:1: the sender's LibSignalClient `SenderKeyDistributionMessage` for distribution id = the group id).
@@ -50,6 +56,17 @@ public enum ContentDocument: Equatable, Sendable {
         }
     }
 
+    /// The message a reaction or pin refers to: its content timestamp and its author's aci (lowercase UUID).
+    public struct Target: Equatable, Sendable {
+        public let timestamp: Int64
+        public let authorAci: String
+
+        public init(timestamp: Int64, authorAci: String) {
+            self.timestamp = timestamp
+            self.authorAci = authorAci
+        }
+    }
+
     /// A profile key's only valid length in bytes.
     public static let profileKeyLength = 32
 
@@ -63,6 +80,14 @@ public enum ContentDocument: Equatable, Sendable {
     case typing(TypingAction, timestamp: Int64)
     /// The sender changed the chat's disappearing-message timer to `expireTimerSeconds` (0 = Off).
     case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
+    /// `sender` reacted with `emoji` to the message (`targetTimestamp`, `targetAuthorAci`), or took that reaction back
+    /// (`remove`). `timestamp` is the reaction's own send time.
+    case reaction(timestamp: Int64, target: Target, emoji: String, remove: Bool)
+    /// The sender replaced the body of its own message at `targetTimestamp` with `body`; `timestamp` is the edit's own
+    /// send time (the 24 h window is measured from the original to it).
+    case edit(timestamp: Int64, targetTimestamp: Int64, body: String)
+    /// The sender pinned (or, with `unpin`, unpinned) the message `target`; `timestamp` is the pin's own send time.
+    case pin(timestamp: Int64, target: Target, unpin: Bool)
     /// The group key of `groupId` at `revision` (MSGR-6.3-IOS): 32 bytes, sent 1:1 to each member device when it is
     /// added and to every remaining one when the key rotates after a removal.
     case groupKey(groupId: String, key: Data, revision: Int)
@@ -101,6 +126,11 @@ public enum ContentDocument: Equatable, Sendable {
         var type: String?
         var timestamps: [Int64]?
         var action: String?
+        var targetTimestamp: Int64?
+        var targetAuthorAci: String?
+        var emoji: String?
+        var remove: Bool?
+        var unpin: Bool?
         var profileKey: LenientString?
         var attachments: [AttachmentWire]?
         var expireTimerSeconds: Int?
@@ -139,6 +169,8 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "timerUpdate"
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
+            case .reaction, .edit, .pin:
+                setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
                 self.groupId = groupId
@@ -151,6 +183,38 @@ public enum ContentDocument: Equatable, Sendable {
             case .unsupported:
                 break
             }
+        }
+
+        /// The reaction / edit / pin fields (MSGR-5.7-IOS); kept out of `init` for its complexity limit.
+        private mutating func setInteraction(_ document: ContentDocument) {
+            switch document {
+            case let .reaction(timestamp, target, emoji, remove):
+                kind = "reaction"
+                self.timestamp = timestamp
+                targetTimestamp = target.timestamp
+                targetAuthorAci = target.authorAci
+                self.emoji = emoji
+                self.remove = remove
+            case let .edit(timestamp, targetTimestamp, body):
+                kind = "edit"
+                self.timestamp = timestamp
+                self.targetTimestamp = targetTimestamp
+                self.body = body
+            case let .pin(timestamp, target, unpin):
+                kind = "pin"
+                self.timestamp = timestamp
+                targetTimestamp = target.timestamp
+                targetAuthorAci = target.authorAci
+                self.unpin = unpin
+            default:
+                break
+            }
+        }
+
+        /// The target of a reaction or pin: both fields present, the aci non-blank.
+        private var target: Target? {
+            guard let targetTimestamp, let targetAuthorAci, !targetAuthorAci.isEmpty else { return nil }
+            return Target(timestamp: targetTimestamp, authorAci: targetAuthorAci)
         }
 
         var document: ContentDocument {
@@ -190,6 +254,15 @@ public enum ContentDocument: Equatable, Sendable {
             case "timerUpdate":
                 guard let timestamp, let expireTimerSeconds, expireTimerSeconds >= 0 else { break }
                 return .timerUpdate(timestamp: timestamp, expireTimerSeconds: expireTimerSeconds)
+            case "reaction":
+                guard let timestamp, let target, let emoji, ReactionEmoji.isValid(emoji) else { break }
+                return .reaction(timestamp: timestamp, target: target, emoji: emoji, remove: remove ?? false)
+            case "edit":
+                guard let timestamp, let targetTimestamp, let body else { break }
+                return .edit(timestamp: timestamp, targetTimestamp: targetTimestamp, body: body)
+            case "pin":
+                guard let timestamp, let target else { break }
+                return .pin(timestamp: timestamp, target: target, unpin: unpin ?? false)
             case "groupKey":
                 guard let groupId, !groupId.isEmpty, let key, key.count == 32, let revision,
                       revision >= 0 else { break }

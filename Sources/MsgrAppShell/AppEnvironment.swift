@@ -169,6 +169,13 @@ struct AppEnvironment: Sendable {
         )
     }
 
+    #if DEBUG
+        /// The UI-test chats fixtures that seed the conversation screen (and get the fixture's clock and locale).
+        private static let conversationFixtures: [UITestLaunchMode.ChatsFixture] = [
+            .conversation, .conversationPinned, .conversationAttachments,
+        ]
+    #endif
+
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
     /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use, and
     /// safety numbers come from `LiveSafetyNumbers` (MSGR-2.7-IOS) for the same credential. A DEBUG UI-test launch
@@ -180,8 +187,10 @@ struct AppEnvironment: Sendable {
     @MainActor
     func makeConversation(conversationID: String, credential: DeviceCredential) -> ConversationModel {
         let launchDatabase = database
+        // Delete for me (MSGR-5.7-IOS) removes the message's stored attachment files through this store.
+        let files = attachmentFiles
         let makeStore: @Sendable () throws(MsgrStorageError) -> MessageStore = {
-            try MessageStore(database: launchDatabase.database())
+            try MessageStore(database: launchDatabase.database(), attachmentFiles: files)
         }
         // Local file access is the real encrypted store in every launch: it never reaches the network.
         let attachments = LocalConversationAttachmentAccess(database: launchDatabase, store: attachmentStore)
@@ -190,7 +199,7 @@ struct AppEnvironment: Sendable {
                 let fixture = UITestLaunchMode.chatsFixture()
                 let fixtureMessaging: any ConversationMessaging = UITestConversationMessaging.isActive
                     ? UITestConversationMessaging(database: launchDatabase) : NoopConversationMessaging()
-                guard fixture == .conversation || fixture == .conversationAttachments else {
+                guard let fixture, Self.conversationFixtures.contains(fixture) else {
                     // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
                     return ConversationModel(
                         conversationID: conversationID,

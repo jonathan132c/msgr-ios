@@ -1,0 +1,86 @@
+import Foundation
+import MsgrAPI
+import MsgrStorage
+
+/// What a decrypted 1:1 content document means for storage. Kept apart from `EnvelopeProcessor` so the actor stays
+/// within the type and file length limits; pure mapping, no I/O.
+extension EnvelopeProcessor {
+    /// What `document` means for storage; an unsupported document without a timestamp of its own takes the envelope's.
+    static func content(_ document: ContentDocument, envelope: IncomingEnvelope) -> IncomingContent {
+        if let interaction = interactionContent(document) {
+            return interaction
+        }
+        return switch document {
+        case let .text(timestamp, body, quote, profileKey, timer):
+            .text(
+                timestamp: timestamp,
+                body: body,
+                quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+                profileKey: profileKey,
+                expireTimerSeconds: timer
+            )
+        case let .attachment(timestamp, body, attachments, timer):
+            .attachment(
+                timestamp: timestamp,
+                body: body,
+                attachments: attachments.map(pendingAttachment),
+                expireTimerSeconds: timer
+            )
+        case let .timerUpdate(timestamp, seconds):
+            .timerUpdate(timestamp: timestamp, expireTimerSeconds: seconds)
+        case let .receipt(type, timestamps):
+            .receipt(type, timestamps: timestamps)
+        case let .typing(action, _):
+            .typing(started: action == .started)
+        case let .groupKey(groupID, key, revision):
+            .groupKey(groupID: groupID, key: key, revision: revision)
+        case let .unsupported(timestamp):
+            .unsupported(timestamp: timestamp ?? envelope.timestamp)
+        default:
+            // `senderKeyDistribution`, reached only when `receiveSenderKey` refused it: kept as Unsupported, never
+            // dropped (the interaction kinds returned above).
+            .unsupported(timestamp: envelope.timestamp)
+        }
+    }
+
+    /// A reaction, edit or pin (MSGR-5.7-IOS) as storage applies it; nil for every other kind.
+    private static func interactionContent(_ document: ContentDocument) -> IncomingContent? {
+        switch document {
+        case let .reaction(timestamp, target, emoji, remove):
+            .reaction(
+                target: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci),
+                emoji: emoji,
+                remove: remove,
+                timestamp: timestamp
+            )
+        case let .edit(timestamp, targetTimestamp, body):
+            .edit(targetTimestamp: targetTimestamp, body: body, timestamp: timestamp)
+        case let .pin(timestamp, target, unpin):
+            .pin(
+                target: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci),
+                unpin: unpin,
+                timestamp: timestamp
+            )
+        default:
+            nil
+        }
+    }
+
+    /// One received attachment as a `pending` row: downloaded only after the ack (`AttachmentDownloader`).
+    private static func pendingAttachment(_ file: ContentDocument.Attachment) -> NewAttachment {
+        NewAttachment(
+            remoteID: file.attachmentId,
+            contentType: file.contentType,
+            fileName: file.fileName,
+            size: file.size,
+            durationMs: file.duration,
+            width: file.width,
+            height: file.height,
+            viewOnce: file.viewOnce,
+            digest: file.digest,
+            transportKey: file.key,
+            transportNonce: file.nonce,
+            state: .pending
+        )
+    }
+}

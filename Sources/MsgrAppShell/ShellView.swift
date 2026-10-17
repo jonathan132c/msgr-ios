@@ -31,6 +31,10 @@ import SwiftUI
 /// `msgrBlockScreenshots` for every `.msgrSensitiveScreen` below. The Privacy screen's Username row pushes the Username
 /// screen (MSGR-4.9-IOS), built per push by `usernameFactory`.
 ///
+/// Every launch of a registered device (and a completed registration or recovered launch) reconciles the local block
+/// flags with the server's block list (`AppEnvironment.reconcileBlocks`, MSGR-5.7-IOS), best-effort, never in a UI-test
+/// launch.
+///
 /// Profiles (MSGR-2.9-IOS): a registered launch and a registration completion both create the account's one profile
 /// key off the main actor (`AppEnvironment.prepareProfiles`), so an account upgraded from build 8 gets its key without
 /// re-registering. The Settings tab's Profile and Notifications rows push their screens (`profileFactory`,
@@ -68,6 +72,7 @@ public struct ShellView: View {
             let lock = environment.makeAppLock()
             _appLock = State(initialValue: lock)
             _privacy = State(initialValue: environment.makePrivacySettings(credential: credential, appLock: lock))
+            environment.reconcileBlocks(credential: credential)
             let expiry = environment.makeExpiryJob()
             live?.expiryJob = expiry
             _expiryJob = State(initialValue: expiry)
@@ -189,6 +194,7 @@ public struct ShellView: View {
         let lock = environment.makeAppLock()
         appLock = lock
         privacy = environment.makePrivacySettings(credential: credential, appLock: lock)
+        environment.reconcileBlocks(credential: credential)
         let expiry = environment.makeExpiryJob()
         live?.expiryJob = expiry
         expiryJob = expiry

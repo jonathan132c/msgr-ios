@@ -13,9 +13,9 @@
     /// DEBUG builds only: lets a UI test pick the app's keychain with a launch argument, so it can show registration
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
     /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
-    /// `artboard-no-request`, `conversation`, `conversation-attachments`, `group` or `empty`) in a throwaway database
-    /// (and, for attachments, a throwaway encrypted attachment store). The whole file is compiled out of
-    /// Release, so no
+    /// `artboard-no-request`, `conversation`, `conversation-pinned`, `conversation-attachments`, `group` or `empty`)
+    /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store). The whole file is
+    /// compiled out of Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"
@@ -140,6 +140,8 @@
             case artboardNoRequest = "artboard-no-request"
             /// The Conversation artboard's chat with Mara Okafor (`ConversationFixture`), besides Note to Self.
             case conversation
+            /// The same chat with three pins (after a fourth released the oldest) and reactions (MSGR-5.7-IOS).
+            case conversationPinned = "conversation-pinned"
             /// The same chat plus an incoming view-once photo and an incoming 42-second voice message, their bytes
             /// sealed into the throwaway attachment store (MSGR-5.5-IOS).
             case conversationAttachments = "conversation-attachments"
@@ -206,6 +208,13 @@
                     includeRequest: fixture == .artboard
                 )
             }
+            if fixture == .conversationPinned {
+                try ConversationFixture.seedPinned(
+                    conversations: ConversationStore(database: database),
+                    messages: MessageStore(database: database),
+                    calendar: fixtureCalendar
+                )
+            }
             if fixture == .group {
                 try GroupInfoFixture.seed(
                     groups: GroupStore(database: database),
@@ -221,19 +230,28 @@
                 )
             }
             if fixture == .conversationAttachments {
-                guard let photo = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.photo()),
-                      let voice = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.voice())
-                else { throw .couldNotOpenDatabase }
-                try ConversationFixture.seedAttachments(
-                    messages: MessageStore(database: database),
-                    calendar: fixtureCalendar,
-                    viewOncePhoto: photo,
-                    voice: voice
-                )
-                UITestAttachmentProbe.recordViewOncePhoto(attachmentStore.url(for: photo.fileID))
+                try seedAttachments(into: database, attachmentStore: attachmentStore)
             }
             try UITestConversationMessaging.seed(database)
             return database
+        }
+
+        /// The `conversation-attachments` fixture's files: a view-once photo and a voice message, sealed into
+        /// `attachmentStore` and attached to the seeded conversation.
+        private static func seedAttachments(
+            into database: MsgrDatabase,
+            attachmentStore: EncryptedAttachmentStore
+        ) throws(MsgrStorageError) {
+            guard let photo = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.photo()),
+                  let voice = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.voice())
+            else { throw .couldNotOpenDatabase }
+            try ConversationFixture.seedAttachments(
+                messages: MessageStore(database: database),
+                calendar: fixtureCalendar,
+                viewOncePhoto: photo,
+                voice: voice
+            )
+            UITestAttachmentProbe.recordViewOncePhoto(attachmentStore.url(for: photo.fileID))
         }
 
         /// The in-memory keychain the launch arguments ask for, or nil to use the real one.

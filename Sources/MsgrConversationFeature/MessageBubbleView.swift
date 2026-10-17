@@ -6,12 +6,17 @@ import SwiftUI
 /// or a centred, muted system line. Dragging a bubble right past `swipeToQuoteDistance` quotes it (`onQuote`);
 /// VoiceOver gets the same as a Reply action. An attachment message (MSGR-5.5-IOS) draws its files above the caption
 /// (`AttachmentContentView`); a view-once photo draws as the dashed `ViewOnceBubble` instead of a bubble.
+///
+/// MSGR-5.7-IOS: a long press opens the context menu (`MessageContextMenu`: the six-emoji quick row, More, Reply, Edit
+/// for own messages under 24 h, Pin / Unpin, Copy, Delete for me), and the reactions draw as pills under the bubble.
 struct MessageBubbleView: View {
     let row: ConversationRow
     let model: ConversationModel
     let onQuote: () -> Void
     /// Reset secure session, for a system row whose `action` offers it.
     var onResetSession: () -> Void = {}
+    /// The context menu's actions; nil offers no menu (a system row, or a chat that is a request or blocked).
+    var menu: MessageMenuActions?
 
     @State private var dragOffset: CGFloat = 0
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
@@ -42,13 +47,27 @@ struct MessageBubbleView: View {
             systemRow
         case .incoming:
             HStack(spacing: 0) {
-                bubble
+                bubbleWithReactions(alignment: .leading)
                 Spacer(minLength: 0)
             }
         case .outgoing:
             HStack(spacing: 0) {
                 Spacer(minLength: 0)
+                bubbleWithReactions(alignment: .trailing)
+            }
+        }
+    }
+
+    private func bubbleWithReactions(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: ConversationStyle.reactionRowSpacing) {
+            if let menu {
                 bubble
+                    .contextMenu { MessageContextMenu(row: row, actions: menu) }
+            } else {
+                bubble
+            }
+            if !row.reactions.isEmpty {
+                ReactionPillRow(rowID: row.id, pills: row.reactions)
             }
         }
     }

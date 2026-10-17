@@ -73,6 +73,25 @@ final class DeliveryCoordinatorDrainTests: XCTestCase {
         XCTAssertEqual(drains.value, 1, "afterDrain runs once, after the last page")
     }
 
+    /// MSGR-5.7-IOS AC5: an envelope from a blocked aci that still arrives (sent before the block) is acked with
+    /// `DELETE /messages/{guid}` and leaves no message row and no new-text notification.
+    func testAnEnvelopeFromABlockedAciIsDeletedWithoutARow() async throws {
+        let pair = try await DeliveryFixture.pair(in: XCTUnwrap(directory))
+        let bob = pair.bob
+        let sent = try await DeliveryFixture.envelopes(pair, ["blocked"])
+        let bobConversation = try bob.conversations.openOrCreateDirectConversation(aci: pair.alice.aci)
+        try bob.conversations.setBlocked(true, conversationID: bobConversation)
+        try bob.server.on(DeliveryFixture.getMessages, DeliveryFixture.page(sent, more: false))
+        bob.server.on(DeliveryFixture.delete(sent[0].guid), ProtocolFixture.accepted)
+        let coordinator = try track(DeliveryFixture.coordinator(bob))
+
+        let result = try await coordinator.drain()
+
+        XCTAssertEqual(DeliveryFixture.deletedGuids(bob), [sent[0].guid], "acked")
+        XCTAssertEqual(try ProtocolFixture.rows(bob.database, "SELECT count(*) FROM messages"), 0)
+        XCTAssertEqual(result.newTexts, [])
+    }
+
     func testAFailedDeleteStopsTheDrainWithoutCallingAfterDrain() async throws {
         let pair = try await DeliveryFixture.pair(in: XCTUnwrap(directory))
         let bob = pair.bob

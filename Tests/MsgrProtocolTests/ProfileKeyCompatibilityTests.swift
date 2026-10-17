@@ -44,12 +44,14 @@ final class ProfileKeyCompatibilityTests: XCTestCase {
         let (alice, bob, key) = (pair.alice, pair.bob, pair.key)
         let conversation = try alice.conversations.openOrCreateDirectConversation(aci: bob.aci)
         let sentID = try await alice.sender.sendText(conversationID: conversation, body: "hello")
+        // Bob already has the chat, so Alice's text is not a message request (MSGR-5.7-IOS holds a request's receipt).
+        _ = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
 
         let outcome = try await bob.processor.process(MessagingFixture.lastEnvelope(from: alice, to: bob))
-        guard case let .storedText(bobMessageID, receiptSent) = outcome else {
+        guard case let .storedText(bobMessageID, receipt) = outcome else {
             return XCTFail("unexpected \(outcome)")
         }
-        XCTAssertTrue(receiptSent, "the keyed text was not acknowledged")
+        XCTAssertEqual(receipt, .sent, "the keyed text was not acknowledged")
         XCTAssertEqual(try MessagingFixture.column(bob.database, "body", messageID: bobMessageID) as String?, "hello")
         XCTAssertEqual(try PeerProfileStore(database: bob.database).profile(aci: alice.aci)?.profileKey, key)
 

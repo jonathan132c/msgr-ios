@@ -1,9 +1,10 @@
 # Content document schema (v1)
 
 The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt, typing indicator,
-disappearing-message timer change, attachment message or group key / sender-key hand-off, and for one group message
-(MSGR-4.6-IOS; timers MSGR-5.3-IOS; attachments MSGR-5.5-IOS; groups MSGR-6.3-IOS).
-MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vectors below are pinned on iOS by
+disappearing-message timer change, attachment message, reaction, edit, pin or group key / sender-key hand-off, and for
+one group message (MSGR-4.6-IOS; timers MSGR-5.3-IOS; attachments MSGR-5.5-IOS; reactions, edits and pins
+MSGR-5.7-IOS; groups MSGR-6.3-IOS). MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the
+vectors below are pinned on iOS by
 `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which reads this file.
 
 ## Shapes
@@ -16,11 +17,16 @@ MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the vect
 | `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
 | `timerUpdate` | `v`, `kind`, `timestamp`, `expireTimerSeconds` | MSGR-5.3-IOS: the sender changed the chat's disappearing-message timer to `expireTimerSeconds` seconds (`0` = off; the Timer screen offers 30, 300, 3600, 28800, 86400, 604800, 2419200 or a custom 1 – 2419200). The receiver stores it on the conversation and shows "<Name> set disappearing messages to <label>" (or "<Name> turned off disappearing messages"). A missing or negative `expireTimerSeconds` makes it Unsupported. |
 | `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. |
+| `reaction` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `emoji`, `remove` | The sender reacted with `emoji` (non-empty) to the message whose content `timestamp` is `targetTimestamp` and whose author is `targetAuthorAci`. One reaction per sender per message: a new one replaces the sender's previous one; `remove: true` clears it. `timestamp` is the reaction's own send time. |
+| `edit` | `v`, `kind`, `timestamp`, `targetTimestamp`, `body` | The sender replaced the body of ITS OWN message at `targetTimestamp` with `body`. A receiver accepts it only from that message's author and only when `timestamp` is no more than 24 h (86 400 000 ms) after `targetTimestamp`; anything else is dropped and shown as a "dropped content" system row. The previous body is kept locally for the Edited history. |
+| `pin` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `unpin` | The sender pinned (`unpin: false`) or unpinned (`unpin: true`) the message (`targetTimestamp`, `targetAuthorAci`) for both sides of the 1:1 chat. At most 3 messages are pinned per chat: a fourth pin releases the oldest. |
 | `groupKey` | `v`, `kind`, `groupId`, `key`, `revision` | MSGR-6.3-IOS, always sent **1:1** (never in a group fan-out): the group key of `groupId` (the server's lowercase UUID) at server `revision`. `key` is the 32-byte key, standard base64 with padding. A creator or admin sends it to each member device when the member is added or approved, and a new one to every remaining member whenever an active member is removed (the state is re-sealed under it in the same `PATCH`). A receiver stores it when it does not know the group yet or the sender is an active member and `revision` is not older than its own; a different key forgets every sender key of the group. A key that is not 32 bytes, a negative `revision` or an empty `groupId` makes it Unsupported. |
 | `senderKeyDistribution` | `v`, `kind`, `groupId`, `distributionMessage` | MSGR-6.3-IOS, always sent **1:1**: the sender's LibSignalClient `SenderKeyDistributionMessage` (`serialize()`, standard base64) for distribution id = `groupId`. Sent to every member before the sender's first group message and again after every key rotation. A receiver processes it into its sender-key store (`processSenderKeyDistributionMessage`); one whose distribution id is not `groupId` is Unsupported. |
 | `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds` | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
 
-`v` is always `1`.
+`v` is always `1`. `remove` and `unpin` are always written; a reader treats an absent one as `false`. A reaction or pin
+names a message by (`targetTimestamp`, `targetAuthorAci`): in a 1:1 chat the author is either the sender of the
+reaction / pin (the peer) or the receiver itself.
 
 ### Profile keys (MSGR-2.9-IOS)
 
@@ -215,6 +221,56 @@ Padded length: 160 bytes.
 
 (68 bytes before padding.)
 
+### Reaction
+
+Padded length: 320 bytes.
+
+```json
+{"emoji":"❤️","kind":"reaction","remove":false,"targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000420000,"v":1}
+```
+
+(172 bytes before padding.)
+
+### Reaction removed
+
+Padded length: 320 bytes.
+
+```json
+{"emoji":"❤️","kind":"reaction","remove":true,"targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000480000,"v":1}
+```
+
+(171 bytes before padding.)
+
+### Edit
+
+Padded length: 160 bytes.
+
+```json
+{"body":"Yes, reading it now. Sending notes at 9.","kind":"edit","targetTimestamp":1800000240000,"timestamp":1800000540000,"v":1}
+```
+
+(129 bytes before padding.)
+
+### Pin
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"pin","targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000600000,"unpin":false,"v":1}
+```
+
+(149 bytes before padding.)
+
+### Unpin
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"pin","targetAuthorAci":"5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21","targetTimestamp":1800000000000,"timestamp":1800000660000,"unpin":true,"v":1}
+```
+
+(148 bytes before padding.)
+
 ### Photo attachment (view once)
 
 Padded length: 480 bytes.
@@ -294,3 +350,5 @@ Padded length: 160 bytes.
 ```
 
 (64 bytes before padding.)
+
+Reaction emoji validation: exactly one emoji grapheme, at most 64 UTF-8 bytes. Emoji presentation, skin tones, ZWJ sequences, regional-indicator flags and keycaps are accepted; free text, control characters and oversized sequences are unsupported. The same validation protects local and received reaction writes.

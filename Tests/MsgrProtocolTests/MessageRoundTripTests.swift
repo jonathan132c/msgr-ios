@@ -27,6 +27,8 @@ final class MessageRoundTripTests: XCTestCase {
         bob.server.on(bob.putMessages(to: alice.aci), ProtocolFixture.accepted)
 
         let conversation = try alice.conversations.openOrCreateDirectConversation(aci: bob.aci)
+        // Bob knows Alice: an accepted chat, so his delivery receipt is not held (MSGR-5.7-IOS).
+        _ = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
         let sentID = try await alice.sender.sendText(conversationID: conversation, body: "hello")
 
         // The server saw only ciphertext: one prekey message for Bob's one device, without the plaintext bytes.
@@ -44,7 +46,7 @@ final class MessageRoundTripTests: XCTestCase {
         guard case let .storedText(bobMessageID, receiptSent) = outcome else {
             return XCTFail("unexpected \(outcome)")
         }
-        XCTAssertTrue(receiptSent)
+        XCTAssertEqual(receiptSent, .sent)
         XCTAssertEqual(try MessagingFixture.column(bob.database, "body", messageID: bobMessageID) as String?, "hello")
         XCTAssertEqual(
             try MessagingFixture.column(bob.database, "direction", messageID: bobMessageID) as String?,

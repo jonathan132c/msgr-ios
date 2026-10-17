@@ -60,6 +60,9 @@ final class ProfileLifecycleTests: XCTestCase {
         }
         let bobConversation = try XCTUnwrap(found)
         XCTAssertNil(try bob.messages.snapshot(conversationID: bobConversation).title)
+        // A build-8 conversation is an accepted chat (v10_interactions_requests backfills it so); the text above made
+        // it a message request (MSGR-5.7-IOS), which the chat list would not show.
+        try bob.conversations.acceptRequest(conversationID: bobConversation)
 
         // Alice upgrades: one key, wired into her sender.
         let aliceProfiles = ProfileStore(database: alice.database)

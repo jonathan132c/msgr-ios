@@ -11,11 +11,17 @@ import SwiftUI
 /// model report the conversation viewed (read receipts). Tapping the header's avatar and name pushes Verify safety
 /// number (MSGR-2.7-IOS) onto the surrounding navigation stack; its timer button pushes Disappearing messages
 /// (MSGR-5.3-IOS).
+///
+/// MSGR-5.7-IOS: the pinned banner sits above the list (a tap scrolls to the pinned message and advances the counter),
+/// each bubble has the long-press menu, More opens the emoji sheet, and the header's More menu offers Block in an
+/// accepted chat.
 public struct ConversationView: View {
     @Bindable private var model: ConversationModel
     private let onBack: @MainActor () -> Void
     /// The pushed Verify screen's model, built once per push.
     @State private var safetyNumber: SafetyNumberModel?
+    /// The message More reactions is open for.
+    @State private var reactionTarget: ReactionTarget?
     /// The pushed Timer screen's model (MSGR-5.3-IOS), built once per push.
     @State private var timer: TimerModel?
     /// The pushed Group info screen's model (MSGR-6.3-IOS), built once per push.
@@ -38,9 +44,10 @@ public struct ConversationView: View {
                 content: model.header,
                 onBack: onBack,
                 onVerify: openHeaderDestination,
-                onTimer: { timer = model.makeTimerModel() }
+                onBlock: blockAction,
+                onTimer: timerAction
             )
-            messageList
+            pinnedAndMessages
             ComposerView(model: model)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -57,6 +64,12 @@ public struct ConversationView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             model.isAppActive = phase == .active
+        }
+        .sheet(item: $reactionTarget) { target in
+            ReactionPickerSheet { emoji in
+                model.react(messageID: target.id, emoji: emoji)
+                reactionTarget = nil
+            }
         }
         .sheet(isPresented: previewingAttachment) {
             if let draft = model.attachmentDraft {
@@ -173,6 +186,56 @@ public struct ConversationView: View {
         }
     }
 
+    /// The header's Block, offered only in an accepted, unblocked 1:1 chat (a group, MSGR-6.3-IOS, has no peer to
+    /// block).
+    private var blockAction: (() -> Void)? {
+        guard !model.isGroup,
+              model.composerMode == .compose || model.composerMode == .safetyNumberChanged
+        else { return nil }
+        let model = model
+        return { model.block() }
+    }
+
+    /// The header's Disappearing messages: nil (disabled) while the chat is a pending request or blocked, since a
+    /// timer change is sent to the peer (MSGR-5.7-IOS; `MessageSender.sendTimerUpdate` refuses it too).
+    private var timerAction: (() -> Void)? {
+        guard model.composerMode != .messageRequest, model.composerMode != .blocked else { return nil }
+        return { timer = model.makeTimerModel() }
+    }
+
+    /// The pinned banner over the message list; a tap scrolls to the pinned message and advances the counter.
+    private var pinnedAndMessages: some View {
+        ScrollViewReader { proxy in
+            VStack(spacing: 0) {
+                if let banner = model.pinnedBanner {
+                    PinnedBannerView(content: banner) {
+                        if let target = model.tapPinnedBanner() {
+                            withAnimation(.snappy) { proxy.scrollTo(target, anchor: .center) }
+                        }
+                    }
+                }
+                messageList
+            }
+        }
+    }
+
+    /// The long-press menu's actions for `row`; nil for a system row and while the chat is a request or blocked.
+    private func menu(for row: ConversationRow) -> MessageMenuActions? {
+        guard row.kind != .system, model.composerMode != .messageRequest, model.composerMode != .blocked else {
+            return nil
+        }
+        return MessageMenuActions(
+            canEdit: model.canEdit(row),
+            react: { model.react(messageID: row.id, emoji: $0) },
+            more: { reactionTarget = ReactionTarget(id: row.id) },
+            reply: { model.quote(messageID: row.id) },
+            edit: { model.beginEdit(messageID: row.id) },
+            togglePin: { model.togglePin(messageID: row.id) },
+            copy: { MessagePasteboard.copy(row.text) },
+            deleteForMe: { model.deleteForMe(messageID: row.id) }
+        )
+    }
+
     private var messageList: some View {
         ScrollViewReader { proxy in
             GeometryReader { viewport in
@@ -192,8 +255,12 @@ public struct ConversationView: View {
         let lastMessageID: String?
         let height: CGFloat
     }
+}
 
-    private var messageScrollView: some View {
+/// The message list's content: the bubbles, then the one-line notices under them. Kept apart from the view's body so
+/// `ConversationView` stays within the type length limit.
+private extension ConversationView {
+    var messageScrollView: some View {
         ScrollView {
             LazyVStack(spacing: ConversationStyle.messageSpacing) {
                 ForEach(model.rows) { row in
@@ -201,8 +268,25 @@ public struct ConversationView: View {
                         row: row,
                         model: model,
                         onQuote: { model.quote(messageID: row.id) },
-                        onResetSession: { model.resetSecureSession() }
+                        onResetSession: { model.resetSecureSession() },
+                        menu: menu(for: row)
                     )
+                    .id(row.id)
+                }
+                if let notice = model.requestNotice {
+                    Text(notice)
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.systemText)
+                        .frame(maxWidth: .infinity)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("conversation-request-notice")
+                }
+                if model.interactionFailed {
+                    Text("That could not be done. Try again.")
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.systemText)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityIdentifier("conversation-interaction-failed")
                 }
                 if let typing = model.typingText {
                     Text(typing)
@@ -244,4 +328,9 @@ public struct ConversationView: View {
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("conversation-messages")
     }
+}
+
+/// The message More reactions is open for.
+private struct ReactionTarget: Identifiable {
+    let id: String
 }

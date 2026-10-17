@@ -40,25 +40,12 @@ extension MessageStore {
             try applyUnsupported(timestamp: timestamp, from: source, db: db)
         case let .undecryptable(timestamp):
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
+        case .reaction, .edit, .pin:
+            try applyInteraction(content, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
-        case let .groupText(groupID, timestamp, body, quote, timer):
-            try applyGroupText(
-                groupID: groupID,
-                IncomingText(
-                    timestamp: timestamp,
-                    body: body,
-                    quote: quote,
-                    profileKey: nil,
-                    expireTimerSeconds: timer
-                ),
-                from: source,
-                db: db
-            )
-        case let .groupKey(groupID, key, revision):
-            try applyGroupKey(groupID: groupID, key: key, revision: revision, from: source, db: db)
-        case let .senderKeyDistribution(groupID):
-            .senderKeyRecorded(groupID: groupID.lowercased())
+        case .groupText, .groupKey, .senderKeyDistribution:
+            try applyGroupContent(content, from: source, db: db)
         }
     }
 
@@ -174,7 +161,7 @@ extension MessageStore {
     }
 
     /// Inserts a body-less incoming system row of `type` in the sender's direct conversation (created when absent).
-    private static func insertSystemRow(
+    static func insertSystemRow(
         _ type: SystemMessageType,
         timestamp: Int64,
         from source: EnvelopeSource,
@@ -212,7 +199,11 @@ extension MessageStore {
     }
 
     /// The direct conversation with `aci` (lowercased), created when none exists: with the default timer for new
-    /// chats, titled with the peer's known name (MSGR-2.9-IOS `PeerProfileStore`), untitled when none is known.
+    /// chats, titled with the peer's known name (MSGR-2.9-IOS `PeerProfileStore`), untitled when none is known. Only
+    /// the RECEIVE path creates through here, so a conversation it creates is a message request (MSGR-5.7-IOS): an
+    /// incoming envelope from an aci with no conversation — and so no message this device ever sent it — is
+    /// `pending`. A conversation the user starts is created by `ConversationStore.openOrCreateDirectConversation`,
+    /// `accepted`.
     static func directConversation(_ db: Database, creatingFor aci: String) throws -> String {
         if let existing = try directConversation(db, of: aci) {
             return existing
@@ -220,8 +211,8 @@ extension MessageStore {
         let id = UUID().uuidString.lowercased()
         try db.execute(
             sql: """
-            INSERT INTO conversations (id, kind, recipient_aci, timer_seconds)
-            VALUES (?, 'direct', ?, \(defaultTimerSQL))
+            INSERT INTO conversations (id, kind, recipient_aci, request_state, timer_seconds)
+            VALUES (?, 'direct', ?, 'pending', \(defaultTimerSQL))
             """,
             arguments: [id, aci]
         )
@@ -301,41 +292,33 @@ extension MessageStore {
             sql: "SELECT updated_at FROM conversation_typing WHERE conversation_id = ?",
             arguments: [conversationID]
         )
-        let rows = try Row.fetchAll(
-            db,
-            sql: """
-            SELECT * FROM (
-                SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
-                    m.quote_text, m.rowid AS row_order, \(groupSenderNameSQL) AS sender_name,
-                    CASE
-                        WHEN m.quote_timestamp IS NULL THEN NULL
-                        WHEN m.quote_author_aci = c.recipient_aci THEN 'peer'
-                        WHEN EXISTS (
-                            SELECT 1 FROM messages o
-                            WHERE o.conversation_id = m.conversation_id AND o.direction = 'outgoing'
-                                AND o.timestamp = m.quote_timestamp
-                        ) THEN 'me'
-                        ELSE 'unknown'
-                    END AS quote_author
-                FROM messages m JOIN conversations c ON c.id = m.conversation_id
-                WHERE m.conversation_id = ?
-                ORDER BY m.timestamp DESC, m.rowid DESC
-                LIMIT ?
-            )
-            ORDER BY timestamp, row_order
-            """,
-            arguments: [conversationID, limit]
-        )
-        let attachments = try descriptors(db, messageIDs: rows.map { row -> String in row["id"] })
+        let rows = try Row.fetchAll(db, sql: snapshotRowsSQL, arguments: [conversationID, limit])
+        let ids = rows.map { row -> String in row["id"] }
+        let reactions = try fetchReactions(db, messageIDs: ids)
+        let attachments = try descriptors(db, messageIDs: ids)
+        guard let requestState = ConversationRequestState(rawValue: conversation["request_state"]) else {
+            throw MsgrStorageError.corruptRecord
+        }
+        let kind: String = conversation["kind"]
         return try ConversationSnapshot(
             id: conversation["id"],
             title: conversation["title"],
             isVerified: conversation["is_verified"],
             timerSeconds: conversation["timer_seconds"],
             typingSince: typingSince,
-            messages: rows.map { try message(from: $0, attachments: attachments) },
+            messages: rows.map { row in
+                let id: String = row["id"]
+                return try snapshotMessage(
+                    from: row,
+                    reactions: reactions[id] ?? [],
+                    attachments: attachments[id] ?? []
+                )
+            },
             safetyNumberChanged: conversation["safety_number_changed"],
-            isGroup: (conversation["kind"] as String) == ConversationKind.group.rawValue
+            pinnedMessageIDs: fetchPinnedIDs(db, conversationID),
+            requestState: requestState,
+            isBlocked: conversation["blocked"],
+            isGroup: kind == ConversationKind.group.rawValue
         )
     }
 
@@ -345,7 +328,7 @@ extension MessageStore {
         try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.kind, c.title, c.timer_seconds,
+            SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked,
                 \(verifiedSQL) AS is_verified,
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
@@ -353,35 +336,6 @@ extension MessageStore {
             FROM conversations c WHERE c.id = ?
             """,
             arguments: [conversationID]
-        )
-    }
-
-    /// One `ConversationMessage` from a `fetchSnapshot` row; the quote author arrives resolved to me / peer / unknown,
-    /// never an aci.
-    private static func message(
-        from row: Row,
-        attachments: [String: [AttachmentDescriptor]]
-    ) throws -> ConversationMessage {
-        guard let direction = MessageDirection(rawValue: row["direction"]),
-              let kind = MessageKind(rawValue: row["kind"])
-        else { throw MsgrStorageError.corruptRecord }
-        let systemRaw: String? = row["system_type"]
-        let statusRaw: String? = row["status"]
-        let quoteAuthor: String? = row["quote_author"]
-        return try ConversationMessage(
-            id: row["id"],
-            direction: direction,
-            kind: kind,
-            systemType: systemRaw.flatMap(SystemMessageType.init(rawValue:)),
-            timestamp: row["timestamp"],
-            body: row["body"],
-            status: statusRaw.flatMap(MessageStatus.init(rawValue:)),
-            quote: quoteAuthor.map { raw in
-                guard let author = QuoteAuthor(rawValue: raw) else { throw MsgrStorageError.corruptRecord }
-                return QuotePreview(author: author, text: row["quote_text"])
-            },
-            senderName: row["sender_name"],
-            attachments: attachments[row["id"]] ?? []
         )
     }
 }

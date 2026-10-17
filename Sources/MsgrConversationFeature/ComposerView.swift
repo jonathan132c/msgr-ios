@@ -16,6 +16,10 @@ import SwiftUI
 /// ("Your safety number with X has changed") and an "Accept new safety number" button replaces the composer row; the
 /// draft is kept for after Accept. An accept that could not be saved (`model.acceptFailed`, MSGR-11.21-IOS) adds
 /// "Could not save. Try again." under the button, announced to VoiceOver, and the banner stays.
+///
+/// MSGR-5.7-IOS: a pending message request shows the Accept / Block / Report panel instead, a blocked peer "You
+/// blocked this person · Unblock"; while an own message is being edited, an "Editing message" bar with a cancel button
+/// sits above the field. The bars live in `ComposerView+Bars`.
 struct ComposerView: View {
     @Bindable var model: ConversationModel
 
@@ -24,9 +28,19 @@ struct ComposerView: View {
 
     var body: some View {
         VStack(spacing: ConversationStyle.composerGap) {
-            if model.isSendBlocked {
+            switch model.composerMode {
+            case .messageRequest:
+                RequestPanelView(
+                    name: model.header.name,
+                    onAccept: model.acceptRequest,
+                    onBlock: model.block,
+                    onReport: model.report
+                )
+            case .blocked:
+                BlockedLineView(onUnblock: model.unblock)
+            case .safetyNumberChanged:
                 sendBlockedBanner
-            } else {
+            case .compose:
                 composerRow
             }
         }
@@ -89,7 +103,9 @@ struct ComposerView: View {
             if !model.mentionCandidates.isEmpty {
                 mentionBar
             }
-            if let quote = model.quote {
+            if model.editingMessageID != nil {
+                editingBar
+            } else if let quote = model.quote {
                 quoteBar(quote)
             }
             HStack(spacing: ConversationStyle.composerGap) {
@@ -154,63 +170,6 @@ struct ComposerView: View {
                 ConversationStyle.fieldFill,
                 in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
             )
-    }
-
-    /// Replaces the field while a voice message records, and reads "Sending…" (no live dot) while it is sent.
-    private var recordingStrip: some View {
-        HStack(spacing: ConversationStyle.composerGap) {
-            if ConversationPresenter.recordingStripShowsLiveDot(for: model.recording) {
-                Circle()
-                    .fill(ConversationStyle.recordingIndicator)
-                    .frame(width: ConversationStyle.systemIconSize / 2, height: ConversationStyle.systemIconSize / 2)
-                    .accessibilityHidden(true)
-            }
-            Text(ConversationPresenter.recordingStripText(for: model.recording))
-                .font(ConversationStyle.captionFont)
-                .foregroundStyle(ConversationStyle.placeholder)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, ConversationStyle.composerFieldPadding)
-        .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
-        .background(
-            ConversationStyle.fieldFill,
-            in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
-        )
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("conversation-recording")
-    }
-
-    private func quoteBar(_ quote: ConversationModel.QuoteDraft) -> some View {
-        HStack(spacing: ConversationStyle.composerGap) {
-            VStack(alignment: .leading, spacing: ConversationStyle.quoteSpacing) {
-                Text(quote.author)
-                    .font(ConversationStyle.quoteAuthorFont)
-                Text(quote.text)
-                    .font(ConversationStyle.quoteFont)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(ConversationStyle.fieldText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("conversation-quote-draft")
-            Button(action: model.clearQuote) {
-                Image(systemName: "xmark")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
-                    .foregroundStyle(ConversationStyle.placeholder)
-                    .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Cancel reply")
-            .accessibilityIdentifier("conversation-quote-clear")
-        }
-        .padding(.leading, ConversationStyle.quoteHorizontalPadding)
-        .background(
-            ConversationStyle.quoteOnSurfaceFill,
-            in: RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous)
-        )
     }
 
     private func tileButton(

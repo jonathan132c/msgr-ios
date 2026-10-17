@@ -16,10 +16,11 @@ import SwiftUI
 /// - a quote bar above the composer shows the reply being written (swipe-to-quote needs one; the artboard has none);
 /// - the voice note and the view-once photo (MSGR-5.5-IOS) draw as the artboard does; a photo thumbnail, a file row,
 ///   the attachment preview sheet and the recording strip have no artboard and reuse the bubble and composer tokens;
-/// - elements owned by other tickets are not rendered: the pinned-message bar, the reaction chip and the "Edited ·"
-///   prefix;
+/// - the pinned bar, the reaction pill and the "Edited ·" prefix are MSGR-5.7-IOS's;
 /// - the header carries a 44 pt Disappearing messages (timer) button before Video call (MSGR-5.3-IOS): the artboard
-///   links the timer subtitle instead, but that line is under 44 pt and absent while the timer is Off.
+///   links the timer subtitle instead, but that line is under 44 pt and absent while the timer is Off;
+/// - MSGR-5.7-IOS: the message-request "sheet" is a bottom panel in the composer's place (so the messages stay
+///   readable above it), and the header gains a More menu holding Block for accepted chats.
 enum ConversationStyle {
     // MARK: Screen
 
@@ -196,6 +197,43 @@ enum ConversationStyle {
     static let sendBlockedCornerRadius = MsgrMetric.safetyNumberBannerCornerRadius
     static let sendBlockedPadding = MsgrMetric.safetyNumberBannerPadding
 
+    // MARK: Reactions, pins, requests (MSGR-5.7-IOS)
+
+    /// The reaction pill under a bubble: `surface2` with a `border` hairline; this user's own reaction is outlined in
+    /// `accent` instead.
+    static let reactionFill = MsgrColor.surface2
+    static let reactionBorder = MsgrColor.border
+    static let reactionMineBorder = MsgrColor.accent
+    static let reactionText = MsgrColor.text
+    static let reactionBorderWidth = MsgrMetric.hairline
+    static let reactionCornerRadius = MsgrMetric.chipCornerRadius
+    static let reactionHorizontalPadding = MsgrMetric.badgePadding
+    static let reactionVerticalPadding = MsgrMetric.quoteSpacing
+    static let reactionSpacing = MsgrMetric.quoteSpacing
+    /// The gap between the bubble and the reaction pills under it.
+    static let reactionRowSpacing = MsgrMetric.quoteSpacing
+    /// The More sheet's emoji buttons: at least 44 pt.
+    static let reactionPickerCell = MsgrMetric.minHitTarget
+
+    /// The pinned banner at the top of the list: `surface` with `text`, the counter `muted`, at least 44 pt tall.
+    static let pinnedFill = MsgrColor.surface
+    static let pinnedText = MsgrColor.text
+    static let pinnedCounter = MsgrColor.muted
+    static let pinnedIcon = MsgrColor.accent
+    static let pinnedHeight = MsgrMetric.minHitTarget
+    static let pinnedHorizontalPadding = MsgrMetric.quoteHorizontalPadding
+    static let pinnedCornerRadius = MsgrMetric.quoteCornerRadius
+
+    /// The request panel (Accept / Block / Report) and the blocked line, in the composer's place: `surface2`, the
+    /// accent Accept, `warn` Block / Report text.
+    static let requestFill = MsgrColor.surface2
+    static let requestText = MsgrColor.text
+    static let requestMuted = MsgrColor.muted
+    static let requestDestructive = MsgrColor.warn
+    static let requestCornerRadius = MsgrMetric.safetyNumberBannerCornerRadius
+    static let requestPadding = MsgrMetric.safetyNumberBannerPadding
+    static let requestButtonFill = MsgrColor.surface
+
     // MARK: Type
 
     static func tint(index: Int) -> MsgrAvatarTint {
@@ -236,6 +274,11 @@ enum ConversationStyle {
     /// A system row's action button (Hanken 600, 13 pt).
     static var systemActionFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: systemSize)
+    }
+
+    /// A reaction pill's emoji and count (Hanken 400, 12 pt).
+    static var reactionFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: statusSize)
     }
 
     /// A group bubble's sender name (Hanken 600, 13 pt; MSGR-6.3-IOS).

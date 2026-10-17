@@ -134,6 +134,11 @@ public final class ChatListModel {
         }
     }
 
+    /// The Message requests list's model (MSGR-5.7-IOS) over the same store factory, clock, calendar and locale.
+    public func makeRequestsModel() -> MessageRequestsModel {
+        MessageRequestsModel(makeStore: makeStore, now: now, calendar: calendar, locale: locale)
+    }
+
     /// Stops observing (the tab went away), cancelling an open in flight and a pending search restart.
     public func stop() {
         opening?.cancel()

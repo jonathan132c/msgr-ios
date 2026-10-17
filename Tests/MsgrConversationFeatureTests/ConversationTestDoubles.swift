@@ -4,14 +4,20 @@ import MsgrCore
 import MsgrStorage
 import XCTest
 
-/// A `ConversationMessaging` that records every call and fulfils an expectation once the recorded calls satisfy it, so
-/// a test waits on the call itself (bounded), never on a sleep.
+/// A `ConversationMessaging` that records every call; a test waits on the recorded call (bounded), never a sleep.
 final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
-    enum Call: Equatable {
+    enum Call: Hashable {
         case text(body: String, quoteMessageID: String?)
         case viewed
         case typing(TypingAction)
         case resetSecureSession(conversationID: String)
+        case reaction(messageID: String, emoji: String, remove: Bool)
+        case edit(messageID: String, body: String)
+        case pin(messageID: String, unpin: Bool)
+        case accept
+        case block
+        case unblock
+        case report
         case attachment(AttachmentDraft)
         case setTimer(conversationID: String, seconds: Int)
     }
@@ -78,6 +84,34 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
 
     func resetSecureSession(conversationID: String) async throws {
         record(.resetSecureSession(conversationID: conversationID))
+    }
+
+    func sendReaction(conversationID _: String, messageID: String, emoji: String, remove: Bool) async throws {
+        record(.reaction(messageID: messageID, emoji: emoji, remove: remove))
+    }
+
+    func sendEdit(conversationID _: String, messageID: String, body: String) async throws {
+        record(.edit(messageID: messageID, body: body))
+    }
+
+    func sendPin(conversationID _: String, messageID: String, unpin: Bool) async throws {
+        record(.pin(messageID: messageID, unpin: unpin))
+    }
+
+    func acceptRequest(conversationID _: String) async throws {
+        record(.accept)
+    }
+
+    func block(conversationID _: String) async throws {
+        record(.block)
+    }
+
+    func unblock(conversationID _: String) async throws {
+        record(.unblock)
+    }
+
+    func report(conversationID _: String) async throws {
+        record(.report)
     }
 
     func sendAttachment(conversationID _: String, draft: AttachmentDraft) async throws {

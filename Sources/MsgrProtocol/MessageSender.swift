@@ -23,13 +23,13 @@ import MsgrStorage
 /// - A text's row is inserted (pending) before it is submitted and marked `sent` only after a 2xx; its timestamp is
 ///   both the content and the batch timestamp, strictly increasing per sender, so receipts name exactly it.
 /// - Read receipts and typing indicators are gated on `preferences()` (MSGR-4.8-IOS; on by default); delivery receipts
-///   never are.
+///   never are. MSGR-5.7-IOS: nothing about a pending message request or a blocked peer leaves — no receipt, typing
+///   indicator, reaction, edit or pin (`MessageSender+Interactions`); Accept sends the held delivery receipts.
 /// - Every outgoing TEXT carries this account's profile key (`localProfileKey()`, MSGR-2.9-IOS) so a peer — including
 ///   one in a conversation that predates profiles — can fetch and decrypt the profile; receipts and typing indicators
 ///   never carry it (a delivery receipt goes to anyone who messages this account). No key, no field.
 /// - Each synchronous encrypt or bundle operation owns one database transaction across every store callback,
-///   serializing its session updates with other senders and receivers. Network awaits hold no transaction. Nothing
-/// logs.
+///   serializing session updates with other senders and receivers. Network awaits hold no transaction. Nothing logs.
 public actor MessageSender {
     let store: MsgrSignalProtocolStore
     let messages: MessageStore
@@ -391,6 +391,8 @@ extension MessageSender {
             return try body()
         } catch MsgrStorageError.conversationNotFound {
             throw .conversationNotFound
+        } catch MsgrStorageError.editNotAllowed {
+            throw .editNotAllowed
         } catch {
             throw .storage
         }

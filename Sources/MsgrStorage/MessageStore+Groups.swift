@@ -18,6 +18,35 @@ extension MessageStore {
     ) END
     """
 
+    /// `apply`'s group kinds (a group text, a group key, a processed sender key); `.ignored` for any other content.
+    static func applyGroupContent(
+        _ content: IncomingContent,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        switch content {
+        case let .groupText(groupID, timestamp, body, quote, timer):
+            try applyGroupText(
+                groupID: groupID,
+                IncomingText(
+                    timestamp: timestamp,
+                    body: body,
+                    quote: quote,
+                    profileKey: nil,
+                    expireTimerSeconds: timer
+                ),
+                from: source,
+                db: db
+            )
+        case let .groupKey(groupID, key, revision):
+            try applyGroupKey(groupID: groupID, key: key, revision: revision, from: source, db: db)
+        case let .senderKeyDistribution(groupID):
+            .senderKeyRecorded(groupID: groupID.lowercased())
+        default:
+            .ignored
+        }
+    }
+
     /// Stores a group text in the group's conversation (created untitled, with the sender on its roster, when this
     /// device does not know the group yet), bumps the unread count and clears the typing state. A known group takes
     /// texts only from its active roster (`admin` / `member`): anyone else — a stranger, a pending joiner, a removed

@@ -37,13 +37,14 @@ final class ReadReceiptPreferenceTests: XCTestCase {
         try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
         bob.server.on(bob.putMessages(to: alice.aci), ProtocolFixture.accepted)
         let conversation = try alice.conversations.openOrCreateDirectConversation(aci: bob.aci)
+        // Bob knows Alice: an accepted chat, not a message request (MSGR-5.7-IOS).
+        let bobConversation = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
         var sent: [String] = []
         for body in ["one", "two", "three"] {
             try await sent.append(alice.sender.sendText(conversationID: conversation, body: body))
             _ = try await bob.processor.process(MessagingFixture.lastEnvelope(from: alice, to: bob))
         }
         XCTAssertEqual(bob.server.requests(bob.putMessages(to: alice.aci)).count, 3, "three delivery receipts")
-        let bobConversation = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
         XCTAssertEqual(try bob.messages.unreadIncoming(conversationID: bobConversation).count, 3)
         return Unread(alice: alice, bob: bob, bobConversation: bobConversation, sent: sent)
     }

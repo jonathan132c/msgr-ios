@@ -31,7 +31,7 @@ public enum MessageStatus: String, Equatable, Sendable, Comparable {
     }
 }
 
-/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v8).
+/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v10).
 public enum SystemMessageType: String, Equatable, Sendable {
     /// A content document of a kind (or version) this build cannot show; kept, never dropped.
     case unsupported
@@ -41,6 +41,45 @@ public enum SystemMessageType: String, Equatable, Sendable {
     /// The peer's identity key changed (MSGR-2.7-IOS): "Your safety number with X has changed". Inserted by
     /// `MsgrSignalProtocolStore.saveIdentity` in the same transaction that replaced the key.
     case identityChanged
+    /// Content the receiver refused (MSGR-5.7-IOS): an edit from someone other than the original sender, or more than
+    /// 24 h after the original. Recorded instead of silently ignored; the edited message is left as it was.
+    case droppedContent
+}
+
+/// Whether the user has let a conversation in (MSGR-5.7-IOS). Mirrors the `conversations.request_state` CHECK (v10).
+///
+/// A conversation an incoming envelope created from an aci with no conversation here is `.pending`: counted into the
+/// chat list's request row, never listed, and no delivery / read receipt or typing indicator is sent to it until it
+/// is accepted. Everything the user starts is `.accepted`.
+public enum ConversationRequestState: String, Equatable, Sendable {
+    case pending
+    case accepted
+}
+
+/// The message a reaction or pin refers to, as the content document names it: its content timestamp and its author's
+/// aci. In a 1:1 chat the author is either the sender of the reaction / pin (its own message) or this device.
+public struct InteractionTarget: Equatable, Sendable {
+    public let timestamp: Int64
+    public let authorAci: String
+
+    public init(timestamp: Int64, authorAci: String) {
+        self.timestamp = timestamp
+        self.authorAci = authorAci
+    }
+}
+
+/// One emoji under a bubble: how many people reacted with it and whether one of them is this device's user. Carries no
+/// aci.
+public struct MessageReaction: Equatable, Sendable {
+    public let emoji: String
+    public let count: Int
+    public let includesMine: Bool
+
+    public init(emoji: String, count: Int, includesMine: Bool) {
+        self.emoji = emoji
+        self.count = count
+        self.includesMine = includesMine
+    }
 }
 
 /// The two receipt kinds a peer sends back.
@@ -90,6 +129,13 @@ public enum IncomingContent: Equatable, Sendable {
     /// An envelope that failed to decrypt (MSGR-4.7-IOS); stored as an Undecryptable system row at the envelope's
     /// `timestamp`. Carries nothing of the ciphertext.
     case undecryptable(timestamp: Int64)
+    /// The sender reacted to `target` with `emoji`, or took its reaction back (`remove`); `timestamp` is the
+    /// reaction's own send time (MSGR-5.7-IOS).
+    case reaction(target: InteractionTarget, emoji: String, remove: Bool, timestamp: Int64)
+    /// The sender edited its own message at `targetTimestamp` to `body`; `timestamp` is the edit's own send time.
+    case edit(targetTimestamp: Int64, body: String, timestamp: Int64)
+    /// The sender pinned (or, with `unpin`, unpinned) `target`; `timestamp` is the pin's own send time.
+    case pin(target: InteractionTarget, unpin: Bool, timestamp: Int64)
     /// The peer changed the conversation's disappearing-message timer (MSGR-5.3-IOS) at `timestamp`; 0 is Off.
     case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
     /// MSGR-6.3-IOS: a text sent to group `groupID` (the envelope's group tag), decrypted with the sender's sender key;
@@ -120,13 +166,23 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case receiptApplied(updated: Int)
     /// The typing state of the sender's conversation was set or cleared.
     case typingApplied
+    /// A reaction was set, replaced or removed on message `messageID`.
+    case reactionApplied(messageID: String)
+    /// An edit replaced the body of `messageID` (the old body went into `message_edits`).
+    case editApplied(messageID: String)
+    /// A pin or unpin was applied to `messageID`.
+    case pinApplied(messageID: String)
+    /// Refused content (an edit from the wrong sender or past 24 h) was recorded as Dropped content system row
+    /// `messageID`.
+    case storedDroppedContent(messageID: String)
     /// The sender's conversation timer was set (MSGR-5.3-IOS) and its change stored as system row `messageID`.
     case timerApplied(messageID: String, conversationID: String)
     /// A group key was stored (or rotated) for `groupID` (MSGR-6.3-IOS).
     case groupKeyApplied(groupID: String)
     /// A sender-key distribution was recorded for `groupID` (MSGR-6.3-IOS).
     case senderKeyRecorded(groupID: String)
-    /// The sender has no conversation here (or is not a UUID), so a receipt or typing indicator was only recorded.
+    /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
+    /// typing indicator, reaction or pin was only recorded.
     case ignored
 }
 
@@ -175,6 +231,10 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
     public let body: String?
     public let status: MessageStatus?
     public let quote: QuotePreview?
+    /// When the body was last replaced by an accepted edit (ms-epoch), or nil when it never was (MSGR-5.7-IOS).
+    public let editedAt: Int64?
+    /// The reactions under the bubble, one per emoji, most reacted first (ties: the earliest reaction first).
+    public let reactions: [MessageReaction]
     /// The sender's name on an incoming text in a group conversation (MSGR-6.3-IOS): the sender's direct conversation
     /// title, else the roster's display name, else "Unknown". Nil outside groups and on outgoing or system rows. Never
     /// an
@@ -192,6 +252,8 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
         body: String?,
         status: MessageStatus?,
         quote: QuotePreview?,
+        editedAt: Int64? = nil,
+        reactions: [MessageReaction] = [],
         senderName: String? = nil,
         attachments: [AttachmentDescriptor] = []
     ) {
@@ -204,6 +266,8 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
         self.body = body
         self.status = status
         self.quote = quote
+        self.editedAt = editedAt
+        self.reactions = reactions
         self.attachments = attachments
     }
 }
@@ -227,6 +291,14 @@ public struct ConversationSnapshot: Equatable, Sendable {
     /// When the peer's last `started` typing indicator arrived (ms-epoch), or nil when they are not typing.
     public let typingSince: Int64?
     public let messages: [ConversationMessage]
+    /// The pinned messages' ids, most recently pinned first; at most `MessageStore.maxPins` (MSGR-5.7-IOS). A pinned
+    /// message older than the snapshot's window is still named here.
+    public let pinnedMessageIDs: [String]
+    /// Whether the user has accepted the conversation (MSGR-5.7-IOS); `.pending` shows Accept / Block / Report
+    /// instead of the composer.
+    public let requestState: ConversationRequestState
+    /// Whether the peer is blocked (MSGR-5.7-IOS): the composer is replaced by "You blocked this person · Unblock".
+    public let isBlocked: Bool
     /// Whether this is a group conversation (MSGR-6.3-IOS): the header opens Group info instead of Verify.
     public let isGroup: Bool
 
@@ -238,6 +310,9 @@ public struct ConversationSnapshot: Equatable, Sendable {
         typingSince: Int64?,
         messages: [ConversationMessage],
         safetyNumberChanged: Bool = false,
+        pinnedMessageIDs: [String] = [],
+        requestState: ConversationRequestState = .accepted,
+        isBlocked: Bool = false,
         isGroup: Bool = false
     ) {
         self.isGroup = isGroup
@@ -248,5 +323,8 @@ public struct ConversationSnapshot: Equatable, Sendable {
         self.timerSeconds = timerSeconds
         self.typingSince = typingSince
         self.messages = messages
+        self.pinnedMessageIDs = pinnedMessageIDs
+        self.requestState = requestState
+        self.isBlocked = isBlocked
     }
 }

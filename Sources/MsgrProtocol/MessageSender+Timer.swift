@@ -11,12 +11,13 @@ public extension MessageSender {
     ///
     /// The local change is kept when the submission fails (the timer is this device's setting; the next change or text
     /// carries it again), and the failure is thrown so the screen can say so.
+    ///
+    /// MSGR-5.7-IOS: a timer change is a message to the peer, so a pending request or a blocked chat refuses it
+    /// (`.conversationNotAccepted`) before anything is written or sent.
     @discardableResult
     func sendTimerUpdate(conversationID: String, seconds: Int) async throws(MessageSendFailure) -> String {
         let value = DisappearingTimer.normalized(seconds)
-        let recipient = try storage {
-            try messages.recipientAci(conversationID: conversationID)
-        }
+        let recipient = try acceptedRecipient(conversationID)
         let timestamp = nextTimestamp()
         let id = try storage {
             try messages.setLocalTimer(conversationID: conversationID, seconds: value, timestamp: timestamp)

@@ -14,12 +14,15 @@ struct DeliveryPair {
 
 /// The builders the DeliveryCoordinator suites share.
 enum DeliveryFixture {
-    /// Alice able to send to Bob, and Bob's delivery receipts to Alice accepted.
+    /// Alice able to send to Bob, and Bob's delivery receipts to Alice accepted. Bob already has an (accepted) chat
+    /// with
+    /// Alice, so Alice's texts are not a message request and Bob's receipts go out (MSGR-5.7-IOS).
     static func pair(in root: URL) async throws -> DeliveryPair {
         let alice = try MessagingFixture.party("alice", in: root)
         let bob = try MessagingFixture.party("bob", in: root)
         try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
         bob.server.on(bob.putMessages(to: alice.aci), ProtocolFixture.accepted)
+        _ = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
         return try DeliveryPair(
             alice: alice,
             bob: bob,

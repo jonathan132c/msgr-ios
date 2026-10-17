@@ -288,7 +288,11 @@ enum MsgrMigrations {
             END;
             """)
         }
+        // The shipped feature migrations (v9_disappearing, v9_attachments, the groups, profiles and discoverability
+        // ones) run first, in their shipped order; v10_interactions_requests (MSGR-5.7-IOS) follows all of them, so a
+        // fresh install and an upgraded device apply the same order.
         registerFeatureMigrations(&migrator)
+        registerInteractionsRequests(&migrator)
         return migrator
     }
 }
@@ -313,5 +317,6 @@ extension MsgrMigrations {
         "v9_profiles",
         "v9_discovery",
         "v10_discoverability_intent",
+        "v10_interactions_requests",
     ]
 }

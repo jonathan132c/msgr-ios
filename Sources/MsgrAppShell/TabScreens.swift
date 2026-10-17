@@ -23,10 +23,14 @@ typealias NotificationsFactory = @MainActor () -> NotificationSetupModel?
 /// `ShellView` passes the launch's `ChatListModel` and the conversation factory, and the tab starts observing when it
 /// appears. The public `init()` has neither: it renders the header and an empty list without opening any database (the
 /// app-hosted `BundledFontTests` hosts it to read the rendered title's face), and a row opens nothing.
+///
+/// MSGR-5.7-IOS: the message-request row pushes the Message requests list (`ChatsRoute.requests`), whose rows push the
+/// request's conversation like any other.
 public struct ChatsView: View {
     private let model: ChatListModel?
     private let makeConversation: ConversationFactory?
-    @Binding private var path: [String]
+    /// Owned by `MainTabView`, so a notification tap (MSGR-2.9-IOS `NotificationRoute`) can open a conversation.
+    @Binding private var path: [ChatsRoute]
 
     public init() {
         model = nil
@@ -34,7 +38,7 @@ public struct ChatsView: View {
         _path = .constant([])
     }
 
-    init(model: ChatListModel?, makeConversation: ConversationFactory?, path: Binding<[String]> = .constant([])) {
+    init(model: ChatListModel?, makeConversation: ConversationFactory?, path: Binding<[ChatsRoute]> = .constant([])) {
         self.model = model
         self.makeConversation = makeConversation
         _path = path
@@ -42,19 +46,22 @@ public struct ChatsView: View {
 
     public var body: some View {
         NavigationStack(path: $path) {
-            ChatListView(model: model, onOpen: open)
+            ChatListView(model: model, onOpen: open, onOpenRequests: openRequests)
                 .task {
                     model?.start()
                 }
             #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
             #endif
-                .navigationDestination(for: String.self) { conversationID in
-                    if let makeConversation {
-                        ConversationScreen(conversationID: conversationID, makeModel: makeConversation) {
-                            if !path.isEmpty {
-                                path.removeLast()
-                            }
+                .navigationDestination(for: ChatsRoute.self) { route in
+                    switch route {
+                    case let .conversation(conversationID):
+                        if let makeConversation {
+                            ConversationScreen(conversationID: conversationID, makeModel: makeConversation, onBack: pop)
+                        }
+                    case .requests:
+                        if let model {
+                            RequestsScreen(makeModel: model.makeRequestsModel, onBack: pop, onOpen: open)
                         }
                     }
                 }
@@ -63,7 +70,51 @@ public struct ChatsView: View {
 
     private func open(_ conversationID: String) {
         guard makeConversation != nil else { return }
-        path.append(conversationID)
+        path.append(.conversation(conversationID))
+    }
+
+    private func openRequests() {
+        guard model != nil else { return }
+        path.append(.requests)
+    }
+
+    private func pop() {
+        if !path.isEmpty {
+            path.removeLast()
+        }
+    }
+}
+
+/// Where the Chats tab's navigation leads.
+enum ChatsRoute: Hashable {
+    case conversation(String)
+    /// The Message requests list (MSGR-5.7-IOS).
+    case requests
+}
+
+/// The pushed Message requests list (MSGR-5.7-IOS): its model is built once per push, the system bars are hidden.
+private struct RequestsScreen: View {
+    @State private var model: MessageRequestsModel
+    private let onBack: @MainActor () -> Void
+    private let onOpen: @MainActor (String) -> Void
+
+    init(
+        makeModel: @MainActor () -> MessageRequestsModel,
+        onBack: @escaping @MainActor () -> Void,
+        onOpen: @escaping @MainActor (String) -> Void
+    ) {
+        _model = State(initialValue: makeModel())
+        self.onBack = onBack
+        self.onOpen = onOpen
+    }
+
+    var body: some View {
+        MessageRequestsView(model: model, onBack: onBack, onOpen: onOpen)
+        #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .tabBar)
+        #endif
+            .navigationBarBackButtonHidden(true)
     }
 }
 
