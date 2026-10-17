@@ -1,9 +1,9 @@
 import Foundation
 
-/// A clock a test moves by hand. The ONE copy for every test target that needs it: MsgrAppShellTests compiles this
-/// same file through its `TestClock.swift` symlink (MSGR-11.25-IOS folded the app shell's duplicate ManualClock into
-/// it), since a SwiftPM test target cannot depend on another, and a shared helper library target outside Sources/ is
-/// refused by the CI coverage gate (scripts/ci/coverage.py). Keep it Foundation-only so both targets build it.
+/// A clock a test moves by hand. MsgrAppShellTests keeps an identical copy (MSGR-11.25-IOS folded the app shell's
+/// duplicate ManualClock into it): a SwiftPM test target cannot depend on another, a shared helper library target
+/// outside Sources/ is refused by the CI coverage gate, and a symlink makes both targets report the same resolved file
+/// so scripts/ci/coverage.py fails with "Duplicate coverage filename". Keep the two copies Foundation-only and in sync.
 final class TestClock: @unchecked Sendable {
     private let lock = NSLock()
     private var current: Date
