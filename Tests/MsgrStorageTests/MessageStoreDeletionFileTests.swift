@@ -109,4 +109,50 @@ final class MessageStoreDeletionFileTests: XCTestCase {
             0
         )
     }
+
+    /// MSGR-11.32-IOS: Report collects the files with one conversation-scoped query, not one bound variable per
+    /// message, so a chat holding more messages than the connection's bound-variable limit is still reported and every
+    /// stored file still goes. The limit is lowered to SQLite's historical 999 on this test's one connection so the
+    /// chat stays small; before the fix this threw `.writeFailed` ("too many SQL variables").
+    func testReportOfAChatLongerThanTheBoundVariableLimitRemovesEveryStoredFile() throws {
+        let first = try storedIncoming(fileID: "4d5e6f70-8192-4d4e-9f50-6a7b8c9daebf", timestamp: 5)
+        let fillerCount = 1000
+        try XCTUnwrap(database).queue.write { db in
+            sqlite3_limit(db.sqliteConnection, SQLITE_LIMIT_VARIABLE_NUMBER, 999)
+            try db.execute(
+                sql: """
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+                INSERT INTO messages (id, conversation_id, timestamp, body, kind)
+                SELECT 'filler-' || i, ?, 100 + i, 'filler', 'text' FROM n
+                """,
+                arguments: [fillerCount, first.conversation]
+            )
+        }
+        let last = try storedIncoming(fileID: "5e6f7081-92a3-4e5f-8061-7b8c9daebfc0", timestamp: 100 + 1001)
+        XCTAssertEqual(first.conversation, last.conversation)
+
+        try XCTUnwrap(conversations).report(
+            conversationID: first.conversation,
+            reportedAt: 99,
+            attachmentFiles: attachments
+        )
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.file.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: last.file.path))
+        XCTAssertEqual(attachments.removed, [first.message, last.message], "per message, in the messages' row order")
+        XCTAssertEqual(
+            attachments.removedFileIDs,
+            [["4d5e6f70-8192-4d4e-9f50-6a7b8c9daebf"], ["5e6f7081-92a3-4e5f-8061-7b8c9daebfc0"]]
+        )
+        XCTAssertEqual(
+            try XCTUnwrap(database).queue.read { db in
+                try Int.fetchOne(
+                    db,
+                    sql: "SELECT count(*) FROM messages WHERE conversation_id = ?",
+                    arguments: [first.conversation]
+                )
+            },
+            0
+        )
+    }
 }

@@ -12,6 +12,24 @@ public final class MessageRequestsModel {
     public private(set) var rows: [ChatRow] = []
     public private(set) var phase: ChatListModel.Phase = .loading
 
+    /// The one line the list shows instead of (or below) its rows (MSGR-11.32-IOS).
+    public enum Notice: Equatable, Sendable {
+        /// Loaded, and there is no pending request.
+        case empty
+        /// The store could not be opened or its observation failed: say so instead of a blank screen.
+        case failed
+    }
+
+    /// What the list says besides its rows: `.failed` once loading failed, `.empty` when loaded with no request,
+    /// otherwise nothing (still loading, or rows to show).
+    public var notice: Notice? {
+        switch phase {
+        case .failed: .failed
+        case .ready where rows.isEmpty: .empty
+        default: nil
+        }
+    }
+
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> ConversationStore
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let calendar: Calendar

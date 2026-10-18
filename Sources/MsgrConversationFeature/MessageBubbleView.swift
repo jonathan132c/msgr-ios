@@ -8,7 +8,8 @@ import SwiftUI
 /// (`AttachmentContentView`); a view-once photo draws as the dashed `ViewOnceBubble` instead of a bubble.
 ///
 /// MSGR-5.7-IOS: a long press opens the context menu (`MessageContextMenu`: the six-emoji quick row, More, Reply, Edit
-/// for own messages under 24 h, Pin / Unpin, Copy, Delete for me), and the reactions draw as pills under the bubble.
+/// for own messages under 24 h, Pin / Unpin, Copy, Delete for me), and the reactions draw as pills under the bubble —
+/// a view-once row's too (MSGR-11.32-IOS).
 struct MessageBubbleView: View {
     let row: ConversationRow
     let model: ConversationModel
@@ -28,15 +29,31 @@ struct MessageBubbleView: View {
                 alignment: row.kind == .outgoing ? .trailing : .leading,
                 spacing: ConversationStyle.incomingSpacing
             ) {
-                ViewOnceBubble(messageID: row.id, content: viewOnce, outgoing: row.kind == .outgoing, model: model)
+                // MSGR-11.32-IOS: a view-once row gets the same long-press menu and reaction pills as any bubble.
+                withMenu(
+                    ViewOnceBubble(messageID: row.id, content: viewOnce, outgoing: row.kind == .outgoing, model: model)
+                )
                 Text(row.caption)
                     .font(ConversationStyle.statusFont)
                     .foregroundStyle(ConversationStyle.incomingTime)
                     .frame(maxWidth: .infinity, alignment: row.kind == .outgoing ? .trailing : .leading)
                     .accessibilityIdentifier("message-time-\(row.id)")
+                if !row.reactions.isEmpty {
+                    ReactionPillRow(rowID: row.id, pills: row.reactions)
+                }
             }
         } else {
             content
+        }
+    }
+
+    /// `view` with the long-press menu when `menu` offers one; shared by bubbles and view-once rows.
+    @ViewBuilder
+    private func withMenu(_ view: some View) -> some View {
+        if let menu {
+            view.contextMenu { MessageContextMenu(row: row, actions: menu) }
+        } else {
+            view
         }
     }
 
@@ -60,12 +77,7 @@ struct MessageBubbleView: View {
 
     private func bubbleWithReactions(alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: ConversationStyle.reactionRowSpacing) {
-            if let menu {
-                bubble
-                    .contextMenu { MessageContextMenu(row: row, actions: menu) }
-            } else {
-                bubble
-            }
+            withMenu(bubble)
             if !row.reactions.isEmpty {
                 ReactionPillRow(rowID: row.id, pills: row.reactions)
             }

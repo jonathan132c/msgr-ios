@@ -144,6 +144,8 @@ public final class ConversationModel {
     @ObservationIgnored private(set) var store: MessageStore?
     /// Which pin the banner shows (advanced by each tap).
     @ObservationIgnored var pinnedIndex = 0
+    /// MSGR-11.32-IOS: the unsent draft and quote `beginEdit` set aside; Cancel edit and Send restore them.
+    @ObservationIgnored var stashedComposer: (draft: String, quote: QuoteDraft?)?
     /// The Timer screen's model last vended by `makeTimerModel` (`ConversationModel+Screens`), while the screen holds
     /// it.
     @ObservationIgnored weak var timerModel: TimerModel?
