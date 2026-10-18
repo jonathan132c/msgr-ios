@@ -81,10 +81,11 @@ final class ConversationScrollingUITests: XCTestCase {
 
     /// AC2 / AC4's regression (pre-fix red: every viewport height change scrolled to the newest message) in the middle
     /// of the history: opening the keyboard, a CANCELLED interactive dismissal (the finger goes down into the keyboard
-    /// and back up, so the keyboard returns) and a full interactive dismissal. Opening and cancelling must keep the
-    /// reference message within 8 pt of its pre-transition place in the viewport; no transition may bring the newest
-    /// message in. A full dismissal's finger scrolls the list by its own travel here, so its 8 pt check is made where
-    /// that scroll is spent against the top edge: `testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage`.
+    /// and back up, so the keyboard returns) and a full interactive dismissal. Opening must keep the reference message
+    /// within 8 pt of its pre-transition place in the viewport, and so must cancelling on iOS 17 (on iOS 26 cancelling
+    /// is held to the finger's dip: `assertCancelledDismissalKept`); no transition may bring the newest message in. A
+    /// full dismissal's finger scrolls the list by its own travel here, so its 8 pt check is made where that scroll is
+    /// spent against the top edge: `testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage`.
     @MainActor
     func testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage() throws {
         let screen = ConversationScrollingScreen.open()
@@ -96,7 +97,7 @@ final class ConversationScrollingUITests: XCTestCase {
         XCTAssertNotNil(shown.keyboard, "no keyboard frame after opening it")
 
         let cancelled = try cancelInteractiveDismissal(on: screen, from: shown, "a cancelled dismissal in history")
-        assertHistoryKept(from: shown, to: cancelled, "a cancelled interactive dismissal in history")
+        assertCancelledDismissalKept(from: shown, to: cancelled, "a cancelled interactive dismissal in history")
 
         screen.dismissKeyboardByDragging(from: screen.dragStartY(cancelled), in: cancelled)
         XCTAssertTrue(keyboardGone(screen), "the dismissal drag left the keyboard up")

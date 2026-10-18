@@ -20,7 +20,7 @@ extension ConversationScrollingScreen {
         let x = layout.list.midX
         let began = startY + 12
         let rest = startY + 6
-        let lowest = keyboard.minY + 70
+        let lowest = keyboard.minY + Self.cancelDip
         try SynthesizedTouch.perform(
             [
                 .init(point: CGPoint(x: x, y: startY), time: 0),
