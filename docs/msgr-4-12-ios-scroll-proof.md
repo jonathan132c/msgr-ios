@@ -9,7 +9,8 @@ physical device.
 ```bash
 make xcodeproj   # once: xcodegen must be installed
 bash scripts/scroll-regression-proof.sh            # BASE defaults to a7c1a599e9e049323e333c0c69f7ee476b8160b6
-# optional: PACKAGES=<existing DerivedData/.../SourcePackages> so the pinned packages are not re-fetched
+# the package cache .build/scroll-proof/packages is kept between runs, so the pinned packages are fetched once
+# optional: PACKAGES=<existing DerivedData/.../SourcePackages> so even the first run does not fetch them
 ```
 
 The script builds two trees and runs the same three UI tests in each.
