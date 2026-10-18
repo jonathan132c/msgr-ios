@@ -1,0 +1,89 @@
+{
+  "devices" : [
+    {
+      "architecture" : "arm64",
+      "deviceId" : "B53DC168-2E80-4DA4-8049-9363459CBEF2",
+      "deviceName" : "iPhone 15",
+      "modelName" : "iPhone 15",
+      "osBuildNumber" : "21F79",
+      "osVersion" : "17.5",
+      "platform" : "iOS Simulator"
+    }
+  ],
+  "testNodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "children" : [
+                    {
+                      "name" : "ConversationScrollingUITests.swift:194: XCTAssertNil failed: \"(30.0, 544.1282051282033, 136.66666666666666, 78.33333333333303)\" - the list jumped to the newest message after a reply in history, keyboard hidden: list (0.0, 115.0, 393.0, 575.0) composer (12.0, 698.0, 369.0, 96.0) keyboard hidden visible 79…83 newest (30.0, 544.0, 137.0, 79.0)",
+                      "nodeType" : "Failure Message"
+                    }
+                  ],
+                  "duration" : "24s",
+                  "durationInSeconds" : 24.49586308002472,
+                  "name" : "testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                },
+                {
+                  "children" : [
+                    {
+                      "name" : "ConversationScrollingUITests.swift:115: failed - no reference message stayed visible through opening the keyboard at the oldest messages: list (0.0, 115.0, 393.0, 627.0) composer (12.0, 750.0, 369.0, 44.0) keyboard hidden visible 0…2 newest not laid out -> list (0.0, 115.0, 393.0, 325.0) composer (12.0, 448.0, 369.0, 44.0) keyboard (0.0, 561.0, 393.0, 233.0) visible 79…81 newest (30.0, 595.0, 137.0, 80.0)",
+                      "nodeType" : "Failure Message"
+                    }
+                  ],
+                  "duration" : "42s",
+                  "durationInSeconds" : 42.066121101379395,
+                  "name" : "testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                },
+                {
+                  "children" : [
+                    {
+                      "name" : "ConversationScrollingUITests.swift:91: failed - no reference message stayed visible through opening the keyboard in history: list (0.0, 115.0, 393.0, 628.0) composer (12.0, 750.0, 369.0, 44.0) keyboard hidden visible 61…66 newest not laid out -> list (0.0, 115.0, 393.0, 325.0) composer (12.0, 448.0, 369.0, 44.0) keyboard (0.0, 561.0, 393.0, 233.0) visible 79…81 newest (30.0, 596.0, 137.0, 79.0)",
+                      "nodeType" : "Failure Message"
+                    }
+                  ],
+                  "duration" : "17s",
+                  "durationInSeconds" : 17.579299092292786,
+                  "name" : "testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Failed"
+                }
+              ],
+              "name" : "ConversationScrollingUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Failed"
+            }
+          ],
+          "name" : "MsgrUITests",
+          "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests",
+          "nodeType" : "UI test bundle",
+          "result" : "Failed"
+        }
+      ],
+      "name" : "Msgr",
+      "nodeType" : "Test Plan",
+      "result" : "Failed"
+    }
+  ],
+  "testPlanConfigurations" : [
+    {
+      "configurationId" : "1",
+      "configurationName" : "Test Scheme Action"
+    }
+  ]
+}

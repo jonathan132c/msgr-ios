@@ -1,0 +1,7 @@
+testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage: pre-fix Failed, fixed Passed
+  pre-fix failure: ConversationScrollingUITests.swift:91: failed - no reference message stayed visible through opening the keyboard in history: list (0.0, 115.0, 393.0, 628.0) composer (12.0, 750.0, 369.0, 44.0) keyboard hidden visible 61…66 newest not laid out -> list (0.0, 115.0, 393.0, 325.0) composer (12.0, 448.0, 369.0, 44.0) keyboard (0.0, 561.0, 393.0, 233.0) visible 79…81 newest (30.0, 596.0, 137.0, 79.0)
+testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage: pre-fix Failed, fixed Passed
+  pre-fix failure: ConversationScrollingUITests.swift:115: failed - no reference message stayed visible through opening the keyboard at the oldest messages: list (0.0, 115.0, 393.0, 627.0) composer (12.0, 750.0, 369.0, 44.0) keyboard hidden visible 0…2 newest not laid out -> list (0.0, 115.0, 393.0, 325.0) composer (12.0, 448.0, 369.0, 44.0) keyboard (0.0, 561.0, 393.0, 233.0) visible 79…81 newest (30.0, 595.0, 137.0, 80.0)
+testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage: pre-fix Failed, fixed Passed
+  pre-fix failure: ConversationScrollingUITests.swift:194: XCTAssertNil failed: "(30.0, 544.1282051282033, 136.66666666666666, 78.33333333333303)" - the list jumped to the newest message after a reply in history, keyboard hidden: list (0.0, 115.0, 393.0, 575.0) composer (12.0, 698.0, 369.0, 96.0) keyboard hidden visible 79…83 newest (30.0, 544.0, 137.0, 79.0)
+PROOF HOLDS: red before the fix, green after

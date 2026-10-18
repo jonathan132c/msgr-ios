@@ -29,6 +29,10 @@ public struct ConversationView: View {
     @State private var timer: TimerModel?
     /// The pushed Group info screen's model (MSGR-6.3-IOS), built once per push.
     @State private var groupInfo: GroupInfoModel?
+    /// The message list's keyboard / composer scroll policy (MSGR-4.12-IOS); a reference, so samples never re-render.
+    @State private var scrolling = ConversationScrollCoordinator()
+    /// Counts the coordinator's re-pin requests; each one restarts the list's follow task.
+    @State private var followRequest = 0
 
     @Environment(\.scenePhase) private var scenePhase
     /// Passed on to the view-once viewer's SecureContainer (MSGR-4.8-IOS's Block screenshots).
@@ -239,34 +243,21 @@ public struct ConversationView: View {
         )
     }
 
+    /// MSGR-4.12-IOS: a new last message still scrolls to the bottom (MSGR-4.11-IOS's follow); a viewport resize
+    /// (keyboard, interactive dismissal, draft growth, reply bar) goes through `ConversationScrollCoordinator`, which
+    /// re-pins only a list that was at its newest message and never while the user drags. `conversationBottomFollow`
+    /// performs both.
     private var messageList: some View {
         ScrollViewReader { proxy in
-            GeometryReader { viewport in
-                #if os(iOS)
-                    let keyboard = NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)
-                #endif
-                messageScrollView
-                    .task(id: ScrollRevision(lastMessageID: model.rows.last?.id, height: viewport.size.height)) {
-                        // The database observation arrives asynchronously. Scroll only after SwiftUI installs
-                        // the new rows, and repeat when the keyboard changes the available viewport.
-                        await Task.yield()
-                        guard !Task.isCancelled else { return }
-                        proxy.scrollTo("conversation-bottom", anchor: .bottom)
-                    }
-                #if os(iOS)
-                    .onReceive(keyboard) { _ in
-                        // The viewport task can run before the keyboard's animated inset is installed.
-                        // Re-anchor on the keyboard's completion signal, after the final layout exists.
-                        proxy.scrollTo("conversation-bottom", anchor: .bottom)
-                    }
-                #endif
-            }
+            messageScrollView
+                .onAppear { scrolling.onFollow = { followRequest += 1 } }
+                .conversationBottomFollow(
+                    lastMessageID: model.rows.last?.id,
+                    request: followRequest,
+                    coordinator: scrolling,
+                    proxy: proxy
+                )
         }
-    }
-
-    private struct ScrollRevision: Equatable {
-        let lastMessageID: String?
-        let height: CGFloat
     }
 }
 
@@ -330,12 +321,18 @@ private extension ConversationView {
                 }
                 Color.clear
                     .frame(height: 1)
-                    .id("conversation-bottom")
+                    .id(ConversationScrollCoordinator.bottomID)
                     .accessibilityHidden(true)
+                    .onGeometryChange(for: ConversationScrollState.Sample?.self) { sentinel in
+                        ConversationScrollState.Sample(sentinel: sentinel)
+                    } action: { sample in
+                        scrolling.observe(sample)
+                    }
             }
             .padding(.top, ConversationStyle.listTopPadding)
             .padding(.horizontal, ConversationStyle.listHorizontalPadding)
             .padding(.bottom, ConversationStyle.listBottomPadding)
+            .conversationScrollSignals(scrolling)
         }
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.interactively)

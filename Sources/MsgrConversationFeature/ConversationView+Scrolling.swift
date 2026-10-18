@@ -1,0 +1,238 @@
+import Combine
+import SwiftUI
+#if os(iOS)
+    import UIKit
+#endif
+
+/// Applies `ConversationScrollState` to the message list (MSGR-4.12-IOS). A plain reference held in `@State`, so a
+/// per-frame layout sample never re-renders the screen; only a decided `followToBottom` reaches the view, as one more
+/// re-pin request through `onFollow`, which the list performs (`conversationBottomFollow`).
+@MainActor
+final class ConversationScrollCoordinator {
+    private(set) var state = ConversationScrollState(bottomTolerance: ConversationStyle.scrollBottomTolerance)
+    /// Asks the view for one scroll to the end of the messages.
+    var onFollow: (@MainActor () -> Void)?
+
+    /// Whether a finger is on the list: a queued follow is dropped rather than fight it.
+    var isDragging: Bool {
+        state.isDragging
+    }
+
+    func observe(_ sample: ConversationScrollState.Sample?) {
+        guard let sample else { return }
+        perform(state.observe(sample))
+    }
+
+    func dragChanged(_ dragging: Bool) {
+        perform(state.dragChanged(dragging))
+    }
+
+    func keyboardWillChange(showing: Bool) {
+        if showing {
+            state.keyboardWillShow()
+        } else {
+            state.keyboardWillHide()
+        }
+    }
+
+    func keyboardDidHide() {
+        perform(state.keyboardDidHide())
+    }
+
+    private func perform(_ action: ConversationScrollState.Action) {
+        guard action == .followToBottom else { return }
+        onFollow?()
+    }
+
+    /// Whether the view's follow task for `request` should scroll: never for the initial 0, and only once SwiftUI has
+    /// laid out the resized viewport (a yield) and while no finger is on the list.
+    func shouldFollow(_ request: Int) async -> Bool {
+        guard request > 0 else { return false }
+        await Task.yield()
+        return !Task.isCancelled && !isDragging
+    }
+
+    /// Whether the view's new-last-message follow should scroll: the database observation arrives asynchronously, so
+    /// only once SwiftUI has installed the new rows (a yield) and the task was not replaced meanwhile.
+    static func rowsInstalled() async -> Bool {
+        await Task.yield()
+        return !Task.isCancelled
+    }
+
+    /// The 1 pt sentinel under the last row.
+    static let bottomID = "conversation-bottom"
+}
+
+extension ConversationScrollState.Sample {
+    /// The sample read off the 1 pt bottom sentinel, measured against the scroll view's visible bounds (iOS 17 /
+    /// macOS 14), or nil before it is inside a scroll view. The sentinel, not the whole lazy stack: the stack's total
+    /// height is an estimate that jumps by thousands of points while rows load (measured on iOS 17.5), the position
+    /// of the realized last row does not.
+    init?(sentinel proxy: GeometryProxy) {
+        guard let visible = proxy.bounds(of: .scrollView) else { return nil }
+        self.init(viewportHeight: visible.height, distanceToBottom: proxy.size.height - visible.maxY)
+    }
+}
+
+extension View {
+    /// Scrolls the message list to the end of the messages for a new last message (MSGR-4.11-IOS: once SwiftUI has
+    /// installed the new rows, after a yield) and for each new re-pin `request` of the coordinator (once SwiftUI has
+    /// laid out the resized viewport, after a yield, unless a finger is on the list). On iOS 18 and later both go
+    /// through the list's `ScrollPosition` (`scrollTo(edge: .bottom)`): on iOS 26.2 a `ScrollViewProxy` scroll to the
+    /// bottom sentinel after the keyboard shrank the list was issued and left the offset where it was (measured),
+    /// while the edge scroll moved it to the end. On iOS 17 both go through `proxy`, as before.
+    func conversationBottomFollow(
+        lastMessageID: String?,
+        request: Int,
+        coordinator: ConversationScrollCoordinator,
+        proxy: ScrollViewProxy
+    ) -> some View {
+        modifier(
+            ConversationBottomFollow(
+                lastMessageID: lastMessageID, request: request, coordinator: coordinator, proxy: proxy
+            )
+        )
+    }
+
+    /// Feeds `coordinator` the list's pan gesture edges and the keyboard's will-show / will-hide / did-hide (iOS); a
+    /// no-op on macOS, where there is neither.
+    func conversationScrollSignals(_ coordinator: ConversationScrollCoordinator) -> some View {
+        #if os(iOS)
+            background(
+                ScrollDragProbe { coordinator.dragChanged($0) }
+                    .accessibilityHidden(true)
+            )
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                coordinator.keyboardWillChange(showing: true)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                coordinator.keyboardWillChange(showing: false)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in
+                coordinator.keyboardDidHide()
+            }
+        #else
+            self
+        #endif
+    }
+}
+
+private struct ConversationBottomFollow: ViewModifier {
+    let lastMessageID: String?
+    let request: Int
+    let coordinator: ConversationScrollCoordinator
+    let proxy: ScrollViewProxy
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18, macOS 15, *) {
+            content.modifier(
+                ConversationEdgeFollow(lastMessageID: lastMessageID, request: request, coordinator: coordinator)
+            )
+        } else {
+            content
+                .task(id: lastMessageID) {
+                    guard await ConversationScrollCoordinator.rowsInstalled() else { return }
+                    proxy.scrollTo(ConversationScrollCoordinator.bottomID, anchor: .bottom)
+                }
+                .task(id: request) {
+                    guard await coordinator.shouldFollow(request) else { return }
+                    proxy.scrollTo(ConversationScrollCoordinator.bottomID, anchor: .bottom)
+                }
+        }
+    }
+}
+
+@available(iOS 18, macOS 15, *)
+private struct ConversationEdgeFollow: ViewModifier {
+    let lastMessageID: String?
+    let request: Int
+    let coordinator: ConversationScrollCoordinator
+    @State private var position = ScrollPosition(idType: String.self)
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .task(id: lastMessageID) {
+                guard await ConversationScrollCoordinator.rowsInstalled() else { return }
+                position.scrollTo(edge: .bottom)
+            }
+            .task(id: request) {
+                guard await coordinator.shouldFollow(request) else { return }
+                position.scrollTo(edge: .bottom)
+            }
+    }
+}
+
+#if os(iOS)
+    /// An empty view inside the list's content that finds the enclosing `UIScrollView` and listens to its pan
+    /// gesture — iOS 17 has no SwiftUI scroll-phase API. If no scroll view is found, nothing is reported and the policy
+    /// falls back to geometry alone.
+    private struct ScrollDragProbe: UIViewRepresentable {
+        let onChange: @MainActor (Bool) -> Void
+
+        func makeUIView(context _: Context) -> ProbeView {
+            let view = ProbeView()
+            // Never a touch target: it only listens to the scroll view's own pan recognizer.
+            view.isUserInteractionEnabled = false
+            view.backgroundColor = .clear
+            return view
+        }
+
+        func updateUIView(_ view: ProbeView, context _: Context) {
+            view.onChange = onChange
+            view.attach()
+        }
+
+        final class ProbeView: UIView {
+            var onChange: (@MainActor (Bool) -> Void)?
+            private weak var observed: UIPanGestureRecognizer?
+
+            /// SwiftUI may insert the view first and move it under the scroll view later (same window), so the
+            /// enclosing scroll view is looked up again on every move and layout until it is found.
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                attach()
+            }
+
+            override func didMoveToSuperview() {
+                super.didMoveToSuperview()
+                attach()
+            }
+
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                attach()
+            }
+
+            func attach() {
+                let pan = window == nil ? nil : enclosingScrollView()?.panGestureRecognizer
+                guard pan !== observed else { return }
+                observed?.removeTarget(self, action: #selector(panChanged(_:)))
+                pan?.addTarget(self, action: #selector(panChanged(_:)))
+                observed = pan
+            }
+
+            private func enclosingScrollView() -> UIScrollView? {
+                var ancestor = superview
+                while let candidate = ancestor {
+                    if let scrollView = candidate as? UIScrollView {
+                        return scrollView
+                    }
+                    ancestor = candidate.superview
+                }
+                return nil
+            }
+
+            @objc private func panChanged(_ pan: UIPanGestureRecognizer) {
+                switch pan.state {
+                case .began:
+                    onChange?(true)
+                case .ended, .cancelled, .failed:
+                    onChange?(false)
+                default:
+                    break
+                }
+            }
+        }
+    }
+#endif
