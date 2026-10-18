@@ -12,12 +12,17 @@ import Observation
 ///   a 409 from the server says the same.
 /// - A scanned code is parsed by MsgrCore's `LinkingQRPayload` BEFORE any request; anything it refuses shows "That's
 ///   not a msgr linking code" and sends nothing.
+/// - Linking exports this account's identity key pair to the scanned device, so a parsed code only raises the
+///   "Link this device?" confirmation (`pendingLink`); nothing is sent until it is accepted (`confirmLink`), and a
+///   cancelled confirmation (`cancelLink`) sends nothing (MSGR-11.37-IOS).
 /// - Unlink happens only after the confirmation (`requestUnlink` → `confirmUnlink`): `DELETE /devices/{id}`, and the
-/// row
-///   disappears only once the server answered 2xx.
-/// - After a successful link the screen polls `GET /devices` every `pollInterval` for at most `pollTimeout` until a
-///   device that was not there before appears ("Linked: <name>"); otherwise "The other device didn't finish linking".
-///   The waits go through the injected `sleep`, so tests never wait on a real clock.
+///   row disappears only once the server answered 2xx.
+/// - After a successful link the screen polls `GET /devices` every `pollInterval` until a device that was not there
+///   before appears ("Linked: <name>"); otherwise "The other device didn't finish linking". The poll stops once
+///   `pollTimeout` has passed on the injected `now` clock OR in total requested sleeps, whichever comes first, so a
+///   slow `GET /devices` cannot stretch the budget (MSGR-11.37-IOS). The waits go through the injected `sleep` and
+///   the clock through `now`, so tests never wait on a real clock.
+/// - A first load that failed can be retried on screen (`shouldOfferRetry`).
 /// - Nothing here logs; no key or code passes through this model (the `DeviceLinking` seam takes the parsed payload).
 @MainActor
 @Observable
@@ -70,21 +75,26 @@ public final class LinkedDevicesModel {
     public var isScanning = false
     /// The device awaiting the unlink confirmation.
     public var pendingUnlink: LinkedDeviceInfo?
+    /// The scanned, parsed code awaiting the "Link this device?" confirmation. Never raw QR text.
+    public var pendingLink: LinkingQRPayload?
 
     @ObservationIgnored private let listing: any DeviceListing
     @ObservationIgnored private let linking: any DeviceLinking
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let pollInterval: Duration
     @ObservationIgnored private let pollTimeout: Duration
     @ObservationIgnored private let onCountChanged: @MainActor (Int) -> Void
 
     /// `onCountChanged` receives the device count after every successful load and unlink (the Privacy row's N).
+    /// `now` is the wall clock the post-link poll budget is measured on.
     public init(
         listing: any DeviceListing,
         linking: any DeviceLinking,
         pollInterval: Duration = .seconds(2),
         pollTimeout: Duration = .seconds(60),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        now: @escaping @Sendable () -> Date = Date.init,
         onCountChanged: @escaping @MainActor (Int) -> Void = { _ in }
     ) {
         self.listing = listing
@@ -92,6 +102,7 @@ public final class LinkedDevicesModel {
         self.pollInterval = pollInterval
         self.pollTimeout = pollTimeout
         self.sleep = sleep
+        self.now = now
         self.onCountChanged = onCountChanged
     }
 
@@ -118,6 +129,21 @@ public final class LinkedDevicesModel {
     /// The limit copy while at the limit (shown beside the disabled button), else nil.
     public var limitMessage: String? {
         isAtLimit ? Notice.limitReached.message : nil
+    }
+
+    /// Whether the first `GET /devices` is still in flight (the screen shows its loading row).
+    public var showsLoading: Bool {
+        !hasLoaded && isLoading
+    }
+
+    /// Whether the screen offers "Try again": the first load failed and nothing is loading now.
+    public var shouldOfferRetry: Bool {
+        !hasLoaded && !isLoading && notice == .couldNotLoad
+    }
+
+    /// Whether the loaded account has no device but this phone (the screen shows its empty state).
+    public var showsEmptyState: Bool {
+        hasLoaded && linkedDevices.isEmpty
     }
 
     // MARK: Loading
@@ -189,16 +215,33 @@ public final class LinkedDevicesModel {
         isScanning = true
     }
 
-    /// The scanner read `text`: parse it, and link when it is a msgr linking code.
-    public func scanned(_ text: String) async {
+    /// The scanner read `text`: parse it, and when it is a msgr linking code raise the "Link this device?"
+    /// confirmation. Nothing is sent here — linking exports the identity key pair, so it waits for `confirmLink`.
+    public func scanned(_ text: String) {
         isScanning = false
-        let payload: LinkingQRPayload
         do {
-            payload = try LinkingQRPayload(text)
+            pendingLink = try LinkingQRPayload(text)
         } catch {
+            pendingLink = nil
             notice = .notALinkingCode
-            return
         }
+    }
+
+    /// The link confirmation was dismissed: nothing is sent.
+    public func cancelLink() {
+        pendingLink = nil
+    }
+
+    /// The link confirmation was accepted: links the pending code. Returns without sending when none is pending.
+    public func confirmLink() async {
+        guard let payload = pendingLink else { return }
+        await confirmLink(payload)
+    }
+
+    /// The confirmation presented for `payload` was accepted. The screen passes the payload its dialog was presented
+    /// for, because dismissing the dialog clears `pendingLink` (through `cancelLink`) before the button's task runs.
+    public func confirmLink(_ payload: LinkingQRPayload) async {
+        pendingLink = nil
         await link(payload)
     }
 
@@ -225,23 +268,33 @@ public final class LinkedDevicesModel {
         notice = await waitForNewDevice(after: before)
     }
 
-    /// Polls `GET /devices` every `pollInterval` until a device whose id is not in `before` appears, for at most
-    /// `pollTimeout`.
+    /// Polls `GET /devices` every `pollInterval` until a device whose id is not in `before` appears. The budget is
+    /// `pollTimeout` of wall-clock time on `now` (a slow `GET /devices` counts against it), and never more than
+    /// `pollTimeout` of requested sleeps; at least one attempt is always made.
     private func waitForNewDevice(after before: Set<Int>) async -> Notice {
-        let attempts = max(1, Int(pollTimeout / pollInterval))
-        for _ in 0 ..< attempts {
+        let start = now()
+        let budget = Self.seconds(pollTimeout)
+        var slept = Duration.zero
+        repeat {
             do {
                 try await sleep(pollInterval)
             } catch {
                 return .didNotFinish
             }
-            guard let current = try? await listing.devices() else { continue }
-            apply(current)
-            if let added = current.first(where: { !before.contains($0.id) }) {
-                return .linked(name: LinkedDevicesPresenter.displayName(added))
+            slept += pollInterval
+            if let current = try? await listing.devices() {
+                apply(current)
+                if let added = current.first(where: { !before.contains($0.id) }) {
+                    return .linked(name: LinkedDevicesPresenter.displayName(added))
+                }
             }
-        }
+        } while slept < pollTimeout && now().timeIntervalSince(start) < budget
         return .didNotFinish
+    }
+
+    private nonisolated static func seconds(_ duration: Duration) -> TimeInterval {
+        let components = duration.components
+        return TimeInterval(components.seconds) + TimeInterval(components.attoseconds) / 1e18
     }
 
     private func apply(_ devices: [LinkedDeviceInfo]) {

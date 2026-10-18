@@ -42,6 +42,17 @@ enum LinkedDevicesStyle {
     static let rowBackground = MsgrColor.background
     static let unlinkTint = MsgrColor.warn
     static let emptyForeground = MsgrColor.muted
+    static let emptyFace = MsgrFont.bodyRegular
+    static let emptySize = MsgrMetric.bodySize
+
+    // MARK: Progress and retry
+
+    static let progressTint = MsgrColor.accent
+    static let progressForeground = MsgrColor.muted
+    static let progressFace = MsgrFont.bodyRegular
+    static let progressSize = MsgrMetric.captionSize
+    static let retryFill = MsgrColor.surface
+    static let retryText = MsgrColor.text
 
     // MARK: Link new device
 
