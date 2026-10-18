@@ -276,6 +276,9 @@ extension MessageSender {
     }
 
     /// Fetches `GET /keys/{aci}/{deviceId}` (every device when nil) and starts a session from each served bundle.
+    /// For this account's OWN aci (MSGR-7.3-IOS) a bundle is installed only under this device's identity key: every
+    /// real linked device holds it (provisioning sends it), so any other key is a relay-made ghost device and is
+    /// refused (`.invalidBundle`) before any session or identity row is written. An unreadable local key is `.storage`.
     func establishSessions(
         _ recipient: String,
         deviceId: Int?,
@@ -292,7 +295,15 @@ extension MessageSender {
             throw .network
         }
         let now = clock.now()
+        let ownIdentity: Data? = if recipient == local.name {
+            try storage { try store.identityKeyPair(context: NullContext()).identityKey.serialize() }
+        } else {
+            nil
+        }
         for (id, bundle) in try WireBundle.bundles(from: served) {
+            if let ownIdentity, bundle.identityKey.serialize() != ownIdentity {
+                throw .invalidBundle
+            }
             let address = try address(recipient, id)
             try installBundle(bundle, address: address, local: local, now: now)
         }

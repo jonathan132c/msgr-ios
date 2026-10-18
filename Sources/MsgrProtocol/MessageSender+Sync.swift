@@ -13,7 +13,9 @@ import MsgrCore
 /// is
 ///   re-read, and the batch is retried exactly ONCE, like the peer path.
 /// - A device without a session gets one from `GET /keys/{own aci}/{id}`, which LibSignalClient verifies like any
-///   bundle; this device itself is never addressed (the server would count it as extra).
+///   bundle; this device itself is never addressed (the server would count it as extra). The bundle must carry THIS
+///   device's identity key (`establishSessions`): a device under any other key is a relay-made ghost, so the fan-out
+///   fails (`.invalidBundle`) without a session, an identity row or a copy for it.
 /// - The fan-out never fails the send it follows: the peer already has the message. Its failure is returned to tests,
 ///   never thrown or logged.
 extension MessageSender {
