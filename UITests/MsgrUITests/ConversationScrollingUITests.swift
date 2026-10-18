@@ -81,10 +81,13 @@ final class ConversationScrollingUITests: XCTestCase {
 
     /// AC2 / AC4's regression (pre-fix red: every viewport height change scrolled to the newest message) in the middle
     /// of the history: opening the keyboard, a CANCELLED interactive dismissal (the finger goes down into the keyboard
-    /// and back up, so the keyboard returns) and a full interactive dismissal. Opening and cancelling must keep the
-    /// reference message within 8 pt of its pre-transition place in the viewport; no transition may bring the newest
-    /// message in. A full dismissal's finger scrolls the list by its own travel here, so its 8 pt check is made where
-    /// that scroll is spent against the top edge: `testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage`.
+    /// and back up, so the keyboard returns) and a full interactive dismissal. Opening the keyboard must keep the
+    /// reference message within 8 pt of its pre-transition place in the viewport; so must the cancelled dismissal —
+    /// on iOS 26 for as long as the keyboard follows the finger (the resize), since there the finger's own way to the
+    /// keyboard and back scrolls the list unevenly (`assertHistoryHeldWhileTheKeyboardMoved`); no transition may bring
+    /// the newest message in. A full dismissal's finger scrolls the list by its own travel here, so its 8 pt check is
+    /// made where that scroll is spent against the top edge:
+    /// `testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage`.
     @MainActor
     func testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage() throws {
         let screen = ConversationScrollingScreen.open()
@@ -95,8 +98,23 @@ final class ConversationScrollingUITests: XCTestCase {
         assertHistoryKept(from: reading, to: shown, "opening the keyboard in history")
         XCTAssertNotNil(shown.keyboard, "no keyboard frame after opening it")
 
-        let cancelled = try cancelInteractiveDismissal(on: screen, from: shown, "a cancelled dismissal in history")
-        assertHistoryKept(from: shown, to: cancelled, "a cancelled interactive dismissal in history")
+        var moving: [ConversationLayout] = []
+        let cancelled = try cancelInteractiveDismissal(
+            on: screen, from: shown, "a cancelled dismissal in history", whileTheKeyboardMoves: { moving.append($0) }
+        )
+        if #available(iOS 26, *) {
+            // iOS 26 stops the list following the finger once the keyboard takes it, so the finger's way down to the
+            // keyboard and back up is a scroll of its own and not a symmetric one (measured on iOS 26.2: 10.7 pt
+            // between the layouts before and after the gesture, with no scroll from the app). The 8 pt check is made
+            // over the layouts taken while the keyboard followed the finger — the resize itself.
+            assertHistoryHeldWhileTheKeyboardMoved(moving, "a cancelled interactive dismissal in history")
+            assertNewestHidden(cancelled, "a cancelled interactive dismissal in history")
+            assertListClearOfComposer(cancelled, "a cancelled interactive dismissal in history")
+        } else {
+            // Before iOS 26 the list keeps following the finger while the keyboard does, so a layout taken mid-gesture
+            // carries the finger's travel; the finger's way back is symmetric, so the direct comparison holds.
+            assertHistoryKept(from: shown, to: cancelled, "a cancelled interactive dismissal in history")
+        }
 
         screen.dismissKeyboardByDragging(from: screen.dragStartY(cancelled), in: cancelled)
         XCTAssertTrue(keyboardGone(screen), "the dismissal drag left the keyboard up")
@@ -132,8 +150,9 @@ final class ConversationScrollingUITests: XCTestCase {
         if #available(iOS 26, *) {
             // iOS 26 does not stretch the list past its top while the keyboard follows the finger, so the finger's
             // way back up scrolls it by its own travel (measured on iOS 26.2: the offset only rose, 16 to 171 pt,
-            // with no scroll from the app). The 8 pt check of a cancelled dismissal is made in history, where the
-            // finger's travel is symmetric; here the list must still keep the newest message out and clear the bar.
+            // with no scroll from the app). The 8 pt check of a cancelled dismissal is made in history, over the
+            // layouts taken while the keyboard follows the finger; here the list must still keep the newest message
+            // out and clear the bar.
             assertNewestHidden(cancelled, "a cancelled interactive dismissal at the oldest messages")
             assertListClearOfComposer(cancelled, "a cancelled interactive dismissal at the oldest messages")
         } else {

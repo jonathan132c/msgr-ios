@@ -60,7 +60,8 @@ All tests read frames and visible message IDs from accessibility snapshots, and 
   keyboard followed it at least 20 pt. Measured on iOS 17.5, the keyboard's top went from 561 pt to 676 pt. After the
   lift, the keyboard came back to where it was.
 - **8 pt checks against the pre-transition position.** Opening the keyboard and the cancelled dismissal are checked this
-  way in the middle of the history. The full interactive dismissal is checked this way at the oldest messages. There,
+  way in the middle of the history (on iOS 26 the cancelled dismissal over every layout taken while the keyboard
+  followed the finger, see below). The full interactive dismissal is checked this way at the oldest messages. There,
   the finger's drag only stretches the list against its top edge, and the list springs back. In the middle of the
   history the finger scrolls the list by its own travel, so that test checks only that the newest message never comes
   in.
@@ -99,3 +100,11 @@ the scroll samples and scroll geometry (since removed) showed three causes.
   not stretch the list while the keyboard follows the finger, so the finger's way back up scrolls it by its own travel.
   The app does not scroll it. On iOS 26 that leg checks only that the newest message stays out and the list stays
   clear of the composer. The 8 pt check of a cancelled dismissal stays in the history test.
+- **The finger's travel was not symmetric in history either.** The list follows the finger down to the keyboard,
+  stays still while the keyboard follows the finger, and follows it again once the keyboard is back. The way down and
+  the way back up did not cancel out: on iOS 26.2 the reference message ended 5 to 11 pt from where it started, with
+  no scroll from the app. Every layout taken while the keyboard was moving held it on the same point. On iOS 26 the
+  history test makes its 8 pt check of a cancelled dismissal over those layouts, which is the resize itself; after the
+  lift it checks that the newest message stays out and the list stays clear of the composer. iOS 17.5 keeps the direct
+  before/after comparison: there the list keeps following the finger while the keyboard does (a mid-gesture layout
+  measured the reference 110 pt off), and the way back is symmetric.
