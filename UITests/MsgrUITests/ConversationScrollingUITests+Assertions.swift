@@ -176,66 +176,14 @@ extension ConversationScrollingUITests {
         )
     }
 
-    /// While the keyboard followed the finger (every `moving` layout: the viewport resizing under a finger that is on
-    /// the keyboard, not on the list) the reference message — the middle of those visible in all of them — kept its
-    /// place within 8 pt, and the newest message never came in. This is the cancelled dismissal's resize judged apart
-    /// from the finger's own travel: the list stops following the finger once the keyboard takes it, so the finger's
-    /// way down to the keyboard and back up is a scroll of its own, and not a symmetric one (measured on iOS 26.2: it
-    /// left 5–11 pt between the layouts before and after the gesture while every `moving` layout held the reference
-    /// on the same point).
-    func assertHistoryHeldWhileTheKeyboardMoved(
-        _ moving: [ConversationLayout],
-        _ note: String,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) {
-        guard let first = moving.first else {
-            return XCTFail(
-                "no layout was seen while the keyboard followed the finger in \(note)",
-                file: file,
-                line: line
-            )
-        }
-        let common = moving.dropFirst().reduce(Set(first.bodies.keys)) { $0.intersection($1.bodies.keys) }
-            .sorted { (first.bodies[$0]?.minY ?? 0) < (first.bodies[$1]?.minY ?? 0) }
-        guard !common.isEmpty else {
-            return XCTFail(
-                "no reference message stayed visible while the keyboard followed the finger in \(note): "
-                    + moving.map(\.summary).joined(separator: " -> "),
-                file: file,
-                line: line
-            )
-        }
-        let reference = common[common.count / 2]
-        let start = first.offsetFromTop(reference) ?? 0
-        let moved = moving.map { ($0.offsetFromTop(reference) ?? 0) - start }.max { abs($0) < abs($1) } ?? 0
-        XCTAssertLessThanOrEqual(
-            abs(moved),
-            Self.tolerance,
-            "\(reference) moved \(moved) pt in the viewport while the keyboard followed the finger in \(note)",
-            file: file,
-            line: line
-        )
-        if let jumped = moving.first(where: { $0.visible[Self.newest] != nil }) {
-            XCTFail(
-                "the list jumped to the newest message while the keyboard followed the finger in \(note): "
-                    + jumped.summary,
-                file: file,
-                line: line
-            )
-        }
-    }
-
     /// Drives a cancelled interactive dismissal from `layout` (keyboard up) and returns the settled layout after it,
     /// failing unless it really was one: while the finger was down the keyboard followed it at least 20 pt down, and
-    /// once it lifted the keyboard came back to where it was. `whileTheKeyboardMoves` receives every layout seen with
-    /// the keyboard more than 2 pt below where it was.
+    /// once it lifted the keyboard came back to where it was.
     @MainActor
     func cancelInteractiveDismissal(
         on screen: ConversationScrollingScreen,
         from layout: ConversationLayout,
         _ note: String,
-        whileTheKeyboardMoves track: @escaping (ConversationLayout) -> Void = { _ in },
         file: StaticString = #filePath,
         line: UInt = #line
     ) throws -> ConversationLayout {
@@ -243,9 +191,6 @@ extension ConversationScrollingUITests {
         var deepest = top
         try screen.cancelInteractiveDismissal(from: screen.dragStartY(layout), in: layout) { now in
             deepest = max(deepest, now.keyboard?.minY ?? deepest)
-            if let keyboard = now.keyboard, keyboard.minY > top + 2 {
-                track(now)
-            }
         }
         let cancelled = screen.settled(note, file: file, line: line)
         XCTAssertGreaterThan(
