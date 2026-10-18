@@ -146,6 +146,10 @@ struct ComposerView: View {
                 }
             }
         }
+        // MSGR-4.12-IOS: the composing bar's frame (mentions, reply / edit bar and the field row), so UI tests can
+        // prove the message list never runs under it. Only here: the request panel and the blocked line keep theirs.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("conversation-composer-bar")
     }
 
     private var field: some View {

@@ -24,6 +24,9 @@
         ) -> Bool {
             UNUserNotificationCenter.current().delegate = self
             AppSwitcherShield.install()
+            #if DEBUG
+                UITestSoftwareKeyboard.keepVisibleIfRequested()
+            #endif
             if DeliveryHub.resolve() != nil {
                 application.registerForRemoteNotifications()
             }

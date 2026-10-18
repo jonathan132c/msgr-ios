@@ -53,6 +53,9 @@ enum ConversationStyle {
     static let listHorizontalPadding = MsgrMetric.messageListHorizontalPadding
     static let listTopPadding = MsgrMetric.messageListTopPadding
     static let listBottomPadding = MsgrMetric.messageListBottomPadding
+    /// How close to the end of the list still counts as reading the newest message, so a keyboard or composer resize
+    /// re-pins the last bubble above the composer (MSGR-4.12-IOS, `ConversationScrollState`): one 44 pt hit target.
+    static let scrollBottomTolerance = MsgrMetric.minHitTarget
     static let bubbleMaxWidth = MsgrMetric.bubbleMaxWidth
     static let bubbleCornerRadius = MsgrMetric.bubbleCornerRadius
     static let bubbleTailRadius = MsgrMetric.bubbleTailRadius

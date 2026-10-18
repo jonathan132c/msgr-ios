@@ -1,0 +1,142 @@
+import CoreGraphics
+
+/// The message list's keyboard / composer scroll policy (MSGR-4.12-IOS), kept free of SwiftUI so every branch is
+/// pinned by `ConversationScrollStateTests` on macOS.
+///
+/// The list used to answer EVERY viewport height change (the keyboard showing or hiding, an interactive dismissal,
+/// the 1…5-line draft growing, a reply bar appearing) with a scroll to the newest message, so a reader of older
+/// messages was thrown to the bottom and a drag fought the programmatic scroll. The invariant now:
+/// - a height change while the list was at its newest message re-pins the bottom (`followToBottom`), once the layout
+///   has settled — so the last bubble stays above the composer;
+/// - a height change while reading older messages does nothing: the scroll view keeps its offset, so the visible
+///   messages stay where they were under the header (measured on iOS 17.5), and no scroll is forced;
+/// - nothing is performed while the user's finger is on the list; a drag that ends within `bottomTolerance` of the
+///   bottom settles onto it;
+/// - a keyboard dismissed by a drag that STARTED at the newest message returns there once the keyboard is gone (the
+///   drag itself scrolled the list; a scroll during the dismissal would pull the keyboard back up), while one that
+///   started in older messages leaves the list where the finger left it; a drag released with the keyboard where it
+///   was (the viewport no taller than when it began, and no hide came) disarms, so a later hide no drag caused (a
+///   long press's menu) never throws a reader of history to the newest message;
+/// - a new last message is NOT decided here: `ConversationView` keeps MSGR-4.11-IOS's follow on `lastMessageID`.
+///
+/// "At the bottom" is judged from the sample taken BEFORE a height change, because the change itself moves the
+/// bottom edge. Feed it with `observe(_:)` (each layout sample), `dragChanged(_:)` (the list's pan gesture) and the
+/// keyboard's will-show / will-hide / did-hide edges.
+struct ConversationScrollState: Equatable, Sendable {
+    /// What the list should do after a sample or an edge.
+    enum Action: Equatable, Sendable {
+        /// Scroll the bottom sentinel to the bottom of the viewport.
+        case followToBottom
+        /// Leave the scroll position alone.
+        case none
+    }
+
+    /// One layout sample of the list: its visible height and how far the end of the messages lies below the
+    /// viewport's bottom edge (about 0 at the bottom, positive while reading older messages, negative in a bounce or
+    /// when the list's bottom padding is showing).
+    struct Sample: Equatable, Sendable {
+        let viewportHeight: CGFloat
+        let distanceToBottom: CGFloat
+    }
+
+    /// How close to the end of the content still counts as "at the newest message".
+    let bottomTolerance: CGFloat
+    /// Height and distance differences below this are layout rounding, not a resize or a scroll.
+    static let epsilon: CGFloat = 0.5
+
+    private(set) var isAtBottom = true
+    private(set) var isDragging = false
+    private(set) var last: Sample?
+    /// Whether the latest drag since the keyboard showed began at the newest message; nil without one, and cleared on
+    /// release when that drag left the keyboard where it was.
+    private(set) var dragStartedAtBottom: Bool?
+    /// A keyboard hide that a drag from the bottom caused: once the keyboard is gone the list returns to the bottom.
+    private(set) var followsWhenHidden = false
+    /// The viewport height when the current drag began (the latest sample), nil before any sample.
+    private var dragStartHeight: CGFloat?
+
+    /// Whether the viewport is now taller than when the drag began: the keyboard is still down from where the finger
+    /// found it (an interactive dismissal in progress), not back where it was.
+    private var keyboardMovedDuringDrag: Bool {
+        guard let height = last?.viewportHeight, let dragStartHeight else { return false }
+        return height - dragStartHeight > Self.epsilon
+    }
+
+    init(bottomTolerance: CGFloat) {
+        self.bottomTolerance = bottomTolerance
+    }
+
+    /// Takes one layout sample and answers whether to re-pin the bottom.
+    mutating func observe(_ sample: Sample) -> Action {
+        defer { last = sample }
+        guard let last else {
+            isAtBottom = sample.distanceToBottom <= bottomTolerance
+            return .none
+        }
+        let resized = abs(sample.viewportHeight - last.viewportHeight) > Self.epsilon
+        // Mid-drag, or while a dismissal is still animating out, only track where the list is.
+        guard resized, !isDragging, !followsWhenHidden else {
+            isAtBottom = sample.distanceToBottom <= bottomTolerance
+            return .none
+        }
+        // A resize: the decision belongs to where the reader was before it.
+        guard isAtBottom else {
+            isAtBottom = sample.distanceToBottom <= bottomTolerance
+            return .none
+        }
+        // At the newest message the end of the messages must stay on the bottom edge. A smaller viewport leaves it
+        // below (positive); a LARGER one — the draft shrinking, a reply bar going, the keyboard leaving without a drag
+        // (a long press's menu takes it down) — leaves it above, with blank space under the last bubble, because the
+        // scroll view keeps its offset (measured on iOS 17.5: 19 pt per shrunk draft line, 300 pt for the menu). Both
+        // re-pin.
+        return abs(sample.distanceToBottom) > Self.epsilon ? .followToBottom : .none
+    }
+
+    /// The list's drag began (`true`) or ended (`false`).
+    mutating func dragChanged(_ dragging: Bool) -> Action {
+        guard dragging != isDragging else { return .none }
+        isDragging = dragging
+        if dragging {
+            dragStartedAtBottom = isAtBottom
+            followsWhenHidden = false
+            dragStartHeight = last?.viewportHeight
+            return .none
+        }
+        // A drag released with the keyboard where it began dismissed nothing: it only scrolled above the keyboard, or
+        // the keyboard followed the finger down and sprang back (no will-show need come after the release): a later
+        // hide is not its doing. Judged from the viewport at release, not from whether it ever grew under the finger.
+        if !followsWhenHidden, !keyboardMovedDuringDrag {
+            dragStartedAtBottom = nil
+        }
+        guard !followsWhenHidden, isAtBottom, let last, last.distanceToBottom > Self.epsilon else { return .none }
+        return .followToBottom
+    }
+
+    /// The keyboard is about to show. Outside a drag that is a fresh focus, so no earlier drag decides anything; during
+    /// an interactive dismissal UIKit posts it as the keyboard tracks the finger (measured on iOS 17.5), and the drag
+    /// that began it still decides.
+    mutating func keyboardWillShow() {
+        guard !isDragging else { return }
+        dragStartedAtBottom = nil
+        followsWhenHidden = false
+    }
+
+    /// The keyboard is about to hide. On this screen that is an interactive dismissal (a drag on the list); if that
+    /// drag began at the newest message, the list returns there once the keyboard is gone. Only the first hide of a
+    /// drag arms it (UIKit may post a second one), and a hide never disarms it. A drag released without moving the
+    /// keyboard has already disarmed, so a hide it did not cause (a long press's menu) arms nothing.
+    mutating func keyboardWillHide() {
+        guard dragStartedAtBottom == true else { return }
+        dragStartedAtBottom = nil
+        followsWhenHidden = true
+    }
+
+    /// The keyboard has gone: the one settle a dismissal from the bottom asked for.
+    mutating func keyboardDidHide() -> Action {
+        guard followsWhenHidden else { return .none }
+        followsWhenHidden = false
+        isAtBottom = true
+        guard let last, last.distanceToBottom > Self.epsilon else { return .none }
+        return .followToBottom
+    }
+}
