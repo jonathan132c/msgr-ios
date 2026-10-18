@@ -1,0 +1,81 @@
+import Foundation
+import MsgrAPI
+import MsgrCore
+import MsgrProtocol
+import MsgrSecurity
+import MsgrSettingsFeature
+import MsgrStorage
+
+/// Linking a new device (MSGR-7.3-IOS) over MsgrProtocol's `DeviceLinker`: the identity key pair is read from the
+/// Keychain through the shared database's protocol store for this one call, sealed (with the account's profile key,
+/// MSGR-2.9-IOS, when there is one) into the provisioning envelope and relayed. The Settings feature sees only the
+/// parsed QR payload and a payload-free error; this shell never touches a key or a LibSignalClient type.
+struct LiveDeviceLinking: DeviceLinking {
+    let database: LaunchDatabase
+    let keychain: any KeychainStoring
+    let client: MsgrClient
+
+    func link(_ payload: LinkingQRPayload) async throws(DeviceLinkError) {
+        let store: MsgrSignalProtocolStore
+        let profiles: ProfileStore
+        do {
+            let opened = try database.database()
+            store = try MsgrSignalProtocolStore(database: opened, keychain: keychain)
+            profiles = ProfileStore(database: opened)
+        } catch {
+            throw .failed
+        }
+        do throws(DeviceLinkFailure) {
+            try await DeviceLinker(client: client, store: store, profiles: profiles).link(payload)
+        } catch .deviceLimitReached {
+            throw .limitReached
+        } catch {
+            throw .failed
+        }
+    }
+}
+
+extension AppEnvironment {
+    #if DEBUG
+        /// The DEBUG UI-test launch's one device service, shared by the Privacy row and the Linked devices screen so
+        /// an unlink shows in both: the fixture's five devices, no server.
+        static let uiTestDevices = PrivacySettingsFixture.DeviceService()
+    #endif
+
+    /// The Linked devices screen's model (MSGR-7.3-IOS) for the registered `credential`: `GET /devices` and
+    /// `DELETE /devices/{id}` over an authenticated `MsgrClient`, linking through `LiveDeviceLinking`, and every count
+    /// change reported to `privacy`'s Linked devices row. A DEBUG UI-test launch lists the fixture's five devices and
+    /// never reaches a server.
+    @MainActor
+    func makeLinkedDevices(credential: DeviceCredential, privacy: PrivacySettingsModel) -> LinkedDevicesModel {
+        let onCountChanged: @MainActor (Int) -> Void = { [weak privacy] count in
+            privacy?.setLinkedDevices(count: count)
+        }
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return LinkedDevicesModel(
+                    listing: Self.uiTestDevices,
+                    linking: Self.uiTestDevices,
+                    onCountChanged: onCountChanged
+                )
+            }
+        #endif
+        let client = MsgrClient(baseURL: baseURL, credential: credential)
+        return LinkedDevicesModel(
+            listing: ClientDeviceList(client: client),
+            linking: LiveDeviceLinking(database: database, keychain: keychain, client: client),
+            onCountChanged: onCountChanged
+        )
+    }
+
+    /// Where the Privacy screen's Linked devices row reads its count (MSGR-7.3-IOS); the fixture's in a DEBUG UI-test
+    /// launch.
+    func makeDeviceListing(credential: DeviceCredential) -> any DeviceListing {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return Self.uiTestDevices
+            }
+        #endif
+        return ClientDeviceList(client: MsgrClient(baseURL: baseURL, credential: credential))
+    }
+}

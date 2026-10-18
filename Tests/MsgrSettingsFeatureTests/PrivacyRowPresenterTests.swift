@@ -49,11 +49,19 @@ final class PrivacyRowPresenterTests: XCTestCase {
             }
         }.map(\.kind)
         XCTAssertEqual(toggles, [.readReceipts, .typingIndicators, .appLock, .blockScreenshots, .relayCalls])
-        XCTAssertEqual(rows.filter(\.showsChevron).map(\.kind), [.username, .defaultTimer, .secureBackups])
+        XCTAssertEqual(
+            rows.filter(\.showsChevron).map(\.kind),
+            [.username, .defaultTimer, .linkedDevices, .secureBackups]
+        )
         XCTAssertEqual(
             rows.filter { !$0.isInteractive }.map(\.kind),
-            [.linkedDevices, .secureBackups],
-            "Default timer for new chats opens the Disappearing messages list (MSGR-5.3-IOS)"
+            [.secureBackups],
+            "Default timer (MSGR-5.3-IOS) and Linked devices (MSGR-7.3-IOS) open their screens"
+        )
+        XCTAssertEqual(
+            rows.first { $0.kind == .linkedDevices }?.isInteractive,
+            true,
+            "the Linked devices row opens the Linked devices screen (MSGR-7.3-IOS)"
         )
         XCTAssertEqual(
             rows.first { $0.kind == .findByNumber }?.isInteractive,
@@ -105,6 +113,21 @@ final class PrivacyRowPresenterTests: XCTestCase {
         XCTAssertEqual(byKind[.appLock]?.content, .toggle(isOn: true))
         XCTAssertEqual(byKind[.relayCalls]?.content, .toggle(isOn: false))
         XCTAssertEqual(byKind[.defaultTimer]?.content, .value("1 week", isUsername: false))
+    }
+
+    /// MSGR-7.3-IOS: the Linked devices row reads "N of 5" with N counting this phone.
+    func testTheLinkedDevicesRowReadsTheDeviceCount() {
+        func value(_ count: Int) -> String? {
+            let account = AccountSummary(
+                username: nil,
+                linkedDevices: LinkedDeviceCount(linked: count, limit: 5),
+                backupsOn: false
+            )
+            return PrivacyRowPresenter.sections(preferences: .defaults, account: account)
+                .flatMap(\.rows).first { $0.kind == .linkedDevices }?.valueText
+        }
+        XCTAssertEqual(value(1), "1 of 5")
+        XCTAssertEqual(value(5), "5 of 5")
     }
 
     /// MSGR-5.3-IOS: the row reads the stored default timer with the Timer screen's labels.

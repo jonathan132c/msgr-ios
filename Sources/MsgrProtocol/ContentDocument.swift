@@ -3,7 +3,7 @@ import MsgrCore
 import MsgrStorage
 
 /// The plaintext both clients encrypt (MSGR-4.6-IOS; `docs/content-schema.md` is the cross-client contract and its
-/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has ten kinds:
+/// JSON vectors are pinned by `ContentDocumentVectorTests`). Version 1 has eleven kinds:
 ///
 /// - `{"v":1,"kind":"text","timestamp":<ms>,"body":"…","quote":{"timestamp":<ms>,"authorAci":"…","text":"…"},
 ///   "profileKey":"<base64>","expireTimerSeconds":<n>}` (`quote` absent when the text quotes nothing; `profileKey`,
@@ -24,7 +24,10 @@ import MsgrStorage
 ///   (MSGR-5.7-IOS: at most 3 pinned per 1:1 chat);
 /// - `{"v":1,"kind":"groupKey","groupId":"…","key":"<base64, 32 bytes>","revision":<n>}` (MSGR-6.3-IOS, always 1:1);
 /// - `{"v":1,"kind":"senderKeyDistribution","groupId":"…","distributionMessage":"<base64>"}` (MSGR-6.3-IOS, always
-///   1:1: the sender's LibSignalClient `SenderKeyDistributionMessage` for distribution id = the group id).
+///   1:1: the sender's LibSignalClient `SenderKeyDistributionMessage` for distribution id = the group id);
+/// - `{"v":1,"kind":"sentSync","destinationAci":"…","timestamp":<ms>,"content":<the original document>}`
+///   (MSGR-7.3-IOS): this account's own copy of what it sent to `destinationAci`, for its other devices. The nested
+///   document is any other kind except `sentSync` itself; one that is unreadable makes the whole document Unsupported.
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
@@ -94,6 +97,9 @@ public enum ContentDocument: Equatable, Sendable {
     /// The sender's sender-key distribution message for `groupId` (MSGR-6.3-IOS), sent 1:1 before its first group
     /// message and again after every rotation.
     case senderKeyDistribution(groupId: String, distributionMessage: Data)
+    /// This account's own copy of `content`, which it sent to `destinationAci` at `timestamp` (MSGR-7.3-IOS own-device
+    /// fan-out). Only ever accepted from the account's own aci.
+    indirect case sentSync(destinationAci: String, timestamp: Int64, content: ContentDocument)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -138,6 +144,8 @@ public enum ContentDocument: Equatable, Sendable {
         var key: Data?
         var revision: Int?
         var distributionMessage: Data?
+        var destinationAci: String?
+        var content: Nested?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -169,7 +177,7 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "timerUpdate"
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
-            case .reaction, .edit, .pin:
+            case .reaction, .edit, .pin, .sentSync:
                 setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
@@ -185,9 +193,15 @@ public enum ContentDocument: Equatable, Sendable {
             }
         }
 
-        /// The reaction / edit / pin fields (MSGR-5.7-IOS); kept out of `init` for its complexity limit.
+        /// The reaction / edit / pin fields (MSGR-5.7-IOS) and the own-device `sentSync` copy (MSGR-7.3-IOS); kept
+        /// out of `init` for its complexity limit.
         private mutating func setInteraction(_ document: ContentDocument) {
             switch document {
+            case let .sentSync(destinationAci, timestamp, content):
+                kind = "sentSync"
+                self.destinationAci = destinationAci
+                self.timestamp = timestamp
+                self.content = Nested(Wire(content))
             case let .reaction(timestamp, target, emoji, remove):
                 kind = "reaction"
                 self.timestamp = timestamp
@@ -271,10 +285,26 @@ public enum ContentDocument: Equatable, Sendable {
                 guard let groupId, !groupId.isEmpty, let distributionMessage,
                       !distributionMessage.isEmpty else { break }
                 return .senderKeyDistribution(groupId: groupId, distributionMessage: distributionMessage)
+            case "sentSync":
+                if let sentSync {
+                    return sentSync
+                }
             default:
                 break
             }
             return .unsupported(timestamp: timestamp)
+        }
+
+        /// A `sentSync` (MSGR-7.3-IOS) with its timestamp, destination and a readable nested document that is not
+        /// itself a `sentSync`; nil otherwise, so the whole document is Unsupported.
+        private var sentSync: ContentDocument? {
+            guard let timestamp, let destinationAci, let inner = content?.wire.document else { return nil }
+            switch inner {
+            case .unsupported, .sentSync:
+                return nil
+            default:
+                return .sentSync(destinationAci: destinationAci, timestamp: timestamp, content: inner)
+            }
         }
 
         /// The text's profile key when it is base64 of exactly 32 bytes, else nil.
@@ -286,7 +316,10 @@ public enum ContentDocument: Equatable, Sendable {
             return key
         }
     }
+}
 
+/// The wire helpers `Wire` holds, kept out of the enum body for its length limit.
+extension ContentDocument {
     /// A string field that decodes to nil instead of failing when it holds another JSON type, so a malformed
     /// optional field (a number where a base64 string belongs) never turns a readable text into `.unsupported`.
     private struct LenientString: Codable {
@@ -303,6 +336,24 @@ public enum ContentDocument: Equatable, Sendable {
         func encode(to encoder: any Encoder) throws {
             var container = encoder.singleValueContainer()
             try container.encode(value)
+        }
+    }
+
+    /// A nested document (`sentSync`'s `content`): a class, so `Wire` can hold one of its own kind. It encodes and
+    /// decodes as the bare nested object.
+    private final class Nested: Codable {
+        let wire: Wire
+
+        init(_ wire: Wire) {
+            self.wire = wire
+        }
+
+        init(from decoder: any Decoder) throws {
+            wire = try Wire(from: decoder)
+        }
+
+        func encode(to encoder: any Encoder) throws {
+            try wire.encode(to: encoder)
         }
     }
 }

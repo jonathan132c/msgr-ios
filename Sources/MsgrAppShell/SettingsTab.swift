@@ -7,14 +7,16 @@ import SwiftUI
 /// tab bars hidden, as the artboards draw them edge to edge; each screen's Back button pops it. Profile (MSGR-2.9-IOS)
 /// edits the private profile, Notifications (MSGR-2.9-IOS) shows the real notification permission and offers the
 /// prompt or the Settings app, and Privacy (MSGR-4.8-IOS) pushes the Privacy screen, whose Username row pushes the
-/// Username screen (MSGR-4.9-IOS) and whose Default timer for new chats row pushes the Disappearing messages list
-/// (MSGR-5.3-IOS). `ShellView` passes the registered device's models and factories. The public
+/// Username screen (MSGR-4.9-IOS), whose Default timer for new chats row pushes the Disappearing messages list
+/// (MSGR-5.3-IOS) and whose Linked devices row pushes the Linked devices screen (MSGR-7.3-IOS). `ShellView` passes the
+/// registered device's models and factories. The public
 /// `init()` has none — it renders the title and the rows (the app-hosted tests host it) and the rows open nothing.
 public struct SettingsView: View {
     private let privacy: PrivacySettingsModel?
     private let makeUsername: UsernameFactory?
     private let makeProfile: ProfileFactory?
     private let makeNotifications: NotificationsFactory?
+    private let makeLinkedDevices: LinkedDevicesFactory?
     @State private var path: [SettingsRoute] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -23,18 +25,21 @@ public struct SettingsView: View {
         makeUsername = nil
         makeProfile = nil
         makeNotifications = nil
+        makeLinkedDevices = nil
     }
 
     init(
         privacy: PrivacySettingsModel?,
         makeUsername: UsernameFactory? = nil,
         makeProfile: ProfileFactory? = nil,
-        makeNotifications: NotificationsFactory? = nil
+        makeNotifications: NotificationsFactory? = nil,
+        makeLinkedDevices: LinkedDevicesFactory? = nil
     ) {
         self.privacy = privacy
         self.makeUsername = makeUsername
         self.makeProfile = makeProfile
         self.makeNotifications = makeNotifications
+        self.makeLinkedDevices = makeLinkedDevices
     }
 
     public var body: some View {
@@ -91,8 +96,9 @@ public struct SettingsView: View {
         .padding(.horizontal, MsgrMetric.requestRowInset)
     }
 
-    /// Privacy (MSGR-4.8-IOS), whose Username row pushes Username (MSGR-4.9-IOS) and whose Default timer for new
-    /// chats row pushes the Disappearing messages list (MSGR-5.3-IOS).
+    /// Privacy (MSGR-4.8-IOS), whose Username row pushes Username (MSGR-4.9-IOS), whose Default timer for new
+    /// chats row pushes the Disappearing messages list (MSGR-5.3-IOS) and whose Linked devices row pushes Linked
+    /// devices (MSGR-7.3-IOS).
     @ViewBuilder
     private var privacyScreen: some View {
         if let privacy {
@@ -104,7 +110,12 @@ public struct SettingsView: View {
                         path.append(.username)
                     }
                 },
-                onOpenDefaultTimer: { path.append(.defaultTimer) }
+                onOpenDefaultTimer: { path.append(.defaultTimer) },
+                onOpenLinkedDevices: {
+                    if makeLinkedDevices != nil {
+                        path.append(.linkedDevices)
+                    }
+                }
             )
             .pushedEdgeToEdge()
         }
@@ -115,14 +126,8 @@ public struct SettingsView: View {
         switch route {
         case .privacy:
             privacyScreen
-        case .username:
-            if let makeUsername {
-                UsernameScreen(makeModel: makeUsername, onBack: pop)
-            }
-        case .defaultTimer:
-            if let privacy {
-                DefaultTimerScreen(privacy: privacy, onBack: pop)
-            }
+        case .username, .defaultTimer, .linkedDevices:
+            privacyChild(route)
         case .profile:
             if let makeProfile {
                 ProfileScreen(makeModel: makeProfile, onBack: pop)
@@ -131,6 +136,28 @@ public struct SettingsView: View {
             if let makeNotifications {
                 NotificationsScreen(makeModel: makeNotifications, onBack: pop)
             }
+        }
+    }
+
+    /// The screens Privacy's rows push: Username (MSGR-4.9-IOS), the Disappearing messages list (MSGR-5.3-IOS) and
+    /// Linked devices (MSGR-7.3-IOS).
+    @ViewBuilder
+    private func privacyChild(_ route: SettingsRoute) -> some View {
+        switch route {
+        case .username:
+            if let makeUsername {
+                UsernameScreen(makeModel: makeUsername, onBack: pop)
+            }
+        case .defaultTimer:
+            if let privacy {
+                DefaultTimerScreen(privacy: privacy, onBack: pop)
+            }
+        case .linkedDevices:
+            if let makeLinkedDevices {
+                LinkedDevicesScreen(makeModel: makeLinkedDevices, onBack: pop)
+            }
+        default:
+            EmptyView()
         }
     }
 
@@ -220,6 +247,33 @@ private struct NotificationsScreen: View {
     }
 }
 
+/// One pushed Linked devices screen (MSGR-7.3-IOS): its model is built once per push (held in `@State`), bars hidden
+/// so the screen draws its own header; Back pops it. The scanner it presents registers itself as the sensitive
+/// `.deviceLinking` screen. A DEBUG UI-test launch pins the rows' clock to the fixture's.
+private struct LinkedDevicesScreen: View {
+    @State private var model: LinkedDevicesModel
+    private let onBack: @MainActor () -> Void
+
+    init(makeModel: LinkedDevicesFactory, onBack: @escaping @MainActor () -> Void) {
+        _model = State(initialValue: makeModel())
+        self.onBack = onBack
+    }
+
+    var body: some View {
+        LinkedDevicesView(model: model, onBack: onBack, now: Self.now)
+            .pushedEdgeToEdge()
+    }
+
+    private static func now() -> Date {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return PrivacySettingsFixture.now
+            }
+        #endif
+        return Date()
+    }
+}
+
 /// Where the Settings tab's rows lead.
 enum SettingsRoute: Hashable {
     case privacy
@@ -231,6 +285,8 @@ enum SettingsRoute: Hashable {
     case profile
     /// MSGR-2.9-IOS.
     case notifications
+    /// Privacy's Linked devices row (MSGR-7.3-IOS).
+    case linkedDevices
 }
 
 private extension View {

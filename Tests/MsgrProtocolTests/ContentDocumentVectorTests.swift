@@ -35,7 +35,7 @@ final class ContentDocumentVectorTests: XCTestCase {
 
     func testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented() throws {
         let vectors = try Self.vectors()
-        XCTAssertEqual(vectors.count, 22, "docs/content-schema.md lost a vector")
+        XCTAssertEqual(vectors.count, 23, "docs/content-schema.md lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
             XCTAssertEqual(ContentPadding.pad(vector.json).count, vector.paddedLength, vector.name)
@@ -331,5 +331,60 @@ extension ContentDocumentVectorTests {
         XCTAssertEqual(ContentDocument.decode(noRevision), .unsupported(timestamp: nil))
         let empty = Data(#"{"v":1,"kind":"senderKeyDistribution","groupId":"g","distributionMessage":""}"#.utf8)
         XCTAssertEqual(ContentDocument.decode(empty), .unsupported(timestamp: nil))
+    }
+}
+
+// MARK: - MSGR-7.3-IOS
+
+/// The own-device `sentSync` document, kept outside the class body (its length limit).
+extension ContentDocumentVectorTests {
+    /// The own-device copy nests the original document, canonical at both levels; Android's field order decodes to
+    /// the same document and re-encodes to the sorted bytes.
+    func testSentSyncNestsTheOriginalDocumentCanonically() {
+        let document = ContentDocument.sentSync(
+            destinationAci: "b",
+            timestamp: 7,
+            content: .text(timestamp: 7, body: "6/7", quote: nil, expireTimerSeconds: 30)
+        )
+        let expected = #"{"content":{"body":"6/7","expireTimerSeconds":30,"kind":"text","timestamp":7,"v":1},"#
+            + #""destinationAci":"b","kind":"sentSync","timestamp":7,"v":1}"#
+        XCTAssertEqual(String(bytes: document.encoded(), encoding: .utf8), expected)
+        XCTAssertEqual(ContentDocument.decode(document.encoded()), document)
+        let androidOrder = #"{"v":1,"kind":"sentSync","destinationAci":"b","timestamp":7,"#
+            + #""content":{"v":1,"kind":"text","timestamp":7,"body":"6/7","expireTimerSeconds":30}}"#
+        XCTAssertEqual(ContentDocument.decode(Data(androidOrder.utf8)), document)
+    }
+
+    func testASentSyncWithoutReadableContentIsUnsupported() {
+        XCTAssertEqual(
+            ContentDocument.decode(Data(#"{"v":1,"kind":"sentSync","destinationAci":"b","timestamp":7}"#.utf8)),
+            .unsupported(timestamp: 7),
+            "no content"
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(Data(
+                #"{"v":1,"kind":"sentSync","destinationAci":"b","timestamp":7,"content":{"v":1,"kind":"sticker"}}"#
+                    .utf8
+            )),
+            .unsupported(timestamp: 7),
+            "an unknown nested kind"
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(Data(
+                (#"{"v":1,"kind":"sentSync","destinationAci":"b","timestamp":7,"content":"#
+                    + #"{"v":1,"kind":"sentSync","destinationAci":"c","timestamp":7,"#
+                    + #""content":{"v":1,"kind":"text","timestamp":7,"body":"x"}}}"#).utf8
+            )),
+            .unsupported(timestamp: 7),
+            "a sentSync inside a sentSync"
+        )
+        XCTAssertEqual(
+            ContentDocument.decode(Data(
+                #"{"v":1,"kind":"sentSync","timestamp":7,"content":{"v":1,"kind":"text","timestamp":7,"body":"x"}}"#
+                    .utf8
+            )),
+            .unsupported(timestamp: 7),
+            "no destination"
+        )
     }
 }

@@ -46,6 +46,16 @@ extension MessageStore {
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
         case .groupText, .groupKey, .senderKeyDistribution:
             try applyGroupContent(content, from: source, db: db)
+        case let .sentText(destinationAci, timestamp, body, quote, timer):
+            try applySentText(
+                IncomingText(
+                    timestamp: timestamp, body: body, quote: quote,
+                    profileKey: nil, expireTimerSeconds: timer
+                ),
+                to: destinationAci,
+                from: source,
+                db: db
+            )
         }
     }
 

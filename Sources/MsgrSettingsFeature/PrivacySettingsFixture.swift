@@ -1,4 +1,5 @@
 #if DEBUG
+    import Foundation
     import MsgrCore
 
     /// DEBUG builds only: the Privacy artboard's values (design/msgr/Privacy.dc.html) for previews and UI-test
@@ -24,5 +25,54 @@
             registrationLockOn: true,
             defaultTimerSeconds: 604_800
         )
+
+        /// MSGR-7.3-IOS: a full account — this phone (device 1) and four linked devices (2-5), so the Privacy row
+        /// reads "5 of 5" and Link new device is at the limit. Fixed dates, so the rows read the same every launch.
+        public static let devices: [LinkedDeviceInfo] = [
+            device(1, "iPhone", linkedDaysAgo: 400, activeMinutesAgo: 0),
+            device(2, "Rowan's MacBook", linkedDaysAgo: 120, activeMinutesAgo: 5),
+            device(3, "Office iMac", linkedDaysAgo: 60, activeMinutesAgo: 180),
+            device(4, "iPad", linkedDaysAgo: 30, activeMinutesAgo: 2880),
+            device(5, "Linux desktop", linkedDaysAgo: 2, activeMinutesAgo: 30),
+        ]
+
+        /// The instant the fixture's dates are measured from (2026-01-15 12:00 UTC).
+        public static let now = Date(timeIntervalSince1970: 1_768_478_400)
+
+        private static func device(
+            _ id: Int,
+            _ name: String,
+            linkedDaysAgo: Double,
+            activeMinutesAgo: Double
+        ) -> LinkedDeviceInfo {
+            LinkedDeviceInfo(
+                id: id,
+                name: name,
+                linkedAt: now.addingTimeInterval(-linkedDaysAgo * 86400),
+                lastActive: now.addingTimeInterval(-activeMinutesAgo * 60)
+            )
+        }
+
+        /// The UI-test device service: serves `devices` minus what it unlinked; linking always reports the limit
+        /// (the account is full). Never reaches a server.
+        public actor DeviceService: DeviceListing, DeviceLinking {
+            private var current: [LinkedDeviceInfo]
+
+            public init(devices: [LinkedDeviceInfo] = PrivacySettingsFixture.devices) {
+                current = devices
+            }
+
+            public func devices() async throws -> [LinkedDeviceInfo] {
+                current
+            }
+
+            public func unlink(deviceId: Int) async throws {
+                current.removeAll { $0.id == deviceId }
+            }
+
+            public func link(_: LinkingQRPayload) async throws(DeviceLinkError) {
+                throw .limitReached
+            }
+        }
     }
 #endif
