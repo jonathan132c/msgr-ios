@@ -1,0 +1,255 @@
+import Foundation
+import MsgrCore
+import Observation
+
+/// The Linked devices screen's state (MSGR-7.3-IOS), macOS-buildable so every behaviour is pinned by `swift test`.
+///
+/// Invariants:
+/// - `devices` is the last `GET /devices` answer, this phone included; `count` is "N" of "Linked devices N of 5" and
+///   every change to it is reported through `onCountChanged` (the Privacy row follows). Only non-primary devices are
+///   listed (`rows`) and only they can be unlinked.
+/// - At `limit` (5) devices Link new device is disabled and the screen says "You've reached the limit of 5 devices";
+///   a 409 from the server says the same.
+/// - A scanned code is parsed by MsgrCore's `LinkingQRPayload` BEFORE any request; anything it refuses shows "That's
+///   not a msgr linking code" and sends nothing.
+/// - Unlink happens only after the confirmation (`requestUnlink` → `confirmUnlink`): `DELETE /devices/{id}`, and the
+/// row
+///   disappears only once the server answered 2xx.
+/// - After a successful link the screen polls `GET /devices` every `pollInterval` for at most `pollTimeout` until a
+///   device that was not there before appears ("Linked: <name>"); otherwise "The other device didn't finish linking".
+///   The waits go through the injected `sleep`, so tests never wait on a real clock.
+/// - Nothing here logs; no key or code passes through this model (the `DeviceLinking` seam takes the parsed payload).
+@MainActor
+@Observable
+public final class LinkedDevicesModel {
+    /// The most devices an account may have, the phone included.
+    public nonisolated static let limit = 5
+
+    /// What the screen says after an action. Static copy; never a key, code or address.
+    public enum Notice: Equatable, Sendable {
+        case limitReached
+        case notALinkingCode
+        case didNotFinish
+        case linked(name: String)
+        case couldNotLoad
+        case couldNotUnlink
+        case couldNotLink
+
+        public var message: String {
+            switch self {
+            case .limitReached: "You've reached the limit of \(LinkedDevicesModel.limit) devices"
+            case .notALinkingCode: LinkingQRPayloadError.message
+            case .didNotFinish: "The other device didn't finish linking"
+            case let .linked(name): "Linked: \(name)"
+            case .couldNotLoad: "Could not load your devices. Check your connection and try again."
+            case .couldNotUnlink: "Could not unlink that device. Try again."
+            case .couldNotLink: "Could not link that device. Try again."
+            }
+        }
+
+        /// Whether it reports a success rather than a problem.
+        public var isSuccess: Bool {
+            if case .linked = self {
+                true
+            } else {
+                false
+            }
+        }
+    }
+
+    /// Every device of the account, this phone included (empty until loaded).
+    public private(set) var devices: [LinkedDeviceInfo] = []
+    /// Whether `GET /devices` has answered at least once.
+    public private(set) var hasLoaded = false
+    public private(set) var isLoading = false
+    /// Whether a link (request + wait for the new device) is in flight.
+    public private(set) var isLinking = false
+    /// The last notice, shown under the header.
+    public private(set) var notice: Notice?
+    /// Whether the camera scanner is up.
+    public var isScanning = false
+    /// The device awaiting the unlink confirmation.
+    public var pendingUnlink: LinkedDeviceInfo?
+
+    @ObservationIgnored private let listing: any DeviceListing
+    @ObservationIgnored private let linking: any DeviceLinking
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    @ObservationIgnored private let pollInterval: Duration
+    @ObservationIgnored private let pollTimeout: Duration
+    @ObservationIgnored private let onCountChanged: @MainActor (Int) -> Void
+
+    /// `onCountChanged` receives the device count after every successful load and unlink (the Privacy row's N).
+    public init(
+        listing: any DeviceListing,
+        linking: any DeviceLinking,
+        pollInterval: Duration = .seconds(2),
+        pollTimeout: Duration = .seconds(60),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        onCountChanged: @escaping @MainActor (Int) -> Void = { _ in }
+    ) {
+        self.listing = listing
+        self.linking = linking
+        self.pollInterval = pollInterval
+        self.pollTimeout = pollTimeout
+        self.sleep = sleep
+        self.onCountChanged = onCountChanged
+    }
+
+    /// The number of devices, this phone included.
+    public var count: Int {
+        devices.count
+    }
+
+    /// The listed rows: every device but this phone, in id order.
+    public var linkedDevices: [LinkedDeviceInfo] {
+        devices.filter { !$0.isPrimary }.sorted { $0.id < $1.id }
+    }
+
+    /// Whether the account is at the device limit.
+    public var isAtLimit: Bool {
+        count >= Self.limit
+    }
+
+    /// Whether Link new device can be tapped.
+    public var canLinkNewDevice: Bool {
+        hasLoaded && !isAtLimit && !isLinking
+    }
+
+    /// The limit copy while at the limit (shown beside the disabled button), else nil.
+    public var limitMessage: String? {
+        isAtLimit ? Notice.limitReached.message : nil
+    }
+
+    // MARK: Loading
+
+    /// Reads `GET /devices`.
+    public func load() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            try await apply(listing.devices())
+            if notice == .couldNotLoad {
+                notice = nil
+            }
+        } catch {
+            notice = .couldNotLoad
+        }
+    }
+
+    // MARK: Unlinking
+
+    /// A swipe asked to unlink `deviceId`: the confirmation comes up. The phone itself is never offered.
+    public func requestUnlink(deviceId: Int) {
+        pendingUnlink = devices.first { $0.id == deviceId && !$0.isPrimary }
+    }
+
+    /// The confirmation was dismissed: nothing is sent.
+    public func cancelUnlink() {
+        pendingUnlink = nil
+    }
+
+    /// The confirmation was accepted: `DELETE /devices/{id}`; the row goes only after a 2xx. Returns whether it went.
+    @discardableResult
+    public func confirmUnlink() async -> Bool {
+        guard let device = pendingUnlink else { return false }
+        return await confirmUnlink(device)
+    }
+
+    /// The confirmation presented for `device` was accepted. The screen passes the device its dialog was presented
+    /// for, because dismissing the dialog clears `pendingUnlink` (through `cancelUnlink`) before the button's task
+    /// runs. Only a listed, non-primary device is unlinked; the row goes only after a 2xx. Returns whether it went.
+    @discardableResult
+    public func confirmUnlink(_ device: LinkedDeviceInfo) async -> Bool {
+        guard !device.isPrimary, devices.contains(where: { $0.id == device.id }) else { return false }
+        pendingUnlink = nil
+        do {
+            try await listing.unlink(deviceId: device.id)
+        } catch {
+            notice = .couldNotUnlink
+            return false
+        }
+        apply(devices.filter { $0.id != device.id })
+        if notice == .couldNotUnlink {
+            notice = nil
+        }
+        return true
+    }
+
+    // MARK: Linking
+
+    /// Link new device was tapped: the scanner comes up (only while under the limit).
+    public func beginScanning() {
+        guard canLinkNewDevice else {
+            if isAtLimit {
+                notice = .limitReached
+            }
+            return
+        }
+        notice = nil
+        isScanning = true
+    }
+
+    /// The scanner read `text`: parse it, and link when it is a msgr linking code.
+    public func scanned(_ text: String) async {
+        isScanning = false
+        let payload: LinkingQRPayload
+        do {
+            payload = try LinkingQRPayload(text)
+        } catch {
+            notice = .notALinkingCode
+            return
+        }
+        await link(payload)
+    }
+
+    /// Links the device that showed `payload`, then waits for it to appear in `GET /devices`.
+    public func link(_ payload: LinkingQRPayload) async {
+        guard !isLinking else { return }
+        guard !isAtLimit else {
+            notice = .limitReached
+            return
+        }
+        isLinking = true
+        defer { isLinking = false }
+        notice = nil
+        let before = Set(devices.map(\.id))
+        do throws(DeviceLinkError) {
+            try await linking.link(payload)
+        } catch .limitReached {
+            notice = .limitReached
+            return
+        } catch {
+            notice = .couldNotLink
+            return
+        }
+        notice = await waitForNewDevice(after: before)
+    }
+
+    /// Polls `GET /devices` every `pollInterval` until a device whose id is not in `before` appears, for at most
+    /// `pollTimeout`.
+    private func waitForNewDevice(after before: Set<Int>) async -> Notice {
+        let attempts = max(1, Int(pollTimeout / pollInterval))
+        for _ in 0 ..< attempts {
+            do {
+                try await sleep(pollInterval)
+            } catch {
+                return .didNotFinish
+            }
+            guard let current = try? await listing.devices() else { continue }
+            apply(current)
+            if let added = current.first(where: { !before.contains($0.id) }) {
+                return .linked(name: LinkedDevicesPresenter.displayName(added))
+            }
+        }
+        return .didNotFinish
+    }
+
+    private func apply(_ devices: [LinkedDeviceInfo]) {
+        let previous = hasLoaded ? count : nil
+        self.devices = devices
+        hasLoaded = true
+        if previous != count {
+            onCountChanged(count)
+        }
+    }
+}

@@ -6,6 +6,10 @@
 SIMULATOR ?= iPhone 15
 IOS_VERSION ?= 17.5
 DESTINATION ?= platform=iOS Simulator,name=$(SIMULATOR),OS=$(IOS_VERSION)
+# xcodebuild's products live inside this checkout (gitignored .build/), never the shared ~/Library DerivedData: a
+# product left there by an earlier build (e.g. a target once linked statically, now a framework) sits on the -I path
+# ahead of the fresh framework and shadows it, so a clean source tree fails to compile.
+DERIVED_DATA ?= .build/DerivedData
 
 build:
 	swift build
@@ -43,7 +47,7 @@ plist-check:
 # App-hosted font tests + UI tests on a simulator — the gate's last leg: the shell/screen criteria live here and
 # `swift test` cannot reach them (no app bundle, no fonts registered, no launched app).
 uitest: xcodeproj
-	xcodebuild test -project Msgr.xcodeproj -scheme Msgr -destination '$(DESTINATION)'
+	xcodebuild test -project Msgr.xcodeproj -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)'
 
 # THE gate. CI runs the same legs with the tools installed; locally an absent tool is skipped, never failed —
 # but a present tool's failure always fails the gate. `lint-selftest` proves the swiftlint leg can go red.

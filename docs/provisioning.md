@@ -1,0 +1,96 @@
+# Device-linking contract (provisioning)
+
+How a phone (the account's primary device) hands its identity to a new desktop or tablet (MSGR-7.3-IOS; MSGR-7.2-ANDROID
+implements the same bytes; the new-device side, MSGR-10.1-XREPO, opens exactly this). The server only relays: it
+mints the one-time link code, routes the sealed envelope to the new device's socket, and never holds a key that could
+open it (MSGR-7.1-SERVER).
+
+## Flow
+
+1. **New device** opens `WS /v1/provisioning/address` (no credential). Its first frame is `{"address": "<22
+   base64url chars>"}`. It shows the QR code below.
+2. **Phone** scans it (Settings → Privacy → Linked devices → Link new device; the scanner is the sensitive
+   `.deviceLinking` screen) and parses it with `LinkingQRPayload` (MsgrCore). Anything the contract refuses shows
+   "That's not a msgr linking code" and sends nothing.
+3. **Phone** `POST /v1/devices/link-code` → `{"linkCode": "…"}` (primary only, 10 minutes, one use). A 409 shows
+   "You've reached the limit of 5 devices" and nothing is relayed. (MSGR-7.1-SERVER enforces the 5-device cap when
+   the code is SPENT, as 409 `DEVICE_LIMIT` on `PUT /v1/devices/link`; the phone also disables Link new device at 5.)
+4. **Phone** builds the plaintext, seals it (below) and sends `PUT /v1/provisioning/{address}` (device auth). The
+   server relays it as the socket's next frame and closes the socket; 404 means nothing waits at that address.
+5. **New device** opens the envelope, takes `aci` and `identityKeyPair`, and spends `linkCode` on `PUT
+   /v1/devices/link` `{linkCode, registrationId, device: {name, password}}` → `{aci, deviceId}`.
+6. **Phone** polls `GET /v1/devices` every 2 s for 60 s; when a device it did not list before appears it shows
+   "Linked: <name>", otherwise "The other device didn't finish linking".
+
+## QR code
+
+```
+msgr://link?address=<provisioning address>&key=<unpadded base64url of the new device's 33-byte public key>
+```
+
+The key is libsignal's serialized Curve25519 public key: `0x05` followed by the 32-byte X25519 key. The phone refuses
+another scheme or host, a path, a missing or repeated parameter, an empty value, anything that is not unpadded
+base64url (`[A-Za-z0-9_-]`), and a key that is not 33 bytes or does not start with `0x05` (pinned by
+`Tests/MsgrCoreTests/LinkingQRPayloadTests.swift`).
+
+## Envelope
+
+1. The phone generates an ephemeral libsignal key pair (`PrivateKey.generate()`).
+2. `agreement` = X25519(ephemeral private key, scanned public key) (libsignal `keyAgreement`).
+3. `key` = HKDF-SHA256(input: `agreement`, salt: empty, info: `msgr-provisioning`, 32 bytes) (libsignal `hkdf`).
+4. AES-256-GCM (CryptoKit) with `key`, a random 12-byte nonce and NO associated data.
+
+Plaintext — UTF-8 JSON, exactly these keys in this order, no whitespace, `/` not escaped:
+
+```
+{"v":1,"aci":"<lowercase aci>","identityKeyPair":"<base64 of IdentityKeyPair.serialize()>","linkCode":"<code>"}
+```
+
+`"profileKey":"<base64 of 32 bytes>"` is appended last only when the phone has one: msgr-ios sends the account's
+MSGR-2.9-IOS `local_profile` key (standard padded base64), and omits it while none is stored or it cannot be read; a
+new device must not wait for it. The phone number is never included. The identity key
+pair is read from the Keychain (through `MsgrSignalProtocolStore.identityKeyPair`) for this one call, sealed, and never
+written anywhere else.
+
+Body of `PUT /v1/provisioning/{address}` — at most 16 KiB (16 384 bytes) encoded; the client refuses a larger one
+before sending, the server answers 413:
+
+```
+{"ephemeralPublicKey": "<base64 of 33 bytes>", "nonce": "<base64 of 12 bytes>", "ciphertext": "<base64 of ciphertext || 16-byte tag>"}
+```
+
+All three are standard base64 with padding (33 and 12 bytes need none).
+
+## Test vector
+
+Pinned by `Tests/MsgrProtocolTests/ProvisioningEnvelopeTests.swift` (ephemeral key and nonce injected):
+
+| | |
+| --- | --- |
+| new-device private key | 32 bytes of `0x11` |
+| new-device public key | `057b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13` |
+| phone ephemeral private key | 32 bytes of `0x22` |
+| phone ephemeral public key | `050faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20` |
+| agreement | `9e004098efc091d4ec2663b4e9f5cfd4d7064571690b4bea97ab146ab9f35056` |
+| derived key | `08489c751487ad0ec94ad835023fc2b829745f33b873744b608a2f386b52074d` |
+| nonce | 12 bytes of `0x33` |
+| plaintext | `{"v":1,"aci":"00000000-0000-4000-8000-000000000001","identityKeyPair":"AA==","linkCode":"L"}` |
+
+Ciphertext followed by its tag, base64:
+
+```
+TFiOLI2U4YlKXN4bv5rD44oJNdIdDlk0KtplAE8iwJRkWVOBPjbNojHw2P5B0mQzpj9rno9k6oFDps+R61t7qMOpP4mdcqgzbFmviXkIkzO+FS9+isNvb2WpL7BE5ytwQsUBCkULV7Xl3r87
+```
+
+## After linking: own-device sync
+
+Once the account has more than one device, the phone also sends every text it sends to its OTHER devices as a
+`sentSync` content document (docs/content-schema.md) in envelope type `sync`, one `PUT /v1/messages/{own aci}` after
+the peer's batch. A receiver accepts a `sync` envelope only from its own aci and stores the wrapped text as an outgoing
+message. The device list comes from `GET /v1/devices` (re-read at most every 5 minutes, and at once after the server
+refuses the own-aci batch with 409 / 410, which earns exactly one retry).
+
+## Manual check
+
+`scripts/provisioning-peer.sh` plays the new device against a local msgr-server (docs/manual-tests.md,
+"MSGR-7.3-IOS — link via the desktop-link mock").

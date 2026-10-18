@@ -1,10 +1,10 @@
 # Content document schema (v1)
 
 The plaintext every msgr client encrypts with LibSignalClient for one 1:1 message, receipt, typing indicator,
-disappearing-message timer change, attachment message, reaction, edit, pin or group key / sender-key hand-off, and for
-one group message (MSGR-4.6-IOS; timers MSGR-5.3-IOS; attachments MSGR-5.5-IOS; reactions, edits and pins
-MSGR-5.7-IOS; groups MSGR-6.3-IOS). MSGR-3.6-ANDROID must produce **the same bytes** for the same document; the
-vectors below are pinned on iOS by
+disappearing-message timer change, attachment message, reaction, edit, pin, group key / sender-key hand-off or
+own-device sent copy, and for one group message (MSGR-4.6-IOS; timers MSGR-5.3-IOS; attachments MSGR-5.5-IOS;
+reactions, edits and pins MSGR-5.7-IOS; groups MSGR-6.3-IOS; `sentSync` MSGR-7.3-IOS). MSGR-3.6-ANDROID must produce
+**the same bytes** for the same document; the vectors below are pinned on iOS by
 `Tests/MsgrProtocolTests/ContentDocumentVectorTests.swift`, which reads this file.
 
 ## Shapes
@@ -23,6 +23,7 @@ vectors below are pinned on iOS by
 | `groupKey` | `v`, `kind`, `groupId`, `key`, `revision` | MSGR-6.3-IOS, always sent **1:1** (never in a group fan-out): the group key of `groupId` (the server's lowercase UUID) at server `revision`. `key` is the 32-byte key, standard base64 with padding. A creator or admin sends it to each member device when the member is added or approved, and a new one to every remaining member whenever an active member is removed (the state is re-sealed under it in the same `PATCH`). A receiver stores it when it does not know the group yet or the sender is an active member and `revision` is not older than its own; a different key forgets every sender key of the group. A key that is not 32 bytes, a negative `revision` or an empty `groupId` makes it Unsupported. |
 | `senderKeyDistribution` | `v`, `kind`, `groupId`, `distributionMessage` | MSGR-6.3-IOS, always sent **1:1**: the sender's LibSignalClient `SenderKeyDistributionMessage` (`serialize()`, standard base64) for distribution id = `groupId`. Sent to every member before the sender's first group message and again after every key rotation. A receiver processes it into its sender-key store (`processSenderKeyDistributionMessage`); one whose distribution id is not `groupId` is Unsupported. |
 | `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds` | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
+| `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
 
 `v` is always `1`. `remove` and `unpin` are always written; a reader treats an absent one as `false`. A reaction or pin
 names a message by (`targetTimestamp`, `targetAuthorAci`): in a 1:1 chat the author is either the sender of the
@@ -340,6 +341,16 @@ Padded length: 320 bytes.
 ```
 
 (176 bytes before padding.)
+
+### Sent sync
+
+Padded length: 320 bytes.
+
+```json
+{"content":{"body":"there","kind":"text","timestamp":1800000600000,"v":1},"destinationAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","kind":"sentSync","timestamp":1800000600000,"v":1}
+```
+
+(180 bytes before padding.)
 
 ### Unknown kind (stored as an Unsupported system row)
 

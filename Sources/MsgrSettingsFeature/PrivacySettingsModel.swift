@@ -71,21 +71,25 @@ public final class PrivacySettingsModel {
     @ObservationIgnored private let registrationLock: any RegistrationLockSetting
     @ObservationIgnored private let appLock: AppLockController?
     @ObservationIgnored private let discoverability: (any DiscoverabilitySetting)?
+    @ObservationIgnored private let deviceListing: (any DeviceListing)?
 
     /// `appLock` is the shell's one controller (nil: the switch just stores the preference, as in previews);
-    /// `discoverability` sends Who can find me by number (nil: stored only, as in previews and UI tests).
+    /// `discoverability` sends Who can find me by number (nil: stored only, as in previews and UI tests);
+    /// `deviceListing` (MSGR-7.3-IOS) is where the Linked devices row reads its count (nil: the row keeps `account`'s).
     public init(
         store: any PrivacyPreferencesStoring,
         registrationLock: any RegistrationLockSetting,
         appLock: AppLockController?,
         account: AccountSummary = .unknown,
-        discoverability: (any DiscoverabilitySetting)? = nil
+        discoverability: (any DiscoverabilitySetting)? = nil,
+        deviceListing: (any DeviceListing)? = nil
     ) {
         self.store = store
         self.registrationLock = registrationLock
         self.appLock = appLock
         self.discoverability = discoverability
         self.account = account
+        self.deviceListing = deviceListing
         do {
             preferences = try store.load()
             hasDiscoverabilityChoice = try store.loadDiscoverabilityChoice() != nil
@@ -181,6 +185,23 @@ public final class PrivacySettingsModel {
             linkedDevices: account.linkedDevices,
             backupsOn: account.backupsOn
         )
+    }
+
+    /// The account now has `count` devices, this phone included (MSGR-7.3-IOS): the Linked devices row reads
+    /// "`count` of 5".
+    public func setLinkedDevices(count: Int) {
+        account = AccountSummary(
+            username: account.username,
+            linkedDevices: LinkedDeviceCount(linked: count, limit: LinkedDevicesModel.limit),
+            backupsOn: account.backupsOn
+        )
+    }
+
+    /// Re-reads the device count from `GET /devices` for the Linked devices row; a failed read leaves the row as it
+    /// was.
+    public func refreshLinkedDevices() async {
+        guard let deviceListing, let devices = try? await deviceListing.devices() else { return }
+        setLinkedDevices(count: devices.count)
     }
 
     // MARK: Registration lock

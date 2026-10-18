@@ -128,7 +128,8 @@ public struct ShellView: View {
                         privacy: privacy,
                         makeUsername: usernameFactory,
                         makeProfile: profileFactory,
-                        makeNotifications: notificationsFactory
+                        makeNotifications: notificationsFactory,
+                        makeLinkedDevices: linkedDevicesFactory
                     )
                     .overlay(alignment: .top) {
                         if let groupJoin {
@@ -257,6 +258,15 @@ public struct ShellView: View {
     private var notificationsFactory: NotificationsFactory? {
         guard case .registered = route else { return nil }
         return { AppEnvironment.launch.makeNotificationSetup() }
+    }
+
+    /// The Linked devices screen (MSGR-7.3-IOS) for the registered credential, tied to the Privacy screen's model so
+    /// its Linked devices row follows the count; nil before registration.
+    private var linkedDevicesFactory: LinkedDevicesFactory? {
+        guard case let .registered(credential) = route, let privacy else { return nil }
+        return {
+            AppEnvironment.launch.makeLinkedDevices(credential: credential, privacy: privacy)
+        }
     }
 
     /// The conversation screens for the registered credential (MSGR-4.6-IOS), or nil before registration.
