@@ -30,12 +30,22 @@ public struct MessageRequestsView: View {
                     ForEach(model.rows) { row in
                         ConversationRowView(row: row, folders: [], onOpen: { onOpen(row.id) }, onAssign: { _ in })
                     }
-                    if model.phase == .ready, model.rows.isEmpty {
+                    switch model.notice {
+                    case .empty:
                         Text("No message requests")
                             .font(ChatListStyle.captionFont)
                             .foregroundStyle(ChatListStyle.requestSubtitle)
                             .padding(.top, ChatListStyle.sectionSpacing)
                             .accessibilityIdentifier("message-requests-empty")
+                    case .failed:
+                        // MSGR-11.32-IOS: a store that cannot be opened or read says so, like the chat list does.
+                        Text("Message requests could not be loaded.")
+                            .font(ChatListStyle.captionFont)
+                            .foregroundStyle(ChatListStyle.errorText)
+                            .padding(ChatListStyle.screenPadding)
+                            .accessibilityIdentifier("message-requests-load-failed")
+                    case nil:
+                        EmptyView()
                     }
                 }
             }

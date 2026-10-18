@@ -101,6 +101,7 @@ final class ConversationModelInteractionTests: XCTestCase {
         model.tapPinnedBanner()
         model.tapPinnedBanner()
         XCTAssertEqual(model.pinnedBanner?.counter, "1 of 3", "the counter wraps")
+        XCTAssertTrue(model.canTapPinnedBanner, "MSGR-11.32-IOS: a loaded pin is tappable")
     }
 
     func testAnEditedMessageReadsEditedAndReactionsDrawAsPills() async throws {

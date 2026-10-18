@@ -220,6 +220,7 @@ public struct ConversationView: View {
                             withAnimation(.snappy) { proxy.scrollTo(target, anchor: .center) }
                         }
                     }
+                    .disabled(!model.canTapPinnedBanner)
                 }
                 messageList
             }
@@ -286,7 +287,7 @@ private extension ConversationView {
                         .accessibilityIdentifier("conversation-request-notice")
                 }
                 if model.interactionFailed {
-                    Text("That could not be done. Try again.")
+                    Text(ConversationPresenter.interactionFailedText)
                         .font(ConversationStyle.captionFont)
                         .foregroundStyle(ConversationStyle.systemText)
                         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -337,6 +338,23 @@ private extension ConversationView {
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("conversation-messages")
+        // MSGR-11.32-IOS: the one-line notices are inserted text, which VoiceOver does not read by itself.
+        .onChange(of: model.requestNotice) { previous, current in
+            if let announcement = ConversationPresenter.requestNoticeAnnouncement(
+                previous: previous,
+                current: current
+            ) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
+        .onChange(of: model.interactionFailed) { previous, current in
+            if let announcement = ConversationPresenter.interactionFailedAnnouncement(
+                previous: previous,
+                current: current
+            ) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
     }
 }
 

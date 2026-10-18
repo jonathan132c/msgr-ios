@@ -70,6 +70,25 @@ public extension ConversationPresenter {
     /// Shown when Accept, Block, Unblock or Report could not be completed.
     static let requestActionFailedText = "Could not complete that. Try again."
 
+    /// The line under the list when a reaction, edit, pin or delete could not be completed.
+    static let interactionFailedText = "That could not be done. Try again."
+
+    /// MSGR-11.32-IOS: what VoiceOver announces when the request notice (Report's confirmation, or that a request
+    /// action failed) changes from `previous` to `current`: a notice that newly appears or changes, never a cleared
+    /// one. VoiceOver does not read inserted text by itself; each request action clears the notice first, so a repeat
+    /// failure is announced again.
+    static func requestNoticeAnnouncement(previous: String?, current: String?) -> String? {
+        guard let current, current != previous else { return nil }
+        return current
+    }
+
+    /// MSGR-11.32-IOS: what VoiceOver announces when `interactionFailed` goes from `previous` to `current`: the failure
+    /// line once it appears, nothing when it clears. Each interaction clears the flag first, so a repeat failure is
+    /// announced again.
+    static func interactionFailedAnnouncement(previous: Bool, current: Bool) -> String? {
+        current && !previous ? interactionFailedText : nil
+    }
+
     /// "<name> wants to message you." plus what accepting means.
     static func requestPrompt(name: String) -> String {
         "\(name) wants to message you. They won't know you've seen their messages until you accept."

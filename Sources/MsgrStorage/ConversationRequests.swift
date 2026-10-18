@@ -152,12 +152,7 @@ public extension ConversationStore {
             try db.execute(sql: "UPDATE conversations SET blocked = 1, unread_count = 0 WHERE id = ?", arguments: [
                 conversationID,
             ])
-            let messageIDs = try String.fetchAll(
-                db,
-                sql: "SELECT id FROM messages WHERE conversation_id = ?",
-                arguments: [conversationID]
-            )
-            let files = try messageIDs.isEmpty ? [] : MessageStore.localFiles(of: messageIDs, db: db)
+            let files = try Self.localFiles(conversationID: conversationID, db: db)
             try db.execute(sql: "DELETE FROM messages WHERE conversation_id = ?", arguments: [conversationID])
             try db.execute(
                 sql: "DELETE FROM conversation_typing WHERE conversation_id = ?",
@@ -172,6 +167,36 @@ public extension ConversationStore {
         for entry in files {
             attachmentFiles.removeAttachmentFiles(messageID: entry.messageID, fileIDs: entry.fileIDs)
         }
+    }
+
+    /// MSGR-11.32-IOS: the stored attachment files of every message in `conversationID`, grouped per message in the
+    /// messages' row order and each message's files in attachment position order. One conversation-scoped JOIN with a
+    /// single bound argument, so however many messages the chat holds it never approaches SQLite's bound-variable
+    /// limit (the per-id `IN (...)` list of `MessageStore.localFiles(of:db:)` did). Runs in the caller's transaction.
+    private static func localFiles(
+        conversationID: String,
+        db: Database
+    ) throws -> [(messageID: String, fileIDs: [String])] {
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+            SELECT a.message_id, a.local_file FROM attachments a JOIN messages m ON m.id = a.message_id
+            WHERE m.conversation_id = ? AND a.local_file IS NOT NULL
+            ORDER BY m.rowid, a.position
+            """,
+            arguments: [conversationID]
+        )
+        var files: [(messageID: String, fileIDs: [String])] = []
+        for row in rows {
+            let messageID: String = row["message_id"]
+            let fileID: String = row["local_file"]
+            if let last = files.indices.last, files[last].messageID == messageID {
+                files[last].fileIDs.append(fileID)
+            } else {
+                files.append((messageID, [fileID]))
+            }
+        }
+        return files
     }
 
     /// Makes the local block flags match the server's block list (`GET /accounts/blocks`, run on every launch): every

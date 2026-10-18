@@ -84,5 +84,29 @@ final class MessageRequestsModelTests: XCTestCase {
         await waitUntil("the block hides it") { chatList.requestCount == 0 && requests.rows.isEmpty }
         XCTAssertFalse(chatList.showsRequestRow)
         XCTAssertFalse(chatList.rows.contains { $0.id == ChatListFixture.requestID })
+        XCTAssertEqual(requests.notice, .empty, "loaded with no request: the empty line")
+    }
+
+    /// MSGR-11.32-IOS: a store that cannot be opened is a visible failure line, never a blank screen.
+    func testAStoreThatCannotOpenShowsTheFailureNotice() async {
+        let requests = MessageRequestsModel { () throws(MsgrStorageError) in throw .keychainUnavailable }
+        self.requests = requests
+        XCTAssertNil(requests.notice, "nothing while loading")
+
+        requests.start()
+
+        await waitUntil("the failed open is reported") { requests.phase == .failed }
+        XCTAssertEqual(requests.notice, .failed)
+        XCTAssertEqual(requests.rows, [])
+    }
+
+    func testALoadedListWithRowsShowsNoNotice() async throws {
+        let requests = try XCTUnwrap(chatList).makeRequestsModel()
+        self.requests = requests
+
+        requests.start()
+
+        await waitUntil("the request loads") { requests.rows.count == 1 }
+        XCTAssertNil(requests.notice)
     }
 }
