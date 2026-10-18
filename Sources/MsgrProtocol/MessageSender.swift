@@ -42,6 +42,10 @@ public actor MessageSender {
     /// Where a sent attachment's local copy is kept, re-sealed under its own key (and its outbox ciphertext waits).
     let attachmentStore: EncryptedAttachmentStore
     private var lastTimestamp: Int64 = 0
+    /// This account's OTHER device ids from the last `GET /devices` (MSGR-7.3-IOS own-device fan-out), and when that
+    /// list was read (nil: never read successfully). See `MessageSender+Sync`.
+    var ownOtherDevices: [Int] = []
+    var ownDevicesCheckedAt: Date?
 
     /// `client` must carry this device's credential: its aci and device id are the local protocol address, and
     /// `/keys` and `/messages` are device-auth routes. `transport` and `attachmentStore` serve `sendAttachment`.
@@ -115,6 +119,9 @@ public actor MessageSender {
         )
         try await submit(document, timestamp: timestamp, to: recipient)
         try storage { try messages.markSent(messageID: inserted.id) }
+        // MSGR-7.3-IOS: the account's other devices get their copy; the peer already has the message, so a failed
+        // sync never fails the send.
+        await syncSent(document, to: recipient, timestamp: timestamp)
         return inserted.id
     }
 
@@ -184,16 +191,6 @@ public actor MessageSender {
         }
     }
 
-    /// Submits `batch`; nil when the server accepted it, else why it did not.
-    private func rejection(of batch: OutgoingMessageBatch, to recipient: String) async -> MsgrAPIError? {
-        do throws(MsgrAPIError) {
-            try await client.sendMessages(to: recipient, batch: batch)
-            return nil
-        } catch {
-            return error
-        }
-    }
-
     /// Applies a 409 / 410 to the local sessions before the one retry: extra and stale sessions are archived, missing
     /// and stale devices get a fresh session from `GET /keys/{aci}/{id}`. Any other error ends the send.
     private func correctDeviceList(
@@ -218,23 +215,13 @@ public actor MessageSender {
             throw Self.finalFailure(error)
         }
     }
-
-    /// What a submission error means once no retry is left.
-    static func finalFailure(_ error: MsgrAPIError) -> MessageSendFailure {
-        switch error {
-        case .mismatchedDevices, .staleDevices: .deviceListRejected
-        case .missingCredential: .missingCredential
-        case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
-        default: .network
-        }
-    }
 }
 
 // MARK: - Encryption and sessions
 
 extension MessageSender {
     /// The batch for `devices`: one ciphertext per device, in device order, all carrying `timestamp`.
-    private func encrypt(
+    func encrypt(
         _ plaintext: Data,
         to recipient: String,
         devices: [UInt32],

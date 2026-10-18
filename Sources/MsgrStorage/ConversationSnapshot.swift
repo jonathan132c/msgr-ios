@@ -148,6 +148,16 @@ public enum IncomingContent: Equatable, Sendable {
     /// MSGR-6.3-IOS: the sender's sender-key distribution message for `groupID` was processed into the protocol store
     /// before the transaction; only the guid is recorded.
     case senderKeyDistribution(groupID: String)
+    /// A text this account sent to `destinationAci` from another of its own devices (MSGR-7.3-IOS `sentSync`), stored
+    /// as an OUTGOING row, status sent, in the conversation with `destinationAci`. The caller (`EnvelopeProcessor`)
+    /// builds this only for an envelope from the account's OWN aci; from anyone else it is never applied.
+    case sentText(
+        destinationAci: String,
+        timestamp: Int64,
+        body: String,
+        quote: QuoteReference?,
+        expireTimerSeconds: Int?
+    )
 }
 
 /// What one `MessageStore.apply` did.
@@ -181,8 +191,10 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case groupKeyApplied(groupID: String)
     /// A sender-key distribution was recorded for `groupID` (MSGR-6.3-IOS).
     case senderKeyRecorded(groupID: String)
+    /// A text sent from another of this account's devices was stored as outgoing message `messageID` (MSGR-7.3-IOS).
+    case storedSentSync(messageID: String, conversationID: String)
     /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
-    /// typing indicator, reaction or pin was only recorded.
+    /// typing indicator, reaction or pin was only recorded; also an own-device `sync` envelope with nothing to apply.
     case ignored
 }
 

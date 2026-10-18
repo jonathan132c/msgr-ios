@@ -634,3 +634,45 @@ switch) prove the same on every `swift test`; this is the device half.
 Step 4 exercises a locked background app. User force-quit suppresses background remote-notification launches until
 the app is relaunched ([Apple's remote notification guide](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/RemoteNotificationsPG/HandlingRemoteNotifications.html)).
 The cold-launch preview policy is covered separately by `DeliveryModelPreviewTests` with no live app-lock controller.
+
+## MSGR-7.3-IOS — link via the desktop-link mock
+
+Live check of Link new device against a real msgr-server (MSGR-7.1-SERVER), with `scripts/provisioning-peer.sh`
+playing the new desktop device of the device-linking contract (docs/provisioning.md). (The ticket names the script
+`Scripts/provisioning-peer.sh`; it lives in the repo's existing lowercase `scripts/` directory, since a second
+`Scripts/` would collide with it on case-insensitive filesystems.) `ProvisioningEnvelopeTests` (the contract vector and
+the link-code → provisioning flow), `LinkingQRPayloadTests` and `LinkedDevicesModelTests` prove the same path on every
+`swift test`; this is the live version. The phone must be a REAL iPhone (the simulator has no camera) on the same
+network as the server.
+
+**Actions**
+
+1. Start a local msgr-server and register the phone against it: steps 1–7 of "MSGR-4.2-IOS — register against a
+   local server", with `MSGR_BASE_URL` pointing at an address the phone can reach. Wait until **Finishing setup…**
+   disappears.
+2. On the Mac, run `MSGR_SERVER=http://127.0.0.1:8080 DEVICE_NAME="Desktop mock" bash scripts/provisioning-peer.sh`
+   (use the server's URL). It prints a QR code and the `msgr://link?address=…&key=…` text, then waits.
+3. On the phone: Settings → **Privacy**. Note the **Linked devices** row reads **1 of 5**. Tap it; the Linked devices
+   screen opens with no rows and **Link new device** enabled.
+4. Tap **Link new device** (allow camera access when asked) and scan the QR code in the terminal.
+5. Watch the terminal and the phone for up to 60 s.
+6. Back on the phone, go back to **Privacy**; then swipe the **Desktop mock** row on Linked devices left, tap
+   **Unlink** and confirm.
+7. Scan any other QR code (for example a URL) with **Link new device**.
+
+**Expected observation**
+
+- Step 2: the script prints the QR code and the `msgr://link` line.
+- Step 5: the script prints `Decrypted: linkCode=<43 characters> aci=<the phone's aci> (identity key pair: N bytes)`
+  — it never prints the key pair itself — then `PUT /v1/devices/link -> 200 {"aci":…,"deviceId":2}`. Within a few
+  seconds the phone shows **Linked: Desktop mock** under the header, a **Desktop mock** row (Linked <today>, Last active
+  …) and **2 of 5**; Privacy's row reads **Linked devices 2 of 5**.
+- While the scanner is up, a screenshot or screen recording shows the shield, not the camera (Block screenshots on).
+- Step 6: the row disappears only after the confirmation; the count returns to **1 of 5**; the server log shows
+  `DELETE /v1/devices/2`.
+- Step 7: the screen shows **That's not a msgr linking code** and the server log shows no `POST /v1/devices/link-code`.
+- If the script is stopped before the scan (no socket waits at the address), the phone shows **Could not link that
+  device. Try again.**; if the envelope arrived but the new device never calls `PUT /v1/devices/link`, the phone shows
+  **The other device didn't finish linking** after 60 s.
+- Nothing of the link code, the identity key or the provisioning address appears in the Xcode console or the device
+  log.

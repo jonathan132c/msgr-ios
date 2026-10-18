@@ -37,10 +37,27 @@ extension EnvelopeProcessor {
         case let .unsupported(timestamp):
             .unsupported(timestamp: timestamp ?? envelope.timestamp)
         default:
-            // `senderKeyDistribution`, reached only when `receiveSenderKey` refused it: kept as Unsupported, never
-            // dropped (the interaction kinds returned above).
+            // `senderKeyDistribution`, reached only when `receiveSenderKey` refused it, and a `sentSync` outside an
+            // own-device `sync` envelope (MSGR-7.3-IOS): kept as Unsupported, never dropped (the interaction kinds
+            // returned above).
             .unsupported(timestamp: envelope.timestamp)
         }
+    }
+
+    /// What an own-device `sync` envelope's document means for storage (MSGR-7.3-IOS): a `sentSync` wrapping a text
+    /// is this account's own outgoing row; nil for anything else, which is only recorded. The caller has already
+    /// checked the envelope came from this account's own aci. The nested text's profile key is not learned: it is ours.
+    static func sentSyncContent(_ document: ContentDocument) -> IncomingContent? {
+        guard case let .sentSync(destinationAci, timestamp, inner) = document,
+              case let .text(_, body, quote, _, timer) = inner
+        else { return nil }
+        return .sentText(
+            destinationAci: destinationAci,
+            timestamp: timestamp,
+            body: body,
+            quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+            expireTimerSeconds: timer
+        )
     }
 
     /// A reaction, edit or pin (MSGR-5.7-IOS) as storage applies it; nil for every other kind.

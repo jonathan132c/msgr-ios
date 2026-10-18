@@ -11,22 +11,26 @@ public struct PrivacySettingsView: View {
     private let onBack: @MainActor () -> Void
     private let onOpenUsername: @MainActor () -> Void
     private let onOpenDefaultTimer: @MainActor () -> Void
+    private let onOpenLinkedDevices: @MainActor () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// `onOpenUsername` pushes the Username screen (MSGR-4.9-IOS) when the Username row is tapped;
     /// `onOpenDefaultTimer` pushes the Disappearing messages list (MSGR-5.3-IOS) when Default timer for new chats is —
-    /// the app shell composes it, since this module cannot reach the conversation feature's screen.
+    /// the app shell composes it, since this module cannot reach the conversation feature's screen;
+    /// `onOpenLinkedDevices` pushes the Linked devices screen (MSGR-7.3-IOS).
     public init(
         model: PrivacySettingsModel,
         onBack: @escaping @MainActor () -> Void,
         onOpenUsername: @escaping @MainActor () -> Void = {},
-        onOpenDefaultTimer: @escaping @MainActor () -> Void = {}
+        onOpenDefaultTimer: @escaping @MainActor () -> Void = {},
+        onOpenLinkedDevices: @escaping @MainActor () -> Void = {}
     ) {
         self.model = model
         self.onBack = onBack
         self.onOpenUsername = onOpenUsername
         self.onOpenDefaultTimer = onOpenDefaultTimer
+        self.onOpenLinkedDevices = onOpenLinkedDevices
     }
 
     public var body: some View {
@@ -56,6 +60,7 @@ public struct PrivacySettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(PrivacySettingsStyle.screenBackground.ignoresSafeArea())
+        .task { await model.refreshLinkedDevices() }
         .confirmationDialog(
             "Who can see my number",
             isPresented: $model.isPickingVisibility,
@@ -138,6 +143,7 @@ public struct PrivacySettingsView: View {
         switch kind {
         case .username: onOpenUsername()
         case .defaultTimer: onOpenDefaultTimer()
+        case .linkedDevices: onOpenLinkedDevices()
         case .numberVisibility: model.isPickingVisibility = true
         case .findByNumber: model.isPickingFindByNumber = true
         case .registrationLock: model.registrationLockTapped()

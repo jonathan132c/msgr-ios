@@ -268,7 +268,8 @@ struct AppEnvironment: Sendable {
                     store: preferences,
                     registrationLock: UITestLaunchMode.RegistrationLock(),
                     appLock: appLock,
-                    account: PrivacySettingsFixture.account
+                    account: PrivacySettingsFixture.account,
+                    deviceListing: makeDeviceListing(credential: credential)
                 )
             }
         #endif
@@ -279,7 +280,8 @@ struct AppEnvironment: Sendable {
             registrationLock: ClientRegistrationLock(client: client),
             appLock: appLock,
             account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false),
-            discoverability: LiveDiscoverability(hub: profiles, credential: credential)
+            discoverability: LiveDiscoverability(hub: profiles, credential: credential),
+            deviceListing: makeDeviceListing(credential: credential)
         )
     }
 

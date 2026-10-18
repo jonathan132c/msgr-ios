@@ -13,7 +13,8 @@ import SwiftUI
 /// `chatList` is the Chats tab's model (`AppEnvironment.makeChatList`); nil renders the Chats header over an empty
 /// list. `makeConversation` builds the screen a chat row opens (`AppEnvironment.makeConversation`); nil opens nothing.
 /// `privacy` is the Settings tab's Privacy screen model (`AppEnvironment.makePrivacySettings`, MSGR-4.8-IOS);
-/// `makeUsername` builds the Username screen its Username row opens (`AppEnvironment.makeUsername`, MSGR-4.9-IOS).
+/// `makeUsername` builds the Username screen its Username row opens (`AppEnvironment.makeUsername`, MSGR-4.9-IOS);
+/// `makeLinkedDevices` the Linked devices screen (`AppEnvironment.makeLinkedDevices`, MSGR-7.3-IOS).
 struct MainTabView: View {
     let chatList: ChatListModel?
     let makeConversation: ConversationFactory?
@@ -22,6 +23,7 @@ struct MainTabView: View {
     /// The Profile and Notifications screens (MSGR-2.9-IOS); nil opens nothing.
     var makeProfile: ProfileFactory?
     var makeNotifications: NotificationsFactory?
+    var makeLinkedDevices: LinkedDevicesFactory?
     @State private var selection: MsgrTab = .chats
     @State private var chatPath: [ChatsRoute] = []
 
@@ -35,7 +37,8 @@ struct MainTabView: View {
                     privacy: privacy,
                     makeUsername: makeUsername,
                     makeProfile: makeProfile,
-                    makeNotifications: makeNotifications
+                    makeNotifications: makeNotifications,
+                    makeLinkedDevices: makeLinkedDevices
                 )
                 .background(TabBarIdentifiers())
                 .tabItem {
@@ -106,7 +109,8 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         privacy: PrivacySettingsModel?,
         makeUsername: UsernameFactory?,
         makeProfile: ProfileFactory? = nil,
-        makeNotifications: NotificationsFactory? = nil
+        makeNotifications: NotificationsFactory? = nil,
+        makeLinkedDevices: LinkedDevicesFactory? = nil
     ) -> some View {
         switch self {
         case .chats: ChatsView(model: chatList, makeConversation: makeConversation, path: chatPath)
@@ -117,7 +121,8 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
                 privacy: privacy,
                 makeUsername: makeUsername,
                 makeProfile: makeProfile,
-                makeNotifications: makeNotifications
+                makeNotifications: makeNotifications,
+                makeLinkedDevices: makeLinkedDevices
             )
         }
     }

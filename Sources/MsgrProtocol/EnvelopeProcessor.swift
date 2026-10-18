@@ -39,7 +39,8 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 /// - A guid already in `processed_envelopes` returns `.duplicate` BEFORE decrypting: a second decrypt of the same
 ///   ciphertext would fail on the advanced ratchet, and a replay must be a no-op, not an error.
 /// - `prekey` envelopes go through `signalDecryptPreKey`, `ciphertext` through `signalDecrypt`, both over the
-///   MSGR-4.3-IOS stores; any other type is `.unsupportedEnvelopeType`. The plaintext is unpadded and parsed as a
+///   MSGR-4.3-IOS stores; `sync` (MSGR-7.3-IOS) only from this account's own aci (see `process`); any other type is
+///   `.unsupportedEnvelopeType`. The plaintext is unpadded and parsed as a
 ///   `ContentDocument`; an unknown kind becomes an Unsupported system row, never dropped.
 /// - Decryption's protocol-state changes, message / receipt / typing write and processed guid share ONE transaction.
 ///   A failed save or crash rolls them all back, so the same ciphertext can be decrypted on redelivery. Scoped
@@ -88,8 +89,22 @@ public actor EnvelopeProcessor {
         self.clock = clock
     }
 
+    /// The own-device sync envelope type (MSGR-7.3-IOS).
+    static let syncType = "sync"
+
     /// Decrypts `envelope`, applies its content in one transaction, and acknowledges a text with a delivery receipt.
+    ///
+    /// Own-device sync (MSGR-7.3-IOS): a `sync` envelope is accepted ONLY from this account's own aci — from anyone
+    /// else it is `.unsupportedEnvelopeType` before any decryption (poison, as before). Its ciphertext is a
+    /// PreKeySignalMessage or a SignalMessage (the type field says `sync`, not which), so it is read as the former when
+    /// it parses as one. Its content must be a `sentSync` wrapping a text, which is stored as an OUTGOING row; any
+    /// other content, or a sync that does not decrypt, is only recorded as processed (`.applied(.ignored)`). A
+    /// `sentSync` in any other envelope type (so from any other aci) is never applied as ours: it becomes an
+    /// Unsupported row like any unknown kind.
     public func process(_ envelope: IncomingEnvelope) async throws(EnvelopeFailure) -> EnvelopeOutcome {
+        if envelope.type == Self.syncType, !isOwnAccount(envelope) {
+            throw .unsupportedEnvelopeType
+        }
         let applied: IncomingApplyOutcome
         let timestamp: Int64?
         switch try applyAtomically(envelope) {
@@ -154,8 +169,14 @@ public actor EnvelopeProcessor {
                     return .applied(.duplicate, timestamp: nil)
                 }
                 let receivedAt = Int64(clamping: clock.nowMilliseconds)
-                guard let content = try decryptedContent(envelope, receivedAt: receivedAt, context: context) else {
+                let content: IncomingContent
+                switch try decryptedContent(envelope, receivedAt: receivedAt, context: context) {
+                case .blocked:
                     return .droppedFromBlocked
+                case .recordedOnly:
+                    return .applied(.ignored, timestamp: nil)
+                case let .content(decrypted):
+                    content = decrypted
                 }
                 let applied = try messages.apply(
                     content,
@@ -172,25 +193,7 @@ public actor EnvelopeProcessor {
                 return .applied(applied, timestamp: timestamp)
             }
         } catch EnvelopeFailure.decryptionFailed {
-            // First roll back any callbacks the refused ciphertext ran, then record a poison placeholder alone — or,
-            // for a blocked sender, only the guid (MSGR-5.7-IOS: nothing from a blocked aci is ever applied).
-            return try storage {
-                let receivedAt = Int64(clamping: clock.nowMilliseconds)
-                if try messages.isBlocked(aci: envelope.sourceAci) {
-                    let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
-                    return recorded ? .droppedFromBlocked : .applied(.duplicate, timestamp: nil)
-                }
-                return try .applied(
-                    messages.apply(
-                        .undecryptable(timestamp: envelope.timestamp),
-                        guid: envelope.guid,
-                        sourceAci: envelope.sourceAci,
-                        sourceDeviceId: envelope.sourceDeviceId,
-                        receivedAt: receivedAt
-                    ),
-                    timestamp: nil
-                )
-            }
+            return try recordRefused(envelope)
         } catch let failure as EnvelopeFailure {
             throw failure
         } catch {
@@ -198,13 +201,56 @@ public actor EnvelopeProcessor {
         }
     }
 
-    /// Decrypts `envelope` inside its transaction (`context`) and returns what to store; nil for a blocked sender,
-    /// whose guid alone is recorded there (the ratchet still advanced, nothing is applied).
+    /// After LibSignalClient refused `envelope` (its callbacks already rolled back): a poison placeholder alone — or,
+    /// for a blocked sender, only the guid (MSGR-5.7-IOS: nothing from a blocked aci is ever applied). A `sync` that
+    /// does not decrypt (MSGR-7.3-IOS) is only recorded too: it has no conversation to hold a row.
+    private func recordRefused(_ envelope: IncomingEnvelope) throws(EnvelopeFailure) -> AtomicApply {
+        try storage {
+            let receivedAt = Int64(clamping: clock.nowMilliseconds)
+            if envelope.type == Self.syncType {
+                let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
+                return .applied(recorded ? .ignored : .duplicate, timestamp: nil)
+            }
+            if try messages.isBlocked(aci: envelope.sourceAci) {
+                let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
+                return recorded ? .droppedFromBlocked : .applied(.duplicate, timestamp: nil)
+            }
+            return try .applied(
+                messages.apply(
+                    .undecryptable(timestamp: envelope.timestamp),
+                    guid: envelope.guid,
+                    sourceAci: envelope.sourceAci,
+                    sourceDeviceId: envelope.sourceDeviceId,
+                    receivedAt: receivedAt
+                ),
+                timestamp: nil
+            )
+        }
+    }
+
+    /// What `decryptedContent` found in one decrypted envelope.
+    private enum Decrypted {
+        /// Apply this content.
+        case content(IncomingContent)
+        /// A blocked sender's envelope; its guid alone was recorded (MSGR-5.7-IOS).
+        case blocked
+        /// An own-device `sync` envelope (MSGR-7.3-IOS) whose content is not a `sentSync` of a text; its guid alone
+        /// was recorded.
+        case recordedOnly
+    }
+
+    /// Whether `envelope` came from this account's own aci (any of its devices).
+    private func isOwnAccount(_ envelope: IncomingEnvelope) -> Bool {
+        envelope.sourceAci.lowercased() == localAci
+    }
+
+    /// Decrypts `envelope` inside its transaction (`context`) and returns what to store. A blocked sender's guid alone
+    /// is recorded there (the ratchet still advanced, nothing is applied); so is an own `sync` with nothing to apply.
     private func decryptedContent(
         _ envelope: IncomingEnvelope,
         receivedAt: Int64,
         context: StoreContext
-    ) throws -> IncomingContent? {
+    ) throws -> Decrypted {
         let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
         let local = try address(localAci, localDeviceId)
         let plaintext = if envelope.groupId != nil {
@@ -214,14 +260,24 @@ public actor EnvelopeProcessor {
         }
         if try messages.isBlocked(aci: envelope.sourceAci, context: context) {
             try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
-            return nil
+            return .blocked
         }
         let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
         if let groupID = envelope.groupId {
-            return Self.groupContent(document, groupID: groupID, envelope: envelope)
+            return .content(Self.groupContent(document, groupID: groupID, envelope: envelope))
         }
-        return try receiveSenderKey(document, from: source, context: context)
-            ?? Self.content(document, envelope: envelope)
+        if envelope.type == Self.syncType {
+            // `process` already refused a `sync` from any other aci, before decrypting.
+            guard let synced = Self.sentSyncContent(document) else {
+                try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
+                return .recordedOnly
+            }
+            return .content(synced)
+        }
+        return try .content(
+            receiveSenderKey(document, from: source, context: context)
+                ?? Self.content(document, envelope: envelope)
+        )
     }
 
     /// Sends the delivery receipt for one stored text and marks the row delivered; false when either step failed.
@@ -242,7 +298,11 @@ public actor EnvelopeProcessor {
         context: StoreContext
     ) throws(EnvelopeFailure) -> Data {
         do {
-            switch envelope.type {
+            var type = envelope.type
+            if type == Self.syncType {
+                type = (try? PreKeySignalMessage(bytes: envelope.content)) == nil ? "ciphertext" : "prekey"
+            }
+            switch type {
             case "prekey":
                 return try signalDecryptPreKey(
                     message: PreKeySignalMessage(bytes: envelope.content),
@@ -292,85 +352,6 @@ public actor EnvelopeProcessor {
             return try body()
         } catch {
             throw .storage
-        }
-    }
-}
-
-// MARK: - Groups (MSGR-6.3-IOS)
-
-extension EnvelopeProcessor {
-    /// `groupDecrypt` of a group fan-out envelope (type `ciphertext`) through the sender-key store; a refusal (no
-    /// sender key from that sender yet, a key that was rotated away) is `.decryptionFailed`, recorded as Undecryptable.
-    ///
-    /// The relay's `groupId` tag is untrusted: the SenderKeyMessage's own distribution id (the group it was encrypted
-    /// for) must equal it, checked BEFORE decrypting, or a relay could re-tag group A's ciphertext into group B's
-    /// transcript. A mismatch is refused like any other undecryptable message and never advances the sender-key chain.
-    private func decryptGroup(
-        _ envelope: IncomingEnvelope,
-        from source: ProtocolAddress,
-        context: StoreContext
-    ) throws(EnvelopeFailure) -> Data {
-        guard envelope.type == "ciphertext" else { throw .unsupportedEnvelopeType }
-        guard let tagged = envelope.groupId.flatMap(UUID.init(uuidString:)),
-              let message = try? SenderKeyMessage(bytes: envelope.content),
-              message.distributionId == tagged
-        else { throw .decryptionFailed }
-        do {
-            return try groupDecrypt(envelope.content, from: source, store: store, context: context)
-        } catch is SignalError {
-            throw .decryptionFailed
-        } catch {
-            throw .storage
-        }
-    }
-
-    /// Processes a 1:1 `senderKeyDistribution` document into the sender-key store (LibSignalClient, inside the
-    /// envelope's
-    /// transaction) and returns what to record; nil for any other document. A message that does not parse or names a
-    /// different distribution id than its group returns nil, so it is stored as Unsupported.
-    private func receiveSenderKey(
-        _ document: ContentDocument,
-        from source: ProtocolAddress,
-        context: StoreContext
-    ) throws(EnvelopeFailure) -> IncomingContent? {
-        guard case let .senderKeyDistribution(groupID, bytes) = document else { return nil }
-        let message: SenderKeyDistributionMessage
-        do {
-            message = try SenderKeyDistributionMessage(bytes: bytes)
-        } catch {
-            return nil
-        }
-        guard let expected = UUID(uuidString: groupID), message.distributionId == expected else { return nil }
-        do {
-            try processSenderKeyDistributionMessage(message, from: source, store: store, context: context)
-        } catch is SignalError {
-            return nil
-        } catch {
-            throw .storage
-        }
-        return .senderKeyDistribution(groupID: groupID)
-    }
-
-    /// What a decrypted group document means for storage: a text goes to the group's conversation; anything else a
-    /// group fan-out cannot carry is Unsupported.
-    static func groupContent(
-        _ document: ContentDocument,
-        groupID: String,
-        envelope: IncomingEnvelope
-    ) -> IncomingContent {
-        switch document {
-        case let .text(timestamp, body, quote, _, timer):
-            .groupText(
-                groupID: groupID.lowercased(),
-                timestamp: timestamp,
-                body: body,
-                quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
-                expireTimerSeconds: timer
-            )
-        case let .unsupported(timestamp):
-            .unsupported(timestamp: timestamp ?? envelope.timestamp)
-        default:
-            .unsupported(timestamp: envelope.timestamp)
         }
     }
 }

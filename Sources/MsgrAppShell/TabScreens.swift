@@ -17,6 +17,9 @@ typealias ProfileFactory = @MainActor () -> ProfileModel
 /// no notification center.
 typealias NotificationsFactory = @MainActor () -> NotificationSetupModel?
 
+/// Builds the Linked devices screen's model (`AppEnvironment.makeLinkedDevices`, MSGR-7.3-IOS).
+typealias LinkedDevicesFactory = @MainActor () -> LinkedDevicesModel
+
 /// The Chats tab: the chat list (MSGR-4.5-IOS, `ChatListView`) at the root of a navigation stack whose rows (and the
 /// New
 /// message sheet) push the conversation screen (MSGR-4.6-IOS) with the tab bar hidden; its Back button pops it.
