@@ -121,4 +121,25 @@ final class ConversationPresenterInteractionTests: XCTestCase {
         )
         XCTAssertEqual(row.text, "A message edit was ignored")
     }
+
+    /// MSGR-11.32-IOS: the request notice and the interaction failure line are announced to VoiceOver when they
+    /// appear (or the notice changes), never when they clear or stay the same.
+    func testTheNoticesAreAnnouncedWhenTheyAppearAndNeverWhenTheyClear() {
+        let failed = ConversationPresenter.requestActionFailedText
+        let reported = ConversationPresenter.reportedText
+        XCTAssertEqual(ConversationPresenter.requestNoticeAnnouncement(previous: nil, current: failed), failed)
+        XCTAssertEqual(ConversationPresenter.requestNoticeAnnouncement(previous: failed, current: reported), reported)
+        XCTAssertNil(ConversationPresenter.requestNoticeAnnouncement(previous: reported, current: nil))
+        XCTAssertNil(ConversationPresenter.requestNoticeAnnouncement(previous: failed, current: failed))
+        XCTAssertNil(ConversationPresenter.requestNoticeAnnouncement(previous: nil, current: nil))
+
+        XCTAssertEqual(ConversationPresenter.interactionFailedText, "That could not be done. Try again.")
+        XCTAssertEqual(
+            ConversationPresenter.interactionFailedAnnouncement(previous: false, current: true),
+            "That could not be done. Try again."
+        )
+        XCTAssertNil(ConversationPresenter.interactionFailedAnnouncement(previous: true, current: false))
+        XCTAssertNil(ConversationPresenter.interactionFailedAnnouncement(previous: true, current: true))
+        XCTAssertNil(ConversationPresenter.interactionFailedAnnouncement(previous: false, current: false))
+    }
 }

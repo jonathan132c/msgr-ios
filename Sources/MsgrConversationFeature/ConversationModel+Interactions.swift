@@ -29,19 +29,24 @@ public extension ConversationModel {
         composerMode == .compose && ConversationPresenter.isEditable(row, now: now())
     }
 
-    /// Starts editing `messageID`: the composer takes its text, and Send replaces the body.
+    /// Starts editing `messageID`: the composer takes its text, and Send replaces the body. MSGR-11.32-IOS: the unsent
+    /// draft and pending quote are set aside first (only when no edit is already open, so switching from one edit to
+    /// another never replaces them with the first edit's text) and come back on Cancel edit or Send.
     func beginEdit(messageID: String) {
         guard let row = rows.first(where: { $0.id == messageID }), canEdit(row) else { return }
+        if editingMessageID == nil {
+            stashedComposer = (draft, quote)
+        }
         quote = nil
         editingMessageID = messageID
         draft = row.text
     }
 
-    /// Leaves editing without sending; the draft is cleared.
+    /// Leaves editing without sending; the draft and quote from before the edit come back (MSGR-11.32-IOS).
     func cancelEdit() {
         guard editingMessageID != nil else { return }
         editingMessageID = nil
-        draft = ""
+        restoreStashedComposer()
     }
 
     /// Pins `messageID`, or unpins it when it is pinned.
@@ -73,17 +78,27 @@ public extension ConversationModel {
     }
 
     /// The banner was tapped: returns the pinned message to scroll to, and advances the banner to the next pin.
+    /// MSGR-11.32-IOS: a pinned message outside the loaded window ("Pinned message") has no row to scroll to, so the
+    /// tap returns nil (the list is never asked to scroll to a dead id) and only advances the banner.
     @discardableResult
     func tapPinnedBanner() -> String? {
         guard let current = pinnedBanner, let snapshot else { return nil }
         pinnedIndex += 1
         pinnedBanner = presenter.pinnedBanner(for: snapshot, index: pinnedIndex)
-        return current.messageID
+        return rows.contains { $0.id == current.messageID } ? current.messageID : nil
+    }
+
+    /// Whether a tap on the banner does anything (MSGR-11.32-IOS): its message is loaded (the list scrolls to it), or
+    /// there is another pin to advance to. A lone pin outside the loaded window leaves the banner disabled rather than
+    /// a button that silently does nothing.
+    var canTapPinnedBanner: Bool {
+        guard let banner = pinnedBanner else { return false }
+        return rows.contains { $0.id == banner.messageID } || (snapshot?.pinnedMessageIDs.count ?? 0) > 1
     }
 
     internal func sendEdit(messageID: String, body: String) {
         editingMessageID = nil
-        draft = ""
+        restoreStashedComposer()
         sendFailed = false
         let messaging = messaging
         let conversationID = conversationID
@@ -94,6 +109,17 @@ public extension ConversationModel {
                 self?.sendFailed = true
             }
         }
+    }
+
+    /// Puts back the draft and quote `beginEdit` set aside (an empty composer without one). A quote whose message is
+    /// gone meanwhile is dropped, as a snapshot would drop it.
+    private func restoreStashedComposer() {
+        let stashed = stashedComposer
+        stashedComposer = nil
+        if let quoted = stashed?.quote, rows.contains(where: { $0.id == quoted.messageID }) {
+            quote = quoted
+        }
+        draft = stashed?.draft ?? ""
     }
 
     // MARK: Message requests and blocks
