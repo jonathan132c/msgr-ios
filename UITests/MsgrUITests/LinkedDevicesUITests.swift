@@ -49,7 +49,9 @@ final class LinkedDevicesUITests: XCTestCase {
         let unlink = app.buttons["Unlink"].firstMatch
         XCTAssertTrue(unlink.waitForExistence(timeout: 5), "the swipe offered no Unlink")
         unlink.tap()
-        let confirm = app.buttons["linked-devices-unlink-confirm"]
+        // The iOS 26 confirmation dialog exposes its action twice in the accessibility tree (as it does the swipe's
+        // Unlink above), so an exact-one query cannot be tapped: take the first match.
+        let confirm = app.buttons["linked-devices-unlink-confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "no confirmation before unlinking")
         XCTAssertFalse(Self.isAbsent("linked-device-row-3", in: app), "the row went before the confirmation")
         confirm.tap()
