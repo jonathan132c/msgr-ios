@@ -11,8 +11,10 @@
 # instrumentation, not scroll behavior.
 #
 # Writes under .build/scroll-proof/ (gitignored): prefix.xcresult, fixed.xcresult, {prefix,fixed}-tests.json
-# (`xcresulttool get test-results tests`), the two xcodebuild logs and summary.txt. Exit 0 only when every
-# regression test FAILED (as a test, not a build error) pre-fix and PASSED with the fix.
+# (`xcresulttool get test-results tests`), the two xcodebuild logs and summary.txt, all recreated on every run.
+# packages/ is the pre-fix tree's package cache and is kept across runs (SwiftPM re-fetches a package whose pinned
+# revision changed; delete the directory to start clean). Exit 0 only when every regression test FAILED (as a test,
+# not a build error) pre-fix and PASSED with the fix.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -30,7 +32,10 @@ TESTS=(
 ONLY=()
 for test in "${TESTS[@]}"; do ONLY+=("-only-testing:$CLASS/$test"); done
 
-rm -rf "$OUT"
+# Clear only this run's artifacts: packages/ (the default package cache) survives so the pinned packages are
+# fetched once, not on every run. rm -f ignores an unmatched glob, which stays a literal path.
+rm -rf "$OUT/prefix" "$OUT/derived-prefix" "$OUT"/*.xcresult "$OUT"/*-tests.json "$OUT"/*-xcodebuild.log \
+    "$OUT"/*.exit "$OUT/summary.txt"
 mkdir -p "$OUT/prefix" "$OUT/packages"
 
 # The pre-fix tree: tracked + staged + untracked (not ignored) files of this checkout, then BASE's scroll code.
@@ -59,8 +64,9 @@ run() { # <tree> <name> [extra xcodebuild arguments]
     fi
 }
 
-# The pre-fix copy builds in its own derived data; PACKAGES (an existing SourcePackages directory, e.g. this
-# checkout's DerivedData/…/SourcePackages) saves re-fetching the pinned packages.
+# The pre-fix copy builds in its own derived data. Its package cache defaults to $OUT/packages, which persists
+# between runs; PACKAGES optionally points it at an existing SourcePackages directory instead (e.g. this checkout's
+# DerivedData/…/SourcePackages) so even the first run does not fetch the pinned packages.
 run "$OUT/prefix" prefix -derivedDataPath "$OUT/derived-prefix" -clonedSourcePackagesDirPath "${PACKAGES:-$OUT/packages}"
 run "$ROOT" fixed
 
