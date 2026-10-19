@@ -101,6 +101,39 @@ public actor AttachmentDownloader {
         case deferred
     }
 
+    /// An explicit retry of one ordinary incoming photo after a transient failure. Permanent failures
+    /// have erased transport keys and remain unavailable; active claims always win over a retry tap.
+    @discardableResult
+    public func retryPending(messageID: String, position: Int) async -> AttachmentDownloadReport {
+        guard await isProtectedDataAvailable(),
+              let record = try? messages.attachment(messageID: messageID, position: position),
+              record.direction == .incoming, record.state == .pending, !record.viewOnce,
+              record.contentType.lowercased().hasPrefix("image/")
+        else { return AttachmentDownloadReport() }
+        let claim = AttachmentDownloadClaims.key(messageID: messageID, position: position)
+        guard claims.claim(claim, ignoringCooldown: true) else { return AttachmentDownloadReport() }
+        defer { claims.release(claim) }
+        // Another downloader can complete between the first read and this shared claim. The
+        // protected-data hop can also suspend, so read the authoritative row after it returns.
+        guard await isProtectedDataAvailable(),
+              let current = try? messages.attachment(messageID: messageID, position: position),
+              current.direction == .incoming, current.state == .pending, !current.viewOnce,
+              current.contentType.lowercased().hasPrefix("image/"),
+              current.remoteID != nil, current.transportKey != nil, current.transportNonce != nil
+        else { return AttachmentDownloadReport() }
+        switch await download(current) {
+        case .stored:
+            claims.clearRetry(claim)
+            return AttachmentDownloadReport(stored: 1)
+        case .failed:
+            claims.clearRetry(claim)
+            return AttachmentDownloadReport(failed: 1)
+        case .deferred:
+            claims.deferRetry(claim)
+            return AttachmentDownloadReport(deferred: 1)
+        }
+    }
+
     private func download(_ record: AttachmentRecord) async -> Outcome {
         guard let remoteID = record.remoteID, let key = record.transportKey, let nonce = record.transportNonce else {
             return fail(record)
@@ -186,11 +219,17 @@ public final class AttachmentDownloadClaims: @unchecked Sendable {
     }
 
     /// True when `key` was free and is now claimed; false when another pass holds it.
-    func claim(_ key: String) -> Bool {
+    func claim(_ key: String, ignoringCooldown: Bool = false) -> Bool {
         let date = now()
         return lock.withLock {
-            guard retries[key].map({ date >= $0.next }) ?? true else { return false }
-            return inFlight.insert(key).inserted
+            guard !inFlight.contains(key),
+                  ignoringCooldown || (retries[key].map { date >= $0.next } ?? true)
+            else { return false }
+            inFlight.insert(key)
+            if ignoringCooldown {
+                retries.removeValue(forKey: key)
+            }
+            return true
         }
     }
 

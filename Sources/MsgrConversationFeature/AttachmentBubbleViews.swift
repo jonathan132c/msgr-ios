@@ -9,18 +9,28 @@ import SwiftUI
 
 /// One file inside a message bubble (MSGR-5.5-IOS), drawn from its `AttachmentRowContent`: a photo thumbnail, the voice
 /// note row, a file row, or the "downloading" / "Couldn't open attachment" line. The view-once photo is drawn by
-/// `ViewOnceBubble` instead of a bubble.
+/// `ViewOnceBubble` instead of a bubble. A photo thumbnail opens the full-screen `ImageViewer` (MSGR-5.9-IOS).
 struct AttachmentContentView: View {
     let messageID: String
     let content: AttachmentRowContent
     let outgoing: Bool
     let model: ConversationModel
+    @State private var retrying = false
 
     var body: some View {
         switch content.kind {
         case .photo:
-            AttachmentImageView(messageID: messageID, position: content.position, model: model)
-                .accessibilityLabel(content.label)
+            // MSGR-5.9-IOS: a tap opens the photo in the full-screen image viewer (the model re-checks it is a
+            // stored, non-view-once photo). A plain button, so the bubble's long-press menu and swipe still work.
+            Button {
+                model.openImage(messageID: messageID, position: content.position)
+            } label: {
+                AttachmentImageView(messageID: messageID, position: content.position, model: model)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(content.label)
+            .accessibilityHint(ConversationPresenter.openPhotoHint)
+            .accessibilityIdentifier("attachment-photo")
         case let .voice(durationMs, _):
             VoiceMessageRow(
                 messageID: messageID,
@@ -40,8 +50,27 @@ struct AttachmentContentView: View {
                 model: model
             )
         case .downloading:
-            statusLine(content.label, systemName: "arrow.down.circle")
-                .accessibilityIdentifier("attachment-downloading")
+            VStack {
+                statusLine(content.label, systemName: "arrow.down.circle")
+                if model.isRetryableImageDownload(messageID: messageID, position: content.position) {
+                    if retrying {
+                        ProgressView(ConversationPresenter.imageLoadingText)
+                            .accessibilityIdentifier("attachment-download-loading")
+                    } else {
+                        Button(ConversationPresenter.retryTitle) {
+                            guard !retrying else { return }
+                            retrying = true
+                            Task {
+                                defer { retrying = false }
+                                await model.retryImageDownload(messageID: messageID, position: content.position)
+                            }
+                        }
+                        .frame(minHeight: ConversationStyle.minHitTarget)
+                        .accessibilityIdentifier("attachment-download-retry")
+                    }
+                }
+            }
+            .accessibilityIdentifier("attachment-downloading")
         case .unavailable:
             statusLine(content.label, systemName: "exclamationmark.triangle")
                 .accessibilityIdentifier("attachment-unavailable")
@@ -85,7 +114,6 @@ struct AttachmentImageView: View {
         }
         .frame(maxHeight: ConversationStyle.attachmentImageMaxHeight)
         .clipShape(RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous))
-        .accessibilityIdentifier("attachment-photo")
         .task(id: messageID) {
             guard image == nil, let data = await model.imageData(messageID: messageID, position: position) else {
                 return

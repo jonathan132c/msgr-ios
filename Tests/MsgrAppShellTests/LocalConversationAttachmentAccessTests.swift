@@ -90,6 +90,28 @@ final class LocalConversationAttachmentAccessTests: XCTestCase {
         } catch {}
     }
 
+    /// MSGR-5.9-IOS: the thumbnail / image-viewer read decrypts an ordinary stored photo, but never a view-once one —
+    /// that would show it without consuming it — and leaves the view-once file and row untouched.
+    func testImageDataReadsAnOrdinaryPhotoButNeverAViewOncePhoto() async throws {
+        let seeded = try seeded()
+        let ordinary = try seeded.store.storeOutgoing(plaintext: UITestFixtureMedia.photo())
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let photoID = try ConversationFixture.seedPhoto(messages: seeded.messages, calendar: calendar, photo: ordinary)
+
+        let shown = try await seeded.access.imageData(messageID: photoID, position: 0)
+        XCTAssertEqual(shown, UITestFixtureMedia.photo())
+
+        do {
+            _ = try await seeded.access.imageData(messageID: seeded.viewOnceID, position: 0)
+            XCTFail("a view-once photo was decrypted without being consumed")
+        } catch {}
+        let record = try seeded.messages.attachment(messageID: seeded.viewOnceID, position: 0)
+        XCTAssertEqual(record.state, .stored, "the refused read changed the view-once row")
+        let fileURL = try XCTUnwrap(seeded.store.url(for: seeded.photo.fileID))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
     func testTheVoiceWaveformIsComputedOnceAndStored() async throws {
         let seeded = try seeded()
         let (access, messages) = (seeded.access, seeded.messages)

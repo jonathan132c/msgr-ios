@@ -44,6 +44,8 @@ public protocol ConversationMessaging: Sendable {
     func sendAttachment(conversationID: String, draft: AttachmentDraft) async throws
     /// Downloads the conversation's pending incoming attachments into the encrypted store (the screen opened).
     func fetchPendingAttachments(conversationID: String) async
+    /// Retries one ordinary pending photo through the encrypted download pipeline.
+    func retryAttachment(conversationID: String, messageID: String, position: Int) async
     /// Disappearing messages (MSGR-5.3-IOS): set the conversation's timer to `seconds` (0 = Off), store the
     /// "You set disappearing messages to …" row and tell the peer (a `timerUpdate` document).
     func setTimer(conversationID: String, seconds: Int) async throws
@@ -51,6 +53,7 @@ public protocol ConversationMessaging: Sendable {
 
 public extension ConversationMessaging {
     func conversationOpened(conversationID _: String) async {}
+    func retryAttachment(conversationID _: String, messageID _: String, position _: Int) async {}
 }
 
 /// One file the user picked or recorded, as the screen hands it to the messaging layer (MSGR-5.5-IOS). The bytes are

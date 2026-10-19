@@ -245,9 +245,11 @@ struct AppEnvironment: Sendable {
     func makeAppLock() -> AppLockController {
         #if DEBUG
             if UITestLaunchMode.isActive() {
+                let relocks = UITestLaunchMode.relocksOnEveryBackground()
                 return AppLockController(
                     enabled: UITestLaunchMode.forcesAppLock(),
-                    authenticator: UITestLaunchMode.Authenticator()
+                    authenticator: UITestLaunchMode.Authenticator(alternating: relocks),
+                    now: relocks ? UITestLaunchMode.relockingClock() : { ContinuousClock.now }
                 )
             }
         #endif

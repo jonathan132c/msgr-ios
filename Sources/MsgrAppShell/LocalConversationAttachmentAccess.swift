@@ -11,7 +11,8 @@ import UniformTypeIdentifiers
 /// launch uses it as-is over its throwaway database and store.
 ///
 /// Invariants:
-/// - Only a `stored` file is ever decrypted; a pending, failed or consumed one throws `.unavailable`.
+/// - Only a `stored` file is ever decrypted; a pending, failed or consumed one throws `.unavailable`. `imageData`
+///   (thumbnails, the MSGR-5.9-IOS image viewer) refuses a view-once photo too: only `openViewOnce` reads one.
 /// - `openViewOnce` consumes the photo as it opens it: the bytes are read into memory, the file is deleted FIRST and
 ///   the row marked consumed only after the delete succeeded, so the "View-once photo · opened" label can never
 ///   appear while the photo still exists on disk, and killing the app while the viewer is up cannot re-show it. A
@@ -29,7 +30,11 @@ struct LocalConversationAttachmentAccess: ConversationAttachmentAccess {
     let store: EncryptedAttachmentStore
 
     func imageData(messageID: String, position: Int) async throws -> Data {
-        try store.read(storedFile(messageID: messageID, position: position).file)
+        let (record, file) = try storedFile(messageID: messageID, position: position)
+        // MSGR-5.9-IOS: a view-once photo is read only by `openViewOnce`, which consumes it; a thumbnail or the
+        // image viewer can never show it without consuming it.
+        guard !record.viewOnce else { throw AccessError.unavailable }
+        return try store.read(file)
     }
 
     func openTempFile(messageID: String, position: Int) async throws -> URL {

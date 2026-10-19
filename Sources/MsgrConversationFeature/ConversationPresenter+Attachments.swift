@@ -52,6 +52,24 @@ public extension ConversationPresenter {
     /// The early (and the send path's) refusal over the 100 MiB cap.
     static let tooLargeText = "This file is too large"
 
+    /// A photo thumbnail's VoiceOver hint: a tap opens it full-screen (MSGR-5.9-IOS).
+    static let openPhotoHint = "Opens the photo full screen"
+    /// The image viewer (MSGR-5.9-IOS) while the photo decrypts (what VoiceOver reads for the spinner).
+    static let imageLoadingText = "Loading photo"
+    /// The image viewer when the decrypt failed but the file is still stored; Try again re-reads it.
+    static let imageLoadFailedText = "Couldn't load photo"
+    /// The image viewer's retry button.
+    static let retryTitle = "Try again"
+    /// The full-screen viewers' close button.
+    static let closeTitle = "Close"
+
+    /// The image viewer's accessibility value: the zoom as a whole percentage ("Zoom 100%", "Zoom 250%"), plus
+    /// ", moved" while the zoomed photo is panned away from its centre.
+    static func imageZoomValue(scale: Double, moved: Bool) -> String {
+        let percent = Int((scale * 100).rounded())
+        return moved ? "Zoom \(percent)%, moved" : "Zoom \(percent)%"
+    }
+
     /// The recording strip while the record button is held.
     static let recordingHoldText = "Recording · slide up to lock"
     /// The recording strip once the recording is locked (hands-free).

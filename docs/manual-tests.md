@@ -676,3 +676,45 @@ network as the server.
   **The other device didn't finish linking** after 60 s.
 - Nothing of the link code, the identity key or the provisioning address appears in the Xcode console or the device
   log.
+
+## MSGR-5.9-IOS — the in-app image viewer
+
+On-device check of the full-screen image viewer. `ConversationModelImageViewerTests` (open, retry, close, Delete for
+me, expiry, the view-once refusals), `ImageViewerTests` (the zoom geometry), `LocalConversationAttachmentAccessTests`
+(`imageData` never reads a view-once photo) and the `ConversationAttachmentUITests` photo test (thumbnail → zoom →
+pan → reset → Close → same position, on the `-msgr-ui-test-chats conversation-attachments` launch) plus its app-lock
+test (photo open → background → the real lock replaces it, `-msgr-ui-test-app-lock relock`) prove the same paths on
+every run; this adds what a simulator cannot: a real pinch, Face ID, the real 30 s grace and a live expiry. Use two
+registered devices (A, B) with a 1:1 chat.
+
+The automated download-retry proof is separate from retrying a local decrypt. Run
+`swift test --filter 'AttachmentReceiveTests|ImageDownloadRetryWiringTests|ConversationModelImageViewerTests'`.
+A transient encrypted transport failure leaves an ordinary incoming photo pending; its **Try again** action obtains
+a fresh download URL and ciphertext through the real model, live messaging implementation and downloader, then
+observes the stored photo thumbnail. The tests retain active-claim exclusion, post-claim state and protected-data
+checks, permanent-failure key erasure, and the view-once and outgoing-file refusals. A deliberately disconnected live
+retry witness makes the fresh-URL and ciphertext assertions fail. An undecodable local photo is covered separately
+by the unavailable-viewer UI test.
+
+**Actions**
+
+1. On A, send B a photo (not view-once) and a view-once photo. On B, open the chat and wait for both to download.
+2. On B, tap the photo's thumbnail. Pinch out, drag the photo, double tap, double tap again. Tap **Close**.
+3. Turn on **Privacy → Block screenshots**; open the photo again and take a screenshot.
+4. Turn on **Privacy → App lock**. Open the photo, send the app to the background for more than 30 s, return.
+5. Set the chat's disappearing-message timer to 30 seconds on A and send another photo. On B, open it and leave the
+   viewer up until the timer runs out.
+6. On B, open the view-once photo, close it, then tap its "View-once photo · opened" bubble.
+7. On B, long-press the photo bubble and swipe it right.
+
+**Expected observation**
+
+- Step 2: the photo opens inside msgr (no Photos app, no share sheet), zooms with the pinch up to 4x, pans only while
+  zoomed and never off screen, double tap zooms to 2.5x and back to fit; Close (and VoiceOver's "Close") returns to the
+  chat at the same scroll position, the photo bubble where it was.
+- Step 3: the screenshot is black while the viewer is up.
+- Step 4: the lock screen shows instead of the photo; after unlocking, the chat is back and the viewer is closed.
+- Step 5: when the message expires the viewer closes by itself and the bubble is gone.
+- Step 6: no viewer opens.
+- Step 7: the long-press menu opens and swipe-to-quote works as on any bubble.
+- No network request is made to open, zoom or close the photo; nothing about it appears in the device log.
