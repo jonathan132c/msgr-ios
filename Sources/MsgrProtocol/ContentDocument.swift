@@ -28,6 +28,7 @@ import MsgrStorage
 /// - `{"v":1,"kind":"sentSync","destinationAci":"…","timestamp":<ms>,"content":<the original document>}`
 ///   (MSGR-7.3-IOS): this account's own copy of what it sent to `destinationAci`, for its other devices. The nested
 ///   document is any other kind except `sentSync` itself; one that is unreadable makes the whole document Unsupported.
+/// - `{"v":1,"kind":"call",…}` (MSGR-8.3-IOS, see `CallContent`): call signaling, never stored as a message row.
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
@@ -100,6 +101,8 @@ public enum ContentDocument: Equatable, Sendable {
     /// This account's own copy of `content`, which it sent to `destinationAci` at `timestamp` (MSGR-7.3-IOS own-device
     /// fan-out). Only ever accepted from the account's own aci.
     indirect case sentSync(destinationAci: String, timestamp: Int64, content: ContentDocument)
+    /// One call-signaling step (MSGR-8.3-IOS): handed to the call coordinator, never stored as a message.
+    case call(CallContent)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -146,6 +149,11 @@ public enum ContentDocument: Equatable, Sendable {
         var distributionMessage: Data?
         var destinationAci: String?
         var content: Nested?
+        var callId: String?
+        var sdp: String?
+        var candidates: [CallContent.Candidate]?
+        var video: Bool?
+        var reason: String?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -188,6 +196,8 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "senderKeyDistribution"
                 self.groupId = groupId
                 distributionMessage = message
+            case let .call(call):
+                ContentDocument.setCall(call, on: &self)
             case .unsupported:
                 break
             }
@@ -289,6 +299,10 @@ public enum ContentDocument: Equatable, Sendable {
                 if let sentSync {
                     return sentSync
                 }
+            case "call":
+                if let call = ContentDocument.call(in: self) {
+                    return .call(call)
+                }
             default:
                 break
             }
@@ -315,6 +329,33 @@ public enum ContentDocument: Equatable, Sendable {
             else { return nil }
             return key
         }
+    }
+}
+
+/// The call-signaling fields of `Wire` (MSGR-8.3-IOS), kept out of the enum body for its length limit.
+extension ContentDocument {
+    private static func setCall(_ call: CallContent, on wire: inout Wire) {
+        wire.kind = "call"
+        wire.callId = call.callId
+        wire.type = call.type.rawValue
+        wire.sdp = call.sdp
+        wire.candidates = call.candidates
+        wire.video = call.video
+        wire.reason = call.reason
+    }
+
+    /// `wire`'s call when every field satisfies `CallContent`'s invariants (`video` is required).
+    private static func call(in wire: Wire) -> CallContent? {
+        guard let callId = wire.callId, let type = wire.type.flatMap(CallContent.SignalType.init(rawValue:)),
+              let video = wire.video else { return nil }
+        return CallContent(
+            callId: callId,
+            type: type,
+            sdp: wire.sdp,
+            candidates: wire.candidates,
+            video: video,
+            reason: wire.reason
+        )
     }
 }
 

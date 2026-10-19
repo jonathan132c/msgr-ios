@@ -21,6 +21,10 @@
 // (MSGR-5.5-IOS, MsgrProtocol's AttachmentCipher: the cross-client chunked AEAD of docs/content-schema.md); the blob's
 // key travels inside a LibSignalClient-encrypted content document. ImageIO, AVFoundation and QuickLook are system
 // frameworks too.
+//
+// WebRTC (stasel/WebRTC, BSD-licensed, a prebuilt binary) is pinned in project.yml, NOT here: it is linked only by the
+// iOS-only MsgrCalls app-side target (MSGR-8.3-IOS) for call MEDIA transport (DTLS-SRTP), never for message or key
+// cryptography, so `swift build` / `swift test` never resolve it.
 import PackageDescription
 
 let package = Package(
@@ -38,6 +42,7 @@ let package = Package(
         .library(name: "MsgrChatsFeature", targets: ["MsgrChatsFeature"]),
         .library(name: "MsgrConversationFeature", targets: ["MsgrConversationFeature"]),
         .library(name: "MsgrSettingsFeature", targets: ["MsgrSettingsFeature"]),
+        .library(name: "MsgrCallFeature", targets: ["MsgrCallFeature"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
     ],
     dependencies: [
@@ -156,6 +161,9 @@ let package = Package(
         // AttachmentCipher (CryptoKit chunked AES-256-GCM), ImageMetadataStripper (ImageIO), EncryptedAttachmentStore,
         // MessageSender.sendAttachment and AttachmentDownloader. Never imports MsgrRegistration or SwiftUI; no logging
         // (SwiftLint no_logging_in_protocol).
+        // MSGR-8.3-IOS adds call signaling WITHOUT WebRTC: the `call` content kind (CallContent), MessageSender+Call
+        // (envelope type `call`), EnvelopeProcessor's call routing, TurnCredentialCache, the PeerConnecting seam and
+        // the one production CallCoordinator — all macOS-buildable and tested over a fake peer connection.
         .target(
             name: "MsgrProtocol",
             dependencies: [
@@ -264,6 +272,29 @@ let package = Package(
             ]
         ),
 
+        // The call screen (MSGR-8.3-IOS): CallModel (@Observable, macOS-buildable) driven by the call coordinator's
+        // callId-scoped events, the pure CallPresenter, CallStyle (every visual value, mapped to MsgrDesign tokens) and
+        // CallScreenView (design/msgr/Call.dc.html's audio state, the sensitive `.call` screen). It acts only through
+        // the CallSessionControlling seam the shell fills with MsgrProtocol's CallCoordinator, so it links NO MsgrAPI,
+        // MsgrProtocol, MsgrStorage or WebRTC: the screen never sees an aci, an SDP, a candidate or a TURN credential.
+        // WebRTC itself lives only in the iOS-only MsgrCalls target of project.yml (stasel/WebRTC, pinned there), so
+        // `swift test` stays WebRTC-free and simulator-free.
+        .target(
+            name: "MsgrCallFeature",
+            dependencies: [
+                "MsgrCore",
+                "MsgrDesign",
+            ]
+        ),
+        .testTarget(
+            name: "MsgrCallFeatureTests",
+            dependencies: [
+                "MsgrCallFeature",
+                "MsgrCore",
+                "MsgrDesign",
+            ]
+        ),
+
         // The app shell: ShellView (launch router between registration and the four-tab navigation), the
         // registration screens, the prekey setup banner, live delivery (DeliveryModel, the APNs app delegate, the local
         // notifier, all iOS-only pieces behind #if), the app lock screen and the app-switcher shield (MSGR-4.8-IOS),
@@ -282,6 +313,7 @@ let package = Package(
                 "MsgrChatsFeature",
                 "MsgrConversationFeature",
                 "MsgrSettingsFeature",
+                "MsgrCallFeature",
             ]
         ),
         // Simulator-free setup, profile, permission and attachment lifecycle tests.
@@ -289,7 +321,7 @@ let package = Package(
             name: "MsgrAppShellTests",
             dependencies: [
                 "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI", "MsgrConversationFeature",
-                "MsgrCore", "MsgrChatsFeature", "MsgrSettingsFeature",
+                "MsgrCore", "MsgrChatsFeature", "MsgrSettingsFeature", "MsgrCallFeature",
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]
         ),

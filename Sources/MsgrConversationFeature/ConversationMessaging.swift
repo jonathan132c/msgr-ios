@@ -49,6 +49,12 @@ public protocol ConversationMessaging: Sendable {
     /// Disappearing messages (MSGR-5.3-IOS): set the conversation's timer to `seconds` (0 = Off), store the
     /// "You set disappearing messages to …" row and tell the peer (a `timerUpdate` document).
     func setTimer(conversationID: String, seconds: Int) async throws
+
+    // MARK: MSGR-8.3-IOS
+
+    /// Places a voice call to the conversation's 1:1 peer and presents the call screen. Throws when no call can be
+    /// placed (a group, a pending request, a blocked peer, another call active, no relay credentials).
+    func startVoiceCall(conversationID: String) async throws
 }
 
 public extension ConversationMessaging {
@@ -152,4 +158,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func fetchPendingAttachments(conversationID _: String) async {}
 
     public func setTimer(conversationID _: String, seconds _: Int) async throws {}
+
+    public func startVoiceCall(conversationID _: String) async throws {}
 }

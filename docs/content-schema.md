@@ -23,6 +23,7 @@ reactions, edits and pins MSGR-5.7-IOS; groups MSGR-6.3-IOS; `sentSync` MSGR-7.3
 | `groupKey` | `v`, `kind`, `groupId`, `key`, `revision` | MSGR-6.3-IOS, always sent **1:1** (never in a group fan-out): the group key of `groupId` (the server's lowercase UUID) at server `revision`. `key` is the 32-byte key, standard base64 with padding. A creator or admin sends it to each member device when the member is added or approved, and a new one to every remaining member whenever an active member is removed (the state is re-sealed under it in the same `PATCH`). A receiver stores it when it does not know the group yet or the sender is an active member and `revision` is not older than its own; a different key forgets every sender key of the group. A key that is not 32 bytes, a negative `revision` or an empty `groupId` makes it Unsupported. |
 | `senderKeyDistribution` | `v`, `kind`, `groupId`, `distributionMessage` | MSGR-6.3-IOS, always sent **1:1**: the sender's LibSignalClient `SenderKeyDistributionMessage` (`serialize()`, standard base64) for distribution id = `groupId`. Sent to every member before the sender's first group message and again after every key rotation. A receiver processes it into its sender-key store (`processSenderKeyDistributionMessage`); one whose distribution id is not `groupId` is Unsupported. |
 | `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds` | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
+| `call` | `v`, `kind`, `callId`, `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"` \| `"busy"`, `video`, optional `sdp`, optional `candidates` = `[{candidate, sdpMLineIndex, sdpMid}]`, optional `reason` | MSGR-8.3-IOS / MSGR-8.2-ANDROID call signaling (see "Calls" below). `callId` is a lowercase UUID that correlates every step of one call. `offer` / `answer` carry a non-empty `sdp` (the full session description, its DTLS fingerprint included) and no `candidates`; `ice` carries one or more trickled `candidates` and no `sdp`; `hangup` / `busy` carry neither. `reason` is written only on a `hangup` that is not a plain hang-up (`"timeout"`). `video` is always written. Anything else is Unsupported. |
 | `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
 
 `v` is always `1`. `remove` and `unpin` are always written; a reader treats an absent one as `false`. A reaction or pin
@@ -39,6 +40,21 @@ reaction / pin (the peer) or the receiver itself.
   strangers.
 - A receiver accepts only standard base64 of exactly 32 bytes. Anything else — not a string, not base64, another
   length — is ignored and the text is still stored with no key learned; a malformed key never costs the message.
+
+### Calls (MSGR-8.3-IOS)
+
+- A `call` document is sent 1:1 through the peer's existing Signal session in envelope type **`call`** (the
+  ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one), so
+  the relay sees only that a call step passed, never the SDP, the DTLS fingerprint that binds the media keys, or any
+  ICE candidate (which carry IP addresses).
+- A receiver never stores a call step as a message row: it records the envelope as processed in the decrypting
+  transaction and hands the step to its call coordinator after the commit (then acks). A `call` document arriving in
+  any other 1:1 envelope type is handled the same way; anything else in a `call` envelope is only recorded.
+- An `offer` whose envelope (server) timestamp is more than 60 s before the receiver's clock is stale: no media is
+  started and it is reported as a missed call. An `offer` with a new `callId` while another call is active is answered
+  with exactly one `busy` for that `callId`; the active call is untouched.
+- Nothing is sent to (and no call rings from) a conversation that is a pending message request or blocked.
+
 ### Group messages (MSGR-6.3-IOS)
 
 A group message is an ordinary `text` document, padded as below and encrypted ONCE with LibSignalClient's
@@ -351,6 +367,46 @@ Padded length: 320 bytes.
 ```
 
 (180 bytes before padding.)
+
+### Call offer (voice)
+
+Padded length: 320 bytes.
+
+```json
+{"callId":"3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e","kind":"call","sdp":"v=0\r\no=- 4611731400430051336 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=fingerprint:sha-256 AB:CD:EF\r\n","type":"offer","v":1,"video":false}
+```
+
+(210 bytes before padding; `\r\n` is JSON's escape, four bytes on the wire.)
+
+### Call ICE candidates
+
+Padded length: 320 bytes.
+
+```json
+{"callId":"3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e","candidates":[{"candidate":"candidate:1 1 udp 41885439 203.0.113.7 3478 typ relay raddr 0.0.0.0 rport 0","sdpMLineIndex":0,"sdpMid":"0"}],"kind":"call","type":"ice","v":1,"video":false}
+```
+
+(234 bytes before padding.)
+
+### Call hangup (timeout)
+
+Padded length: 160 bytes.
+
+```json
+{"callId":"3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e","kind":"call","reason":"timeout","type":"hangup","v":1,"video":false}
+```
+
+(118 bytes before padding.)
+
+### Call busy
+
+Padded length: 160 bytes.
+
+```json
+{"callId":"3f2b8c1d-4e5a-4b6c-9d7e-8f9a0b1c2d3e","kind":"call","type":"busy","v":1,"video":false}
+```
+
+(97 bytes before padding.)
 
 ### Unknown kind (stored as an Unsupported system row)
 
