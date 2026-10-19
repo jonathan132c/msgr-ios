@@ -66,8 +66,7 @@ public struct ConversationView: View {
             model.isVisible = true
         }
         .onDisappear {
-            model.isVisible = false
-            model.stop()
+            model.screenDisappeared()
         }
         .onChange(of: scenePhase) { _, phase in
             model.isAppActive = phase == .active
@@ -86,8 +85,10 @@ public struct ConversationView: View {
         }
         #if os(iOS)
         .fullScreenCover(isPresented: viewingOnce) { viewOnceViewer }
+        .fullScreenCover(isPresented: viewingImage) { imageViewer }
         #else
         .sheet(isPresented: viewingOnce) { viewOnceViewer }
+        .sheet(isPresented: viewingImage) { imageViewer }
         #endif
         .navigationDestination(isPresented: isShowingSafetyNumber) {
             if let safetyNumber {
@@ -162,6 +163,28 @@ public struct ConversationView: View {
             ViewOnceViewer(presentation: presentation, blockScreenshots: blockScreenshots) {
                 model.closeViewOnce()
             }
+        }
+    }
+
+    /// MSGR-5.9-IOS: the image viewer is up while a photo is presented; however it is dismissed, its bytes are
+    /// dropped. A cover leaves the message list in place, so closing it returns to the same position.
+    private var viewingImage: Binding<Bool> {
+        Binding(get: { model.imageViewer != nil }, set: {
+            if !$0 {
+                model.closeImageViewer()
+            }
+        })
+    }
+
+    @ViewBuilder
+    private var imageViewer: some View {
+        if model.imageViewer != nil {
+            ImageViewer(
+                content: model.imageViewerContent,
+                blockScreenshots: blockScreenshots,
+                onRetry: { model.retryImage() },
+                onClose: { model.closeImageViewer() }
+            )
         }
     }
 

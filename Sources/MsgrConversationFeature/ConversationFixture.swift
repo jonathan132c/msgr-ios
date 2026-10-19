@@ -164,6 +164,45 @@
             return (photoID, voiceID)
         }
 
+        /// The ordinary photo's attachment id (made up; never fetched).
+        public static let photoAttachmentID = "7c2e3f40-5162-4374-a859-6a7b8c9daebf"
+
+        /// MSGR-5.9-IOS: adds, after `seedAttachments`, an incoming ordinary (not view-once) photo at 14:05, already
+        /// stored in the encrypted attachment store as `photo` (the caller sealed it) — the thumbnail the image viewer
+        /// opens — then re-applies Mara's typing. Returns its message id.
+        @discardableResult
+        public static func seedPhoto(
+            messages: MessageStore,
+            calendar: Calendar,
+            photo: AttachmentLocalFile
+        ) throws(MsgrStorageError) -> String {
+            let photoID = try storedIncoming(
+                messages: messages,
+                guid: "fixture-photo",
+                at: milliseconds(at(calendar, hour: 14, minute: 5)),
+                file: NewAttachment(
+                    remoteID: photoAttachmentID,
+                    contentType: "image/jpeg",
+                    size: 1,
+                    width: 320,
+                    height: 240,
+                    digest: Data(count: 32),
+                    transportKey: Data(count: 32),
+                    transportNonce: Data(count: 12),
+                    state: .pending
+                ),
+                stored: photo
+            )
+            try messages.apply(
+                .typing(started: true),
+                guid: "fixture-typing-after-photo",
+                sourceAci: peerAci,
+                sourceDeviceId: 1,
+                receivedAt: milliseconds(artboardNow(calendar: calendar))
+            )
+            return photoID
+        }
+
         private static func storedIncoming(
             messages: MessageStore,
             guid: String,

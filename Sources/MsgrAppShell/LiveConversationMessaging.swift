@@ -47,6 +47,7 @@ actor LiveConversationMessaging: ConversationMessaging {
     private let transport: any AttachmentObjectTransport
     private let attachmentStore: EncryptedAttachmentStore
     private let downloadClaims: AttachmentDownloadClaims
+    private let session: URLSession
     private var parts: Parts?
 
     /// `profiles` (MSGR-2.9-IOS) supplies the profile key every outgoing text carries and refreshes a stale peer
@@ -60,7 +61,8 @@ actor LiveConversationMessaging: ConversationMessaging {
         profiles: ProfileHub? = nil,
         transport: any AttachmentObjectTransport,
         attachmentStore: EncryptedAttachmentStore,
-        downloadClaims: AttachmentDownloadClaims
+        downloadClaims: AttachmentDownloadClaims,
+        session: URLSession = .shared
     ) {
         self.database = database
         self.keychain = keychain
@@ -71,6 +73,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         self.transport = transport
         self.attachmentStore = attachmentStore
         self.downloadClaims = downloadClaims
+        self.session = session
     }
 
     func conversationOpened(conversationID: String) async {
@@ -152,6 +155,14 @@ actor LiveConversationMessaging: ConversationMessaging {
         await downloader.downloadPending(conversationID: conversationID)
     }
 
+    func retryAttachment(conversationID: String, messageID: String, position: Int) async {
+        guard let parts = try? resolve(),
+              let snapshot = try? parts.messages.snapshot(conversationID: conversationID),
+              snapshot.messages.contains(where: { $0.id == messageID })
+        else { return }
+        await parts.downloader.retryPending(messageID: messageID, position: position)
+    }
+
     /// The protocol layer's source for a screen draft.
     static func source(_ draft: AttachmentDraft) -> OutgoingAttachmentSource {
         let content: OutgoingAttachmentSource.Content = switch draft.content {
@@ -197,7 +208,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         )
         let profiles = profiles
         let credential = credential
-        let client = MsgrClient(baseURL: baseURL, credential: credential)
+        let client = MsgrClient(baseURL: baseURL, credential: credential, session: session)
         let sender = MessageSender(
             store: MsgrSignalProtocolStore(database: opened, keychain: keychain),
             messages: messages,

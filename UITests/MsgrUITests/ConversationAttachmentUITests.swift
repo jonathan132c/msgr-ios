@@ -2,12 +2,24 @@ import XCTest
 
 /// MSGR-5.5-IOS, on the DEBUG-only seeded launch `-msgr-ui-test-chats conversation-attachments`: Mara's conversation
 /// plus
-/// an incoming view-once photo and an incoming 42-second voice message whose bytes are sealed into a throwaway
+/// an incoming view-once photo, an incoming 42-second voice message and (MSGR-5.9-IOS) an incoming ordinary photo
+/// whose bytes are sealed into a throwaway
 /// encrypted attachment store (the voice bytes are the fixture audio file, a 42 s AAC `.m4a` generated at launch).
 /// Messaging is no-op; attachment access is the real local store. Nothing here reaches a server.
 final class ConversationAttachmentUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
+    }
+
+    @MainActor
+    func testAnUndecodablePhotoShowsUnavailableAndCanBeClosed() {
+        let app = Self.openConversation(extraArguments: ["-msgr-ui-test-image-unavailable"])
+        let thumbnail = app.buttons["attachment-photo"]
+        XCTAssertTrue(thumbnail.waitForExistence(timeout: 10))
+        thumbnail.tap()
+        XCTAssertTrue(Self.element("image-viewer-unavailable", in: app).waitForExistence(timeout: 10))
+        app.buttons["image-viewer-close"].tap()
+        XCTAssertTrue(Self.element("image-viewer", in: app).waitForNonExistence(timeout: 10))
     }
 
     /// AC5: opened once, the view-once photo's file is deleted and its bubble reads "View-once photo · opened";
@@ -36,6 +48,95 @@ final class ConversationAttachmentUITests: XCTestCase {
 
         bubble.tap()
         XCTAssertFalse(viewer.waitForExistence(timeout: 2), "an opened view-once photo was shown again")
+        // MSGR-5.9-IOS: nor does the generic image viewer reopen it.
+        XCTAssertFalse(Self.element("image-viewer", in: app).exists, "a consumed view-once photo reopened")
+    }
+
+    /// MSGR-5.9-IOS AC1: tapping the ordinary photo's thumbnail opens it inside the app; double tap zooms in, a drag
+    /// pans the zoomed photo, double tap resets; the 44 pt Close returns to the same message at the same position. The
+    /// zoom is read from the photo element's accessibility value ("Zoom 250%, moved"), which is what VoiceOver reads.
+    @MainActor
+    func testAPhotoOpensInAZoomableViewerAndCloseReturnsToTheSameMessage() {
+        let app = Self.openConversation()
+        let thumbnail = app.buttons["attachment-photo"]
+        XCTAssertTrue(thumbnail.waitForExistence(timeout: 10), "no photo thumbnail")
+        XCTAssertEqual(thumbnail.label, "Photo")
+        // Wait until the decrypted thumbnail replaced the 44 pt placeholder, so the frame compared below is final.
+        // XCTest evaluates the predicate on the main thread.
+        let loaded = NSPredicate { element, _ in
+            MainActor.assumeIsolated { ((element as? XCUIElement)?.frame.height ?? 0) > 60 }
+        }
+        wait(for: [expectation(for: loaded, evaluatedWith: thumbnail)], timeout: 10)
+        let before = thumbnail.frame
+
+        thumbnail.tap()
+        let viewer = Self.element("image-viewer", in: app)
+        XCTAssertTrue(viewer.waitForExistence(timeout: 10), "the image viewer never opened")
+        let photo = Self.element("image-viewer-photo", in: app)
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the photo never loaded in the viewer")
+        Self.waitForValue("Zoom 100%", of: photo, self)
+
+        photo.doubleTap()
+        Self.waitForValue("Zoom 250%", of: photo, self)
+        photo.swipeLeft()
+        Self.waitForValue("Zoom 250%, moved", of: photo, self)
+        photo.doubleTap()
+        Self.waitForValue("Zoom 100%", of: photo, self)
+
+        let close = app.buttons["image-viewer-close"]
+        XCTAssertTrue(close.exists, "no Close button")
+        XCTAssertEqual(close.label, "Close")
+        Self.assertHitTarget(close.frame.height, "close button height")
+        Self.assertHitTarget(close.frame.width, "close button width")
+        close.tap()
+        XCTAssertTrue(viewer.waitForNonExistence(timeout: 10), "the image viewer never closed")
+
+        XCTAssertTrue(thumbnail.isHittable, "the tapped photo is no longer on screen")
+        XCTAssertEqual(thumbnail.frame.minY, before.minY, accuracy: 1, "closing the viewer scrolled the list")
+        XCTAssertEqual(thumbnail.frame.height, before.height, accuracy: 1)
+    }
+
+    /// MSGR-5.9-IOS AC3, the production lock path: with the photo open, the app goes to the background and comes back
+    /// past the grace period (`-msgr-ui-test-app-lock relock`), so the REAL app lock replaces the tabs. The viewer and
+    /// its photo are gone behind the lock, and after Unlock neither the viewer nor the photo comes back — reopening
+    /// the conversation shows the list, not the viewer.
+    @MainActor
+    func testTheAppLockRemovesAnOpenPhoto() {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation-attachments",
+            "-msgr-ui-test-app-lock", "relock",
+        ]
+        app.launch()
+        let unlock = app.buttons["app-lock-unlock"]
+        XCTAssertTrue(unlock.waitForExistence(timeout: 10), "the launch lock screen never appeared")
+        unlock.tap()
+        let row = app.buttons["chat-row-mara-okafor"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared after Unlock")
+        row.tap()
+        let thumbnail = app.buttons["attachment-photo"]
+        XCTAssertTrue(thumbnail.waitForExistence(timeout: 10), "no photo thumbnail")
+        thumbnail.tap()
+        let viewer = Self.element("image-viewer", in: app)
+        let photo = Self.element("image-viewer-photo", in: app)
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the photo never loaded in the viewer")
+
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "the app never went to the background")
+        app.activate()
+
+        XCTAssertTrue(unlock.waitForExistence(timeout: 10), "returning past the grace period did not lock")
+        XCTAssertFalse(viewer.exists, "the image viewer is visible behind the app lock")
+        XCTAssertFalse(photo.exists, "the photo is visible behind the app lock")
+
+        unlock.tap()
+        XCTAssertTrue(unlock.waitForNonExistence(timeout: 10), "Unlock did not dismiss the lock screen")
+        XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Unlock did not reveal the chats")
+        XCTAssertFalse(viewer.exists, "the image viewer came back after Unlock")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row is gone after Unlock")
+        row.tap()
+        XCTAssertTrue(thumbnail.waitForExistence(timeout: 10), "the reopened conversation shows no thumbnail")
+        XCTAssertFalse(viewer.exists, "reopening the conversation reopened the locked-away photo")
     }
 
     /// AC6: the 42-second voice message shows "0:42 · 1x", 24 waveform bars (read as one "24 bars" element), and the
@@ -81,8 +182,22 @@ final class ConversationAttachmentUITests: XCTestCase {
     }
 
     @MainActor
-    private static func openConversation() -> XCUIApplication {
+    private static func waitForValue(
+        _ value: String,
+        of element: XCUIElement,
+        _ test: XCTestCase,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let matches = NSPredicate(format: "value == %@", value)
+        let result = XCTWaiter.wait(for: [test.expectation(for: matches, evaluatedWith: element)], timeout: 5)
+        XCTAssertEqual(result, .completed, "expected \(value), read \(element.value ?? "nil")", file: file, line: line)
+    }
+
+    @MainActor
+    private static func openConversation(extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchArguments += extraArguments
         app.launchArguments += [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation-attachments",
         ]
