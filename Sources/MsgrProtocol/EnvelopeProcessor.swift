@@ -71,6 +71,8 @@ public actor EnvelopeProcessor {
     let clock: PreKeyClock
     let localAci: String
     let localDeviceId: Int
+    /// Where decrypted call signaling goes after its envelope committed (MSGR-8.3-IOS: the shell's `CallCoordinator`).
+    var callHandler: (any CallEnvelopeHandling)?
 
     /// `localAci` / `localDeviceId` are this device's credential identifiers (the address envelopes are encrypted to).
     public init(
@@ -79,7 +81,8 @@ public actor EnvelopeProcessor {
         sender: MessageSender,
         localAci: String,
         localDeviceId: Int,
-        clock: PreKeyClock = .system
+        clock: PreKeyClock = .system,
+        callHandler: (any CallEnvelopeHandling)? = nil
     ) {
         self.store = store
         self.messages = messages
@@ -87,6 +90,7 @@ public actor EnvelopeProcessor {
         self.localAci = localAci.lowercased()
         self.localDeviceId = localDeviceId
         self.clock = clock
+        self.callHandler = callHandler
     }
 
     /// The own-device sync envelope type (MSGR-7.3-IOS).
@@ -113,6 +117,10 @@ public actor EnvelopeProcessor {
         switch try applyAtomically(envelope) {
         case .droppedFromBlocked:
             return .droppedFromBlocked
+        case let .call(content):
+            // Committed (only the guid): the coordinator acts on it now, and the caller acks once this returns.
+            await callHandler?.receive(IncomingCallSignal(envelope: envelope, content: content))
+            return .applied(.ignored)
         case let .applied(outcome, contentTimestamp):
             applied = outcome
             timestamp = contentTimestamp
@@ -161,6 +169,8 @@ public actor EnvelopeProcessor {
     private enum AtomicApply {
         case applied(IncomingApplyOutcome, timestamp: Int64?)
         case droppedFromBlocked
+        /// A call-signaling step (MSGR-8.3-IOS): only its guid was recorded; it goes to `callHandler` after commit.
+        case call(CallContent)
     }
 
     /// No await or network work inside this boundary: every protocol callback and message write uses its context.
@@ -178,6 +188,8 @@ public actor EnvelopeProcessor {
                     return .droppedFromBlocked
                 case .recordedOnly:
                     return .applied(.ignored, timestamp: nil)
+                case let .call(call):
+                    return .call(call)
                 case let .content(decrypted):
                     content = decrypted
                 }
@@ -204,13 +216,13 @@ public actor EnvelopeProcessor {
         }
     }
 
-    /// After LibSignalClient refused `envelope` (its callbacks already rolled back): a poison placeholder alone — or,
-    /// for a blocked sender, only the guid (MSGR-5.7-IOS: nothing from a blocked aci is ever applied). A `sync` that
-    /// does not decrypt (MSGR-7.3-IOS) is only recorded too: it has no conversation to hold a row.
+    /// After LibSignalClient refused `envelope` (callbacks rolled back): a poison placeholder, or only the guid for a
+    /// blocked sender (MSGR-5.7-IOS), a `sync` (MSGR-7.3-IOS: no conversation to hold a row) or a `call`
+    /// (MSGR-8.3-IOS: never a message row) — the caller acks it, so nothing rings and it is never retried.
     private func recordRefused(_ envelope: IncomingEnvelope) throws(EnvelopeFailure) -> AtomicApply {
         try storage {
             let receivedAt = Int64(clamping: clock.nowMilliseconds)
-            if envelope.type == Self.syncType {
+            if envelope.type == Self.syncType || envelope.type == CallEnvelope.type {
                 let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
                 return .applied(recorded ? .ignored : .duplicate, timestamp: nil)
             }
@@ -237,9 +249,10 @@ public actor EnvelopeProcessor {
         case content(IncomingContent)
         /// A blocked sender's envelope; its guid alone was recorded (MSGR-5.7-IOS).
         case blocked
-        /// An own-device `sync` envelope (MSGR-7.3-IOS) whose content is not a `sentSync` of a text; its guid alone
-        /// was recorded.
+        /// A `sync` without a `sentSync` text (MSGR-7.3-IOS) or a non-call `call` (MSGR-8.3-IOS); guid alone recorded.
         case recordedOnly
+        /// A 1:1 call-signaling step (MSGR-8.3-IOS); its guid alone was recorded, no message row is written.
+        case call(CallContent)
     }
 
     /// Whether `envelope` came from this account's own aci (any of its devices).
@@ -268,6 +281,14 @@ public actor EnvelopeProcessor {
         let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
         if let groupID = envelope.groupId {
             return .content(Self.groupContent(document, groupID: groupID, envelope: envelope))
+        }
+        if case let .call(call) = document {
+            try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
+            return .call(call)
+        }
+        if envelope.type == CallEnvelope.type {
+            try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
+            return .recordedOnly
         }
         if envelope.type == Self.syncType {
             // `process` already refused a `sync` from any other aci, before decrypting.
@@ -313,23 +334,6 @@ public actor EnvelopeProcessor {
 // MARK: - Decryption
 
 extension EnvelopeProcessor {
-    /// For a `sync` envelope (MSGR-7.3-IOS): which ciphertext it carries, and this device's identity key, which the
-    /// sender's must equal (see `process`). A PreKeySignalMessage under any other key is refused here, before
-    /// decrypting, so no prekey is consumed and no identity row is written for that key.
-    private func syncCiphertext(
-        _ envelope: IncomingEnvelope,
-        context: StoreContext
-    ) throws -> (type: String, ownIdentity: Data) {
-        let ownIdentity = try store.identityKeyPair(context: context).identityKey.serialize()
-        guard let message = try? PreKeySignalMessage(bytes: envelope.content) else {
-            return ("ciphertext", ownIdentity)
-        }
-        guard message.identityKey.serialize() == ownIdentity else {
-            throw EnvelopeFailure.decryptionFailed
-        }
-        return ("prekey", ownIdentity)
-    }
-
     private func decrypt(
         _ envelope: IncomingEnvelope,
         from source: ProtocolAddress,
@@ -344,6 +348,9 @@ extension EnvelopeProcessor {
                 let sync = try syncCiphertext(envelope, context: context)
                 type = sync.type
                 ownIdentity = sync.ownIdentity
+            } else if type == CallEnvelope.type {
+                // MSGR-8.3-IOS: like `sync`, the type does not say which ciphertext it carries.
+                type = (try? PreKeySignalMessage(bytes: envelope.content)) == nil ? "ciphertext" : "prekey"
             }
             let plaintext: Data
             switch type {

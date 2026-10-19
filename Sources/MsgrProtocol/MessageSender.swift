@@ -170,7 +170,13 @@ public actor MessageSender {
     }
 
     /// `submit` for already-encoded document bytes (internal: tests send documents this build would never write).
-    func submit(encoded: Data, timestamp: Int64, to aci: String) async throws(MessageSendFailure) {
+    /// `envelopeType` (MSGR-8.3-IOS: `call`) replaces the per-device `prekey` / `ciphertext` type; nil keeps it.
+    func submit(
+        encoded: Data,
+        timestamp: Int64,
+        to aci: String,
+        envelopeType: String? = nil
+    ) async throws(MessageSendFailure) {
         let local = try localAddress()
         let recipient = aci.lowercased()
         let plaintext = ContentPadding.pad(encoded)
@@ -183,38 +189,14 @@ public actor MessageSender {
 
         var retried = false
         while true {
-            let batch = try encrypt(plaintext, to: recipient, devices: devices, timestamp: timestamp, local: local)
+            let encrypted = try encrypt(plaintext, to: recipient, devices: devices, timestamp: timestamp, local: local)
+            let batch = envelopeType.map { encrypted.retyped($0) } ?? encrypted
             guard let error = await rejection(of: batch, to: recipient) else { return }
             guard !retried else { throw Self.finalFailure(error) }
             retried = true
             try await correctDeviceList(after: error, recipient: recipient, local: local)
             devices = try activeDevices(recipient)
             guard !devices.isEmpty else { throw .noDevices }
-        }
-    }
-
-    /// Applies a 409 / 410 to the local sessions before the one retry: extra and stale sessions are archived, missing
-    /// and stale devices get a fresh session from `GET /keys/{aci}/{id}`. Any other error ends the send.
-    private func correctDeviceList(
-        after error: MsgrAPIError,
-        recipient: String,
-        local: ProtocolAddress
-    ) async throws(MessageSendFailure) {
-        switch error {
-        case let .mismatchedDevices(mismatch):
-            for deviceId in mismatch.extraDevices {
-                try archive(recipient, deviceId: deviceId)
-            }
-            for deviceId in mismatch.missingDevices {
-                try await establishSessions(recipient, deviceId: deviceId, local: local)
-            }
-        case let .staleDevices(stale):
-            for deviceId in stale.staleDevices {
-                try archive(recipient, deviceId: deviceId)
-                try await establishSessions(recipient, deviceId: deviceId, local: local)
-            }
-        default:
-            throw Self.finalFailure(error)
         }
     }
 }

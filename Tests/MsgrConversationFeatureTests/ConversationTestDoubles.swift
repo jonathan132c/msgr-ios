@@ -21,6 +21,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case attachment(AttachmentDraft)
         case setTimer(conversationID: String, seconds: Int)
         case retryAttachment(messageID: String, position: Int)
+        case voiceCall(conversationID: String)
     }
 
     /// Thrown by a `sendText` that was told to fail.
@@ -115,6 +116,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         record(.report)
     }
 
+    func startVoiceCall(conversationID: String) async throws {
+        record(.voiceCall(conversationID: conversationID))
+    }
+
     func sendAttachment(conversationID _: String, draft: AttachmentDraft) async throws {
         let failure = lock.withLock {
             defer { nextAttachmentRefusal = nil }
@@ -171,24 +176,6 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
             return ready
         }
         ready.forEach { $0.fulfill() }
-    }
-}
-
-/// A clock the test moves by hand.
-final class TestNow: @unchecked Sendable {
-    private let lock = NSLock()
-    private var current: Date
-
-    init(_ start: Date) {
-        current = start
-    }
-
-    var now: Date {
-        lock.withLock { current }
-    }
-
-    func advance(seconds: TimeInterval) {
-        lock.withLock { current = current.addingTimeInterval(seconds) }
     }
 }
 

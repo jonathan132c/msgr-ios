@@ -33,6 +33,13 @@ public enum MsgrColor {
     /// The Group info screen's destructive Leave group button fill, under `warn` text (design/msgr/Group.dc.html,
     /// `#3A1F18`).
     public static let dangerSurface = Color(hex: 0x3A1F18)
+    /// The call screen's backdrop (design/msgr/Call.dc.html, `#0A0D0E`), darker than `background`.
+    public static let callBackground = Color(hex: 0x0A0D0E)
+    /// A call tile's caption chip ("Camera off", the peer name): `callBackground` at 70 % (Call.dc.html,
+    /// `rgba(10,13,14,0.7)`).
+    public static let callCaption = Color(hex: 0x0A0D0E).opacity(0.7)
+    /// Text on a `warn` fill: the call screen's End button (Call.dc.html, `#2A120A`).
+    public static let onWarn = Color(hex: 0x2A120A)
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation

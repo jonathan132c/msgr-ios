@@ -1,0 +1,96 @@
+import MsgrDesign
+import SwiftUI
+
+/// Every visual value the call screen draws with (design/msgr/Call.dc.html's audio state, MSGR-8.3-IOS), mapped to
+/// MsgrDesign tokens only — no literal color or size is spelled here, so a design-system swap is a change to this file
+/// or to Tokens.swift / CallMetrics.swift. `CallStyleTests` pins the values the artboard names.
+public enum CallStyle {
+    // MARK: Screen
+
+    public static let screenBackground = MsgrColor.callBackground
+    public static let screenInset = MsgrMetric.callScreenInset
+    public static let screenBottomInset = MsgrMetric.callScreenBottomInset
+    public static let screenGap = MsgrMetric.callScreenGap
+    public static let minHitTarget = MsgrMetric.minHitTarget
+
+    // MARK: Header
+
+    public static let headerHeight = MsgrMetric.callHeaderHeight
+    public static let headerGap = MsgrMetric.callHeaderGap
+    public static let headerForeground = MsgrColor.text
+    public static let titleSize = MsgrMetric.callTitleSize
+    /// The lock + "Encrypted · relayed" line (`color: #C8F169`).
+    public static let status = MsgrColor.accent
+    public static let statusSize = MsgrMetric.captionSize
+    public static let statusGap = MsgrMetric.callStatusGap
+    public static let statusIconSize = MsgrMetric.callStatusIconSize
+    /// The call state under the status ("Calling…", the duration).
+    public static let stateText = MsgrColor.muted
+
+    // MARK: Tiles
+
+    public static let tileGap = MsgrMetric.callTileGap
+    public static let tileCornerRadius = MsgrMetric.callTileCornerRadius
+    public static let initialsSize = MsgrMetric.callTileInitialsSize
+    /// This device's own tile ("You" over `surface2`, the artboard's self tile).
+    public static let selfTileFill = MsgrColor.surface2
+    public static let selfTileForeground = MsgrColor.text
+    public static let captionFill = MsgrColor.callCaption
+    public static let captionForeground = MsgrColor.text
+    public static let captionSize = MsgrMetric.captionSize
+    public static let captionInset = MsgrMetric.callCaptionInset
+    public static let captionHeight = MsgrMetric.callCaptionHeight
+    public static let captionPadding = MsgrMetric.callCaptionPadding
+    public static let captionCornerRadius = MsgrMetric.callCaptionCornerRadius
+
+    /// The peer tile's tint: the same stable avatar tint the chat list draws for the conversation.
+    public static func peerTint(index: Int) -> MsgrAvatarTint {
+        let tints = MsgrColor.avatarTints
+        return tints[((index % tints.count) + tints.count) % tints.count]
+    }
+
+    // MARK: Control bar
+
+    public static let barFill = MsgrColor.surface
+    public static let barPadding = MsgrMetric.callBarPadding
+    public static let barCornerRadius = MsgrMetric.callBarCornerRadius
+    public static let controlSize = MsgrMetric.callControlSize
+    public static let controlCornerRadius = MsgrMetric.callControlCornerRadius
+    public static let controlFill = MsgrColor.surface2
+    public static let controlForeground = MsgrColor.text
+    /// Mute while muted, and Accept: the accent on `onAccent`.
+    public static let activeControlFill = MsgrColor.accent
+    public static let activeControlForeground = MsgrColor.onAccent
+    public static let iconSize = MsgrMetric.iconSize
+    /// The coral End button (the artboard's Leave: `#FFB199` on `#2A120A`).
+    public static let endFill = MsgrColor.warn
+    public static let endForeground = MsgrColor.onWarn
+    public static let endPadding = MsgrMetric.callEndPadding
+
+    // MARK: Type
+
+    /// The peer name (Bricolage 700, 20 pt).
+    static var titleFont: Font {
+        MsgrFont.scaled(MsgrFont.displayBold, size: titleSize)
+    }
+
+    /// The status and state lines (Hanken 400, 13 pt).
+    static var statusFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: statusSize)
+    }
+
+    /// A tile's initials (Bricolage 700, 34 pt).
+    static var initialsFont: Font {
+        MsgrFont.scaled(MsgrFont.displayBold, size: initialsSize)
+    }
+
+    /// A tile's caption chip (Hanken 400, 13 pt).
+    static var captionFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: captionSize)
+    }
+
+    /// The End button's label (Hanken 600, 15 pt).
+    static var endFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.bodySize)
+    }
+}

@@ -196,6 +196,15 @@ actor LiveConversationMessaging: ConversationMessaging {
         try await parts.sender.sendTimerUpdate(conversationID: conversationID, seconds: seconds)
     }
 
+    /// Voice call (MSGR-8.3-IOS): placed through the process's call presentation, which resolves the peer from the
+    /// conversation (accepted, unblocked, 1:1 only) and shows the call screen.
+    func startVoiceCall(conversationID: String) async throws {
+        guard let calls = await MainActor.run(body: { CallPresentation.current }) else {
+            throw CallStartFailure.peerConnectionFailed
+        }
+        try await calls.startVoiceCall(conversationID: conversationID)
+    }
+
     func resolve() throws -> Parts {
         if let parts {
             return parts

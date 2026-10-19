@@ -7,7 +7,8 @@
 # Sources/MsgrStorage must be flagged. Then the MSGR-4.4-IOS `no_logging_in_protocol` rule: a compilable `print(record)`
 # planted under Sources/MsgrProtocol must be flagged. Then the MSGR-4.6-IOS `no_logging_in_conversation` rule: a compilable
 # `print(body)` planted under Sources/MsgrConversationFeature must be flagged. Then the MSGR-4.7-IOS
-# `no_logging_in_api` rule: a compilable `print(frame)` planted under Sources/MsgrAPI must be flagged. Skips (exit 0) without swiftlint, like the lint leg itself — a skipped step proves
+# `no_logging_in_api` rule: a compilable `print(frame)` planted under Sources/MsgrAPI must be flagged. Then the
+# MSGR-8.3-IOS `no_logging_in_calls` rule: a `print(sdp)` planted under Sources/MsgrCalls must be flagged. Skips (exit 0) without swiftlint, like the lint leg itself — a skipped step proves
 # nothing and the output says so.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -21,13 +22,14 @@ storage_plant=Sources/MsgrStorage/LintSelftestStoragePlant.swift
 protocol_plant=Sources/MsgrProtocol/LintSelftestProtocolPlant.swift
 conversation_plant=Sources/MsgrConversationFeature/LintSelftestConversationPlant.swift
 api_plant=Sources/MsgrAPI/LintSelftestAPIPlant.swift
-for f in "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant"; do
+calls_plant=Sources/MsgrCalls/LintSelftestCallsPlant.swift
+for f in "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant"; do
   if [ -e "$f" ]; then
     echo "refusing: $f already exists"
     exit 2
   fi
 done
-trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant"' EXIT
+trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant"' EXIT
 printf 'let lintSelftestPlant = 1 as Any as! Int\n' > "$plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$plant:" | grep -q '(force_cast)'; then
@@ -84,6 +86,16 @@ if printf '%s\n' "$out" | grep -F "/$api_plant:2:" | grep -q '(no_logging_in_api
   echo "ok: swiftlint --strict rejects a print(frame) under Sources/MsgrAPI"
 else
   echo "FAIL: swiftlint --strict did not flag no_logging_in_api in $api_plant"
+  printf '%s\n' "$out"
+  exit 1
+fi
+rm -f "$api_plant"
+printf 'func lintSelftestCallsPlant(_ sdp: String) {\n    print(sdp)\n}\n' > "$calls_plant"
+out=$(swiftlint lint --strict --quiet 2>&1)
+if printf '%s\n' "$out" | grep -F "/$calls_plant:2:" | grep -q '(no_logging_in_calls)'; then
+  echo "ok: swiftlint --strict rejects a print(sdp) under Sources/MsgrCalls"
+else
+  echo "FAIL: swiftlint --strict did not flag no_logging_in_calls in $calls_plant"
   printf '%s\n' "$out"
   exit 1
 fi

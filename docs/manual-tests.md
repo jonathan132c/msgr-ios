@@ -718,3 +718,52 @@ by the unavailable-viewer UI test.
 - Step 6: no viewer opens.
 - Step 7: the long-press menu opens and swipe-to-quote works as on any bubble.
 - No network request is made to open, zoom or close the photo; nothing about it appears in the device log.
+
+## MSGR-8.3-IOS — relayed voice call
+
+Live check of a foreground 1:1 voice call against a real msgr-server with coturn (MSGR-8.1-SERVER: envelope type
+`call` and `GET /calling/turn`). `CallRoundTripTests`, `CallCoordinatorTests`, `TurnCredentialCacheTests` and
+`CallWiringTests` prove the signaling, relay policy, TURN cache, busy / stale / hangup rules and the shell wiring on
+every `swift test`, and `CallScreenUITests` the screen over the scripted fixture; only this procedure exercises real
+WebRTC media through a real relay. **Status: documented, not yet executed** — no observation below has been recorded
+on a device; record the date, devices, build and what was actually seen when it is run. MSGR-8.5-IOS extends this
+procedure for CallKit and must keep it.
+
+The automated foreground proof separates screen observations from media actions: `CallScreenUITests` exercises the
+conversation button, mute controls, End and selected-pair status; `CallWiringTests` drives the real presentation,
+scoped controls and coordinator and records `[true, false, true]` audio-enabled calls plus exactly one peer close.
+`CallLifecycleRaceTests` suspends configuration, peer creation and SDP negotiation across hangup, while
+`CallMuteOrderingTests` checks delayed completions cannot overwrite newer intent. `CallShutdownTests` covers account
+teardown and retired stack removal; `CallAudioSessionOwnershipTests` checks shared audio ownership. The teardown and
+audio-ownership changes were identified from source review, without a reproduced physical-device failure. Run the
+targeted host proof with `swift test --filter 'Call|TurnCredentialCache'`; the full native build and UI proof remains
+`make gate`. Neither command establishes live audio through coturn; that remains the unexecuted procedure below.
+
+**Actions**
+
+1. Start the local msgr-server stack with coturn (`deploy/compose.yml`, `TURN_*` set) on a host both phones can reach,
+   and register two REAL iPhones (A and B) against it — steps 1–7 of "MSGR-4.2-IOS — register against a local server" —
+   with `MSGR_BASE_URL` pointing at that host. Put the phones on DIFFERENT networks (for example one on cellular).
+2. On both: exchange one text so the conversation is accepted on both sides (not a message request).
+3. On both: Settings → **Privacy** → turn **Always relay calls** on.
+4. On A: open the conversation with B and tap **Voice call** (allow microphone access when asked). On B: the call
+   screen rings as **Incoming voice call**; tap **Accept**.
+5. Talk for at least 30 s; on A tap **Mute microphone**, speak, then tap it again.
+6. On B tap **End**.
+7. Turn **Always relay calls** off on both, repeat steps 4–6, and compare the status line.
+
+**Expected observation**
+
+- Step 4: A's screen shows B's conversation name, the lock and **Encrypted** until a candidate pair is selected, then
+  **Encrypted · relayed**; the state line counts the duration once connected. The coturn log shows allocations from
+  BOTH phones; the server log shows only `call` envelopes (ciphertext) and `GET /v1/calling/turn` — no SDP, no
+  `a=fingerprint`, no candidate text.
+- With Always relay calls on, a debug build's `RTCPeerConnection.statistics` shows the selected candidate pair's local
+  candidate type `relay` on both phones; no `host` or `srflx` candidate of either phone appears in the other's
+  received candidates.
+- Step 5: B stops hearing A while A's Mute is on, and hears A again after the second tap.
+- Step 6: both screens close within a few seconds and audio stops on both phones.
+- Step 7: with the preference off the line may read **Encrypted · direct** (it follows the selected pair, never the
+  preference).
+- A screenshot or screen recording of either call screen shows black / the shield (Block screenshots on).
+- Nothing of an SDP, an ICE candidate or the TURN password appears in the Xcode console or the device log.

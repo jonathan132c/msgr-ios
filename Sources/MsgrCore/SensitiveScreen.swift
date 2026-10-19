@@ -14,4 +14,6 @@ public enum SensitiveScreen: String, CaseIterable, Sendable {
     case deviceLinking
     /// The secure-backup recovery key (MSGR-9.3-IOS).
     case recoveryKey
+    /// A 1:1 call in progress (MSGR-8.3-IOS): the peer's name, the call state and its relay / direct status.
+    case call
 }

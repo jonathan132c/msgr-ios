@@ -52,7 +52,8 @@ public struct ConversationView: View {
                 onBack: onBack,
                 onVerify: openHeaderDestination,
                 onBlock: blockAction,
-                onTimer: timerAction
+                onTimer: timerAction,
+                onVoiceCall: voiceCallAction
             )
             pinnedAndMessages
             ComposerView(model: model)
@@ -231,6 +232,14 @@ public struct ConversationView: View {
     private var timerAction: (() -> Void)? {
         guard model.composerMode != .messageRequest, model.composerMode != .blocked else { return nil }
         return { timer = model.makeTimerModel() }
+    }
+
+    /// The header's Voice call (MSGR-8.3-IOS): nil (disabled) unless the model offers it — a 1:1 chat that is accepted,
+    /// unblocked and trusted. The shell presents the call screen once the call is placed.
+    private var voiceCallAction: (() -> Void)? {
+        guard model.canStartVoiceCall else { return nil }
+        let model = model
+        return { Task { await model.startVoiceCall() } }
     }
 
     /// The pinned banner over the message list; a tap scrolls to the pinned message and advances the counter.
