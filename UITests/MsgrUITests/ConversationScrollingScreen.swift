@@ -43,9 +43,6 @@ struct ConversationLayout: Equatable {
 @MainActor
 struct ConversationScrollingScreen {
     nonisolated static let newest = 83
-    /// How far a cancelled interactive dismissal's finger goes down into the keyboard (which follows it) before it
-    /// comes back up.
-    nonisolated static let cancelDip: CGFloat = 70
     /// Long presses `reply(to:)` makes before a missing message menu fails the test.
     nonisolated static let menuAttempts = 3
     let app: XCUIApplication
