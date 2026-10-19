@@ -116,24 +116,28 @@ final class ConversationNewMessageUITests: XCTestCase {
         if let idPrefix {
             XCTAssertTrue(id.hasPrefix(idPrefix), "\(id) is not a \(idPrefix) message", file: file, line: line)
         }
-        let deadline = Date().addingTimeInterval(10)
-        var last: ConversationLayout?
-        while Date() < deadline {
-            guard let layout = screen.snapshotLayout() else { continue }
-            last = layout
-            if Self.isLastAndFullyVisible(id, in: layout) {
-                break
-            }
-        }
+        // The wait catches the scroll arriving; `settled` then confirms it holds at rest. A wait that never sees it
+        // fails on its own (MSGR-11.38-IOS), even if the screen settles there later.
+        let reached = screen.waitForLayout(timeout: 10) { Self.isLastAndFullyVisible(id, in: $0) }
         let settled = screen.settled(note, file: file, line: line)
-        XCTAssertTrue(
-            Self.isLastAndFullyVisible(id, in: settled),
-            "\(id) is not the last fully visible message above the composer after \(note): "
-                + "\(settled.summary), frame \(settled.bodies[id].map { "\($0.integral)" } ?? "not fully visible"), "
-                + "last seen \(last?.summary ?? "no snapshot")",
-            file: file,
-            line: line
-        )
+        let frame = settled.bodies[id].map { "\($0.integral)" } ?? "not fully visible"
+        switch reached {
+        case let .success(layout):
+            XCTAssertTrue(
+                Self.isLastAndFullyVisible(id, in: settled),
+                "\(id) did not stay the last fully visible message above the composer after \(note): "
+                    + "\(settled.summary), frame \(frame), first seen there \(layout.summary)",
+                file: file,
+                line: line
+            )
+        case let .failure(last):
+            XCTFail(
+                "\(id) never became the last fully visible message above the composer within 10 s of \(note): "
+                    + "\(settled.summary), frame \(frame), last seen \(last)",
+                file: file,
+                line: line
+            )
+        }
     }
 
     private static func isLastAndFullyVisible(_ id: String, in layout: ConversationLayout) -> Bool {

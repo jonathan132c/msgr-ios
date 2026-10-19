@@ -45,6 +45,8 @@ struct ConversationScrollingScreen {
     nonisolated static let newest = 83
     /// Long presses `reply(to:)` makes before a missing message menu fails the test.
     nonisolated static let menuAttempts = 3
+    /// How long `waitForLayout` waits before retrying a snapshot that failed (MSGR-11.38-IOS).
+    nonisolated static let failedSnapshotPause: TimeInterval = 0.1
     let app: XCUIApplication
 
     static func open(file: StaticString = #filePath, line: UInt = #line) -> ConversationScrollingScreen {
@@ -204,14 +206,21 @@ struct ConversationScrollingScreen {
 
     /// Takes snapshots until `condition` holds or `timeout` passes. Each snapshot is a real accessibility round trip,
     /// so this waits on the screen's own state, never on a fixed sleep. The failure carries the last layout seen.
-    private func waitForLayout(
+    /// Shared by the gestures here and by the suites' own waits (MSGR-11.38-IOS), so every caller polls one way.
+    func waitForLayout(
         timeout: TimeInterval,
         until condition: (ConversationLayout) -> Bool
     ) -> Result<ConversationLayout, LayoutWaitFailure> {
         let deadline = Date().addingTimeInterval(timeout)
         var last: ConversationLayout?
         while Date() < deadline {
-            guard let layout = snapshotLayout() else { continue }
+            guard let layout = snapshotLayout() else {
+                // A FAILED snapshot can return at once (no app, or the screen's elements not all there yet), so
+                // retrying it immediately would spin the CPU the app needs to get there. Only this retry is paced;
+                // a successful snapshot is itself a real accessibility round trip and needs none.
+                RunLoop.current.run(until: Date().addingTimeInterval(Self.failedSnapshotPause))
+                continue
+            }
             last = layout
             if condition(layout) {
                 return .success(layout)
