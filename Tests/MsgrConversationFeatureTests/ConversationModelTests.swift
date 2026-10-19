@@ -3,6 +3,7 @@ import MsgrConversationFeature
 import MsgrCore
 import MsgrSecurity
 import MsgrStorage
+import Observation
 import XCTest
 
 /// MSGR-4.6-IOS: `ConversationModel` over a real encrypted temp database seeded with the Conversation artboard
@@ -108,6 +109,43 @@ final class ConversationModelTests: XCTestCase {
         }
         await waitUntil("the background insert appears") { model.rows.count == 5 }
         XCTAssertNil(model.typingText, "a text from the peer clears their typing row")
+    }
+
+    /// MSGR-4.11-IOS AC3: the screen follows to the bottom only when `rows.last?.id` changes, so a message received
+    /// for ANOTHER conversation must never reach the open conversation's rows. The foreign write is committed first,
+    /// then one into the open conversation; once that one is the last row, every `rows.last?.id` the model ever held
+    /// was the seeded last message or that one — never the foreign message.
+    func testAMessageForAnotherConversationNeverChangesTheOpenConversationsLastRow() async throws {
+        let model = try await started()
+        let conversations = try XCTUnwrap(conversations)
+        let seededLast = try XCTUnwrap(model.rows.last?.id)
+        let lastIDs = LastRowRecorder(model)
+        let base = Int64(ConversationFixture.artboardNow(calendar: Self.calendar).timeIntervalSince1970 * 1000)
+        try conversations.insertConversation(
+            NewConversation(id: "other", kind: .direct, title: "Other", recipientAci: "other-aci")
+        )
+
+        DispatchQueue.global().async {
+            try? conversations.insertMessage(
+                NewMessage(id: "foreign", conversationID: "other", timestamp: base + 1000, body: "elsewhere")
+            )
+            try? conversations.insertMessage(
+                NewMessage(
+                    id: "observed",
+                    conversationID: ConversationFixture.conversationID,
+                    timestamp: base + 2000,
+                    body: "here"
+                )
+            )
+        }
+
+        await waitUntil("the open conversation's insert is the last row") { model.rows.last?.id == "observed" }
+        XCTAssertFalse(model.rows.contains { $0.id == "foreign" }, "another conversation's message entered the rows")
+        XCTAssertEqual(model.rows.count, 5, "only the open conversation's insert was added")
+        XCTAssertTrue(
+            lastIDs.seen.allSatisfy { $0 == seededLast || $0 == "observed" },
+            "the last row changed to something other than the open conversation's insert: \(lastIDs.seen)"
+        )
     }
 
     // MARK: - Read receipts
@@ -263,5 +301,27 @@ final class ConversationModelTests: XCTestCase {
 
         await waitUntil("the open Timer screen shows the peer's 30 seconds") { timer.selectedSeconds == 30 }
         XCTAssertEqual(timer.rows.first { $0.isSelected }?.label, "30 seconds")
+    }
+}
+
+/// Records `model.rows.last?.id` on every observed change of the rows (the input of the screen's new-last-message
+/// follow), re-arming after each change.
+@MainActor
+private final class LastRowRecorder {
+    private(set) var seen: [String?] = []
+    private let model: ConversationModel
+
+    init(_ model: ConversationModel) {
+        self.model = model
+        arm()
+    }
+
+    private func arm() {
+        let last = withObservationTracking {
+            model.rows.last?.id
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.arm() }
+        }
+        seen.append(last)
     }
 }

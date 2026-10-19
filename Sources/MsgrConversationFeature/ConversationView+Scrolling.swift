@@ -81,6 +81,12 @@ extension View {
     /// through the list's `ScrollPosition` (`scrollTo(edge: .bottom)`): on iOS 26.2 a `ScrollViewProxy` scroll to the
     /// bottom sentinel after the keyboard shrank the list was issued and left the offset where it was (measured),
     /// while the edge scroll moved it to the end. On iOS 17 both go through `proxy`, as before.
+    ///
+    /// A new last message is first scrolled to by its own row id, then to the end: the bottom sentinel is a plain view
+    /// inside the lazy stack, so while the reader is deep in history it is not realized, and a scroll to it alone left
+    /// the list where it was (measured on iOS 17.5: a send from about 20 messages up never brought the sent message
+    /// in), whereas a ForEach row id is always resolvable. Once that row is on screen the sentinel is laid out too, and
+    /// the second scroll lands on the end.
     func conversationBottomFollow(
         lastMessageID: String?,
         request: Int,
@@ -132,6 +138,11 @@ private struct ConversationBottomFollow: ViewModifier {
             content
                 .task(id: lastMessageID) {
                     guard await ConversationScrollCoordinator.rowsInstalled() else { return }
+                    // The row first: deep in history the sentinel is not realized (`conversationBottomFollow`).
+                    if let lastMessageID {
+                        proxy.scrollTo(lastMessageID, anchor: .bottom)
+                        guard await ConversationScrollCoordinator.rowsInstalled() else { return }
+                    }
                     proxy.scrollTo(ConversationScrollCoordinator.bottomID, anchor: .bottom)
                 }
                 .task(id: request) {
@@ -154,6 +165,10 @@ private struct ConversationEdgeFollow: ViewModifier {
             .scrollPosition($position)
             .task(id: lastMessageID) {
                 guard await ConversationScrollCoordinator.rowsInstalled() else { return }
+                if let lastMessageID {
+                    position.scrollTo(id: lastMessageID, anchor: .bottom)
+                    guard await ConversationScrollCoordinator.rowsInstalled() else { return }
+                }
                 position.scrollTo(edge: .bottom)
             }
             .task(id: request) {
