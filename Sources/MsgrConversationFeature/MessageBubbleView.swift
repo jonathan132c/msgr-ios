@@ -10,6 +10,9 @@ import SwiftUI
 /// MSGR-5.7-IOS: a long press opens the context menu (`MessageContextMenu`: the six-emoji quick row, More, Reply, Edit
 /// for own messages under 24 h, Pin / Unpin, Copy, Delete for me), and the reactions draw as pills under the bubble —
 /// a view-once row's too (MSGR-11.32-IOS).
+///
+/// MSGR-5.11-IOS: http(s) links in the body are underlined, tappable spans (`MessageLinks`); Copy still copies the
+/// original body, and the long-press menu and swipe-to-quote work on a linked bubble as on any other.
 struct MessageBubbleView: View {
     let row: ConversationRow
     let model: ConversationModel
@@ -143,9 +146,14 @@ struct MessageBubbleView: View {
                 AttachmentContentView(messageID: row.id, content: attachment, outgoing: outgoing, model: model)
             }
             if !row.text.isEmpty || row.attachments.isEmpty {
-                Text(row.text)
+                // MSGR-5.11-IOS: http(s) links are tappable spans (each its own accessibility link); the characters
+                // are the body's own, and only a tap opens one (ConversationView's open handler).
+                let linkColor = ConversationStyle.linkColor(outgoing: outgoing)
+                Text(MessageLinks.attributedBody(row.text, linkColor: linkColor))
                     .font(ConversationStyle.bodyFont)
                     .foregroundStyle(outgoing ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
+                    .tint(linkColor)
+                    .accessibilityActions { linkActions }
                     .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
                     .accessibilityIdentifier("message-body-\(row.id)")
             }
@@ -177,6 +185,17 @@ struct MessageBubbleView: View {
         }
         .offset(x: dragOffset)
         .simultaneousGesture(swipeToQuote, including: row.isQuotable ? .all : .subviews)
+    }
+
+    /// MSGR-5.11-IOS: one named action per link ("Open link …"), so assistive technologies can open each link of the
+    /// body on its own. Each goes through the same checks as a tap (`MessageLinkOpening`).
+    private var linkActions: some View {
+        let links = MessageLinks.links(in: row.text)
+        return ForEach(links.indices, id: \.self) { index in
+            Button(MessageLinks.accessibilityActionName(for: links[index], in: row.text)) {
+                MessageLinkOpening.open(links[index].url)
+            }
+        }
     }
 
     private func quoteBlock(author: String, text: String, onAccent: Bool) -> some View {

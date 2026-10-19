@@ -105,6 +105,68 @@
             try messages.recordOwnEdit(messageID: replyID, body: editedReplyText, at: now)
         }
 
+        // MARK: Links (MSGR-5.11-IOS)
+
+        /// The incoming message with two links (`-msgr-ui-test-chats conversation-links`).
+        public static let linksIncomingID = "mara-okafor-1408"
+        /// The outgoing message with two links.
+        public static let linksOutgoingID = "mara-okafor-1409"
+        /// The incoming message whose text only looks like links (a `javascript:` URL and a bare host).
+        public static let linksDecoyID = "mara-okafor-1410"
+        /// The links the incoming message's body holds, in order: a query and fragment followed by a full stop, and an
+        /// internationalized host in parentheses. Each sits on its own short line (the second and fourth of four), so
+        /// none wraps inside the bubble and a UI test can find each by its line.
+        public static let incomingLinkTexts = [
+            "https://a.example/p?q=1#top",
+            "https://münchen.example/w#k",
+        ]
+        /// The links the outgoing message's body holds, in order: a query and fragment followed by `!`, and an http
+        /// link followed by a comma.
+        public static let outgoingLinkTexts = [
+            "https://t.example/o?id=7#s",
+            "http://ex.net/a/b",
+        ]
+        public static let linksIncomingText = "Agenda:\n\(incomingLinkTexts[0]).\nMap\n(\(incomingLinkTexts[1]))"
+        public static let linksOutgoingText =
+            "Tickets:\n\(outgoingLinkTexts[0])!\nAlso\n\(outgoingLinkTexts[1]), thanks"
+        public static let linksDecoyText = "Not links: javascript:alert(1) and www.plain.example"
+
+        /// MSGR-5.11-IOS: the artboard conversation (`seed`) plus, after it, the incoming `linksIncomingText` at 14:08,
+        /// the outgoing `linksOutgoingText` at 14:09 (read) and the incoming `linksDecoyText` at 14:10.
+        public static func seedLinks(
+            conversations: ConversationStore,
+            messages: MessageStore,
+            calendar: Calendar
+        ) throws(MsgrStorageError) {
+            try seed(conversations: conversations, messages: messages, calendar: calendar)
+            for message in [
+                NewMessage(
+                    id: linksIncomingID,
+                    conversationID: conversationID,
+                    timestamp: milliseconds(at(calendar, hour: 14, minute: 8)),
+                    body: linksIncomingText,
+                    senderAci: peerAci
+                ),
+                NewMessage(
+                    id: linksOutgoingID,
+                    conversationID: conversationID,
+                    timestamp: milliseconds(at(calendar, hour: 14, minute: 9)),
+                    body: linksOutgoingText,
+                    direction: .outgoing,
+                    status: .read
+                ),
+                NewMessage(
+                    id: linksDecoyID,
+                    conversationID: conversationID,
+                    timestamp: milliseconds(at(calendar, hour: 14, minute: 10)),
+                    body: linksDecoyText,
+                    senderAci: peerAci
+                ),
+            ] {
+                try conversations.insertMessage(message)
+            }
+        }
+
         /// The view-once photo's and the voice message's attachment ids (made up; never fetched).
         public static let viewOnceAttachmentID = "5a0c1d2e-3f40-4152-8637-48596a7b8c9d"
         public static let voiceAttachmentID = "6b1d2e3f-4051-4263-9748-596a7b8c9dae"

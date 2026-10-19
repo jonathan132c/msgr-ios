@@ -45,6 +45,9 @@ import SwiftUI
 /// Disappearing messages (MSGR-5.3-IOS): a registered device owns ONE `ExpiryJob`, activated on every return to the
 /// foreground (a sweep, then a timer armed to the nearest expiry) and deactivated in the background; delivery sweeps it
 /// after every drained batch. What expired while the app was closed is purged when the shared database opens.
+///
+/// Message links (MSGR-5.11-IOS) open in the system browser (`MessageLinkOpening`); a DEBUG UI-test launch installs
+/// `UITestOpenURLProbe`'s recorder in its place, so no test ever leaves the app.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -61,6 +64,9 @@ public struct ShellView: View {
     public init() {
         let environment = AppEnvironment.launch
         TabBarStyle.install()
+        #if DEBUG
+            UITestOpenURLProbe.installIfUITestLaunch()
+        #endif
         let route = environment.launchState()
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
@@ -230,11 +236,15 @@ public struct ShellView: View {
         }
     }
 
-    /// DEBUG UI-test launches only: whether the seeded view-once photo's file still exists (`UITestAttachmentProbe`).
+    /// DEBUG UI-test launches only: whether the seeded view-once photo's file still exists (`UITestAttachmentProbe`),
+    /// and the last URL a tapped message link handed to the browser (`UITestOpenURLProbe`, MSGR-5.11-IOS).
     @ViewBuilder private var uiTestProbe: some View {
         #if DEBUG
             if let file = UITestAttachmentProbe.seededViewOncePhoto {
                 UITestAttachmentProbeView(file: file)
+            }
+            if UITestLaunchMode.chatsFixture() == .conversationLinks {
+                UITestOpenURLProbeView()
             }
         #endif
     }

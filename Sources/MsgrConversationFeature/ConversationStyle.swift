@@ -20,7 +20,9 @@ import SwiftUI
 /// - the header carries a 44 pt Disappearing messages (timer) button before Video call (MSGR-5.3-IOS): the artboard
 ///   links the timer subtitle instead, but that line is under 44 pt and absent while the timer is Off;
 /// - MSGR-5.7-IOS: the message-request "sheet" is a bottom panel in the composer's place (so the messages stay
-///   readable above it), and the header gains a More menu holding Block for accepted chats.
+///   readable above it), and the header gains a More menu holding Block for accepted chats;
+/// - MSGR-5.11-IOS: web links in a body have no artboard; they keep the body face and are underlined, `accent` in an
+///   incoming bubble and `onAccent` in an outgoing one.
 enum ConversationStyle {
     // MARK: Screen
 
@@ -100,6 +102,20 @@ enum ConversationStyle {
     static let systemActionText = MsgrColor.accent
     static let systemActionHeight = MsgrMetric.minHitTarget
     static let systemActionSpacing = MsgrMetric.quoteSpacing
+
+    /// A web link in an incoming bubble's body (MSGR-5.11-IOS; `surface2`): the body's face, underlined, in `accent`
+    /// like the other accents on that surface.
+    static let incomingLink = MsgrColor.accent
+    /// A link in an outgoing bubble (`accent`): an accent link would vanish, so `onAccent` like the body — the
+    /// underline is what marks it.
+    static let outgoingLink = MsgrColor.onAccent
+    /// Every link is underlined, so it reads as a link whatever its colour.
+    static let linkUnderline = Text.LineStyle.single
+
+    /// The link colour for the bubble a body sits in.
+    static func linkColor(outgoing: Bool) -> Color {
+        outgoing ? outgoingLink : incomingLink
+    }
 
     /// How far a bubble must be dragged right before it becomes the quote.
     static let swipeToQuoteDistance = MsgrMetric.minHitTarget

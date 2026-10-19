@@ -13,7 +13,8 @@
     /// DEBUG builds only: lets a UI test pick the app's keychain with a launch argument, so it can show registration
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
     /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
-    /// `artboard-no-request`, `conversation`, `conversation-pinned`, `conversation-attachments`, `group` or `empty`)
+    /// `artboard-no-request`, `conversation`, `conversation-pinned`, `conversation-attachments`, `conversation-links`,
+    /// `group` or `empty`)
     /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store); `-msgr-ui-test-scroll`
     /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`). The whole
     /// file is compiled out of Release, so no
@@ -146,6 +147,9 @@
             /// The same chat plus an incoming view-once photo and an incoming 42-second voice message, their bytes
             /// sealed into the throwaway attachment store (MSGR-5.5-IOS).
             case conversationAttachments = "conversation-attachments"
+            /// The same chat plus an incoming and an outgoing message with two web links each and a decoy message
+            /// whose text only looks like links (`ConversationFixture.seedLinks`, MSGR-5.11-IOS).
+            case conversationLinks = "conversation-links"
             /// Nothing but Note to Self.
             case empty
             /// The Group artboard's "Tenants Union" (`GroupInfoFixture`, MSGR-6.3-IOS), besides Note to Self; its info
@@ -209,13 +213,6 @@
                     includeRequest: fixture == .artboard
                 )
             }
-            if fixture == .conversationPinned {
-                try ConversationFixture.seedPinned(
-                    conversations: ConversationStore(database: database),
-                    messages: MessageStore(database: database),
-                    calendar: fixtureCalendar
-                )
-            }
             if fixture == .group {
                 try GroupInfoFixture.seed(
                     groups: GroupStore(database: database),
@@ -223,18 +220,46 @@
                     now: ConversationFixture.artboardNow(calendar: fixtureCalendar)
                 )
             }
-            if fixture == .conversation || fixture == .conversationAttachments {
-                try ConversationFixture.seed(
-                    conversations: ConversationStore(database: database),
-                    messages: MessageStore(database: database),
-                    calendar: fixtureCalendar
-                )
+            if let fixture {
+                try seedConversation(fixture, into: database)
             }
             if fixture == .conversationAttachments {
                 try seedAttachments(into: database, attachmentStore: attachmentStore)
             }
             try UITestConversationMessaging.seed(database)
             return database
+        }
+
+        /// Mara's conversation for the fixtures that seed it: the artboard (`conversation`, and under
+        /// `conversation-attachments`), with pins (`conversation-pinned`) or with links (`conversation-links`).
+        private static func seedConversation(
+            _ fixture: ChatsFixture,
+            into database: MsgrDatabase
+        ) throws(MsgrStorageError) {
+            let conversations = ConversationStore(database: database)
+            let messages = MessageStore(database: database)
+            switch fixture {
+            case .conversation, .conversationAttachments:
+                try ConversationFixture.seed(
+                    conversations: conversations,
+                    messages: messages,
+                    calendar: fixtureCalendar
+                )
+            case .conversationPinned:
+                try ConversationFixture.seedPinned(
+                    conversations: conversations,
+                    messages: messages,
+                    calendar: fixtureCalendar
+                )
+            case .conversationLinks:
+                try ConversationFixture.seedLinks(
+                    conversations: conversations,
+                    messages: messages,
+                    calendar: fixtureCalendar
+                )
+            case .artboard, .artboardNoRequest, .empty, .group:
+                break
+            }
         }
 
         /// The `conversation-attachments` fixture's files: a view-once photo and a voice message, sealed into

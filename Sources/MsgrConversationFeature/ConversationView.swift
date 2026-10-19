@@ -337,6 +337,8 @@ private extension ConversationView {
         }
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.interactively)
+        // MSGR-5.11-IOS: a tapped message link opens only through `MessageLinkOpening`, which re-checks it.
+        .environment(\.openURL, MessageLinkOpening.action)
         .accessibilityIdentifier("conversation-messages")
         // MSGR-11.32-IOS: the one-line notices are inserted text, which VoiceOver does not read by itself.
         .onChange(of: model.requestNotice) { previous, current in
