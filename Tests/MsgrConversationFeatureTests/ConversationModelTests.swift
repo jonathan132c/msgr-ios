@@ -9,7 +9,8 @@ import XCTest
 /// MSGR-4.6-IOS: `ConversationModel` over a real encrypted temp database seeded with the Conversation artboard
 /// (`ConversationFixture`), a recording messaging fake, a hand-moved clock and a hand-released sleeper. Every wait is
 /// on
-/// the model's own observed change or the fake's recorded call, bounded at 1 s.
+/// the model's own observed change or the fake's recorded call, bounded (1 s by default; 10 s where a background
+/// database write must round-trip through the store's observation).
 @MainActor
 final class ConversationModelTests: XCTestCase {
     private static let calendar: Calendar = {
@@ -125,11 +126,13 @@ final class ConversationModelTests: XCTestCase {
             NewConversation(id: "other", kind: .direct, title: "Other", recipientAci: "other-aci")
         )
 
-        DispatchQueue.global().async {
-            try? conversations.insertMessage(
+        // Both writes run off the main actor and are awaited, so a failed insert fails the test with its own error
+        // instead of surfacing as a wait timeout.
+        try await Task.detached {
+            try conversations.insertMessage(
                 NewMessage(id: "foreign", conversationID: "other", timestamp: base + 1000, body: "elsewhere")
             )
-            try? conversations.insertMessage(
+            try conversations.insertMessage(
                 NewMessage(
                     id: "observed",
                     conversationID: ConversationFixture.conversationID,
@@ -137,13 +140,18 @@ final class ConversationModelTests: XCTestCase {
                     body: "here"
                 )
             )
-        }
+        }.value
 
-        await waitUntil("the open conversation's insert is the last row") { model.rows.last?.id == "observed" }
+        // The committed insert reaches the rows through the store's observation; bounded generously so a slow,
+        // coverage-instrumented CI runner is not mistaken for a missing change.
+        await waitUntil("the open conversation's insert is the last row", timeout: 10) {
+            model.rows.last?.id == "observed"
+        }
         XCTAssertFalse(model.rows.contains { $0.id == "foreign" }, "another conversation's message entered the rows")
         XCTAssertEqual(model.rows.count, 5, "only the open conversation's insert was added")
+        XCTAssertFalse(lastIDs.seen.contains("foreign"), "the foreign message became the last row: \(lastIDs.seen)")
         XCTAssertTrue(
-            lastIDs.seen.allSatisfy { $0 == seededLast || $0 == "observed" },
+            lastIDs.seen.compactMap(\.self).allSatisfy { $0 == seededLast || $0 == "observed" },
             "the last row changed to something other than the open conversation's insert: \(lastIDs.seen)"
         )
     }
