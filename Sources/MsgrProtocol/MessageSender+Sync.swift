@@ -10,8 +10,8 @@ import MsgrCore
 /// Invariants:
 /// - The other devices come from `GET /devices` (primary only), read at most every `ownDevicesRefreshInterval` and
 ///   again whenever the server refuses the own-aci batch (409 / 410): extra and stale sessions are archived, the list
-/// is
-///   re-read, and the batch is retried exactly ONCE, like the peer path.
+///   is re-read, and the batch is retried exactly ONCE, like the peer path. A failed read is retried only after
+///   `ownDevicesFailureRetryInterval`, and overlapping sends share one read (MSGR-11.37-IOS).
 /// - A device without a session gets one from `GET /keys/{own aci}/{id}`, which LibSignalClient verifies like any
 ///   bundle; this device itself is never addressed (the server would count it as extra). The bundle must carry THIS
 ///   device's identity key (`establishSessions`): a device under any other key is a relay-made ghost, so the fan-out
@@ -21,6 +21,9 @@ import MsgrCore
 extension MessageSender {
     /// How long a successful `GET /devices` read stands before the next send re-reads it.
     static let ownDevicesRefreshInterval: TimeInterval = 5 * 60
+    /// How long a FAILED `GET /devices` read stands before a send tries again (MSGR-11.37-IOS): while the route keeps
+    /// failing (offline, 5xx, a server without it) sends reuse the last known list instead of each re-asking.
+    static let ownDevicesFailureRetryInterval: TimeInterval = 60
 
     /// What one fan-out did.
     enum SyncOutcome: Equatable, Sendable {
@@ -78,22 +81,56 @@ extension MessageSender {
 
     /// This account's other device ids, ascending: the cached `GET /devices` answer while it is fresh, else a new
     /// read. Only the primary may list devices, so any other device has none to sync to. A failed read keeps the last
-    /// known list (empty when there is none) and is retried on the next send.
+    /// known list (empty when there is none) and is not retried until `ownDevicesFailureRetryInterval` has passed;
+    /// overlapping callers share the one read in flight. `forceRefresh` (the 409 / 410 path) bypasses the cache, the
+    /// failure backoff and any read in flight, so the retry always sees a list read after the refusal.
     func otherOwnDevices(forceRefresh: Bool) async -> [Int] {
         guard let credential = client.credential, credential.deviceId == 1 else { return [] }
+        let own = credential.deviceId
+        if forceRefresh {
+            return await readOwnDevices(excluding: own)
+        }
         let now = clock.now()
-        let fresh = ownDevicesCheckedAt.map { now.timeIntervalSince($0) < Self.ownDevicesRefreshInterval } ?? false
-        if !forceRefresh, fresh {
+        let fresh = Self.isWithin(Self.ownDevicesRefreshInterval, since: ownDevicesCheckedAt, now: now)
+        let backingOff = Self.isWithin(Self.ownDevicesFailureRetryInterval, since: ownDevicesRead.failedAt, now: now)
+        if fresh || backingOff {
             return ownOtherDevices
         }
+        if let inFlight = ownDevicesRead.inFlight {
+            ownDevicesRead.joinObserver?()
+            return await inFlight.value
+        }
+        let read = Task { await readOwnDevices(excluding: own) }
+        ownDevicesRead.inFlight = read
+        let devices = await read.value
+        ownDevicesRead.inFlight = nil
+        return devices
+    }
+
+    /// One `GET /devices` read: on success the list and its time are stored and any failure backoff is cleared; on
+    /// failure the last known list is kept and the failure time recorded. Never throws or logs.
+    private func readOwnDevices(excluding own: Int) async -> [Int] {
+        let started = clock.now()
         do throws(MsgrAPIError) {
             let list = try await client.listDevices()
-            ownOtherDevices = list.devices.map(\.deviceId).filter { $0 != credential.deviceId }.sorted()
-            ownDevicesCheckedAt = now
+            ownOtherDevices = list.devices.map(\.deviceId).filter { $0 != own }.sorted()
+            ownDevicesCheckedAt = started
+            ownDevicesRead.failedAt = nil
         } catch {
-            // Keep what we had; the next send asks again.
+            // Keep what we had; ask again once the backoff has passed.
+            ownDevicesRead.failedAt = started
         }
         return ownOtherDevices
+    }
+
+    /// Whether `date` is set and less than `interval` before `now`.
+    private static func isWithin(_ interval: TimeInterval, since date: Date?, now: Date) -> Bool {
+        date.map { now.timeIntervalSince($0) < interval } ?? false
+    }
+
+    /// Test seam: `observer` runs each time a caller joins the `GET /devices` read in flight.
+    func observeOwnDevicesJoins(_ observer: @escaping @Sendable () -> Void) {
+        ownDevicesRead.joinObserver = observer
     }
 
     /// Starts a session with each of `devices` (of `own`) that has no usable one.
@@ -130,4 +167,15 @@ extension MessageSender {
             }
         )
     }
+}
+
+/// The own-device list's read bookkeeping, held by `MessageSender` (MSGR-11.37-IOS).
+struct OwnDevicesReadState {
+    /// When the last `GET /devices` read FAILED (nil after a success): a failing read is retried only after
+    /// `ownDevicesFailureRetryInterval`, never on every send.
+    var failedAt: Date?
+    /// The read in flight, which overlapping sends await instead of each starting their own.
+    var inFlight: Task<[Int], Never>?
+    /// Test seam: told each time a caller joins `inFlight` rather than starting a read. Nil in production.
+    var joinObserver: (@Sendable () -> Void)?
 }

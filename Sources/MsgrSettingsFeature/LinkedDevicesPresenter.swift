@@ -32,6 +32,29 @@ public enum LinkedDevicesPresenter {
     public static let linkButton = "Link new device"
     /// What the camera-denied scanner says.
     public static let cameraDeniedText = "Allow camera access in Settings to scan the code your other device shows."
+    /// The scanner's Cancel button.
+    public static let scanCancelButton = "Cancel"
+
+    /// The confirmation raised by a scanned linking code, before anything is sent (MSGR-11.37-IOS). Static copy only:
+    /// nothing from the scanned code is ever shown.
+    public static let linkConfirmTitle = "Link this device?"
+    /// The confirmation's explanation.
+    public static let linkConfirmMessage =
+        "It will be able to read and send messages as you. Only link a device you own."
+    /// The confirmation's accept button.
+    public static let linkConfirmButton = "Link"
+    /// The confirmation's dismiss button.
+    public static let linkCancelButton = "Cancel"
+
+    /// The row shown while the first `GET /devices` is in flight.
+    public static let loadingText = "Loading your devices…"
+    /// The status shown while a link waits for the other device to appear.
+    public static let linkingText = "Waiting for the other device to finish linking…"
+    /// What the list says when this phone is the account's only device.
+    public static let emptyText =
+        "No other devices are linked. Tap Link new device to use msgr on a computer or tablet."
+    /// The button that retries a failed first load.
+    public static let retryButton = "Try again"
 
     /// "Linked devices N of 5", the header line under the title.
     public static func countText(_ count: Int) -> String {
