@@ -70,7 +70,7 @@ final class LinkedDevicesViewRenderTests: XCTestCase {
     func testANoticeIsDrawnUnderTheHeader() async throws {
         let model = await makeModel(Array(PrivacySettingsFixture.devices.prefix(1)))
         let before = try draw(model)
-        await model.scanned("not a code")
+        model.scanned("not a code")
         XCTAssertEqual(model.notice, .notALinkingCode)
         XCTAssertNotEqual(try draw(model), before, "the refusal was not drawn")
     }

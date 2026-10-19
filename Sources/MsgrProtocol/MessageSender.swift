@@ -46,6 +46,8 @@ public actor MessageSender {
     /// list was read (nil: never read successfully). See `MessageSender+Sync`.
     var ownOtherDevices: [Int] = []
     var ownDevicesCheckedAt: Date?
+    /// The last failed read and the read in flight (MSGR-11.37-IOS; `MessageSender+Sync`'s `OwnDevicesReadState`).
+    var ownDevicesRead = OwnDevicesReadState()
 
     /// `client` must carry this device's credential: its aci and device id are the local protocol address, and
     /// `/keys` and `/messages` are device-auth routes. `transport` and `attachmentStore` serve `sendAttachment`.

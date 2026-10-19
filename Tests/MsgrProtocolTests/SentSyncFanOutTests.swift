@@ -32,6 +32,9 @@ final class SentSyncFanOutTests: XCTestCase {
     }
 
     private static let getDevices = "GET /v1/devices"
+    /// The text the AC5 send carries. Long enough that finding its bytes in the ciphertext means a leak, never chance:
+    /// a 2-byte "hi" turns up somewhere in ~1.9 KB of random ciphertext about 3 % of the time.
+    private static let syncedBody = "a sync body that ciphertext never contains by chance"
 
     private static func devices(_ ids: [Int]) -> RouteResponse {
         let rows = ids.map { #"{"deviceId":\#($0),"name":null,"created":1,"lastSeen":2}"# }
@@ -79,7 +82,7 @@ final class SentSyncFanOutTests: XCTestCase {
         phone.server.on(phone.putMessages(to: phone.aci), ProtocolFixture.accepted)
         let conversation = try phone.conversations.openOrCreateDirectConversation(aci: bob.aci)
 
-        try await phone.sender.sendText(conversationID: conversation, body: "hi")
+        try await phone.sender.sendText(conversationID: conversation, body: Self.syncedBody)
 
         // The batch to Bob still goes, unchanged.
         let toBob = try XCTUnwrap(phone.batches(to: bob.aci).first)
@@ -92,7 +95,10 @@ final class SentSyncFanOutTests: XCTestCase {
         XCTAssertEqual(sync.messages.map(\.type), ["sync"])
         XCTAssertEqual(sync.messages.first?.destinationRegistrationId, try device2.registrationId)
         XCTAssertEqual(sync.timestamp, toBob.timestamp)
-        XCTAssertNil(sync.messages.first?.content.range(of: Data("hi".utf8)), "the plaintext reached the server")
+        XCTAssertNil(
+            sync.messages.first?.content.range(of: Data(Self.syncedBody.utf8)),
+            "the plaintext reached the server"
+        )
 
         // Device 2's identity opens it to a canonical sentSync wrapping the original text document.
         let entry = try XCTUnwrap(sync.messages.first)
@@ -111,7 +117,7 @@ final class SentSyncFanOutTests: XCTestCase {
         let expected = ContentDocument.sentSync(
             destinationAci: bob.aci,
             timestamp: toBob.timestamp,
-            content: .text(timestamp: toBob.timestamp, body: "hi", quote: nil)
+            content: .text(timestamp: toBob.timestamp, body: Self.syncedBody, quote: nil)
         )
         XCTAssertEqual(ContentPadding.unpad(padded), expected.encoded())
         XCTAssertEqual(ContentDocument.decode(ContentPadding.unpad(padded)), expected)

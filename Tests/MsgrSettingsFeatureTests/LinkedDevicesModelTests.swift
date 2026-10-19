@@ -27,14 +27,27 @@ final class LinkedDevicesModelTests: XCTestCase {
         listing: any DeviceListing,
         linking: any DeviceLinking = ScriptedLinking(),
         sleeper: RecordingSleeper = RecordingSleeper(),
+        clock: ManualNow = ManualNow(),
         onCountChanged: @escaping @MainActor (Int) -> Void = { _ in }
     ) -> LinkedDevicesModel {
         LinkedDevicesModel(
             listing: listing,
             linking: linking,
             sleep: { try await sleeper.sleep($0) },
+            now: { clock.now },
             onCountChanged: onCountChanged
         )
+    }
+
+    private static var code: String {
+        LinkingQRPayload.text(address: "abc", publicKey: newDeviceKey)
+    }
+
+    /// Scans the linking code and accepts the "Link this device?" confirmation.
+    private func scanAndConfirm(_ model: LinkedDevicesModel) async {
+        model.scanned(Self.code)
+        XCTAssertNotNil(model.pendingLink, "the confirmation did not come up")
+        await model.confirmLink()
     }
 
     // MARK: - AC3 (the half swift test reaches)
@@ -161,9 +174,11 @@ final class LinkedDevicesModelTests: XCTestCase {
         let model = makeModel(listing: ScriptedListing([Self.device(1)]), linking: linking)
         await model.load()
 
-        await model.scanned("https://link?address=abc&key=x")
+        model.scanned("https://link?address=abc&key=x")
 
         XCTAssertEqual(model.notice?.message, "That's not a msgr linking code")
+        XCTAssertNil(model.pendingLink, "a refused code asked to link")
+        await model.confirmLink()
         XCTAssertEqual(linking.linked, [], "a refused code reached the linker")
     }
 
@@ -177,7 +192,7 @@ final class LinkedDevicesModelTests: XCTestCase {
         let model = makeModel(listing: listing, linking: linking, sleeper: sleeper)
         await model.load()
 
-        await model.scanned(LinkingQRPayload.text(address: "abc", publicKey: Self.newDeviceKey))
+        await scanAndConfirm(model)
 
         XCTAssertEqual(linking.linked.map(\.address), ["abc"])
         XCTAssertEqual(model.notice, .linked(name: "Rowan's MacBook"))
@@ -193,7 +208,7 @@ final class LinkedDevicesModelTests: XCTestCase {
         let model = makeModel(listing: listing, sleeper: sleeper)
         await model.load()
 
-        await model.scanned(LinkingQRPayload.text(address: "abc", publicKey: Self.newDeviceKey))
+        await scanAndConfirm(model)
 
         XCTAssertEqual(model.notice?.message, "The other device didn't finish linking")
         XCTAssertEqual(sleeper.slept.count, 30, "every 2 s for 60 s")
@@ -209,7 +224,7 @@ final class LinkedDevicesModelTests: XCTestCase {
         )
         await model.load()
 
-        await model.scanned(LinkingQRPayload.text(address: "abc", publicKey: Self.newDeviceKey))
+        await scanAndConfirm(model)
 
         XCTAssertEqual(model.notice?.message, "You've reached the limit of 5 devices")
         XCTAssertTrue(sleeper.slept.isEmpty)
@@ -218,7 +233,7 @@ final class LinkedDevicesModelTests: XCTestCase {
     func testAnyOtherLinkFailureSaysSo() async {
         let model = makeModel(listing: ScriptedListing([Self.device(1)]), linking: ScriptedLinking(failure: .failed))
         await model.load()
-        await model.scanned(LinkingQRPayload.text(address: "abc", publicKey: Self.newDeviceKey))
+        await scanAndConfirm(model)
         XCTAssertEqual(model.notice, .couldNotLink)
     }
 
@@ -252,84 +267,4 @@ final class LinkedDevicesModelTests: XCTestCase {
     }
 }
 
-// MARK: - Doubles
-
-/// Serves `initial` on the first `devices()` and then each of `then` in turn (the last repeating).
-private final class ScriptedListing: DeviceListing, @unchecked Sendable {
-    private let lock = NSLock()
-    private var queue: [[LinkedDeviceInfo]]
-    private let failing: Bool
-
-    init(_ initial: [LinkedDeviceInfo] = [], then: [[LinkedDeviceInfo]] = [], failing: Bool = false) {
-        queue = [initial] + then
-        self.failing = failing
-    }
-
-    func devices() async throws -> [LinkedDeviceInfo] {
-        struct Offline: Error {}
-        if failing {
-            throw Offline()
-        }
-        return lock.withLock {
-            queue.count > 1 ? queue.removeFirst() : queue[0]
-        }
-    }
-
-    func unlink(deviceId _: Int) async throws {}
-}
-
-/// A fixed list whose unlink is the real `ClientDeviceList` (so the DELETE is a request the stub records).
-private struct DeleteThroughClient: DeviceListing {
-    let devices: [LinkedDeviceInfo]
-    let client: ClientDeviceList
-
-    func devices() async throws -> [LinkedDeviceInfo] {
-        devices
-    }
-
-    func unlink(deviceId: Int) async throws {
-        try await client.unlink(deviceId: deviceId)
-    }
-}
-
-/// Records each payload it was asked to link; fails with `failure` when set.
-private final class ScriptedLinking: DeviceLinking, @unchecked Sendable {
-    private let lock = NSLock()
-    private var payloads: [LinkingQRPayload] = []
-    private let failure: DeviceLinkError?
-
-    init(failure: DeviceLinkError? = nil) {
-        self.failure = failure
-    }
-
-    var linked: [LinkingQRPayload] {
-        lock.withLock { payloads }
-    }
-
-    func link(_ payload: LinkingQRPayload) async throws(DeviceLinkError) {
-        lock.withLock { payloads.append(payload) }
-        if let failure {
-            throw failure
-        }
-    }
-}
-
-/// The counts `onCountChanged` reported, in order.
-@MainActor
-private final class CountRecorder {
-    var values: [Int] = []
-}
-
-/// Records every requested wait and returns at once.
-final class RecordingSleeper: @unchecked Sendable {
-    private let lock = NSLock()
-    private var durations: [Duration] = []
-
-    var slept: [Duration] {
-        lock.withLock { durations }
-    }
-
-    func sleep(_ duration: Duration) async throws {
-        lock.withLock { durations.append(duration) }
-    }
-}
+// The doubles live in LinkedDevicesTestDoubles.swift, shared with LinkedDevicesFollowUpTests.
