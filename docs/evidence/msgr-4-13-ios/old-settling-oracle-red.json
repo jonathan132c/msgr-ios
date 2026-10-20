@@ -1,0 +1,9 @@
+{
+  "method": "Exact existing Swift settling/rounding-function replay with repeated empty geometry",
+  "sourceSHA256": "48112e4c53819634c673fbaa66b098d98acf67b04fddd06dede46e5b1eb821f6",
+  "functionSHA256": "0b426eeae67c27d9eb08bcf2beca33e8e4ee0d5d9fa75c4fc27ac9f05025a8f2",
+  "actualOldOutcome": "Returned success after three equal empty layouts",
+  "expected": "Empty geometry cannot establish successful settling",
+  "regressionExitCode": 1,
+  "limits": "Scripted oracle regression, not native spontaneous recovery or persistence proof"
+}

@@ -23,8 +23,10 @@ final class ConversationScrollCoordinator {
         perform(state.observe(sample))
     }
 
-    func dragChanged(_ dragging: Bool) {
-        perform(state.dragChanged(dragging))
+    /// `distanceToBottom`: the scroll view's own reading at the edge (MSGR-4.13-IOS), so a release is judged from where
+    /// the list is, not from a sentinel sample the lazy stack stopped delivering.
+    func dragChanged(_ dragging: Bool, distanceToBottom: CGFloat? = nil) {
+        perform(state.dragChanged(dragging, distanceToBottom: distanceToBottom))
     }
 
     func keyboardWillChange(showing: Bool) {
@@ -77,16 +79,17 @@ extension ConversationScrollState.Sample {
 extension View {
     /// Scrolls the message list to the end of the messages for a new last message (MSGR-4.11-IOS: once SwiftUI has
     /// installed the new rows, after a yield) and for each new re-pin `request` of the coordinator (once SwiftUI has
-    /// laid out the resized viewport, after a yield, unless a finger is on the list). On iOS 18 and later both go
-    /// through the list's `ScrollPosition` (`scrollTo(edge: .bottom)`): on iOS 26.2 a `ScrollViewProxy` scroll to the
+    /// laid out the resized viewport, after a yield, unless a finger is on the list). On iOS 18 and later each
+    /// realizes the newest row by proxy ID, yields, then requests the bottom edge through `ScrollPosition`.
+    /// This preserves the final edge operation: on iOS 26.2 a `ScrollViewProxy` scroll to the
     /// bottom sentinel after the keyboard shrank the list was issued and left the offset where it was (measured),
     /// while the edge scroll moved it to the end. On iOS 17 both go through `proxy`, as before.
     ///
-    /// A new last message is first scrolled to by its own row id, then to the end: the bottom sentinel is a plain view
-    /// inside the lazy stack, so while the reader is deep in history it is not realized, and a scroll to it alone left
-    /// the list where it was (measured on iOS 17.5: a send from about 20 messages up never brought the sent message
-    /// in), whereas a ForEach row id is always resolvable. Once that row is on screen the sentinel is laid out too, and
-    /// the second scroll lands on the end.
+    /// On iOS 17 a new last message is first scrolled to by its row id, then to the sentinel: deep in history the
+    /// lazy sentinel is not realized, so a proxy scroll to it alone did nothing (measured on iOS 17.5). The iOS 18
+    /// path uses an edge-only position, with no configured automatic row-identity tracking. Its existing follow
+    /// tasks realize the semantic last row before requesting an estimated bottom edge; no request is added while
+    /// reading history. Proxy effects on SwiftUI's internal position binding remain unproven.
     func conversationBottomFollow(
         lastMessageID: String?,
         request: Int,
@@ -105,7 +108,7 @@ extension View {
     func conversationScrollSignals(_ coordinator: ConversationScrollCoordinator) -> some View {
         #if os(iOS)
             background(
-                ScrollDragProbe { coordinator.dragChanged($0) }
+                ScrollDragProbe { coordinator.dragChanged($0, distanceToBottom: $1) }
                     .accessibilityHidden(true)
             )
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -132,7 +135,9 @@ private struct ConversationBottomFollow: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 18, macOS 15, *) {
             content.modifier(
-                ConversationEdgeFollow(lastMessageID: lastMessageID, request: request, coordinator: coordinator)
+                ConversationEdgeFollow(
+                    lastMessageID: lastMessageID, request: request, coordinator: coordinator, proxy: proxy
+                )
             )
         } else {
             content
@@ -158,7 +163,8 @@ private struct ConversationEdgeFollow: ViewModifier {
     let lastMessageID: String?
     let request: Int
     let coordinator: ConversationScrollCoordinator
-    @State private var position = ScrollPosition(idType: String.self)
+    let proxy: ScrollViewProxy
+    @State private var position = ScrollPosition(edge: .bottom)
 
     func body(content: Content) -> some View {
         content
@@ -166,13 +172,17 @@ private struct ConversationEdgeFollow: ViewModifier {
             .task(id: lastMessageID) {
                 guard await ConversationScrollCoordinator.rowsInstalled() else { return }
                 if let lastMessageID {
-                    position.scrollTo(id: lastMessageID, anchor: .bottom)
+                    proxy.scrollTo(lastMessageID, anchor: .bottom)
                     guard await ConversationScrollCoordinator.rowsInstalled() else { return }
                 }
                 position.scrollTo(edge: .bottom)
             }
             .task(id: request) {
                 guard await coordinator.shouldFollow(request) else { return }
+                if let lastMessageID {
+                    proxy.scrollTo(lastMessageID, anchor: .bottom)
+                    guard await coordinator.shouldFollow(request) else { return }
+                }
                 position.scrollTo(edge: .bottom)
             }
     }
@@ -183,7 +193,8 @@ private struct ConversationEdgeFollow: ViewModifier {
     /// gesture — iOS 17 has no SwiftUI scroll-phase API. If no scroll view is found, nothing is reported and the policy
     /// falls back to geometry alone.
     private struct ScrollDragProbe: UIViewRepresentable {
-        let onChange: @MainActor (Bool) -> Void
+        /// Whether a finger is on the list, and at the release how far the end of the messages lies below the viewport.
+        let onChange: @MainActor (Bool, CGFloat?) -> Void
 
         func makeUIView(context _: Context) -> ProbeView {
             let view = ProbeView()
@@ -199,7 +210,7 @@ private struct ConversationEdgeFollow: ViewModifier {
         }
 
         final class ProbeView: UIView {
-            var onChange: (@MainActor (Bool) -> Void)?
+            var onChange: (@MainActor (Bool, CGFloat?) -> Void)?
             private weak var observed: UIPanGestureRecognizer?
 
             /// SwiftUI may insert the view first and move it under the scroll view later (same window), so the
@@ -241,12 +252,21 @@ private struct ConversationEdgeFollow: ViewModifier {
             @objc private func panChanged(_ pan: UIPanGestureRecognizer) {
                 switch pan.state {
                 case .began:
-                    onChange?(true)
+                    onChange?(true, nil)
                 case .ended, .cancelled, .failed:
-                    onChange?(false)
+                    onChange?(false, (pan.view as? UIScrollView).map(Self.distanceToBottom))
                 default:
                     break
                 }
+            }
+
+            /// How far the end of the messages (the content minus the list's bottom padding, where the sentinel sits)
+            /// lies below the visible bottom edge — the sentinel sample's measure, read off the scroll view, which
+            /// reports it wherever the list is (MSGR-4.13-IOS).
+            static func distanceToBottom(_ scrollView: UIScrollView) -> CGFloat {
+                let visibleBottom = scrollView.contentOffset.y + scrollView.bounds.height
+                    - scrollView.adjustedContentInset.bottom
+                return scrollView.contentSize.height - ConversationStyle.listBottomPadding - visibleBottom
             }
         }
     }
