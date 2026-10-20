@@ -6,63 +6,100 @@
     @preconcurrency import WebRTC
 
     /// One video call's camera (MSGR-8.4-IOS): the local `RTCVideoTrack`, its source and the ONE
-    /// `RTCCameraVideoCapturer` feeding it. The lock guards the running / facing state (the coordinator drives
-    /// one video step at a time); `stop` waits until the capture session released the device, so a hangup
+    /// `RTCCameraVideoCapturer` feeding it. `stop` waits until the capture session released the device, so a hangup
     /// followed by a new call never holds two capture sessions.
+    ///
+    /// `start`, `stop`, `select` and `close` may overlap (the peer connection is not actor-isolated, so a hangup's
+    /// `close` can run while a `start` is still discovering the device). The lock therefore orders every capturer
+    /// call: `startCapture` and `stopCapture` are only ENQUEUED under it (both return at once and run on the
+    /// capturer's serial session queue), and a start enqueues only while the `generation` it was issued under is still
+    /// current. A `stop` or `close` that wins the lock bumps the generation, so a start it overtook never reaches the
+    /// capturer; one that loses the lock enqueues its stop AFTER that start, so the session queue stops the camera
+    /// last. Either way no capture session outlives a stop, and nothing starts after `close`.
     final class WebRTCVideoCapture: @unchecked Sendable {
         let track: RTCVideoTrack
         private let capturer: RTCCameraVideoCapturer
         private let lock = NSLock()
         private var facing: CameraFacing = .front
         private var running = false
+        private var closed = false
+        /// Bumped by every start, stop, select and close; a capture enqueues only under its own generation.
+        private var generation = 0
 
         init(source: RTCVideoSource, track: RTCVideoTrack) {
             self.track = track
             capturer = RTCCameraVideoCapturer(delegate: source)
         }
 
-        /// Enables the track and starts capturing from the selected camera (no-op while already running).
+        /// Enables the track and starts capturing from the selected camera (no-op while already running or closed).
         func start() async {
-            let facing: CameraFacing? = lock.withLock {
-                guard !running else { return nil }
+            let issued: (facing: CameraFacing, generation: Int)? = lock.withLock {
+                guard !running, !closed else { return nil }
                 running = true
-                return self.facing
+                generation += 1
+                track.isEnabled = true
+                return (facing, generation)
             }
-            guard let facing else { return }
-            track.isEnabled = true
-            await capture(from: facing)
+            guard let issued else { return }
+            await capture(from: issued.facing, generation: issued.generation)
         }
 
         /// Disables the track and stops capturing, releasing the camera (no-op while stopped).
         func stop() async {
-            let wasRunning = lock.withLock {
-                defer { running = false }
-                return running
-            }
-            track.isEnabled = false
-            guard wasRunning else { return }
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                capturer.stopCapture { continuation.resume() }
-            }
+            await halt(closing: false)
+        }
+
+        /// The connection's teardown: stops like `stop`, and no later `start` or `select` reaches the camera.
+        func close() async {
+            await halt(closing: true)
         }
 
         /// Selects the capture camera; a running capturer switches to it at once.
         func select(_ next: CameraFacing) async {
-            let restart = lock.withLock {
+            let issued: Int? = lock.withLock {
                 defer { facing = next }
-                return running && facing != next
+                guard running, !closed, facing != next else { return nil }
+                generation += 1
+                return generation
             }
-            guard restart else { return }
-            await capture(from: next)
+            guard let issued else { return }
+            await capture(from: next, generation: issued)
         }
 
-        private func capture(from facing: CameraFacing) async {
+        private func halt(closing: Bool) async {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let enqueued: Bool = lock.withLock {
+                    if closing {
+                        closed = true
+                    }
+                    generation += 1
+                    track.isEnabled = false
+                    guard running else { return false }
+                    running = false
+                    capturer.stopCapture { continuation.resume() }
+                    return true
+                }
+                if !enqueued {
+                    continuation.resume()
+                }
+            }
+        }
+
+        private func capture(from facing: CameraFacing, generation issued: Int) async {
             let position: AVCaptureDevice.Position = facing == .front ? .front : .back
             guard let device = RTCCameraVideoCapturer.captureDevices().first(where: { $0.position == position }),
                   let format = Self.format(for: device) else { return }
             let fps = Self.frameRate(for: format)
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                capturer.startCapture(with: device, format: format, fps: fps) { _ in continuation.resume() }
+                let enqueued: Bool = lock.withLock {
+                    // A stop, close or newer start / select since this one was issued: never reach the capturer.
+                    guard running, !closed, generation == issued else { return false }
+                    capturer.startCapture(with: device, format: format, fps: fps) { _ in continuation.resume() }
+                    return true
+                }
+                if !enqueued {
+                    continuation.resume()
+                }
             }
         }
 

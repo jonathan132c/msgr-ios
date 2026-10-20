@@ -216,8 +216,9 @@
                 return (peer, audioLease, video)
             }
             // Capture first: the camera is released before the connection goes, and the renderers let go of both
-            // tracks, so a second call starts with no capture session or renderer left over.
-            await closing.2?.stop()
+            // tracks, so a second call starts with no capture session or renderer left over. `close` (not `stop`) also
+            // refuses a `setVideoEnabled(true)` still in flight, so a hangup during camera start-up leaves no session.
+            await closing.2?.close()
             WebRTCVideoTracks.clear(owner: videoOwner)
             closing.0?.close()
             events.finish()
