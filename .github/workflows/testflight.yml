@@ -94,6 +94,8 @@ jobs:
         run: |
           python3 .github/testflight/version.py verify "$RUNNER_TEMP/app.xcarchive" \
             --app-version "$APP_VERSION" --build-number "$BUILD_NUMBER"
+      - name: Verify required call frameworks in the archived app
+        run: python3 .github/testflight/check_call_frameworks.py "$RUNNER_TEMP/app.xcarchive/Products/Applications/Msgr.app"
       - name: Upload to TestFlight
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \

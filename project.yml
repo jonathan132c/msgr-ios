@@ -8,7 +8,7 @@ packages:
   Msgr:
     path: .
   # MSGR-8.3-IOS: Google's WebRTC as a prebuilt binary (BSD-3-Clause, compatible with the AGPL-3.0 combined work),
-  # pinned to ONE milestone. Linked only by the iOS-only MsgrCalls target below — never by Package.swift — so
+  # pinned to ONE milestone. MsgrCalls imports it; the app embeds its runtime — never in Package.swift — so
   # `swift build` / `swift test` stay WebRTC-free. It is the call MEDIA transport (DTLS-SRTP, Opus) only; message and
   # key crypto stay LibSignalClient's.
   WebRTC:
@@ -38,6 +38,9 @@ targets:
           [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrConversationFeature, MsgrCallFeature, MsgrAppShell]
       # MSGR-8.3-IOS: the WebRTC peer connections the shell's call coordinator drives (ShellView(callMedia:)).
       - target: MsgrCalls
+      # MsgrCalls loads this dynamic runtime; the application must embed and sign it itself.
+      - package: WebRTC
+        product: WebRTC
     # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
     # Push Notifications (MSGR-4.7-IOS): xcodegen generates App/Msgr.entitlements (gitignored, like Info.plist) with
     # the APNs environment. The App ID must have the Push Notifications capability enabled for signing to succeed.
@@ -111,7 +114,7 @@ targets:
           - JetBrainsMono-Medium.ttf
   # MSGR-8.3-IOS: the iOS-only media stack — WebRTCPeerConnections, MsgrProtocol's PeerConnecting over
   # RTCPeerConnection (unified plan, DTLS-SRTP never disabled, Opus through RTCAudioSession). The only target that
-  # links WebRTC; kept out of Package.swift so the SwiftPM graph builds and tests on macOS without it.
+  # imports WebRTC; kept out of Package.swift so the SwiftPM graph builds and tests on macOS without it.
   MsgrCalls:
     type: framework
     platform: iOS

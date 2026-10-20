@@ -1,0 +1,26 @@
+Load command 14
+          cmd LC_LOAD_DYLIB
+      cmdsize 48
+         name @rpath/Msgr.debug.dylib (offset 24)
+   time stamp 2 Wed Dec 31 16:00:02 1969
+      current version 0.0.0
+compatibility version 0.0.0
+Load command 15
+          cmd LC_LOAD_DYLIB
+      cmdsize 56
+         name /usr/lib/libSystem.B.dylib (offset 24)
+   time stamp 2 Wed Dec 31 16:00:02 1969
+      current version 1356.0.0
+compatibility version 1.0.0
+Load command 16
+          cmd LC_RPATH
+      cmdsize 32
+         path @executable_path (offset 12)
+Load command 17
+          cmd LC_RPATH
+      cmdsize 192
+         path /build/PackageFrameworks (offset 12)
+Load command 18
+          cmd LC_RPATH
+      cmdsize 40
+         path @executable_path/Frameworks (offset 12)
