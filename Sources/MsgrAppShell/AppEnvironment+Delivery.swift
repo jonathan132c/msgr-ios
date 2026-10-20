@@ -87,7 +87,10 @@ extension AppEnvironment {
                 attachmentStore: attachmentStore
             ),
             localAci: credential.aci,
-            localDeviceId: credential.deviceId
+            localDeviceId: credential.deviceId,
+            // MSGR-8.3-IOS: decrypted call steps go to the process's ONE call coordinator (the same one the call
+            // screen drives), after their envelope committed and before it is acked.
+            callHandler: callStack(credential: credential).coordinator
         )
         let request = try client.webSocketRequest()
         let coordinator = DeliveryCoordinator(

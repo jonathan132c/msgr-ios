@@ -33,27 +33,28 @@ final class AttachmentReceiveTests: XCTestCase {
         let ciphertext: Data
     }
 
-    func deliver(_ payload: Data, root: URL) async throws -> Delivered {
+    func deliver(
+        _ payload: Data, root: URL, contentType: String = "application/pdf", viewOnce: Bool = false
+    ) async throws -> Delivered {
         let alice = try MessagingFixture.party("alice", in: root)
         let bob = try MessagingFixture.party("bob", in: root)
         try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
         bob.server.on(bob.putMessages(to: alice.aci), ProtocolFixture.accepted)
         let id = UUID().uuidString.lowercased()
+        let source = OutgoingAttachmentSource(
+            content: .data(payload), contentType: contentType, fileName: "contract.pdf",
+            durationMs: nil, viewOnce: viewOnce
+        )
+        let prepared = try MessageSender.prepare(source)
         AttachmentFixture.scriptUpload(
             alice,
             id: id,
-            contentLength: AttachmentLimits.sealedSize(plaintextCount: Int64(payload.count))
+            contentLength: AttachmentLimits.sealedSize(plaintextCount: prepared.size)
         )
         let conversation = try alice.conversations.openOrCreateDirectConversation(aci: bob.aci)
         try await AttachmentFixture.sender(for: alice, root: root).sendAttachment(
             conversationID: conversation,
-            source: OutgoingAttachmentSource(
-                content: .data(payload),
-                contentType: "application/pdf",
-                fileName: "contract.pdf",
-                durationMs: nil,
-                viewOnce: false
-            )
+            source: source
         )
         let ciphertext = try XCTUnwrap(
             alice.server.requests("PUT \(AttachmentFixture.objectPath(id))").first?.httpBody

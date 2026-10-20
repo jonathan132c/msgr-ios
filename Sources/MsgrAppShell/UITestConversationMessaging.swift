@@ -109,5 +109,10 @@
         func block(conversationID _: String) async throws {}
         func unblock(conversationID _: String) async throws {}
         func report(conversationID _: String) async throws {}
+        /// MSGR-8.3-IOS: the fixture call presentation (`UITestCallFixture`); nothing leaves the device.
+        func startVoiceCall(conversationID: String) async throws {
+            guard let calls = await MainActor.run(body: { CallPresentation.current }) else { return }
+            try await calls.startVoiceCall(conversationID: conversationID)
+        }
     }
 #endif

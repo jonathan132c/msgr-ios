@@ -28,6 +28,8 @@ import Observation
 ///   too large") before anything reaches the messaging layer; decrypted files come only through the local
 ///   `ConversationAttachmentAccess`; a view-once photo is consumed as its viewer opens; each `start()` asks the
 ///   messaging layer once to fetch the conversation's pending downloads.
+/// - Image viewer (MSGR-5.9-IOS): only a stored, non-view-once photo, never consumed; closed by `stop()` and by any
+///   snapshot that no longer holds it (expiry, Delete for me).
 @Observable
 @MainActor
 public final class ConversationModel {
@@ -78,11 +80,6 @@ public final class ConversationModel {
     /// The last reaction, edit, pin or delete could not be completed.
     public internal(set) var interactionFailed = false
 
-    /// "Your safety number with <name> has changed": the blocked composer's banner.
-    public var safetyNumberChangedText: String {
-        ConversationPresenter.safetyNumberChangedText(name: header.name)
-    }
-
     // MARK: Attachments (MSGR-5.5-IOS)
 
     /// The file picked from the library, the camera or Files, shown in the preview sheet until sent or cancelled.
@@ -99,6 +96,9 @@ public final class ConversationModel {
     public internal(set) var waveforms: [String: [UInt8]] = [:]
     /// The view-once photo on screen, or nil.
     public internal(set) var viewOnce: ViewOncePresentation?
+    /// The photo the image viewer shows, and its state (MSGR-5.9-IOS, `ConversationModel+ImageViewer`).
+    public internal(set) var imageViewer: ImageViewerPresentation?
+    public internal(set) var imageViewerContent = ImageViewerContent.loading
 
     /// The composer's text. Changing it drives the outgoing typing indicator.
     public var draft = "" {
@@ -128,6 +128,7 @@ public final class ConversationModel {
     @ObservationIgnored let recorder: (any VoiceRecording)?
     /// The in-flight `recorder.start()`: a stop or cancel awaits it, so a release before start completes still stops.
     @ObservationIgnored var recordingStart: Task<Void, Never>?
+    @ObservationIgnored var imageLoad: Task<Void, Never>?
     @ObservationIgnored let safetyNumbers: any SafetyNumberVerifying
     @ObservationIgnored let groups: any GroupManaging
     @ObservationIgnored var rosterLoaded = false
@@ -212,8 +213,9 @@ public final class ConversationModel {
         }
     }
 
-    /// Stops observing and every pending timer (the screen went away).
+    /// Stops observing and every pending timer (the screen went away, e.g. behind the app lock) and closes the viewer.
     public func stop() {
+        closeImageViewer()
         observation?.cancel()
         observation = nil
         typingExpiry?.cancel()
@@ -255,22 +257,6 @@ public final class ConversationModel {
         }
     }
 
-    /// "Accept new safety number" (the blocked composer's button), through the safety-number seam: the observed
-    /// snapshot lifts `isSendBlocked` once storage committed it; a write that throws sets `acceptFailed` and leaves the
-    /// banner up. Accepting does not verify the contact.
-    public func acceptSafetyNumber() {
-        acceptFailed = false
-        let safetyNumbers = safetyNumbers
-        let conversationID = conversationID
-        Task { [weak self] in
-            do {
-                try await safetyNumbers.acceptSafetyNumberChange(conversationID: conversationID)
-            } catch {
-                self?.acceptFailed = true
-            }
-        }
-    }
-
     private func composerChanged() {
         // No typing indicator reaches a pending request or a blocked peer (MSGR-5.7-IOS).
         guard composerMode == .compose else { return }
@@ -307,6 +293,7 @@ public final class ConversationModel {
         if let editing = editingMessageID, !rows.contains(where: { $0.id == editing }) {
             editingMessageID = nil
         }
+        reconcileImageViewer()
         phase = .ready
         refreshTyping()
         reportViewedIfNeeded()
@@ -353,6 +340,30 @@ public final class ConversationModel {
         let messaging = messaging
         let conversationID = conversationID
         Task { try? await messaging.conversationViewed(conversationID: conversationID) }
+    }
+}
+
+/// The safety-number change banner and its Accept, kept outside the class body (its length limit).
+public extension ConversationModel {
+    /// "Your safety number with <name> has changed": the blocked composer's banner.
+    var safetyNumberChangedText: String {
+        ConversationPresenter.safetyNumberChangedText(name: header.name)
+    }
+
+    /// "Accept new safety number" (the blocked composer's button), through the safety-number seam: the observed
+    /// snapshot lifts `isSendBlocked` once storage committed it; a write that throws sets `acceptFailed` and leaves the
+    /// banner up. Accepting does not verify the contact.
+    func acceptSafetyNumber() {
+        acceptFailed = false
+        let safetyNumbers = safetyNumbers
+        let conversationID = conversationID
+        Task { [weak self] in
+            do {
+                try await safetyNumbers.acceptSafetyNumberChange(conversationID: conversationID)
+            } catch {
+                self?.acceptFailed = true
+            }
+        }
     }
 }
 

@@ -99,3 +99,18 @@ custom_rules:
       - string
     message: "No logging in MsgrAPI: frames, acis, ciphertext, credentials and push tokens never reach a log."
     severity: error
+  # MSGR-8.3-IOS: SDPs (with their DTLS fingerprints), ICE candidates (IP addresses) and TURN credentials pass through
+  # the call screen and the WebRTC adapter; neither has a logging call at all (MsgrProtocol's call signaling is already
+  # covered by no_logging_in_protocol). scripts/lint-selftest.sh proves it goes red.
+  no_logging_in_calls:
+    name: "No logging in the call layer"
+    included:
+      - "Sources/MsgrCalls/.*\\.swift"
+      - "Sources/MsgrCallFeature/.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in MsgrCalls or MsgrCallFeature: SDPs, ICE candidates and TURN credentials never reach a log."
+    severity: error

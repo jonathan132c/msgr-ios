@@ -1,15 +1,17 @@
 import MsgrAppShell
+import MsgrCalls
 import SwiftUI
 
-/// The app entry point. Thin by design: it shows `ShellView` and adapts the shell's `MsgrAppDelegate` (the APNs
-/// callbacks, MSGR-4.7-IOS) — every behaviour lives in MsgrAppShell.
+/// The app entry point. Thin by design: it shows `ShellView` — handing it the iOS-only WebRTC media stack
+/// (MsgrCalls, MSGR-8.3-IOS), which SwiftPM cannot link — and adapts the shell's `MsgrAppDelegate` (the APNs
+/// callbacks, MSGR-4.7-IOS). Every behaviour lives in MsgrAppShell.
 @main
 struct MsgrApp: App {
     @UIApplicationDelegateAdaptor(MsgrAppDelegate.self) private var appDelegate
 
     var body: some Scene {
         WindowGroup {
-            ShellView()
+            ShellView(callMedia: WebRTCPeerConnections.shared)
         }
     }
 }
