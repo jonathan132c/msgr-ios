@@ -17,6 +17,13 @@ private struct SilentSignaling: CallSignaling {
     }
 }
 
+/// Camera access always granted (MSGR-8.4-IOS).
+private struct GrantedCamera: CameraAuthorizing {
+    func requestCameraAccess() async -> Bool {
+        true
+    }
+}
+
 /// A peer connection that does nothing and reports only what the test scripts.
 private final class ScriptablePeers: PeerConnectionFactory, @unchecked Sendable {
     private let lock = NSLock()
@@ -39,10 +46,29 @@ private final class ScriptablePeers: PeerConnectionFactory, @unchecked Sendable 
 private final class InertPeer: PeerConnecting, @unchecked Sendable {
     private let lock = NSLock()
     private var audio: [Bool] = []
+    private var video: [Bool] = []
+    private var facings: [CameraFacing] = []
     private var closes = 0
 
     var audioEnabled: [Bool] {
         lock.withLock { audio }
+    }
+
+    /// MSGR-8.4-IOS: every video track enable / disable and every capture camera, in order.
+    var videoEnabled: [Bool] {
+        lock.withLock { video }
+    }
+
+    var cameraFacings: [CameraFacing] {
+        lock.withLock { facings }
+    }
+
+    func setVideoEnabled(_ enabled: Bool) async {
+        lock.withLock { video.append(enabled) }
+    }
+
+    func setCameraFacing(_ facing: CameraFacing) async {
+        lock.withLock { facings.append(facing) }
     }
 
     var closeCount: Int {
@@ -70,7 +96,8 @@ private final class InertPeer: PeerConnecting, @unchecked Sendable {
 
 /// MSGR-8.3-IOS: the shell's call wiring, pinned on the SIGNAL — Always relay calls is read from the persisted
 /// preferences when a call builds its peer connection, live delivery hands call steps to the same coordinator the
-/// call screen drives, and that coordinator's events reach the presented screen.
+/// call screen drives, and that coordinator's events reach the presented screen. MSGR-8.4-IOS: Video call goes through
+/// the same presentation and coordinator, and the screen's camera / Flip controls reach the media peer.
 @MainActor
 final class CallWiringTests: XCTestCase {
     private let turnJSON = #"{"username":"1800003600:a","password":"c2VjcmV0","ttl":3600,"#
@@ -183,13 +210,47 @@ final class CallWiringTests: XCTestCase {
         XCTAssertNil(active)
     }
 
+    /// MSGR-8.4-IOS: Video call reaches the SAME coordinator, the presented screen is a video screen, and its camera
+    /// and Flip controls reach the media peer — the screen reads "on" only after the peer's track was enabled.
+    func testAVideoCallsScreenDrivesTheCameraAndFlipOfItsMediaPeer() async throws {
+        let peers = ScriptablePeers()
+        let (coordinator, presentation) = makePresentation(peers: peers)
+        addTeardownBlock { await presentation.stop() }
+
+        try await presentation.startVideoCall(conversationID: "mara-okafor")
+        try await waitFor("the video call screen") { presentation.screen != nil }
+        let screen = try XCTUnwrap(presentation.screen)
+        XCTAssertTrue(screen.isVideo, "Video call presented a voice screen")
+        let session = await coordinator.activeSession
+        XCTAssertEqual(session?.video, true, "Video call placed a voice call")
+        try await waitFor("the camera on") { screen.camera == .on }
+        XCTAssertEqual(peers.peer.videoEnabled, [true])
+        XCTAssertEqual(peers.peer.cameraFacings, [.front])
+
+        await screen.toggleCamera()
+        try await waitFor("the camera off") { screen.camera == .off }
+        XCTAssertEqual(peers.peer.videoEnabled, [true, false], "Turn camera off did not reach the video track")
+        await screen.toggleCamera()
+        try await waitFor("the camera back on") { screen.camera == .on }
+        XCTAssertEqual(peers.peer.videoEnabled, [true, false, true])
+
+        await screen.flipCamera()
+        try await waitFor("the back camera") { screen.facing == .back }
+        XCTAssertEqual(peers.peer.cameraFacings, [.front, .back], "Flip camera did not change the capture device")
+
+        await screen.end()
+        try await waitFor("the screen dismissed") { presentation.screen == nil }
+        XCTAssertEqual(peers.peer.closeCount, 1)
+    }
+
     private func makePresentation(peers: ScriptablePeers) -> (CallCoordinator, CallPresentation) {
         let coordinator = CallCoordinator(
             signaling: SilentSignaling(),
             peers: peers,
             configuration: { video in
                 PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
-            }
+            },
+            camera: GrantedCamera()
         )
         let presentation = CallPresentation(
             coordinator: coordinator,

@@ -48,7 +48,7 @@ final class ConversationUITests: XCTestCase {
         let video = app.buttons["conversation-video-call"]
         let voice = app.buttons["conversation-voice-call"]
         XCTAssertTrue(video.exists && voice.exists, "the call buttons are missing")
-        XCTAssertFalse(video.isEnabled, "Video call is enabled before MSGR-8.4-IOS")
+        XCTAssertTrue(video.isEnabled, "Video call is disabled in an accepted 1:1 chat (MSGR-8.4-IOS)")
         XCTAssertTrue(voice.isEnabled, "Voice call is disabled in an accepted 1:1 chat (MSGR-8.3-IOS)")
 
         // MSGR-5.5-IOS: Add attachment and Record voice message are live controls.

@@ -197,7 +197,8 @@ struct AppEnvironment: Sendable {
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 let fixture = UITestLaunchMode.chatsFixture()
-                // MSGR-8.3-IOS: `-msgr-ui-test-call` places Voice call through the fixture call presentation.
+                // MSGR-8.3/8.4-IOS: `-msgr-ui-test-call` places Voice and Video call through the fixture call
+                // presentation.
                 let localMessaging = UITestConversationMessaging.isActive || UITestCallFixture.isRequested
                 let fixtureMessaging: any ConversationMessaging = localMessaging
                     ? UITestConversationMessaging(database: launchDatabase) : NoopConversationMessaging()

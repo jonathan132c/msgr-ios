@@ -53,7 +53,8 @@ public struct ConversationView: View {
                 onVerify: openHeaderDestination,
                 onBlock: blockAction,
                 onTimer: timerAction,
-                onVoiceCall: voiceCallAction
+                onVoiceCall: voiceCallAction,
+                onVideoCall: model.videoCallAction
             )
             pinnedAndMessages
             ComposerView(model: model)

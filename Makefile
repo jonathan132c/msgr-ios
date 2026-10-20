@@ -46,7 +46,12 @@ plist-check:
 
 # App-hosted font tests + UI tests on a simulator — the gate's last leg: the shell/screen criteria live here and
 # `swift test` cannot reach them (no app bundle, no fonts registered, no launched app).
+# The embed phase only adds to Msgr.app/Frameworks, never prunes it: a framework an earlier build embedded under
+# another name (e.g. MsgrProtocol_<hash>_PackageProduct.framework, before MsgrProtocol became MsgrProtocol.framework)
+# stays beside the fresh one with the SAME bundle id, and the simulator refuses to install the app. Start each run
+# from a fresh app bundle; the compiled modules in DerivedData stay incremental.
 uitest: xcodeproj
+	rm -rf '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
 	xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)'
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
 

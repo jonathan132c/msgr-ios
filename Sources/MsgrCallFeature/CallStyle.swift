@@ -43,6 +43,15 @@ public enum CallStyle {
     public static let captionPadding = MsgrMetric.callCaptionPadding
     public static let captionCornerRadius = MsgrMetric.callCaptionCornerRadius
 
+    /// MSGR-8.4-IOS: a video call's small draggable self-view over the remote tile.
+    public static let selfViewWidth = MsgrMetric.callSelfViewWidth
+    public static let selfViewHeight = MsgrMetric.callSelfViewHeight
+    public static let selfViewInset = MsgrMetric.callSelfViewInset
+    /// The self-view's 2 pt outline in the artboard's speaking-tile accent (`border: 2px solid #C8F169`), drawn only
+    /// while the camera is on.
+    public static let selfViewBorderWidth = MsgrMetric.hairline * 2
+    public static let selfViewBorder = MsgrColor.accent
+
     /// The peer tile's tint: the same stable avatar tint the chat list draws for the conversation.
     public static func peerTint(index: Int) -> MsgrAvatarTint {
         let tints = MsgrColor.avatarTints

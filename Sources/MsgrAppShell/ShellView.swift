@@ -1,4 +1,5 @@
 import MsgrAPI
+import MsgrCallFeature
 import MsgrChatsFeature
 import MsgrDesign
 import MsgrProtocol
@@ -65,9 +66,11 @@ public struct ShellView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     /// `callMedia` is the app target's WebRTC peer-connection factory (MsgrCalls, iOS only, MSGR-8.3-IOS); without one
-    /// a call cannot create its peer connection.
-    public init(callMedia: (any PeerConnectionFactory)? = nil) {
+    /// a call cannot create its peer connection. `callVideo` is the same stack's video renderers (MSGR-8.4-IOS);
+    /// without them a video call's tiles draw initials only.
+    public init(callMedia: (any PeerConnectionFactory)? = nil, callVideo: CallVideoSurface? = nil) {
         CallMedia.install(callMedia)
+        CallMedia.install(video: callVideo)
         let environment = AppEnvironment.launch
         TabBarStyle.install()
         let route = environment.launchState()

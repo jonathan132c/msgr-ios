@@ -91,8 +91,9 @@ targets:
         # MSGR-2.7-IOS: Verify safety number's Scan code reads the peer's QR with the camera; MSGR-5.5-IOS: Add
         # attachment's Camera takes a photo with it and Record voice message uses the microphone. Without these keys
         # iOS terminates the app on first access. Photo Library uses PhotosPicker, which runs out of process and needs
-        # no usage string. plist-check asserts both.
-        NSCameraUsageDescription: Take a photo to send, or scan a contact's safety number QR code to verify your end-to-end encrypted conversation.
+        # no usage string. plist-check asserts both. MSGR-8.4-IOS: video calls ask for the camera in context (when a video
+        # call is placed or accepted, or the camera is turned on); denied leaves an audio call.
+        NSCameraUsageDescription: Take a photo to send, show your video in end-to-end encrypted video calls, or scan a contact's safety number QR code to verify your conversation.
         # MSGR-8.3-IOS: voice calls use the same microphone permission.
         NSMicrophoneUsageDescription: Record voice messages and talk in end-to-end encrypted calls.
         # MSGR-2.9-IOS: Find contacts reads the address book's phone numbers (asked only when the user taps Continue
@@ -113,8 +114,10 @@ targets:
           - HankenGrotesk-SemiBold.ttf
           - JetBrainsMono-Medium.ttf
   # MSGR-8.3-IOS: the iOS-only media stack — WebRTCPeerConnections, MsgrProtocol's PeerConnecting over
-  # RTCPeerConnection (unified plan, DTLS-SRTP never disabled, Opus through RTCAudioSession). The only target that
-  # imports WebRTC; kept out of Package.swift so the SwiftPM graph builds and tests on macOS without it.
+  # RTCPeerConnection (unified plan, DTLS-SRTP never disabled, Opus through RTCAudioSession); MSGR-8.4-IOS adds the
+  # camera track (RTCCameraVideoCapturer, H.264 first via the default encoder factory) and the RTCMTLVideoView
+  # renderers handed to the call screen. The only target that imports WebRTC; kept out of Package.swift so the SwiftPM
+  # graph builds and tests on macOS without it.
   MsgrCalls:
     type: framework
     platform: iOS

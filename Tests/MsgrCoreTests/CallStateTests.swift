@@ -27,6 +27,15 @@ final class CallStateTests: XCTestCase {
         XCTAssertEqual(CallDurationFormatter.string(seconds: -5), "0:00")
     }
 
+    /// MSGR-8.4-IOS: only `.on` is an active camera; a denied permission never reads as one.
+    func testOnlyAnOnCameraIsActiveAndFlipAlternates() {
+        XCTAssertTrue(CallCameraState.on.isActive)
+        XCTAssertFalse(CallCameraState.off.isActive)
+        XCTAssertFalse(CallCameraState.denied.isActive)
+        XCTAssertEqual(CameraFacing.front.flipped, .back)
+        XCTAssertEqual(CameraFacing.back.flipped, .front)
+    }
+
     func testTheCallScreenIsSensitive() {
         XCTAssertTrue(SensitiveScreen.allCases.contains(.call))
         XCTAssertEqual(SensitiveScreen.call.rawValue, "call")

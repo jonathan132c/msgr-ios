@@ -9,6 +9,8 @@ private final class RecordingControls: CallSessionControlling, @unchecked Sendab
         case muted(Bool)
         case end
         case accept
+        case camera(Bool)
+        case flip
     }
 
     private let lock = NSLock()
@@ -28,6 +30,14 @@ private final class RecordingControls: CallSessionControlling, @unchecked Sendab
 
     func accept() async {
         lock.withLock { recorded.append(.accept) }
+    }
+
+    func setCameraEnabled(_ enabled: Bool) async {
+        lock.withLock { recorded.append(.camera(enabled)) }
+    }
+
+    func flipCamera() async {
+        lock.withLock { recorded.append(.flip) }
     }
 }
 
@@ -51,6 +61,7 @@ private final class ManualClock: @unchecked Sendable {
 final class CallModelTests: XCTestCase {
     private func model(
         direction: CallDirection = .outgoing,
+        isVideo: Bool = false,
         controls: RecordingControls = RecordingControls(),
         clock: ManualClock = ManualClock()
     ) -> CallModel {
@@ -59,6 +70,7 @@ final class CallModelTests: XCTestCase {
             peerName: "Ines Varga",
             tintIndex: 0,
             direction: direction,
+            isVideo: isVideo,
             controls: controls,
             now: { clock.now }
         )
@@ -133,5 +145,75 @@ final class CallModelTests: XCTestCase {
         let call = model()
         call.apply(.ended)
         XCTAssertEqual(call.phase, .ended)
+    }
+
+    // MARK: MSGR-8.4-IOS
+
+    /// The camera reads on ONLY on the coordinator's word: a tap asks, and the state stays off until `.camera(.on)`.
+    func testTheCameraIsOnlyOnOnceTheCoordinatorSaysSoAndOffIsImmediate() async {
+        let controls = RecordingControls()
+        let call = model(isVideo: true, controls: controls)
+        XCTAssertEqual(call.camera, .off)
+        XCTAssertEqual(call.selfCaption, "Camera off")
+        XCTAssertFalse(call.showsLocalVideo)
+
+        await call.toggleCamera()
+        XCTAssertEqual(call.camera, .off, "a request alone claimed an active camera")
+        call.apply(.camera(.on))
+        XCTAssertTrue(call.showsLocalVideo)
+        XCTAssertEqual(call.selfCaption, "You")
+        await call.toggleMute()
+        XCTAssertEqual(call.selfCaption, "You · muted")
+
+        await call.toggleCamera()
+        XCTAssertEqual(call.camera, .off)
+        XCTAssertEqual(controls.actions, [.camera(true), .muted(true), .camera(false)])
+        XCTAssertEqual(CallPresenter.cameraLabel(call.camera), "Turn camera on")
+    }
+
+    /// AC3 (model half): denied shows Camera off, never an active camera, and mute still works.
+    func testADeniedCameraShowsCameraOffAndMuteStillWorks() async {
+        let controls = RecordingControls()
+        let call = model(isVideo: true, controls: controls)
+
+        call.apply(.camera(.denied))
+        XCTAssertEqual(call.camera, .denied)
+        XCTAssertFalse(call.camera.isActive)
+        XCTAssertFalse(call.showsLocalVideo)
+        XCTAssertEqual(call.selfCaption, "Camera off")
+        XCTAssertEqual(CallPresenter.cameraValue(call.camera), "Camera access denied")
+        await call.toggleCamera()
+        XCTAssertEqual(call.camera, .denied, "a tap on a denied camera claimed it on")
+        await call.toggleMute()
+
+        XCTAssertTrue(call.isMuted)
+        XCTAssertEqual(controls.actions, [.camera(true), .muted(true)])
+    }
+
+    func testFlipFollowsTheCoordinatorAndAVoiceCallHasNoCameraControls() async {
+        let controls = RecordingControls()
+        let video = model(isVideo: true, controls: controls)
+        await video.flipCamera()
+        XCTAssertEqual(video.facing, .front, "the facing changed before the capturer switched")
+        video.apply(.facing(.back))
+        XCTAssertEqual(video.facing, .back)
+        XCTAssertEqual(CallPresenter.facingValue(video.facing), "Back camera")
+
+        let voice = model(controls: controls)
+        XCTAssertFalse(voice.canControlCamera)
+        await voice.toggleCamera()
+        await voice.flipCamera()
+        voice.apply(.camera(.on))
+        XCTAssertEqual(voice.camera, .off, "a voice call showed a camera")
+        XCTAssertEqual(controls.actions, [.flip])
+    }
+
+    func testAnIncomingVideoCallSaysSoAndCannotUseTheCameraWhileRinging() async {
+        let controls = RecordingControls()
+        let call = model(direction: .incoming, isVideo: true, controls: controls)
+        XCTAssertEqual(call.stateText, "Incoming video call")
+        XCTAssertFalse(call.canControlCamera)
+        await call.toggleCamera()
+        XCTAssertEqual(controls.actions, [])
     }
 }

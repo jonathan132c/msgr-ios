@@ -2,12 +2,14 @@ import MsgrCore
 import MsgrDesign
 import SwiftUI
 
-/// The foreground 1:1 voice call screen (MSGR-8.3-IOS), drawn from design/msgr/Call.dc.html's audio state: the header
-/// with the peer name and the accent lock + "Encrypted · relayed" / "Encrypted · direct" line (plus the call state or
-/// running duration), the peer's initials tile and this device's "You" tile captioned "Camera off", and the pill
-/// control bar with Mute and the coral End (Accept while an incoming call rings). The artboard's group-only chrome —
-/// Copy call link, Share screen, Raise hand, "+7 View everyone" — and its camera / minimize controls are not drawn:
-/// video is MSGR-8.4-IOS, minimize MSGR-8.6-IOS. Every value comes from `CallStyle`; every control is at least 44 pt.
+/// The foreground 1:1 call screen (MSGR-8.3-IOS voice, MSGR-8.4-IOS video), drawn from design/msgr/Call.dc.html: the
+/// header with the peer name and the accent lock + "Encrypted · relayed" / "Encrypted · direct" line (plus the call
+/// state or running duration), the tiles, and the pill control bar with Mute and the coral End (Accept while an
+/// incoming call rings). A voice call shows the peer's initials tile and this device's "You" tile captioned "Camera
+/// off"; a video call shows the remote video tile with a small draggable self-view (`CallVideoTiles`) and adds Turn
+/// camera on / off and Flip camera to the bar. The artboard's group-only chrome — Copy call link, Share screen, Raise
+/// hand, "+7 View everyone" — and its minimize control are not drawn (minimize is MSGR-8.6-IOS). Every value comes from
+/// `CallStyle`; every control is at least 44 pt.
 ///
 /// Registered as the sensitive `.call` screen, so it is hosted in a SecureContainer while Block screenshots is on.
 public struct CallScreenView: View {
@@ -69,21 +71,26 @@ public struct CallScreenView: View {
 
     // MARK: Tiles
 
+    @ViewBuilder
     private var tiles: some View {
-        GeometryReader { proxy in
-            let selfHeight = (proxy.size.height - CallStyle.tileGap) / 3
-            VStack(spacing: CallStyle.tileGap) {
-                peerTile
-                    .frame(height: proxy.size.height - CallStyle.tileGap - selfHeight)
-                selfTile
-                    .frame(height: max(selfHeight, CallStyle.minHitTarget))
+        if model.isVideo {
+            CallVideoTiles(model: model)
+        } else {
+            GeometryReader { proxy in
+                let selfHeight = (proxy.size.height - CallStyle.tileGap) / 3
+                VStack(spacing: CallStyle.tileGap) {
+                    peerTile
+                        .frame(height: proxy.size.height - CallStyle.tileGap - selfHeight)
+                    selfTile
+                        .frame(height: max(selfHeight, CallStyle.minHitTarget))
+                }
             }
         }
     }
 
     private var peerTile: some View {
         let tint = CallStyle.peerTint(index: model.tintIndex)
-        return tile(
+        return CallTile(
             fill: tint.background,
             initials: model.initials,
             foreground: tint.foreground,
@@ -93,37 +100,13 @@ public struct CallScreenView: View {
     }
 
     private var selfTile: some View {
-        tile(
+        CallTile(
             fill: CallStyle.selfTileFill,
             initials: CallPresenter.you,
             foreground: CallStyle.selfTileForeground,
             caption: model.selfCaption
         )
         .accessibilityIdentifier("call-self-tile")
-    }
-
-    private func tile(fill: Color, initials: String, foreground: Color, caption: String) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            RoundedRectangle(cornerRadius: CallStyle.tileCornerRadius, style: .continuous)
-                .fill(fill)
-            Text(initials)
-                .font(CallStyle.initialsFont)
-                .foregroundStyle(foreground)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityHidden(true)
-            Text(caption)
-                .font(CallStyle.captionFont)
-                .foregroundStyle(CallStyle.captionForeground)
-                .lineLimit(1)
-                .padding(.horizontal, CallStyle.captionPadding)
-                .frame(height: CallStyle.captionHeight)
-                .background(
-                    CallStyle.captionFill,
-                    in: RoundedRectangle(cornerRadius: CallStyle.captionCornerRadius, style: .continuous)
-                )
-                .padding(CallStyle.captionInset)
-        }
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: Control bar
@@ -140,6 +123,9 @@ public struct CallScreenView: View {
             }
             .accessibilityValue(model.isMuted ? CallPresenter.microphoneOff : CallPresenter.microphoneOn)
             .disabled(model.canAccept || model.phase == .ended)
+            if model.isVideo, !model.canAccept {
+                videoControls
+            }
             if model.canAccept {
                 controlButton(
                     systemName: "phone",
@@ -174,6 +160,31 @@ public struct CallScreenView: View {
             CallStyle.barFill,
             in: RoundedRectangle(cornerRadius: CallStyle.barCornerRadius, style: .continuous)
         )
+    }
+
+    /// MSGR-8.4-IOS: Turn camera on / off (the artboard's camera button) and Flip camera.
+    @ViewBuilder
+    private var videoControls: some View {
+        controlButton(
+            systemName: model.camera.isActive ? "video" : "video.slash",
+            label: CallPresenter.cameraLabel(model.camera),
+            identifier: "call-camera",
+            isActive: false
+        ) {
+            Task { await model.toggleCamera() }
+        }
+        .accessibilityValue(CallPresenter.cameraValue(model.camera))
+        .disabled(!model.canControlCamera)
+        controlButton(
+            systemName: "arrow.triangle.2.circlepath.camera",
+            label: CallPresenter.flipLabel,
+            identifier: "call-flip",
+            isActive: false
+        ) {
+            Task { await model.flipCamera() }
+        }
+        .accessibilityValue(CallPresenter.facingValue(model.facing))
+        .disabled(!model.canControlCamera)
     }
 
     private func controlButton(

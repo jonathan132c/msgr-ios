@@ -1,13 +1,17 @@
 import Foundation
 import MsgrCore
 
-/// The ONE production call state machine (MSGR-8.3-IOS): foreground 1:1 voice calls over `PeerConnecting`, signaled
-/// through `CallSignaling` (the Signal session, envelope type `call`), every transition scoped to a `callId`.
-/// MSGR-8.4-IOS (video), MSGR-8.5-IOS (CallKit / PushKit) and MSGR-8.6-IOS (history / minimize) drive and observe THIS
-/// coordinator — `startVoiceCall` / `accept` / `hangup` / `setMuted`, `events()` and `activeSession` — rather than
-/// building a parallel one.
+/// The ONE production call state machine (MSGR-8.3-IOS): foreground 1:1 voice and video calls over `PeerConnecting`,
+/// signaled through `CallSignaling` (the Signal session, envelope type `call`), every transition scoped to a `callId`.
+/// MSGR-8.4-IOS (video: `startVideoCall`, `setCameraEnabled`, `flipCamera`), MSGR-8.5-IOS (CallKit / PushKit) and
+/// MSGR-8.6-IOS (history / minimize) drive and observe THIS coordinator — `startVoiceCall` / `startVideoCall` /
+/// `accept` / `hangup` / `setMuted`, `events()` and `activeSession` — rather than building a parallel one.
 ///
 /// Invariants:
+/// - A video call (MSGR-8.4-IOS) asks `CameraAuthorizing` for access when it is placed or accepted, before its peer
+///   connection exists. Denied access leaves the call audio-usable with the camera `.denied`: the video track is never
+///   enabled and `.camera(.on)` is never published for it. `.on` is published only after the peer connection's video
+///   track was enabled. A voice call never touches the video seam.
 /// - At most one call is active. An offer with another `callId` while one is active gets exactly ONE `busy` for that
 ///   `callId` (repeats are not answered again) and the active call — its peer connection, phase and tracks — is not
 ///   touched.
@@ -32,6 +36,7 @@ public actor CallCoordinator: CallEnvelopeHandling {
     let signaling: any CallSignaling
     let peers: any PeerConnectionFactory
     let configuration: ConfigurationSource
+    let camera: any CameraAuthorizing
     let clock: PreKeyClock
     var active: ActiveCall?
     private(set) var isShutdown = false
@@ -44,11 +49,13 @@ public actor CallCoordinator: CallEnvelopeHandling {
         signaling: any CallSignaling,
         peers: any PeerConnectionFactory,
         configuration: @escaping ConfigurationSource,
+        camera: any CameraAuthorizing,
         clock: PreKeyClock = .system
     ) {
         self.signaling = signaling
         self.peers = peers
         self.configuration = configuration
+        self.camera = camera
         self.clock = clock
     }
 
@@ -107,6 +114,18 @@ public actor CallCoordinator: CallEnvelopeHandling {
     /// Places a voice call to `peerAci`: TURN credentials, then the peer connection, then the encrypted offer.
     @discardableResult
     public func startVoiceCall(peerAci: String) async throws(CallStartFailure) -> CallSession {
+        try await startCall(peerAci: peerAci, video: false)
+    }
+
+    /// Places a video call to `peerAci` (MSGR-8.4-IOS): camera access is asked in context first, then the same path
+    /// as voice — TURN, a peer connection configured for video, and an encrypted offer carrying `video: true`. Denied
+    /// camera access still places the call, audio-usable, with the camera `.denied`.
+    @discardableResult
+    public func startVideoCall(peerAci: String) async throws(CallStartFailure) -> CallSession {
+        try await startCall(peerAci: peerAci, video: true)
+    }
+
+    private func startCall(peerAci: String, video: Bool) async throws(CallStartFailure) -> CallSession {
         guard !isShutdown else { throw .notAllowed }
         guard active == nil else { throw .callInProgress }
         let peer = peerAci.lowercased()
@@ -116,11 +135,13 @@ public actor CallCoordinator: CallEnvelopeHandling {
             callId: UUID().uuidString.lowercased(),
             peerAci: peer,
             direction: .outgoing,
-            video: false
+            video: video
         )
         active = ActiveCall(session: session, phase: .outgoingRinging)
         // Presented at once; a call that cannot be placed follows with `.ended(.failed)`.
         publish(.outgoing(session))
+        await authorizeCamera(session.callId)
+        try requireActiveCall(session.callId)
         let offer: String
         do {
             try await connect(session)
@@ -156,6 +177,9 @@ public actor CallCoordinator: CallEnvelopeHandling {
         guard let call = active, call.session.callId == callId, call.phase == .incomingRinging,
               let offer = call.remoteOffer else { return }
         setPhase(.connecting, callId: callId)
+        // A video call asks for the camera in context, before its peer connection exists (MSGR-8.4-IOS).
+        await authorizeCamera(callId)
+        guard active?.session.callId == callId else { return }
         do {
             try await connect(call.session)
             guard let connection = active?.peer, active?.session.callId == callId else { return }
@@ -225,6 +249,10 @@ public actor CallCoordinator: CallEnvelopeHandling {
         active = call
         await reconcileAudio(callId: session.callId)
         guard active?.session.callId == session.callId else { throw CallStartFailure.peerConnectionFailed }
+        if session.video {
+            await reconcileVideo(callId: session.callId)
+            guard active?.session.callId == session.callId else { throw CallStartFailure.peerConnectionFailed }
+        }
     }
 
     /// Ends `callId` if it is the active call: tells the peer (`notifyPeer`), closes the peer connection (media
@@ -333,28 +361,5 @@ extension CallCoordinator {
                 return
             }
         }
-    }
-}
-
-/// The active call's state, owned by `CallCoordinator`.
-struct ActiveCall {
-    var session: CallSession
-    var phase: CallPhase
-    var peer: (any PeerConnecting)?
-    var peerEvents: AsyncStream<PeerConnectionEvent>.Continuation?
-    var eventTask: Task<Void, Never>?
-    /// An incoming call's offer SDP, held until Accept.
-    var remoteOffer: String?
-    var remoteDescriptionSet = false
-    var pendingRemote: [CallContent.Candidate] = []
-    var localDescriptionSent = false
-    var pendingLocal: [CallContent.Candidate] = []
-    var muted = false
-    var transport: CallTransportState = .unknown
-
-    init(session: CallSession, phase: CallPhase, remoteOffer: String? = nil) {
-        self.session = session
-        self.phase = phase
-        self.remoteOffer = remoteOffer
     }
 }

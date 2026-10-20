@@ -22,6 +22,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case setTimer(conversationID: String, seconds: Int)
         case retryAttachment(messageID: String, position: Int)
         case voiceCall(conversationID: String)
+        case videoCall(conversationID: String)
     }
 
     /// Thrown by a `sendText` that was told to fail.
@@ -118,6 +119,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
 
     func startVoiceCall(conversationID: String) async throws {
         record(.voiceCall(conversationID: conversationID))
+    }
+
+    func startVideoCall(conversationID: String) async throws {
+        record(.videoCall(conversationID: conversationID))
     }
 
     func sendAttachment(conversationID _: String, draft: AttachmentDraft) async throws {

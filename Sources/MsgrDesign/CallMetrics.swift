@@ -43,4 +43,13 @@ public extension MsgrMetric {
     static let callControlCornerRadius: CGFloat = 18
     /// Horizontal padding of the End button (`padding: 0 20px`).
     static let callEndPadding: CGFloat = 20
+    /// MSGR-8.4-IOS: width of a video call's small draggable self-view. The Call artboard draws only the group grid,
+    /// so this is the grid's own-tile width (`(390 - 2·12 - 8) / 2 ≈ 179px`) scaled to about two thirds — one place
+    /// to change when a 1:1 video artboard lands.
+    static let callSelfViewWidth: CGFloat = 112
+    /// Height of the self-view (a 3:4 portrait camera frame).
+    static let callSelfViewHeight: CGFloat = 150
+    /// Inset of the self-view from the remote tile's edge, where it rests before and after a drag (the caption's
+    /// `10px` inset).
+    static let callSelfViewInset: CGFloat = 10
 }

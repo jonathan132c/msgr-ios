@@ -43,6 +43,11 @@ public enum CallEvent: Equatable, Sendable {
     case transport(callId: String, CallTransportState)
     /// The outgoing audio track was muted or unmuted.
     case muted(callId: String, Bool)
+    /// A video call's camera changed (MSGR-8.4-IOS): on, off, or denied. `.on` is published only after the peer
+    /// connection's video track was enabled with access granted.
+    case camera(callId: String, CallCameraState)
+    /// A video call's capture camera changed (Flip camera, MSGR-8.4-IOS).
+    case facing(callId: String, CameraFacing)
     /// The call ended (either side, busy, or failure); its media is released.
     case ended(callId: String, CallEndReason)
     /// An offer that was never answered here: stale on arrival (older than 60 s), or hung up by the caller while it
@@ -50,7 +55,7 @@ public enum CallEvent: Equatable, Sendable {
     case missed(callId: String, peerAci: String)
 }
 
-/// Why `CallCoordinator.startVoiceCall` placed no call. Payload-free.
+/// Why `CallCoordinator.startVoiceCall` / `startVideoCall` placed no call. Payload-free.
 public enum CallStartFailure: Error, Equatable, Sendable {
     /// Another call is active.
     case callInProgress

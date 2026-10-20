@@ -53,6 +53,7 @@ final class CallCoordinatorTests: XCTestCase {
             configuration: { video in
                 PeerConnectionConfiguration.make(turn: turn, alwaysRelay: alwaysRelay, video: video)
             },
+            camera: ScriptedCamera(true),
             clock: PreKeyClock { clock.now }
         )
     }
@@ -93,7 +94,8 @@ final class CallCoordinatorTests: XCTestCase {
             configuration: CallCoordinator.configurationSource(
                 turn: TurnCredentialCache(client: server.client),
                 alwaysRelay: { relay.isOn }
-            )
+            ),
+            camera: ScriptedCamera(true)
         )
 
         relay.isOn = true

@@ -8,6 +8,7 @@ import XCTest
 /// MSGR-8.3-IOS: the header's Voice call is offered — and reaches the messaging seam — only in an accepted, unblocked,
 /// trusted 1:1 chat; never in a group, a pending message request or a blocked chat. Over a real encrypted temp database
 /// and the recording messaging fake; every wait is on the model's own observed change, bounded.
+/// MSGR-8.4-IOS: Video call is offered exactly where Voice call is and reaches the seam as its own `startVideoCall`.
 @MainActor
 final class ConversationModelCallTests: XCTestCase {
     private static let stranger = "3d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d"
@@ -108,5 +109,40 @@ final class ConversationModelCallTests: XCTestCase {
                 false
             }
         }, "a call reached the seam from a request or a blocked chat")
+    }
+
+    // MARK: MSGR-8.4-IOS
+
+    func testVideoCallInAnAcceptedOneToOneChatGoesThroughTheSeam() async throws {
+        let model = try await started(ConversationFixture.conversationID)
+
+        XCTAssertTrue(model.canStartVideoCall)
+        XCTAssertNotNil(model.videoCallAction, "the header's Video call is disabled in an accepted 1:1 chat")
+        let placed = await model.startVideoCall()
+
+        XCTAssertTrue(placed)
+        XCTAssertEqual(messaging.calls, [.videoCall(conversationID: ConversationFixture.conversationID)])
+    }
+
+    func testNoVideoCallInAGroupOrABlockedChat() async throws {
+        let group = try await started(GroupInfoFixture.conversationID)
+        XCTAssertFalse(group.canStartVideoCall)
+        XCTAssertNil(group.videoCallAction)
+        _ = await group.startVideoCall()
+
+        let accepted = try await started(ConversationFixture.conversationID)
+        try XCTUnwrap(conversations).setBlocked(true, conversationID: ConversationFixture.conversationID)
+        await waitUntil("blocked") { accepted.composerMode == .blocked }
+        XCTAssertFalse(accepted.canStartVideoCall)
+        XCTAssertNil(accepted.videoCallAction)
+        _ = await accepted.startVideoCall()
+
+        XCTAssertFalse(messaging.calls.contains {
+            if case .videoCall = $0 {
+                true
+            } else {
+                false
+            }
+        }, "a video call reached the seam from a group or a blocked chat")
     }
 }
