@@ -172,7 +172,7 @@ struct AppEnvironment: Sendable {
     #if DEBUG
         /// The UI-test chats fixtures that seed the conversation screen (and get the fixture's clock and locale).
         private static let conversationFixtures: [UITestLaunchMode.ChatsFixture] = [
-            .conversation, .conversationPinned, .conversationAttachments,
+            .conversation, .conversationPinned, .conversationAttachments, .conversationLinks,
         ]
     #endif
 

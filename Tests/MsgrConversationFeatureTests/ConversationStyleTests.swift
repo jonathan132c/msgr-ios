@@ -106,6 +106,16 @@ final class ConversationStyleTests: XCTestCase {
         assertColor(outgoing.rest, 0x2E3D0A, "outgoing rest")
     }
 
+    /// MSGR-5.11-IOS: links are underlined, `accent` on an incoming bubble and `onAccent` on the accent outgoing one
+    /// (an accent link on an accent bubble would vanish).
+    func testLinksStayVisibleOnBothBubbles() {
+        assertColor(ConversationStyle.incomingLink, 0xC8F169, "incomingLink")
+        assertColor(ConversationStyle.outgoingLink, 0x111A00, "outgoingLink")
+        assertColor(ConversationStyle.linkColor(outgoing: false), 0xC8F169, "linkColor incoming")
+        assertColor(ConversationStyle.linkColor(outgoing: true), 0x111A00, "linkColor outgoing")
+        XCTAssertEqual(ConversationStyle.linkUnderline, .single)
+    }
+
     /// MSGR-2.7-IOS: the blocked-send banner and the Verify screen map to MsgrDesign tokens; the digits are
     /// JetBrains Mono and the badge is the header's accent check.
     func testSafetyNumberTokens() {
