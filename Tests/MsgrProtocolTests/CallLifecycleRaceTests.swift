@@ -175,7 +175,7 @@ private struct CallRaceRig {
                 await gate.pause()
             }
             return PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
-        })
+        }, camera: ScriptedCamera(true))
     }
 
     func incoming() throws -> IncomingCallSignal {
@@ -285,6 +285,14 @@ private final class CallRacePeer: PeerConnecting, @unchecked Sendable {
             self.enabled = enabled
             recorded.append(.setAudioEnabled(enabled))
         }
+    }
+
+    func setVideoEnabled(_ enabled: Bool) async {
+        lock.withLock { recorded.append(.setVideoEnabled(enabled)) }
+    }
+
+    func setCameraFacing(_ facing: CameraFacing) async {
+        lock.withLock { recorded.append(.setCameraFacing(facing)) }
     }
 
     func close() async {

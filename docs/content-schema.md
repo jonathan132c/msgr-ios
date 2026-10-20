@@ -54,6 +54,9 @@ reaction / pin (the peer) or the receiver itself.
   started and it is reported as a missed call. An `offer` with a new `callId` while another call is active is answered
   with exactly one `busy` for that `callId`; the active call is untouched.
 - Nothing is sent to (and no call rings from) a conversation that is a pending message request or blocked.
+- MSGR-8.4-IOS: a video call writes `"video":true` on EVERY step of the call (offer, answer, ice, hangup, busy) and
+  uses the same envelope type and session as a voice call; there is no separate video document and no wire field for
+  the camera being on or off (that stays local to each device). A receiver keeps the offer's flag for the call.
 
 ### Group messages (MSGR-6.3-IOS)
 

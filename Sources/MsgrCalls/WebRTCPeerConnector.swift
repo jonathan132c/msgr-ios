@@ -1,6 +1,7 @@
 #if os(iOS)
     import AVFoundation
     import Foundation
+    import MsgrCore
     import MsgrProtocol
     @preconcurrency import WebRTC
 
@@ -52,7 +53,18 @@
             // The coordinator applies the latest mute intent before creating an offer or answer.
             audio.isEnabled = false
             peer.add(audio, streamIds: ["msgr0"])
-            connection.attach(peer: peer, audio: audio)
+            // MSGR-8.4-IOS: a video call adds ONE camera track (disabled; the coordinator enables it once camera access
+            // is granted) on its own sendrecv transceiver, so the peer's video arrives on the same transceiver's
+            // receiver. H.264 comes from RTCDefaultVideoEncoderFactory, which lists it first on iOS.
+            var video: WebRTCVideoCapture?
+            if configuration.video {
+                let source = factory.videoSource()
+                let track = factory.videoTrack(with: source, trackId: "video0")
+                track.isEnabled = false
+                peer.add(track, streamIds: ["msgr0"])
+                video = WebRTCVideoCapture(source: source, track: track)
+            }
+            connection.attach(peer: peer, audio: audio, video: video)
             return connection
         }
     }
@@ -68,37 +80,53 @@
         private var peer: RTCPeerConnection?
         private var audio: RTCAudioTrack?
         private var audioLease: UUID?
+        private var video: WebRTCVideoCapture?
         private let events: AsyncStream<PeerConnectionEvent>.Continuation
+        /// This connection's identity in `WebRTCVideoTracks`, so a late close never clears another call's renderers.
+        private let videoOwner = UUID()
 
         init(events: AsyncStream<PeerConnectionEvent>.Continuation) {
             self.events = events
         }
 
-        func attach(peer: RTCPeerConnection, audio: RTCAudioTrack) {
+        func attach(peer: RTCPeerConnection, audio: RTCAudioTrack, video: WebRTCVideoCapture?) {
             lock.withLock {
                 self.peer = peer
                 self.audio = audio
+                self.video = video
                 audioLease = WebRTCAudio.ownership.acquire()
             }
+            guard let video else { return }
+            // The video transceiver's receiver carries the peer's video (unified plan: the transceiver addTrack made
+            // is the one the remote description binds to).
+            let remote = peer.transceivers.first { $0.mediaType == .video }?.receiver.track as? RTCVideoTrack
+            WebRTCVideoTracks.publish(owner: videoOwner, local: video.track, remote: remote)
         }
 
         private var connection: RTCPeerConnection? {
             lock.withLock { peer }
         }
 
-        private static var audioOnly: RTCMediaConstraints {
-            RTCMediaConstraints(
-                mandatoryConstraints: [kRTCMediaConstraintsOfferToReceiveAudio: kRTCMediaConstraintsValueTrue],
-                optionalConstraints: nil
-            )
+        private var capture: WebRTCVideoCapture? {
+            lock.withLock { video }
+        }
+
+        /// Audio only for a voice call; audio and video for a video call.
+        private var mediaConstraints: RTCMediaConstraints {
+            var mandatory = [kRTCMediaConstraintsOfferToReceiveAudio: kRTCMediaConstraintsValueTrue]
+            if capture != nil {
+                mandatory[kRTCMediaConstraintsOfferToReceiveVideo] = kRTCMediaConstraintsValueTrue
+            }
+            return RTCMediaConstraints(mandatoryConstraints: mandatory, optionalConstraints: nil)
         }
 
         // MARK: PeerConnecting
 
         func createOffer() async throws -> String {
             guard let peer = connection else { throw Failure.description }
+            let constraints = mediaConstraints
             let offer: RTCSessionDescription = try await withCheckedThrowingContinuation { continuation in
-                peer.offer(for: Self.audioOnly) { description, error in
+                peer.offer(for: constraints) { description, error in
                     if let description, error == nil {
                         continuation.resume(returning: description)
                     } else {
@@ -112,8 +140,9 @@
 
         func createAnswer() async throws -> String {
             guard let peer = connection else { throw Failure.description }
+            let constraints = mediaConstraints
             let answer: RTCSessionDescription = try await withCheckedThrowingContinuation { continuation in
-                peer.answer(for: Self.audioOnly) { description, error in
+                peer.answer(for: constraints) { description, error in
                     if let description, error == nil {
                         continuation.resume(returning: description)
                     } else {
@@ -161,15 +190,36 @@
             lock.withLock { audio?.isEnabled = enabled }
         }
 
+        /// MSGR-8.4-IOS: starts (or stops, releasing the camera) the capturer and enables (or disables) the track.
+        func setVideoEnabled(_ enabled: Bool) async {
+            guard let capture else { return }
+            if enabled {
+                await capture.start()
+            } else {
+                await capture.stop()
+            }
+        }
+
+        /// MSGR-8.4-IOS: Flip camera — a running capturer restarts on the other device.
+        func setCameraFacing(_ facing: CameraFacing) async {
+            await capture?.select(facing)
+        }
+
         func close() async {
             let closing = lock.withLock {
                 defer {
                     peer = nil
                     audio = nil
                     audioLease = nil
+                    video = nil
                 }
-                return (peer, audioLease)
+                return (peer, audioLease, video)
             }
+            // Capture first: the camera is released before the connection goes, and the renderers let go of both
+            // tracks, so a second call starts with no capture session or renderer left over. `close` (not `stop`) also
+            // refuses a `setVideoEnabled(true)` still in flight, so a hangup during camera start-up leaves no session.
+            await closing.2?.close()
+            WebRTCVideoTracks.clear(owner: videoOwner)
             closing.0?.close()
             events.finish()
             if let lease = closing.1 {

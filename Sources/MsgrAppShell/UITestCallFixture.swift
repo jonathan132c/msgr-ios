@@ -9,9 +9,13 @@
     /// DEBUG-only (MSGR-8.3-IOS): the call path of a UI-test launch. The REAL `CallCoordinator` and
     /// `CallPresentation` run over scripted signaling (nothing is sent; every peer may be called) and a scripted peer
     /// connection that "connects" right after its offer and reports the selected candidate pair `-msgr-ui-test-call
-    /// relay|direct` names (relay by default). No network, no TURN fetch, no WebRTC. Never built in Release.
+    /// relay|direct` names (relay by default). MSGR-8.4-IOS: camera access is scripted by `-msgr-ui-test-camera
+    /// granted|denied` (granted by default) — simulators have no camera, so a video call's tiles draw initials and the
+    /// scripted peer only acknowledges the camera and flip steps. No network, no TURN fetch, no WebRTC, no capture
+    /// device. Never built in Release.
     enum UITestCallFixture {
         static let argument = "-msgr-ui-test-call"
+        static let cameraArgument = "-msgr-ui-test-camera"
 
         /// Whether the launch asked for the call fixture's pair type (any UI-test launch gets the fixture's calls).
         static var isRequested: Bool {
@@ -20,11 +24,20 @@
 
         /// The ICE candidate type the scripted connection's selected pair reports: `relay` or `host`.
         static var candidateType: String {
+            value(after: argument) == "direct" ? "host" : "relay"
+        }
+
+        /// Whether the scripted camera authorizer grants access (`-msgr-ui-test-camera denied` refuses it).
+        static var cameraGranted: Bool {
+            value(after: cameraArgument) != "denied"
+        }
+
+        private static func value(after flag: String) -> String? {
             let arguments = ProcessInfo.processInfo.arguments
-            guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1) else {
-                return "relay"
+            guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else {
+                return nil
             }
-            return arguments[index + 1] == "direct" ? "host" : "relay"
+            return arguments[index + 1]
         }
 
         @MainActor
@@ -35,7 +48,8 @@
                 peers: ScriptedPeerConnections(candidateType: candidateType),
                 configuration: { video in
                     PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
-                }
+                },
+                camera: ScriptedCamera(granted: cameraGranted)
             )
             return CallPresentation(
                 coordinator: coordinator,
@@ -65,6 +79,15 @@
         }
     }
 
+    /// Answers camera access as the launch scripted it; never shows the system prompt.
+    private struct ScriptedCamera: CameraAuthorizing {
+        let granted: Bool
+
+        func requestCameraAccess() async -> Bool {
+            granted
+        }
+    }
+
     private struct ScriptedPeerConnections: PeerConnectionFactory {
         let candidateType: String
 
@@ -76,7 +99,8 @@
         }
     }
 
-    /// Answers its own offer: connecting, the scripted selected pair, connected.
+    /// Answers its own offer: connecting, the scripted selected pair, connected. Camera steps are acknowledged with no
+    /// capture device behind them.
     private struct ScriptedPeerConnection: PeerConnecting {
         let candidateType: String
         let events: AsyncStream<PeerConnectionEvent>.Continuation
@@ -95,6 +119,8 @@
         func setRemoteDescription(_: String, isOffer _: Bool) async throws {}
         func addCandidate(_: CallContent.Candidate) async throws {}
         func setAudioEnabled(_: Bool) async {}
+        func setVideoEnabled(_: Bool) async {}
+        func setCameraFacing(_: CameraFacing) async {}
 
         func close() async {
             events.finish()

@@ -11,6 +11,30 @@ private struct InertControls: CallSessionControlling {
     func setMuted(_: Bool) async {}
     func end() async {}
     func accept() async {}
+    func setCameraEnabled(_: Bool) async {}
+    func flipCamera() async {}
+}
+
+/// The last sensitive screen the hosted view published (MSGR-8.4-IOS), signalled to the test as it arrives.
+private final class PublishedScreen: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: SensitiveScreen?
+    let arrived = XCTestExpectation(description: "the screen published its sensitive-screen registration")
+
+    var screen: SensitiveScreen? {
+        lock.withLock { value }
+    }
+
+    func record(_ screen: SensitiveScreen?) {
+        guard let screen else { return }
+        let first = lock.withLock {
+            defer { value = screen }
+            return value == nil
+        }
+        if first {
+            arrived.fulfill()
+        }
+    }
 }
 
 /// MSGR-8.3-IOS: the call screen hosted in an AppKit window on macOS, one model state at a time (the simulator UI
@@ -18,22 +42,46 @@ private struct InertControls: CallSessionControlling {
 @MainActor
 final class CallScreenRenderTests: XCTestCase {
     private static let screen = CGSize(width: 390, height: 844)
-    private func model(direction: CallDirection = .outgoing) -> CallModel {
+    private func model(
+        direction: CallDirection = .outgoing,
+        isVideo: Bool = false,
+        videoSurface: CallVideoSurface? = nil
+    ) -> CallModel {
         let fixedNow = Date(timeIntervalSince1970: 1_800_000_000)
         return CallModel(
             callId: "call-1",
             peerName: "Mara Okafor",
             tintIndex: 3,
             direction: direction,
+            isVideo: isVideo,
+            videoSurface: videoSurface,
             controls: InertControls(),
             now: { fixedNow }
         )
     }
 
-    private func draw(_ model: CallModel) throws -> Data {
+    /// Stands in for the WebRTC renderers: a flat fill per feed, recording which feeds the screen asked for.
+    private final class FakeRenderers: @unchecked Sendable {
+        private let lock = NSLock()
+        private var asked: Set<CallVideoFeed> = []
+
+        var feeds: Set<CallVideoFeed> {
+            lock.withLock { asked }
+        }
+
+        var surface: CallVideoSurface {
+            CallVideoSurface { [self] feed in
+                lock.withLock { _ = asked.insert(feed) }
+                return AnyView(feed == .remote ? MsgrColor.surface : MsgrColor.accent)
+            }
+        }
+    }
+
+    private func draw(_ model: CallModel, published: PublishedScreen? = nil) throws -> Data {
         let host = NSHostingView(
             rootView: CallScreenView(model: model)
                 .environment(\.msgrBlockScreenshots, false)
+                .onPreferenceChange(MsgrSensitiveScreenKey.self) { screen in published?.record(screen) }
         )
         let window = NSWindow(
             contentRect: CGRect(origin: .zero, size: Self.screen),
@@ -67,5 +115,72 @@ final class CallScreenRenderTests: XCTestCase {
 
     func testAnIncomingCallDrawsAccept() throws {
         XCTAssertNotEqual(try draw(model()), try draw(model(direction: .incoming)))
+    }
+
+    // MARK: MSGR-8.4-IOS
+
+    func testAVideoCallDrawsItsOwnLayoutAndTheCameraStateRedraws() throws {
+        let voice = try draw(model())
+        let video = model(isVideo: true)
+        let cameraOff = try draw(video)
+        XCTAssertNotEqual(voice, cameraOff, "a video call drew the voice layout")
+        XCTAssertEqual(cameraOff, try draw(model(isVideo: true)))
+
+        video.apply(.camera(.on))
+        XCTAssertNotEqual(cameraOff, try draw(video), "turning the camera on did not redraw the self-view")
+    }
+
+    /// The remote tile always hosts the injected renderer; the self-view hosts the camera preview ONLY while the camera
+    /// is on — a denied or off camera never draws a live preview.
+    func testTheRenderersAreHostedAndTheLocalPreviewOnlyWhileTheCameraIsOn() throws {
+        let renderers = FakeRenderers()
+        let denied = model(isVideo: true, videoSurface: renderers.surface)
+        denied.apply(.camera(.denied))
+        let deniedPixels = try draw(denied)
+        XCTAssertEqual(renderers.feeds, [.remote], "a denied camera drew a local preview")
+        XCTAssertNotEqual(deniedPixels, try draw(model(isVideo: true)), "the remote renderer was not hosted")
+
+        let live = model(isVideo: true, videoSurface: renderers.surface)
+        live.apply(.camera(.on))
+        XCTAssertNotEqual(deniedPixels, try draw(live))
+        XCTAssertEqual(renderers.feeds, [.remote, .local])
+
+        let voice = model(videoSurface: renderers.surface)
+        XCTAssertNil(voice.videoSurface, "a voice call kept the video renderers")
+    }
+
+    /// AC4's sensitive-screen registration, observed where SwiftUI publishes it: both layouts register `.call`.
+    func testVoiceAndVideoCallScreensRegisterAsTheSensitiveCallScreen() async throws {
+        for isVideo in [false, true] {
+            let published = PublishedScreen()
+            _ = try draw(model(isVideo: isVideo), published: published)
+            await fulfillment(of: [published.arrived], timeout: 5)
+            XCTAssertEqual(published.screen, .call, "video: \(isVideo)")
+        }
+    }
+
+    func testTheSelfViewRestsInTheCornerAndADragStaysInsideTheRemoteTile() {
+        let container = CGSize(width: 366, height: 600)
+        let size = CGSize(width: CallStyle.selfViewWidth, height: CallStyle.selfViewHeight)
+        let inset = CallStyle.selfViewInset
+
+        let moved = CallSelfViewPlacement.clamped(
+            offset: .zero, translation: CGSize(width: -100, height: 200),
+            container: container, size: size, inset: inset
+        )
+        XCTAssertEqual(moved, CGSize(width: -100, height: 200), "a drag inside the tile moved by its translation")
+
+        let flung = CallSelfViewPlacement.clamped(
+            offset: moved, translation: CGSize(width: -1000, height: 1000),
+            container: container, size: size, inset: inset
+        )
+        XCTAssertEqual(flung.width, -(container.width - size.width - 2 * inset))
+        XCTAssertEqual(flung.height, container.height - size.height - 2 * inset)
+
+        let back = CallSelfViewPlacement.clamped(
+            offset: flung, translation: CGSize(width: 5000, height: -5000),
+            container: container, size: size, inset: inset
+        )
+        XCTAssertEqual(back, .zero, "the self-view left the tile past its resting corner")
     }
 }

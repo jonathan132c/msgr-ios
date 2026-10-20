@@ -8,7 +8,8 @@ import Observation
 ///
 /// Invariants: it holds the peer's display name, never an aci; the relayed / direct line is whatever the selected
 /// candidate pair said (`transport`), never inferred from a preference; the duration counts from the moment the call
-/// connected, on the injected clock.
+/// connected, on the injected clock; the camera (MSGR-8.4-IOS) reads `.on` only after the coordinator said so, so a
+/// pending or denied permission never shows an active camera.
 @MainActor
 @Observable
 public final class CallModel: Identifiable {
@@ -18,9 +19,17 @@ public final class CallModel: Identifiable {
     public let initials: String
     public let tintIndex: Int
     public let direction: CallDirection
+    /// MSGR-8.4-IOS: whether this is a video call (camera and Flip controls, the remote video tile and self-view).
+    public let isVideo: Bool
+    /// The renderers of a video call's tiles; nil draws initials only.
+    public let videoSurface: CallVideoSurface?
     public private(set) var phase: CallPhase
     public private(set) var transport: CallTransportState = .unknown
     public private(set) var isMuted = false
+    /// The outgoing camera as the coordinator last reported it. Starts `.off` and becomes `.on` ONLY on the
+    /// coordinator's word, so a pending or denied permission never shows an active camera.
+    public private(set) var camera: CallCameraState = .off
+    public private(set) var facing: CameraFacing = .front
     public private(set) var connectedAt: Date?
 
     @ObservationIgnored private let controls: any CallSessionControlling
@@ -31,6 +40,8 @@ public final class CallModel: Identifiable {
         peerName: String,
         tintIndex: Int,
         direction: CallDirection,
+        isVideo: Bool = false,
+        videoSurface: CallVideoSurface? = nil,
         controls: any CallSessionControlling,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
@@ -39,6 +50,8 @@ public final class CallModel: Identifiable {
         initials = AvatarMonogram.initials(for: peerName)
         self.tintIndex = tintIndex
         self.direction = direction
+        self.isVideo = isVideo
+        self.videoSurface = isVideo ? videoSurface : nil
         phase = direction == .outgoing ? .outgoingRinging : .incomingRinging
         self.controls = controls
         self.now = now
@@ -59,6 +72,12 @@ public final class CallModel: Identifiable {
             transport = state
         case let .muted(muted):
             isMuted = muted
+        case let .camera(state):
+            guard isVideo else { return }
+            camera = state
+        case let .facing(next):
+            guard isVideo else { return }
+            facing = next
         case .ended:
             phase = .ended
         }
@@ -72,6 +91,23 @@ public final class CallModel: Identifiable {
         let target = !isMuted
         isMuted = target
         await controls.setMuted(target)
+    }
+
+    /// Turn camera on / off (MSGR-8.4-IOS). Turning it off shows off at once; turning it on waits for the
+    /// coordinator's `.camera(.on)` — never claimed before the track is live, and never while access is denied.
+    public func toggleCamera() async {
+        guard canControlCamera else { return }
+        let target = !camera.isActive
+        if !target {
+            camera = .off
+        }
+        await controls.setCameraEnabled(target)
+    }
+
+    /// Flip camera (MSGR-8.4-IOS); the new facing arrives as a `.facing` update once the capturer switched.
+    public func flipCamera() async {
+        guard canControlCamera else { return }
+        await controls.flipCamera()
     }
 
     /// End (or decline) the call.
@@ -101,7 +137,7 @@ public final class CallModel: Identifiable {
     /// The state line at `date`: the phase, or the running duration once connected.
     public func stateText(at date: Date) -> String {
         let elapsed = connectedAt.map { Int(date.timeIntervalSince($0).rounded(.down)) }
-        return CallPresenter.stateText(phase: phase, elapsedSeconds: elapsed)
+        return CallPresenter.stateText(phase: phase, elapsedSeconds: elapsed, isVideo: isVideo)
     }
 
     /// The state line now.
@@ -109,8 +145,18 @@ public final class CallModel: Identifiable {
         stateText(at: now())
     }
 
-    /// The self tile's caption.
+    /// The self tile's caption: "Camera off" (" · muted") unless the camera is on.
     public var selfCaption: String {
-        CallPresenter.selfCaption(isMuted: isMuted)
+        CallPresenter.selfCaption(isMuted: isMuted, cameraActive: camera.isActive)
+    }
+
+    /// Whether the camera and Flip controls act: a video call that is not ringing in and not over.
+    public var canControlCamera: Bool {
+        isVideo && phase != .ended && phase != .incomingRinging
+    }
+
+    /// Whether the self-view shows the live camera preview (only while the camera is on).
+    public var showsLocalVideo: Bool {
+        isVideo && camera.isActive
     }
 }

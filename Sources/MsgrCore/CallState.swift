@@ -62,6 +62,35 @@ public enum CallTransportState: Equatable, Sendable {
     }
 }
 
+/// Which camera a video call captures from (MSGR-8.4-IOS). Flip camera switches between the two; a call starts on the
+/// front camera.
+public enum CameraFacing: String, Equatable, Hashable, Sendable {
+    case front
+    case back
+
+    /// The other camera.
+    public var flipped: CameraFacing {
+        self == .front ? .back : .front
+    }
+}
+
+/// What this device's camera is doing in a call (MSGR-8.4-IOS), as the coordinator reports it and the call screen
+/// shows it. Distinguishes a user turning the camera off from the camera being unavailable because access was denied,
+/// so a denied permission can never read as an active camera.
+public enum CallCameraState: String, Equatable, Hashable, Sendable {
+    /// No outgoing video: a voice call, or the user turned the camera off.
+    case off
+    /// Camera access is denied: no outgoing video, and turning the camera on asks again instead of claiming it is on.
+    case denied
+    /// The outgoing video track is enabled and the capturer is running.
+    case on
+
+    /// Whether the outgoing video track is live. True ONLY for `.on`.
+    public var isActive: Bool {
+        self == .on
+    }
+}
+
 /// The running call duration as the call screen shows it: `m:ss` below an hour, `h:mm:ss` from an hour on. Negative
 /// input reads as zero.
 public enum CallDurationFormatter {

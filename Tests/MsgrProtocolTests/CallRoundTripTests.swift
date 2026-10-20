@@ -86,6 +86,60 @@ final class CallRoundTripTests: XCTestCase {
         try assertRelaySeesNoPlaintext(between: alice, and: bob)
     }
 
+    /// MSGR-8.4-IOS AC1: Video call goes through the SAME production path — the offer, Bob's answer and the trickled
+    /// candidates are `call` ciphertext through the two real Signal sessions, every step decrypts with `video: true`,
+    /// and both sides' peer connections are configured for video (the WebRTC conformer adds its camera track there).
+    func testAVideoCallsOfferAnswerAndCandidatesCarryVideoOverTheSameEncryptedPath() async throws {
+        let (alice, bob) = try await pair()
+        let aliceMedia = FakePeerFactory()
+        let bobMedia = FakePeerFactory()
+        let aliceCamera = ScriptedCamera(true)
+        let bobCamera = ScriptedCamera(true)
+        let (aliceCalls, aliceReceived) = await CallFixture.coordinator(
+            for: alice,
+            peers: aliceMedia,
+            camera: aliceCamera
+        )
+        let (bobCalls, bobReceived) = await CallFixture.coordinator(for: bob, peers: bobMedia, camera: bobCamera)
+
+        let session = try await aliceCalls.startVideoCall(peerAci: bob.aci)
+        XCTAssertTrue(session.video)
+        XCTAssertEqual(aliceCamera.asks, 1, "camera access was not asked in context")
+        XCTAssertEqual(try alice.batches(to: bob.aci).last?.messages.map(\.type), ["call"])
+
+        _ = try await bob.processor.process(XCTUnwrap(CallFixture.envelopes(from: alice, to: bob).last))
+        let offer = try XCTUnwrap(bobReceived.signals.last?.content)
+        XCTAssertEqual(offer.type, .offer)
+        XCTAssertTrue(offer.video, "the encrypted offer did not carry video=true")
+        XCTAssertEqual(bobCamera.asks, 0, "a ringing call asked for the camera before Accept")
+
+        await bobCalls.accept(callId: session.callId)
+        XCTAssertEqual(bobCamera.asks, 1)
+        let ice = try XCTUnwrap(CallContent(
+            callId: session.callId,
+            type: .ice,
+            candidates: [CallFixture.candidate(1)],
+            video: true
+        ))
+        try await bob.sender.sendCall(ice, to: alice.aci)
+        for envelope in try CallFixture.envelopes(from: bob, to: alice) {
+            _ = try await alice.processor.process(envelope)
+        }
+
+        XCTAssertEqual(aliceReceived.signals.map(\.content.type), [.answer, .ice])
+        XCTAssertTrue(aliceReceived.signals.allSatisfy(\.content.video), "an answer / ICE step lost the video flag")
+        let alicePeer = try XCTUnwrap(aliceMedia.peers.first)
+        let bobPeer = try XCTUnwrap(bobMedia.peers.first)
+        XCTAssertTrue(alicePeer.configuration.video && bobPeer.configuration.video)
+        XCTAssertEqual(Self.remoteSteps(of: alicePeer), [
+            .setRemoteDescription(CallFixture.answerSDP, isOffer: false),
+            .addCandidate(CallFixture.candidate(1)),
+        ])
+        XCTAssertTrue(alicePeer.calls.contains(.setVideoEnabled(true)), "Alice's camera track was never enabled")
+        XCTAssertTrue(bobPeer.calls.contains(.setVideoEnabled(true)), "Bob's camera track was never enabled")
+        try assertRelaySeesNoPlaintext(between: alice, and: bob)
+    }
+
     /// What the peer's remote side set on `peer`: remote descriptions and added candidates, in order.
     private static func remoteSteps(of peer: FakePeerConnection) -> [FakePeerConnection.Call] {
         peer.calls.filter { call in

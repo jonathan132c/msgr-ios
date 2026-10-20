@@ -114,5 +114,11 @@
             guard let calls = await MainActor.run(body: { CallPresentation.current }) else { return }
             try await calls.startVoiceCall(conversationID: conversationID)
         }
+
+        /// MSGR-8.4-IOS: the same fixture presentation, with video (scripted camera access, no capture device).
+        func startVideoCall(conversationID: String) async throws {
+            guard let calls = await MainActor.run(body: { CallPresentation.current }) else { return }
+            try await calls.startVideoCall(conversationID: conversationID)
+        }
     }
 #endif

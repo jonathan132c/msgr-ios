@@ -767,3 +767,52 @@ targeted host proof with `swift test --filter 'Call|TurnCredentialCache'`; the f
   preference).
 - A screenshot or screen recording of either call screen shows black / the shield (Block screenshots on).
 - Nothing of an SDP, an ICE candidate or the TURN password appears in the Xcode console or the device log.
+
+## MSGR-8.4-IOS — relayed video call
+
+Live check of a foreground 1:1 VIDEO call over the same encrypted signaling and coturn relay as the voice call above.
+`CallRoundTripTests` (the encrypted offer / answer / ICE carry `video: true` through two real Signal sessions),
+`CallVideoTests` (camera access asked in context, the video seam driven only for video calls, a denied camera that is
+never reported active, Flip, End releasing the capture session and no duplicate on the next call),
+`CallVideoOrderingTests` (the latest camera intent wins across suspensions), `CallShutdownTests`, `CallWiringTests`,
+`CallModelTests` and `CallScreenRenderTests` (including the `.call` sensitive-screen registration of the video layout)
+run on every `swift test`; `CallScreenUITests` drives the video screen over the scripted fixture
+(`-msgr-ui-test-call relay|direct`, `-msgr-ui-test-camera granted|denied`). A simulator has no camera, so none of them
+sees a real frame; only this procedure exercises the real camera, H.264 and the RTCMTLVideoView renderers through a
+real relay. **Status: documented, not yet executed** — no observation below has been recorded on a device; record the
+date, devices, build and what was actually seen when it is run. MSGR-8.5-IOS extends this procedure for CallKit and
+must keep it.
+
+**Actions**
+
+1. Prepare two REAL iPhones (A and B) exactly as in steps 1–3 of "MSGR-8.3-IOS — relayed voice call" (local server with
+   coturn, different networks, accepted conversation, **Always relay calls** on). On A, reset the camera permission
+   (Settings → General → Transfer or Reset iPhone → Reset → Reset Location & Privacy) so the prompt appears again.
+2. On A: open the conversation with B and tap **Video call**. Allow camera access when the system asks (microphone too).
+   On B: the call screen rings as **Incoming video call**; tap **Accept** and allow camera access.
+3. Leave the call up for at least 30 s; on A drag the small self-view to the opposite corner.
+4. On A tap **Turn camera off**, wait 5 s, then **Turn camera on**. Then tap **Flip camera** twice.
+5. On A tap **Mute microphone**, speak, then tap it again.
+6. On B tap **End**. Immediately place a second video call from A and End it again.
+7. On B: Settings → msgr → Camera off. From A place a video call; on B tap **Accept**.
+
+**Expected observation**
+
+- Step 2: the camera prompt appears on A only after the Video call tap (never at launch), and on B only after Accept.
+  Both screens show the peer's name, **Encrypted · relayed** once a pair is selected, the peer's live video in the
+  large tile and this phone's own camera in the small self-view (outlined while the camera is on). The server log shows
+  only `call` envelopes and `GET /v1/calling/turn`; coturn shows allocations from both phones.
+- In a debug build, `RTCPeerConnection.statistics` on both phones shows an outbound `video` RTP stream whose codec is
+  `video/H264` next to the `audio/opus` one, and the selected candidate pair's local candidate type `relay`.
+- Step 3: the self-view follows the finger and stays inside the remote tile.
+- Step 4: B's large tile stops receiving A's video while A's camera is off — the renderer keeps no live picture (the
+  call schema has no "remote camera off" signal, so B may see a held last frame or an empty tile; record which) — and
+  A's self tile reads **Camera off**; video resumes after the second tap. Each Flip switches A's preview and B's view between the front and back cameras.
+- Step 5: B stops hearing A while muted; the video continues.
+- Step 6: both screens close; the camera indicator (green dot) on A goes out within a couple of seconds of each End,
+  and the second call shows exactly one preview — never a frozen frame from the first call.
+- Step 7: B's call connects with audio both ways; B's self tile reads **Camera off**, the camera button's VoiceOver
+  value reads **Camera access denied**, tapping it never turns the camera on, and nothing crashes. A still hears B; A's
+  large tile shows no live video from B.
+- A screenshot or screen recording of either call screen shows black / the shield (Block screenshots on).
+- Nothing of an SDP, an ICE candidate or the TURN password appears in the Xcode console or the device log.

@@ -48,4 +48,22 @@ final class CallStyleTests: XCTestCase {
         XCTAssertEqual(CallPresenter.stateText(phase: .connected, elapsedSeconds: 3725), "1:02:05")
         XCTAssertEqual(CallPresenter.stateText(phase: .outgoingRinging, elapsedSeconds: nil), "Calling…")
     }
+
+    /// MSGR-8.4-IOS: the video controls' copy (the artboard's "Turn camera on") and the self-view's tokens.
+    func testTheVideoCopyAndSelfViewTokens() {
+        XCTAssertEqual(CallPresenter.cameraLabel(.off), "Turn camera on")
+        XCTAssertEqual(CallPresenter.cameraLabel(.denied), "Turn camera on")
+        XCTAssertEqual(CallPresenter.cameraLabel(.on), "Turn camera off")
+        XCTAssertEqual(CallPresenter.flipLabel, "Flip camera")
+        XCTAssertEqual(CallPresenter.cameraValue(.on), "Camera on")
+        XCTAssertEqual(CallPresenter.cameraValue(.off), "Camera off")
+        XCTAssertEqual(CallPresenter.facingValue(.front), "Front camera")
+        let ringing = CallPresenter.stateText(phase: .incomingRinging, elapsedSeconds: nil, isVideo: true)
+        XCTAssertEqual(ringing, "Incoming video call")
+        XCTAssertEqual(CallStyle.selfViewWidth, MsgrMetric.callSelfViewWidth)
+        XCTAssertEqual(CallStyle.selfViewHeight, MsgrMetric.callSelfViewHeight)
+        XCTAssertGreaterThanOrEqual(CallStyle.selfViewHeight, MsgrMetric.minHitTarget, "the self-view is draggable")
+        XCTAssertEqual(CallStyle.selfViewBorder, MsgrColor.accent)
+        XCTAssertEqual(CallStyle.selfViewInset, CallStyle.captionInset)
+    }
 }

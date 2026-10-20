@@ -36,20 +36,24 @@ public final class CallPresentation {
     @ObservationIgnored private let resolvePeer: @Sendable (_ conversationID: String) async throws -> String
     @ObservationIgnored private let describePeer: @Sendable (_ aci: String) -> Peer
     @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let videoSurface: CallVideoSurface?
     @ObservationIgnored private var subscription: Task<Void, Never>?
     @ObservationIgnored private var stopped = false
 
     /// `resolvePeer` maps a conversation to the peer a call may be placed to (throwing when none may be);
-    /// `describePeer` an aci to its on-screen name and tint.
+    /// `describePeer` an aci to its on-screen name and tint; `videoSurface` draws a video call's tiles (MSGR-8.4-IOS,
+    /// the app target's WebRTC renderers; nil draws initials only).
     public init(
         coordinator: CallCoordinator,
         resolvePeer: @escaping @Sendable (String) async throws -> String,
         describePeer: @escaping @Sendable (String) -> Peer,
+        videoSurface: CallVideoSurface? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.coordinator = coordinator
         self.resolvePeer = resolvePeer
         self.describePeer = describePeer
+        self.videoSurface = videoSurface
         self.now = now
     }
 
@@ -74,6 +78,16 @@ public final class CallPresentation {
         let peer = try await resolvePeer(conversationID)
         guard !stopped else { throw CallStartFailure.notAllowed }
         try await coordinator.startVoiceCall(peerAci: peer)
+    }
+
+    /// Places a video call in `conversationID` (the header's Video call, MSGR-8.4-IOS): the same coordinator, asking
+    /// for camera access in context; the screen appears with its `.outgoing`.
+    public func startVideoCall(conversationID: String) async throws {
+        guard !stopped else { throw CallStartFailure.notAllowed }
+        await start()
+        let peer = try await resolvePeer(conversationID)
+        guard !stopped else { throw CallStartFailure.notAllowed }
+        try await coordinator.startVideoCall(peerAci: peer)
     }
 
     /// Account teardown closes media before credentials disappear and retires this coordinator permanently.
@@ -103,6 +117,10 @@ public final class CallPresentation {
             screen(for: callId)?.apply(.transport(transport))
         case let .muted(callId, muted):
             screen(for: callId)?.apply(.muted(muted))
+        case let .camera(callId, camera):
+            screen(for: callId)?.apply(.camera(camera))
+        case let .facing(callId, facing):
+            screen(for: callId)?.apply(.facing(facing))
         case let .ended(callId, _):
             guard let model = screen(for: callId) else { return }
             model.apply(.ended)
@@ -124,6 +142,8 @@ public final class CallPresentation {
             peerName: peer.name,
             tintIndex: peer.tintIndex,
             direction: session.direction,
+            isVideo: session.video,
+            videoSurface: videoSurface,
             controls: CoordinatorCallControls(coordinator: coordinator, callId: session.callId),
             now: now
         )
@@ -146,6 +166,14 @@ struct CoordinatorCallControls: CallSessionControlling {
 
     func accept() async {
         await coordinator.accept(callId: callId)
+    }
+
+    func setCameraEnabled(_ enabled: Bool) async {
+        await coordinator.setCameraEnabled(enabled, callId: callId)
+    }
+
+    func flipCamera() async {
+        await coordinator.flipCamera(callId: callId)
     }
 }
 

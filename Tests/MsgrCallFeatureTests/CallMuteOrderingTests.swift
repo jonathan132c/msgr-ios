@@ -77,4 +77,6 @@ private final class DelayedMuteControls: CallSessionControlling, @unchecked Send
 
     func end() async {}
     func accept() async {}
+    func setCameraEnabled(_: Bool) async {}
+    func flipCamera() async {}
 }

@@ -1,5 +1,6 @@
 import Foundation
 import MsgrAPI
+import MsgrCore
 @testable import MsgrProtocol
 import XCTest
 
@@ -12,6 +13,10 @@ final class FakePeerConnection: PeerConnecting, @unchecked Sendable {
         case setRemoteDescription(String, isOffer: Bool)
         case addCandidate(CallContent.Candidate)
         case setAudioEnabled(Bool)
+        /// MSGR-8.4-IOS: the outgoing video track (and its capture session) enabled or disabled.
+        case setVideoEnabled(Bool)
+        /// MSGR-8.4-IOS: the capture camera selected.
+        case setCameraFacing(CameraFacing)
         case close
     }
 
@@ -21,17 +26,28 @@ final class FakePeerConnection: PeerConnecting, @unchecked Sendable {
     let offerSDP: String
     let answerSDP: String
     private let events: AsyncStream<PeerConnectionEvent>.Continuation
+    /// The factory's capture-session ledger (MSGR-8.4-IOS): a session opens on `setVideoEnabled(true)` and is released
+    /// by `setVideoEnabled(false)` or `close()`, as the real capturer is.
+    private let captures: CaptureLedger?
+    private var capturing = false
 
     init(
         configuration: PeerConnectionConfiguration,
         events: AsyncStream<PeerConnectionEvent>.Continuation,
         offerSDP: String,
-        answerSDP: String
+        answerSDP: String,
+        captures: CaptureLedger? = nil
     ) {
         self.configuration = configuration
         self.events = events
         self.offerSDP = offerSDP
         self.answerSDP = answerSDP
+        self.captures = captures
+    }
+
+    /// Whether this connection holds a capture session now.
+    var isCapturing: Bool {
+        lock.withLock { capturing }
     }
 
     var calls: [Call] {
@@ -69,8 +85,87 @@ final class FakePeerConnection: PeerConnecting, @unchecked Sendable {
         record(.setAudioEnabled(enabled))
     }
 
+    func setVideoEnabled(_ enabled: Bool) async {
+        record(.setVideoEnabled(enabled))
+        setCapturing(enabled)
+    }
+
+    func setCameraFacing(_ facing: CameraFacing) async {
+        record(.setCameraFacing(facing))
+    }
+
     func close() async {
         record(.close)
+        setCapturing(false)
+    }
+
+    private func setCapturing(_ on: Bool) {
+        let changed = lock.withLock {
+            defer { capturing = on }
+            return capturing != on
+        }
+        guard changed else { return }
+        if on {
+            captures?.opened()
+        } else {
+            captures?.released()
+        }
+    }
+}
+
+/// Counts live capture sessions across every connection a factory built (MSGR-8.4-IOS), and the most ever alive at
+/// once — the "a second call creates no duplicate capture session" signal.
+final class CaptureLedger: @unchecked Sendable {
+    private let lock = NSLock()
+    private var live = 0
+    private var peak = 0
+    private var opens = 0
+
+    var liveSessions: Int {
+        lock.withLock { live }
+    }
+
+    var peakSessions: Int {
+        lock.withLock { peak }
+    }
+
+    var openedSessions: Int {
+        lock.withLock { opens }
+    }
+
+    func opened() {
+        lock.withLock {
+            live += 1
+            opens += 1
+            peak = max(peak, live)
+        }
+    }
+
+    func released() {
+        lock.withLock { live -= 1 }
+    }
+}
+
+/// Answers camera access as scripted (MSGR-8.4-IOS) and counts the asks; `answers` are used in order, the last one
+/// repeating.
+final class ScriptedCamera: CameraAuthorizing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var answers: [Bool]
+    private var asked = 0
+
+    init(_ answers: Bool...) {
+        self.answers = answers.isEmpty ? [true] : answers
+    }
+
+    var asks: Int {
+        lock.withLock { asked }
+    }
+
+    func requestCameraAccess() async -> Bool {
+        lock.withLock {
+            asked += 1
+            return answers.count > 1 ? answers.removeFirst() : answers[0]
+        }
     }
 }
 
@@ -81,6 +176,8 @@ final class FakePeerFactory: PeerConnectionFactory, @unchecked Sendable {
     private var built: [FakePeerConnection] = []
     let offerSDP: String
     let answerSDP: String
+    /// Every connection's capture sessions (MSGR-8.4-IOS).
+    let captures = CaptureLedger()
 
     init(offerSDP: String = CallFixture.offerSDP, answerSDP: String = CallFixture.answerSDP) {
         self.offerSDP = offerSDP
@@ -99,7 +196,8 @@ final class FakePeerFactory: PeerConnectionFactory, @unchecked Sendable {
             configuration: configuration,
             events: events,
             offerSDP: offerSDP,
-            answerSDP: answerSDP
+            answerSDP: answerSDP,
+            captures: captures
         )
         lock.withLock { built.append(peer) }
         return peer
@@ -153,6 +251,7 @@ enum CallFixture {
         for party: MessagingParty,
         peers: FakePeerFactory,
         alwaysRelay: Bool = false,
+        camera: ScriptedCamera = ScriptedCamera(true),
         clock: PreKeyClock = .system
     ) async -> (coordinator: CallCoordinator, recorder: RecordingCallHandler) {
         party.server.on(turnRoute, .json(200, turnJSON))
@@ -163,6 +262,7 @@ enum CallFixture {
                 turn: TurnCredentialCache(client: party.server.client, clock: clock),
                 alwaysRelay: { alwaysRelay }
             ),
+            camera: camera,
             clock: clock
         )
         let recorder = RecordingCallHandler(forwardingTo: coordinator)

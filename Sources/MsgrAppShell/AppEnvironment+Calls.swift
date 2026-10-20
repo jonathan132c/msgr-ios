@@ -1,13 +1,16 @@
+import AVFoundation
 import Foundation
 import MsgrAPI
+import MsgrCallFeature
 import MsgrCore
 import MsgrDesign
 import MsgrProtocol
 import MsgrStorage
 
 /// Where call media comes from (MSGR-8.3-IOS). The app target installs the iOS-only MsgrCalls target's WebRTC factory
-/// (`ShellView(callMedia:)`); SwiftPM never links WebRTC, so without one — `swift test`, previews — a call fails to
-/// create its peer connection instead of reaching a media stack that is not there.
+/// and, for video calls (MSGR-8.4-IOS), its renderers (`ShellView(callMedia:callVideo:)`); SwiftPM never links WebRTC,
+/// so without them — `swift test`, previews — a call fails to create its peer connection instead of reaching a media
+/// stack that is not there, and a video tile draws initials only.
 public enum CallMedia {
     private static let slot = FactorySlot()
 
@@ -17,18 +20,34 @@ public enum CallMedia {
         slot.install(factory)
     }
 
+    /// Installs the process's video renderers (the first non-nil one wins).
+    public static func install(video: CallVideoSurface?) {
+        guard let video else { return }
+        slot.install(video: video)
+    }
+
     /// The installed factory, or one that refuses every peer connection.
     static var factory: any PeerConnectionFactory {
         slot.factory ?? UnavailablePeerConnections()
     }
 
-    /// `@unchecked Sendable`: the lock guards the one mutable slot.
+    /// The installed video renderers, if any.
+    static var videoSurface: CallVideoSurface? {
+        slot.video
+    }
+
+    /// `@unchecked Sendable`: the lock guards the mutable slots.
     private final class FactorySlot: @unchecked Sendable {
         private let lock = NSLock()
         private var installed: (any PeerConnectionFactory)?
+        private var installedVideo: CallVideoSurface?
 
         var factory: (any PeerConnectionFactory)? {
             lock.withLock { installed }
+        }
+
+        var video: CallVideoSurface? {
+            lock.withLock { installedVideo }
         }
 
         func install(_ factory: any PeerConnectionFactory) {
@@ -38,6 +57,27 @@ public enum CallMedia {
                 }
             }
         }
+
+        func install(video: CallVideoSurface) {
+            lock.withLock {
+                if installedVideo == nil {
+                    installedVideo = video
+                }
+            }
+        }
+    }
+}
+
+/// Camera access for video calls (MSGR-8.4-IOS), asked in context — when a video call is placed or accepted, or the
+/// camera is turned on — never at launch. Already authorized answers at once; not yet determined shows the system
+/// prompt (NSCameraUsageDescription, project.yml); denied or restricted is `false`, so the call stays audio-only.
+struct LiveCameraAuthorizer: CameraAuthorizing {
+    func requestCameraAccess() async -> Bool {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        if status == .notDetermined {
+            return await AVCaptureDevice.requestAccess(for: .video)
+        }
+        return status == .authorized
     }
 }
 
@@ -204,7 +244,8 @@ extension AppEnvironment {
             let coordinator = CallCoordinator(
                 signaling: signaling,
                 peers: CallMedia.factory,
-                configuration: configuration
+                configuration: configuration,
+                camera: LiveCameraAuthorizer()
             )
             return CallStack(coordinator: coordinator, signaling: signaling)
         }
@@ -226,7 +267,8 @@ extension AppEnvironment {
         let presentation = CallPresentation(
             coordinator: stack.coordinator,
             resolvePeer: { conversationID in try await signaling.callPeer(conversationID: conversationID) },
-            describePeer: { aci in signaling.describe(aci: aci) }
+            describePeer: { aci in signaling.describe(aci: aci) },
+            videoSurface: CallMedia.videoSurface
         )
         CallPresentation.current = presentation
         return presentation

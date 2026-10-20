@@ -1,7 +1,8 @@
 import Foundation
 import MsgrCore
 
-/// The call screen's copy (MSGR-8.3-IOS), pure so `CallPresenterTests` pins every string.
+/// The call screen's copy (MSGR-8.3-IOS; MSGR-8.4-IOS adds the video controls), pure so `CallPresenterTests` pins every
+/// string.
 public enum CallPresenter {
     public static let muteLabel = "Mute microphone"
     public static let unmuteLabel = "Unmute microphone"
@@ -14,14 +15,24 @@ public enum CallPresenter {
     /// The accessibility value of the Mute button: what the audio track is doing.
     public static let microphoneOn = "Microphone on"
     public static let microphoneOff = "Microphone off"
+    /// MSGR-8.4-IOS: the camera control (the artboard's "Turn camera on").
+    public static let cameraOnLabel = "Turn camera on"
+    public static let cameraOffLabel = "Turn camera off"
+    public static let flipLabel = "Flip camera"
+    /// The accessibility value of the camera control: what the outgoing video is doing.
+    public static let cameraActiveValue = "Camera on"
+    public static let cameraDeniedValue = "Camera access denied"
+    /// The accessibility value of Flip camera.
+    public static let frontCamera = "Front camera"
+    public static let backCamera = "Back camera"
 
     /// The line under the status: the phase, or the running duration once connected.
-    public static func stateText(phase: CallPhase, elapsedSeconds: Int?) -> String {
+    public static func stateText(phase: CallPhase, elapsedSeconds: Int?, isVideo: Bool = false) -> String {
         switch phase {
         case .outgoingRinging:
             "Calling…"
         case .incomingRinging:
-            "Incoming voice call"
+            isVideo ? "Incoming video call" : "Incoming voice call"
         case .connecting:
             "Connecting…"
         case .connected:
@@ -31,8 +42,29 @@ public enum CallPresenter {
         }
     }
 
-    /// The self tile's caption: "Camera off", with " · muted" while muted (the artboard's "Jonas · muted").
-    public static func selfCaption(isMuted: Bool) -> String {
-        isMuted ? cameraOff + mutedSuffix : cameraOff
+    /// The self tile's caption: "Camera off", with " · muted" while muted (the artboard's "Jonas · muted"); while the
+    /// camera is on, "You" (" · muted").
+    public static func selfCaption(isMuted: Bool, cameraActive: Bool = false) -> String {
+        let base = cameraActive ? you : cameraOff
+        return isMuted ? base + mutedSuffix : base
+    }
+
+    /// The camera control's label: what a tap does.
+    public static func cameraLabel(_ camera: CallCameraState) -> String {
+        camera.isActive ? cameraOffLabel : cameraOnLabel
+    }
+
+    /// The camera control's accessibility value: on, off or denied.
+    public static func cameraValue(_ camera: CallCameraState) -> String {
+        switch camera {
+        case .on: cameraActiveValue
+        case .off: cameraOff
+        case .denied: cameraDeniedValue
+        }
+    }
+
+    /// Flip camera's accessibility value: the camera in use.
+    public static func facingValue(_ facing: CameraFacing) -> String {
+        facing == .front ? frontCamera : backCamera
     }
 }

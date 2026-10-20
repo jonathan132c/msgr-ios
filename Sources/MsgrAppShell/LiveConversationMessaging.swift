@@ -205,6 +205,14 @@ actor LiveConversationMessaging: ConversationMessaging {
         try await calls.startVoiceCall(conversationID: conversationID)
     }
 
+    /// Video call (MSGR-8.4-IOS): the same presentation and coordinator, with video.
+    func startVideoCall(conversationID: String) async throws {
+        guard let calls = await MainActor.run(body: { CallPresentation.current }) else {
+            throw CallStartFailure.peerConnectionFailed
+        }
+        try await calls.startVideoCall(conversationID: conversationID)
+    }
+
     func resolve() throws -> Parts {
         if let parts {
             return parts

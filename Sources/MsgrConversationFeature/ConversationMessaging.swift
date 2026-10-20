@@ -55,6 +55,12 @@ public protocol ConversationMessaging: Sendable {
     /// Places a voice call to the conversation's 1:1 peer and presents the call screen. Throws when no call can be
     /// placed (a group, a pending request, a blocked peer, another call active, no relay credentials).
     func startVoiceCall(conversationID: String) async throws
+
+    // MARK: MSGR-8.4-IOS
+
+    /// Places a video call to the conversation's 1:1 peer through the same call coordinator (camera access asked in
+    /// context; denied leaves an audio call) and presents the call screen. Throws like `startVoiceCall`.
+    func startVideoCall(conversationID: String) async throws
 }
 
 public extension ConversationMessaging {
@@ -160,4 +166,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func setTimer(conversationID _: String, seconds _: Int) async throws {}
 
     public func startVoiceCall(conversationID _: String) async throws {}
+
+    public func startVideoCall(conversationID _: String) async throws {}
 }
