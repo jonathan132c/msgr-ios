@@ -52,7 +52,8 @@ public struct ConversationView: View {
                 onBack: onBack,
                 onVerify: openHeaderDestination,
                 onBlock: blockAction,
-                onTimer: timerAction
+                onTimer: timerAction,
+                onVoiceCall: voiceCallAction
             )
             pinnedAndMessages
             ComposerView(model: model)
@@ -66,8 +67,7 @@ public struct ConversationView: View {
             model.isVisible = true
         }
         .onDisappear {
-            model.isVisible = false
-            model.stop()
+            model.screenDisappeared()
         }
         .onChange(of: scenePhase) { _, phase in
             model.isAppActive = phase == .active
@@ -86,8 +86,10 @@ public struct ConversationView: View {
         }
         #if os(iOS)
         .fullScreenCover(isPresented: viewingOnce) { viewOnceViewer }
+        .fullScreenCover(isPresented: viewingImage) { imageViewer }
         #else
         .sheet(isPresented: viewingOnce) { viewOnceViewer }
+        .sheet(isPresented: viewingImage) { imageViewer }
         #endif
         .navigationDestination(isPresented: isShowingSafetyNumber) {
             if let safetyNumber {
@@ -165,6 +167,28 @@ public struct ConversationView: View {
         }
     }
 
+    /// MSGR-5.9-IOS: the image viewer is up while a photo is presented; however it is dismissed, its bytes are
+    /// dropped. A cover leaves the message list in place, so closing it returns to the same position.
+    private var viewingImage: Binding<Bool> {
+        Binding(get: { model.imageViewer != nil }, set: {
+            if !$0 {
+                model.closeImageViewer()
+            }
+        })
+    }
+
+    @ViewBuilder
+    private var imageViewer: some View {
+        if model.imageViewer != nil {
+            ImageViewer(
+                content: model.imageViewerContent,
+                blockScreenshots: blockScreenshots,
+                onRetry: { model.retryImage() },
+                onClose: { model.closeImageViewer() }
+            )
+        }
+    }
+
     private var isShowingSafetyNumber: Binding<Bool> {
         Binding(
             get: { safetyNumber != nil },
@@ -208,6 +232,14 @@ public struct ConversationView: View {
     private var timerAction: (() -> Void)? {
         guard model.composerMode != .messageRequest, model.composerMode != .blocked else { return nil }
         return { timer = model.makeTimerModel() }
+    }
+
+    /// The header's Voice call (MSGR-8.3-IOS): nil (disabled) unless the model offers it — a 1:1 chat that is accepted,
+    /// unblocked and trusted. The shell presents the call screen once the call is placed.
+    private var voiceCallAction: (() -> Void)? {
+        guard model.canStartVoiceCall else { return nil }
+        let model = model
+        return { Task { await model.startVoiceCall() } }
     }
 
     /// The pinned banner over the message list; a tap scrolls to the pinned message and advances the counter.

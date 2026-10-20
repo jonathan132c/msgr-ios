@@ -25,19 +25,49 @@
         /// `-msgr-ui-test-app-lock locked`: the launch starts behind the app lock (MSGR-4.8-IOS).
         static let appLockArgument = "-msgr-ui-test-app-lock"
 
-        /// Whether the launch asks to start locked.
+        /// Whether the launch asks to start locked (`locked`, or `relock`).
         static func forcesAppLock(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            ["locked", "relock"].contains(appLockValue(arguments: arguments))
+        }
+
+        /// `-msgr-ui-test-app-lock relock` (MSGR-5.9-IOS): starts locked like `locked`, and EVERY trip to the
+        /// background then counts as longer than `AppLockController.grace`, so returning to the app locks it again
+        /// without the test waiting 30 s. Lets a UI test drive the real lock path over an open screen.
+        static func relocksOnEveryBackground(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            appLockValue(arguments: arguments) == "relock"
+        }
+
+        private static func appLockValue(arguments: [String]) -> String? {
             guard let index = arguments.firstIndex(of: appLockArgument), arguments.indices.contains(index + 1) else {
-                return false
+                return nil
             }
-            return arguments[index + 1] == "locked"
+            return arguments[index + 1]
+        }
+
+        /// The `relock` launch's lock clock: the monotonic clock, moved past the grace period at every read, so any
+        /// background stay (one read on entering, one on returning) exceeds it.
+        @MainActor
+        static func relockingClock() -> () -> ContinuousClock.Instant {
+            let step = Duration.seconds(AppLockController.grace + 1)
+            var skipped: Duration = .zero
+            return {
+                skipped += step
+                return ContinuousClock.now + skipped
+            }
         }
 
         /// The UI-test device owner: it can authenticate, refuses the FIRST evaluation (the one the lock screen asks
         /// for on appear, standing in for a cancelled Face ID sheet) and accepts every later one (the Unlock button).
+        /// With `alternating` (the `relock` launch) it refuses every odd evaluation, so each time the lock screen
+        /// reappears it stays up until Unlock is tapped.
         final class Authenticator: DeviceOwnerAuthenticating, @unchecked Sendable {
             private let lock = NSLock()
+            private let alternating: Bool
             private var evaluations = 0
+
+            init(alternating: Bool = false) {
+                self.alternating = alternating
+            }
 
             func canAuthenticate() -> Bool {
                 true
@@ -46,7 +76,7 @@
             func authenticate(reason _: String) async -> Bool {
                 lock.withLock {
                     evaluations += 1
-                    return evaluations > 1
+                    return alternating ? evaluations.isMultiple(of: 2) : evaluations > 1
                 }
             }
         }
@@ -144,8 +174,8 @@
             case conversation
             /// The same chat with three pins (after a fourth released the oldest) and reactions (MSGR-5.7-IOS).
             case conversationPinned = "conversation-pinned"
-            /// The same chat plus an incoming view-once photo and an incoming 42-second voice message, their bytes
-            /// sealed into the throwaway attachment store (MSGR-5.5-IOS).
+            /// The same chat plus an incoming view-once photo, an incoming 42-second voice message (MSGR-5.5-IOS) and
+            /// an incoming ordinary photo (MSGR-5.9-IOS), their bytes sealed into the throwaway attachment store.
             case conversationAttachments = "conversation-attachments"
             /// The same chat plus an incoming and an outgoing message with two web links each and a decoy message
             /// whose text only looks like links (`ConversationFixture.seedLinks`, MSGR-5.11-IOS).
@@ -269,13 +299,22 @@
             attachmentStore: EncryptedAttachmentStore
         ) throws(MsgrStorageError) {
             guard let photo = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.photo()),
-                  let voice = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.voice())
+                  let voice = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.voice()),
+                  let ordinaryPhoto = try? attachmentStore.storeOutgoing(plaintext:
+                      ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-image-unavailable")
+                          ? Data([0]) : UITestFixtureMedia.photo())
             else { throw .couldNotOpenDatabase }
             try ConversationFixture.seedAttachments(
                 messages: MessageStore(database: database),
                 calendar: fixtureCalendar,
                 viewOncePhoto: photo,
                 voice: voice
+            )
+            // MSGR-5.9-IOS: an ordinary stored photo, the thumbnail the image viewer opens.
+            try ConversationFixture.seedPhoto(
+                messages: MessageStore(database: database),
+                calendar: fixtureCalendar,
+                photo: ordinaryPhoto
             )
             UITestAttachmentProbe.recordViewOncePhoto(attachmentStore.url(for: photo.fileID))
         }

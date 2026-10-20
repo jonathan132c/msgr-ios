@@ -1,6 +1,7 @@
 import MsgrAPI
 import MsgrChatsFeature
 import MsgrDesign
+import MsgrProtocol
 import MsgrRegistration
 import MsgrSecurity
 import MsgrSettingsFeature
@@ -48,6 +49,9 @@ import SwiftUI
 ///
 /// Message links (MSGR-5.11-IOS) open in the system browser (`MessageLinkOpening`); a DEBUG UI-test launch installs
 /// `UITestOpenURLProbe`'s recorder in its place, so no test ever leaves the app.
+///
+/// Calls (MSGR-8.3-IOS): a registered device owns ONE `CallPresentation` over the process's ONE `CallCoordinator`
+/// (the same one live delivery hands incoming call steps to); its active call is presented full screen over the tabs.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -59,9 +63,14 @@ public struct ShellView: View {
     @State private var foregroundStarted = false
     /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
     @State private var groupJoin: GroupJoinState?
+    /// The active-call presentation (MSGR-8.3-IOS): the call screen over the tabs while a call is up.
+    @State private var calls: CallPresentation?
     @Environment(\.scenePhase) private var scenePhase
 
-    public init() {
+    /// `callMedia` is the app target's WebRTC peer-connection factory (MsgrCalls, iOS only, MSGR-8.3-IOS); without one
+    /// a call cannot create its peer connection.
+    public init(callMedia: (any PeerConnectionFactory)? = nil) {
+        CallMedia.install(callMedia)
         let environment = AppEnvironment.launch
         TabBarStyle.install()
         #if DEBUG
@@ -84,6 +93,7 @@ public struct ShellView: View {
             let expiry = environment.makeExpiryJob()
             live?.expiryJob = expiry
             _expiryJob = State(initialValue: expiry)
+            _calls = State(initialValue: environment.makeCalls(credential: credential))
         }
     }
 
@@ -109,21 +119,7 @@ public struct ShellView: View {
             case .registered:
                 if preKeySetup?.state == .reregisterRequired {
                     ReregisterRequiredView {
-                        StartupTrace.record(.reregisterRequested)
-                        let signingOut = delivery
-                        Task { await signingOut?.signOut() }
-                        NotificationRoute.shared.clear()
-                        delivery = nil
-                        foregroundStarted = false
-                        AppEnvironment.launch.credentialStore.clear()
-                        preKeySetup = nil
-                        chatList?.stop()
-                        chatList = nil
-                        expiryJob?.deactivate()
-                        expiryJob = nil
-                        appLock = nil
-                        privacy = nil
-                        route = .needsRegistration
+                        Task { await reregister() }
                     }
                 } else if let appLock, appLock.isLocked {
                     AppLockView(controller: appLock)
@@ -146,6 +142,8 @@ public struct ShellView: View {
                             FinishingSetupBanner()
                         }
                     }
+                    .callPresentation(calls)
+                    .task { await calls?.start() }
                 }
             }
         }
@@ -192,6 +190,27 @@ public struct ShellView: View {
     }
 
     /// Both registration and recovery build the existing account's normal services exactly once.
+    @MainActor
+    private func reregister() async {
+        StartupTrace.record(.reregisterRequested)
+        await calls?.stop()
+        await delivery?.signOut()
+        NotificationRoute.shared.clear()
+        delivery = nil
+        foregroundStarted = false
+        AppEnvironment.launch.credentialStore.clear()
+        preKeySetup = nil
+        chatList?.stop()
+        chatList = nil
+        expiryJob?.deactivate()
+        expiryJob = nil
+        appLock = nil
+        privacy = nil
+        calls = nil
+        CallPresentation.current = nil
+        route = .needsRegistration
+    }
+
     private func installRegistration(_ credential: DeviceCredential) {
         let environment = AppEnvironment.launch
         environment.prepareProfiles(credential: credential)
@@ -208,6 +227,7 @@ public struct ShellView: View {
         let expiry = environment.makeExpiryJob()
         live?.expiryJob = expiry
         expiryJob = expiry
+        calls = environment.makeCalls(credential: credential)
         route = .registered(credential)
         setup?.start()
         activateServices()

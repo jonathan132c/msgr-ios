@@ -1,0 +1,33 @@
+{
+  "originHash" : "bece2c85ce8a98969500ba5bbeef00d8f74cc87f463b2c8495a4a163a2bbb0c9",
+  "pins" : [
+    {
+      "identity" : "grdb.swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/duckduckgo/GRDB.swift",
+      "state" : {
+        "revision" : "46098847eeabdb008f238bef5750a8e64097b6ed",
+        "version" : "3.0.0"
+      }
+    },
+    {
+      "identity" : "libsignal-client-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/jonathan132c/libsignal-client-swift",
+      "state" : {
+        "revision" : "9349136f50ad8315e0ef1ef53855be4e6db46e6b",
+        "version" : "0.105.0"
+      }
+    },
+    {
+      "identity" : "webrtc",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/stasel/WebRTC",
+      "state" : {
+        "revision" : "b4f5a90c887bde68512b8f1a6d684b27b5597b76",
+        "version" : "125.0.0"
+      }
+    }
+  ],
+  "version" : 3
+}

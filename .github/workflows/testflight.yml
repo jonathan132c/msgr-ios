@@ -54,7 +54,7 @@ jobs:
     runs-on: [self-hosted, macOS, nightly]
     timeout-minutes: 90
     env:
-      PROJECT: Msgr.xcodeproj
+      WORKSPACE: xcode/Msgr.xcworkspace
       SCHEME: Msgr
       TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -81,7 +81,7 @@ jobs:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
           BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
-          xcodebuild archive -quiet -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+          xcodebuild archive -quiet -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
@@ -94,6 +94,8 @@ jobs:
         run: |
           python3 .github/testflight/version.py verify "$RUNNER_TEMP/app.xcarchive" \
             --app-version "$APP_VERSION" --build-number "$BUILD_NUMBER"
+      - name: Verify required call frameworks in the archived app
+        run: python3 .github/testflight/check_call_frameworks.py "$RUNNER_TEMP/app.xcarchive/Products/Applications/Msgr.app"
       - name: Upload to TestFlight
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \

@@ -20,6 +20,8 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case report
         case attachment(AttachmentDraft)
         case setTimer(conversationID: String, seconds: Int)
+        case retryAttachment(messageID: String, position: Int)
+        case voiceCall(conversationID: String)
     }
 
     /// Thrown by a `sendText` that was told to fail.
@@ -114,6 +116,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         record(.report)
     }
 
+    func startVoiceCall(conversationID: String) async throws {
+        record(.voiceCall(conversationID: conversationID))
+    }
+
     func sendAttachment(conversationID _: String, draft: AttachmentDraft) async throws {
         let failure = lock.withLock {
             defer { nextAttachmentRefusal = nil }
@@ -132,6 +138,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
             return fetchWaiters
         }
         waiters.forEach { $0.fulfill() }
+    }
+
+    func retryAttachment(conversationID _: String, messageID: String, position: Int) async {
+        record(.retryAttachment(messageID: messageID, position: position))
     }
 
     /// The conversations whose pending downloads were requested, in order.
@@ -166,24 +176,6 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
             return ready
         }
         ready.forEach { $0.fulfill() }
-    }
-}
-
-/// A clock the test moves by hand.
-final class TestNow: @unchecked Sendable {
-    private let lock = NSLock()
-    private var current: Date
-
-    init(_ start: Date) {
-        current = start
-    }
-
-    var now: Date {
-        lock.withLock { current }
-    }
-
-    func advance(seconds: TimeInterval) {
-        lock.withLock { current = current.addingTimeInterval(seconds) }
     }
 }
 
@@ -261,11 +253,47 @@ final class FakeAttachmentAccess: ConversationAttachmentAccess, @unchecked Senda
         lock.withLock { consumed }
     }
 
-    func imageData(messageID _: String, position _: Int) async throws -> Data {
-        try lock.withLock { () throws -> Data in
-            guard let photo else { throw Missing() }
-            return photo
+    /// MSGR-5.9-IOS: every `imageData` call, as `"<messageID>#<position>"`, in order.
+    private var reads: [String] = []
+    private var failingReads = 0
+    private var readWaiters: [(count: Int, expectation: XCTestExpectation)] = []
+
+    var imageReads: [String] {
+        lock.withLock { reads }
+    }
+
+    /// Makes the next `count` `imageData` calls record themselves, then throw `Missing`.
+    func failNextImageReads(_ count: Int) {
+        lock.withLock { failingReads = count }
+    }
+
+    /// Fulfils `expectation` once `imageData` was called at least `count` times (now or later).
+    func fulfill(_ expectation: XCTestExpectation, whenImageReads count: Int) {
+        let already = lock.withLock {
+            if reads.count >= count {
+                return true
+            }
+            readWaiters.append((count, expectation))
+            return false
         }
+        if already {
+            expectation.fulfill()
+        }
+    }
+
+    func imageData(messageID: String, position: Int) async throws -> Data {
+        let (result, ready) = lock.withLock { () -> (Data?, [XCTestExpectation]) in
+            reads.append("\(messageID)#\(position)")
+            let fails = failingReads > 0
+            failingReads = max(failingReads - 1, 0)
+            let count = reads.count
+            let ready = readWaiters.filter { $0.count <= count }.map(\.expectation)
+            readWaiters.removeAll { $0.count <= count }
+            return (fails ? nil : photo, ready)
+        }
+        ready.forEach { $0.fulfill() }
+        guard let result else { throw Missing() }
+        return result
     }
 
     func openTempFile(messageID _: String, position _: Int) async throws -> URL {
@@ -317,84 +345,5 @@ final class FakeRecorder: VoiceRecording, @unchecked Sendable {
 
     func discard(_: RecordedVoice) async {
         lock.withLock { events.append("discard") }
-    }
-}
-
-/// A `SafetyNumberVerifying` that records every call and answers from `number` (or throws `loadError`). `onAccept`
-/// lets a test apply the accept to a real store, so the model's observed snapshot changes the way the live seam
-/// would make it change. `compare` is byte equality with `number.scannable`.
-final class RecordingSafetyNumbers: SafetyNumberVerifying, @unchecked Sendable {
-    enum Call: Equatable {
-        case load
-        case compare(Data)
-        case setVerified(Bool)
-        case accept(conversationID: String)
-    }
-
-    private let lock = NSLock()
-    private var recorded: [Call] = []
-    private var number: SafetyNumber
-    private let loadError: (any Error)?
-    private let onAccept: @Sendable () throws -> Void
-    private var waiters: [(condition: ([Call]) -> Bool, expectation: XCTestExpectation)] = []
-
-    init(number: SafetyNumber, loadError: (any Error)? = nil, onAccept: @escaping @Sendable () throws -> Void = {}) {
-        self.number = number
-        self.loadError = loadError
-        self.onAccept = onAccept
-    }
-
-    var calls: [Call] {
-        lock.withLock { recorded }
-    }
-
-    /// Fulfils `expectation` as soon as `condition` holds for the recorded calls (now or after a later call).
-    func fulfill(_ expectation: XCTestExpectation, when condition: @escaping ([Call]) -> Bool) {
-        let holds = lock.withLock {
-            if condition(recorded) {
-                return true
-            }
-            waiters.append((condition, expectation))
-            return false
-        }
-        if holds {
-            expectation.fulfill()
-        }
-    }
-
-    func safetyNumber(conversationID _: String) async throws -> SafetyNumber {
-        record(.load)
-        if let loadError {
-            throw loadError
-        }
-        return lock.withLock { number }
-    }
-
-    func compare(scanned: Data, conversationID _: String) async throws -> SafetyNumberComparison {
-        record(.compare(scanned))
-        return scanned == lock.withLock { number.scannable } ? .match : .mismatch
-    }
-
-    func setVerified(_ verified: Bool, conversationID _: String) async throws {
-        lock.withLock {
-            number = SafetyNumber(digits: number.digits, scannable: number.scannable, isVerified: verified)
-        }
-        record(.setVerified(verified))
-    }
-
-    func acceptSafetyNumberChange(conversationID: String) async throws {
-        try onAccept()
-        record(.accept(conversationID: conversationID))
-    }
-
-    private func record(_ call: Call) {
-        let ready = lock.withLock {
-            recorded.append(call)
-            let calls = recorded
-            let ready = waiters.filter { $0.condition(calls) }.map(\.expectation)
-            waiters.removeAll { $0.condition(calls) }
-            return ready
-        }
-        ready.forEach { $0.fulfill() }
     }
 }

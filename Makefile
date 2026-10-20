@@ -47,7 +47,8 @@ plist-check:
 # App-hosted font tests + UI tests on a simulator — the gate's last leg: the shell/screen criteria live here and
 # `swift test` cannot reach them (no app bundle, no fonts registered, no launched app).
 uitest: xcodeproj
-	xcodebuild test -project Msgr.xcodeproj -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)'
+	xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)'
+	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
 
 # THE gate. CI runs the same legs with the tools installed; locally an absent tool is skipped, never failed —
 # but a present tool's failure always fails the gate. `lint-selftest` proves the swiftlint leg can go red.

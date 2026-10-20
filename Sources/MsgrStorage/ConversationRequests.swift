@@ -19,6 +19,17 @@ public struct ConversationAccess: Equatable, Sendable {
     }
 }
 
+/// A direct conversation's id and title, without its peer's aci (MSGR-8.3-IOS).
+public struct DirectConversationSummary: Equatable, Sendable {
+    public let id: String
+    public let title: String?
+
+    public init(id: String, title: String?) {
+        self.id = id
+        self.title = title
+    }
+}
+
 /// The message-request and block reads the protocol layer needs (MSGR-5.7-IOS).
 public extension MessageStore {
     /// `conversationID`'s request state and block flag. Throws `.conversationNotFound` for an unknown id.
@@ -33,6 +44,37 @@ public extension MessageStore {
         guard let row else { throw .conversationNotFound }
         guard let state = ConversationRequestState(rawValue: row["request_state"]) else { throw .corruptRecord }
         return ConversationAccess(requestState: state, isBlocked: row["blocked"])
+    }
+
+    /// The request state and block flag of `aci`'s direct conversation (any case), nil when there is none.
+    /// MSGR-8.3-IOS: a call is placed to, and rings from, only a peer whose conversation is accepted and unblocked.
+    func access(aci: String) throws(MsgrStorageError) -> ConversationAccess? {
+        let row = try read { db in
+            try Row.fetchOne(
+                db,
+                sql: """
+                SELECT request_state, blocked FROM conversations WHERE kind = 'direct' AND recipient_aci = ?
+                """,
+                arguments: [aci.lowercased()]
+            )
+        }
+        guard let row else { return nil }
+        guard let state = ConversationRequestState(rawValue: row["request_state"]) else { throw .corruptRecord }
+        return ConversationAccess(requestState: state, isBlocked: row["blocked"])
+    }
+
+    /// `aci`'s direct conversation id and display title (MSGR-8.3-IOS: the call screen's peer name and tint), nil when
+    /// there is no conversation. A nil title means the caller shows "Unknown" — never the aci.
+    func directConversationSummary(aci: String) throws(MsgrStorageError) -> DirectConversationSummary? {
+        let row = try read { db in
+            try Row.fetchOne(
+                db,
+                sql: "SELECT id, title FROM conversations WHERE kind = 'direct' AND recipient_aci = ?",
+                arguments: [aci.lowercased()]
+            )
+        }
+        guard let row else { return nil }
+        return DirectConversationSummary(id: row["id"], title: row["title"])
     }
 
     /// Whether `aci` (any case) is blocked here: its direct conversation carries the block flag. Inside an envelope's

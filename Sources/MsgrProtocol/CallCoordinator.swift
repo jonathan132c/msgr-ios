@@ -1,0 +1,360 @@
+import Foundation
+import MsgrCore
+
+/// The ONE production call state machine (MSGR-8.3-IOS): foreground 1:1 voice calls over `PeerConnecting`, signaled
+/// through `CallSignaling` (the Signal session, envelope type `call`), every transition scoped to a `callId`.
+/// MSGR-8.4-IOS (video), MSGR-8.5-IOS (CallKit / PushKit) and MSGR-8.6-IOS (history / minimize) drive and observe THIS
+/// coordinator — `startVoiceCall` / `accept` / `hangup` / `setMuted`, `events()` and `activeSession` — rather than
+/// building a parallel one.
+///
+/// Invariants:
+/// - At most one call is active. An offer with another `callId` while one is active gets exactly ONE `busy` for that
+///   `callId` (repeats are not answered again) and the active call — its peer connection, phase and tracks — is not
+///   touched.
+/// - An offer whose envelope timestamp is more than `staleOfferAge` (60 s) before the clock is never presented and
+///   starts no media: it publishes `.missed` once per `callId`.
+/// - TURN credentials are fetched (`configuration`) BEFORE the peer connection is created, so Always relay calls'
+///   `.relay` policy is in force before ICE gathering: a host or server-reflexive candidate is never gathered or sent.
+/// - The relayed / direct state comes ONLY from the peer connection's selected candidate pair.
+/// - A matching `hangup` (either side) or `busy` ends the call: the peer connection is closed (media released) and
+///   `.ended` is published. Steps for any other `callId` are ignored.
+/// - Calls ring from, and go to, only accepted and unblocked direct conversations (`CallSignaling.allowsCall`).
+/// - Local candidates are held until this side's offer / answer was sent; remote ones until the remote description is
+///   set — so neither side ever sees a candidate for a call it does not know yet.
+/// - Nothing here logs; SDPs and candidates live only in memory and in the encrypted documents.
+public actor CallCoordinator: CallEnvelopeHandling {
+    /// An offer older than this (envelope server timestamp vs the clock) is stale: missed, never rung.
+    public static let staleOfferAge: TimeInterval = 60
+
+    /// The peer connection configuration for a call (`video`): TURN credentials plus the relay policy.
+    public typealias ConfigurationSource = @Sendable (_ video: Bool) async throws -> PeerConnectionConfiguration
+
+    let signaling: any CallSignaling
+    let peers: any PeerConnectionFactory
+    let configuration: ConfigurationSource
+    let clock: PreKeyClock
+    var active: ActiveCall?
+    private(set) var isShutdown = false
+    /// Call ids already answered `busy` or reported missed, so a redelivered offer is never answered twice.
+    var answeredBusy: Set<String> = []
+    var reportedMissed: Set<String> = []
+    private var subscribers: [UUID: AsyncStream<CallEvent>.Continuation] = [:]
+
+    public init(
+        signaling: any CallSignaling,
+        peers: any PeerConnectionFactory,
+        configuration: @escaping ConfigurationSource,
+        clock: PreKeyClock = .system
+    ) {
+        self.signaling = signaling
+        self.peers = peers
+        self.configuration = configuration
+        self.clock = clock
+    }
+
+    /// The production configuration source: `turn`'s (cached) credentials, and the relay policy read from
+    /// `alwaysRelay` — the persisted Always relay calls preference — each time a peer connection is about to be built.
+    public static func configurationSource(
+        turn: TurnCredentialCache,
+        alwaysRelay: @escaping @Sendable () -> Bool
+    ) -> ConfigurationSource {
+        { video in
+            let credentials = try await turn.credentials()
+            return PeerConnectionConfiguration.make(turn: credentials, alwaysRelay: alwaysRelay(), video: video)
+        }
+    }
+
+    // MARK: - Observation
+
+    /// Every event from now on, in order. Cancelling the consuming task unsubscribes.
+    public func events() -> AsyncStream<CallEvent> {
+        let (stream, continuation) = AsyncStream<CallEvent>.makeStream(bufferingPolicy: .unbounded)
+        guard !isShutdown else {
+            continuation.finish()
+            return stream
+        }
+        let id = UUID()
+        subscribers[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            guard let self else { return }
+            Task { await self.unsubscribe(id) }
+        }
+        return stream
+    }
+
+    private func unsubscribe(_ id: UUID) {
+        subscribers[id] = nil
+    }
+
+    func publish(_ event: CallEvent) {
+        for continuation in subscribers.values {
+            continuation.yield(event)
+        }
+    }
+
+    /// The active call, if any: what a presenter (or CallKit, MSGR-8.5-IOS) shows and returns to.
+    public var activeSession: CallSession? {
+        active?.session
+    }
+
+    /// The active call's phase, if any.
+    public var activePhase: CallPhase? {
+        active?.phase
+    }
+
+    // MARK: - Outgoing
+
+    /// Places a voice call to `peerAci`: TURN credentials, then the peer connection, then the encrypted offer.
+    @discardableResult
+    public func startVoiceCall(peerAci: String) async throws(CallStartFailure) -> CallSession {
+        guard !isShutdown else { throw .notAllowed }
+        guard active == nil else { throw .callInProgress }
+        let peer = peerAci.lowercased()
+        guard await signaling.allowsCall(with: peer), !isShutdown else { throw .notAllowed }
+        guard active == nil else { throw .callInProgress }
+        let session = CallSession(
+            callId: UUID().uuidString.lowercased(),
+            peerAci: peer,
+            direction: .outgoing,
+            video: false
+        )
+        active = ActiveCall(session: session, phase: .outgoingRinging)
+        // Presented at once; a call that cannot be placed follows with `.ended(.failed)`.
+        publish(.outgoing(session))
+        let offer: String
+        do {
+            try await connect(session)
+            guard let connection = active?.peer, active?.session.callId == session.callId else {
+                throw CallStartFailure.peerConnectionFailed
+            }
+            offer = try await connection.createOffer()
+        } catch {
+            await finish(session.callId, reason: .failed, notifyPeer: false)
+            throw (error as? CallStartFailure) ?? .peerConnectionFailed
+        }
+        try requireActiveCall(session.callId)
+        guard let content = CallContent.offer(callId: session.callId, sdp: offer, video: session.video) else {
+            await finish(session.callId, reason: .failed, notifyPeer: false)
+            throw .peerConnectionFailed
+        }
+        do throws(MessageSendFailure) {
+            try await signaling.sendCall(content, to: peer)
+        } catch {
+            await finish(session.callId, reason: .failed, notifyPeer: false)
+            throw .signalingFailed
+        }
+        try requireActiveCall(session.callId)
+        await localDescriptionSent(session.callId)
+        try requireActiveCall(session.callId)
+        return session
+    }
+
+    // MARK: - User actions (by callId)
+
+    /// Accepts the ringing incoming call `callId`: TURN, the peer connection, the remote offer, then the answer.
+    public func accept(callId: String) async {
+        guard let call = active, call.session.callId == callId, call.phase == .incomingRinging,
+              let offer = call.remoteOffer else { return }
+        setPhase(.connecting, callId: callId)
+        do {
+            try await connect(call.session)
+            guard let connection = active?.peer, active?.session.callId == callId else { return }
+            try await connection.setRemoteDescription(offer, isOffer: true)
+            guard active?.session.callId == callId else { return }
+            await remoteDescriptionSet(callId)
+            guard active?.session.callId == callId else { return }
+            let answer = try await connection.createAnswer()
+            guard active?.session.callId == callId else { return }
+            guard let content = CallContent.answer(callId: callId, sdp: answer, video: call.session.video) else {
+                throw CallStartFailure.peerConnectionFailed
+            }
+            try await signaling.sendCall(content, to: call.session.peerAci)
+            await localDescriptionSent(callId)
+        } catch {
+            await finish(callId, reason: .failed, notifyPeer: true)
+        }
+    }
+
+    /// Ends (or declines) `callId` on this side and tells the peer.
+    public func hangup(callId: String) async {
+        await finish(callId, reason: .hangup, notifyPeer: true)
+    }
+
+    /// Mutes or unmutes the outgoing audio of `callId`.
+    public func setMuted(_ muted: Bool, callId: String) async {
+        guard var call = active, call.session.callId == callId else { return }
+        call.muted = muted
+        active = call
+        await reconcileAudio(callId: callId)
+        guard active?.session.callId == callId, active?.muted == muted else { return }
+        publish(.muted(callId: callId, muted))
+    }
+
+    // MARK: - Shared steps
+
+    /// Builds `session`'s peer connection from a freshly sourced configuration and starts consuming its events.
+    private func connect(_ session: CallSession) async throws {
+        let config: PeerConnectionConfiguration
+        do {
+            config = try await configuration(session.video)
+        } catch {
+            throw CallStartFailure.turnUnavailable
+        }
+        guard active?.session.callId == session.callId else { throw CallStartFailure.peerConnectionFailed }
+        let (stream, continuation) = AsyncStream<PeerConnectionEvent>.makeStream(bufferingPolicy: .unbounded)
+        let connection: any PeerConnecting
+        do {
+            connection = try await peers.makePeerConnection(configuration: config, events: continuation)
+        } catch {
+            continuation.finish()
+            throw CallStartFailure.peerConnectionFailed
+        }
+        guard var call = active, call.session.callId == session.callId else {
+            continuation.finish()
+            await connection.close()
+            throw CallStartFailure.peerConnectionFailed
+        }
+        call.peer = connection
+        call.peerEvents = continuation
+        let callId = session.callId
+        call.eventTask = Task { [weak self] in
+            for await event in stream {
+                await self?.peerEvent(event, callId: callId)
+            }
+        }
+        active = call
+        await reconcileAudio(callId: session.callId)
+        guard active?.session.callId == session.callId else { throw CallStartFailure.peerConnectionFailed }
+    }
+
+    /// Ends `callId` if it is the active call: tells the peer (`notifyPeer`), closes the peer connection (media
+    /// released) and publishes `.ended`. A no-op for any other id.
+    func finish(_ callId: String, reason: CallEndReason, notifyPeer: Bool) async {
+        guard let call = active, call.session.callId == callId else { return }
+        active = nil
+        call.eventTask?.cancel()
+        call.peerEvents?.finish()
+        await call.peer?.close()
+        if notifyPeer, let hangup = CallContent.hangup(callId: callId, video: call.session.video) {
+            try? await signaling.sendCall(hangup, to: call.session.peerAci)
+        }
+        publish(.ended(callId: callId, reason))
+    }
+
+    func setPhase(_ phase: CallPhase, callId: String) {
+        guard var call = active, call.session.callId == callId, call.phase != phase else { return }
+        call.phase = phase
+        active = call
+        publish(.phase(callId: callId, phase))
+    }
+
+    /// This side's offer / answer is out: trickle the candidates gathered meanwhile, then every later one at once.
+    func localDescriptionSent(_ callId: String) async {
+        guard var call = active, call.session.callId == callId else { return }
+        call.localDescriptionSent = true
+        let held = call.pendingLocal
+        call.pendingLocal = []
+        active = call
+        await sendCandidates(held, call: call.session)
+    }
+
+    /// The peer's offer / answer is set: add the candidates it trickled meanwhile.
+    func remoteDescriptionSet(_ callId: String) async {
+        guard var call = active, call.session.callId == callId else { return }
+        call.remoteDescriptionSet = true
+        let held = call.pendingRemote
+        call.pendingRemote = []
+        active = call
+        for candidate in held {
+            try? await call.peer?.addCandidate(candidate)
+        }
+    }
+
+    func sendCandidates(_ candidates: [CallContent.Candidate], call session: CallSession) async {
+        guard !candidates.isEmpty,
+              let content = CallContent.ice(callId: session.callId, candidates: candidates, video: session.video)
+        else { return }
+        try? await signaling.sendCall(content, to: session.peerAci)
+    }
+
+    /// One event of `callId`'s peer connection, in order.
+    private func peerEvent(_ event: PeerConnectionEvent, callId: String) async {
+        guard var call = active, call.session.callId == callId else { return }
+        switch event {
+        case let .localCandidate(candidate):
+            if call.localDescriptionSent {
+                await sendCandidates([candidate], call: call.session)
+            } else {
+                call.pendingLocal.append(candidate)
+                active = call
+            }
+        case let .selectedCandidatePair(localType, remoteType):
+            let transport = CallTransportState(localCandidateType: localType, remoteCandidateType: remoteType)
+            guard transport != call.transport else { return }
+            call.transport = transport
+            active = call
+            publish(.transport(callId: callId, transport))
+        case .state(.connecting):
+            setPhase(.connecting, callId: callId)
+        case .state(.connected):
+            setPhase(.connected, callId: callId)
+        case .state(.failed):
+            await finish(callId, reason: .failed, notifyPeer: true)
+        }
+    }
+}
+
+extension CallCoordinator {
+    private func requireActiveCall(_ callId: String) throws(CallStartFailure) {
+        guard active?.session.callId == callId else { throw .peerConnectionFailed }
+    }
+
+    /// An account teardown is terminal; suspended work can never reopen this coordinator.
+    public func shutdown() async {
+        guard !isShutdown else { return }
+        isShutdown = true
+        if let callId = active?.session.callId {
+            // Account revocation must finish locally without waiting on the old credential's network.
+            await finish(callId, reason: .hangup, notifyPeer: false)
+        }
+        for continuation in subscribers.values {
+            continuation.finish()
+        }
+        subscribers.removeAll()
+    }
+
+    /// Apply the latest intent after every suspension, including mute requests made before a peer exists.
+    private func reconcileAudio(callId: String) async {
+        while let call = active, call.session.callId == callId, let peer = call.peer {
+            let muted = call.muted
+            await peer.setAudioEnabled(!muted)
+            guard let current = active, current.session.callId == callId else { return }
+            if current.muted == muted {
+                return
+            }
+        }
+    }
+}
+
+/// The active call's state, owned by `CallCoordinator`.
+struct ActiveCall {
+    var session: CallSession
+    var phase: CallPhase
+    var peer: (any PeerConnecting)?
+    var peerEvents: AsyncStream<PeerConnectionEvent>.Continuation?
+    var eventTask: Task<Void, Never>?
+    /// An incoming call's offer SDP, held until Accept.
+    var remoteOffer: String?
+    var remoteDescriptionSet = false
+    var pendingRemote: [CallContent.Candidate] = []
+    var localDescriptionSent = false
+    var pendingLocal: [CallContent.Candidate] = []
+    var muted = false
+    var transport: CallTransportState = .unknown
+
+    init(session: CallSession, phase: CallPhase, remoteOffer: String? = nil) {
+        self.session = session
+        self.phase = phase
+        self.remoteOffer = remoteOffer
+    }
+}

@@ -7,6 +7,13 @@ options:
 packages:
   Msgr:
     path: .
+  # MSGR-8.3-IOS: Google's WebRTC as a prebuilt binary (BSD-3-Clause, compatible with the AGPL-3.0 combined work),
+  # pinned to ONE milestone. MsgrCalls imports it; the app embeds its runtime — never in Package.swift — so
+  # `swift build` / `swift test` stay WebRTC-free. It is the call MEDIA transport (DTLS-SRTP, Opus) only; message and
+  # key crypto stay LibSignalClient's.
+  WebRTC:
+    url: https://github.com/stasel/WebRTC
+    exactVersion: 125.0.0
 settings:
   base:
     # The server root; surfaced to the app as the MSGR_BASE_URL Info.plist key and refused at launch unless
@@ -28,7 +35,12 @@ targets:
     dependencies:
       - package: Msgr
         products:
-          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrConversationFeature, MsgrAppShell]
+          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrConversationFeature, MsgrCallFeature, MsgrAppShell]
+      # MSGR-8.3-IOS: the WebRTC peer connections the shell's call coordinator drives (ShellView(callMedia:)).
+      - target: MsgrCalls
+      # MsgrCalls loads this dynamic runtime; the application must embed and sign it itself.
+      - package: WebRTC
+        product: WebRTC
     # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
     # Push Notifications (MSGR-4.7-IOS): xcodegen generates App/Msgr.entitlements (gitignored, like Info.plist) with
     # the APNs environment. The App ID must have the Push Notifications capability enabled for signing to succeed.
@@ -81,7 +93,8 @@ targets:
         # iOS terminates the app on first access. Photo Library uses PhotosPicker, which runs out of process and needs
         # no usage string. plist-check asserts both.
         NSCameraUsageDescription: Take a photo to send, or scan a contact's safety number QR code to verify your end-to-end encrypted conversation.
-        NSMicrophoneUsageDescription: Record voice messages to send in an end-to-end encrypted chat.
+        # MSGR-8.3-IOS: voice calls use the same microphone permission.
+        NSMicrophoneUsageDescription: Record voice messages and talk in end-to-end encrypted calls.
         # MSGR-2.9-IOS: Find contacts reads the address book's phone numbers (asked only when the user taps Continue
         # there, never at launch); without this key iOS terminates the app on the first Contacts access. plist-check
         # asserts it.
@@ -99,6 +112,25 @@ targets:
           - HankenGrotesk-Medium.ttf
           - HankenGrotesk-SemiBold.ttf
           - JetBrainsMono-Medium.ttf
+  # MSGR-8.3-IOS: the iOS-only media stack — WebRTCPeerConnections, MsgrProtocol's PeerConnecting over
+  # RTCPeerConnection (unified plan, DTLS-SRTP never disabled, Opus through RTCAudioSession). The only target that
+  # imports WebRTC; kept out of Package.swift so the SwiftPM graph builds and tests on macOS without it.
+  MsgrCalls:
+    type: framework
+    platform: iOS
+    sources:
+      - path: Sources/MsgrCalls
+    dependencies:
+      - package: Msgr
+        products: [MsgrProtocol]
+      - package: WebRTC
+        product: WebRTC
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.calls
+        GENERATE_INFOPLIST_FILE: YES
   # App-hosted unit tests: run inside Msgr.app so the bundled fonts are registered and the real (data-protection)
   # Keychain is reachable — KeychainAttributeTests reads back what MsgrKeychain wrote. Kept out of Package.swift
   # so `swift test` stays simulator-free.

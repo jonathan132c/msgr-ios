@@ -197,7 +197,9 @@ struct AppEnvironment: Sendable {
         #if DEBUG
             if UITestLaunchMode.isActive() {
                 let fixture = UITestLaunchMode.chatsFixture()
-                let fixtureMessaging: any ConversationMessaging = UITestConversationMessaging.isActive
+                // MSGR-8.3-IOS: `-msgr-ui-test-call` places Voice call through the fixture call presentation.
+                let localMessaging = UITestConversationMessaging.isActive || UITestCallFixture.isRequested
+                let fixtureMessaging: any ConversationMessaging = localMessaging
                     ? UITestConversationMessaging(database: launchDatabase) : NoopConversationMessaging()
                 guard let fixture, Self.conversationFixtures.contains(fixture) else {
                     // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
@@ -245,9 +247,11 @@ struct AppEnvironment: Sendable {
     func makeAppLock() -> AppLockController {
         #if DEBUG
             if UITestLaunchMode.isActive() {
+                let relocks = UITestLaunchMode.relocksOnEveryBackground()
                 return AppLockController(
                     enabled: UITestLaunchMode.forcesAppLock(),
-                    authenticator: UITestLaunchMode.Authenticator()
+                    authenticator: UITestLaunchMode.Authenticator(alternating: relocks),
+                    now: relocks ? UITestLaunchMode.relockingClock() : { ContinuousClock.now }
                 )
             }
         #endif

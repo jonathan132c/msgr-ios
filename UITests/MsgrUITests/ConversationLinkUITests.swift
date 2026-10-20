@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// MSGR-5.11-IOS, on the DEBUG-only seeded launch `-msgr-ui-test-chats conversation-links`: Mara's conversation plus an
@@ -191,5 +192,44 @@ final class ConversationLinkUITests: XCTestCase {
     private static func wait(for element: XCUIElement, notLabel label: String, timeout: TimeInterval) -> Bool {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", label), object: element)
         return XCTWaiter.wait(for: [changed], timeout: timeout) == .completed
+    }
+}
+
+extension ConversationLinkUITests {
+    /// AC2: invoke the actual menu Copy and paste into the production composer.
+    /// A unique prior pasteboard value prevents a missing Copy from reusing an earlier result.
+    @MainActor
+    func testCopyKeepsTheCompleteLinkedMessageWhenPastedIntoTheComposer() {
+        UIPasteboard.general.string = "MSGR Copy baseline \(UUID().uuidString)"
+        let app = Self.openConversation()
+        let body = Self.element("message-body-\(Self.outgoingID)", in: app)
+        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        body.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.08)).press(forDuration: 1)
+        let copy = app.buttons["message-menu-copy"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        copy.tap()
+
+        let composer = Self.element("conversation-composer", in: app)
+        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["conversation-send"].exists)
+        XCTAssertTrue(composer.value as? String == "" || composer.value as? String == "Message")
+        composer.tap()
+        composer.press(forDuration: 1)
+        let pasteVisible = NSPredicate { _, _ in
+            app.menuItems["Paste"].exists || app.buttons["Paste"].exists
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: pasteVisible, object: app)], timeout: 5),
+            .completed
+        )
+        let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
+        paste.tap()
+        let expected = "Tickets:\nhttps://t.example/o?id=7#s!\nAlso\nhttp://ex.net/a/b, thanks"
+        let pasted = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", expected), object: composer
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [pasted], timeout: 5), .completed)
+        XCTAssertEqual(composer.value as? String, expected)
+        XCTAssertEqual(Self.element("ui-test-opened-url", in: app).label, Self.nothingOpened)
     }
 }

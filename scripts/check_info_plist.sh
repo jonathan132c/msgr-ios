@@ -35,7 +35,7 @@ case $url in
     if [ $# -ge 2 ]; then
         url=$2
     else
-        url=$(xcodebuild -project Msgr.xcodeproj -target Msgr -showBuildSettings 2>/dev/null |
+        url=$(xcodebuild -workspace xcode/Msgr.xcworkspace -scheme Msgr -showBuildSettings 2>/dev/null |
             sed -n "s/^ *$setting = //p" | head -n 1)
     fi
     ;;

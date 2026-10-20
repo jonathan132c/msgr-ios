@@ -1,0 +1,120 @@
+Load command 7
+          cmd LC_RPATH
+      cmdsize 40
+         path @executable_path/Frameworks (offset 12)
+Load command 8
+          cmd LC_RPATH
+      cmdsize 40
+         path @loader_path/Frameworks (offset 12)
+Load command 9
+          cmd LC_ID_DYLIB
+      cmdsize 56
+         name @rpath/WebRTC.framework/WebRTC (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 0.0.0
+compatibility version 0.0.0
+Load command 12
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /System/Library/Frameworks/AVFoundation.framework/AVFoundation (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 2.0.0
+compatibility version 1.0.0
+Load command 13
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /System/Library/Frameworks/CoreGraphics.framework/CoreGraphics (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 1774.0.1
+compatibility version 64.0.0
+Load command 14
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /System/Library/Frameworks/CoreMedia.framework/CoreMedia (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 1.0.0
+compatibility version 1.0.0
+Load command 15
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /System/Library/Frameworks/Foundation.framework/Foundation (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 2048.1.101
+compatibility version 300.0.0
+Load command 16
+          cmd LC_LOAD_DYLIB
+      cmdsize 96
+         name /System/Library/Frameworks/CoreFoundation.framework/CoreFoundation (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 2048.1.101
+compatibility version 150.0.0
+Load command 17
+          cmd LC_LOAD_DYLIB
+      cmdsize 56
+         name /usr/lib/libobjc.A.dylib (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 228.0.0
+compatibility version 1.0.0
+Load command 18
+          cmd LC_LOAD_DYLIB
+      cmdsize 80
+         name /System/Library/Frameworks/UIKit.framework/UIKit (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 7082.1.111
+compatibility version 1.0.0
+Load command 19
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /System/Library/Frameworks/AudioToolbox.framework/AudioToolbox (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 1000.0.0
+compatibility version 1.0.0
+Load command 20
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /System/Library/Frameworks/VideoToolbox.framework/VideoToolbox (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 1.0.0
+compatibility version 1.0.0
+Load command 21
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /System/Library/Frameworks/CoreVideo.framework/CoreVideo (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 1.5.0
+compatibility version 1.2.0
+Load command 22
+          cmd LC_LOAD_DYLIB
+      cmdsize 80
+         name /System/Library/Frameworks/Metal.framework/Metal (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 341.16.0
+compatibility version 1.0.0
+Load command 23
+          cmd LC_LOAD_DYLIB
+      cmdsize 80
+         name /System/Library/Frameworks/MetalKit.framework/MetalKit (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 159.0.0
+compatibility version 1.0.0
+Load command 24
+          cmd LC_LOAD_DYLIB
+      cmdsize 80
+         name /System/Library/Frameworks/Network.framework/Network (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 1.0.0
+compatibility version 1.0.0
+Load command 25
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /System/Library/Frameworks/QuartzCore.framework/QuartzCore (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 1.11.0
+compatibility version 1.2.0
+Load command 26
+          cmd LC_LOAD_DYLIB
+      cmdsize 56
+         name /usr/lib/libSystem.B.dylib (offset 24)
+   time stamp 0 Wed Dec 31 16:00:00 1969
+      current version 1336.0.0
+compatibility version 1.0.0

@@ -9,7 +9,8 @@ import Foundation
 /// bytes into memory, deletes the file FIRST and only then marks the row consumed, so "View-once photo · opened" can
 /// never show while the file still exists, and a process killed while the viewer is up cannot show it again.
 public protocol ConversationAttachmentAccess: Sendable {
-    /// The decrypted bytes of an image (a thumbnail, the view-once viewer).
+    /// The decrypted bytes of an image (a thumbnail, the MSGR-5.9-IOS image viewer). Never a view-once photo: only
+    /// `openViewOnce` reads one, consuming it.
     func imageData(messageID: String, position: Int) async throws -> Data
     /// Decrypts the file to a protected temp file (Quick Look, the audio player).
     func openTempFile(messageID: String, position: Int) async throws -> URL

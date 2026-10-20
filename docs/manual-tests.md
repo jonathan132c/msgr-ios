@@ -676,3 +676,94 @@ network as the server.
   **The other device didn't finish linking** after 60 s.
 - Nothing of the link code, the identity key or the provisioning address appears in the Xcode console or the device
   log.
+
+## MSGR-5.9-IOS — the in-app image viewer
+
+On-device check of the full-screen image viewer. `ConversationModelImageViewerTests` (open, retry, close, Delete for
+me, expiry, the view-once refusals), `ImageViewerTests` (the zoom geometry), `LocalConversationAttachmentAccessTests`
+(`imageData` never reads a view-once photo) and the `ConversationAttachmentUITests` photo test (thumbnail → zoom →
+pan → reset → Close → same position, on the `-msgr-ui-test-chats conversation-attachments` launch) plus its app-lock
+test (photo open → background → the real lock replaces it, `-msgr-ui-test-app-lock relock`) prove the same paths on
+every run; this adds what a simulator cannot: a real pinch, Face ID, the real 30 s grace and a live expiry. Use two
+registered devices (A, B) with a 1:1 chat.
+
+The automated download-retry proof is separate from retrying a local decrypt. Run
+`swift test --filter 'AttachmentReceiveTests|ImageDownloadRetryWiringTests|ConversationModelImageViewerTests'`.
+A transient encrypted transport failure leaves an ordinary incoming photo pending; its **Try again** action obtains
+a fresh download URL and ciphertext through the real model, live messaging implementation and downloader, then
+observes the stored photo thumbnail. The tests retain active-claim exclusion, post-claim state and protected-data
+checks, permanent-failure key erasure, and the view-once and outgoing-file refusals. A deliberately disconnected live
+retry witness makes the fresh-URL and ciphertext assertions fail. An undecodable local photo is covered separately
+by the unavailable-viewer UI test.
+
+**Actions**
+
+1. On A, send B a photo (not view-once) and a view-once photo. On B, open the chat and wait for both to download.
+2. On B, tap the photo's thumbnail. Pinch out, drag the photo, double tap, double tap again. Tap **Close**.
+3. Turn on **Privacy → Block screenshots**; open the photo again and take a screenshot.
+4. Turn on **Privacy → App lock**. Open the photo, send the app to the background for more than 30 s, return.
+5. Set the chat's disappearing-message timer to 30 seconds on A and send another photo. On B, open it and leave the
+   viewer up until the timer runs out.
+6. On B, open the view-once photo, close it, then tap its "View-once photo · opened" bubble.
+7. On B, long-press the photo bubble and swipe it right.
+
+**Expected observation**
+
+- Step 2: the photo opens inside msgr (no Photos app, no share sheet), zooms with the pinch up to 4x, pans only while
+  zoomed and never off screen, double tap zooms to 2.5x and back to fit; Close (and VoiceOver's "Close") returns to the
+  chat at the same scroll position, the photo bubble where it was.
+- Step 3: the screenshot is black while the viewer is up.
+- Step 4: the lock screen shows instead of the photo; after unlocking, the chat is back and the viewer is closed.
+- Step 5: when the message expires the viewer closes by itself and the bubble is gone.
+- Step 6: no viewer opens.
+- Step 7: the long-press menu opens and swipe-to-quote works as on any bubble.
+- No network request is made to open, zoom or close the photo; nothing about it appears in the device log.
+
+## MSGR-8.3-IOS — relayed voice call
+
+Live check of a foreground 1:1 voice call against a real msgr-server with coturn (MSGR-8.1-SERVER: envelope type
+`call` and `GET /calling/turn`). `CallRoundTripTests`, `CallCoordinatorTests`, `TurnCredentialCacheTests` and
+`CallWiringTests` prove the signaling, relay policy, TURN cache, busy / stale / hangup rules and the shell wiring on
+every `swift test`, and `CallScreenUITests` the screen over the scripted fixture; only this procedure exercises real
+WebRTC media through a real relay. **Status: documented, not yet executed** — no observation below has been recorded
+on a device; record the date, devices, build and what was actually seen when it is run. MSGR-8.5-IOS extends this
+procedure for CallKit and must keep it.
+
+The automated foreground proof separates screen observations from media actions: `CallScreenUITests` exercises the
+conversation button, mute controls, End and selected-pair status; `CallWiringTests` drives the real presentation,
+scoped controls and coordinator and records `[true, false, true]` audio-enabled calls plus exactly one peer close.
+`CallLifecycleRaceTests` suspends configuration, peer creation and SDP negotiation across hangup, while
+`CallMuteOrderingTests` checks delayed completions cannot overwrite newer intent. `CallShutdownTests` covers account
+teardown and retired stack removal; `CallAudioSessionOwnershipTests` checks shared audio ownership. The teardown and
+audio-ownership changes were identified from source review, without a reproduced physical-device failure. Run the
+targeted host proof with `swift test --filter 'Call|TurnCredentialCache'`; the full native build and UI proof remains
+`make gate`. Neither command establishes live audio through coturn; that remains the unexecuted procedure below.
+
+**Actions**
+
+1. Start the local msgr-server stack with coturn (`deploy/compose.yml`, `TURN_*` set) on a host both phones can reach,
+   and register two REAL iPhones (A and B) against it — steps 1–7 of "MSGR-4.2-IOS — register against a local server" —
+   with `MSGR_BASE_URL` pointing at that host. Put the phones on DIFFERENT networks (for example one on cellular).
+2. On both: exchange one text so the conversation is accepted on both sides (not a message request).
+3. On both: Settings → **Privacy** → turn **Always relay calls** on.
+4. On A: open the conversation with B and tap **Voice call** (allow microphone access when asked). On B: the call
+   screen rings as **Incoming voice call**; tap **Accept**.
+5. Talk for at least 30 s; on A tap **Mute microphone**, speak, then tap it again.
+6. On B tap **End**.
+7. Turn **Always relay calls** off on both, repeat steps 4–6, and compare the status line.
+
+**Expected observation**
+
+- Step 4: A's screen shows B's conversation name, the lock and **Encrypted** until a candidate pair is selected, then
+  **Encrypted · relayed**; the state line counts the duration once connected. The coturn log shows allocations from
+  BOTH phones; the server log shows only `call` envelopes (ciphertext) and `GET /v1/calling/turn` — no SDP, no
+  `a=fingerprint`, no candidate text.
+- With Always relay calls on, a debug build's `RTCPeerConnection.statistics` shows the selected candidate pair's local
+  candidate type `relay` on both phones; no `host` or `srflx` candidate of either phone appears in the other's
+  received candidates.
+- Step 5: B stops hearing A while A's Mute is on, and hears A again after the second tap.
+- Step 6: both screens close within a few seconds and audio stops on both phones.
+- Step 7: with the preference off the line may read **Encrypted · direct** (it follows the selected pair, never the
+  preference).
+- A screenshot or screen recording of either call screen shows black / the shield (Block screenshots on).
+- Nothing of an SDP, an ICE candidate or the TURN password appears in the Xcode console or the device log.

@@ -197,8 +197,13 @@ enum ConversationStyle {
     static let viewOnceBorderWidth = MsgrMetric.viewOnceBorderWidth
     static let viewOnceDash = MsgrMetric.dashLength
     static let viewOnceText = MsgrColor.accent
-    /// The full-screen view-once viewer's backdrop.
+    /// The full-screen view-once viewer's backdrop (and the image viewer's, MSGR-5.9-IOS).
     static let viewerBackground = MsgrColor.background
+    /// The image viewer's zoom range and double-tap zoom (MSGR-5.9-IOS): unitless scale factors, not sizes, so they
+    /// have no MsgrDesign token. 1 is the photo fitted to the screen.
+    static let imageMinZoom: CGFloat = 1
+    static let imageMaxZoom: CGFloat = 4
+    static let imageDoubleTapZoom: CGFloat = 2.5
     static let attachmentImageMaxHeight = MsgrMetric.attachmentImageMaxHeight
     static let fileIconSize = MsgrMetric.fileIconSize
     /// The muted notice line ("This file is too large", the rate-limit line).

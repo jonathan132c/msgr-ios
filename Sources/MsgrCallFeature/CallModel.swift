@@ -1,0 +1,116 @@
+import Foundation
+import MsgrCore
+import Observation
+
+/// The state of one call on screen (MSGR-8.3-IOS), driven ONLY by the coordinator's `callId`-scoped events (forwarded
+/// by the shell as `CallScreenUpdate`s) and acting only through `CallSessionControlling`. macOS-buildable, so
+/// `CallModelTests` drives it with a recording fake and a manual clock.
+///
+/// Invariants: it holds the peer's display name, never an aci; the relayed / direct line is whatever the selected
+/// candidate pair said (`transport`), never inferred from a preference; the duration counts from the moment the call
+/// connected, on the injected clock.
+@MainActor
+@Observable
+public final class CallModel: Identifiable {
+    /// The call id (opaque; correlates the screen with the coordinator's events).
+    public let id: String
+    public let peerName: String
+    public let initials: String
+    public let tintIndex: Int
+    public let direction: CallDirection
+    public private(set) var phase: CallPhase
+    public private(set) var transport: CallTransportState = .unknown
+    public private(set) var isMuted = false
+    public private(set) var connectedAt: Date?
+
+    @ObservationIgnored private let controls: any CallSessionControlling
+    @ObservationIgnored private let now: @Sendable () -> Date
+
+    public init(
+        callId: String,
+        peerName: String,
+        tintIndex: Int,
+        direction: CallDirection,
+        controls: any CallSessionControlling,
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
+        id = callId
+        self.peerName = peerName
+        initials = AvatarMonogram.initials(for: peerName)
+        self.tintIndex = tintIndex
+        self.direction = direction
+        phase = direction == .outgoing ? .outgoingRinging : .incomingRinging
+        self.controls = controls
+        self.now = now
+    }
+
+    // MARK: - Events
+
+    /// Applies one forwarded coordinator event.
+    public func apply(_ update: CallScreenUpdate) {
+        switch update {
+        case let .phase(next):
+            guard phase != .ended else { return }
+            phase = next
+            if next == .connected, connectedAt == nil {
+                connectedAt = now()
+            }
+        case let .transport(state):
+            transport = state
+        case let .muted(muted):
+            isMuted = muted
+        case .ended:
+            phase = .ended
+        }
+    }
+
+    // MARK: - Actions
+
+    /// Mute / unmute the outgoing audio track.
+    public func toggleMute() async {
+        guard phase != .ended else { return }
+        let target = !isMuted
+        isMuted = target
+        await controls.setMuted(target)
+    }
+
+    /// End (or decline) the call.
+    public func end() async {
+        await controls.end()
+        phase = .ended
+    }
+
+    /// Accept the ringing incoming call.
+    public func accept() async {
+        guard phase == .incomingRinging else { return }
+        await controls.accept()
+    }
+
+    // MARK: - Derived
+
+    /// "Encrypted · relayed" / "Encrypted · direct" / "Encrypted".
+    public var statusText: String {
+        transport.statusText
+    }
+
+    /// Whether Accept is offered (an incoming call still ringing).
+    public var canAccept: Bool {
+        phase == .incomingRinging
+    }
+
+    /// The state line at `date`: the phase, or the running duration once connected.
+    public func stateText(at date: Date) -> String {
+        let elapsed = connectedAt.map { Int(date.timeIntervalSince($0).rounded(.down)) }
+        return CallPresenter.stateText(phase: phase, elapsedSeconds: elapsed)
+    }
+
+    /// The state line now.
+    public var stateText: String {
+        stateText(at: now())
+    }
+
+    /// The self tile's caption.
+    public var selfCaption: String {
+        CallPresenter.selfCaption(isMuted: isMuted)
+    }
+}
