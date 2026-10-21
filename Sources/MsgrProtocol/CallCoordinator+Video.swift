@@ -7,11 +7,15 @@ import MsgrCore
 /// made while the peer is still being told something earlier is never lost or applied out of order.
 public extension CallCoordinator {
     /// Turns `callId`'s camera on or off. Turning it on asks for camera access again (it may have changed since the
-    /// call started); denied access keeps the video track disabled and the camera `.denied`, never `.on`. A no-op for
-    /// a voice call or any other id.
+    /// call started); denied access keeps the video track disabled and the camera `.denied`, never `.on`. Turning it
+    /// on after a capture that never started (MSGR-11.42-IOS) tries the start again. A no-op for a voice call or any
+    /// other id.
     func setCameraEnabled(_ enabled: Bool, callId: String) async {
         guard var call = active, call.session.callId == callId, call.session.video else { return }
         call.cameraWanted = enabled
+        if enabled, call.appliedVideo == true, call.captureLive == false {
+            call.appliedVideo = nil
+        }
         active = call
         if enabled {
             let granted = await camera.requestCameraAccess()
@@ -67,9 +71,11 @@ extension CallCoordinator {
                 after.appliedFacing = facing
                 active = after
             } else if current.appliedVideo != enabled {
-                await peer.setVideoEnabled(enabled)
+                let live = await peer.setVideoEnabled(enabled)
                 guard var after = active, after.session.callId == callId else { return }
+                // `appliedVideo` records what was asked (so the loop converges); `captureLive` what the peer did.
                 after.appliedVideo = enabled
+                after.captureLive = live
                 active = after
             } else {
                 break

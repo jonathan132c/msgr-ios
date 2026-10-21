@@ -84,9 +84,11 @@ public enum MsgrFont {
     /// A font for `name` (a PostScript name above, or a family name) at the design's point `size`, scaled for
     /// the user's Dynamic Type setting through `UIFontMetrics` on iOS. Views using it should read
     /// `@Environment(\.dynamicTypeSize)` so they re-render when the setting changes.
-    public static func scaled(_ name: String, size: CGFloat) -> Font {
+    /// MSGR-11.42-IOS: `maximumSize` caps the Dynamic Type growth (in points) for text inside a fixed frame that
+    /// cannot grow with it; nil scales without bound.
+    public static func scaled(_ name: String, size: CGFloat, maximumSize: CGFloat? = nil) -> Font {
         #if canImport(UIKit)
-            Font(scaledUIFont(name, size: size))
+            Font(scaledUIFont(name, size: size, maximumSize: maximumSize))
         #else
             Font.custom(name, size: size)
         #endif
@@ -94,17 +96,21 @@ public enum MsgrFont {
 
     #if canImport(UIKit)
         /// The UIKit face behind `scaled(_:size:)`: the named face when it is registered (else the system face),
-        /// passed through `UIFontMetrics.default` so it tracks Dynamic Type. `traits` defaults to the current
-        /// trait collection; tests pass an explicit content size category.
+        /// passed through `UIFontMetrics.default` so it tracks Dynamic Type, never above `maximumSize` when given.
+        /// `traits` defaults to the current trait collection; tests pass an explicit content size category.
         public static func scaledUIFont(
             _ name: String,
             size: CGFloat,
+            maximumSize: CGFloat? = nil,
             compatibleWith traits: UITraitCollection? = nil
         ) -> UIFont {
             let base = UIFont(name: name, size: size)
                 ?? familyFont(name, size: size)
                 ?? UIFont.systemFont(ofSize: size)
-            return UIFontMetrics.default.scaledFont(for: base, compatibleWith: traits)
+            guard let maximumSize else {
+                return UIFontMetrics.default.scaledFont(for: base, compatibleWith: traits)
+            }
+            return UIFontMetrics.default.scaledFont(for: base, maximumPointSize: maximumSize, compatibleWith: traits)
         }
 
         private static func familyFont(_ family: String, size: CGFloat) -> UIFont? {

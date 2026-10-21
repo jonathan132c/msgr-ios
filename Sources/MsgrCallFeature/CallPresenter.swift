@@ -1,7 +1,7 @@
 import Foundation
 import MsgrCore
 
-/// The call screen's copy (MSGR-8.3-IOS; MSGR-8.4-IOS adds the video controls), pure so `CallPresenterTests` pins every
+/// The call screen's copy (MSGR-8.3-IOS; MSGR-8.4-IOS adds the video controls), pure so `CallStyleTests` pins every
 /// string.
 public enum CallPresenter {
     public static let muteLabel = "Mute microphone"
@@ -25,6 +25,9 @@ public enum CallPresenter {
     /// The accessibility value of Flip camera.
     public static let frontCamera = "Front camera"
     public static let backCamera = "Back camera"
+    /// The self-view's VoiceOver action: moves it to the opposite corner (MSGR-11.42-IOS: copy lives here, not in
+    /// the view).
+    public static let moveSelfViewLabel = "Move self-view"
 
     /// The line under the status: the phase, or the running duration once connected.
     public static func stateText(phase: CallPhase, elapsedSeconds: Int?, isVideo: Bool = false) -> String {

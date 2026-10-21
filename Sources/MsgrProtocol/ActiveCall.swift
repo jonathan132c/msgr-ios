@@ -23,20 +23,25 @@ struct ActiveCall {
     var facing: CameraFacing = .front
     /// What the peer connection was last told; `nil` until told.
     var appliedVideo: Bool?
+    /// MSGR-11.42-IOS: whether the peer reported its outgoing video live after it was last told (`nil` until told). A
+    /// capture that never started (no camera at the position, no format) is `false` even though `appliedVideo` is
+    /// `true`.
+    var captureLive: Bool?
     var appliedFacing: CameraFacing?
     /// Whether a video reconcile loop is running (it re-reads the intent after every suspension).
     var videoReconciling = false
     var publishedCamera: CallCameraState = .off
     var publishedFacing: CameraFacing = .front
 
-    /// The camera as the screen may show it: `.on` ONLY when access was granted, the user wants it on AND the peer's
-    /// video track was enabled.
+    /// The camera as the screen may show it: `.on` ONLY when access was granted, the user wants it on, the peer's
+    /// video track was enabled AND its capture actually started.
     var cameraState: CallCameraState {
         guard session.video else { return .off }
         if cameraAccess == false {
             return .denied
         }
-        return cameraWanted && cameraAccess == true && appliedVideo == true ? .on : .off
+        let live = appliedVideo == true && captureLive == true
+        return cameraWanted && cameraAccess == true && live ? .on : .off
     }
 
     /// Whether the outgoing video track should be enabled now.

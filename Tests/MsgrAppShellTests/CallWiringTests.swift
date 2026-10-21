@@ -63,8 +63,9 @@ private final class InertPeer: PeerConnecting, @unchecked Sendable {
         lock.withLock { facings }
     }
 
-    func setVideoEnabled(_ enabled: Bool) async {
+    func setVideoEnabled(_ enabled: Bool) async -> Bool {
         lock.withLock { video.append(enabled) }
+        return enabled
     }
 
     func setCameraFacing(_ facing: CameraFacing) async {

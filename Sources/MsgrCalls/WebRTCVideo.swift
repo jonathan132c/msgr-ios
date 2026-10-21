@@ -31,8 +31,12 @@
             capturer = RTCCameraVideoCapturer(delegate: source)
         }
 
-        /// Enables the track and starts capturing from the selected camera (no-op while already running or closed).
-        func start() async {
+        /// Enables the track and starts capturing from the selected camera; returns whether the capture is live
+        /// (MSGR-11.42-IOS). While already running it stays live (`true`); once closed nothing starts (`false`). When
+        /// no camera matches the selected position or it has no usable format, the start is rolled back — track
+        /// disabled, not running, so a later `start` tries again — and `false` is returned; a stop, close or newer
+        /// start / select that bumped the generation meanwhile owns the state and is left untouched.
+        func start() async -> Bool {
             let issued: (facing: CameraFacing, generation: Int)? = lock.withLock {
                 guard !running, !closed else { return nil }
                 running = true
@@ -40,8 +44,18 @@
                 track.isEnabled = true
                 return (facing, generation)
             }
-            guard let issued else { return }
-            await capture(from: issued.facing, generation: issued.generation)
+            guard let issued else {
+                return lock.withLock { running && !closed }
+            }
+            let started = await capture(from: issued.facing, generation: issued.generation)
+            return lock.withLock {
+                guard generation == issued.generation else { return running && !closed }
+                if !started {
+                    running = false
+                    track.isEnabled = false
+                }
+                return started
+            }
         }
 
         /// Disables the track and stops capturing, releasing the camera (no-op while stopped).
@@ -63,7 +77,8 @@
                 return generation
             }
             guard let issued else { return }
-            await capture(from: next, generation: issued)
+            // A camera that cannot be switched to leaves the running capture on the previous one.
+            _ = await capture(from: next, generation: issued)
         }
 
         private func halt(closing: Bool) async {
@@ -85,20 +100,26 @@
             }
         }
 
-        private func capture(from facing: CameraFacing, generation issued: Int) async {
+        /// Starts the capturer on `facing`'s camera under generation `issued`. Returns `false` when there is nothing to
+        /// capture from — no device at that position, or no usable format — or the capture session refused to start,
+        /// so the caller never reports a camera that never started (MSGR-11.42-IOS); `true` once it started, or when a
+        /// newer stop / start / select overtook it (that one owns the state).
+        private func capture(from facing: CameraFacing, generation issued: Int) async -> Bool {
             let position: AVCaptureDevice.Position = facing == .front ? .front : .back
             guard let device = RTCCameraVideoCapturer.captureDevices().first(where: { $0.position == position }),
-                  let format = Self.format(for: device) else { return }
+                  let format = Self.format(for: device) else { return false }
             let fps = Self.frameRate(for: format)
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
                 let enqueued: Bool = lock.withLock {
                     // A stop, close or newer start / select since this one was issued: never reach the capturer.
                     guard running, !closed, generation == issued else { return false }
-                    capturer.startCapture(with: device, format: format, fps: fps) { _ in continuation.resume() }
+                    capturer.startCapture(with: device, format: format, fps: fps) { error in
+                        continuation.resume(returning: error == nil)
+                    }
                     return true
                 }
                 if !enqueued {
-                    continuation.resume()
+                    continuation.resume(returning: true)
                 }
             }
         }
