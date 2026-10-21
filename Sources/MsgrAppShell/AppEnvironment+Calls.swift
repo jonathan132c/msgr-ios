@@ -14,10 +14,25 @@ import MsgrStorage
 public enum CallMedia {
     private static let slot = FactorySlot()
 
-    /// Installs the process's peer-connection factory (the first non-nil one wins).
+    /// Installs the process's peer-connection factory (the first non-nil one wins). When CallKit already owns the audio
+    /// session (MSGR-8.5-IOS), a factory that switches call audio is told so at once.
     public static func install(_ factory: (any PeerConnectionFactory)?) {
         guard let factory else { return }
-        slot.install(factory)
+        if slot.install(factory) {
+            audio?.useSystemActivation()
+        }
+    }
+
+    /// MSGR-8.5-IOS: CallKit activates the audio session from now on (the CallKit adapter was installed); the media
+    /// stack keeps call audio off until the system's `didActivate`.
+    static func useSystemAudioActivation() {
+        slot.useSystemAudio()
+        audio?.useSystemActivation()
+    }
+
+    /// The installed media stack's audio switch (MSGR-8.5-IOS), if it has one.
+    static var audio: (any CallAudioSessionControlling)? {
+        slot.factory as? any CallAudioSessionControlling
     }
 
     /// Installs the process's video renderers (the first non-nil one wins).
@@ -41,6 +56,7 @@ public enum CallMedia {
         private let lock = NSLock()
         private var installed: (any PeerConnectionFactory)?
         private var installedVideo: CallVideoSurface?
+        private var systemAudio = false
 
         var factory: (any PeerConnectionFactory)? {
             lock.withLock { installed }
@@ -50,12 +66,17 @@ public enum CallMedia {
             lock.withLock { installedVideo }
         }
 
-        func install(_ factory: any PeerConnectionFactory) {
+        /// Installs `factory` unless one is; true when CallKit owns the audio session and `factory` was installed.
+        func install(_ factory: any PeerConnectionFactory) -> Bool {
             lock.withLock {
-                if installed == nil {
-                    installed = factory
-                }
+                guard installed == nil else { return false }
+                installed = factory
+                return systemAudio
             }
+        }
+
+        func useSystemAudio() {
+            lock.withLock { systemAudio = true }
         }
 
         func install(video: CallVideoSurface) {
@@ -78,6 +99,18 @@ struct LiveCameraAuthorizer: CameraAuthorizing {
             return await AVCaptureDevice.requestAccess(for: .video)
         }
         return status == .authorized
+    }
+}
+
+/// The installed media stack, looked up when each peer connection is made rather than when the coordinator is built
+/// (MSGR-8.5-IOS): a VoIP push or a content-available push can build the call stack before `ShellView` installs the
+/// app target's WebRTC factory, and that coordinator must still reach it once it is installed.
+struct InstalledPeerConnections: PeerConnectionFactory {
+    func makePeerConnection(
+        configuration: PeerConnectionConfiguration,
+        events: AsyncStream<PeerConnectionEvent>.Continuation
+    ) async throws -> any PeerConnecting {
+        try await CallMedia.factory.makePeerConnection(configuration: configuration, events: events)
     }
 }
 
@@ -173,10 +206,20 @@ final class CallStack: Sendable {
         registry.remove(coordinator: coordinator)
     }
 
+    /// Whether `coordinator` is the process's current one (not retired by an account teardown) — MSGR-8.5-IOS's
+    /// CallKit bridge is rebuilt once it is not.
+    static func isCurrent(_ coordinator: CallCoordinator) -> Bool {
+        registry.isCurrent(coordinator)
+    }
+
     /// `@unchecked Sendable`: the lock guards the one mutable slot.
     private final class Registry: @unchecked Sendable {
         private let lock = NSLock()
         private var current: (key: String, stack: CallStack)?
+
+        func isCurrent(_ coordinator: CallCoordinator) -> Bool {
+            lock.withLock { current?.stack.coordinator === coordinator }
+        }
 
         func remove(coordinator: CallCoordinator) {
             lock.withLock {
@@ -243,7 +286,7 @@ extension AppEnvironment {
             )
             let coordinator = CallCoordinator(
                 signaling: signaling,
-                peers: CallMedia.factory,
+                peers: InstalledPeerConnections(),
                 configuration: configuration,
                 camera: LiveCameraAuthorizer()
             )
@@ -271,6 +314,8 @@ extension AppEnvironment {
             videoSurface: CallMedia.videoSurface
         )
         CallPresentation.current = presentation
+        // MSGR-8.5-IOS: CallKit consumes the SAME coordinator's events (a no-op without the iOS adapter).
+        _ = CallKitHub.resolve()
         return presentation
     }
 }

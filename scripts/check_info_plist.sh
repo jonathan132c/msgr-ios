@@ -7,7 +7,8 @@
 # Fails (exit 1) when the plist has NSAllowsArbitraryLoads (any variant) or NSExceptionDomains anywhere, or when
 # MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
 # or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when
-# Face ID, camera, microphone or Contacts usage strings are missing or empty (first use would fail).
+# Face ID, camera, microphone or Contacts usage strings are missing or empty (first use would fail), or when
+# UIBackgroundModes lacks remote-notification or voip (MSGR-8.5-IOS: the push would never wake the app).
 # A `$(SETTING)` MSGR_BASE_URL is resolved through xcodebuild unless the second argument supplies it.
 set -eu
 
@@ -70,5 +71,15 @@ contacts=$(plutil -extract NSContactsUsageDescription raw -o - "$plist" 2>/dev/n
     fail "$plist has no NSContactsUsageDescription; Find contacts would terminate the app"
 [ -n "$contacts" ] || fail "NSContactsUsageDescription is empty; Find contacts would terminate the app"
 
+# MSGR-4.7-IOS: a content-available push wakes the app only with remote-notification; MSGR-8.5-IOS: a PushKit VoIP push
+# wakes it (to report the call to CallKit) only with voip.
+modes=$(plutil -extract UIBackgroundModes xml1 -o - "$plist" 2>/dev/null) || fail "$plist has no UIBackgroundModes"
+for mode in remote-notification voip; do
+    case $modes in
+    *"<string>$mode</string>"*) ;;
+    *) fail "UIBackgroundModes lacks $mode; that push would never wake the app" ;;
+    esac
+done
+
 echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url, orientations set, build number from the build setting," \
-    "Face ID, camera, microphone and Contacts usage strings set)"
+    "Face ID, camera, microphone and Contacts usage strings set, remote-notification and voip background modes)"

@@ -10,6 +10,15 @@ DESTINATION ?= platform=iOS Simulator,name=$(SIMULATOR),OS=$(IOS_VERSION)
 # product left there by an earlier build (e.g. a target once linked statically, now a framework) sits on the -I path
 # ahead of the fresh framework and shadows it, so a clean source tree fails to compile.
 DERIVED_DATA ?= .build/DerivedData
+# The SwiftPM library products of Package.swift. An earlier xcodebuild in DERIVED_DATA (another destination or an
+# earlier graph) can leave a static copy of one at the products root (<name>.swiftmodule / <name>.o). The compiler's
+# -I search of that root wins over the fresh PackageFrameworks/<name>.framework, so a target importing it compiles
+# against the stale interface: MSGR-8.5-IOS's gate failed on CallStyle's MSGR-11.42-IOS metrics "missing" from a
+# MsgrDesign.swiftmodule built hours before they landed. `uitest` removes them first; the build re-emits whichever
+# this configuration really produces there.
+PACKAGE_MODULES := MsgrCore MsgrDesign MsgrAPI MsgrSecurity MsgrRegistration MsgrStorage MsgrProtocol \
+	MsgrChatsFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrAppShell
+SIM_PRODUCTS = $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator
 
 build:
 	swift build
@@ -51,7 +60,8 @@ plist-check:
 # stays beside the fresh one with the SAME bundle id, and the simulator refuses to install the app. Start each run
 # from a fresh app bundle; the compiled modules in DerivedData stay incremental.
 uitest: xcodeproj
-	rm -rf '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
+	rm -rf '$(SIM_PRODUCTS)/Msgr.app'
+	rm -rf $(foreach module,$(PACKAGE_MODULES),'$(SIM_PRODUCTS)/$(module).swiftmodule' '$(SIM_PRODUCTS)/$(module).o')
 	xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)'
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
 

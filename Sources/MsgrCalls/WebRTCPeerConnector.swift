@@ -292,26 +292,4 @@
             return String(fields[index + 1])
         }
     }
-
-    /// The shared `RTCAudioSession`: play-and-record in voice-chat mode while a call is up (MSGR-8.5-IOS moves the
-    /// activation under CallKit's `didActivate`).
-    enum WebRTCAudio {
-        static let ownership = CallAudioSessionOwnership(activate: { activate() }, deactivate: { deactivate() })
-
-        static func activate() {
-            let session = RTCAudioSession.sharedInstance()
-            session.lockForConfiguration()
-            defer { session.unlockForConfiguration() }
-            try? session.setCategory(.playAndRecord, with: [.allowBluetooth])
-            try? session.setMode(.voiceChat)
-            try? session.setActive(true)
-        }
-
-        static func deactivate() {
-            let session = RTCAudioSession.sharedInstance()
-            session.lockForConfiguration()
-            defer { session.unlockForConfiguration() }
-            try? session.setActive(false)
-        }
-    }
 #endif

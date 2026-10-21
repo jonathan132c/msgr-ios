@@ -47,6 +47,9 @@ protocol NewMessageNotifying: Sendable {
 ///   upload, the unsynced "Who can find me by number"). A new text whose conversation is still untitled waits at most
 ///   `profileWaitBudget` for the peer's profile before the notification is posted, so its title is the name when it
 ///   can be.
+/// - MSGR-8.5-IOS: the PushKit VoIP token goes to the same `PUT /accounts/push` with `platform: "apns-voip"`, with the
+///   same bounded retry and foreground re-send (DeliveryModel+VoIP.swift), and is never logged either. A VoIP push's
+///   pull is `handlePush`, driven by `CallKitBridge` after it reported the call to CallKit.
 @Observable
 @MainActor
 final class DeliveryModel {
@@ -97,6 +100,11 @@ final class DeliveryModel {
     @ObservationIgnored private var pushToken: Data?
     @ObservationIgnored private var confirmedPushToken: Data?
     @ObservationIgnored private var pushUpload: Task<Bool, Never>?
+    /// MSGR-8.5-IOS: the latest PushKit VoIP token, whether the server confirmed it, and its upload in flight
+    /// (DeliveryModel+VoIP.swift) — the same retry and foreground re-send as the APNs token, on its own platform.
+    @ObservationIgnored var voipToken: Data?
+    @ObservationIgnored var confirmedVoIPToken: Data?
+    @ObservationIgnored var voipUpload: Task<Bool, Never>?
     @ObservationIgnored private var profileLifecycle: Task<Void, Never>?
     /// The first foreground's permission check, for callers that must wait for it.
     @ObservationIgnored private(set) var permissionCheck: Task<Void, Never>?
@@ -150,6 +158,7 @@ final class DeliveryModel {
         if let pushToken, pushToken != confirmedPushToken, pushUpload == nil {
             registerPushToken(pushToken)
         }
+        resendUnconfirmedVoIPToken()
         guard state == .live, let parts = resolve() else { return }
         let coordinator = parts.coordinator
         Task { await coordinator.enterForeground() }
@@ -222,18 +231,17 @@ final class DeliveryModel {
         pushUpload
     }
 
-    /// `PUT /accounts/push` for `token`, retried on a transient failure up to `pushTokenAttempts` times with the
-    /// `UploadBackoff` delays; true once the server confirmed it. A permanent refusal (401, 4xx) or a cancelled wait
-    /// stops at once. The token is never logged, and no error carries it.
+    /// `PUT /accounts/push` for `token` on `platform` (`apns`, or `apns-voip` for the PushKit token, MSGR-8.5-IOS),
+    /// retried on a transient failure up to `pushTokenAttempts` times with the `UploadBackoff` delays; true once the
+    /// server confirmed it. A permanent refusal (401, 4xx) or a cancelled wait stops at once. The token is never
+    /// logged, and no error carries it.
     @discardableResult
-    func uploadPushToken(_ token: Data) async -> Bool {
-        let request = PushTokenRequest(token: token.map { String(format: "%02x", $0) }.joined())
+    func uploadPushToken(_ token: Data, platform: String = PushTokenRequest.apns) async -> Bool {
+        let request = PushTokenRequest(platform: platform, token: token.map { String(format: "%02x", $0) }.joined())
         for attempt in 1 ... Self.pushTokenAttempts {
             do {
                 try await client.setPushToken(request)
-                if pushToken == nil || pushToken == token {
-                    confirmedPushToken = token
-                }
+                confirm(token, platform: platform)
                 return true
             } catch where Self.isTransient(error) && attempt < Self.pushTokenAttempts {
                 do {
@@ -254,6 +262,17 @@ final class DeliveryModel {
         case .transport, .rateLimited: true
         case let .http(status, _): status == 408 || status >= 500
         default: false
+        }
+    }
+
+    /// Records the server's confirmation of `token` on `platform`, unless a newer token replaced it meanwhile.
+    private func confirm(_ token: Data, platform: String) {
+        if platform == PushTokenRequest.apnsVoIP {
+            if voipToken == nil || voipToken == token {
+                confirmedVoIPToken = token
+            }
+        } else if pushToken == nil || pushToken == token {
+            confirmedPushToken = token
         }
     }
 

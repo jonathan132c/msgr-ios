@@ -82,7 +82,10 @@ targets:
         # Without this the app launches in legacy compatibility scaling (a 320x480 window).
         UILaunchScreen: {}
         # MSGR-4.7-IOS: a content-available (silent) push wakes the app to run the GET /messages pull path.
-        UIBackgroundModes: [remote-notification]
+        # MSGR-8.5-IOS: `voip` lets a PushKit VoIP push wake (or launch) the app to report an incoming call to CallKit,
+        # and `audio` keeps a CallKit call's audio running while the app is in the background or the phone is locked.
+        # plist-check asserts remote-notification and voip.
+        UIBackgroundModes: [audio, remote-notification, voip]
         # The app uses only Apple-provided + LibSignalClient crypto; export compliance is handled at submission.
         ITSAppUsesNonExemptEncryption: false
         # MSGR-11.17-IOS: App lock's LAContextAuthenticator (MSGR-4.8-IOS) evaluates .deviceOwnerAuthentication;

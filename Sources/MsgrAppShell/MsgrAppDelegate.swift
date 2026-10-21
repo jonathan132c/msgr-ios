@@ -16,6 +16,8 @@
     ///   not, App lock or not, UI-test launch or not.
     /// - a relaunch for the attachment background session (MSGR-5.5-IOS) hands its completion handler to
     ///   `BackgroundAttachmentTransport`, which calls it once the session delivered its events.
+    /// - launch installs CallKit and the PushKit VoIP registry (MSGR-8.5-IOS, `CallKitSystem`): the VoIP token is
+    ///   registered like the APNs one, and a content-free VoIP push is reported to CallKit at once, then pulled.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
     public final class MsgrAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
         public func application(
@@ -30,6 +32,9 @@
             if DeliveryHub.resolve() != nil {
                 application.registerForRemoteNotifications()
             }
+            // MSGR-8.5-IOS: CallKit + PushKit, at every launch (a VoIP push must always be reported); never in a
+            // UI-test launch.
+            CallKitSystem.install()
             return true
         }
 

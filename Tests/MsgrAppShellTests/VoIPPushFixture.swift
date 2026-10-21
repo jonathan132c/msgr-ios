@@ -1,0 +1,179 @@
+import Foundation
+import LibSignalClient
+import MsgrAPI
+@testable import MsgrAppShell
+import MsgrCore
+@testable import MsgrProtocol
+import MsgrSecurity
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-8.5-IOS: a second registered device (Alice) that seals REAL `call` offers to the `ShellFixture` device (Bob)
+/// through two LibSignalClient sessions, and Bob's production receive stack — `DeliveryModel` → `DeliveryCoordinator`
+/// (`GET /messages` on Bob's stub) → `EnvelopeProcessor` → the ONE `CallCoordinator` (pinned clock) — with the CallKit
+/// bridge over that same coordinator and a recording system call UI.
+@MainActor
+struct VoIPPushFixture {
+    static let getMessages = "GET /v1/messages"
+
+    let bob: ShellFixture
+    let aliceAci: String
+    let alice: MessageSender
+    private let aliceServer: RouteStubURLProtocol.Server
+    let clock: TestClock
+    let coordinator: CallCoordinator
+    /// The calls' signaling over Bob's store (what the production `CallStack` pairs with its coordinator).
+    let signaling: LazyCallSignaling
+    let delivery: DeliveryModel
+    let bridge: CallKitBridge
+    let system: RecordingCallSystem
+    let messages: MessageStore
+
+    init(clock: TestClock = TestClock()) async throws {
+        let bob = try ShellFixture()
+        self.bob = bob
+        self.clock = clock
+        let bobStore = MsgrSignalProtocolStore(database: bob.database, keychain: bob.keychain)
+        let caller = try await Self.caller(of: bob, store: bobStore)
+        aliceAci = caller.aci
+        alice = caller.sender
+        aliceServer = caller.server
+        let aliceAci = caller.aci
+
+        // Bob's production receive stack over his fixture database and stub.
+        let messages = MessageStore(database: bob.database)
+        self.messages = messages
+        let sender = MessageSender(store: bobStore, messages: messages, client: bob.server.client)
+        bob.server.on("PUT /v1/messages/\(aliceAci)", RouteResponse(status: 204, body: Data()))
+        let signaling = LazyCallSignaling { LazyCallSignaling.Parts(sender: sender, messages: messages) }
+        self.signaling = signaling
+        coordinator = CallCoordinator(
+            signaling: signaling,
+            peers: InertCallPeers(),
+            configuration: { video in
+                PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
+            },
+            camera: GrantedCallCamera(),
+            clock: PreKeyClock { clock.now }
+        )
+        let processor = EnvelopeProcessor(
+            store: bobStore,
+            messages: messages,
+            sender: sender,
+            localAci: bob.credential.aci,
+            localDeviceId: bob.credential.deviceId,
+            callHandler: coordinator
+        )
+        let parts = DeliveryModel.Parts(
+            coordinator: DeliveryCoordinator(processor: processor, messages: messages, client: bob.server.client),
+            messages: messages
+        )
+        let delivery = DeliveryModel(client: bob.server.client, makeParts: { _ in parts }, notifier: nil)
+        self.delivery = delivery
+        let system = RecordingCallSystem()
+        self.system = system
+        bridge = CallKitBridge(
+            coordinator: coordinator,
+            reporter: system,
+            describePeer: { aci in signaling.describe(aci: aci) },
+            pull: { _ = try await delivery.handlePush() }
+        )
+        await bridge.start()
+    }
+
+    /// Alice, able to reach Bob: Bob publishes his prekeys on his stub, Alice's stub serves them as Bob's bundle and
+    /// accepts her submissions, and the conversation is accepted both ways (calls ring only from accepted, unblocked
+    /// direct conversations).
+    private static func caller(
+        of bob: ShellFixture,
+        store bobStore: MsgrSignalProtocolStore
+    ) async throws -> Caller {
+        bob.server.on("PUT /v1/keys", RouteResponse(status: 204, body: Data()))
+        try await PreKeyManager(store: bobStore, client: bob.server.client).generateInitialBatch()
+        let upload = try MsgrWire.makeDecoder().decode(
+            PreKeyUpload.self,
+            from: XCTUnwrap(bob.server.requests("PUT /v1/keys").last?.httpBody)
+        )
+        let aci = UUID().uuidString.lowercased()
+        let keychain = InMemoryKeychain(seed: [
+            KeychainItem.identityKeyPair.rawValue: IdentityKeyPair.generate().serialize(),
+            KeychainItem.registrationId.rawValue: Data("1234".utf8),
+        ])
+        let database = try MsgrDatabase.open(
+            at: bob.directory.appendingPathComponent("alice-\(MsgrDatabase.fileName)"),
+            keychain: keychain
+        )
+        let server = RouteStubURLProtocol.makeServer(
+            credential: DeviceCredential(aci: aci, deviceId: 1, password: "pw-alice")
+        )
+        let bundle = PreKeyBundle(identityKey: upload.identityKey, devices: [
+            PreKeyBundle.Device(
+                deviceId: bob.credential.deviceId,
+                registrationId: 4711,
+                signedPreKey: upload.signedPreKey,
+                preKey: upload.oneTimePreKeys.first,
+                pqPreKey: upload.pqOneTimePreKeys.first ?? upload.pqLastResortPreKey
+            ),
+        ])
+        try server.on(
+            "GET /v1/keys/\(bob.credential.aci)/*",
+            RouteResponse(status: 200, body: MsgrWire.makeEncoder().encode(bundle))
+        )
+        server.on("PUT /v1/messages/\(bob.credential.aci)", RouteResponse(status: 204, body: Data()))
+        let sender = MessageSender(
+            store: MsgrSignalProtocolStore(database: database, keychain: keychain),
+            messages: MessageStore(database: database),
+            client: server.client
+        )
+        _ = try ConversationStore(database: database).openOrCreateDirectConversation(aci: bob.credential.aci)
+        _ = try ConversationStore(database: bob.database).openOrCreateDirectConversation(aci: aci)
+        return Caller(aci: aci, sender: sender, server: server)
+    }
+
+    private struct Caller {
+        let aci: String
+        let sender: MessageSender
+        let server: RouteStubURLProtocol.Server
+    }
+
+    /// Alice seals an offer for a new call; returns the envelope the relay would deliver to Bob, stamped `age`
+    /// seconds before the pinned clock (the relay's timestamp — what staleness is measured from).
+    func sealedOffer(age: TimeInterval) async throws -> (callId: String, envelope: IncomingEnvelope) {
+        let callId = UUID().uuidString.lowercased()
+        let offer = try XCTUnwrap(CallContent(callId: callId, type: .offer, sdp: "v=0\r\na=fingerprint:sha-256 OF"))
+        try await alice.sendCall(offer, to: bob.credential.aci)
+        let body = try XCTUnwrap(aliceServer.requests("PUT /v1/messages/\(bob.credential.aci)").last?.httpBody)
+        let batch = try MsgrWire.makeDecoder().decode(OutgoingMessageBatch.self, from: body)
+        let message = try XCTUnwrap(batch.messages.first { $0.destinationDeviceId == bob.credential.deviceId })
+        let envelope = IncomingEnvelope(
+            guid: UUID().uuidString.lowercased(),
+            type: message.type,
+            sourceAci: aliceAci,
+            sourceDeviceId: 1,
+            timestamp: clock.milliseconds - Int64(age * 1000),
+            content: message.content
+        )
+        return (callId, envelope)
+    }
+
+    /// Bob's call stack — the fixture coordinator and signaling — as the production `CallStack` holds them.
+    var stack: CallStack {
+        CallStack(coordinator: coordinator, signaling: signaling)
+    }
+
+    /// Bob's relay serves `envelopes` on the next `GET /messages` and accepts their acks.
+    func serve(_ envelopes: [IncomingEnvelope]) throws {
+        let page = try MsgrWire.makeEncoder().encode(IncomingEnvelopeList(messages: envelopes, more: false))
+        bob.server.on(Self.getMessages, RouteResponse(status: 200, body: page))
+        for envelope in envelopes {
+            bob.server.on("DELETE /v1/messages/\(envelope.guid)", RouteResponse(status: 204, body: Data()))
+        }
+    }
+
+    /// The Undecryptable rows of Bob's conversation with Alice.
+    func undecryptableRows() throws -> Int {
+        let conversation = try ConversationStore(database: bob.database).openOrCreateDirectConversation(aci: aliceAci)
+        return try messages.snapshot(conversationID: conversation).messages
+            .filter { $0.systemType == .undecryptable }.count
+    }
+}
