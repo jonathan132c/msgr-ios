@@ -85,9 +85,20 @@ final class FakePeerConnection: PeerConnecting, @unchecked Sendable {
         record(.setAudioEnabled(enabled))
     }
 
-    func setVideoEnabled(_ enabled: Bool) async {
+    /// MSGR-11.42-IOS: whether enabling the video can start a capture (a real capturer cannot when no camera matches
+    /// the selected position or it has no usable format). Scriptable mid-call; defaults to the factory's.
+    var videoStartSucceeds: Bool {
+        get { lock.withLock { startSucceeds } }
+        set { lock.withLock { startSucceeds = newValue } }
+    }
+
+    private var startSucceeds = true
+
+    func setVideoEnabled(_ enabled: Bool) async -> Bool {
         record(.setVideoEnabled(enabled))
-        setCapturing(enabled)
+        let live = enabled && videoStartSucceeds
+        setCapturing(live)
+        return live
     }
 
     func setCameraFacing(_ facing: CameraFacing) async {
@@ -178,10 +189,17 @@ final class FakePeerFactory: PeerConnectionFactory, @unchecked Sendable {
     let answerSDP: String
     /// Every connection's capture sessions (MSGR-8.4-IOS).
     let captures = CaptureLedger()
+    /// Whether the connections it builds can start a capture (MSGR-11.42-IOS).
+    let videoStartSucceeds: Bool
 
-    init(offerSDP: String = CallFixture.offerSDP, answerSDP: String = CallFixture.answerSDP) {
+    init(
+        offerSDP: String = CallFixture.offerSDP,
+        answerSDP: String = CallFixture.answerSDP,
+        videoStartSucceeds: Bool = true
+    ) {
         self.offerSDP = offerSDP
         self.answerSDP = answerSDP
+        self.videoStartSucceeds = videoStartSucceeds
     }
 
     var peers: [FakePeerConnection] {
@@ -199,6 +217,7 @@ final class FakePeerFactory: PeerConnectionFactory, @unchecked Sendable {
             answerSDP: answerSDP,
             captures: captures
         )
+        peer.videoStartSucceeds = videoStartSucceeds
         lock.withLock { built.append(peer) }
         return peer
     }

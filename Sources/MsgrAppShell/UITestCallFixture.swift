@@ -119,7 +119,11 @@
         func setRemoteDescription(_: String, isOffer _: Bool) async throws {}
         func addCandidate(_: CallContent.Candidate) async throws {}
         func setAudioEnabled(_: Bool) async {}
-        func setVideoEnabled(_: Bool) async {}
+        /// The scripted camera always "starts": the outgoing video is live exactly while enabled.
+        func setVideoEnabled(_ enabled: Bool) async -> Bool {
+            enabled
+        }
+
         func setCameraFacing(_: CameraFacing) async {}
 
         func close() async {

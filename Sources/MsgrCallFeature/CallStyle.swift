@@ -42,6 +42,43 @@ public enum CallStyle {
     public static let captionHeight = MsgrMetric.callCaptionHeight
     public static let captionPadding = MsgrMetric.callCaptionPadding
     public static let captionCornerRadius = MsgrMetric.callCaptionCornerRadius
+    /// MSGR-11.42-IOS: the initials shrink (never wrap or spill) to fit a tile — the fixed self-view at large
+    /// Dynamic Type sizes.
+    public static let initialsMinScale = MsgrMetric.callTileInitialsMinScale
+
+    /// How a tile's caption chip sits and fits (MSGR-11.42-IOS).
+    public struct CaptionLayout: Equatable, Sendable {
+        /// Inset of the chip from the tile's edges.
+        public let inset: CGFloat
+        /// Horizontal padding inside the chip.
+        public let padding: CGFloat
+        /// The smallest the caption text may shrink to fit (1: never).
+        public let minScale: CGFloat
+
+        /// Whether the caption may shrink (and tighten its letter spacing) to fit.
+        public var shrinks: Bool {
+            minScale < 1
+        }
+
+        /// The widest the caption's text may be drawn in a tile `tileWidth` wide, before shrinking.
+        public func textWidth(inTileWidth tileWidth: CGFloat) -> CGFloat {
+            tileWidth - 2 * inset - 2 * padding
+        }
+    }
+
+    /// The artboard's tile caption.
+    public static let tileCaption = CaptionLayout(
+        inset: captionInset,
+        padding: captionPadding,
+        minScale: MsgrMetric.callCaptionMinScale
+    )
+    /// The narrow self-view's caption: closer to the edge, less padding, and allowed to shrink so "Camera off · muted"
+    /// fits whole.
+    public static let selfViewCaption = CaptionLayout(
+        inset: MsgrMetric.callSelfViewCaptionInset,
+        padding: MsgrMetric.callSelfViewCaptionPadding,
+        minScale: MsgrMetric.callSelfViewCaptionMinScale
+    )
 
     /// MSGR-8.4-IOS: a video call's small draggable self-view over the remote tile.
     public static let selfViewWidth = MsgrMetric.callSelfViewWidth

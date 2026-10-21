@@ -91,7 +91,12 @@ public protocol PeerConnecting: Sendable {
     func setAudioEnabled(_ enabled: Bool) async
     /// Enables or disables the outgoing video track of a video call (MSGR-8.4-IOS): enabling starts the camera
     /// capturer, disabling stops it and releases the capture device. Never called for a voice call.
-    func setVideoEnabled(_ enabled: Bool) async
+    ///
+    /// Returns whether the outgoing video is actually live afterwards (MSGR-11.42-IOS): `false` after disabling, and
+    /// `false` when enabling could not start a capture (no camera at the selected position, no usable format) — so
+    /// the coordinator never reports `.camera(.on)` for a camera that never started. Camera-access denial never gets
+    /// here: a denied camera's track is never enabled.
+    func setVideoEnabled(_ enabled: Bool) async -> Bool
     /// Selects the camera the outgoing video captures from (Flip camera, MSGR-8.4-IOS); a running capturer switches
     /// devices, a stopped one starts on this camera next time. Never called for a voice call.
     func setCameraFacing(_ facing: CameraFacing) async

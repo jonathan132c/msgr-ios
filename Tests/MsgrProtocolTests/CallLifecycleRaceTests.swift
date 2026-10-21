@@ -287,8 +287,9 @@ private final class CallRacePeer: PeerConnecting, @unchecked Sendable {
         }
     }
 
-    func setVideoEnabled(_ enabled: Bool) async {
+    func setVideoEnabled(_ enabled: Bool) async -> Bool {
         lock.withLock { recorded.append(.setVideoEnabled(enabled)) }
+        return enabled
     }
 
     func setCameraFacing(_ facing: CameraFacing) async {

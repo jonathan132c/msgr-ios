@@ -52,4 +52,18 @@ public extension MsgrMetric {
     /// Inset of the self-view from the remote tile's edge, where it rests before and after a drag (the caption's
     /// `10px` inset).
     static let callSelfViewInset: CGFloat = 10
+    /// The smallest a tile caption may shrink to fit its chip: the artboard's tile captions never shrink.
+    static let callCaptionMinScale: CGFloat = 1
+    /// MSGR-11.42-IOS: inset of the self-view's caption chip from its edge. No artboard draws a 1:1 video call, and
+    /// at the tile caption's `10px` inset and `0 8px` padding the 112 pt self-view leaves only 76 pt for
+    /// "Camera off · muted" (about 113 pt in Hanken 13 pt), so the self-view's chip sits closer to the edge.
+    static let callSelfViewCaptionInset: CGFloat = 6
+    /// Horizontal padding inside the self-view's caption chip (with the inset: 88 pt of text).
+    static let callSelfViewCaptionPadding: CGFloat = 6
+    /// The smallest the self-view's caption may shrink (it also tightens), so its longest text fits whole.
+    static let callSelfViewCaptionMinScale: CGFloat = 0.75
+    /// MSGR-11.42-IOS: the smallest a tile's initials may shrink. The self-view is a fixed 112 × 150 pt frame, but
+    /// the initials scale with Dynamic Type (34 pt "You" is about 191 pt wide at the largest accessibility size); half
+    /// size keeps them inside the tile on one line.
+    static let callTileInitialsMinScale: CGFloat = 0.5
 }
