@@ -816,3 +816,85 @@ must keep it.
   large tile shows no live video from B.
 - A screenshot or screen recording of either call screen shows black / the shield (Block screenshots on).
 - Nothing of an SDP, an ICE candidate or the TURN password appears in the Xcode console or the device log.
+
+## MSGR-8.5-IOS — relayed CallKit call
+
+Live check of CallKit ringing and PushKit wake for the relayed calls above: the content-free VoIP push (MSGR-8.1-SERVER's
+`apns-voip` platform on `PUT /accounts/push`), the immediate CallKit report, the pull of the encrypted offer, and the
+system call UI on a locked or backgrounded phone. `VoIPPushRoutingTests` drives the real delegate-to-pull signal on
+every `swift test` (the PushKit delegate's call into `CallKitBridge.receiveVoIPPush` → `DeliveryModel.handlePush` →
+`GET /messages` → `EnvelopeProcessor` decrypting a real two-identity `call` offer → the one `CallCoordinator`, with
+61 s / 60 s offers off a pinned clock and distinct pull-failure and undecryptable-offer cases); `VoIPPushDelegateTests`
+drives the production links in front of and behind it — `VoIPPushRouter` (every decision of the PushKit delegate,
+which `VoIPPushCoordinator` only forwards to: report before `completion`, the unavailable fallback, the token),
+`CallKitBridgeSlot` (`CallKitHub`'s reporter and launch-state gates, rebuild after teardown, the async subscription)
+and the bridge's production pull through `DeliveryHub`; `CallKitBridgeTests`
+and `CallKitActionTests` pin dedupe, reconcile, callId scoping, provider reset and the `didActivate` audio gate;
+`VoIPTokenRegistrationTests` and `PushTokenWireTests` the token route. A simulator receives no VoIP push and CallKit's
+lock-screen UI is not drivable there, so only this procedure exercises PushKit, CallKit and the audio session on real
+devices. **Status: documented, not yet executed** — no observation below has been recorded on a device; record the
+date, devices, build and what was actually seen when it is run. It extends — and keeps — the two procedures above.
+
+Known limit to record, not to work around: the device credential is a WhenUnlockedThisDeviceOnly Keychain item, so a
+VoIP push that COLD-launches a locked phone cannot read it; the app still reports the push to CallKit (PushKit requires
+it) and ends that call at once as failed. A phone where msgr is still running in the background holds the credential
+and rings normally.
+
+**Actions**
+
+1. Prepare two REAL iPhones (A and B) exactly as in steps 1–3 of "MSGR-8.3-IOS — relayed voice call" (local msgr-server
+   with coturn and the server's VoIP push credentials for the `com.jonathanecole.msgr.voip` topic, different networks,
+   accepted conversation, **Always relay calls** on). Launch msgr on both once while unlocked so each registers its
+   APNs and VoIP tokens.
+2. On B: background msgr (home screen), then lock the phone. On A: tap **Voice call**.
+3. On B: answer from the lock screen with the CallKit slider. Talk for at least 30 s; on B use the CallKit **mute**
+   button, speak, then unmute; on A tap **Mute microphone** once and back.
+4. On A tap **End**. Repeat steps 2–3 and end from B's CallKit **End** button instead.
+5. Repeat step 2 with a **Video call** from A; on B answer, open msgr from the CallKit UI, and toggle **Turn camera
+   off** / **on**; End on either side.
+6. On B: decline a call from the lock screen. Then with B's network off, call from A, wait more than 60 s, turn B's
+   network back on.
+
+**Expected observation**
+
+- Step 1: the server log shows `PUT /v1/accounts/push` twice per phone, one with `"platform":"apns-voip"`; neither
+  token appears in the Xcode console or the device log.
+- Step 2: B rings on the lock screen within a few seconds, first as **Incoming call** (the push is content-free), then
+  with A's conversation name ("Unknown" without one) once the offer is pulled and decrypted — never a number or an aci.
+  The server log shows only `call` envelopes, `GET /v1/messages` and `GET /v1/calling/turn` — no SDP, no
+  `a=fingerprint`, no candidate text. Exactly one call appears in CallKit even if the push is delivered twice.
+- Step 3: audio flows both ways only after Accept (CallKit activates the audio session; nothing is heard while it
+  rings). In a debug build `RTCPeerConnection.statistics` on both phones shows the selected candidate pair's local
+  candidate type `relay`; coturn shows allocations from both phones. B's CallKit mute silences B for A and the in-app
+  mute button follows it; A's in-app mute shows on A's CallKit UI.
+- Step 4: End on either side removes the call from both system UIs within a few seconds and audio stops.
+- Step 5: video starts after the camera prompt (in context), the camera toggles reach the peer, End stops capture.
+- Step 6: Decline ends the call on A as declined. The late offer never rings on B: B shows the CallKit call briefly
+  (the push came before its age was known), then ends it unanswered; msgr's history (MSGR-8.6-IOS) gets one missed call.
+- Calls never appear in the iOS Phone app's Recents (`includesCallsInRecents` is off).
+- A screenshot or screen recording of the in-app call screen shows black / the shield (Block screenshots on).
+- Nothing of a push token, an SDP, an ICE candidate or the TURN password appears in the Xcode console or the device
+  log.
+
+**Recorded evidence** (fill in every field when the procedure is run; a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / tester | |
+| Build (version, build number, debug or release) | |
+| Phone A (model, iOS version, network) | |
+| Phone B (model, iOS version, network) | |
+| msgr-server commit / coturn version | |
+| Step 1: `apns-voip` `PUT /v1/accounts/push` seen per phone (yes / no, log excerpt without the token) | |
+| Step 2: B lock-screen ring, first "Incoming call" then the conversation name (yes / no, seconds to ring) | |
+| Step 2: server log shows no SDP / `a=fingerprint` / candidate text (yes / no) | |
+| Step 3, phone A: selected candidate pair — local candidate type, remote candidate type (from `RTCPeerConnection.statistics`) | |
+| Step 3, phone B: selected candidate pair — local candidate type, remote candidate type | |
+| Step 3: any `host` / `srflx` candidate of one phone seen in the other's statistics (yes / no) | |
+| Step 3: coturn allocations from both phones (yes / no, allocation log lines with addresses redacted) | |
+| Step 3: audio only after Accept; CallKit mute ↔ in-app mute mirrored (yes / no) | |
+| Step 4: End from A and from B's CallKit removes both system UIs (yes / no) | |
+| Step 5: video after the in-context camera prompt; toggles reach the peer (yes / no) | |
+| Step 6: decline ends A as declined; late offer ends unanswered with one missed call (yes / no) | |
+| Not in Recents; call screen shielded in a screenshot (yes / no) | |
+| Deviations / notes | |

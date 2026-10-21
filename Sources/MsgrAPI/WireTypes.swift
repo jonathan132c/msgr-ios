@@ -281,12 +281,18 @@ public struct StaleDevices: Codable, Equatable, Sendable {
 
 // MARK: - Accounts
 
-/// `PUT /accounts/push` request; `platform` is `"apns"` on iOS.
+/// `PUT /accounts/push` request; `platform` is `"apns"` for the APNs alert / content-available token and
+/// `"apns-voip"` for the PushKit VoIP token (MSGR-8.5-IOS; the platform MSGR-8.1-SERVER defines on the same route).
 public struct PushTokenRequest: Codable, Equatable, Sendable {
+    /// The APNs (alert / content-available) token's platform.
+    public static let apns = "apns"
+    /// The PushKit VoIP token's platform (MSGR-8.5-IOS): content-free pushes that wake the app for an incoming call.
+    public static let apnsVoIP = "apns-voip"
+
     public let platform: String
     public let token: String
 
-    public init(platform: String = "apns", token: String) {
+    public init(platform: String = PushTokenRequest.apns, token: String) {
         self.platform = platform
         self.token = token
     }
