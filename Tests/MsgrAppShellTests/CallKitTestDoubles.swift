@@ -184,7 +184,10 @@ private struct InertCallPeer: PeerConnecting {
         onAudio(enabled)
     }
 
-    func setVideoEnabled(_: Bool) async {}
+    func setVideoEnabled(_ enabled: Bool) async -> Bool {
+        enabled
+    }
+
     func setCameraFacing(_: CameraFacing) async {}
     func close() async {}
 }
