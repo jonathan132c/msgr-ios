@@ -31,23 +31,39 @@ final class CallSelfViewFitTests: XCTestCase {
     }
 
     /// Nit: "Camera off · muted" was truncated — the tile caption's chip leaves 76 pt for about 113 pt of text. Every
-    /// self-view caption now fits whole, at most shrunk to the self-view's minimum scale.
+    /// self-view caption now fits whole, at most shrunk to the self-view's minimum scale, at the default text size AND
+    /// at every larger Dynamic Type size: the caption grows with Dynamic Type (`UIFontMetrics`) only up to the
+    /// self-view's cap, so the largest accessibility size measures the biggest it is ever drawn.
     func testEverySelfViewCaptionFitsItsChipWhole() throws {
-        let font = try face(MsgrFont.bodyRegular, file: "HankenGrotesk-Regular.ttf", size: CallStyle.captionSize)
         let layout = CallStyle.selfViewCaption
         let available = layout.textWidth(inTileWidth: CallStyle.selfViewWidth)
+        let regular = "HankenGrotesk-Regular.ttf"
 
-        let longest = size(CallPresenter.selfCaption(isMuted: true, cameraActive: false), font).width
+        let unscaled = try face(MsgrFont.bodyRegular, file: regular, size: CallStyle.captionSize)
+        let longest = size(CallPresenter.selfCaption(isMuted: true, cameraActive: false), unscaled).width
         XCTAssertGreaterThan(
             longest,
             CallStyle.tileCaption.textWidth(inTileWidth: CallStyle.selfViewWidth),
             "the measurement no longer shows why the self-view needs its own caption layout"
         )
-        for muted in [false, true] {
-            for camera in [false, true] {
-                let caption = CallPresenter.selfCaption(isMuted: muted, cameraActive: camera)
-                let drawn = size(caption, font).width * layout.minScale
-                XCTAssertLessThanOrEqual(drawn, available, "\"\(caption)\" is truncated in the self-view")
+        let uncapped = CallStyle.captionSize * Self.largestAccessibilityScale
+        XCTAssertLessThan(
+            layout.captionSize(atScale: Self.largestAccessibilityScale),
+            uncapped,
+            "the self-view caption grows with Dynamic Type without bound"
+        )
+        for scale in [1, Self.largestAccessibilityScale] {
+            let font = try face(MsgrFont.bodyRegular, file: regular, size: layout.captionSize(atScale: scale))
+            for muted in [false, true] {
+                for camera in [false, true] {
+                    let caption = CallPresenter.selfCaption(isMuted: muted, cameraActive: camera)
+                    let drawn = size(caption, font).width * layout.minScale
+                    XCTAssertLessThanOrEqual(
+                        drawn,
+                        available,
+                        "\"\(caption)\" is truncated in the self-view at Dynamic Type ×\(scale)"
+                    )
+                }
             }
         }
     }

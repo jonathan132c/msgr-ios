@@ -80,6 +80,9 @@ final class CallStyleTests: XCTestCase {
         XCTAssertEqual(CallStyle.selfViewCaption.padding, MsgrMetric.callSelfViewCaptionPadding)
         XCTAssertEqual(CallStyle.selfViewCaption.minScale, MsgrMetric.callSelfViewCaptionMinScale)
         XCTAssertTrue(CallStyle.selfViewCaption.shrinks)
+        XCTAssertNil(CallStyle.tileCaption.maxSize, "the artboard's tile captions stopped growing with Dynamic Type")
+        XCTAssertEqual(CallStyle.selfViewCaption.maxSize, MsgrMetric.callSelfViewCaptionMaxSize)
+        XCTAssertGreaterThan(MsgrMetric.callSelfViewCaptionMaxSize, CallStyle.captionSize, "the caption never grows")
         XCTAssertEqual(CallStyle.initialsMinScale, MsgrMetric.callTileInitialsMinScale)
     }
 }

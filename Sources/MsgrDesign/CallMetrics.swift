@@ -61,7 +61,11 @@ public extension MsgrMetric {
     /// Horizontal padding inside the self-view's caption chip (with the inset: 88 pt of text).
     static let callSelfViewCaptionPadding: CGFloat = 6
     /// The smallest the self-view's caption may shrink (it also tightens), so its longest text fits whole.
-    static let callSelfViewCaptionMinScale: CGFloat = 0.75
+    static let callSelfViewCaptionMinScale: CGFloat = 0.6
+    /// The largest the self-view's caption may grow with Dynamic Type (from the `13px` caption size): the 112 pt
+    /// frame cannot grow with the text, and "Camera off · muted" (about 139 pt at 16 pt) still fits the chip's 88 pt
+    /// whole at `callSelfViewCaptionMinScale`.
+    static let callSelfViewCaptionMaxSize: CGFloat = 16
     /// MSGR-11.42-IOS: the smallest a tile's initials may shrink. The self-view is a fixed 112 × 150 pt frame, but
     /// the initials scale with Dynamic Type (34 pt "You" is about 191 pt wide at the largest accessibility size); half
     /// size keeps them inside the tile on one line.

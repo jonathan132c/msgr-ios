@@ -33,7 +33,7 @@ struct CallTile: View {
                     .accessibilityHidden(true)
             }
             Text(caption)
-                .font(CallStyle.captionFont)
+                .font(CallStyle.captionFont(captionLayout))
                 .foregroundStyle(CallStyle.captionForeground)
                 .lineLimit(1)
                 .minimumScaleFactor(captionLayout.minScale)
