@@ -82,9 +82,11 @@ public actor CallCoordinator: CallEnvelopeHandling {
         }
         let id = UUID()
         subscribers[id] = continuation
+        // Weak in the Task too: a strong capture made this unsubscribe the coordinator's LAST owner once its
+        // consumers were gone, so the coordinator — and the database its signaling holds — was released on a
+        // cooperative thread at an arbitrary later point (under `swift test`, racing SQLCipher's exit-time shutdown).
         continuation.onTermination = { [weak self] _ in
-            guard let self else { return }
-            Task { await self.unsubscribe(id) }
+            Task { [weak self] in await self?.unsubscribe(id) }
         }
         return stream
     }
