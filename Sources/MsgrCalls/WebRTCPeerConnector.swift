@@ -191,13 +191,15 @@
         }
 
         /// MSGR-8.4-IOS: starts (or stops, releasing the camera) the capturer and enables (or disables) the track.
-        func setVideoEnabled(_ enabled: Bool) async {
-            guard let capture else { return }
+        /// MSGR-11.42-IOS: returns whether the capture is live — `false` after a stop, without a video track, or when
+        /// the camera could not start.
+        func setVideoEnabled(_ enabled: Bool) async -> Bool {
+            guard let capture else { return false }
             if enabled {
-                await capture.start()
-            } else {
-                await capture.stop()
+                return await capture.start()
             }
+            await capture.stop()
+            return false
         }
 
         /// MSGR-8.4-IOS: Flip camera — a running capturer restarts on the other device.

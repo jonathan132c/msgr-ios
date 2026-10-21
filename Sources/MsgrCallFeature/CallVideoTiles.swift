@@ -25,8 +25,9 @@ public enum CallSelfViewPlacement {
 
 /// A video call's tiles (MSGR-8.4-IOS): the peer's remote video tile filling the area (the injected renderer over the
 /// peer's initials, captioned with the peer name), and this device's small draggable self-view in its top-trailing
-/// corner — the camera preview while the camera is on, "You" captioned "Camera off" (" · muted") otherwise. The
-/// accessibility action "Move self-view" moves it to the opposite corner for VoiceOver users.
+/// corner — the camera preview while the camera is on, "You" captioned "Camera off" (" · muted") otherwise, in the
+/// self-view's compact caption chip (`CallStyle.selfViewCaption`, so the longest caption fits whole). The
+/// accessibility action `CallPresenter.moveSelfViewLabel` moves it to the opposite corner for VoiceOver users.
 struct CallVideoTiles: View {
     @Bindable private var model: CallModel
     @State private var offset: CGSize = .zero
@@ -67,7 +68,7 @@ struct CallVideoTiles: View {
                                 )
                             }
                     )
-                    .accessibilityAction(named: "Move self-view") {
+                    .accessibilityAction(named: CallPresenter.moveSelfViewLabel) {
                         let corner = CallSelfViewPlacement.clamped(
                             offset: .zero,
                             translation: CGSize(width: -proxy.size.width, height: proxy.size.height),
@@ -100,7 +101,8 @@ struct CallVideoTiles: View {
             foreground: CallStyle.selfTileForeground,
             caption: model.selfCaption,
             video: model.showsLocalVideo ? model.videoSurface?.view(for: .local) : nil,
-            outlined: model.showsLocalVideo
+            outlined: model.showsLocalVideo,
+            captionLayout: CallStyle.selfViewCaption
         )
         .accessibilityIdentifier("call-self-tile")
     }

@@ -11,9 +11,12 @@ import XCTest
 final class CallVideoOrderingTests: XCTestCase {
     private static let peer = "5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21"
 
-    private static func coordinator(over connection: HeldVideoPeer) -> CallCoordinator {
+    private static func coordinator(
+        over connection: HeldVideoPeer,
+        signaling: any CallSignaling = AllowingSignaling()
+    ) -> CallCoordinator {
         CallCoordinator(
-            signaling: AllowingSignaling(),
+            signaling: signaling,
             peers: HeldVideoPeers(connection: connection),
             configuration: { video in
                 PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
@@ -63,6 +66,83 @@ final class CallVideoOrderingTests: XCTestCase {
         let camera = await calls.activeCamera
         XCTAssertEqual(camera, .on)
     }
+
+    // MARK: MSGR-11.42-IOS: the offer / answer never waits for the camera's cold start
+
+    /// The offer reaches signaling while the camera's first start is still held: placing a video call never waits
+    /// for the capture device (pre-fix the offer was created only after `setVideoEnabled(true)` returned).
+    func testTheOfferLeavesWhileTheCameraIsStillStarting() async throws {
+        let connection = HeldVideoPeer()
+        let signaling = SignalSteps(awaiting: .offer)
+        let calls = Self.coordinator(over: connection, signaling: signaling)
+        let start = Self.start(calls)
+
+        await fulfillment(of: [signaling.arrived, connection.entered], timeout: 5)
+        XCTAssertEqual(connection.video, [true], "the camera step finished before the offer could be observed")
+        connection.release()
+        _ = try await start.value
+
+        XCTAssertEqual(signaling.sent, [.offer])
+        let camera = await calls.activeCamera
+        XCTAssertEqual(camera, .on, "the camera started after the offer never reported on")
+    }
+
+    /// Accepting a video call sends the answer while the camera's first start is still held.
+    func testTheAnswerLeavesWhileTheCameraIsStillStarting() async throws {
+        let connection = HeldVideoPeer()
+        let signaling = SignalSteps(awaiting: .answer)
+        let calls = Self.coordinator(over: connection, signaling: signaling)
+        let offer = try IncomingCallSignal(
+            sourceAci: Self.peer,
+            sourceDeviceId: 1,
+            serverTimestamp: Int64(Date().timeIntervalSince1970 * 1000),
+            content: XCTUnwrap(CallContent(
+                callId: UUID().uuidString,
+                type: .offer,
+                sdp: CallFixture.offerSDP,
+                video: true
+            ))
+        )
+        await calls.receive(offer)
+        let accept = Task { await calls.accept(callId: offer.content.callId) }
+
+        await fulfillment(of: [signaling.arrived, connection.entered], timeout: 5)
+        XCTAssertEqual(connection.video, [true], "the camera step finished before the answer could be observed")
+        connection.release()
+        await accept.value
+
+        XCTAssertEqual(signaling.sent, [.answer])
+        let camera = await calls.activeCamera
+        XCTAssertEqual(camera, .on)
+    }
+}
+
+/// Records the call steps sent and signals the test when the awaited one goes out.
+private final class SignalSteps: CallSignaling, @unchecked Sendable {
+    let arrived: XCTestExpectation
+    private let awaited: CallContent.SignalType
+    private let lock = NSLock()
+    private var recorded: [CallContent.SignalType] = []
+
+    init(awaiting awaited: CallContent.SignalType) {
+        self.awaited = awaited
+        arrived = XCTestExpectation(description: "the \(awaited) reached signaling")
+    }
+
+    var sent: [CallContent.SignalType] {
+        lock.withLock { recorded }
+    }
+
+    func sendCall(_ call: CallContent, to _: String) async throws(MessageSendFailure) {
+        lock.withLock { recorded.append(call.type) }
+        if call.type == awaited {
+            arrived.fulfill()
+        }
+    }
+
+    func allowsCall(with _: String) async -> Bool {
+        true
+    }
 }
 
 private struct AllowingSignaling: CallSignaling {
@@ -110,13 +190,13 @@ private final class HeldVideoPeer: PeerConnecting, @unchecked Sendable {
         waiting?.resume()
     }
 
-    func setVideoEnabled(_ enabled: Bool) async {
+    func setVideoEnabled(_ enabled: Bool) async -> Bool {
         let first = lock.withLock {
             steps.append(enabled)
             capturing = enabled
             return steps.count == 1
         }
-        guard first else { return }
+        guard first else { return enabled }
         await withCheckedContinuation { continuation in
             let resume = lock.withLock {
                 if released {
@@ -130,6 +210,7 @@ private final class HeldVideoPeer: PeerConnecting, @unchecked Sendable {
                 continuation.resume()
             }
         }
+        return enabled
     }
 
     func setCameraFacing(_: CameraFacing) async {}

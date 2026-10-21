@@ -170,8 +170,9 @@ private final class ShutdownMedia: PeerConnectionFactory, PeerConnecting, @unche
         lock.withLock { opened }
     }
 
-    func setVideoEnabled(_ enabled: Bool) async {
+    func setVideoEnabled(_ enabled: Bool) async -> Bool {
         setCapturing(enabled)
+        return enabled
     }
 
     func setCameraFacing(_: CameraFacing) async {}

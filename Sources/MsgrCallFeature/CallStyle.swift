@@ -42,6 +42,59 @@ public enum CallStyle {
     public static let captionHeight = MsgrMetric.callCaptionHeight
     public static let captionPadding = MsgrMetric.callCaptionPadding
     public static let captionCornerRadius = MsgrMetric.callCaptionCornerRadius
+    /// MSGR-11.42-IOS: the initials shrink (never wrap or spill) to fit a tile — the fixed self-view at large
+    /// Dynamic Type sizes.
+    public static let initialsMinScale = MsgrMetric.callTileInitialsMinScale
+
+    /// How a tile's caption chip sits and fits (MSGR-11.42-IOS).
+    public struct CaptionLayout: Equatable, Sendable {
+        /// Inset of the chip from the tile's edges.
+        public let inset: CGFloat
+        /// Horizontal padding inside the chip.
+        public let padding: CGFloat
+        /// The smallest the caption text may shrink to fit (1: never).
+        public let minScale: CGFloat
+        /// The largest the caption may grow with Dynamic Type, in points (nil: without bound).
+        public let maxSize: CGFloat?
+
+        public init(inset: CGFloat, padding: CGFloat, minScale: CGFloat, maxSize: CGFloat? = nil) {
+            self.inset = inset
+            self.padding = padding
+            self.minScale = minScale
+            self.maxSize = maxSize
+        }
+
+        /// The caption's point size at a Dynamic Type `scale` (1: the default text size), capped at `maxSize`.
+        public func captionSize(atScale scale: CGFloat) -> CGFloat {
+            let scaled = CallStyle.captionSize * scale
+            return maxSize.map { min(scaled, $0) } ?? scaled
+        }
+
+        /// Whether the caption may shrink (and tighten its letter spacing) to fit.
+        public var shrinks: Bool {
+            minScale < 1
+        }
+
+        /// The widest the caption's text may be drawn in a tile `tileWidth` wide, before shrinking.
+        public func textWidth(inTileWidth tileWidth: CGFloat) -> CGFloat {
+            tileWidth - 2 * inset - 2 * padding
+        }
+    }
+
+    /// The artboard's tile caption.
+    public static let tileCaption = CaptionLayout(
+        inset: captionInset,
+        padding: captionPadding,
+        minScale: MsgrMetric.callCaptionMinScale
+    )
+    /// The narrow self-view's caption: closer to the edge, less padding, growing with Dynamic Type only up to
+    /// `callSelfViewCaptionMaxSize` and allowed to shrink, so "Camera off · muted" fits whole at every text size.
+    public static let selfViewCaption = CaptionLayout(
+        inset: MsgrMetric.callSelfViewCaptionInset,
+        padding: MsgrMetric.callSelfViewCaptionPadding,
+        minScale: MsgrMetric.callSelfViewCaptionMinScale,
+        maxSize: MsgrMetric.callSelfViewCaptionMaxSize
+    )
 
     /// MSGR-8.4-IOS: a video call's small draggable self-view over the remote tile.
     public static let selfViewWidth = MsgrMetric.callSelfViewWidth
@@ -93,9 +146,9 @@ public enum CallStyle {
         MsgrFont.scaled(MsgrFont.displayBold, size: initialsSize)
     }
 
-    /// A tile's caption chip (Hanken 400, 13 pt).
-    static var captionFont: Font {
-        MsgrFont.scaled(MsgrFont.bodyRegular, size: captionSize)
+    /// A tile's caption chip (Hanken 400, 13 pt), never above `layout.maxSize`.
+    static func captionFont(_ layout: CaptionLayout) -> Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: captionSize, maximumSize: layout.maxSize)
     }
 
     /// The End button's label (Hanken 600, 15 pt).
