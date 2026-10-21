@@ -357,17 +357,14 @@ private extension ConversationView {
                     .frame(height: 1)
                     .id(ConversationScrollCoordinator.bottomID)
                     .accessibilityHidden(true)
-                    .onGeometryChange(for: ConversationScrollState.Sample?.self) { sentinel in
-                        ConversationScrollState.Sample(sentinel: sentinel)
-                    } action: { sample in
-                        scrolling.observe(sample)
-                    }
+                    .conversationSentinelObservation(scrolling)
             }
             .padding(.top, ConversationStyle.listTopPadding)
             .padding(.horizontal, ConversationStyle.listHorizontalPadding)
             .padding(.bottom, ConversationStyle.listBottomPadding)
             .conversationScrollSignals(scrolling)
         }
+        .conversationSentinelViewport(scrolling)
         .defaultScrollAnchor(.bottom)
         .scrollDismissesKeyboard(.interactively)
         // MSGR-5.11-IOS: a tapped message link opens only through `MessageLinkOpening`, which re-checks it.

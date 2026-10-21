@@ -271,3 +271,67 @@ including all five relayout, six scrolling, three new-message, eight oracle and 
 Each run left source unchanged. The evidence JSON records exact case names, results, durations, receipts and source.
 Fresh named units, the full17.5 release gate and all-AC Astra review must bind the final documented tree separately.
 The original user's exact sequence and physical-device behavior remain unverified.
+
+
+## Full iOS 26 CI recovery
+
+PR48 head `3ec7d23` passed its local release gate, then full iOS 26.2 CI failed three original relayout
+reachability cases and the oldest-message keyboard-dismissal case (87 passed, 4 failed, 1 existing live opt-in skip).
+The earlier five-case 26.2 selection did not cover those failures. These failures remain valid evidence.
+
+The unchanged original navigation/keyboard case reproduced on iPhone 17 / iOS 26.2. Changing only the position ID type
+did not help. Removing only the bubble's simultaneous-gesture attachment passed; restoring exact original bytes
+and modes failed again. This supports a bubble-gesture contribution to that case, not SwiftUI's internal algorithm.
+On iOS 26 the bubble now uses a represented directional UIKit pan, converter-based coordinates and simultaneity
+only with the actual native scroll pan. Current eligibility and callbacks govern a once-only quote. Cancellation
+and disable clear the offset. Existing 16 pt visual activation,44 pt quote threshold/clamp and animation remain;
+older systems retain the legacy gesture.
+
+That correction passed the original case and46/47 of the first full iOS 26 selection. A link test stalled during
+scroll-idle waiting before any URL tap. Other controlled passes and failures did not isolate its internal cause.
+A proposed estimated ScrollGeometry mapping was rejected after native calibration disagreed by 1,559 pt at keyboard
+dismissal; adjacent-read measurements independently exposed a representation mismatch. It was not shipped.
+
+The final iOS 26 path resolves the existing footer anchor and viewport with one parent GeometryProxy. Its signed
+distance is footer.maxY minus viewport.maxY, without estimated content height or a second padding/inset adjustment.
+Missing, foreign, duplicate and invalid geometry remains optional; the existing policy handles missing samples.
+The iOS 17/18/mac path, scroll commands,44 pt policy and original assertions and budgets remain unchanged.
+
+Native calibration compared complete rectangles before derived distances. Four required positive settled
+checkpoints agreed within 0.5 pt; history had a fresh missing anchor, null sample and detached native marker.
+All 259 callbacks were retained, including transient disagreements. Adjacent reads were not simultaneous; settled
+insets were zero. The temporary marker may affect realization, so all diagnostic hooks and the marker were removed
+before the D+L selections preceding the compatibility correction below. Both passed 47/47 with zero skips on iPhone 17 / iOS 26.2 and
+iPhone 16 / iOS 18.5: all 42 default cases, three existing link cases and two gesture checks. No existing test file was
+changed in this recovery patch. Exact commands, source identities, durations, negative controls and calibration
+limits are recorded in `docs/evidence/msgr-4-13-ios/ci26-scroll-recovery.json` and `ci26-anchor-calibration.json`;
+older evidence remains byte-identical.
+
+These runs support the resulting behavior and calibrated coordinate mapping; they do not prove the intermittent
+hang's internal cause or the original user's physical-device sequence. Final documented-tree named-unit/full iOS 17.5
+receipts, Astra all-AC/release review and exact-head CI/Reviewer approval belong to PR48 and the canonical journal.
+
+
+## iOS 17.5 coordinator metadata compatibility
+
+The first documented D+L full release gate failed despite 1,216 host tests (two existing opt-in skips) and
+79 UI passes plus one existing live opt-in skip. Its 14 app-hosted tests never executed: XCTest's Objective-C
+class enumeration crashed while realizing the nested pan coordinator metadata. One unchanged-source, app-hosted-only
+reproduction selected the same 14 tests and produced the same single bootstrap error; this was not 14 test failures.
+
+Both crash images match the retained framework UUID. The coordinator metadata completion calls a weak external
+CoordinateSpaceConverter metadata accessor absent on iOS 17.5; Apple documents that type from iOS 18. A view's iOS26
+availability guard does not prevent XCTest from realizing every Objective-C class. The delegate is now a file-scope,
+availability-neutral NSObject storing a velocity closure and quote flag. Only the iOS26 representable captures the
+converter value; every update replaces the closure. It captures no Context, self or coordinator. Gesture behavior,
+anchor mapping, legacy paths, original assertions and budgets are unchanged.
+
+The same 14 app-hosted tests now pass on iPhone 15 / iOS 17.5. Four host predicate/anchor checks and the six-case
+iOS26 gesture/link/navigation selection pass. Fresh uninstrumented 47-case selections pass with zero skips on both
+iPhone 17 / iOS 26.2 and iPhone 16 / iOS 18.5 against the compatibility-corrected source. The earlier D+L selections
+remain historical evidence. Exact identities, commands, receipts, before/after source hashes and binary proof are
+recorded in `docs/evidence/msgr-4-13-ios/ci26-coordinator-compatibility.json`.
+
+At this evidence-capture stage, final documented-tree named-unit/full iOS17.5 results, Astra all-AC/release review
+and exact-head CI/Reviewer approval must still follow. Final receipts and verdicts belong to PR48 and the canonical
+journal; the compatibility checks alone do not authorize release.

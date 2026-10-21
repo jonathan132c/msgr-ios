@@ -1,0 +1,432 @@
+{
+  "ticket": "MSGR-4.13-IOS",
+  "baselineHead": "3ec7d23c7ce4769867455c30b4477399cab038dd",
+  "pr": "https://github.com/jonathan132c/msgr-ios/pull/48",
+  "originalCI": {
+    "run": "https://github.com/jonathan132c/msgr-ios/actions/runs/39446673430",
+    "passed": 87,
+    "failed": 4,
+    "skipped": 1,
+    "environment": "Msgr \u00b7 Built with macOS 26.6.2"
+  },
+  "gestureControls": {
+    "ios413-ci26-narrow-ac3": {
+      "artifactDirectory": "ios413-ci26-narrow-ac3",
+      "runId": "6ff7c855071d470e9fcab00f4441d348",
+      "inputFingerprint": "b2ede3bbc41ba8ee911c098c111746a9c53da04608c86b33f57e40dfb919e3a5",
+      "sourceUnchanged": true,
+      "gitDiffSHA256": "exact committed baseline",
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-narrow-ac3/native.xcresult REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0
+      },
+      "inventory": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "cases": {
+          "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Failed; 52s"
+        },
+        "versions": [
+          "26.2"
+        ],
+        "devices": [
+          "iPhone 17"
+        ],
+        "completeInventory": true
+      }
+    },
+    "ios413-ci26-idtype-native-b": {
+      "artifactDirectory": "ios413-ci26-idtype-native-b",
+      "runId": "6c0d87056ba6419c90166ff4034673b0",
+      "inputFingerprint": "2d767046a27970a187a70b3fac8dd8063e89075f95fa1e8b7a7f0c8f4e63c0af",
+      "sourceUnchanged": true,
+      "gitDiffSHA256": "294370d0080dc4f1c0711aac01e7ce884f40435b4e36bde05adb4b51491b3a66",
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-idtype-native-b/native.xcresult REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0
+      },
+      "inventory": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "cases": {
+          "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Failed; 52s"
+        },
+        "versions": [
+          "26.2"
+        ],
+        "devices": [
+          "iPhone 17"
+        ],
+        "completeInventory": true
+      }
+    },
+    "ios413-ci26-gesture-native-c": {
+      "artifactDirectory": "ios413-ci26-gesture-native-c",
+      "runId": "de18d466817b48fdad5dffa7d5efbe27",
+      "inputFingerprint": "0002beb60bf0d16568a4568db84b8376b3be51aafc0b8968d2f9856429b306f6",
+      "sourceUnchanged": true,
+      "gitDiffSHA256": "e3e3de9ec4b3de426941d6e5b8311098147d0e459d4f8cc3da2edd05e4af000f",
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-gesture-native-c/native.xcresult REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0
+      },
+      "inventory": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "cases": {
+          "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Passed; 2min 47s"
+        },
+        "versions": [
+          "26.2"
+        ],
+        "devices": [
+          "iPhone 17"
+        ],
+        "completeInventory": true
+      }
+    },
+    "ios413-ci26-gesture-native-a-reversal": {
+      "artifactDirectory": "ios413-ci26-gesture-native-a-reversal",
+      "runId": "22cc2cc758cc473c95d9295d673728f3",
+      "inputFingerprint": "b2ede3bbc41ba8ee911c098c111746a9c53da04608c86b33f57e40dfb919e3a5",
+      "sourceUnchanged": true,
+      "gitDiffSHA256": "exact committed baseline",
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-gesture-native-a-reversal/native.xcresult REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0
+      },
+      "inventory": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "cases": {
+          "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Failed; 51s"
+        },
+        "versions": [
+          "26.2"
+        ],
+        "devices": [
+          "iPhone 17"
+        ],
+        "completeInventory": true
+      }
+    }
+  },
+  "supportedGestureConclusion": "Original AC3 A-red / bubble simultaneous-gesture removal C-green / exact A-red supports a gesture contribution. An explicit String position ID alone failed. Internal SwiftUI algorithm is not established.",
+  "directionalGesture": {
+    "sourceUnchangedOriginalAC3": {
+      "artifactDirectory": "ios413-ci26-directional-native-d",
+      "runId": "a6ba5aa557524c5785188371a125fbe7",
+      "inputFingerprint": "776e2caeec611b5ff7e99d684998f08cd92f51119d94505e0fb194bc661ac73c",
+      "sourceUnchanged": true,
+      "gitDiffSHA256": "92648bfa3f598ef5173b17d50325762a178cbdb9a4b65a6c13bd9d6f841b84cd",
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-directional-native-d/native.xcresult REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0
+      },
+      "inventory": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "cases": {
+          "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Passed; 2min 47s"
+        },
+        "versions": [
+          "26.2"
+        ],
+        "devices": [
+          "iPhone 17"
+        ],
+        "completeInventory": true
+      }
+    },
+    "priorFull26": {
+      "artifactDirectory": "ios413-ci26-directional-full-ios26",
+      "runId": "e0fac77057894e26beb57cce9ca5b57c",
+      "inputFingerprint": "776e2caeec611b5ff7e99d684998f08cd92f51119d94505e0fb194bc661ac73c",
+      "sourceUnchanged": true,
+      "gitDiffSHA256": "92648bfa3f598ef5173b17d50325762a178cbdb9a4b65a6c13bd9d6f841b84cd",
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-directional-full-ios26/native.xcresult 'REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests MsgrUITests/ConversationScrollingUITests MsgrUITests/ConversationNewMessageUITests MsgrUITests/ConversationUITests MsgrUITests/ConversationAttachmentUITests MsgrUITests/PrivacyUITests MsgrAppTests/SecureContainerTests MsgrAppTests/AppSwitcherShieldTests MsgrUITests/RelayoutSettlingTests MsgrUITests/ConversationLinkUITests MsgrUITests/ConversationGestureUITests' 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0
+      },
+      "inventory": {
+        "total": 47,
+        "passed": 46,
+        "failed": 1,
+        "skipped": 0,
+        "cases": {
+          "ConversationLinkUITests/testEachTappedLinkHandsExactlyItsURLToTheBrowser()": "Failed; 3min 40s"
+        },
+        "suiteCounts": {
+          "AppSwitcherShieldTests": 2,
+          "SecureContainerTests": 2,
+          "ConversationAttachmentUITests": 5,
+          "ConversationGestureUITests": 2,
+          "ConversationLinkUITests": 3,
+          "ConversationNewMessageUITests": 3,
+          "ConversationRelayoutUITests": 5,
+          "ConversationScrollingUITests": 6,
+          "ConversationUITests": 6,
+          "PrivacyUITests": 5,
+          "RelayoutSettlingTests": 8
+        },
+        "versions": [
+          "26.2"
+        ],
+        "devices": [
+          "iPhone 17"
+        ],
+        "completeInventory": true,
+        "defaultNineSuitesPreserved": true
+      }
+    },
+    "behavior": "iOS26 directional represented pan declines vertical/leftward recognition; converter-based coordinates, actual native scroll-pan simultaneity, current eligibility/callback, once-only quote, cancellation reset. Exact older-system gesture thresholds and behavior retained."
+  },
+  "remainingStall": {
+    "observation": "D full26 and isolated link case failed before any URL tap during scroll-idle wait. Exact D also passed in bounded reversals; the stall mechanism remains unproved.",
+    "controls": "Legacy gesture attachment E still failed. Binding F-pass/D-pass and geometry-read J-pass/I-pass were inconclusive. Action-only I failed once, so its application observation callback was not necessary.",
+    "rejectedK": "Estimated ScrollGeometry mapping failed settled native comparison by1559pt; last K8 adjacent supplied/native content height differed1533pt. K rejected, exact D restored. Compile failures and ACK runner crash remain separate retained evidence.",
+    "artifactDirectories": [
+      "ios413-ci26-link-diagnostic-d-admission2",
+      "ios413-ci26-legacy-native-e",
+      "ios413-ci26-binding-native-f",
+      "ios413-ci26-binding-d-reversal",
+      "ios413-ci26-observer-action-i-native",
+      "ios413-ci26-geometry-read-j-native",
+      "ios413-ci26-geometry-read-j-i-reversal",
+      "ios413-ci26-scroll-geometry-k7-native",
+      "ios413-ci26-scroll-geometry-k8-native"
+    ]
+  },
+  "parentAnchor": {
+    "sourceHashes": {
+      "Sources/MsgrConversationFeature/ConversationSentinelGeometry.swift": "1bf333357d22f92c9d235d5ba7f35dd36ffacdd9c7d54c69889b355665902c75",
+      "Sources/MsgrConversationFeature/ConversationView.swift": "c40b847e554eb1a7832f48fe51fbefe490133f48e9aff84c05839bd0ae75d48f",
+      "Sources/MsgrConversationFeature/MessageBubbleView.swift": "d27a95df6eb2026d0b472042c78cf799f0b82df1c7323f0241210a8e0df766df",
+      "Sources/MsgrConversationFeature/SwipeToQuoteModifier.swift": "371900336a19b3f96d60dd6d6c06eb7bf5a24d66be02e3cd8b7b5af5c390c1cb",
+      "Tests/MsgrConversationFeatureTests/ConversationSentinelGeometryTests.swift": "523f5a8a4fc77239019864c076c39d8c376a4682914be881cca68fe1086cbb99",
+      "Tests/MsgrConversationFeatureTests/SwipeToQuoteRecognitionTests.swift": "4e2edec0ef203483e46435479c3825c656ceb5ae0c305bed36d91a3e7bb0f033",
+      "UITests/MsgrUITests/ConversationGestureUITests.swift": "4aca84017faa0a04e78ef7aaac3987628b09b46cb94d29f882cf3e89a81a5729"
+    },
+    "behavior": "Only iOS26 uses footer anchor resolved against parent viewport in one GeometryProxy. Signed distance = footer.maxY - viewport.maxY; no content-height estimate or second padding/inset adjustment. Missing/foreign/duplicate/invalid geometry remains optional. Coordinator policy, scroll commands, original assertions and budgets retained; legacy path remains on17/18/mac."
+  },
+  "evidenceIntegrity": {
+    "historicalEvidencePath": "docs/evidence/msgr-4-13-ios/scroll-target-registration.json",
+    "historicalEvidenceSHA256": "4a5db645bfe7c4a18f8bcf7f5b1bf494b317b6f1c8cc13076cb8d0e1c74b94e0",
+    "historicalEvidencePreservedByteForByte": true,
+    "nativeCodeDiffBeforeDocumentation": "80333afc32806a481fadcec12190241d7c0e744b2ea77cda328de191b66ff2f9",
+    "existingTestFilesChanged": false
+  },
+  "releasePolicy": "These selections do not authorize release. Fresh documented-tree named units, full17.5 gate, Astra all-AC/release review, exact-head CI, fresh Reviewer approval and normal System merge must follow; final records belong to PR48 and canonical ticket journal.",
+  "limits": [
+    "Original user sequence and physical-device behavior unverified.",
+    "Anchor calibration supports this coordinate mapping; it does not establish the intermittent hang cause.",
+    "All earlier failures and inconclusive controls remain valid historical evidence."
+  ],
+  "primarySources": [
+    "https://developer.apple.com/documentation/swiftui/anchor",
+    "https://developer.apple.com/documentation/swiftui/geometryproxy",
+    "https://developer.apple.com/documentation/swiftui/uigesturerecognizerrepresentable"
+  ],
+  "calibrationEvidence": "docs/evidence/msgr-4-13-ios/ci26-anchor-calibration.json",
+  "uninstrumentedSelectionsBeforeCompatibilityFix": {
+    "ios26": {
+      "artifactDirectory": "ios413-ci26-sentinel-l-full-ios26",
+      "runId": "db697269d6804dc79c5607caf053d606",
+      "inputFingerprint": "cba484c478ab2930092e0e9184578a0628b7c20ebfadb1b1fef517fd73d95430",
+      "sourceUnchanged": true,
+      "gitDiffSHA256": "80333afc32806a481fadcec12190241d7c0e744b2ea77cda328de191b66ff2f9",
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-sentinel-l-full-ios26/native.xcresult 'REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests MsgrUITests/ConversationScrollingUITests MsgrUITests/ConversationNewMessageUITests MsgrUITests/ConversationUITests MsgrUITests/ConversationAttachmentUITests MsgrUITests/PrivacyUITests MsgrAppTests/SecureContainerTests MsgrAppTests/AppSwitcherShieldTests MsgrUITests/RelayoutSettlingTests MsgrUITests/ConversationLinkUITests MsgrUITests/ConversationGestureUITests' 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0,
+        "diagnostics": 0
+      },
+      "inventory": {
+        "total": 47,
+        "passed": 47,
+        "failed": 0,
+        "skipped": 0,
+        "cases": {
+          "AppSwitcherShieldTests/testResignActiveAddsTheOverlayToTheWindowAndBecomeActiveRemovesIt()": "Passed; 0.005s",
+          "AppSwitcherShieldTests/testTheAppDelegateInstallsTheShieldAtLaunch()": "Passed; 0.0004s",
+          "SecureContainerTests/testAnEnabledContainerHostsTheListInsideTheCaptureExcludedCanvas()": "Passed; 0.019s",
+          "SecureContainerTests/testTurningBlockingOffAndOnMovesTheSameListOutOfTheCanvasAndBack()": "Passed; 0.0094s",
+          "ConversationAttachmentUITests/testAnUndecodablePhotoShowsUnavailableAndCanBeClosed()": "Passed; 9s",
+          "ConversationAttachmentUITests/testAPhotoOpensInAZoomableViewerAndCloseReturnsToTheSameMessage()": "Passed; 19s",
+          "ConversationAttachmentUITests/testAViewOncePhotoOpensOnceThenReadsOpened()": "Passed; 15s",
+          "ConversationAttachmentUITests/testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed()": "Passed; 12s",
+          "ConversationAttachmentUITests/testTheAppLockRemovesAnOpenPhoto()": "Passed; 17s",
+          "ConversationGestureUITests/testCaptionlessVoiceMessageDoesNotQuoteOnARightwardSwipe()": "Passed; 8s",
+          "ConversationGestureUITests/testVerticalDragStartingOnAQuotableBubbleScrollsWithoutQuoting()": "Passed; 8s",
+          "ConversationLinkUITests/testALinkedBubbleKeepsItsMenuAndSwipeToQuote()": "Passed; 16s",
+          "ConversationLinkUITests/testCopyKeepsTheCompleteLinkedMessageWhenPastedIntoTheComposer()": "Passed; 18s",
+          "ConversationLinkUITests/testEachTappedLinkHandsExactlyItsURLToTheBrowser()": "Passed; 21s",
+          "ConversationNewMessageUITests/testAMessageForAnotherConversationKeepsTheScrollPosition()": "Passed; 25s",
+          "ConversationNewMessageUITests/testReceivingWhileReadingHistoryScrollsToTheReceivedMessage()": "Passed; 24s",
+          "ConversationNewMessageUITests/testSendingWhileReadingHistoryScrollsToTheSentMessage()": "Passed; 23s",
+          "ConversationRelayoutUITests/testAttachmentResizeKeepsEveryRowReachableOnSlowHistorySweeps()": "Passed; 2min 12s",
+          "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Passed; 2min 46s",
+          "ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()": "Passed; 7min 21s",
+          "ConversationRelayoutUITests/testTypingExpiresThroughTheTimerWithoutAStopEvent()": "Passed; 25s",
+          "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()": "Passed; 4min 49s",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible()": "Passed; 49s",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 49s",
+          "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()": "Passed; 1min 1s",
+          "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 31s",
+          "ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer()": "Passed; 20s",
+          "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer()": "Passed; 16s",
+          "ConversationUITests/testBackReturnsToTheChatList()": "Passed; 10s",
+          "ConversationUITests/testEveryControlIsAtLeast44PointsAndTypingOffersSend()": "Passed; 9s",
+          "ConversationUITests/testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge()": "Passed; 11s",
+          "ConversationUITests/testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer()": "Passed; 11s",
+          "ConversationUITests/testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker()": "Passed; 28s",
+          "ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter()": "Passed; 9s",
+          "PrivacyUITests/testALockedLaunchHidesTheChatsUntilUnlock()": "Passed; 6s",
+          "PrivacyUITests/testBackToChatsReturnsToSettings()": "Passed; 12s",
+          "PrivacyUITests/testDefaultTimerOpensTheTimerListAndSavesThePick()": "Passed; 14s",
+          "PrivacyUITests/testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall()": "Passed; 13s",
+          "PrivacyUITests/testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber()": "Passed; 14s",
+          "RelayoutSettlingTests/testAnOversizedPartiallyVisibleBubbleProvidesRenderedCoverage()": "Passed; 0.014s",
+          "RelayoutSettlingTests/testComposerGeometryChangesResetStability()": "Passed; 0.0085s",
+          "RelayoutSettlingTests/testEmptyThenStableRenderingRetainsFirstEmptyAndResetsStability()": "Passed; 0.0079s",
+          "RelayoutSettlingTests/testMissingAndInsufficientCoverageExpireWithBoundedHistory()": "Passed; 0.0073s",
+          "RelayoutSettlingTests/testReadCompletingAfterDeadlineCannotSucceed()": "Passed; 0.0073s",
+          "RelayoutSettlingTests/testRepeatedEmptySnapshotsCannotEstablishSettling()": "Passed; 0.0089s",
+          "RelayoutSettlingTests/testStableRenderedSnapshotsReturnTheExactQualifyingSnapshot()": "Passed; 0.0071s",
+          "RelayoutSettlingTests/testZeroWidthListOrZeroAreaFrameCannotQualifyAsDrawn()": "Passed; 0.0066s"
+        },
+        "suiteCounts": {
+          "AppSwitcherShieldTests": 2,
+          "SecureContainerTests": 2,
+          "ConversationAttachmentUITests": 5,
+          "ConversationGestureUITests": 2,
+          "ConversationLinkUITests": 3,
+          "ConversationNewMessageUITests": 3,
+          "ConversationRelayoutUITests": 5,
+          "ConversationScrollingUITests": 6,
+          "ConversationUITests": 6,
+          "PrivacyUITests": 5,
+          "RelayoutSettlingTests": 8
+        },
+        "versions": [
+          "26.2"
+        ],
+        "devices": [
+          "iPhone 17"
+        ],
+        "completeInventory": true,
+        "defaultNineSuitesPreserved": true
+      }
+    },
+    "ios18": {
+      "artifactDirectory": "ios413-ci26-sentinel-l-full-ios18",
+      "runId": "30e858cf81fd4c47bb03931184aadbe1",
+      "inputFingerprint": "cba484c478ab2930092e0e9184578a0628b7c20ebfadb1b1fef517fd73d95430",
+      "sourceUnchanged": true,
+      "gitDiffSHA256": "80333afc32806a481fadcec12190241d7c0e744b2ea77cda328de191b66ff2f9",
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-sentinel-l-full-ios18/native.xcresult 'REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests MsgrUITests/ConversationScrollingUITests MsgrUITests/ConversationNewMessageUITests MsgrUITests/ConversationUITests MsgrUITests/ConversationAttachmentUITests MsgrUITests/PrivacyUITests MsgrAppTests/SecureContainerTests MsgrAppTests/AppSwitcherShieldTests MsgrUITests/RelayoutSettlingTests MsgrUITests/ConversationLinkUITests MsgrUITests/ConversationGestureUITests' 'REGRESSION_SIMULATOR=iPhone 16' REGRESSION_IOS_VERSION=18.5",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0,
+        "diagnostics": 0
+      },
+      "inventory": {
+        "total": 47,
+        "passed": 47,
+        "failed": 0,
+        "skipped": 0,
+        "cases": {
+          "AppSwitcherShieldTests/testResignActiveAddsTheOverlayToTheWindowAndBecomeActiveRemovesIt()": "Passed; 0.0039s",
+          "AppSwitcherShieldTests/testTheAppDelegateInstallsTheShieldAtLaunch()": "Passed; 0.00047s",
+          "SecureContainerTests/testAnEnabledContainerHostsTheListInsideTheCaptureExcludedCanvas()": "Passed; 0.027s",
+          "SecureContainerTests/testTurningBlockingOffAndOnMovesTheSameListOutOfTheCanvasAndBack()": "Passed; 0.0082s",
+          "ConversationAttachmentUITests/testAnUndecodablePhotoShowsUnavailableAndCanBeClosed()": "Passed; 9s",
+          "ConversationAttachmentUITests/testAPhotoOpensInAZoomableViewerAndCloseReturnsToTheSameMessage()": "Passed; 18s",
+          "ConversationAttachmentUITests/testAViewOncePhotoOpensOnceThenReadsOpened()": "Passed; 15s",
+          "ConversationAttachmentUITests/testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed()": "Passed; 12s",
+          "ConversationAttachmentUITests/testTheAppLockRemovesAnOpenPhoto()": "Passed; 17s",
+          "ConversationGestureUITests/testCaptionlessVoiceMessageDoesNotQuoteOnARightwardSwipe()": "Passed; 8s",
+          "ConversationGestureUITests/testVerticalDragStartingOnAQuotableBubbleScrollsWithoutQuoting()": "Passed; 8s",
+          "ConversationLinkUITests/testALinkedBubbleKeepsItsMenuAndSwipeToQuote()": "Passed; 15s",
+          "ConversationLinkUITests/testCopyKeepsTheCompleteLinkedMessageWhenPastedIntoTheComposer()": "Passed; 16s",
+          "ConversationLinkUITests/testEachTappedLinkHandsExactlyItsURLToTheBrowser()": "Passed; 26s",
+          "ConversationNewMessageUITests/testAMessageForAnotherConversationKeepsTheScrollPosition()": "Passed; 24s",
+          "ConversationNewMessageUITests/testReceivingWhileReadingHistoryScrollsToTheReceivedMessage()": "Passed; 23s",
+          "ConversationNewMessageUITests/testSendingWhileReadingHistoryScrollsToTheSentMessage()": "Passed; 22s",
+          "ConversationRelayoutUITests/testAttachmentResizeKeepsEveryRowReachableOnSlowHistorySweeps()": "Passed; 2min 13s",
+          "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Passed; 2min 53s",
+          "ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()": "Passed; 7min 35s",
+          "ConversationRelayoutUITests/testTypingExpiresThroughTheTimerWithoutAStopEvent()": "Passed; 24s",
+          "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()": "Passed; 4min 50s",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible()": "Passed; 37s",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 45s",
+          "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()": "Passed; 1min",
+          "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 31s",
+          "ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer()": "Passed; 19s",
+          "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer()": "Passed; 16s",
+          "ConversationUITests/testBackReturnsToTheChatList()": "Passed; 10s",
+          "ConversationUITests/testEveryControlIsAtLeast44PointsAndTypingOffersSend()": "Passed; 9s",
+          "ConversationUITests/testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge()": "Passed; 11s",
+          "ConversationUITests/testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer()": "Passed; 10s",
+          "ConversationUITests/testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker()": "Passed; 28s",
+          "ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter()": "Passed; 9s",
+          "PrivacyUITests/testALockedLaunchHidesTheChatsUntilUnlock()": "Passed; 5s",
+          "PrivacyUITests/testBackToChatsReturnsToSettings()": "Passed; 11s",
+          "PrivacyUITests/testDefaultTimerOpensTheTimerListAndSavesThePick()": "Passed; 14s",
+          "PrivacyUITests/testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall()": "Passed; 12s",
+          "PrivacyUITests/testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber()": "Passed; 13s",
+          "RelayoutSettlingTests/testAnOversizedPartiallyVisibleBubbleProvidesRenderedCoverage()": "Passed; 0.014s",
+          "RelayoutSettlingTests/testComposerGeometryChangesResetStability()": "Passed; 0.0074s",
+          "RelayoutSettlingTests/testEmptyThenStableRenderingRetainsFirstEmptyAndResetsStability()": "Passed; 0.0095s",
+          "RelayoutSettlingTests/testMissingAndInsufficientCoverageExpireWithBoundedHistory()": "Passed; 0.0073s",
+          "RelayoutSettlingTests/testReadCompletingAfterDeadlineCannotSucceed()": "Passed; 0.0069s",
+          "RelayoutSettlingTests/testRepeatedEmptySnapshotsCannotEstablishSettling()": "Passed; 0.0082s",
+          "RelayoutSettlingTests/testStableRenderedSnapshotsReturnTheExactQualifyingSnapshot()": "Passed; 0.0068s",
+          "RelayoutSettlingTests/testZeroWidthListOrZeroAreaFrameCannotQualifyAsDrawn()": "Passed; 0.0064s"
+        },
+        "suiteCounts": {
+          "AppSwitcherShieldTests": 2,
+          "SecureContainerTests": 2,
+          "ConversationAttachmentUITests": 5,
+          "ConversationGestureUITests": 2,
+          "ConversationLinkUITests": 3,
+          "ConversationNewMessageUITests": 3,
+          "ConversationRelayoutUITests": 5,
+          "ConversationScrollingUITests": 6,
+          "ConversationUITests": 6,
+          "PrivacyUITests": 5,
+          "RelayoutSettlingTests": 8
+        },
+        "versions": [
+          "18.5"
+        ],
+        "devices": [
+          "iPhone 16"
+        ],
+        "completeInventory": true,
+        "defaultNineSuitesPreserved": true
+      }
+    }
+  },
+  "sourcePhase": "D+L source before compatibility correction; parentAnchor.sourceHashes and recorded selections are historical.",
+  "compatibilityEvidence": "docs/evidence/msgr-4-13-ios/ci26-coordinator-compatibility.json"
+}
