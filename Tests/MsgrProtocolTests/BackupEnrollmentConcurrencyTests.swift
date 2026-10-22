@@ -37,6 +37,65 @@ final class BackupEnrollmentConcurrencyTests: XCTestCase {
         }
     }
 
+    private final class FinalMarkerDeletionFailure: KeychainStoring, @unchecked Sendable {
+        let backing = InMemoryKeychain()
+        private let lock = NSLock()
+        private var shouldFail = true
+
+        func set(_ data: Data, account: String) throws(KeychainError) {
+            try backing.set(data, account: account)
+        }
+
+        func get(account: String) throws(KeychainError) -> Data? {
+            try backing.get(account: account)
+        }
+
+        func delete(account: String) throws(KeychainError) {
+            let fail = lock.withLock {
+                guard shouldFail, account == KeychainItem.backupEnrollmentPending.rawValue else { return false }
+                shouldFail = false
+                return true
+            }
+            if fail {
+                throw .unexpectedStatus(-25308)
+            }
+            try backing.delete(account: account)
+        }
+    }
+
+    func testFinalMarkerDeletionFailurePreservesRetryAuthorityAfterPreferencesCommit() async throws {
+        let server = RouteStubURLProtocol.makeServer()
+        server.on("PUT /v1/backups/auth", RouteResponse(status: 204, body: Data()))
+        let keychain = FinalMarkerDeletionFailure()
+        let key = try BackupKeysVectorTests.vectorKey()
+        let enroller = BackupEnroller(client: server.client, keychain: keychain)
+        do {
+            try await enroller.enroll(key)
+            XCTFail("final marker removal must fail")
+        } catch { XCTAssertEqual(error, .keychainUnavailable) }
+        XCTAssertEqual(
+            try keychain.get(.backupEnrollmentPending),
+            Data([1]),
+            "committed preferences need the unfinished-setup marker to authorize retry"
+        )
+        XCTAssertNil(try BackupEnroller.storedKeys(in: keychain))
+        let unavailable = RouteStubURLProtocol.makeServer()
+        unavailable.on("PUT /v1/backups/auth", RouteResponse(status: 503, body: Data()))
+        do {
+            try await BackupEnroller(client: unavailable.client, keychain: keychain).enroll(key)
+            XCTFail("the recovery retry must fail at the server")
+        } catch { XCTAssertEqual(error, .network) }
+        XCTAssertEqual(
+            try keychain.get(.backupEnrollmentPending),
+            Data([1]),
+            "a failed retry must retain authority for the next retry"
+        )
+        server.on("PUT /v1/backups/auth", RouteResponse(status: 204, body: Data()))
+        try await enroller.enroll(key)
+        XCTAssertNotNil(try BackupEnroller.storedKeys(in: keychain))
+        XCTAssertNil(try keychain.get(.backupEnrollmentPending))
+    }
+
     func testAStoredKeyReadAndEnrollmentCannotInterleaveTheirSnapshots() async throws {
         let arrived = expectation(description: "stored-key read owns its snapshot")
         let keychain = HeldMarkerRead { arrived.fulfill() }

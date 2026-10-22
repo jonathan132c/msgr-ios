@@ -37,6 +37,12 @@ public protocol RecoveryKeyPasteboard: Sendable {
 public protocol RecoveryKeyPrinting: Sendable {
     /// Opens the system print panel for `text`.
     @MainActor func printPage(_ text: String)
+    /// Revoke an unsubmitted print if the setup key is invalidated.
+    @MainActor func cancelPrinting()
+}
+
+public extension RecoveryKeyPrinting {
+    @MainActor func cancelPrinting() {}
 }
 
 #if canImport(UIKit)
@@ -65,13 +71,83 @@ public protocol RecoveryKeyPrinting: Sendable {
 
         @MainActor
         public func printPage(_ text: String) {
-            let info = UIPrintInfo(dictionary: nil)
-            info.outputType = .grayscale
-            info.jobName = "msgr recovery key"
-            let controller = UIPrintInteractionController.shared
-            controller.printInfo = info
-            controller.printFormatter = UISimpleTextPrintFormatter(text: text)
-            controller.present(animated: true)
+            RecoveryKeyPrintSession.shared.open(text)
+        }
+
+        @MainActor
+        public func cancelPrinting() {
+            RecoveryKeyPrintSession.shared.cancel()
+        }
+    }
+
+    /// Select a printer without rendering a key-bearing system page preview. Pending key material is
+    /// revocable until selection; the selected printer receives the explicit print job directly.
+    @MainActor
+    private final class RecoveryKeyPrintSession {
+        static let shared = RecoveryKeyPrintSession()
+        private var picker: UIPrinterPickerController?
+        private var text: String?
+        private var generation: UUID?
+
+        func cancel() {
+            text = nil
+            generation = nil
+            picker?.dismiss(animated: true)
+            picker = nil
+        }
+
+        func open(_ value: String) {
+            cancel()
+            let token = UUID()
+            generation = token
+            text = value
+            let chooser = UIPrinterPickerController(initiallySelectedPrinter: nil)
+            picker = chooser
+            chooser.present(animated: true) { [weak self] chooser, selected, _ in
+                guard let self, generation == token else { return }
+                let value = text
+                text = nil
+                generation = nil
+                picker = nil
+                guard selected, let printer = chooser.selectedPrinter, let value else { return }
+                let controller = UIPrintInteractionController.shared
+                let info = UIPrintInfo(dictionary: nil)
+                info.outputType = .grayscale
+                info.jobName = "msgr recovery key"
+                controller.printInfo = info
+                controller.printFormatter = UISimpleTextPrintFormatter(text: value)
+                let submit = controller.print
+                if !submit(printer, { controller, _, _ in controller.printFormatter = nil }) {
+                    controller.printFormatter = nil
+                }
+            }
+        }
+    }
+
+    /// System preview requests receive only an inert label; the key is delivered only after an
+    /// explicit destination is selected. The surrounding app sheet remains a sensitive screen.
+    final class RecoveryKeyActivityItem: NSObject, UIActivityItemSource {
+        private let text: String
+        init(_ text: String) {
+            self.text = text
+        }
+
+        func activityViewControllerPlaceholderItem(_: UIActivityViewController) -> Any {
+            "msgr recovery key"
+        }
+
+        func activityViewController(
+            _: UIActivityViewController,
+            itemForActivityType type: UIActivity.ActivityType?
+        ) -> Any? {
+            type == nil ? nil : text
+        }
+
+        func activityViewController(
+            _: UIActivityViewController,
+            subjectForActivityType _: UIActivity.ActivityType?
+        ) -> String {
+            "msgr recovery key"
         }
     }
 
@@ -85,10 +161,13 @@ public protocol RecoveryKeyPrinting: Sendable {
         }
 
         func activityController() -> UIActivityViewController {
-            let controller = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+            let controller = UIActivityViewController(
+                activityItems: [RecoveryKeyActivityItem(text)],
+                applicationActivities: nil
+            )
             // Copy is available through the expiring, local-only action on the recovery-key screen.
             // The system activity would bypass those pasteboard options.
-            controller.excludedActivityTypes = [.copyToPasteboard]
+            controller.excludedActivityTypes = [.copyToPasteboard, .print, .markupAsPDF]
             return controller
         }
 

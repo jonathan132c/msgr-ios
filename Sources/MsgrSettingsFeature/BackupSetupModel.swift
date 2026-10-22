@@ -34,11 +34,13 @@ public final class BackupSetupModel {
         case keyUnavailable
         case confirmationMismatch
         case couldNotTurnOn
+        case configurationUnavailable
 
         public var message: String {
             switch self {
             case .keyUnavailable: "Could not make a recovery key on this phone. Try again."
             case .confirmationMismatch: "Those groups don't match your recovery key. Check it and try again."
+            case .configurationUnavailable: "Backup settings are unavailable. Unlock this phone and try again."
             case .couldNotTurnOn: "Could not turn on backups. Check your connection and try again."
             }
         }
@@ -63,7 +65,26 @@ public final class BackupSetupModel {
         Array(Array(0 ..< RecoveryKey.groupCount).shuffled(using: &generator).prefix(confirmationCount)).sorted()
     }
 
+    private final class WeakSetup {
+        weak var model: BackupSetupModel?
+        init(_ model: BackupSetupModel) {
+            self.model = model
+        }
+    }
+
+    private static var openSetups: [WeakSetup] = []
+
+    /// Enrollment in any shell flow invalidates every other already-generated setup key immediately.
+    public static func configurationChanged() {
+        openSetups.removeAll { $0.model == nil }
+        for setup in openSetups where setup.model?.isWorking == false {
+            _ = setup.model?.refreshConfiguration()
+        }
+    }
+
     public private(set) var step: Step = .explain
+    /// The configured backup's honest status. No new recovery key is shown for an existing backup.
+    public private(set) var configuredState: BackupState = .off
     /// The key shown on step 2; nil before step 1's Continue and after setup.
     public private(set) var recoveryKey: RecoveryKey?
     /// The tier card picked on step 2 (Free unless the user picks the paid card); stored as an intent only.
@@ -86,6 +107,7 @@ public final class BackupSetupModel {
     @ObservationIgnored private let printer: any RecoveryKeyPrinting
     @ObservationIgnored private let makeKey: () throws -> RecoveryKey
     @ObservationIgnored private let pickGroups: GroupPicker
+    @ObservationIgnored private let readState: @MainActor () -> BackupSetupAvailability
     @ObservationIgnored private let onStateChanged: @MainActor (BackupState) -> Void
 
     /// `makeKey` is `RecoveryKey.generate()` in production; `pickGroups` draws step 3's groups; `onStateChanged` tells
@@ -96,6 +118,7 @@ public final class BackupSetupModel {
         printer: any RecoveryKeyPrinting,
         makeKey: @escaping () throws -> RecoveryKey = { try RecoveryKey.generate() },
         pickGroups: @escaping GroupPicker = { BackupSetupModel.randomGroups() },
+        readState: @escaping @MainActor () -> BackupSetupAvailability = { .unconfigured },
         onStateChanged: @escaping @MainActor (BackupState) -> Void
     ) {
         self.enroller = enroller
@@ -104,6 +127,10 @@ public final class BackupSetupModel {
         self.makeKey = makeKey
         self.pickGroups = pickGroups
         self.onStateChanged = onStateChanged
+        self.readState = readState
+        Self.openSetups.removeAll { $0.model == nil }
+        Self.openSetups.append(WeakSetup(self))
+        _ = refreshConfiguration()
     }
 
     // MARK: Gating
@@ -134,6 +161,7 @@ public final class BackupSetupModel {
 
     /// Step 1's Continue: makes the key (once per flow) and shows it.
     public func beginSaveKey() {
+        guard !isWorking, step != .done, refreshConfiguration() else { return }
         if recoveryKey == nil {
             do {
                 recoveryKey = try makeKey()
@@ -148,7 +176,7 @@ public final class BackupSetupModel {
 
     /// Step 2's Turn on backups: draws four groups and asks for them. Does nothing until acknowledged.
     public func continueToConfirmation() {
-        guard turnOnEnabled else { return }
+        guard refreshConfiguration(), turnOnEnabled else { return }
         let picked = pickGroups()
         guard picked.count == Self.confirmationCount,
               Set(picked).count == Self.confirmationCount,
@@ -162,7 +190,7 @@ public final class BackupSetupModel {
 
     /// Step 3's Back: the key again, the acknowledgment kept.
     public func backToKey() {
-        guard step == .confirm, !isWorking else { return }
+        guard step == .confirm, !isWorking, refreshConfiguration() else { return }
         failure = nil
         step = .saveKey
     }
@@ -171,7 +199,7 @@ public final class BackupSetupModel {
     /// reports `.pendingFirstBackup` and drops the key.
     @discardableResult
     public func confirm() async -> Bool {
-        guard !isWorking, step == .confirm, let key = recoveryKey else { return false }
+        guard !isWorking, step == .confirm, refreshConfiguration(), let key = recoveryKey else { return false }
         guard isConfirmed else {
             failure = .confirmationMismatch
             return false
@@ -185,34 +213,68 @@ public final class BackupSetupModel {
             return false
         }
         failure = nil
+        configuredState = .pendingFirstBackup
         step = .done
         discardKey()
         onStateChanged(.pendingFirstBackup)
         return true
     }
 
+    /// Reconcile before displaying/exporting a key and before enrollment. An unreadable or busy
+    /// configuration is never evidence of a fresh installation.
+    @discardableResult
+    public func refreshConfiguration() -> Bool {
+        guard !isWorking else { return false }
+        switch readState() {
+        case .unconfigured:
+            if failure == .configurationUnavailable {
+                failure = nil
+            }
+            return configuredState == .off && step != .done
+        case let .configured(state):
+            configuredState = state
+            step = .done
+            failure = nil
+            discardKey()
+            onStateChanged(state)
+            return false
+        case .unavailable:
+            discardKey()
+            step = .explain
+            failure = .configurationUnavailable
+            return false
+        }
+    }
+
     // MARK: Key actions (step 2)
 
     /// Copy recovery key: the grouped key on the pasteboard for `copyExpiry` seconds, never synced to other devices.
     public func copyKey() {
-        guard let recoveryKey else { return }
+        guard !isWorking, refreshConfiguration(), let recoveryKey else { return }
         pasteboard.copy(recoveryKey.grouped, expiresAfter: Self.copyExpiry, localOnly: true)
     }
 
     /// Password manager: opens the share sheet with the grouped key.
     public func shareToPasswordManager() {
-        guard recoveryKey != nil else { return }
+        guard !isWorking, refreshConfiguration(), recoveryKey != nil else { return }
         isSharing = true
     }
 
     /// Print or write down: opens the system print panel with the grouped key.
     public func printKey() {
-        guard let recoveryKey else { return }
+        guard !isWorking, refreshConfiguration(), let recoveryKey else { return }
         printer.printPage(BackupSetupPresenter.printText(recoveryKey))
+    }
+
+    /// Revoke exports when the owning sensitive screen disappears or the app stops being active.
+    public func cancelPendingExports() {
+        printer.cancelPrinting()
+        isSharing = false
     }
 
     /// The flow was left (or finished): the key and every typed group are dropped from memory.
     public func discardKey() {
+        cancelPendingExports()
         recoveryKey = nil
         isSharing = false
         confirmationEntries = Array(repeating: "", count: confirmationEntries.count)

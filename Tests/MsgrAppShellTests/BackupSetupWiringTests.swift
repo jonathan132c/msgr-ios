@@ -5,7 +5,7 @@ import MsgrCore
 import MsgrProtocol
 import MsgrSecurity
 @testable import MsgrSettingsFeature
-import MsgrStorage
+@testable import MsgrStorage
 import XCTest
 
 /// MSGR-9.3-IOS AC3/AC6 through the production wiring: the setup flow over `LiveBackupEnrolling` (BackupEnroller, the
@@ -135,6 +135,102 @@ final class BackupSetupWiringTests: XCTestCase {
 
         try harness.keychain.delete(.backupAuthKey)
         XCTAssertEqual(AppEnvironment.storedBackupState(database: launch, keychain: harness.keychain), .off)
+    }
+
+    func testReopeningConfiguredBackupsCannotGenerateAnUnrelatedRecoveryKey() async throws {
+        let harness = try makeHarness(status: 204)
+        let succeeded = await runSetup(harness, privacy: privacyModel())
+        XCTAssertTrue(succeeded)
+        let database = harness.database
+        let launch = LaunchDatabase { () throws(MsgrStorageError) in database }
+        let baseURL = harness.enroller.client.baseURL
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
+        let environment = AppEnvironment(
+            baseURL: baseURL,
+            keychain: harness.keychain,
+            database: launch,
+            preferences: PrivacyPreferencesCache(database: launch),
+            profiles: ProfileHub(
+                database: launch,
+                baseURL: baseURL
+            ),
+            attachmentStore: EncryptedAttachmentStore(root: directory),
+            attachmentTransport: URLSessionAttachmentTransport()
+        )
+        for state in [BackupState.pendingFirstBackup, .on] {
+            try PreferencesStore(database: database).writeBackupSetup(StoredBackupSetup(
+                state: state,
+                tierIntent: .paid
+            ))
+            let privacy = privacyModel()
+            let reopened = environment.makeBackupSetup(privacy: privacy)
+            reopened.beginSaveKey()
+            XCTAssertEqual(reopened.step, .done, "configured backups must show their stored status")
+            XCTAssertNil(reopened.recoveryKey, "a new key cannot recover the existing backup")
+            XCTAssertFalse(reopened.turnOnEnabled)
+            XCTAssertEqual(reopened.configuredState, state)
+            if state == .on {
+                XCTAssertFalse(BackupSetupPresenter.doneBody(for: state).contains("first backup hasn't run"))
+            }
+            XCTAssertEqual(secureBackupsValue(privacy), state.displayName)
+        }
+        XCTAssertEqual(BackupAuthStub.requests(host: harness.host).count, 1)
+    }
+
+    private func environment(_ harness: Harness) -> AppEnvironment {
+        let database = harness.database
+        let launch = LaunchDatabase { () throws(MsgrStorageError) in database }
+        let baseURL = harness.enroller.client.baseURL
+        return AppEnvironment(
+            baseURL: baseURL,
+            keychain: harness.keychain,
+            database: launch,
+            preferences: PrivacyPreferencesCache(database: launch),
+            profiles: ProfileHub(
+                database: launch,
+                baseURL: baseURL
+            ),
+            attachmentStore: EncryptedAttachmentStore(root: FileManager.default.temporaryDirectory),
+            attachmentTransport: URLSessionAttachmentTransport()
+        )
+    }
+
+    func testAnotherSetupCompletionInvalidatesAnAlreadyDisplayedUnrelatedKey() async throws {
+        let harness = try makeHarness(status: 204)
+        let privacy = privacyModel()
+        let stale = environment(harness).makeBackupSetup(privacy: privacy)
+        stale.beginSaveKey()
+        XCTAssertNotNil(stale.recoveryKey)
+        let succeeded = await runSetup(harness, privacy: privacyModel())
+        XCTAssertTrue(succeeded)
+        XCTAssertNil(stale.recoveryKey, "a completed setup must invalidate other in-memory keys before any export")
+        XCTAssertEqual(stale.step, .done)
+        stale.copyKey(); stale.shareToPasswordManager(); stale.printKey()
+        XCTAssertFalse(stale.isSharing)
+    }
+
+    func testUnreadableConfigurationCannotAuthorizeANewRecoveryKey() throws {
+        let harness = try makeHarness(status: 204)
+        let valid = environment(harness)
+        let unavailable = LaunchDatabase { () throws(MsgrStorageError) -> MsgrDatabase in throw .readFailed }
+        let environment = AppEnvironment(
+            baseURL: valid.baseURL,
+            keychain: valid.keychain,
+            database: unavailable,
+            preferences: PrivacyPreferencesCache(database: unavailable),
+            profiles: ProfileHub(
+                database: unavailable,
+                baseURL: valid.baseURL
+            ),
+            attachmentStore: valid.attachmentStore,
+            attachmentTransport: valid.attachmentTransport
+        )
+        let model = environment.makeBackupSetup(privacy: privacyModel())
+        model.beginSaveKey()
+        XCTAssertNil(model.recoveryKey)
+        XCTAssertFalse(model.turnOnEnabled)
+        XCTAssertNotNil(model.failure)
     }
 
     private final class MemoryPreferences: PrivacyPreferencesStoring, @unchecked Sendable {

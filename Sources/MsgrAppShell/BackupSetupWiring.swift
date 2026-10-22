@@ -34,6 +34,7 @@ struct LiveBackupEnrolling: BackupEnrolling {
         } catch {
             throw .failed
         }
+        await BackupSetupModel.configurationChanged()
     }
 }
 
@@ -65,6 +66,19 @@ extension AppEnvironment {
         return state
     }
 
+    /// Positive setup authority, separate from the Privacy row's conservative display fallback.
+    func backupSetupAvailability() -> BackupSetupAvailability {
+        guard let state = try? PreferencesStore(database: database.database()).readBackupSetup().state else {
+            return .unavailable
+        }
+        switch BackupEnroller.setupKeyState(in: keychain) {
+        case .empty: return state == .off ? .unconfigured : .unavailable
+        case .pending: return state == .on ? .unavailable : .unconfigured
+        case .configured: return state == .off ? .unavailable : .configured(state)
+        case .unavailable: return .unavailable
+        }
+    }
+
     /// Secure-backup setup's model (MSGR-9.3-IOS): enrollment through `LiveBackupEnrolling` over an UNauthenticated
     /// `MsgrClient` and the real Keychain, Copy through the local-only 60 s pasteboard, Print through the system print
     /// panel, and success reported to `privacy`'s Secure backups row as `.pendingFirstBackup`. A DEBUG UI-test launch
@@ -90,6 +104,7 @@ extension AppEnvironment {
             enroller: LiveBackupEnrolling(database: database, keychain: keychain, client: MsgrClient(baseURL: baseURL)),
             pasteboard: Self.recoveryKeyPasteboard(),
             printer: Self.recoveryKeyPrinter(),
+            readState: { backupSetupAvailability() },
             onStateChanged: onStateChanged
         )
     }

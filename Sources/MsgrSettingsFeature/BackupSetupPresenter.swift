@@ -128,6 +128,12 @@ public enum BackupSetupPresenter {
     public static let doneBody =
         "Your recovery key is confirmed and this phone is set up. Your first backup hasn't run yet; until it does, "
             + "Privacy shows Pending first backup."
+    /// Existing uploaded backups must not be described as waiting for their first upload.
+    public static func doneBody(for state: BackupState) -> String {
+        state == .on ? "Secure backups are on. Keep the recovery key you already saved; it cannot be shown again." :
+            doneBody
+    }
+
     public static let doneLabel = "Done"
 
     private static func stepNumber(_ step: BackupSetupModel.Step) -> Int {

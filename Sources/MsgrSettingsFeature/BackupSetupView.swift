@@ -17,6 +17,7 @@ public struct BackupSetupView: View {
     @Bindable var model: BackupSetupModel
     let onBack: @MainActor () -> Void
 
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(model: BackupSetupModel, onBack: @escaping @MainActor () -> Void) {
@@ -27,10 +28,17 @@ public struct BackupSetupView: View {
     public var body: some View {
         screen
             .msgrSensitiveScreen(.recoveryKey)
+            .onAppear { model.refreshConfiguration() }
+            .onDisappear { model.cancelPendingExports() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active {
+                    model.cancelPendingExports()
+                }
+            }
         #if os(iOS)
             .sheet(isPresented: $model.isSharing) {
                 if let key = model.recoveryKey {
-                    RecoveryKeyShareSheet(text: key.grouped)
+                    RecoveryKeyShareSheet(text: key.grouped).msgrSensitiveScreen(.recoveryKey)
                 }
             }
         #endif
@@ -175,7 +183,7 @@ public struct BackupSetupView: View {
 
     @ViewBuilder
     private var doneStep: some View {
-        bodyText(BackupSetupPresenter.doneBody, id: "backup-setup-done-body")
+        bodyText(BackupSetupPresenter.doneBody(for: model.configuredState), id: "backup-setup-done-body")
         Spacer(minLength: 0)
         primaryButton(BackupSetupPresenter.doneLabel, enabled: true, id: "backup-setup-done", action: onBack)
     }

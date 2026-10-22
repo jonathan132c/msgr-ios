@@ -49,6 +49,11 @@ final class BackupSetupModelTests: XCTestCase {
 
     private final class RecordingPrinter: RecoveryKeyPrinting, @unchecked Sendable {
         private(set) var pages: [String] = []
+        private(set) var cancellations = 0
+
+        func cancelPrinting() {
+            cancellations += 1
+        }
 
         func printPage(_ text: String) {
             pages.append(text)
@@ -240,6 +245,17 @@ final class BackupSetupModelTests: XCTestCase {
         XCTAssertEqual(printer.pages.count, 1)
         XCTAssertTrue(page.contains("aaas ea2e awda qcaj"))
         XCTAssertTrue(page.contains("enuc kjth"))
+    }
+
+    func testLosingSensitiveScreenOwnershipRevokesPrintingAndSharing() {
+        let model = makeModel()
+        model.beginSaveKey()
+        model.shareToPasswordManager()
+        model.printKey()
+        XCTAssertEqual(printer.pages.count, 1)
+        model.cancelPendingExports()
+        XCTAssertEqual(printer.cancellations, 1)
+        XCTAssertFalse(model.isSharing)
     }
 
     func testDiscardingDropsTheKeyAndTheTypedGroups() {
