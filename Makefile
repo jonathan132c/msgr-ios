@@ -90,7 +90,7 @@ REGRESSION_UI_SUITES = \
 	MsgrUITests/RelayoutSettlingTests
 # expiry (ExpiryRule, the store's timers, ExpiryJob, attachment expiry), view-once, send/receive (store, envelope
 # processing, round trips, the conversation model) and protected screens (sensitive sheets).
-REGRESSION_UNIT_FILTER = ExpiryRuleTests|MessageStoreTimerTests|MessageStoreTimerFollowUpTests|MessageStoreAttachmentTimerTests|ExpiryJobTests|AttachmentExpiryTests|AttachmentTimerTests|TimerUpdateTests|TimerScreenTests|LocalConversationAttachmentAccessTests|ConversationModelAttachmentTests|MessageStoreTests|MessageStoreDeliveryTests|EnvelopeProcessorTests|MessageRoundTripTests|ConversationModelTests|ConversationRelayoutModelTests|GroupInfoSheetsSensitiveTests
+REGRESSION_UNIT_FILTER = ExpiryRuleTests|MessageStoreTimerTests|MessageStoreTimerFollowUpTests|MessageStoreAttachmentTimerTests|ExpiryJobTests|AttachmentExpiryTests|AttachmentTimerTests|TimerUpdateTests|TimerPresenterTests|TimerModelTests|TimerStyleTests|LocalConversationAttachmentAccessTests|ConversationModelAttachmentTests|MessageStoreTests|MessageStoreDeliveryTests|EnvelopeProcessorTests|MessageRoundTripTests|ConversationModelTests|ConversationRelayoutModelTests|GroupInfoSheetsSensitiveTests
 
 unit-regressions:
 	swift test --filter '$(REGRESSION_UNIT_FILTER)'

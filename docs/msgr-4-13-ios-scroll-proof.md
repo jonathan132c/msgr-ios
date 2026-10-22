@@ -101,7 +101,7 @@ Every pre-fix failure reads "message N never came on screen after 40 drags: … 
 **Existing regressions, one command (`make regressions`).** `make unit-regressions` runs the macOS suites by name
 (`swift test --filter`: expiry — `ExpiryRuleTests`, `MessageStoreTimerTests`, `MessageStoreTimerFollowUpTests`,
 `MessageStoreAttachmentTimerTests`, `ExpiryJobTests`, `AttachmentExpiryTests`, `AttachmentTimerTests`,
-`TimerUpdateTests`, `TimerScreenTests`; view-once — `LocalConversationAttachmentAccessTests`,
+`TimerUpdateTests`, `TimerPresenterTests`, `TimerModelTests` and `TimerStyleTests`; view-once — `LocalConversationAttachmentAccessTests`,
 `ConversationModelAttachmentTests`; send/receive — `MessageStoreTests`, `MessageStoreDeliveryTests`,
 `EnvelopeProcessorTests`, `MessageRoundTripTests`, `ConversationModelTests`, `ConversationRelayoutModelTests`;
 protected screens — `GroupInfoSheetsSensitiveTests`). `make uitest-regressions` runs, on iPhone 16 / iOS 18.5 by
@@ -335,3 +335,16 @@ recorded in `docs/evidence/msgr-4-13-ios/ci26-coordinator-compatibility.json`.
 At this evidence-capture stage, final documented-tree named-unit/full iOS17.5 results, Astra all-AC/release review
 and exact-head CI/Reviewer approval must still follow. Final receipts and verdicts belong to PR48 and the canonical
 journal; the compatibility checks alone do not authorize release.
+
+## Attended recovery validation, 2026-10-22
+
+The named unit filter now includes the actual `TimerPresenterTests`, `TimerModelTests` and
+`TimerStyleTests` classes. The previous `TimerScreenTests` token matched a filename, not a test class.
+An actual-class filter check failed before this correction and passed afterwards.
+
+`make regressions REGRESSION_RESULT=.build/recovery-regressions-20261022.xcresult` completed with exit 0:
+119 named unit tests, four protected-screen app-hosted tests and 38 UI tests passed on iPhone 16 / iOS 18.5.
+This includes all five relayout cases: measured attachment height, navigation and keyboard dismissal,
+repeated overscroll, timer-driven typing expiry without a stop event, and combined live relayout changes.
+The managed producer receipt is recorded as AC4 `recovery-regressions` in the ticket's canonical journal.
+The full release gate, final acceptance review and exact-head approval remain separate release requirements.
