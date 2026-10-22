@@ -7,7 +7,8 @@ extension MsgrMigrations {
     /// - `messages` is rebuilt (as in v6 / v8 / v10: SQLite cannot ALTER a CHECK constraint) to widen `system_type`
     ///   with 'missedVoiceCall' / 'missedVideoCall', the conversation's missed-call rows. Every column, rowid and id is
     ///   kept, and the indexes and the `messages_bump_conversation` trigger DROP TABLE takes with it are recreated
-    ///   verbatim. The tables that reference `messages(id)` (attachments, reactions, message_edits, pins) survive the
+    ///   verbatim. The tables that reference `messages(id)` (attachments, reactions, message_edits, pins and
+    ///   v14_link_previews' link_previews, which runs before it) survive the
     ///   DROP because the migrator runs each migration with foreign keys disabled and every `id` is kept.
     /// - `call_history`: ONE row per `call_id` (the primary key, so a replayed callId can never add a second one):
     ///   the peer, its direct conversation, direction, media kind, the started / connected / ended times (ms-epoch)

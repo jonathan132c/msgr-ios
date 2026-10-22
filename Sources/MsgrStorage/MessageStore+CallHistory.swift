@@ -107,7 +107,8 @@ public struct CallHistoryEntry: Equatable, Sendable, Identifiable {
 /// - ONE transaction per call: the `call_history` row and, for a missed call, the conversation's `missedVoiceCall` /
 ///   `missedVideoCall` system row commit together or not at all.
 /// - Dedup by callId: `call_id` is the primary key, and a missed row is inserted only while the history row names none,
-///   so replaying a callId adds nothing to either the Calls tab or the conversation.
+///   so replaying a callId adds nothing to either the Calls tab or the conversation; a record from a peer other than
+///   the one that callId was recorded for is a duplicate too, so it can never rewrite another peer's call.
 /// - Precedence: missed beats declined (the coordinator publishes `.ended` before the `.missed` of a call the caller
 ///   hung up while it rang); nothing else ever overwrites a recorded call.
 /// - Recorded only for a peer with an accepted, unblocked direct conversation — the only peers a call rings from.
@@ -165,17 +166,23 @@ extension MessageStore {
         ) else { return .noConversation }
         let existing = try Row.fetchOne(
             db,
-            sql: "SELECT outcome, message_id FROM call_history WHERE call_id = ?",
+            sql: "SELECT outcome, peer_aci FROM call_history WHERE call_id = ?",
             arguments: [record.callId]
         )
         let result: CallHistoryWrite
         if let existing {
             let outcome: String = existing["outcome"]
-            guard record.outcome == .missed, outcome == CallOutcome.declined.rawValue else { return .duplicate }
+            let recordedPeer: String = existing["peer_aci"]
+            // The callId comes from the remote peer's `call` content: another peer replaying it never touches this
+            // call (no upgrade, no re-dating, no missed row in its own conversation).
+            guard recordedPeer == record.peerAci,
+                  record.outcome == .missed,
+                  outcome == CallOutcome.declined.rawValue
+            else { return .duplicate }
             // The missed record carries the offer's relay timestamp: the call is dated when it was offered.
             try db.execute(
-                sql: "UPDATE call_history SET outcome = 'missed', started_at = ? WHERE call_id = ?",
-                arguments: [record.startedAt, record.callId]
+                sql: "UPDATE call_history SET outcome = 'missed', started_at = ? WHERE call_id = ? AND peer_aci = ?",
+                arguments: [record.startedAt, record.callId, record.peerAci]
             )
             result = .upgradedToMissed
         } else {

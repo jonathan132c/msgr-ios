@@ -107,6 +107,35 @@ final class MessageStoreCallHistoryTests: XCTestCase {
         XCTAssertEqual(try count("SELECT count(*) FROM messages WHERE system_type = 'missedVoiceCall'"), 1)
     }
 
+    /// A callId comes from the remote peer's `call` content, so another peer can replay one it learned: that record
+    /// is scoped to its own peer and never rewrites, re-dates or adds a missed row for the first peer's call.
+    func testACallIdFromAnotherPeerNeverTouchesTheRecordedCall() throws {
+        let messages = try store()
+        let other = "9e2f4a10-7c3b-4d5e-8f61-2a9b0c1d3e45"
+        try ConversationStore(database: XCTUnwrap(database)).insertConversation(
+            NewConversation(id: "other", kind: .direct, title: "Other", recipientAci: other, isMessageRequest: false)
+        )
+        XCTAssertEqual(try messages.recordCall(CallHistoryRecord(
+            callId: "call-1",
+            peerAci: peer,
+            direction: .incoming,
+            video: false,
+            startedAt: 1_800_000_002_000,
+            endedAt: 1_800_000_010_000,
+            outcome: .declined
+        )), .recorded)
+
+        XCTAssertEqual(try messages.recordCall(CallHistoryRecord(
+            callId: "call-1", peerAci: other, direction: .incoming, video: true, startedAt: 7, outcome: .missed
+        )), .duplicate)
+
+        let entry = try XCTUnwrap(try messages.callHistory().first)
+        XCTAssertEqual(entry.conversationID, "mara")
+        XCTAssertEqual(entry.outcome, .declined, "another peer's record upgraded this call")
+        XCTAssertEqual(entry.startedAt, 1_800_000_002_000, "another peer's record re-dated this call")
+        XCTAssertEqual(try count("SELECT count(*) FROM messages"), 0, "another peer's record added a missed row")
+    }
+
     func testACompletedCallKeepsPeerDirectionTimesAndOutcomeWithoutAConversationRow() throws {
         let messages = try store()
         try messages.recordCall(CallHistoryRecord(

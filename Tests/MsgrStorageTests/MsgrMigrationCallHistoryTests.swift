@@ -136,6 +136,9 @@ final class MsgrMigrationCallHistoryTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        XCTAssertEqual(MsgrMigrations.identifiers.suffix(2), ["v12_message_previews", "v13_call_history"])
+        XCTAssertEqual(
+            Array(MsgrMigrations.identifiers.suffix(4)),
+            ["v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history"]
+        )
     }
 }
