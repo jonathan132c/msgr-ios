@@ -1,0 +1,17 @@
+swift test (macOS) exit 0; make uitest exit 0; simulator: iPhone 15 iOS 17.5 (21F79)
+swift test  CallHistoryRecordingTests/testStaleOfferInsertsExactlyOneMissedRow: Passed
+swift test  CallHistoryRecordingTests/testHangupWhileRingingIsOneMissedRowAndTheTrailingEndedNeverOverwritesIt: Passed
+swift test  CallHistoryRecordingTests/testAnIncomingCallUnansweredUntilTheCallersTimerExpiredIsOneMissedRow: Passed
+swift test  CallHistoryRecordingTests/testReplayedCallIdCreatesNoDuplicateAnywhere: Passed
+swift test  CallHistoryRecordingTests/testAnOutgoingCallWhoseRingTimerExpiredIsUnanswered: Passed
+swift test  CallHistoryRecordingTests/testAnOutgoingCallEndedBeforeItConnectedIsUnanswered: Passed
+swift test  CallHistoryRecordingTests/testACompletedCallRetainsPeerDirectionTimestampsAndOutcomeWithoutSDPOrICE: Passed
+swift test  CallHistoryRelaunchTests/testACompletedAndAMissedCallStillDisplayAfterRelaunch: Passed
+swift test  CallHistoryLogCaptureTests/testACompletedCallAndTheCallsTabLogNoSDPICEOrKeyMaterial: Passed
+simulator   CallHistoryUITests/testMissedVoiceAndVideoRowsOnTheCallsTabWithTheTrustedName(): Passed
+simulator   CallHistoryUITests/testACompletedCallRowShowsPeerDirectionDurationAndTime(): Passed
+simulator   CallHistoryUITests/testMissedRowsInTheConversationNameThePeer(): Passed
+simulator   CallHistoryUITests/testAPlacedAndEndedCallAppearsOnTheCallsTab(): Passed
+simulator   CallHistoryUITests/testTheCallsTabWithoutHistoryShowsItsEmptyState(): Passed
+simulator   TabBarUITests/testChatsIsSelectedAtLaunchAndEachTabShowsItsTitle(): Passed
+EVIDENCE HOLDS: every required test ran and passed

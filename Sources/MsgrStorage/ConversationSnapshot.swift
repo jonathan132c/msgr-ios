@@ -31,7 +31,7 @@ public enum MessageStatus: String, Equatable, Sendable, Comparable {
     }
 }
 
-/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v10).
+/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v13).
 public enum SystemMessageType: String, Equatable, Sendable {
     /// A content document of a kind (or version) this build cannot show; kept, never dropped.
     case unsupported
@@ -44,6 +44,11 @@ public enum SystemMessageType: String, Equatable, Sendable {
     /// Content the receiver refused (MSGR-5.7-IOS): an edit from someone other than the original sender, or more than
     /// 24 h after the original. Recorded instead of silently ignored; the edited message is left as it was.
     case droppedContent
+    /// A voice call from the peer that was never answered here (MSGR-8.8-IOS): stale on arrival or hung up while it
+    /// rang. Inserted once per callId by `MessageStore.recordCall`, in the same transaction as its `call_history` row.
+    case missedVoiceCall
+    /// The same for a video call (MSGR-8.8-IOS).
+    case missedVideoCall
 }
 
 /// Whether the user has let a conversation in (MSGR-5.7-IOS). Mirrors the `conversations.request_state` CHECK (v10).

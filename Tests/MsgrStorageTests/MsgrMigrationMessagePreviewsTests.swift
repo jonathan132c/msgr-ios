@@ -38,6 +38,11 @@ final class MsgrMigrationMessagePreviewsTests: XCTestCase {
             XCTAssertTrue(column.isNotNull)
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM preferences"), 1)
         }
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v12_message_previews", "it must follow every shipped one")
+        // It followed every migration shipped before it; MSGR-8.8-IOS's v13_call_history is appended after it.
+        XCTAssertEqual(
+            MsgrMigrations.identifiers.suffix(2),
+            ["v12_message_previews", "v13_call_history"],
+            "it must follow every shipped one"
+        )
     }
 }

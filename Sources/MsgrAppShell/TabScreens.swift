@@ -142,12 +142,22 @@ private struct ConversationScreen: View {
     }
 }
 
-/// The Calls tab. Placeholder until MSGR-8.3-IOS lands calling.
+/// The Calls tab (MSGR-8.8-IOS): call history read from the encrypted store (`CallHistoryView` over the launch's
+/// `CallHistoryModel`, `AppEnvironment.makeCallHistory`). The public `init()` has no model: it renders the title and
+/// the empty state without opening any database.
 public struct CallsView: View {
-    public init() {}
+    private let model: CallHistoryModel?
+
+    public init() {
+        model = nil
+    }
+
+    init(model: CallHistoryModel?) {
+        self.model = model
+    }
 
     public var body: some View {
-        PlaceholderScreen(title: "Calls", identifier: "calls")
+        CallHistoryView(model: model)
     }
 }
 

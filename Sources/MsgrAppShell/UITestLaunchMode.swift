@@ -257,6 +257,8 @@
                 try seedAttachments(into: database, attachmentStore: attachmentStore)
             }
             try UITestConversationMessaging.seed(database)
+            // MSGR-8.8-IOS: `-msgr-ui-test-calls history` adds call history in Mara's conversation.
+            try UITestCallHistoryFixture.seedIfRequested(into: database, arguments: arguments)
             return database
         }
 

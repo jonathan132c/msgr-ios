@@ -132,6 +132,31 @@ final class ConversationPresenterTests: XCTestCase {
         XCTAssertEqual(ConversationPresenter.resetSecureSessionTitle, "Reset secure session")
     }
 
+    /// MSGR-8.8-IOS: a missed call's row names its media kind and the peer by the conversation's name only, and draws
+    /// that kind's glyph; it offers nothing and cannot be quoted.
+    @MainActor
+    func testMissedCallRowsNameTheirKindAndThePeer() {
+        let voice = presenter.row(
+            for: message(.incoming, kind: .system, system: .missedVoiceCall, body: "Missed voice call"),
+            peerName: "Mara Okafor"
+        )
+        let video = presenter.row(
+            for: message(.incoming, kind: .system, system: .missedVideoCall, body: "Missed video call"),
+            peerName: ConversationPresenter.unknownName
+        )
+
+        XCTAssertEqual(voice.kind, .system)
+        XCTAssertEqual(voice.text, "Missed voice call from Mara Okafor")
+        XCTAssertEqual(voice.missedCall, .voice)
+        XCTAssertEqual(MessageBubbleView.systemGlyph(for: voice), "phone.arrow.down.left")
+        XCTAssertEqual(video.text, "Missed video call from Unknown")
+        XCTAssertEqual(video.missedCall, .video)
+        XCTAssertEqual(MessageBubbleView.systemGlyph(for: video), "video")
+        XCTAssertNil(voice.action)
+        XCTAssertFalse(voice.isQuotable)
+        XCTAssertNil(presenter.row(for: message(.incoming), peerName: "Mara").missedCall)
+    }
+
     /// MSGR-2.7-IOS: an identity change reads "Your safety number with <name> has changed", is a shielded system row
     /// and offers no Reset secure session.
     func testAnIdentityChangeRowNamesThePeer() {

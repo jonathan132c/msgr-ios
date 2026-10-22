@@ -1,0 +1,27 @@
+Test Case '-[MsgrAppShellTests.CallHistoryLogCaptureTests testACompletedCallAndTheCallsTabLogNoSDPICEOrKeyMaterial]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryModelTests testARowIsNamedByTheTitleOrUnknownAndDatedByTheChatListRule]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryModelTests testAStoreThatCannotOpenIsFailed]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryModelTests testEveryOutcomeReadsAsItsKindDirectionAndResult]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryModelTests testRowsAreAtLeastTheMinimumHitTargetAndUseOnlyDesignTokens]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryModelTests testTheModelShowsACallRecordedAfterItStarted]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryRecordingTests testACompletedCallRetainsPeerDirectionTimestampsAndOutcomeWithoutSDPOrICE]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryRecordingTests testAnIncomingCallUnansweredUntilTheCallersTimerExpiredIsOneMissedRow]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryRecordingTests testAnOutgoingCallEndedBeforeItConnectedIsUnanswered]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryRecordingTests testAnOutgoingCallWhoseRingTimerExpiredIsUnanswered]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryRecordingTests testHangupWhileRingingIsOneMissedRowAndTheTrailingEndedNeverOverwritesIt]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryRecordingTests testReplayedCallIdCreatesNoDuplicateAnywhere]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryRecordingTests testStaleOfferInsertsExactlyOneMissedRow]' passed
+Test Case '-[MsgrAppShellTests.CallHistoryRelaunchTests testACompletedAndAMissedCallStillDisplayAfterRelaunch]' passed
+Test Case '-[MsgrStorageTests.MessageStoreCallHistoryTests testACompletedCallKeepsPeerDirectionTimesAndOutcomeWithoutAConversationRow]' passed
+Test Case '-[MsgrStorageTests.MessageStoreCallHistoryTests testAMissedCallIsOneHistoryRowAndOneConversationRowInTheSameTransaction]' passed
+Test Case '-[MsgrStorageTests.MessageStoreCallHistoryTests testAnUntitledPeerReadsAsNoTitleNeverItsAci]' passed
+Test Case '-[MsgrStorageTests.MessageStoreCallHistoryTests testMissedWinsOverDeclinedAndGetsItsConversationRowOnce]' passed
+Test Case '-[MsgrStorageTests.MessageStoreCallHistoryTests testOnlyAPeerACallCouldRingFromIsRecorded]' passed
+Test Case '-[MsgrStorageTests.MessageStoreCallHistoryTests testReplayingACallIdAddsNothingToEitherSurface]' passed
+Test Case '-[MsgrStorageTests.MessageStoreCallHistoryTests testTheObservationDeliversANewlyRecordedCall]' passed
+Test Case '-[MsgrStorageTests.MsgrMigrationCallHistoryTests testCallHistoryHoldsOnlyCallMetadataKeyedOnTheCallId]' passed
+Test Case '-[MsgrStorageTests.MsgrMigrationCallHistoryTests testItFollowsEveryShippedMigration]' passed
+Test Case '-[MsgrStorageTests.MsgrMigrationCallHistoryTests testTheBumpTriggerSurvivesTheRebuild]' passed
+Test Case '-[MsgrStorageTests.MsgrMigrationCallHistoryTests testTheSystemTypeCheckAllowsBothMissedKindsAndStillRefusesAnUnknownOne]' passed
+Test Case '-[MsgrStorageTests.MsgrMigrationCallHistoryTests testTheUpgradeKeepsEveryMessageRowidReactionAndPin]' passed
+swift test exit 0

@@ -117,7 +117,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
         XCTAssertEqual(first.migrationsAppliedAtOpen, [
             "v9_disappearing", "v9_attachments", "v10_groups", "v11_group_confirmation",
             "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
-            "v12_message_previews",
+            "v12_message_previews", "v13_call_history",
         ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
@@ -195,12 +195,12 @@ final class MsgrMigrationV9Tests: XCTestCase {
         let profileColumns = try queue.read { db in try db.columns(in: "local_profile").map(\.name) }
         XCTAssertFalse(profileColumns.contains { $0.contains("number") || $0.contains("phone") })
         XCTAssertEqual(
-            // MSGR-5.7-IOS's v10_interactions_requests, then MSGR-4.10-IOS's v12_message_previews, are appended after
-            // every shipped migration.
-            MsgrMigrations.identifiers.suffix(5),
+            // MSGR-5.7-IOS's v10_interactions_requests, then MSGR-4.10-IOS's v12_message_previews, then MSGR-8.8-IOS's
+            // v13_call_history, are appended after every shipped migration.
+            MsgrMigrations.identifiers.suffix(6),
             [
                 "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
-                "v12_message_previews",
+                "v12_message_previews", "v13_call_history",
             ]
         )
     }

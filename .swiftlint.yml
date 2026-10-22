@@ -114,3 +114,18 @@ custom_rules:
       - string
     message: "No logging in MsgrCalls or MsgrCallFeature: SDPs, ICE candidates and TURN credentials never reach a log."
     severity: error
+  # MSGR-8.8-IOS: call history's shell half (CallHistoryRecorder, the Calls tab's model / presenter / style / view and
+  # the DEBUG fixture) consumes the coordinator's events beside the call screen; none of it has a logging call
+  # (MsgrStorage's call_history half is covered by no_logging_in_storage). CallHistoryLogCaptureTests captures the
+  # process's logs over a whole call; scripts/lint-selftest.sh proves this rule goes red.
+  no_logging_in_call_history:
+    name: "No logging in call history"
+    included:
+      - "Sources/MsgrAppShell/.*CallHistory.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in call history: SDPs, ICE candidates, key material and peers never reach a log."
+    severity: error

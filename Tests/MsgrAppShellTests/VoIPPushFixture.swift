@@ -28,6 +28,11 @@ struct VoIPPushFixture {
     let bridge: CallKitBridge
     let system: RecordingCallSystem
     let messages: MessageStore
+    /// The coordinator's media peers (MSGR-8.8-IOS: a test scripts `.state(.connected)` through them).
+    let peers: InertCallPeers
+    /// MSGR-8.8-IOS: the production call-history recorder, registered on the coordinator when it was built (as
+    /// `AppEnvironment.callStack` does), writing into Bob's encrypted store with the pinned clock.
+    let history: CallHistoryRecorder
 
     init(clock: TestClock = TestClock()) async throws {
         let bob = try ShellFixture()
@@ -47,15 +52,11 @@ struct VoIPPushFixture {
         bob.server.on("PUT /v1/messages/\(aliceAci)", RouteResponse(status: 204, body: Data()))
         let signaling = LazyCallSignaling { LazyCallSignaling.Parts(sender: sender, messages: messages) }
         self.signaling = signaling
-        coordinator = CallCoordinator(
-            signaling: signaling,
-            peers: InertCallPeers(),
-            configuration: { video in
-                PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
-            },
-            camera: GrantedCallCamera(),
-            clock: PreKeyClock { clock.now }
-        )
+        let peers = InertCallPeers()
+        self.peers = peers
+        let recording = CallHistoryRecorder.make(store: { messages }, now: { clock.now })
+        history = recording.recorder
+        coordinator = Self.coordinator(signaling: signaling, peers: peers, clock: clock, history: recording.observer)
         let processor = EnvelopeProcessor(
             store: bobStore,
             messages: messages,
@@ -79,6 +80,25 @@ struct VoIPPushFixture {
             pull: { _ = try await delivery.handlePush() }
         )
         await bridge.start()
+    }
+
+    /// Bob's ONE coordinator (pinned clock) with the call-history recorder registered as it is built (MSGR-8.8-IOS).
+    private static func coordinator(
+        signaling: LazyCallSignaling,
+        peers: InertCallPeers,
+        clock: TestClock,
+        history: AsyncStream<CallEvent>.Continuation
+    ) -> CallCoordinator {
+        CallCoordinator(
+            signaling: signaling,
+            peers: peers,
+            configuration: { video in
+                PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
+            },
+            camera: GrantedCallCamera(),
+            clock: PreKeyClock { clock.now },
+            observers: [history]
+        )
     }
 
     /// Alice, able to reach Bob: Bob publishes his prekeys on his stub, Alice's stub serves them as Bob's bundle and
@@ -141,11 +161,16 @@ struct VoIPPushFixture {
     func sealedOffer(age: TimeInterval) async throws -> (callId: String, envelope: IncomingEnvelope) {
         let callId = UUID().uuidString.lowercased()
         let offer = try XCTUnwrap(CallContent(callId: callId, type: .offer, sdp: "v=0\r\na=fingerprint:sha-256 OF"))
-        try await alice.sendCall(offer, to: bob.credential.aci)
+        return try await (callId, sealed(offer, age: age))
+    }
+
+    /// Alice seals any call step (MSGR-8.8-IOS: a video offer, her hangup) as the envelope the relay delivers to Bob.
+    func sealed(_ content: CallContent, age: TimeInterval = 0) async throws -> IncomingEnvelope {
+        try await alice.sendCall(content, to: bob.credential.aci)
         let body = try XCTUnwrap(aliceServer.requests("PUT /v1/messages/\(bob.credential.aci)").last?.httpBody)
         let batch = try MsgrWire.makeDecoder().decode(OutgoingMessageBatch.self, from: body)
         let message = try XCTUnwrap(batch.messages.first { $0.destinationDeviceId == bob.credential.deviceId })
-        let envelope = IncomingEnvelope(
+        return IncomingEnvelope(
             guid: UUID().uuidString.lowercased(),
             type: message.type,
             sourceAci: aliceAci,
@@ -153,12 +178,11 @@ struct VoIPPushFixture {
             timestamp: clock.milliseconds - Int64(age * 1000),
             content: message.content
         )
-        return (callId, envelope)
     }
 
     /// Bob's call stack — the fixture coordinator and signaling — as the production `CallStack` holds them.
     var stack: CallStack {
-        CallStack(coordinator: coordinator, signaling: signaling)
+        CallStack(coordinator: coordinator, signaling: signaling, history: history)
     }
 
     /// Bob's relay serves `envelopes` on the next `GET /messages` and accepts their acks.

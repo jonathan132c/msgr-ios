@@ -50,6 +50,8 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public var senderName: String?
     /// The message's files, formatted (MSGR-5.5-IOS); empty for a text or a system row.
     public var attachments: [AttachmentRowContent] = []
+    /// A missed-call system row (MSGR-8.8-IOS): `.voice` or `.video`, drawn with a handset or camera; nil elsewhere.
+    public var missedCall: MissedCallKind?
     /// Whether the row can be swiped to quote: texts, and attachment messages that carry a caption.
     public var isQuotable: Bool {
         kind != .system && (attachments.isEmpty || !text.isEmpty)
@@ -76,6 +78,12 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     }
 }
 
+/// Which kind of call a missed-call row records (MSGR-8.8-IOS).
+public enum MissedCallKind: Equatable, Sendable {
+    case voice
+    case video
+}
+
 /// The header as the screen draws it.
 public struct ConversationHeaderContent: Equatable, Sendable {
     public let name: String
@@ -100,6 +108,34 @@ public struct ConversationPresenter: Sendable {
     public static let unsupportedText = "Unsupported message"
     /// The system row an envelope that failed to decrypt is stored as (MSGR-4.7-IOS).
     public static let undecryptableText = "Undecryptable message"
+    /// A missed call's system row (MSGR-8.8-IOS): "Missed voice call from Mara Okafor" / "Missed video call from …",
+    /// named only by the conversation title ("Unknown" without one), never an aci or a number.
+    public static func missedCallText(video: Bool, name: String) -> String {
+        "Missed \(video ? "video" : "voice") call from \(name)"
+    }
+
+    /// A system row's line: its type's fixed text, or the stored body for an untyped one (a timer change).
+    static func systemText(for message: ConversationMessage, peerName: String) -> String {
+        switch message.systemType {
+        case .unsupported: unsupportedText
+        case .undecryptable: undecryptableText
+        case .identityChanged: safetyNumberChangedText(name: peerName)
+        case .droppedContent: droppedContentText
+        case .missedVoiceCall: missedCallText(video: false, name: peerName)
+        case .missedVideoCall: missedCallText(video: true, name: peerName)
+        case nil: message.body ?? ""
+        }
+    }
+
+    /// The missed call a system row records (MSGR-8.8-IOS), if it records one.
+    static func missedCall(_ type: SystemMessageType?) -> MissedCallKind? {
+        switch type {
+        case .missedVoiceCall: .voice
+        case .missedVideoCall: .video
+        default: nil
+        }
+    }
+
     /// The button an Undecryptable row offers.
     public static let resetSecureSessionTitle = "Reset secure session"
     /// The composer's button while a changed safety number blocks sending (MSGR-2.7-IOS).
@@ -160,23 +196,18 @@ public struct ConversationPresenter: Sendable {
 
     public func row(for message: ConversationMessage, peerName: String) -> ConversationRow {
         if message.kind == .system {
-            let text = switch message.systemType {
-            case .unsupported: Self.unsupportedText
-            case .undecryptable: Self.undecryptableText
-            case .identityChanged: Self.safetyNumberChangedText(name: peerName)
-            case .droppedContent: Self.droppedContentText
-            case nil: message.body ?? ""
-            }
-            return ConversationRow(
+            var row = ConversationRow(
                 id: message.id,
                 kind: .system,
-                text: text,
+                text: Self.systemText(for: message, peerName: peerName),
                 caption: "",
                 quoteAuthor: nil,
                 quoteText: nil,
                 action: message.systemType == .undecryptable ? .resetSecureSession : nil,
                 isSafetyNumberChange: message.systemType == .identityChanged
             )
+            row.missedCall = Self.missedCall(message.systemType)
+            return row
         }
         let outgoing = message.direction == .outgoing
         let time = time(message.timestamp)

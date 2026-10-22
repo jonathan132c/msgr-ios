@@ -39,7 +39,12 @@ extension CallCoordinator {
         if age > Self.staleOfferAge {
             guard !reportedMissed.contains(callId) else { return }
             reportedMissed.insert(callId)
-            publish(.missed(callId: callId, peerAci: signal.sourceAci))
+            publish(.missed(
+                callId: callId,
+                peerAci: signal.sourceAci,
+                video: content.video,
+                offeredAt: signal.serverTimestamp
+            ))
             return
         }
         if let call = active {
@@ -62,7 +67,9 @@ extension CallCoordinator {
             direction: .incoming,
             video: content.video
         )
-        active = ActiveCall(session: session, phase: .incomingRinging, remoteOffer: sdp)
+        var ringing = ActiveCall(session: session, phase: .incomingRinging, remoteOffer: sdp)
+        ringing.offeredAt = signal.serverTimestamp
+        active = ringing
         publish(.incoming(session))
     }
 
@@ -104,7 +111,12 @@ extension CallCoordinator {
         await finish(callId, reason: timedOut ? .timeout : .hangup, notifyPeer: false)
         if unanswered, !reportedMissed.contains(callId) {
             reportedMissed.insert(callId)
-            publish(.missed(callId: callId, peerAci: call.session.peerAci))
+            publish(.missed(
+                callId: callId,
+                peerAci: call.session.peerAci,
+                video: call.session.video,
+                offeredAt: call.offeredAt
+            ))
         }
     }
 }

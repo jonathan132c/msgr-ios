@@ -24,6 +24,8 @@ struct MainTabView: View {
     var makeProfile: ProfileFactory?
     var makeNotifications: NotificationsFactory?
     var makeLinkedDevices: LinkedDevicesFactory?
+    /// The Calls tab's call history (MSGR-8.8-IOS); nil shows the empty state.
+    var callHistory: CallHistoryModel?
     @State private var selection: MsgrTab = .chats
     @State private var chatPath: [ChatsRoute] = []
 
@@ -38,7 +40,8 @@ struct MainTabView: View {
                     makeUsername: makeUsername,
                     makeProfile: makeProfile,
                     makeNotifications: makeNotifications,
-                    makeLinkedDevices: makeLinkedDevices
+                    makeLinkedDevices: makeLinkedDevices,
+                    callHistory: callHistory
                 )
                 .background(TabBarIdentifiers())
                 .tabItem {
@@ -110,11 +113,12 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         makeUsername: UsernameFactory?,
         makeProfile: ProfileFactory? = nil,
         makeNotifications: NotificationsFactory? = nil,
-        makeLinkedDevices: LinkedDevicesFactory? = nil
+        makeLinkedDevices: LinkedDevicesFactory? = nil,
+        callHistory: CallHistoryModel? = nil
     ) -> some View {
         switch self {
         case .chats: ChatsView(model: chatList, makeConversation: makeConversation, path: chatPath)
-        case .calls: CallsView()
+        case .calls: CallsView(model: callHistory)
         case .stories: StoriesView()
         case .settings:
             SettingsView(

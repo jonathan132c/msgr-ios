@@ -1,0 +1,141 @@
+import Foundation
+import GRDB
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-8.8-IOS: `v13_call_history` rebuilds `messages` to allow the missed-call system rows (every row, rowid, index
+/// and the bump trigger kept, the referencing tables intact) and adds `call_history` — keyed on `call_id`, with no
+/// column that could hold an SDP, an ICE candidate or key material — after every shipped migration.
+final class MsgrMigrationCallHistoryTests: XCTestCase {
+    private var directory: URL?
+
+    override func setUpWithError() throws {
+        directory = try Fixture.tempDirectory()
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func upgradedQueue() throws -> DatabaseQueue {
+        let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v12_message_previews")
+        try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO conversations (id, kind, recipient_aci, title) VALUES ('c1', 'direct', 'peer', 'Mara');
+            INSERT INTO messages (id, conversation_id, timestamp, body, kind, direction, edited_at)
+                VALUES ('m1', 'c1', 1000, 'hello', 'text', 'incoming', 1500);
+            INSERT INTO messages (id, conversation_id, timestamp, kind, system_type)
+                VALUES ('m2', 'c1', 2000, 'system', 'droppedContent');
+            INSERT INTO reactions (message_id, sender_aci, emoji, reacted_at) VALUES ('m1', 'peer', '❤️', 1100);
+            INSERT INTO pins (message_id, conversation_id, pinned_at) VALUES ('m1', 'c1', 1200);
+            """)
+        }
+        return queue
+    }
+
+    func testTheUpgradeKeepsEveryMessageRowidReactionAndPin() throws {
+        let queue = try upgradedQueue()
+        let before = try queue.read { db in
+            try Row.fetchAll(db, sql: "SELECT rowid, * FROM messages ORDER BY rowid")
+        }
+
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.read { db in
+            XCTAssertEqual(try Row.fetchAll(db, sql: "SELECT rowid, * FROM messages ORDER BY rowid"), before)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM reactions"), 1)
+            XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM pins"), 1)
+            let indexes = try String.fetchAll(
+                db,
+                sql: "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'messages' ORDER BY name"
+            ).filter { !$0.hasPrefix("sqlite_autoindex") }
+            XCTAssertEqual(indexes, [
+                "messages_conversation_timestamp", "messages_expires_at", "messages_receipt_match",
+            ])
+            XCTAssertEqual(try Row.fetchAll(db, sql: "PRAGMA foreign_key_check").count, 0)
+        }
+    }
+
+    func testTheBumpTriggerSurvivesTheRebuild() throws {
+        let queue = try upgradedQueue()
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO messages (id, conversation_id, timestamp, kind, system_type)
+                VALUES ('m3', 'c1', 9000, 'system', 'missedVoiceCall')
+            """)
+            let bumped = try Int64.fetchOne(db, sql: "SELECT last_message_at FROM conversations WHERE id = 'c1'")
+            XCTAssertEqual(bumped, 9000)
+        }
+    }
+
+    func testTheSystemTypeCheckAllowsBothMissedKindsAndStillRefusesAnUnknownOne() throws {
+        let queue = try upgradedQueue()
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.write { db in
+            for (id, type) in [("v", "missedVoiceCall"), ("w", "missedVideoCall")] {
+                try db.execute(
+                    sql: """
+                    INSERT INTO messages (id, conversation_id, timestamp, kind, system_type)
+                        VALUES (?, 'c1', 1, 'system', ?)
+                    """,
+                    arguments: [id, type]
+                )
+            }
+        }
+        XCTAssertThrowsError(try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO messages (id, conversation_id, timestamp, kind, system_type)
+                VALUES ('x', 'c1', 1, 'system', 'missedCall')
+            """)
+        })
+    }
+
+    /// The pre-change code has no such table ("no such table: call_history") — the ticket's runnable red.
+    func testCallHistoryHoldsOnlyCallMetadataKeyedOnTheCallId() throws {
+        let queue = try upgradedQueue()
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.read { db in
+            let columns = try db.columns(in: "call_history").map(\.name)
+            XCTAssertEqual(columns, [
+                "call_id", "peer_aci", "conversation_id", "direction", "video", "started_at", "connected_at",
+                "ended_at", "outcome", "message_id",
+            ])
+            XCTAssertFalse(
+                columns.contains { column in
+                    ["sdp", "ice", "candidate", "key"].contains { marker in column.contains(marker) }
+                },
+                "a column could hold SDP, ICE or key material"
+            )
+            XCTAssertEqual(try db.primaryKey("call_history").columns, ["call_id"])
+        }
+        try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO call_history (call_id, peer_aci, conversation_id, direction, video, started_at, outcome)
+                VALUES ('call', 'peer', 'c1', 'incoming', 0, 1, 'missed')
+            """)
+        }
+        XCTAssertThrowsError(try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO call_history (call_id, peer_aci, conversation_id, direction, video, started_at, outcome)
+                VALUES ('call', 'peer', 'c1', 'incoming', 0, 1, 'missed')
+            """)
+        }, "a second row for the same callId")
+        XCTAssertThrowsError(try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO call_history (call_id, peer_aci, conversation_id, direction, video, started_at, outcome)
+                VALUES ('other', 'peer', 'c1', 'incoming', 0, 1, 'ringing')
+            """)
+        }, "an unknown outcome")
+    }
+
+    func testItFollowsEveryShippedMigration() {
+        XCTAssertEqual(MsgrMigrations.identifiers.suffix(2), ["v12_message_previews", "v13_call_history"])
+    }
+}

@@ -51,13 +51,17 @@ public actor CallCoordinator: CallEnvelopeHandling {
         peers: any PeerConnectionFactory,
         configuration: @escaping ConfigurationSource,
         camera: any CameraAuthorizing,
-        clock: PreKeyClock = .system
+        clock: PreKeyClock = .system,
+        observers: [AsyncStream<CallEvent>.Continuation] = []
     ) {
         self.signaling = signaling
         self.peers = peers
         self.configuration = configuration
         self.camera = camera
         self.clock = clock
+        // MSGR-8.8-IOS: an observer registered at construction (call history) sees every event, including one a
+        // push-built stack handles before any `await events()` could subscribe. `shutdown()` finishes it too.
+        subscribers = Dictionary(uniqueKeysWithValues: observers.map { (UUID(), $0) })
     }
 
     /// The production configuration source: `turn`'s (cached) credentials, and the relay policy read from

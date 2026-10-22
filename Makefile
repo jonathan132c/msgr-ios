@@ -19,6 +19,9 @@ DERIVED_DATA ?= .build/DerivedData
 PACKAGE_MODULES := MsgrCore MsgrDesign MsgrAPI MsgrSecurity MsgrRegistration MsgrStorage MsgrProtocol \
 	MsgrChatsFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrAppShell
 SIM_PRODUCTS = $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator
+# Extra `xcodebuild test` arguments for `make uitest`, e.g. a -resultBundlePath and -only-testing selection
+# (scripts/call-history-evidence.sh). Empty for the gate: every test runs.
+UITEST_ARGS ?=
 
 build:
 	swift build
@@ -62,7 +65,7 @@ plist-check:
 uitest: xcodeproj
 	rm -rf '$(SIM_PRODUCTS)/Msgr.app'
 	rm -rf $(foreach module,$(PACKAGE_MODULES),'$(SIM_PRODUCTS)/$(module).swiftmodule' '$(SIM_PRODUCTS)/$(module).o')
-	xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)'
+	xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)' $(UITEST_ARGS)
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
 
 # THE gate. CI runs the same legs with the tools installed; locally an absent tool is skipped, never failed —

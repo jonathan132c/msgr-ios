@@ -125,6 +125,12 @@ struct MessageBubbleView: View {
         if row.action == .resetSecureSession {
             return "lock.trianglebadge.exclamationmark"
         }
+        // MSGR-8.8-IOS: a missed call reads with its media kind's glyph.
+        switch row.missedCall {
+        case .voice: return "phone.arrow.down.left"
+        case .video: return "video"
+        case nil: break
+        }
         return row.isSafetyNumberChange ? "checkmark.shield" : "timer"
     }
 
