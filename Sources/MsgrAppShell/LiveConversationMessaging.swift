@@ -42,7 +42,10 @@ actor LiveConversationMessaging: ConversationMessaging {
     private let keychain: any KeychainStoring
     let baseURL: URL
     let credential: DeviceCredential
-    private let preferences: @Sendable () -> PrivacyPreferences
+    let preferences: @Sendable () -> PrivacyPreferences
+    /// The sender's Generate preview fetch (MSGR-5.13-IOS; `LiveConversationMessaging+LinkPreview`). Deliberately no
+    /// default: every caller wires the process's one fetcher (or a test's counting fake).
+    let linkMetadata: any LinkMetadataFetching
     private let profiles: ProfileHub?
     private let transport: any AttachmentObjectTransport
     private let attachmentStore: EncryptedAttachmentStore
@@ -58,6 +61,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         baseURL: URL,
         credential: DeviceCredential,
         preferences: @escaping @Sendable () -> PrivacyPreferences,
+        linkMetadata: any LinkMetadataFetching,
         profiles: ProfileHub? = nil,
         transport: any AttachmentObjectTransport,
         attachmentStore: EncryptedAttachmentStore,
@@ -69,6 +73,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         self.baseURL = baseURL
         self.credential = credential
         self.preferences = preferences
+        self.linkMetadata = linkMetadata
         self.profiles = profiles
         self.transport = transport
         self.attachmentStore = attachmentStore
@@ -81,14 +86,25 @@ actor LiveConversationMessaging: ConversationMessaging {
         await refresher.refresh(conversationID: conversationID, ifOlderThan: ProfileHub.staleAfter)
     }
 
-    func sendText(conversationID: String, body: String, quoteMessageID: String?) async throws {
+    func sendText(
+        conversationID: String,
+        body: String,
+        quoteMessageID: String?,
+        linkPreview: LinkPreviewDraft?
+    ) async throws {
         let parts = try resolve()
         if try parts.groups.group(conversationID: conversationID) != nil {
-            // Refreshes the roster first, so a member removed (or gone) elsewhere gets no sender key.
+            // Refreshes the roster first, so a member removed (or gone) elsewhere gets no sender key. A group text
+            // carries no link preview (MSGR-5.13-IOS covers 1:1 chats).
             try await parts.manager.sendText(conversationID: conversationID, body: body)
             return
         }
-        try await parts.sender.sendText(conversationID: conversationID, body: body, quoteMessageID: quoteMessageID)
+        try await parts.sender.sendText(
+            conversationID: conversationID,
+            body: body,
+            quoteMessageID: quoteMessageID,
+            linkPreview: outgoingLinkPreview(linkPreview)
+        )
     }
 
     func conversationViewed(conversationID: String) async throws {

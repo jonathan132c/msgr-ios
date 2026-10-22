@@ -18,7 +18,8 @@ final class PrivacyRowPresenterTests: XCTestCase {
         ])
     }
 
-    func testTwelveRowsInArtboardOrder() {
+    /// MSGR-5.13-IOS adds Generate link previews after Typing indicators (thirteen rows).
+    func testThirteenRowsInArtboardOrder() {
         let rows = sections.flatMap(\.rows)
         XCTAssertEqual(rows.map(\.label), [
             "Username",
@@ -26,6 +27,7 @@ final class PrivacyRowPresenterTests: XCTestCase {
             "Who can find me by number",
             "Read receipts",
             "Typing indicators",
+            "Generate link previews",
             "Default timer for new chats",
             "App lock",
             "Block screenshots",
@@ -36,7 +38,17 @@ final class PrivacyRowPresenterTests: XCTestCase {
         ])
         let expectedIdentifiers = PrivacyRowKind.allCases.map { "privacy-row-\($0.rawValue)" }
         XCTAssertEqual(rows.map(\.accessibilityIdentifier), expectedIdentifiers)
-        XCTAssertEqual(sections.map(\.rows.count), [3, 3, 3, 3])
+        XCTAssertEqual(sections.map(\.rows.count), [3, 4, 3, 3])
+    }
+
+    /// MSGR-5.13-IOS: the switch reads the stored choice, on by default.
+    func testGenerateLinkPreviewsReadsThePreference() {
+        XCTAssertEqual(sections.flatMap(\.rows).first { $0.kind == .linkPreviews }?.content, .toggle(isOn: true))
+        var preferences = PrivacyPreferences.defaults
+        preferences.linkPreviews = false
+        let rows = PrivacyRowPresenter.sections(preferences: preferences, account: .unknown).flatMap(\.rows)
+        XCTAssertEqual(rows.first { $0.kind == .linkPreviews }?.content, .toggle(isOn: false))
+        XCTAssertEqual(rows.first { $0.kind == .linkPreviews }?.accessibilityIdentifier, "privacy-row-link-previews")
     }
 
     func testTogglesChevronsAndInertRowsFollowTheArtboard() {
@@ -48,7 +60,10 @@ final class PrivacyRowPresenterTests: XCTestCase {
                 false
             }
         }.map(\.kind)
-        XCTAssertEqual(toggles, [.readReceipts, .typingIndicators, .appLock, .blockScreenshots, .relayCalls])
+        XCTAssertEqual(
+            toggles,
+            [.readReceipts, .typingIndicators, .linkPreviews, .appLock, .blockScreenshots, .relayCalls]
+        )
         XCTAssertEqual(
             rows.filter(\.showsChevron).map(\.kind),
             [.username, .defaultTimer, .linkedDevices, .secureBackups]

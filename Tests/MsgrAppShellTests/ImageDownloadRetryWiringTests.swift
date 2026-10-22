@@ -21,9 +21,7 @@ final class ImageDownloadRetryWiringTests: XCTestCase {
         let launch = LaunchDatabase { fixture.database }
         let credential = DeviceCredential(aci: UUID().uuidString.lowercased(), deviceId: 1, password: "test-password")
         let server = RouteStubURLProtocol.makeServer(credential: credential)
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [RouteStubURLProtocol.self]
-        let session = URLSession(configuration: configuration)
+        let session = Self.stubSession()
         defer { session.invalidateAndCancel() }
         let urlRoute = "GET /v1/attachments/\(fixture.remoteID)/download-url"
         let objectRoute = "GET /objects/\(fixture.remoteID)"
@@ -32,7 +30,8 @@ final class ImageDownloadRetryWiringTests: XCTestCase {
         let store = EncryptedAttachmentStore(root: root.appendingPathComponent("attachments"))
         let live = LiveConversationMessaging(
             database: launch, keychain: fixture.keychain, baseURL: server.client.baseURL, credential: credential,
-            preferences: { .defaults }, transport: URLSessionAttachmentTransport(session: session),
+            preferences: { .defaults }, linkMetadata: LinkPreviewFetcher(),
+            transport: URLSessionAttachmentTransport(session: session),
             attachmentStore: store, downloadClaims: AttachmentDownloadClaims(now: { Date(timeIntervalSince1970: 1) }),
             session: session
         )
@@ -64,6 +63,13 @@ final class ImageDownloadRetryWiringTests: XCTestCase {
         await observed("downloaded photo thumbnail") {
             model.rows.first(where: { $0.id == fixture.messageID })?.attachments.first?.kind == .photo
         }
+    }
+
+    /// An ephemeral session whose every request is answered by `RouteStubURLProtocol`.
+    private static func stubSession() -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RouteStubURLProtocol.self]
+        return URLSession(configuration: configuration)
     }
 
     private struct SeededRetry: Sendable {

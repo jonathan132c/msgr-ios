@@ -61,14 +61,15 @@ extension EnvelopeProcessor {
     }
 
     /// What a decrypted group document means for storage: a text goes to the group's conversation; anything else a
-    /// group fan-out cannot carry is Unsupported.
+    /// group fan-out cannot carry is Unsupported. A group text's link preview (MSGR-5.13-IOS) is not stored: group
+    /// sends carry none, so the text alone is kept.
     static func groupContent(
         _ document: ContentDocument,
         groupID: String,
         envelope: IncomingEnvelope
     ) -> IncomingContent {
         switch document {
-        case let .text(timestamp, body, quote, _, timer):
+        case let .text(timestamp, body, quote, _, timer, _):
             .groupText(
                 groupID: groupID.lowercased(),
                 timestamp: timestamp,

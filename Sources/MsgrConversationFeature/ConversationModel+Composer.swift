@@ -1,0 +1,33 @@
+import Foundation
+import MsgrCore
+
+/// The composer's draft and quote, kept outside the class body (its length limit; moved out of ConversationModel.swift
+/// by MSGR-5.13-IOS).
+public extension ConversationModel {
+    /// Whether Send is offered instead of Record voice message: the draft has non-blank text.
+    var canSend: Bool {
+        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Quotes `messageID` in the next send (swipe right on a bubble). Ignored for a system row or an unknown id.
+    func quote(messageID: String) {
+        guard let row = rows.first(where: { $0.id == messageID }), row.isQuotable else { return }
+        let author = row.kind == .outgoing ? ConversationPresenter.selfName : header.name
+        quote = QuoteDraft(messageID: row.id, author: author, text: row.text)
+    }
+
+    /// Drops the pending quote (the quote bar's clear button).
+    func clearQuote() {
+        quote = nil
+    }
+}
+
+/// Kept outside the class body (its length limit); the composer and the edit path both send typing through it. The
+/// Verify safety number and Timer screen models live in `ConversationModel+Screens`.
+extension ConversationModel {
+    func sendTyping(_ action: TypingAction) {
+        let messaging = messaging
+        let conversationID = conversationID
+        Task { try? await messaging.sendTyping(action, conversationID: conversationID) }
+    }
+}

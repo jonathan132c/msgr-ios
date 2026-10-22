@@ -108,6 +108,9 @@ struct ComposerView: View {
             } else if let quote = model.quote {
                 quoteBar(quote)
             }
+            if showsLinkPreviewBar {
+                linkPreviewBar
+            }
             HStack(spacing: ConversationStyle.composerGap) {
                 #if os(iOS)
                     AttachmentMenu(model: model) {

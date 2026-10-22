@@ -17,6 +17,16 @@ final class PrivacyPreferencesTests: XCTestCase {
         XCTAssertEqual(defaults.defaultTimerSeconds, 0, "new chats start with disappearing messages Off")
     }
 
+    /// MSGR-5.13-IOS: Generate preview is offered by default (the tap itself is the consent) and is its own switch.
+    func testLinkPreviewsDefaultOnAndIndependent() {
+        XCTAssertTrue(PrivacyPreferences.defaults.linkPreviews)
+        XCTAssertTrue(PrivacyPreferences(readReceipts: false, typingIndicators: false).linkPreviews)
+        var prefs = PrivacyPreferences.defaults
+        prefs.linkPreviews = false
+        XCTAssertNotEqual(prefs, .defaults)
+        XCTAssertEqual(prefs.readReceipts, PrivacyPreferences.defaults.readReceipts)
+    }
+
     func testDefaultTimerIsIndependentOfTheSwitches() {
         var prefs = PrivacyPreferences.defaults
         prefs.defaultTimerSeconds = 604_800

@@ -1,0 +1,91 @@
+import Foundation
+import MsgrConversationFeature
+import XCTest
+
+/// A sleeper whose sleeps last until the test releases them: each request is recorded (and signalled) and parked.
+/// `cancelAll()` (tearDown) ends every parked sleep with `CancellationError`. (Moved out of
+/// ConversationTestDoubles.swift by MSGR-5.13-IOS, for its length limit.)
+final class ManualSleeper: @unchecked Sendable {
+    private let lock = NSLock()
+    private var parked: [(duration: Duration, continuation: CheckedContinuation<Void, any Error>)] = []
+    private var waiters: [(duration: Duration, expectation: XCTestExpectation)] = []
+
+    var sleeper: @Sendable (Duration) async throws -> Void {
+        { [self] duration in
+            try await withCheckedThrowingContinuation { continuation in
+                let ready = lock.withLock {
+                    parked.append((duration, continuation))
+                    let ready = waiters.filter { $0.duration == duration }.map(\.expectation)
+                    waiters.removeAll { $0.duration == duration }
+                    return ready
+                }
+                ready.forEach { $0.fulfill() }
+            }
+        }
+    }
+
+    /// Fulfils `expectation` once a sleep of exactly `duration` is parked.
+    func fulfill(_ expectation: XCTestExpectation, whenParked duration: Duration) {
+        let parkedAlready = lock.withLock {
+            if parked.contains(where: { $0.duration == duration }) {
+                return true
+            }
+            waiters.append((duration, expectation))
+            return false
+        }
+        if parkedAlready {
+            expectation.fulfill()
+        }
+    }
+
+    /// Ends every parked sleep of `duration` normally (the time passed).
+    func release(_ duration: Duration) {
+        let released = lock.withLock {
+            let matching = parked.filter { $0.duration == duration }
+            parked.removeAll { $0.duration == duration }
+            return matching
+        }
+        released.forEach { $0.continuation.resume() }
+    }
+
+    func cancelAll() {
+        let all = lock.withLock {
+            let all = parked
+            parked.removeAll()
+            return all
+        }
+        all.forEach { $0.continuation.resume(throwing: CancellationError()) }
+    }
+}
+
+/// A `VoiceRecording` that "records" `voice` and reports what happened to it.
+final class FakeRecorder: VoiceRecording, @unchecked Sendable {
+    private let lock = NSLock()
+    private var events: [String] = []
+    let voice: RecordedVoice?
+
+    init(voice: RecordedVoice?) {
+        self.voice = voice
+    }
+
+    var recorded: [String] {
+        lock.withLock { events }
+    }
+
+    func start() async throws {
+        lock.withLock { events.append("start") }
+    }
+
+    func stop() async -> RecordedVoice? {
+        lock.withLock { events.append("stop") }
+        return voice
+    }
+
+    func cancel() async {
+        lock.withLock { events.append("cancel") }
+    }
+
+    func discard(_: RecordedVoice) async {
+        lock.withLock { events.append("discard") }
+    }
+}

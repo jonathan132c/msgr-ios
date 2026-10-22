@@ -34,7 +34,8 @@ extension MessageStore {
     static func snapshotMessage(
         from row: Row,
         reactions: [MessageReaction],
-        attachments: [AttachmentDescriptor]
+        attachments: [AttachmentDescriptor],
+        linkPreview: LinkPreviewDescriptor? = nil
     ) throws -> ConversationMessage {
         guard let direction = MessageDirection(rawValue: row["direction"]),
               let kind = MessageKind(rawValue: row["kind"])
@@ -57,7 +58,8 @@ extension MessageStore {
             editedAt: row["edited_at"],
             reactions: reactions,
             senderName: row["sender_name"],
-            attachments: attachments
+            attachments: attachments,
+            linkPreview: linkPreview
         )
     }
 }

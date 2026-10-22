@@ -41,6 +41,14 @@ extension MessageStore {
             ),
             senderDeviceId: source.deviceId
         )
+        // MSGR-5.13-IOS: the card (never its thumbnail) is stored with the copy, in the same transaction.
+        if let preview = text.linkPreview {
+            try insertLinkPreview(
+                db,
+                messageID: id,
+                NewLinkPreview(url: preview.url, title: preview.title, description: preview.description, thumbnail: nil)
+            )
+        }
         return .storedSentSync(messageID: id, conversationID: conversationID)
     }
 

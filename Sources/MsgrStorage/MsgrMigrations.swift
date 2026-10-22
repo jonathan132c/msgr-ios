@@ -297,6 +297,8 @@ enum MsgrMigrations {
         registerMessagePreviews(&migrator)
         // MSGR-9.3-IOS: appended after v12_message_previews.
         registerSecureBackups(&migrator)
+        // MSGR-5.13-IOS: appended after that.
+        registerLinkPreviews(&migrator)
         return migrator
     }
 }
@@ -324,5 +326,6 @@ extension MsgrMigrations {
         "v10_interactions_requests",
         "v12_message_previews",
         "v13_backups",
+        "v14_link_previews",
     ]
 }

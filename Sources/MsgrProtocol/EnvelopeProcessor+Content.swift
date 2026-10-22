@@ -1,5 +1,6 @@
 import Foundation
 import MsgrAPI
+import MsgrCore
 import MsgrStorage
 
 /// What a decrypted 1:1 content document means for storage. Kept apart from `EnvelopeProcessor` so the actor stays
@@ -11,13 +12,14 @@ extension EnvelopeProcessor {
             return interaction
         }
         return switch document {
-        case let .text(timestamp, body, quote, profileKey, timer):
+        case let .text(timestamp, body, quote, profileKey, timer, preview):
             .text(
                 timestamp: timestamp,
                 body: body,
                 quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
                 profileKey: profileKey,
-                expireTimerSeconds: timer
+                expireTimerSeconds: timer,
+                linkPreview: incomingLinkPreview(preview, body: body)
             )
         case let .attachment(timestamp, body, attachments, timer):
             .attachment(
@@ -49,14 +51,30 @@ extension EnvelopeProcessor {
     /// checked the envelope came from this account's own aci. The nested text's profile key is not learned: it is ours.
     static func sentSyncContent(_ document: ContentDocument) -> IncomingContent? {
         guard case let .sentSync(destinationAci, timestamp, inner) = document,
-              case let .text(_, body, quote, _, timer) = inner
+              case let .text(_, body, quote, _, timer, preview) = inner
         else { return nil }
         return .sentText(
             destinationAci: destinationAci,
             timestamp: timestamp,
             body: body,
             quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
-            expireTimerSeconds: timer
+            expireTimerSeconds: timer,
+            // MSGR-5.13-IOS: the card without its thumbnail (the sending device keeps the image).
+            linkPreview: incomingLinkPreview(preview?.withoutImage, body: body)
+        )
+    }
+
+    /// A received card as storage keeps it (MSGR-5.13-IOS): only when its url is one of the body's links
+    /// (`LinkPreviewRules.previewURLMatchesBody`) — otherwise it is dropped and the text is kept, like a malformed
+    /// profile key. Its thumbnail becomes a `pending` file, downloaded after the ack like any attachment; nothing here
+    /// or later contacts the linked site.
+    static func incomingLinkPreview(_ preview: ContentDocument.LinkPreview?, body: String) -> NewLinkPreview? {
+        guard let preview, LinkPreviewRules.previewURLMatchesBody(url: preview.url, body: body) else { return nil }
+        return NewLinkPreview(
+            url: preview.url,
+            title: LinkPreviewRules.boundedTitle(preview.title),
+            description: LinkPreviewRules.boundedDescription(preview.description),
+            thumbnail: preview.image.map(pendingAttachment)
         )
     }
 

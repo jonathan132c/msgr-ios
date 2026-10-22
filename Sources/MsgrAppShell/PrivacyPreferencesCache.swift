@@ -17,13 +17,14 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
     private let database: LaunchDatabase
     private var cached: PrivacyPreferences?
 
-    /// What `current()` answers while the stored choice cannot be read: `.defaults` with read receipts and typing
-    /// indicators OFF. Both are opt-out privacy settings, so a choice the store cannot show must never turn them
-    /// back on.
+    /// What `current()` answers while the stored choice cannot be read: `.defaults` with read receipts, typing
+    /// indicators and link previews (MSGR-5.13-IOS: no metadata fetch) OFF. All are opt-out privacy settings, so a
+    /// choice the store cannot show must never turn them back on.
     static let unreadableFallback: PrivacyPreferences = {
         var fallback = PrivacyPreferences.defaults
         fallback.readReceipts = false
         fallback.typingIndicators = false
+        fallback.linkPreviews = false
         return fallback
     }()
 

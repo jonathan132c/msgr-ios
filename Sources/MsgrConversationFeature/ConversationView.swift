@@ -365,7 +365,7 @@ private extension ConversationView {
             .conversationScrollSignals(scrolling)
         }
         .conversationSentinelViewport(scrolling)
-        .defaultScrollAnchor(.bottom)
+        .conversationShortContentAlignment()
         .scrollDismissesKeyboard(.interactively)
         // MSGR-5.11-IOS: a tapped message link opens only through `MessageLinkOpening`, which re-checks it.
         .environment(\.openURL, MessageLinkOpening.action)

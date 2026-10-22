@@ -160,7 +160,11 @@ public final class MessageStore: Sendable {
                     return .ignored
                 }
                 let source = EnvelopeSource(guid: guid, aci: aci, deviceId: sourceDeviceId, receivedAt: receivedAt)
-                return try Self.apply(content, from: source, db: db)
+                let outcome = try Self.apply(content, from: source, db: db)
+                if case let .editApplied(messageID) = outcome, case let .edit(_, body, _) = content {
+                    try Self.invalidateLinkPreview(db, messageID: messageID, body: body, files: attachmentFiles)
+                }
+                return outcome
             }
         } catch is DuplicateEnvelope {
             return .duplicate
@@ -334,13 +338,15 @@ public extension MessageStore {
     /// `insertOutgoing`, also returning the timer the row was stored with (MSGR-11.25-IOS): read in the inserting
     /// transaction, so a sender that builds its content document's `expireTimerSeconds` from it always sends exactly
     /// the timer the row's expiry and `exclude_from_backup` were derived from — no second read, no window in which the
-    /// conversation's timer can change between the row and the document.
+    /// conversation's timer can change between the row and the document. MSGR-5.13-IOS: `linkPreview` (the caller
+    /// checked its url against `body`) is written with the row, in the same transaction.
     @discardableResult
     func insertOutgoingText(
         conversationID: String,
         body: String,
         quote: QuoteReference?,
-        timestamp: Int64
+        timestamp: Int64,
+        linkPreview: NewLinkPreview? = nil
     ) throws(MsgrStorageError) -> OutgoingInsert {
         let id = UUID().uuidString.lowercased()
         let timer: Int? = try write { db in
@@ -364,6 +370,9 @@ public extension MessageStore {
                 senderDeviceId: nil,
                 conversationTimer: timer
             )
+            if let linkPreview {
+                try Self.insertLinkPreview(db, messageID: id, linkPreview)
+            }
             return timer
         }
         return OutgoingInsert(id: id, timerSeconds: timer)
