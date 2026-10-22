@@ -151,7 +151,7 @@ targets:
         # MsgrStorage / MsgrProtocol / MsgrCore: AttachmentFileProtectionTests (MSGR-5.5-IOS) reads back the iOS file
         # protection and backup exclusion of a received attachment. MsgrAPI: BackgroundAttachmentTransportTests pins
         # the iOS-only background session's bounded timeouts.
-        products: [MsgrAppShell, MsgrDesign, MsgrSecurity, MsgrStorage, MsgrProtocol, MsgrCore, MsgrAPI]
+        products: [MsgrAppShell, MsgrDesign, MsgrSecurity, MsgrStorage, MsgrProtocol, MsgrCore, MsgrAPI, MsgrSettingsFeature]
     settings:
       base:
         SWIFT_VERSION: "6.0"

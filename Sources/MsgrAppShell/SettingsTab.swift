@@ -8,15 +8,17 @@ import SwiftUI
 /// edits the private profile, Notifications (MSGR-2.9-IOS) shows the real notification permission and offers the
 /// prompt or the Settings app, and Privacy (MSGR-4.8-IOS) pushes the Privacy screen, whose Username row pushes the
 /// Username screen (MSGR-4.9-IOS), whose Default timer for new chats row pushes the Disappearing messages list
-/// (MSGR-5.3-IOS) and whose Linked devices row pushes the Linked devices screen (MSGR-7.3-IOS). `ShellView` passes the
-/// registered device's models and factories. The public
-/// `init()` has none — it renders the title and the rows (the app-hosted tests host it) and the rows open nothing.
+/// (MSGR-5.3-IOS), whose Linked devices row pushes the Linked devices screen (MSGR-7.3-IOS) and whose Secure backups
+/// row pushes recovery-key setup (MSGR-9.3-IOS). `ShellView` passes the registered device's models and factories. The
+/// public `init()` has none — it renders the title and the rows (the app-hosted tests host it) and the rows open
+/// nothing.
 public struct SettingsView: View {
     private let privacy: PrivacySettingsModel?
     private let makeUsername: UsernameFactory?
     private let makeProfile: ProfileFactory?
     private let makeNotifications: NotificationsFactory?
     private let makeLinkedDevices: LinkedDevicesFactory?
+    private let makeSecureBackups: SecureBackupsFactory?
     @State private var path: [SettingsRoute] = []
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -26,6 +28,7 @@ public struct SettingsView: View {
         makeProfile = nil
         makeNotifications = nil
         makeLinkedDevices = nil
+        makeSecureBackups = nil
     }
 
     init(
@@ -33,13 +36,15 @@ public struct SettingsView: View {
         makeUsername: UsernameFactory? = nil,
         makeProfile: ProfileFactory? = nil,
         makeNotifications: NotificationsFactory? = nil,
-        makeLinkedDevices: LinkedDevicesFactory? = nil
+        makeLinkedDevices: LinkedDevicesFactory? = nil,
+        makeSecureBackups: SecureBackupsFactory? = nil
     ) {
         self.privacy = privacy
         self.makeUsername = makeUsername
         self.makeProfile = makeProfile
         self.makeNotifications = makeNotifications
         self.makeLinkedDevices = makeLinkedDevices
+        self.makeSecureBackups = makeSecureBackups
     }
 
     public var body: some View {
@@ -115,6 +120,11 @@ public struct SettingsView: View {
                     if makeLinkedDevices != nil {
                         path.append(.linkedDevices)
                     }
+                },
+                onOpenSecureBackups: {
+                    if makeSecureBackups != nil {
+                        path.append(.secureBackups)
+                    }
                 }
             )
             .pushedEdgeToEdge()
@@ -126,7 +136,7 @@ public struct SettingsView: View {
         switch route {
         case .privacy:
             privacyScreen
-        case .username, .defaultTimer, .linkedDevices:
+        case .username, .defaultTimer, .linkedDevices, .secureBackups:
             privacyChild(route)
         case .profile:
             if let makeProfile {
@@ -155,6 +165,10 @@ public struct SettingsView: View {
         case .linkedDevices:
             if let makeLinkedDevices {
                 LinkedDevicesScreen(makeModel: makeLinkedDevices, onBack: pop)
+            }
+        case .secureBackups:
+            if let makeSecureBackups {
+                SecureBackupsScreen(makeModel: makeSecureBackups, onBack: pop)
             }
         default:
             EmptyView()
@@ -274,6 +288,24 @@ private struct LinkedDevicesScreen: View {
     }
 }
 
+/// One pushed secure-backup setup (MSGR-9.3-IOS): its model — and so the recovery key it shows — is built once per
+/// push (held in `@State`) and released when the screen is popped; bars hidden, Back pops it. The view registers itself
+/// as the sensitive `.recoveryKey` screen.
+private struct SecureBackupsScreen: View {
+    @State private var model: BackupSetupModel
+    private let onBack: @MainActor () -> Void
+
+    init(makeModel: SecureBackupsFactory, onBack: @escaping @MainActor () -> Void) {
+        _model = State(initialValue: makeModel())
+        self.onBack = onBack
+    }
+
+    var body: some View {
+        BackupSetupView(model: model, onBack: onBack)
+            .pushedEdgeToEdge()
+    }
+}
+
 /// Where the Settings tab's rows lead.
 enum SettingsRoute: Hashable {
     case privacy
@@ -287,6 +319,8 @@ enum SettingsRoute: Hashable {
     case notifications
     /// Privacy's Linked devices row (MSGR-7.3-IOS).
     case linkedDevices
+    /// Privacy's Secure backups row (MSGR-9.3-IOS).
+    case secureBackups
 }
 
 private extension View {

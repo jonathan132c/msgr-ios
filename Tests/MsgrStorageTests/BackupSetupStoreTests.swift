@@ -1,0 +1,84 @@
+import Foundation
+import GRDB
+import MsgrCore
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-9.3-IOS: `v13_backups` adds the tier intent and the backup state to the one preferences row; only
+/// `writeBackupSetup` writes them, a Privacy `write` never resets them, and the columns refuse anything but the
+/// contract's values.
+final class BackupSetupStoreTests: XCTestCase {
+    private var directory: URL?
+
+    override func setUpWithError() throws {
+        directory = try Fixture.tempDirectory()
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func open() throws -> MsgrDatabase {
+        let root = try XCTUnwrap(directory)
+        return try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+    }
+
+    func testV13IsTheLastMigrationAndStartsBackupsOffWithNoTier() throws {
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v13_backups")
+        let database = try open()
+        let applied = try database.queue.read { db in try MsgrMigrations.migrator.appliedIdentifiers(db) }
+        XCTAssertTrue(applied.contains("v13_backups"))
+        XCTAssertEqual(
+            try PreferencesStore(database: database).readBackupSetup(),
+            StoredBackupSetup(state: .off, tierIntent: nil)
+        )
+    }
+
+    func testASetupRoundTripsAndSurvivesAPrivacyWrite() throws {
+        let database = try open()
+        let store = PreferencesStore(database: database)
+        try store.writeBackupSetup(StoredBackupSetup(state: .pendingFirstBackup, tierIntent: .paid))
+        XCTAssertEqual(try store.readBackupSetup(), StoredBackupSetup(state: .pendingFirstBackup, tierIntent: .paid))
+
+        var preferences = try store.read()
+        preferences.readReceipts.toggle()
+        try store.write(preferences)
+        XCTAssertEqual(
+            try store.readBackupSetup(),
+            StoredBackupSetup(state: .pendingFirstBackup, tierIntent: .paid),
+            "a Privacy switch never resets the backup state"
+        )
+
+        try store.writeBackupSetup(StoredBackupSetup(state: .off, tierIntent: .free))
+        XCTAssertEqual(try store.readBackupSetup(), StoredBackupSetup(state: .off, tierIntent: .free))
+    }
+
+    func testTheColumnsRefuseAnythingButTheContractsValues() throws {
+        let database = try open()
+        XCTAssertThrowsError(try database.queue.write { db in
+            try db.execute(sql: "UPDATE preferences SET backup_state = 'done' WHERE id = 1")
+        })
+        XCTAssertThrowsError(try database.queue.write { db in
+            try db.execute(sql: "UPDATE preferences SET backup_tier_intent = 'gold' WHERE id = 1")
+        })
+        let columns = try database.queue.read { db in try db.columns(in: "preferences").map(\.name) }
+        XCTAssertTrue(columns.contains("backup_state"))
+        XCTAssertTrue(columns.contains("backup_tier_intent"))
+        XCTAssertFalse(columns.contains { $0.contains("recovery") || $0.contains("key") && $0.contains("backup") })
+    }
+
+    func testAMissingRowReadsAsCorruptAndRefusesTheWrite() throws {
+        let database = try open()
+        try database.queue.write { db in try db.execute(sql: "DELETE FROM preferences") }
+        let store = PreferencesStore(database: database)
+        XCTAssertThrowsError(try store.readBackupSetup()) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .corruptRecord)
+        }
+        XCTAssertThrowsError(try store.writeBackupSetup(StoredBackupSetup(
+            state: .pendingFirstBackup,
+            tierIntent: .free
+        )))
+    }
+}

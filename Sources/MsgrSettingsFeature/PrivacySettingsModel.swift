@@ -183,7 +183,17 @@ public final class PrivacySettingsModel {
         account = AccountSummary(
             username: username?.value,
             linkedDevices: account.linkedDevices,
-            backupsOn: account.backupsOn
+            backupState: account.backupState
+        )
+    }
+
+    /// Secure-backup setup (MSGR-9.3-IOS) finished as `state`: the Secure backups row follows. Setup reports only
+    /// `.pendingFirstBackup`; `.on` comes from MSGR-9.4-IOS's first upload.
+    public func setBackupState(_ state: BackupState) {
+        account = AccountSummary(
+            username: account.username,
+            linkedDevices: account.linkedDevices,
+            backupState: state
         )
     }
 
@@ -193,7 +203,7 @@ public final class PrivacySettingsModel {
         account = AccountSummary(
             username: account.username,
             linkedDevices: LinkedDeviceCount(linked: count, limit: LinkedDevicesModel.limit),
-            backupsOn: account.backupsOn
+            backupState: account.backupState
         )
     }
 

@@ -898,3 +898,37 @@ and rings normally.
 | Step 6: decline ends A as declined; late offer ends unanswered with one missed call (yes / no) | |
 | Not in Recents; call screen shielded in a screenshot (yes / no) | |
 | Deviations / notes | |
+
+## MSGR-9.3-IOS — recovery-key setup for secure backups
+
+Live check of secure-backup setup against a real msgr-server (MSGR-9.1-SERVER's `PUT /v1/backups/auth`).
+`RecoveryKeyTests`, `BackupKeysVectorTests` and `BackupRequestSignerTests` pin the contract vector of
+docs/secure-backups.md; `BackupEnrollerTests` the registration body, the Keychain writes only after a 2xx and the
+failure paths; `BackupSetupModelTests` / `BackupSetupPresenterTests` the gating and copy; `BackupSetupWiringTests` the
+production wiring; `BackupSetupUITests` the screen over the scripted fixture (`-msgr-ui-test-backups ready|fail`). This
+adds what they cannot: the real server, the real Keychain, the real pasteboard, share sheet and print panel.
+
+**Actions**
+
+1. Register a simulator against a local msgr-server as in "MSGR-4.2-IOS — register against a local server".
+2. Settings → **Privacy**; the **Secure backups** row reads **Off**. Tap it, read step 1, tap **Continue**.
+3. On step 2, take a screenshot. Tap **Copy recovery key**, paste into Notes, wait 70 s and paste again.
+4. Tap **Password manager** (the share sheet opens; cancel it) and **Print or write down** (the print panel opens;
+   cancel it).
+5. Pick the **US$1.99 a month** card, check the acknowledgment, tap **Turn on backups**. Type one wrong group and the
+   other three right, tap **Confirm and turn on**; then fix it and confirm again. Tap **Done**.
+6. Read the server log and its `backups` table; quit and relaunch the app and open **Privacy** again.
+7. Stop the server, start setup again on a second simulator and confirm the four groups.
+
+**Expected observation**
+
+- Step 3: the screenshot is black where the key was (Block screenshots on); the first paste shows the 16 groups, the
+  second (after the 60 s expiry) pastes nothing; the key never reaches another device's Universal Clipboard.
+- Step 5: the wrong group shows "Those groups don't match your recovery key…" and nothing is sent; the right ones send
+  one `PUT /v1/backups/auth` with an `X-Backup-Id` header, a `publicKey` body and NO `Authorization` header (204).
+- Step 6: the `backups` row holds the backupId and a 33-byte public key starting `05`; after the relaunch the row reads
+  **Pending first backup** — never On and never a date (no backup has been uploaded; MSGR-9.4-IOS owns that).
+- Step 7: setup shows "Could not turn on backups…" and Privacy still reads **Off**.
+- The recovery key appears nowhere in the Xcode console, the device log, the server log or the app's sandbox
+  (`grep -r` for one of its groups over `xcrun simctl get_app_container booted com.jonathanecole.msgr data` finds
+  nothing).

@@ -26,6 +26,8 @@ private let shippedMigrationOrder = [
     "v10_interactions_requests",
     // MSGR-4.10-IOS: appended after every shipped migration.
     "v12_message_previews",
+    // MSGR-9.3-IOS: appended after v12_message_previews.
+    "v13_backups",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

@@ -67,19 +67,30 @@ public struct LinkedDeviceCount: Equatable, Sendable {
 
 /// The account facts the Privacy screen shows but other screens own: the username (MSGR-4.9-IOS: the live shell reads
 /// the stored one, and the Username screen updates it through `PrivacySettingsModel.setUsername`), linked devices
-/// (MSGR-7.3-IOS) and secure backups (MSGR-9.3-IOS). Until those last two land the rows show honest values (None /
-/// Off); only the DEBUG fixture carries the artboard's.
+/// (MSGR-7.3-IOS) and secure backups (MSGR-9.3-IOS: the stored `BackupState`, updated by the setup flow through
+/// `PrivacySettingsModel.setBackupState`). The rows show honest values (None / Off / Pending first backup); only the
+/// DEBUG fixture carries the artboard's.
 public struct AccountSummary: Equatable, Sendable {
     public let username: String?
     public let linkedDevices: LinkedDeviceCount?
-    public let backupsOn: Bool
+    public let backupState: BackupState
 
-    public init(username: String?, linkedDevices: LinkedDeviceCount?, backupsOn: Bool) {
+    public init(username: String?, linkedDevices: LinkedDeviceCount?, backupState: BackupState) {
         self.username = username
         self.linkedDevices = linkedDevices
-        self.backupsOn = backupsOn
+        self.backupState = backupState
+    }
+
+    /// The pre-MSGR-9.3-IOS form: `backupsOn` maps to `.on` / `.off`.
+    public init(username: String?, linkedDevices: LinkedDeviceCount?, backupsOn: Bool) {
+        self.init(username: username, linkedDevices: linkedDevices, backupState: backupsOn ? .on : .off)
+    }
+
+    /// Whether at least one backup was uploaded (never true for a setup still waiting for its first upload).
+    public var backupsOn: Bool {
+        backupState == .on
     }
 
     /// Nothing known yet: no username, no linked devices, backups off.
-    public static let unknown = AccountSummary(username: nil, linkedDevices: nil, backupsOn: false)
+    public static let unknown = AccountSummary(username: nil, linkedDevices: nil, backupState: .off)
 }

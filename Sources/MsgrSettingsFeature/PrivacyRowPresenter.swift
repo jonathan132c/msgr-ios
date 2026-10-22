@@ -68,8 +68,9 @@ public struct PrivacySection: Identifiable, Equatable, Sendable {
 /// `PrivacyPreferences.findByNumber` and opens its Everyone / Nobody chooser; it is separate from Who can see my
 /// number. Default timer for new chats reads the stored `defaultTimerSeconds` ("Off", "1 week", …) and opens the
 /// Disappearing messages list (MSGR-5.3-IOS). Linked devices reads "N of 5" — N is every device `GET /devices`
-/// returns, this phone included — and opens the Linked devices screen (MSGR-7.3-IOS).
-/// Rows owned by tickets not built yet are inert and honest: Secure backups (MSGR-9.3-IOS).
+/// returns, this phone included — and opens the Linked devices screen (MSGR-7.3-IOS). Secure backups (MSGR-9.3-IOS)
+/// opens recovery-key setup and reads the stored `BackupState` — "Off", "Pending first backup" after a setup that has
+/// not uploaded yet, "On" only after MSGR-9.4-IOS's first upload — never a timestamp.
 public enum PrivacyRowPresenter {
     public static func sections(
         preferences: PrivacyPreferences, account: AccountSummary, hasDiscoverabilityChoice: Bool = true
@@ -161,9 +162,9 @@ public enum PrivacyRowPresenter {
             PrivacyRow(
                 kind: .secureBackups,
                 label: "Secure backups",
-                content: .value(account.backupsOn ? "On" : "Off", isUsername: false),
+                content: .value(account.backupState.displayName, isUsername: false),
                 showsChevron: true,
-                isInteractive: false
+                isInteractive: true
             ),
         ])
     }

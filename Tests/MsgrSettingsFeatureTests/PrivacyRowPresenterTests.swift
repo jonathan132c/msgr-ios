@@ -3,8 +3,8 @@ import MsgrCore
 import XCTest
 
 /// AC1 (MSGR-4.8-IOS), the half `swift test` can reach: the four section headers and twelve rows in the Privacy
-/// artboard's order with its labels and identifiers; which rows are inert; the honest live values for rows owned by
-/// later tickets.
+/// artboard's order with its labels and identifiers; that every row now opens something (Secure backups since
+/// MSGR-9.3-IOS); the honest live values for rows owned by later tickets.
 final class PrivacyRowPresenterTests: XCTestCase {
     private let sections = PrivacyRowPresenter.sections(preferences: .defaults, account: .unknown)
 
@@ -55,8 +55,14 @@ final class PrivacyRowPresenterTests: XCTestCase {
         )
         XCTAssertEqual(
             rows.filter { !$0.isInteractive }.map(\.kind),
-            [.secureBackups],
-            "Default timer (MSGR-5.3-IOS) and Linked devices (MSGR-7.3-IOS) open their screens"
+            [],
+            "Default timer (MSGR-5.3-IOS), Linked devices (MSGR-7.3-IOS) and Secure backups (MSGR-9.3-IOS) open their "
+                + "screens"
+        )
+        XCTAssertEqual(
+            rows.first { $0.kind == .secureBackups }?.isInteractive,
+            true,
+            "the Secure backups row opens recovery-key setup (MSGR-9.3-IOS)"
         )
         XCTAssertEqual(
             rows.first { $0.kind == .linkedDevices }?.isInteractive,
@@ -121,7 +127,7 @@ final class PrivacyRowPresenterTests: XCTestCase {
             let account = AccountSummary(
                 username: nil,
                 linkedDevices: LinkedDeviceCount(linked: count, limit: 5),
-                backupsOn: false
+                backupState: .off
             )
             return PrivacyRowPresenter.sections(preferences: .defaults, account: account)
                 .flatMap(\.rows).first { $0.kind == .linkedDevices }?.valueText

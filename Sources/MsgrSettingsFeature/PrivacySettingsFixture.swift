@@ -10,8 +10,36 @@
         public static let account = AccountSummary(
             username: "rowan.42",
             linkedDevices: LinkedDeviceCount(linked: 2, limit: 5),
-            backupsOn: false
+            backupState: .off
         )
+
+        /// MSGR-9.3-IOS: the recovery key a UI-test setup shows — the contract vector's bytes 0x00…0x27
+        /// (`aaas ea2e … kjth`, docs/secure-backups.md), so a test can type its groups back.
+        public static let recoveryKey: RecoveryKey = {
+            guard let key = RecoveryKey(bytes: Data((0 ..< RecoveryKey.byteCount).map { UInt8($0) })) else {
+                preconditionFailure("the fixture recovery key is 40 bytes")
+            }
+            return key
+        }()
+
+        /// The groups a UI-test setup asks for on step 3: the first, two middle and the last.
+        public static let confirmationGroups = [0, 5, 10, 15]
+
+        /// The UI-test backup service: no server, no Keychain. `fails` makes every enrollment fail (backups stay
+        /// off); otherwise it records the tier and succeeds.
+        public actor BackupService: BackupEnrolling {
+            private let fails: Bool
+            public private(set) var enrolledTiers: [BackupTier] = []
+
+            public init(fails: Bool = false) {
+                self.fails = fails
+            }
+
+            public func enroll(_: RecoveryKey, tier: BackupTier) async throws(BackupEnrollError) {
+                guard !fails else { throw .failed }
+                enrolledTiers.append(tier)
+            }
+        }
 
         /// Read receipts, typing indicators, App lock and Block screenshots on; relay off; number hidden; PIN on; new
         /// chats disappear after 1 week.
