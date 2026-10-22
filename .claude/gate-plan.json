@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "phases": [
+    {
+      "name": "build",
+      "kind": "check",
+      "argv": [
+        "swift",
+        "build"
+      ],
+      "cwd": "."
+    },
+    {
+      "name": "gate-checks",
+      "kind": "check",
+      "argv": [
+        "make",
+        "gate-checks"
+      ],
+      "cwd": "."
+    },
+    {
+      "name": "uitest-prepare",
+      "kind": "check",
+      "argv": [
+        "make",
+        "uitest-prepare"
+      ],
+      "cwd": "."
+    },
+    {
+      "name": "uitest-build",
+      "kind": "check",
+      "argv": [
+        "xcodebuild",
+        "build-for-testing",
+        "-workspace",
+        "xcode/Msgr.xcworkspace",
+        "-scheme",
+        "Msgr",
+        "-destination",
+        "platform=iOS Simulator,name=iPhone 15,OS=17.5",
+        "-derivedDataPath",
+        ".build/DerivedData",
+        "-disableAutomaticPackageResolution",
+        "-onlyUsePackageVersionsFromResolvedFile",
+        "-skipPackageUpdates"
+      ],
+      "cwd": "."
+    },
+    {
+      "name": "test",
+      "kind": "test",
+      "argv": [
+        "swift",
+        "test",
+        "--enable-code-coverage"
+      ],
+      "cwd": "."
+    },
+    {
+      "name": "coverage-check",
+      "kind": "test",
+      "argv": [
+        "make",
+        "coverage-check"
+      ],
+      "cwd": "."
+    },
+    {
+      "name": "uitest",
+      "kind": "test",
+      "argv": [
+        "xcodebuild",
+        "test-without-building",
+        "-workspace",
+        "xcode/Msgr.xcworkspace",
+        "-scheme",
+        "Msgr",
+        "-destination",
+        "platform=iOS Simulator,name=iPhone 15,OS=17.5",
+        "-derivedDataPath",
+        ".build/DerivedData",
+        "-resultBundlePath",
+        ".build/ui-gate.xcresult",
+        "-parallel-testing-enabled",
+        "NO",
+        "-maximum-concurrent-test-simulator-destinations",
+        "1",
+        "-disableAutomaticPackageResolution",
+        "-onlyUsePackageVersionsFromResolvedFile",
+        "-skipPackageUpdates"
+      ],
+      "cwd": "."
+    },
+    {
+      "name": "framework-check",
+      "kind": "test",
+      "argv": [
+        "python3",
+        ".github/testflight/check_call_frameworks.py",
+        ".build/DerivedData/Build/Products/Debug-iphonesimulator/Msgr.app"
+      ],
+      "cwd": "."
+    }
+  ]
+}
