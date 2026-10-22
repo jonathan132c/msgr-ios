@@ -1,0 +1,351 @@
+{
+  "ticket": "MSGR-4.13-IOS",
+  "baselineHead": "3ec7d23c7ce4769867455c30b4477399cab038dd",
+  "pr": "https://github.com/jonathan132c/msgr-ios/pull/48",
+  "source": {
+    "beforeDocumentedDiffSHA256": "14e3d613a83daa0ceea916af2cc084ab218748fa94095bc1d73681f01c873684",
+    "afterCompatibilityDiffSHA256": "f40fc736c3c03efea46a5f528c2361772b77e2a0cc78269fbbaed8979f580996",
+    "changedFile": "Sources/MsgrConversationFeature/SwipeToQuoteModifier.swift",
+    "beforeFileSHA256": "371900336a19b3f96d60dd6d6c06eb7bf5a24d66be02e3cd8b7b5af5c390c1cb",
+    "afterFileSHA256": "4f31963455d1aee1d48a393c5c1f25477f6f443406a8de40064f59899da10ca7",
+    "proposalPatchSHA256": "58e152e81795bcd1ad74b4de7e4c0fab73ea189df8df3d2fd421eeb920a362e8",
+    "allOtherTrackedBytesAndModesUnchanged": true
+  },
+  "failedFullGate": {
+    "artifactDirectory": "ios413-ci26-final-recovery-gate",
+    "runId": "d6d2fc0791494e1fa128c99a74ab7a88",
+    "inputFingerprint": "c1f5aeef0cba8d27e1a226b3dccb680dba580028da4ad857bbeb1cc2aeda056a",
+    "command": "make gate",
+    "complete": true,
+    "exitCode": 2,
+    "sourceUnchanged": true,
+    "host": {
+      "executed": 1216,
+      "passed": 1214,
+      "failed": 0,
+      "existingOptInSkips": 2
+    },
+    "ui": {
+      "executed": 80,
+      "passed": 79,
+      "failed": 0,
+      "existingLiveOptInSkips": 1
+    },
+    "appHosted": {
+      "selected": 14,
+      "executed": 0,
+      "bootstrapErrors": 1
+    },
+    "meaning": "Failed release gate. The runner error is one bootstrap pseudo-case, not fourteen failed tests. Final packaging leg did not run."
+  },
+  "matchingNarrowRed": {
+    "artifactDirectory": "ios413-ci26-coordinator-metadata-m-red-native",
+    "runId": "cd2601671b844b5eb13544009fcd2c0e",
+    "inputFingerprint": "c1f5aeef0cba8d27e1a226b3dccb680dba580028da4ad857bbeb1cc2aeda056a",
+    "gitDiffSHA256": "14e3d613a83daa0ceea916af2cc084ab218748fa94095bc1d73681f01c873684",
+    "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-coordinator-metadata-m-red-native/native.xcresult REGRESSION_UI_SUITES=MsgrAppTests 'REGRESSION_SIMULATOR=iPhone 15' REGRESSION_IOS_VERSION=17.5 'REGRESSION_DESTINATION=platform=iOS Simulator,id=B53DC168-2E80-4DA4-8049-9363459CBEF2'",
+    "complete": true,
+    "exitCode": 2,
+    "selected": 14,
+    "executed": 0,
+    "passed": 0,
+    "skipped": 0,
+    "bootstrapErrors": 1,
+    "exports": {
+      "summary": 0,
+      "tests": 0,
+      "attachments": 0,
+      "diagnostics": 0
+    },
+    "sourceUnchanged": true,
+    "environment": {
+      "versions": [
+        "17.5"
+      ],
+      "devices": [
+        "iPhone 15"
+      ]
+    }
+  },
+  "cause": {
+    "signal": "App-hosted XCTest enumerates Objective-C classes and realizes QuotePanGesture.Coordinator metadata before any test executes.",
+    "observedStack": [
+      "null PC",
+      "type metadata completion function for QuotePanGesture.Coordinator",
+      "swift::MetadataCacheEntryBase<(anonymous namespace)::SingletonMetadataCacheEntry, int>::doInitialization(swift::MetadataWaitQueue::Worker&, swift::MetadataRequest)",
+      "swift_getSingletonMetadata",
+      "type metadata accessor for QuotePanGesture.Coordinator",
+      "ObjC metadata update function for QuotePanGesture.Coordinator",
+      "realizeClassMaybeSwiftMaybeRelock(objc_class*, locker_mixin<lockdebug::lock_mixin<objc_lock_base_t>>&, bool)",
+      "realizeAllClasses()",
+      "objc_copyClassList",
+      "+[XCTestCase(RuntimeUtilities) _allSubclasses]",
+      "+[XCTestCase(RuntimeUtilities) allSubclasses]",
+      "+[XCTestSuite suitesForBundlesIncludingEmptySuites:]",
+      "-[XCTestSuite _initWithTestConfiguration:]"
+    ],
+    "binarySHA256": "8cf7ba4fa2314a9c1756b88baa4abed123a3c118b14272a6c7fede753c3b3056",
+    "binaryUUID": "517EBCBB-DE39-3A8B-8D1F-5E3B17E4DC9C",
+    "matchesBothCrashImages": true,
+    "callSite": "0x3086c0 \u2192stub0x41f724 \u2192 weak external CoordinateSpaceConverter metadata accessor",
+    "unavailableSymbol": "_$s7SwiftUI56UIGestureRecognizerRepresentableCoordinateSpaceConverterVMa",
+    "symbolBinding": "weak external",
+    "availability": "iOS 18.0 and later; the failed runtime was iOS 17.5",
+    "primarySource": "https://developer.apple.com/documentation/swiftui/uigesturerecognizerrepresentablecoordinatespaceconverter",
+    "artifacts": "ios413-ci26-coordinator-metadata-m-red-native/binary-proof; both complete crash diagnostics retained"
+  },
+  "correction": {
+    "behavior": "File-scope availability-neutral NSObject delegate stores only a velocity closure and quote flag. The iOS26 represented gesture captures the converter VALUE inside a closure and replaces that closure with the latest converter on update.",
+    "constraints": [
+      "No Context, self or coordinator capture.",
+      "No stored converter metadata in the availability-neutral Objective-C class.",
+      "Direction predicate, native-scroll-only simultaneity, eligibility, quote thresholds, action/reset and legacy behavior unchanged."
+    ]
+  },
+  "matchingAppHostedGreen": {
+    "artifactDirectory": "ios413-ci26-coordinator-metadata-m-green-native",
+    "runId": "2a80a050668547938a15b664a69d78a2",
+    "inputFingerprint": "d0f332cd3850ef3ba80490721d5f77ce977ba3c4e178ebc1cce1d33639036f61",
+    "gitDiffSHA256": "f40fc736c3c03efea46a5f528c2361772b77e2a0cc78269fbbaed8979f580996",
+    "sourceUnchanged": true,
+    "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-coordinator-metadata-m-green-native/native.xcresult REGRESSION_UI_SUITES=MsgrAppTests 'REGRESSION_SIMULATOR=iPhone 15' REGRESSION_IOS_VERSION=17.5 'REGRESSION_DESTINATION=platform=iOS Simulator,id=B53DC168-2E80-4DA4-8049-9363459CBEF2'",
+    "exports": {
+      "summary": 0,
+      "tests": 0,
+      "attachments": 0,
+      "diagnostics": 0
+    },
+    "environment": {
+      "versions": [
+        "17.5"
+      ],
+      "devices": [
+        "iPhone 15"
+      ]
+    },
+    "passed": 14,
+    "failed": 0,
+    "skipped": 0,
+    "cases": {
+      "AppSwitcherShieldTests/testResignActiveAddsTheOverlayToTheWindowAndBecomeActiveRemovesIt()": "Passed; 0.0029s",
+      "AppSwitcherShieldTests/testTheAppDelegateInstallsTheShieldAtLaunch()": "Passed; 0.00034s",
+      "AttachmentFileProtectionTests/testAReceivedFileIsWrappedExcludedFromBackupAndComplete()": "Passed; 0.2s",
+      "BackgroundAttachmentTransportTests/testTheBackgroundSessionHasABoundedResourceAndRequestTimeout()": "Passed; 0.00042s",
+      "BundledFontTests/testChatsTitleFontIsBricolageGrotesque()": "Passed; 0.052s",
+      "BundledFontTests/testEveryBundledFaceIsRegistered()": "Passed; 0.00062s",
+      "BundledFontTests/testFamilyNameResolvesThroughScaled()": "Passed; 0.00077s",
+      "BundledFontTests/testScaledHonoursDynamicType()": "Passed; 0.00046s",
+      "InfoPlistTests/testTheAppDeclaresAFaceIDUsageDescription()": "Passed; 0.00045s",
+      "InfoPlistTests/testTheAppDeclaresCameraAndMicrophoneUsageDescriptions()": "Passed; 0.00038s",
+      "KeychainAttributeTests/testDeviceCredentialIsWhenUnlockedThisDeviceOnlyAndNotSynchronizable()": "Passed; 0.0034s",
+      "KeychainAttributeTests/testRoundTripAndIdempotentDeleteOnTheRealKeychain()": "Passed; 0.0034s",
+      "SecureContainerTests/testAnEnabledContainerHostsTheListInsideTheCaptureExcludedCanvas()": "Passed; 0.011s",
+      "SecureContainerTests/testTurningBlockingOffAndOnMovesTheSameListOutOfTheCanvasAndBack()": "Passed; 0.011s"
+    }
+  },
+  "hostPredicateAndAnchorChecks": {
+    "runId": "8ffe34ffa3b04412af87e017e8eff65b",
+    "command": "swift test --filter 'SwipeToQuoteRecognitionTests|ConversationSentinelGeometryTests'",
+    "complete": true,
+    "exitCode": 0,
+    "passed": 4,
+    "failed": 0,
+    "skipped": 0,
+    "cases": [
+      "-[MsgrConversationFeatureTests.ConversationSentinelGeometryTests testAParentProjectionPreservesSignedPaddingAndCoordinateTranslation]",
+      "-[MsgrConversationFeatureTests.ConversationSentinelGeometryTests testMissingForeignDuplicateAndInvalidGeometryNeverManufactureSamples]",
+      "-[MsgrConversationFeatureTests.ConversationSentinelGeometryTests testTheExistingFortyFourPointPolicyUsesTheProjectedDistanceAndViewport]",
+      "-[MsgrConversationFeatureTests.SwipeToQuoteRecognitionTests testRecognitionOnlyBeginsForMeasuredRightwardHorizontalMotion]"
+    ]
+  },
+  "focusedIOS26": {
+    "artifactDirectory": "ios413-ci26-coordinator-metadata-m-focused26-native",
+    "runId": "c2757e6b5b534d0288eee69ed2f45ed4",
+    "inputFingerprint": "d0f332cd3850ef3ba80490721d5f77ce977ba3c4e178ebc1cce1d33639036f61",
+    "gitDiffSHA256": "f40fc736c3c03efea46a5f528c2361772b77e2a0cc78269fbbaed8979f580996",
+    "sourceUnchanged": true,
+    "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-coordinator-metadata-m-focused26-native/native.xcresult 'REGRESSION_UI_SUITES=MsgrUITests/ConversationGestureUITests MsgrUITests/ConversationLinkUITests MsgrUITests/ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages' 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2 'REGRESSION_DESTINATION=platform=iOS Simulator,id=1A3C4C04-557B-4E36-951F-652590002278'",
+    "exports": {
+      "summary": 0,
+      "tests": 0,
+      "attachments": 0,
+      "diagnostics": 0
+    },
+    "environment": {
+      "versions": [
+        "26.2"
+      ],
+      "devices": [
+        "iPhone 17"
+      ]
+    },
+    "passed": 6,
+    "failed": 0,
+    "skipped": 0,
+    "cases": {
+      "ConversationGestureUITests/testCaptionlessVoiceMessageDoesNotQuoteOnARightwardSwipe()": "Passed; 9s",
+      "ConversationGestureUITests/testVerticalDragStartingOnAQuotableBubbleScrollsWithoutQuoting()": "Passed; 9s",
+      "ConversationLinkUITests/testALinkedBubbleKeepsItsMenuAndSwipeToQuote()": "Passed; 16s",
+      "ConversationLinkUITests/testCopyKeepsTheCompleteLinkedMessageWhenPastedIntoTheComposer()": "Passed; 18s",
+      "ConversationLinkUITests/testEachTappedLinkHandsExactlyItsURLToTheBrowser()": "Passed; 21s",
+      "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Passed; 2min 46s"
+    }
+  },
+  "freshUninstrumentedSelections": {
+    "ios26": {
+      "artifactDirectory": "ios413-ci26-coordinator-metadata-m-full-ios26",
+      "runId": "4890008fb9f24a44abdac31b7a9294d7",
+      "inputFingerprint": "d0f332cd3850ef3ba80490721d5f77ce977ba3c4e178ebc1cce1d33639036f61",
+      "gitDiffSHA256": "f40fc736c3c03efea46a5f528c2361772b77e2a0cc78269fbbaed8979f580996",
+      "sourceUnchanged": true,
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-coordinator-metadata-m-full-ios26/native.xcresult 'REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests MsgrUITests/ConversationScrollingUITests MsgrUITests/ConversationNewMessageUITests MsgrUITests/ConversationUITests MsgrUITests/ConversationAttachmentUITests MsgrUITests/PrivacyUITests MsgrAppTests/SecureContainerTests MsgrAppTests/AppSwitcherShieldTests MsgrUITests/RelayoutSettlingTests MsgrUITests/ConversationLinkUITests MsgrUITests/ConversationGestureUITests' 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0,
+        "diagnostics": 0
+      },
+      "environment": {
+        "versions": [
+          "26.2"
+        ],
+        "devices": [
+          "iPhone 17"
+        ]
+      },
+      "passed": 47,
+      "failed": 0,
+      "skipped": 0,
+      "cases": {
+        "AppSwitcherShieldTests/testResignActiveAddsTheOverlayToTheWindowAndBecomeActiveRemovesIt()": "Passed; 0.0044s",
+        "AppSwitcherShieldTests/testTheAppDelegateInstallsTheShieldAtLaunch()": "Passed; 0.00041s",
+        "SecureContainerTests/testAnEnabledContainerHostsTheListInsideTheCaptureExcludedCanvas()": "Passed; 0.017s",
+        "SecureContainerTests/testTurningBlockingOffAndOnMovesTheSameListOutOfTheCanvasAndBack()": "Passed; 0.009s",
+        "ConversationAttachmentUITests/testAnUndecodablePhotoShowsUnavailableAndCanBeClosed()": "Passed; 9s",
+        "ConversationAttachmentUITests/testAPhotoOpensInAZoomableViewerAndCloseReturnsToTheSameMessage()": "Passed; 18s",
+        "ConversationAttachmentUITests/testAViewOncePhotoOpensOnceThenReadsOpened()": "Passed; 15s",
+        "ConversationAttachmentUITests/testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed()": "Passed; 12s",
+        "ConversationAttachmentUITests/testTheAppLockRemovesAnOpenPhoto()": "Passed; 17s",
+        "ConversationGestureUITests/testCaptionlessVoiceMessageDoesNotQuoteOnARightwardSwipe()": "Passed; 8s",
+        "ConversationGestureUITests/testVerticalDragStartingOnAQuotableBubbleScrollsWithoutQuoting()": "Passed; 9s",
+        "ConversationLinkUITests/testALinkedBubbleKeepsItsMenuAndSwipeToQuote()": "Passed; 16s",
+        "ConversationLinkUITests/testCopyKeepsTheCompleteLinkedMessageWhenPastedIntoTheComposer()": "Passed; 18s",
+        "ConversationLinkUITests/testEachTappedLinkHandsExactlyItsURLToTheBrowser()": "Passed; 21s",
+        "ConversationNewMessageUITests/testAMessageForAnotherConversationKeepsTheScrollPosition()": "Passed; 25s",
+        "ConversationNewMessageUITests/testReceivingWhileReadingHistoryScrollsToTheReceivedMessage()": "Passed; 24s",
+        "ConversationNewMessageUITests/testSendingWhileReadingHistoryScrollsToTheSentMessage()": "Passed; 23s",
+        "ConversationRelayoutUITests/testAttachmentResizeKeepsEveryRowReachableOnSlowHistorySweeps()": "Passed; 2min 12s",
+        "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Passed; 2min 47s",
+        "ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()": "Passed; 7min 22s",
+        "ConversationRelayoutUITests/testTypingExpiresThroughTheTimerWithoutAStopEvent()": "Passed; 24s",
+        "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()": "Passed; 4min 50s",
+        "ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible()": "Passed; 49s",
+        "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 50s",
+        "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()": "Passed; 1min 1s",
+        "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 31s",
+        "ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer()": "Passed; 20s",
+        "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer()": "Passed; 16s",
+        "ConversationUITests/testBackReturnsToTheChatList()": "Passed; 10s",
+        "ConversationUITests/testEveryControlIsAtLeast44PointsAndTypingOffersSend()": "Passed; 9s",
+        "ConversationUITests/testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge()": "Passed; 11s",
+        "ConversationUITests/testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer()": "Passed; 11s",
+        "ConversationUITests/testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker()": "Passed; 28s",
+        "ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter()": "Passed; 9s",
+        "PrivacyUITests/testALockedLaunchHidesTheChatsUntilUnlock()": "Passed; 6s",
+        "PrivacyUITests/testBackToChatsReturnsToSettings()": "Passed; 12s",
+        "PrivacyUITests/testDefaultTimerOpensTheTimerListAndSavesThePick()": "Passed; 14s",
+        "PrivacyUITests/testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall()": "Passed; 14s",
+        "PrivacyUITests/testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber()": "Passed; 14s",
+        "RelayoutSettlingTests/testAnOversizedPartiallyVisibleBubbleProvidesRenderedCoverage()": "Passed; 0.012s",
+        "RelayoutSettlingTests/testComposerGeometryChangesResetStability()": "Passed; 0.0079s",
+        "RelayoutSettlingTests/testEmptyThenStableRenderingRetainsFirstEmptyAndResetsStability()": "Passed; 0.0075s",
+        "RelayoutSettlingTests/testMissingAndInsufficientCoverageExpireWithBoundedHistory()": "Passed; 0.0079s",
+        "RelayoutSettlingTests/testReadCompletingAfterDeadlineCannotSucceed()": "Passed; 0.0075s",
+        "RelayoutSettlingTests/testRepeatedEmptySnapshotsCannotEstablishSettling()": "Passed; 0.009s",
+        "RelayoutSettlingTests/testStableRenderedSnapshotsReturnTheExactQualifyingSnapshot()": "Passed; 0.0076s",
+        "RelayoutSettlingTests/testZeroWidthListOrZeroAreaFrameCannotQualifyAsDrawn()": "Passed; 0.0066s"
+      }
+    },
+    "ios18": {
+      "artifactDirectory": "ios413-ci26-coordinator-metadata-m-full-ios18",
+      "runId": "77a48077fe2a446fa411fb2fa47a9165",
+      "inputFingerprint": "d0f332cd3850ef3ba80490721d5f77ce977ba3c4e178ebc1cce1d33639036f61",
+      "gitDiffSHA256": "f40fc736c3c03efea46a5f528c2361772b77e2a0cc78269fbbaed8979f580996",
+      "sourceUnchanged": true,
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-ci26-coordinator-metadata-m-full-ios18/native.xcresult 'REGRESSION_UI_SUITES=MsgrUITests/ConversationRelayoutUITests MsgrUITests/ConversationScrollingUITests MsgrUITests/ConversationNewMessageUITests MsgrUITests/ConversationUITests MsgrUITests/ConversationAttachmentUITests MsgrUITests/PrivacyUITests MsgrAppTests/SecureContainerTests MsgrAppTests/AppSwitcherShieldTests MsgrUITests/RelayoutSettlingTests MsgrUITests/ConversationLinkUITests MsgrUITests/ConversationGestureUITests' 'REGRESSION_SIMULATOR=iPhone 16' REGRESSION_IOS_VERSION=18.5",
+      "exports": {
+        "summary": 0,
+        "tests": 0,
+        "attachments": 0,
+        "diagnostics": 0
+      },
+      "environment": {
+        "versions": [
+          "18.5"
+        ],
+        "devices": [
+          "iPhone 16"
+        ]
+      },
+      "passed": 47,
+      "failed": 0,
+      "skipped": 0,
+      "cases": {
+        "AppSwitcherShieldTests/testResignActiveAddsTheOverlayToTheWindowAndBecomeActiveRemovesIt()": "Passed; 0.0034s",
+        "AppSwitcherShieldTests/testTheAppDelegateInstallsTheShieldAtLaunch()": "Passed; 0.00035s",
+        "SecureContainerTests/testAnEnabledContainerHostsTheListInsideTheCaptureExcludedCanvas()": "Passed; 0.027s",
+        "SecureContainerTests/testTurningBlockingOffAndOnMovesTheSameListOutOfTheCanvasAndBack()": "Passed; 0.0089s",
+        "ConversationAttachmentUITests/testAnUndecodablePhotoShowsUnavailableAndCanBeClosed()": "Passed; 9s",
+        "ConversationAttachmentUITests/testAPhotoOpensInAZoomableViewerAndCloseReturnsToTheSameMessage()": "Passed; 18s",
+        "ConversationAttachmentUITests/testAViewOncePhotoOpensOnceThenReadsOpened()": "Passed; 15s",
+        "ConversationAttachmentUITests/testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed()": "Passed; 12s",
+        "ConversationAttachmentUITests/testTheAppLockRemovesAnOpenPhoto()": "Passed; 17s",
+        "ConversationGestureUITests/testCaptionlessVoiceMessageDoesNotQuoteOnARightwardSwipe()": "Passed; 8s",
+        "ConversationGestureUITests/testVerticalDragStartingOnAQuotableBubbleScrollsWithoutQuoting()": "Passed; 9s",
+        "ConversationLinkUITests/testALinkedBubbleKeepsItsMenuAndSwipeToQuote()": "Passed; 14s",
+        "ConversationLinkUITests/testCopyKeepsTheCompleteLinkedMessageWhenPastedIntoTheComposer()": "Passed; 1min 16s",
+        "ConversationLinkUITests/testEachTappedLinkHandsExactlyItsURLToTheBrowser()": "Passed; 26s",
+        "ConversationNewMessageUITests/testAMessageForAnotherConversationKeepsTheScrollPosition()": "Passed; 24s",
+        "ConversationNewMessageUITests/testReceivingWhileReadingHistoryScrollsToTheReceivedMessage()": "Passed; 23s",
+        "ConversationNewMessageUITests/testSendingWhileReadingHistoryScrollsToTheSentMessage()": "Passed; 23s",
+        "ConversationRelayoutUITests/testAttachmentResizeKeepsEveryRowReachableOnSlowHistorySweeps()": "Passed; 2min 14s",
+        "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Passed; 2min 53s",
+        "ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()": "Passed; 7min 36s",
+        "ConversationRelayoutUITests/testTypingExpiresThroughTheTimerWithoutAStopEvent()": "Passed; 25s",
+        "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()": "Passed; 4min 51s",
+        "ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible()": "Passed; 37s",
+        "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 45s",
+        "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()": "Passed; 1min",
+        "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 31s",
+        "ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer()": "Passed; 19s",
+        "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer()": "Passed; 16s",
+        "ConversationUITests/testBackReturnsToTheChatList()": "Passed; 10s",
+        "ConversationUITests/testEveryControlIsAtLeast44PointsAndTypingOffersSend()": "Passed; 9s",
+        "ConversationUITests/testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge()": "Passed; 11s",
+        "ConversationUITests/testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer()": "Passed; 10s",
+        "ConversationUITests/testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker()": "Passed; 28s",
+        "ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter()": "Passed; 9s",
+        "PrivacyUITests/testALockedLaunchHidesTheChatsUntilUnlock()": "Passed; 6s",
+        "PrivacyUITests/testBackToChatsReturnsToSettings()": "Passed; 11s",
+        "PrivacyUITests/testDefaultTimerOpensTheTimerListAndSavesThePick()": "Passed; 13s",
+        "PrivacyUITests/testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall()": "Passed; 12s",
+        "PrivacyUITests/testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber()": "Passed; 13s",
+        "RelayoutSettlingTests/testAnOversizedPartiallyVisibleBubbleProvidesRenderedCoverage()": "Passed; 0.017s",
+        "RelayoutSettlingTests/testComposerGeometryChangesResetStability()": "Passed; 0.0075s",
+        "RelayoutSettlingTests/testEmptyThenStableRenderingRetainsFirstEmptyAndResetsStability()": "Passed; 0.0077s",
+        "RelayoutSettlingTests/testMissingAndInsufficientCoverageExpireWithBoundedHistory()": "Passed; 0.0077s",
+        "RelayoutSettlingTests/testReadCompletingAfterDeadlineCannotSucceed()": "Passed; 0.0073s",
+        "RelayoutSettlingTests/testRepeatedEmptySnapshotsCannotEstablishSettling()": "Passed; 0.0085s",
+        "RelayoutSettlingTests/testStableRenderedSnapshotsReturnTheExactQualifyingSnapshot()": "Passed; 0.0068s",
+        "RelayoutSettlingTests/testZeroWidthListOrZeroAreaFrameCannotQualifyAsDrawn()": "Passed; 0.0087s"
+      }
+    }
+  },
+  "evidenceStage": "After fresh compatibility-corrected native selections; before the final documented-tree release gate",
+  "releasePolicy": "At this evidence-capture stage, fresh final documented-tree 106 named units and complete iOS17.5 gate remain pending, followed by Astra all-AC/local release review, exact-head CI, fresh Reviewer approval, normal System merge and primary pull. Final receipts and verdicts belong to PR48 and the canonical ticket journal. These selection records alone do not authorize release.",
+  "limits": [
+    "Earlier D+L 47-case passes remain historical evidence against their original source.",
+    "The compatibility metadata cause has matching red/green evidence; the earlier intermittent SwiftUI layout hang internal cause remains unproved.",
+    "Original physical-device user sequence remains unverified."
+  ]
+}

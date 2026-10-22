@@ -184,7 +184,12 @@ struct MessageBubbleView: View {
             }
         }
         .offset(x: dragOffset)
-        .simultaneousGesture(swipeToQuote, including: row.isQuotable ? .all : .subviews)
+        .modifier(SwipeToQuoteModifier(
+            isEnabled: row.isQuotable,
+            offset: $dragOffset,
+            onQuote: onQuote,
+            legacy: swipeToQuote
+        ))
     }
 
     /// MSGR-5.11-IOS: one named action per link ("Open link …"), so assistive technologies can open each link of the
@@ -248,6 +253,12 @@ struct MessageBubbleView: View {
 /// Swipe-to-quote's pure geometry: only a drag that is more horizontal than vertical moves or quotes a bubble, so a
 /// diagonal scroll through the list never quotes.
 enum SwipeToQuote {
+    /// The native recognizer calls this BEFORE beginning. Missing or nonfinite motion never claims a gesture.
+    static func begins(velocity: CGSize?) -> Bool {
+        guard let velocity, velocity.width.isFinite, velocity.height.isFinite else { return false }
+        return velocity.width > abs(velocity.height)
+    }
+
     /// How far the bubble follows the drag: the rightward width, clamped to `swipeToQuoteDistance`; 0 for a drag
     /// that is leftward or not horizontally dominant.
     static func offset(for translation: CGSize) -> CGFloat {

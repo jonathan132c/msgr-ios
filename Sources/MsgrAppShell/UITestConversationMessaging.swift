@@ -2,6 +2,7 @@
     import Foundation
     import MsgrConversationFeature
     import MsgrCore
+    import MsgrProtocol
     import MsgrStorage
 
     /// Local storage-backed sends for the scrolling UI regressions (`-msgr-ui-test-scroll`, with
@@ -15,17 +16,18 @@
     /// sent outgoing message.
     struct UITestConversationMessaging: ConversationMessaging {
         let database: LaunchDatabase
+        var attachmentStore: EncryptedAttachmentStore?
 
         /// How many history messages the scroll fixture adds after the artboard chat: at least 80 (MSGR-4.12-IOS),
         /// `scroll-history-0` the oldest and `scroll-history-83` the newest.
         static let historyCount = 84
-        /// The second seeded conversation (MSGR-4.11-IOS), the target of `/receive-other`.
+        /// The second plain-history conversation, used by main's receive-flow regressions.
         static let otherConversationID = "scroll-other"
         static let otherTitle = "Scroll Other"
-        /// The other conversation's (made-up) aci; it never reaches the screen.
+        /// A fixture-only address; it never reaches the screen.
         static let otherAci = "4d7c2b1a-9e8f-4a6b-8c5d-3e2f1a0b9c8d"
         static let otherSeedBody = "Other conversation seed"
-        /// The reserved composer bodies (see the type's documentation).
+        /// Reserved receive commands remain available alongside the mixed-history events.
         static let receivePrefix = "/receive "
         static let receiveOtherPrefix = "/receive-other "
 
@@ -33,12 +35,47 @@
             UITestLaunchMode.isActive() && ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-scroll")
         }
 
-        /// Seeds `historyCount` incoming messages of one to four lines (index % 4 + 1), so rows have mixed heights,
-        /// then the second conversation `otherConversationID` with one incoming message.
-        /// Each history body's first line is "Scroll history <index>".
+        /// `-msgr-ui-test-scroll mixed` (MSGR-4.13-IOS): the relayout regressions' mixed-content history
+        /// (`ConversationFixture.seedMixedHistory`) instead of the plain one; the bare argument is unchanged.
+        static var isMixed: Bool {
+            isActive && mode(arguments: ProcessInfo.processInfo.arguments) == "mixed"
+        }
+
+        /// The word after `-msgr-ui-test-scroll`, or nil when it is last or followed by another argument.
+        static func mode(arguments: [String]) -> String? {
+            guard let index = arguments.firstIndex(of: "-msgr-ui-test-scroll"), arguments.indices.contains(index + 1)
+            else { return nil }
+            let next = arguments[index + 1]
+            return next.hasPrefix("-") ? nil : next
+        }
+
+        /// What a mixed-history send of exactly this text does instead of sending (MSGR-4.13-IOS): the regressions'
+        /// in-place list changes, driven from the composer so the test decides when each one happens.
+        enum Event: String {
+            /// Mara starts typing on the fixture clock; the model's real timer expires it after 15 seconds.
+            case typing = "ui-test-event typing"
+            /// Mara stops typing: the row goes, by the same snapshot path as a peer's `stopped`.
+            case typingStopped = "ui-test-event typing-stop"
+            /// The pending outgoing history row becomes Sent.
+            case status = "ui-test-event status"
+            /// Every pending placeholder becomes a real locally sealed photo, changing its rendered height.
+            case attachment = "ui-test-event attachment"
+        }
+
+        /// Seeds `historyCount` incoming messages of one to four lines (index % 4 + 1), so rows have mixed heights.
+        /// Each body's first line is "Scroll history <index>". With `-msgr-ui-test-scroll mixed` it seeds the
+        /// mixed-content history instead.
         static func seed(_ database: MsgrDatabase) throws(MsgrStorageError) {
             guard isActive else { return }
             let store = ConversationStore(database: database)
+            if isMixed {
+                try ConversationFixture.seedMixedHistory(
+                    conversations: store,
+                    messages: MessageStore(database: database),
+                    calendar: UITestLaunchMode.fixtureCalendar
+                )
+                return
+            }
             let start = Int64(
                 ConversationFixture.artboardNow(calendar: UITestLaunchMode.fixtureCalendar).timeIntervalSince1970 * 1000
             )
@@ -75,6 +112,10 @@
                 return
             }
             let store = try MessageStore(database: database.database())
+            if Self.isMixed, let event = Event(rawValue: body) {
+                try perform(event, conversationID: conversationID, store: store)
+                return
+            }
             let id = try store.insertOutgoing(conversationID: conversationID, body: body, quote: nil, timestamp: now)
             try store.markSent(messageID: id)
         }
@@ -86,6 +127,41 @@
                 id: "scroll-received-\(timestamp)", conversationID: conversationID,
                 timestamp: timestamp, body: text, direction: .incoming
             ))
+        }
+
+        /// Applies one mixed-history `event` to the stored conversation, as the delivery path would.
+        private func perform(
+            _ event: Event,
+            conversationID: String,
+            store: MessageStore
+        ) throws(MsgrStorageError) {
+            let now = Int64(UITestConversationClock.now().timeIntervalSince1970 * 1000)
+            switch event {
+            case .typing, .typingStopped:
+                try store.apply(
+                    .typing(started: event == .typing),
+                    guid: "ui-test-typing-\(UUID().uuidString)",
+                    sourceAci: ConversationFixture.peerAci,
+                    sourceDeviceId: 1,
+                    receivedAt: now
+                )
+            case .status:
+                let last = (0 ..< ConversationFixture.mixedHistoryCount).last {
+                    ConversationFixture.MixedShape(index: $0) == .outgoingLine
+                }
+                if let last {
+                    try store.markSent(messageID: ConversationFixture.mixedHistoryID(last))
+                }
+            case .attachment:
+                for record in try store.pendingDownloads(conversationID: conversationID) {
+                    guard let attachmentStore,
+                          let file = try? attachmentStore.storeOutgoing(plaintext: UITestFixtureMedia.photo())
+                    else { throw MsgrStorageError.writeFailed }
+                    if try !store.markStored(messageID: record.messageID, position: record.position, file: file) {
+                        try? attachmentStore.delete(fileID: file.fileID)
+                    }
+                }
+            }
         }
 
         func conversationViewed(conversationID _: String) async throws {}

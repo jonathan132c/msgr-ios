@@ -201,7 +201,8 @@ struct AppEnvironment: Sendable {
                 // presentation.
                 let localMessaging = UITestConversationMessaging.isActive || UITestCallFixture.isRequested
                 let fixtureMessaging: any ConversationMessaging = localMessaging
-                    ? UITestConversationMessaging(database: launchDatabase) : NoopConversationMessaging()
+                    ? UITestConversationMessaging(database: launchDatabase, attachmentStore: attachmentStore)
+                    : NoopConversationMessaging()
                 guard let fixture, Self.conversationFixtures.contains(fixture) else {
                     // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
                     return ConversationModel(
@@ -221,7 +222,7 @@ struct AppEnvironment: Sendable {
                     messaging: fixtureMessaging,
                     attachments: attachments,
                     safetyNumbers: FixtureSafetyNumbers(),
-                    now: { now },
+                    now: { UITestConversationMessaging.isMixed ? UITestConversationClock.now() : now },
                     calendar: calendar,
                     locale: Locale(identifier: "en_GB")
                 )

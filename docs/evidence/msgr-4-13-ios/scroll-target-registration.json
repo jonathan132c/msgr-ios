@@ -1,0 +1,758 @@
+{
+  "os": "iOS 18.5",
+  "device": "iPhone 16",
+  "conclusion": "Missing scroll-target registration prevents ScrollPosition from reporting a visible row ID after user scrolling.",
+  "limit": "This A/B/A proves the registration contract only; it does not establish the cause of the three exhausted row83 reach failures.",
+  "attempts": [
+    {
+      "case": "native-a-v3",
+      "command": [
+        "xcodebuild",
+        "test",
+        "-workspace",
+        "xcode/Msgr.xcworkspace",
+        "-scheme",
+        "Msgr",
+        "-destination",
+        "platform=iOS Simulator,name=iPhone 16,OS=18.5",
+        "-derivedDataPath",
+        ".build/DerivedData",
+        "-only-testing:MsgrUITests/RecoveryRegistrationContractUITests/testUserPositionReportsAnActuallyIntersectingRowID",
+        "-resultBundlePath",
+        "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-contract/native-a-v3/result.xcresult"
+      ],
+      "source": {
+        "Sources/MsgrConversationFeature/ConversationView+Scrolling.swift": "8032d94fd15911feb7f22c60aab7f5548069f0428501ced82f5847d3283ccdfa",
+        "Sources/MsgrConversationFeature/RecoveryPositionContract.swift": "a919aa48cc56fc981d40c47b8b0460eb18958b1fc2c36ddf51c6ca80acc8aa15",
+        "UITests/MsgrUITests/RecoveryRegistrationContractUITests.swift": "fad9575737d8c99ae6ceb8b666b07644e8d91d4824d673ecb4951e7b6fdb667d",
+        "Sources/MsgrConversationFeature/ConversationView.swift": "9df2bd0cf028aa9cb8367233a9383a2de92d49eee872bc23734d226c6e2726b0"
+      },
+      "summary": {
+        "nativeExit": 65,
+        "isAcceptanceEvidence": false,
+        "sourceUnchanged": true,
+        "classification": "registration-contract-red",
+        "observationSource": "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-contract/native-a-v3/attachments/1D6BFAC5-9638-467F-97BC-CE69EA99A7FD.txt",
+        "eligible": true,
+        "matched": false
+      },
+      "nonce": "425FD5C4-757F-4B1C-A2DA-EB30040202ED",
+      "lastObservation": {
+        "binding": {
+          "at": 1792475141.5998778,
+          "byUser": true,
+          "edge": null,
+          "kind": "idle",
+          "sequence": 45,
+          "uptime": 566924.2347020417,
+          "viewID": null,
+          "x": null,
+          "y": null
+        },
+        "eligible": true,
+        "geometry": {
+          "list": "{{0, 115}, {393, 627}}",
+          "readBeganAt": 1792475152.0467582,
+          "readEndedAt": 1792475152.091356,
+          "rowIDs": [
+            "mixed-history-44",
+            "mixed-history-43",
+            "mixed-history-42",
+            "mixed-history-41",
+            "0c9557aa-d895-4a1f-9094-40d6a6bcbacd",
+            "mixed-history-39"
+          ],
+          "rows": [
+            {
+              "frame": "{{16, 636.66666666666652}, {247.33332824707031, 152}}",
+              "mappedID": "mixed-history-44",
+              "rawIdentifier": "message-bubble-mixed-history-44"
+            },
+            {
+              "frame": "{{134.66666666666666, 528.33333333333303}, {242.33332824707028, 98.333335876464844}}",
+              "mappedID": "mixed-history-43",
+              "rawIdentifier": "message-bubble-mixed-history-43"
+            },
+            {
+              "frame": "{{16, 459}, {139.33332824707031, 59.333332061767578}}",
+              "mappedID": "mixed-history-42",
+              "rawIdentifier": "message-bubble-mixed-history-42"
+            },
+            {
+              "frame": "{{237.66666666666666, 389.66666666666652}, {139.33332824707028, 59.333332061767578}}",
+              "mappedID": "mixed-history-41",
+              "rawIdentifier": "message-bubble-mixed-history-41"
+            },
+            {
+              "frame": "{{16, 220.33333333333303}, {191.33332824707031, 159.33332824707031}}",
+              "mappedID": "0c9557aa-d895-4a1f-9094-40d6a6bcbacd",
+              "rawIdentifier": "message-bubble-0c9557aa-d895-4a1f-9094-40d6a6bcbacd"
+            },
+            {
+              "frame": "{{16, 53.33333333333303}, {280, 157}}",
+              "mappedID": "mixed-history-39",
+              "rawIdentifier": "message-bubble-mixed-history-39"
+            }
+          ]
+        },
+        "matched": false
+      },
+      "eventCount": 46,
+      "observations": 50
+    },
+    {
+      "case": "native-b",
+      "command": [
+        "xcodebuild",
+        "test",
+        "-workspace",
+        "xcode/Msgr.xcworkspace",
+        "-scheme",
+        "Msgr",
+        "-destination",
+        "platform=iOS Simulator,name=iPhone 16,OS=18.5",
+        "-derivedDataPath",
+        ".build/DerivedData",
+        "-only-testing:MsgrUITests/RecoveryRegistrationContractUITests/testUserPositionReportsAnActuallyIntersectingRowID",
+        "-resultBundlePath",
+        "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-contract/native-b/result.xcresult"
+      ],
+      "source": {
+        "Sources/MsgrConversationFeature/ConversationView+Scrolling.swift": "8032d94fd15911feb7f22c60aab7f5548069f0428501ced82f5847d3283ccdfa",
+        "Sources/MsgrConversationFeature/RecoveryPositionContract.swift": "a919aa48cc56fc981d40c47b8b0460eb18958b1fc2c36ddf51c6ca80acc8aa15",
+        "UITests/MsgrUITests/RecoveryRegistrationContractUITests.swift": "fad9575737d8c99ae6ceb8b666b07644e8d91d4824d673ecb4951e7b6fdb667d",
+        "Sources/MsgrConversationFeature/ConversationView.swift": "1f996aedded77994ee4774763e82cbc1ca2d751f41c25bc8a62f8ec6f42a3f34"
+      },
+      "summary": {
+        "nativeExit": 0,
+        "isAcceptanceEvidence": false,
+        "sourceUnchanged": true,
+        "classification": "registration-contract-pass",
+        "observationSource": "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-contract/native-b/attachments/9C419E19-C739-40A6-BFEB-6B22C15EC081.txt",
+        "eligible": true,
+        "matched": true
+      },
+      "nonce": "F9FED6ED-7FD6-4EA8-8DA4-DA5A9578A934",
+      "lastObservation": {
+        "binding": {
+          "at": 1792475299.771014,
+          "byUser": false,
+          "edge": null,
+          "kind": "idle",
+          "sequence": 86,
+          "uptime": 567082.4036663334,
+          "viewID": "mixed-history-39",
+          "x": null,
+          "y": null
+        },
+        "eligible": true,
+        "geometry": {
+          "list": "{{0, 115}, {393, 627}}",
+          "readBeganAt": 1792475300.2507849,
+          "readEndedAt": 1792475300.3058472,
+          "rowIDs": [
+            "mixed-history-44",
+            "mixed-history-43",
+            "mixed-history-42",
+            "mixed-history-41",
+            "24042e57-a24e-4a04-809a-b0bcbb685197",
+            "mixed-history-39"
+          ],
+          "rows": [
+            {
+              "frame": "{{16, 636.33333333333303}, {247.33332824707031, 152}}",
+              "mappedID": "mixed-history-44",
+              "rawIdentifier": "message-bubble-mixed-history-44"
+            },
+            {
+              "frame": "{{134.66666666666666, 528}, {242.33332824707028, 98.333335876464844}}",
+              "mappedID": "mixed-history-43",
+              "rawIdentifier": "message-bubble-mixed-history-43"
+            },
+            {
+              "frame": "{{16, 458.66666666666606}, {139.33332824707031, 59.333332061767578}}",
+              "mappedID": "mixed-history-42",
+              "rawIdentifier": "message-bubble-mixed-history-42"
+            },
+            {
+              "frame": "{{237.66666666666666, 389.33333333333303}, {139.33332824707028, 59.333332061767578}}",
+              "mappedID": "mixed-history-41",
+              "rawIdentifier": "message-bubble-mixed-history-41"
+            },
+            {
+              "frame": "{{16, 220}, {191.33332824707031, 159.33332824707031}}",
+              "mappedID": "24042e57-a24e-4a04-809a-b0bcbb685197",
+              "rawIdentifier": "message-bubble-24042e57-a24e-4a04-809a-b0bcbb685197"
+            },
+            {
+              "frame": "{{16, 53}, {280, 157}}",
+              "mappedID": "mixed-history-39",
+              "rawIdentifier": "message-bubble-mixed-history-39"
+            }
+          ]
+        },
+        "matched": true
+      },
+      "eventCount": 87,
+      "observations": 1
+    },
+    {
+      "case": "native-a-reversal",
+      "command": [
+        "xcodebuild",
+        "test",
+        "-workspace",
+        "xcode/Msgr.xcworkspace",
+        "-scheme",
+        "Msgr",
+        "-destination",
+        "platform=iOS Simulator,name=iPhone 16,OS=18.5",
+        "-derivedDataPath",
+        ".build/DerivedData",
+        "-only-testing:MsgrUITests/RecoveryRegistrationContractUITests/testUserPositionReportsAnActuallyIntersectingRowID",
+        "-resultBundlePath",
+        "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-contract/native-a-reversal/result.xcresult"
+      ],
+      "source": {
+        "Sources/MsgrConversationFeature/ConversationView+Scrolling.swift": "8032d94fd15911feb7f22c60aab7f5548069f0428501ced82f5847d3283ccdfa",
+        "Sources/MsgrConversationFeature/RecoveryPositionContract.swift": "a919aa48cc56fc981d40c47b8b0460eb18958b1fc2c36ddf51c6ca80acc8aa15",
+        "UITests/MsgrUITests/RecoveryRegistrationContractUITests.swift": "fad9575737d8c99ae6ceb8b666b07644e8d91d4824d673ecb4951e7b6fdb667d",
+        "Sources/MsgrConversationFeature/ConversationView.swift": "9df2bd0cf028aa9cb8367233a9383a2de92d49eee872bc23734d226c6e2726b0"
+      },
+      "summary": {
+        "nativeExit": 65,
+        "isAcceptanceEvidence": false,
+        "sourceUnchanged": true,
+        "classification": "registration-contract-red",
+        "observationSource": "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-contract/native-a-reversal/attachments/A9F9FFE1-DA0B-4D6F-93AD-D743E4D4224E.txt",
+        "eligible": true,
+        "matched": false
+      },
+      "nonce": "0B7A0CB8-3C5D-4E93-BDD1-0F75EE5B1607",
+      "lastObservation": {
+        "binding": {
+          "at": 1792475373.887363,
+          "byUser": true,
+          "edge": null,
+          "kind": "idle",
+          "sequence": 45,
+          "uptime": 567156.518997125,
+          "viewID": null,
+          "x": null,
+          "y": null
+        },
+        "eligible": true,
+        "geometry": {
+          "list": "{{0, 115}, {393, 627}}",
+          "readBeganAt": 1792475384.2567592,
+          "readEndedAt": 1792475384.3027902,
+          "rowIDs": [
+            "mixed-history-44",
+            "mixed-history-43",
+            "mixed-history-42",
+            "mixed-history-41",
+            "3f6bd613-e789-4732-965e-bd66bd35e259",
+            "mixed-history-39"
+          ],
+          "rows": [
+            {
+              "frame": "{{16, 633.33333333333303}, {247.33332824707031, 152}}",
+              "mappedID": "mixed-history-44",
+              "rawIdentifier": "message-bubble-mixed-history-44"
+            },
+            {
+              "frame": "{{134.66666666666666, 524.99999999999955}, {242.33332824707028, 98.333335876464844}}",
+              "mappedID": "mixed-history-43",
+              "rawIdentifier": "message-bubble-mixed-history-43"
+            },
+            {
+              "frame": "{{16, 455.66666666666652}, {139.33332824707031, 59.333332061767578}}",
+              "mappedID": "mixed-history-42",
+              "rawIdentifier": "message-bubble-mixed-history-42"
+            },
+            {
+              "frame": "{{237.66666666666666, 386.33333333333303}, {139.33332824707028, 59.333332061767578}}",
+              "mappedID": "mixed-history-41",
+              "rawIdentifier": "message-bubble-mixed-history-41"
+            },
+            {
+              "frame": "{{16, 216.99999999999955}, {191.33332824707031, 159.33332824707031}}",
+              "mappedID": "3f6bd613-e789-4732-965e-bd66bd35e259",
+              "rawIdentifier": "message-bubble-3f6bd613-e789-4732-965e-bd66bd35e259"
+            },
+            {
+              "frame": "{{16, 49.999999999999545}, {280, 157}}",
+              "mappedID": "mixed-history-39",
+              "rawIdentifier": "message-bubble-mixed-history-39"
+            }
+          ]
+        },
+        "matched": false
+      },
+      "eventCount": 46,
+      "observations": 53
+    }
+  ],
+  "endpointMinimization": {
+    "test": "ConversationRelayoutUITests/testAttachmentResizeKeepsEveryRowReachableOnSlowHistorySweeps",
+    "command": [
+      "xcodebuild",
+      "test",
+      "-workspace",
+      "xcode/Msgr.xcworkspace",
+      "-scheme",
+      "Msgr",
+      "-destination",
+      "platform=iOS Simulator,name=iPhone 16,OS=18.5",
+      "-derivedDataPath",
+      ".build/DerivedData",
+      "-only-testing:MsgrUITests/ConversationRelayoutUITests/testAttachmentResizeKeepsEveryRowReachableOnSlowHistorySweeps",
+      "-resultBundlePath",
+      "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-resize-minimization/native-a/result.xcresult"
+    ],
+    "nativeExit": 0,
+    "durationSeconds": 133.185,
+    "passedTests": 1,
+    "failedTests": 0,
+    "skippedTests": 0,
+    "sourceUnchanged": true,
+    "viewSHA256": "9df2bd0cf028aa9cb8367233a9383a2de92d49eee872bc23734d226c6e2726b0",
+    "canonicalRunId": "e5fbab020fa64e9197430b1cd756437a",
+    "conclusion": "INCONCLUSIVE: one minimal A without target registration passed. It deliberately omits original typing/status/fast cycles. No conditional B run or repeated A search followed. Historical endpoint causality remains unproven."
+  },
+  "productionDisposition": {
+    "status": "historical diagnostic, not an automatic-ID production obligation",
+    "reason": "Registration enabled the internal ID contract but introduced three existing user-visible resize regressions; C/D/E anchor experiments failed.",
+    "candidate": "Edge-only ScrollPosition(edge: .bottom), default Never ID type; no experimental target registration or ID-tracking probe/test.",
+    "requiredProof": "Existing iOS18 resize, new-message/send/receive-from-history, original AC2 and pin cases, then complete required 18.5/17.5 gates.",
+    "limit": "Historical exhausted-row83 cause and SwiftUI internal algorithm remain unproved; original A/B/A observations are retained unchanged."
+  },
+  "resizeRecovery": {
+    "os": "iOS 18.5",
+    "device": "iPhone 16",
+    "selectionNote": "B and its exact A reversal select three resize regressions; C/D/E select those three plus AC2 and the experimental ID witness; F selects eleven existing user-visible regressions.",
+    "runs": [
+      {
+        "variant": "B",
+        "selectionSize": 3,
+        "passed": 0,
+        "failed": 3,
+        "skipped": 0,
+        "runId": "6717cf06015a4007969009b7ec642176",
+        "gitDiffSHA256": "271b7e0037f1135e92fe79084f6e7651d10839e92d5cd89725bdd31f609bbc03",
+        "command": [
+          "make",
+          "uitest-regressions",
+          "REGRESSION_UI_SUITES=MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer",
+          "REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-resize-reversal/native-b/native.xcresult"
+        ],
+        "summarySHA256": "edaab36ba168ad03cfe44cbd73d8aa6c97a75d71b06539931cab63eb96daab3e",
+        "tests": [
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage() | Failed | seconds=21.634815096855164",
+          "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage() | Failed | seconds=18.386713981628418",
+          "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer() | Failed | seconds=10.274636030197144"
+        ]
+      },
+      {
+        "variant": "A",
+        "selectionSize": 3,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 0,
+        "runId": "34e07ad6a5924c35ab1c89c24c389420",
+        "gitDiffSHA256": "583f698adc7aa04b9b7a56345dd39247b124a7181f16ff451e366d1f10c883df",
+        "command": [
+          "make",
+          "uitest-regressions",
+          "REGRESSION_UI_SUITES=MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer",
+          "REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-resize-reversal/native-a/native.xcresult"
+        ],
+        "summarySHA256": "993e816fccafd8efb77a02b95bc4a55966afa32639da242cb75341ba732a7e38",
+        "tests": [
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage() | Passed | seconds=45.79809308052063",
+          "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage() | Passed | seconds=31.38818597793579",
+          "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer() | Passed | seconds=17.153466939926147"
+        ]
+      },
+      {
+        "variant": "C",
+        "selectionSize": 5,
+        "passed": 2,
+        "failed": 3,
+        "skipped": 0,
+        "runId": "2ea5248372cf43d296505bc5d5eb4c5f",
+        "gitDiffSHA256": "aa2dd5d59811bedac36e7cedae1c2120f3055be194f8e9185949cad35462c66b",
+        "command": [
+          "make",
+          "uitest-regressions",
+          "REGRESSION_UI_SUITES=MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer MsgrUITests/ConversationScrollPositionUITests/testUserPositionReportsAnActuallyIntersectingRowID MsgrUITests/ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce",
+          "REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-resize-reversal/native-c/native.xcresult"
+        ],
+        "summarySHA256": "25544261d5434284ed7aaa16e2b036ee45b54772db2c1e06a3751e38ecad2a9d",
+        "tests": [
+          "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce() | Passed | seconds=287.1144369840622",
+          "ConversationScrollPositionUITests/testUserPositionReportsAnActuallyIntersectingRowID() | Passed | seconds=36.17581307888031",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage() | Failed | seconds=21.394312024116516",
+          "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage() | Failed | seconds=18.124022960662842",
+          "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer() | Failed | seconds=13.472837090492249"
+        ]
+      },
+      {
+        "variant": "D",
+        "selectionSize": 5,
+        "passed": 1,
+        "failed": 4,
+        "skipped": 0,
+        "runId": "e083545af4a842009705ee9878a2248b",
+        "gitDiffSHA256": "d539f192bc5f353f55d3cabee3b100dadece739911f543c794ed0456d1ce36c2",
+        "command": [
+          "make",
+          "uitest-regressions",
+          "REGRESSION_UI_SUITES=MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer MsgrUITests/ConversationScrollPositionUITests/testUserPositionReportsAnActuallyIntersectingRowID MsgrUITests/ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce",
+          "REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-resize-reversal/native-d/native.xcresult"
+        ],
+        "summarySHA256": "09fd7462b8b5c7af1b67a8f695b91ff4b4e72c7dcdac3c9e66afca2445b548ed",
+        "tests": [
+          "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce() | Failed | seconds=27.546810030937195",
+          "ConversationScrollPositionUITests/testUserPositionReportsAnActuallyIntersectingRowID() | Passed | seconds=36.44398903846741",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage() | Failed | seconds=21.539587020874023",
+          "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage() | Failed | seconds=18.243123054504395",
+          "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer() | Failed | seconds=13.633190989494324"
+        ]
+      },
+      {
+        "variant": "E",
+        "selectionSize": 5,
+        "passed": 2,
+        "failed": 3,
+        "skipped": 0,
+        "runId": "94bcfd0d489d4577bf4405f80f2048e4",
+        "gitDiffSHA256": "6fb0c1389923c9ce23c079011d9b003d53d3e425f24f4d0bcb0e40a03df49e13",
+        "command": [
+          "make",
+          "uitest-regressions",
+          "REGRESSION_UI_SUITES=MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage MsgrUITests/ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer MsgrUITests/ConversationScrollPositionUITests/testUserPositionReportsAnActuallyIntersectingRowID MsgrUITests/ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce",
+          "REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-resize-reversal/native-e/native.xcresult"
+        ],
+        "summarySHA256": "f3f72ef8a8e0986df46a71028b7a8f0e380d10eb1f60e65161f885b8d72bda89",
+        "tests": [
+          "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce() | Passed | seconds=288.0275720357895",
+          "ConversationScrollPositionUITests/testUserPositionReportsAnActuallyIntersectingRowID() | Passed | seconds=36.173417925834656",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage() | Failed | seconds=21.320538997650146",
+          "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage() | Failed | seconds=18.08532691001892",
+          "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer() | Failed | seconds=10.155729055404663"
+        ]
+      },
+      {
+        "variant": "F",
+        "selectionSize": 11,
+        "passed": 11,
+        "failed": 0,
+        "skipped": 0,
+        "runId": "80a53cfa2c6146d590bec8e55951b7e6",
+        "gitDiffSHA256": "80a7c8f5a40fddc53df386368a6c3a625f286f9eca36d05b162bbd2663d6f930",
+        "command": [
+          "make",
+          "uitest-regressions",
+          "REGRESSION_UI_SUITES=MsgrUITests/ConversationScrollingUITests MsgrUITests/ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce MsgrUITests/ConversationNewMessageUITests MsgrUITests/ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter",
+          "REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-registration-resize-reversal/native-f/native.xcresult"
+        ],
+        "summarySHA256": "dac20f23f39041e7ab024122dd9ade0f1684b79072a0df429d34ed6cffa3cc18",
+        "tests": [
+          "ConversationNewMessageUITests/testAMessageForAnotherConversationKeepsTheScrollPosition() | Passed | seconds=25.117865085601807",
+          "ConversationNewMessageUITests/testReceivingWhileReadingHistoryScrollsToTheReceivedMessage() | Passed | seconds=23.203519105911255",
+          "ConversationNewMessageUITests/testSendingWhileReadingHistoryScrollsToTheSentMessage() | Passed | seconds=23.10845696926117",
+          "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce() | Passed | seconds=289.7587820291519",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible() | Passed | seconds=37.33234894275665",
+          "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage() | Passed | seconds=45.71364903450012",
+          "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage() | Passed | seconds=60.356775999069214",
+          "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage() | Passed | seconds=31.476064085960388",
+          "ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer() | Passed | seconds=19.70123302936554",
+          "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer() | Passed | seconds=17.073909044265747",
+          "ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter() | Passed | seconds=9.392518043518066"
+        ]
+      }
+    ],
+    "directFailureTrace": {
+      "validationSHA256": "a27b435480b2061082eb2e23afe33622c7a272105252a1b426db5f5604af7355",
+      "payloads": [
+        {
+          "checkpoint": "opening the keyboard in history",
+          "rawSHA256": "632a8b6378751ac26aa79c0775de540905da2d02c4ae3c34c9404cf143616ea9",
+          "rawCharacters": 33139,
+          "readerToken": "9F74A1E8-27E5-4F14-BA6C-9F256BCBE295",
+          "eventCount": 82,
+          "directReadInterval": [
+            579128.7369800834,
+            579128.8971978334
+          ]
+        },
+        {
+          "checkpoint": "scrolling into history",
+          "rawSHA256": "3a5dff23b252d08c976b4a5e1cca02f8832550c9c8e4ab408dab4869dd85f784",
+          "rawCharacters": 21595,
+          "readerToken": "9F74A1E8-27E5-4F14-BA6C-9F256BCBE295",
+          "eventCount": 50,
+          "directReadInterval": [
+            579119.5456329167,
+            579119.6170785
+          ]
+        },
+        {
+          "checkpoint": "opening",
+          "rawSHA256": "6ea4a19fa5e5779c63dca051650a3ed11517e218994fa2f1888e09db692be64d",
+          "rawCharacters": 8699,
+          "readerToken": "9F74A1E8-27E5-4F14-BA6C-9F256BCBE295",
+          "eventCount": 21,
+          "directReadInterval": [
+            579116.9365102501,
+            579117.0052039584
+          ]
+        },
+        {
+          "checkpoint": "scrolling into history",
+          "rawSHA256": "2ebc1bf7bba675bd00cc228afdf8f2130cd4dce5ce3f25961620aba4ad121800",
+          "rawCharacters": 30968,
+          "readerToken": "9F74A1E8-27E5-4F14-BA6C-9F256BCBE295",
+          "eventCount": 78,
+          "directReadInterval": [
+            579127.55040125,
+            579127.6360262501
+          ]
+        },
+        {
+          "checkpoint": "scrolling into history",
+          "rawSHA256": "00b870f366d5a30cc0bd498cf4ff72c2e74a811c7ed357dca9b25edd7bcb3735",
+          "rawCharacters": 24639,
+          "readerToken": "9F74A1E8-27E5-4F14-BA6C-9F256BCBE295",
+          "eventCount": 59,
+          "directReadInterval": [
+            579122.1830446667,
+            579122.2777171667
+          ]
+        },
+        {
+          "checkpoint": "scrolling into history",
+          "rawSHA256": "5c38bc483cd4c8c38b0491bdce4602a821682272eb3b6e2d7c8b1ade921df72b",
+          "rawCharacters": 27936,
+          "readerToken": "9F74A1E8-27E5-4F14-BA6C-9F256BCBE295",
+          "eventCount": 69,
+          "directReadInterval": [
+            579124.8543922501,
+            579124.9505810417
+          ]
+        }
+      ],
+      "measuredNativeDelta": {
+        "offsetX": 16,
+        "offsetY": 630.0,
+        "contentHeight": 648,
+        "viewportHeight": -257
+      },
+      "before": {
+        "snapshot": [
+          579127.508112625,
+          579127.5503081667
+        ],
+        "directInterval": [
+          579127.55040125,
+          579127.6360262501
+        ],
+        "readUptime": 579127.631184375,
+        "events": 78,
+        "positionNow": {
+          "byUser": false,
+          "edge": null,
+          "viewID": "scroll-history-61",
+          "x": null,
+          "y": null
+        },
+        "fullyVisibleIDs": [
+          "scroll-history-61",
+          "scroll-history-62",
+          "scroll-history-63",
+          "scroll-history-64",
+          "scroll-history-65",
+          "scroll-history-66"
+        ]
+      },
+      "after": {
+        "snapshot": [
+          579128.686332875,
+          579128.7368829583
+        ],
+        "directInterval": [
+          579128.7369800834,
+          579128.8971978334
+        ],
+        "readUptime": 579128.8908892501,
+        "events": 82,
+        "positionNow": {
+          "byUser": false,
+          "edge": null,
+          "viewID": "scroll-history-61",
+          "x": null,
+          "y": null
+        },
+        "fullyVisibleIDs": [
+          "scroll-history-68",
+          "scroll-history-69",
+          "scroll-history-70"
+        ]
+      },
+      "commandsAfterBeforeCheckpoint": [],
+      "limit": "Adjacent native telemetry and settled snapshots, not simultaneous geometry. One reader, continuous event prefixes, no overflow, no replacement. Four observe decisions requested none and preserved request 1. SwiftUI internal algorithm and historical exhausted-row83 cause remain unproved.",
+      "nonce": "177C596E-7E81-4DD2-A07B-24CB0779CE9C"
+    },
+    "formalVerification": "Required full iOS 18.5 suites and iOS 17.5 gate pending; actual final evidence belongs in the PR and journal."
+  },
+  "candidateH": {
+    "meaning": "Current best-reading candidate; historical endpoint causality and SwiftUI internals remain unproved.",
+    "change": "18+: existing current ScrollViewProxy realizes lastMessageID, then yield/recheck and retained edge command. No target registration or ID witness. Exact 17 branch unchanged.",
+    "formalF": {
+      "runId": "a07925638cff4cbb9c174f7564a1d4a3",
+      "counts": [
+        41,
+        1,
+        0
+      ],
+      "failure": "Original AC2 reach83 exhausted40 drags, visible79..82 gap13/no duplicate. Later AX lacks83; no direct failure-time model/storage observation."
+    },
+    "inconclusiveFDiagnostics": [
+      {
+        "runId": "b71f83cb3e6c43deae0ad9ad77f53f0a",
+        "counts": [
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "runId": "2980c712d89f423daf1c9f645865e7fe",
+        "counts": [
+          42,
+          0,
+          0
+        ]
+      }
+    ],
+    "formalG": {
+      "runId": "a968408aa1494f8e9b89c524564cdfe6",
+      "counts": [
+        41,
+        1,
+        0
+      ],
+      "failure": "OpeningAndRepeatedSends lost initially visible83 after keyboard show; unchanged8s assertion failed. All5relayout passed. G rejected."
+    },
+    "inconclusiveGNarrow": {
+      "runId": "07251e176ca74dc68f68013f710d7ea4",
+      "counts": [
+        1,
+        0,
+        0
+      ]
+    },
+    "head": "23a01f43823aee2228d19e867a204f3f98ff8142",
+    "gitDiffSHA256": "8ff1a9f0cc4045a99f2819236eb1b4513a4259a972a952089c5c8106dd9c06c5",
+    "command": "make uitest-regressions REGRESSION_RESULT=<fresh immutable bundle>; 26.2 selects five original cases; 18.5 uses default nine suites.",
+    "ios26": {
+      "runId": "84ba144b72a244eebf3c9ced7fe62c4f",
+      "folder": "ios413-candidate-h-native26",
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "actualCases": {
+        "ConversationNewMessageUITests/testAMessageForAnotherConversationKeepsTheScrollPosition()": "Passed; 25s",
+        "ConversationNewMessageUITests/testReceivingWhileReadingHistoryScrollsToTheReceivedMessage()": "Passed; 23s",
+        "ConversationNewMessageUITests/testSendingWhileReadingHistoryScrollsToTheSentMessage()": "Passed; 23s",
+        "ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer()": "Passed; 20s",
+        "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer()": "Passed; 16s"
+      },
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-candidate-h-native26/native.xcresult 'REGRESSION_UI_SUITES=MsgrUITests/ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer MsgrUITests/ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer MsgrUITests/ConversationNewMessageUITests/testAMessageForAnotherConversationKeepsTheScrollPosition MsgrUITests/ConversationNewMessageUITests/testReceivingWhileReadingHistoryScrollsToTheReceivedMessage MsgrUITests/ConversationNewMessageUITests/testSendingWhileReadingHistoryScrollsToTheSentMessage' 'REGRESSION_SIMULATOR=iPhone 17' REGRESSION_IOS_VERSION=26.2",
+      "environment": [
+        "iPhone 17",
+        "26.2"
+      ],
+      "suiteCounts": {
+        "ConversationNewMessageUITests": 3,
+        "ConversationScrollingUITests": 2
+      },
+      "usedMakefileDefault": false
+    },
+    "ios18": {
+      "runId": "e6cbd8c1ecac4681960e4a640c3472e7",
+      "folder": "ios413-candidate-h-default-regressions",
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "actualCases": {
+        "AppSwitcherShieldTests/testResignActiveAddsTheOverlayToTheWindowAndBecomeActiveRemovesIt()": "Passed; 0.0033s",
+        "AppSwitcherShieldTests/testTheAppDelegateInstallsTheShieldAtLaunch()": "Passed; 0.00034s",
+        "SecureContainerTests/testAnEnabledContainerHostsTheListInsideTheCaptureExcludedCanvas()": "Passed; 0.026s",
+        "SecureContainerTests/testTurningBlockingOffAndOnMovesTheSameListOutOfTheCanvasAndBack()": "Passed; 0.0085s",
+        "ConversationAttachmentUITests/testAnUndecodablePhotoShowsUnavailableAndCanBeClosed()": "Passed; 9s",
+        "ConversationAttachmentUITests/testAPhotoOpensInAZoomableViewerAndCloseReturnsToTheSameMessage()": "Passed; 18s",
+        "ConversationAttachmentUITests/testAViewOncePhotoOpensOnceThenReadsOpened()": "Passed; 15s",
+        "ConversationAttachmentUITests/testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed()": "Passed; 12s",
+        "ConversationAttachmentUITests/testTheAppLockRemovesAnOpenPhoto()": "Passed; 17s",
+        "ConversationNewMessageUITests/testAMessageForAnotherConversationKeepsTheScrollPosition()": "Passed; 24s",
+        "ConversationNewMessageUITests/testReceivingWhileReadingHistoryScrollsToTheReceivedMessage()": "Passed; 23s",
+        "ConversationNewMessageUITests/testSendingWhileReadingHistoryScrollsToTheSentMessage()": "Passed; 23s",
+        "ConversationRelayoutUITests/testAttachmentResizeKeepsEveryRowReachableOnSlowHistorySweeps()": "Passed; 2min 13s",
+        "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()": "Passed; 2min 52s",
+        "ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()": "Passed; 7min 35s",
+        "ConversationRelayoutUITests/testTypingExpiresThroughTheTimerWithoutAStopEvent()": "Passed; 24s",
+        "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()": "Passed; 4min 52s",
+        "ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible()": "Passed; 37s",
+        "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 45s",
+        "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()": "Passed; 1min",
+        "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()": "Passed; 31s",
+        "ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer()": "Passed; 19s",
+        "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer()": "Passed; 17s",
+        "ConversationUITests/testBackReturnsToTheChatList()": "Passed; 10s",
+        "ConversationUITests/testEveryControlIsAtLeast44PointsAndTypingOffersSend()": "Passed; 9s",
+        "ConversationUITests/testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge()": "Passed; 11s",
+        "ConversationUITests/testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer()": "Passed; 10s",
+        "ConversationUITests/testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker()": "Passed; 28s",
+        "ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter()": "Passed; 9s",
+        "PrivacyUITests/testALockedLaunchHidesTheChatsUntilUnlock()": "Passed; 5s",
+        "PrivacyUITests/testBackToChatsReturnsToSettings()": "Passed; 11s",
+        "PrivacyUITests/testDefaultTimerOpensTheTimerListAndSavesThePick()": "Passed; 13s",
+        "PrivacyUITests/testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall()": "Passed; 12s",
+        "PrivacyUITests/testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber()": "Passed; 13s",
+        "RelayoutSettlingTests/testAnOversizedPartiallyVisibleBubbleProvidesRenderedCoverage()": "Passed; 0.016s",
+        "RelayoutSettlingTests/testComposerGeometryChangesResetStability()": "Passed; 0.009s",
+        "RelayoutSettlingTests/testEmptyThenStableRenderingRetainsFirstEmptyAndResetsStability()": "Passed; 0.0085s",
+        "RelayoutSettlingTests/testMissingAndInsufficientCoverageExpireWithBoundedHistory()": "Passed; 0.0083s",
+        "RelayoutSettlingTests/testReadCompletingAfterDeadlineCannotSucceed()": "Passed; 0.0074s",
+        "RelayoutSettlingTests/testRepeatedEmptySnapshotsCannotEstablishSettling()": "Passed; 0.009s",
+        "RelayoutSettlingTests/testStableRenderedSnapshotsReturnTheExactQualifyingSnapshot()": "Passed; 0.0068s",
+        "RelayoutSettlingTests/testZeroWidthListOrZeroAreaFrameCannotQualifyAsDrawn()": "Passed; 0.0068s"
+      },
+      "command": "make uitest-regressions REGRESSION_RESULT=/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/boards/MSGR/impl/recovery-20261019/ios413-candidate-h-default-regressions/native.xcresult",
+      "environment": [
+        "iPhone 16",
+        "18.5"
+      ],
+      "suiteCounts": {
+        "AppSwitcherShieldTests": 2,
+        "SecureContainerTests": 2,
+        "ConversationAttachmentUITests": 5,
+        "ConversationNewMessageUITests": 3,
+        "ConversationRelayoutUITests": 5,
+        "ConversationScrollingUITests": 6,
+        "ConversationUITests": 6,
+        "PrivacyUITests": 5,
+        "RelayoutSettlingTests": 8
+      },
+      "usedMakefileDefault": true
+    },
+    "limits": [
+      "No unchanged-source passing diagnostic erases a formal failure.",
+      "No claim that edge scrolling requires scrollTargetLayout.",
+      "No internal-ID acceptance witness, probes, skips, delays or assertion weakening.",
+      "Named unit/full17/final all-AC Astra and shipping gates remain separate."
+    ]
+  }
+}

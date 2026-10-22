@@ -16,8 +16,9 @@
     /// `artboard-no-request`, `conversation`, `conversation-pinned`, `conversation-attachments`, `conversation-links`,
     /// `group` or `empty`)
     /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store); `-msgr-ui-test-scroll`
-    /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`). The whole
-    /// file is compiled out of Release, so no
+    /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`), and
+    /// `-msgr-ui-test-scroll mixed` the relayout regressions' 84 mixed-content rows instead (MSGR-4.13-IOS,
+    /// `ConversationFixture.seedMixedHistory`). The whole file is compiled out of Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"

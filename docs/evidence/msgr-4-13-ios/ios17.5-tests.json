@@ -1,0 +1,71 @@
+{
+  "devices" : [
+    {
+      "architecture" : "arm64",
+      "deviceId" : "B53DC168-2E80-4DA4-8049-9363459CBEF2",
+      "deviceName" : "iPhone 15",
+      "modelName" : "iPhone 15",
+      "osBuildNumber" : "21F79",
+      "osVersion" : "17.5",
+      "platform" : "iOS Simulator"
+    }
+  ],
+  "testNodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "duration" : "2min 41s",
+                  "durationInSeconds" : 161.5098820924759,
+                  "name" : "testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()",
+                  "nodeIdentifier" : "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "7min 11s",
+                  "durationInSeconds" : 431.7658770084381,
+                  "name" : "testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()",
+                  "nodeIdentifier" : "ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "4min 42s",
+                  "durationInSeconds" : 282.3277529478073,
+                  "name" : "testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()",
+                  "nodeIdentifier" : "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "ConversationRelayoutUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationRelayoutUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            }
+          ],
+          "name" : "MsgrUITests",
+          "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests",
+          "nodeType" : "UI test bundle",
+          "result" : "Passed"
+        }
+      ],
+      "name" : "Msgr",
+      "nodeType" : "Test Plan",
+      "result" : "Passed"
+    }
+  ],
+  "testPlanConfigurations" : [
+    {
+      "configurationId" : "1",
+      "configurationName" : "Test Scheme Action"
+    }
+  ]
+}

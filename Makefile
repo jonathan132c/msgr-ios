@@ -1,4 +1,5 @@
-.PHONY: build test lint lint-selftest format format-check xcodeproj plist-check uitest gate
+.PHONY: build test lint lint-selftest format format-check xcodeproj plist-check uitest gate regressions unit-regressions \
+	uitest-regressions
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -64,6 +65,42 @@ uitest: xcodeproj
 	rm -rf $(foreach module,$(PACKAGE_MODULES),'$(SIM_PRODUCTS)/$(module).swiftmodule' '$(SIM_PRODUCTS)/$(module).o')
 	xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)'
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
+
+# MSGR-4.13-IOS AC4: the existing expiry, view-once, send/receive and protected-screen regressions, named suite by
+# suite, beside the relayout ones. The UI half runs on an iOS 18+ simulator by default: the relayout fix changed the
+# drag-release re-pin, which is a real `ScrollPosition` scroll only on iOS 18+ (a no-op proxy scroll on iOS 17).
+#   make regressions                      # both halves
+#   make uitest-regressions REGRESSION_IOS_VERSION=26.2 REGRESSION_SIMULATOR="iPhone 17"
+#   make uitest-regressions REGRESSION_RESULT=.build/regressions.xcresult   # keep the result bundle there
+REGRESSION_SIMULATOR ?= iPhone 16
+REGRESSION_IOS_VERSION ?= 18.5
+REGRESSION_DESTINATION ?= platform=iOS Simulator,name=$(REGRESSION_SIMULATOR),OS=$(REGRESSION_IOS_VERSION)
+# relayout + MSGR-4.12 scrolling (send-follow), the seeded conversation (send, timer screen), view-once + voice,
+# Privacy (app lock, default timer), and protected screens (the secure container's capture-excluded canvas, the
+# app-switcher shield).
+REGRESSION_UI_SUITES = \
+	MsgrUITests/ConversationRelayoutUITests \
+	MsgrUITests/ConversationScrollingUITests \
+	MsgrUITests/ConversationNewMessageUITests \
+	MsgrUITests/ConversationUITests \
+	MsgrUITests/ConversationAttachmentUITests \
+	MsgrUITests/PrivacyUITests \
+	MsgrAppTests/SecureContainerTests \
+	MsgrAppTests/AppSwitcherShieldTests \
+	MsgrUITests/RelayoutSettlingTests
+# expiry (ExpiryRule, the store's timers, ExpiryJob, attachment expiry), view-once, send/receive (store, envelope
+# processing, round trips, the conversation model) and protected screens (sensitive sheets).
+REGRESSION_UNIT_FILTER = ExpiryRuleTests|MessageStoreTimerTests|MessageStoreTimerFollowUpTests|MessageStoreAttachmentTimerTests|ExpiryJobTests|AttachmentExpiryTests|AttachmentTimerTests|TimerUpdateTests|TimerPresenterTests|TimerModelTests|TimerStyleTests|LocalConversationAttachmentAccessTests|ConversationModelAttachmentTests|MessageStoreTests|MessageStoreDeliveryTests|EnvelopeProcessorTests|MessageRoundTripTests|ConversationModelTests|ConversationRelayoutModelTests|GroupInfoSheetsSensitiveTests
+
+unit-regressions:
+	swift test --filter '$(REGRESSION_UNIT_FILTER)'
+
+uitest-regressions: xcodeproj
+	xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(REGRESSION_DESTINATION)' \
+		-derivedDataPath '$(DERIVED_DATA)' $(addprefix -only-testing:,$(REGRESSION_UI_SUITES)) \
+		$(if $(REGRESSION_RESULT),-resultBundlePath '$(REGRESSION_RESULT)')
+
+regressions: unit-regressions uitest-regressions
 
 # THE gate. CI runs the same legs with the tools installed; locally an absent tool is skipped, never failed —
 # but a present tool's failure always fails the gate. `lint-selftest` proves the swiftlint leg can go red.
