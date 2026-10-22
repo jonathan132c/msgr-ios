@@ -108,8 +108,10 @@ final class CallVideoTests: XCTestCase {
         XCTAssertEqual(camera.asks, 1)
         let connection = try XCTUnwrap(media.peers.first)
         XCTAssertTrue(connection.configuration.video, "the peer connection was not configured for video")
+        // MSGR-11.42-IOS: the offer is created (and sent) BEFORE the camera starts, so the cold start of the capture
+        // device never delays it.
         XCTAssertEqual(connection.calls, [
-            .setAudioEnabled(true), .setCameraFacing(.front), .setVideoEnabled(true), .createOffer,
+            .setAudioEnabled(true), .createOffer, .setCameraFacing(.front), .setVideoEnabled(true),
         ])
         XCTAssertEqual(signaling.sent.map(\.type), [.offer])
         XCTAssertEqual(signaling.sent.first?.video, true, "the offer did not carry video=true")
@@ -211,6 +213,35 @@ final class CallVideoTests: XCTestCase {
         XCTAssertTrue(connection.calls.contains(.setVideoEnabled(true)))
         XCTAssertEqual(signaling.sent.map(\.type), [.answer])
         XCTAssertEqual(signaling.sent.first?.video, true)
+    }
+
+    /// MSGR-11.42-IOS: access granted, but the capture never started (no camera at the selected position, no usable
+    /// format). The camera reads `.off` — never `.on` — and turning it on again retries the start.
+    func testACaptureThatNeverStartedNeverReportsTheCameraOnAndTurningItOnRetries() async throws {
+        let media = FakePeerFactory(videoStartSucceeds: false)
+        let calls = coordinator(media: media, camera: ScriptedCamera(true))
+        var events = await calls.events().makeAsyncIterator()
+
+        let session = try await calls.startVideoCall(peerAci: peer)
+        let connection = try XCTUnwrap(media.peers.first)
+        XCTAssertTrue(connection.calls.contains(.setVideoEnabled(true)), "a granted camera was never started")
+        XCTAssertFalse(connection.isCapturing)
+        let failed = await calls.activeCamera
+        XCTAssertEqual(failed, .off, "a capture that never started read as an active camera")
+
+        connection.videoStartSucceeds = true
+        await calls.setCameraEnabled(true, callId: session.callId)
+        let retried = await calls.activeCamera
+        XCTAssertEqual(retried, .on, "turning the camera on did not retry the failed start")
+        XCTAssertTrue(connection.isCapturing)
+        XCTAssertEqual(Self.videoSteps(of: connection), [
+            .setCameraFacing(.front), .setVideoEnabled(true), .setVideoEnabled(true),
+        ])
+
+        let seen = try await Self.events(&events, until: "the retried camera on") {
+            $0 == .camera(callId: session.callId, .on)
+        }
+        XCTAssertEqual(seen.compactMap(Self.camera(in:)), [.on], "the failed start published a camera state")
     }
 
     /// A stale video offer is missed before anything could start a camera: no peer, no ask, no capture session.

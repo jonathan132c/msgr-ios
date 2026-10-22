@@ -66,4 +66,23 @@ final class CallStyleTests: XCTestCase {
         XCTAssertEqual(CallStyle.selfViewBorder, MsgrColor.accent)
         XCTAssertEqual(CallStyle.selfViewInset, CallStyle.captionInset)
     }
+
+    /// MSGR-11.42-IOS: the self-view's VoiceOver action is presenter copy like every other label, and the artboard's
+    /// tile caption keeps its values (only the self-view's chip is compact).
+    func testTheSelfViewActionCopyAndTheCaptionLayouts() {
+        XCTAssertEqual(CallPresenter.moveSelfViewLabel, "Move self-view")
+        XCTAssertEqual(
+            CallStyle.tileCaption,
+            CallStyle.CaptionLayout(inset: CallStyle.captionInset, padding: CallStyle.captionPadding, minScale: 1)
+        )
+        XCTAssertFalse(CallStyle.tileCaption.shrinks, "the artboard's tile captions shrank")
+        XCTAssertEqual(CallStyle.selfViewCaption.inset, MsgrMetric.callSelfViewCaptionInset)
+        XCTAssertEqual(CallStyle.selfViewCaption.padding, MsgrMetric.callSelfViewCaptionPadding)
+        XCTAssertEqual(CallStyle.selfViewCaption.minScale, MsgrMetric.callSelfViewCaptionMinScale)
+        XCTAssertTrue(CallStyle.selfViewCaption.shrinks)
+        XCTAssertNil(CallStyle.tileCaption.maxSize, "the artboard's tile captions stopped growing with Dynamic Type")
+        XCTAssertEqual(CallStyle.selfViewCaption.maxSize, MsgrMetric.callSelfViewCaptionMaxSize)
+        XCTAssertGreaterThan(MsgrMetric.callSelfViewCaptionMaxSize, CallStyle.captionSize, "the caption never grows")
+        XCTAssertEqual(CallStyle.initialsMinScale, MsgrMetric.callTileInitialsMinScale)
+    }
 }

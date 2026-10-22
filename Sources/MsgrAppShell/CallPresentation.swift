@@ -150,21 +150,44 @@ public final class CallPresentation {
     }
 }
 
+/// Where the call screen's Accept / End go first (MSGR-8.5-IOS): the system call UI, when it shows that call, so
+/// CallKit owns the call's audio session and its own UI stays in step; each closure answers false when it does not
+/// (no CallKit adapter: `swift test`, a UI-test launch, a call the system refused), and the screen acts on the
+/// coordinator directly.
+struct SystemCallRouting: Sendable {
+    let answer: @MainActor @Sendable (_ callId: String) -> Bool
+    let end: @MainActor @Sendable (_ callId: String) -> Bool
+
+    /// The process's CallKit bridge (`CallKitHub`).
+    static let callKit = SystemCallRouting(
+        answer: { callId in CallKitHub.resolve()?.requestAnswer(callId: callId) ?? false },
+        end: { callId in CallKitHub.resolve()?.requestEnd(callId: callId) ?? false }
+    )
+}
+
 /// The call screen's seam, filled with the coordinator and scoped to one `callId`, so a stale screen can never act on
-/// another call.
+/// another call. Accept and End go through the system call UI when it shows the call (MSGR-8.5-IOS), which performs
+/// them on the same coordinator; mute goes to the coordinator, and the CallKit bridge mirrors it.
 struct CoordinatorCallControls: CallSessionControlling {
     let coordinator: CallCoordinator
     let callId: String
+    var system: SystemCallRouting = .callKit
 
     func setMuted(_ muted: Bool) async {
         await coordinator.setMuted(muted, callId: callId)
     }
 
     func end() async {
+        if await system.end(callId) {
+            return
+        }
         await coordinator.hangup(callId: callId)
     }
 
     func accept() async {
+        if await system.answer(callId) {
+            return
+        }
         await coordinator.accept(callId: callId)
     }
 

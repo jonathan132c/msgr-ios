@@ -11,7 +11,8 @@ import MsgrCore
 /// - A video call (MSGR-8.4-IOS) asks `CameraAuthorizing` for access when it is placed or accepted, before its peer
 ///   connection exists. Denied access leaves the call audio-usable with the camera `.denied`: the video track is never
 ///   enabled and `.camera(.on)` is never published for it. `.on` is published only after the peer connection's video
-///   track was enabled. A voice call never touches the video seam.
+///   track was enabled AND reported its capture live (MSGR-11.42-IOS). The camera starts only after the offer /
+///   answer was sent, so its cold start never delays negotiation. A voice call never touches the video seam.
 /// - At most one call is active. An offer with another `callId` while one is active gets exactly ONE `busy` for that
 ///   `callId` (repeats are not answered again) and the active call — its peer connection, phase and tracks — is not
 ///   touched.
@@ -82,9 +83,11 @@ public actor CallCoordinator: CallEnvelopeHandling {
         }
         let id = UUID()
         subscribers[id] = continuation
+        // Weak in the Task too: a strong capture made this unsubscribe the coordinator's LAST owner once its
+        // consumers were gone, so the coordinator — and the database its signaling holds — was released on a
+        // cooperative thread at an arbitrary later point (under `swift test`, racing SQLCipher's exit-time shutdown).
         continuation.onTermination = { [weak self] _ in
-            guard let self else { return }
-            Task { await self.unsubscribe(id) }
+            Task { [weak self] in await self?.unsubscribe(id) }
         }
         return stream
     }
@@ -167,6 +170,9 @@ public actor CallCoordinator: CallEnvelopeHandling {
         try requireActiveCall(session.callId)
         await localDescriptionSent(session.callId)
         try requireActiveCall(session.callId)
+        // MSGR-11.42-IOS: the offer is out; now start the camera (a no-op for a voice call).
+        await reconcileVideo(callId: session.callId)
+        try requireActiveCall(session.callId)
         return session
     }
 
@@ -194,6 +200,8 @@ public actor CallCoordinator: CallEnvelopeHandling {
             }
             try await signaling.sendCall(content, to: call.session.peerAci)
             await localDescriptionSent(callId)
+            // MSGR-11.42-IOS: the answer is out; now start the camera (a no-op for a voice call).
+            await reconcileVideo(callId: callId)
         } catch {
             await finish(callId, reason: .failed, notifyPeer: true)
         }
@@ -249,10 +257,8 @@ public actor CallCoordinator: CallEnvelopeHandling {
         active = call
         await reconcileAudio(callId: session.callId)
         guard active?.session.callId == session.callId else { throw CallStartFailure.peerConnectionFailed }
-        if session.video {
-            await reconcileVideo(callId: session.callId)
-            guard active?.session.callId == session.callId else { throw CallStartFailure.peerConnectionFailed }
-        }
+        // The camera starts only once the offer / answer is out (`startCall`, `accept`): its cold start never
+        // delays negotiation (MSGR-11.42-IOS).
     }
 
     /// Ends `callId` if it is the active call: tells the peer (`notifyPeer`), closes the peer connection (media
