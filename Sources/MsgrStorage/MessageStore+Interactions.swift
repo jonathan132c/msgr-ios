@@ -73,6 +73,7 @@ public extension MessageStore {
                   Self.isWithinEditWindow(original: original, edit: timestamp)
             else { throw MsgrStorageError.editNotAllowed }
             try Self.replaceBody(db, messageID: messageID, body: body, at: timestamp)
+            try Self.invalidateLinkPreview(db, messageID: messageID, body: body, files: attachmentFiles)
             return original
         }
     }

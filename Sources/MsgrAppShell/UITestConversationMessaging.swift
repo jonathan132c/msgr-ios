@@ -16,7 +16,10 @@
     /// sent outgoing message.
     struct UITestConversationMessaging: ConversationMessaging {
         let database: LaunchDatabase
+        /// The launch's throwaway encrypted attachment store: a sent card's thumbnail is sealed into it
+        /// (MSGR-5.13-IOS, `UITestConversationMessaging+LinkPreview`).
         var attachmentStore: EncryptedAttachmentStore?
+        let encryptedPreviewRelay = EncryptedPreviewUITestRelay()
 
         /// How many history messages the scroll fixture adds after the artboard chat: at least 80 (MSGR-4.12-IOS),
         /// `scroll-history-0` the oldest and `scroll-history-83` the newest.
@@ -31,7 +34,15 @@
         static let receivePrefix = "/receive "
         static let receiveOtherPrefix = "/receive-other "
 
+        /// The scrolling regressions' launch (`-msgr-ui-test-scroll`) and the link-preview launch
+        /// (`-msgr-ui-test-link-preview`, MSGR-5.13-IOS) send through local storage.
         static var isActive: Bool {
+            UITestLaunchMode.isActive()
+                && (ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-scroll") || linkPreviewMode != nil)
+        }
+
+        /// Whether the scroll fixture's history is seeded (only with `-msgr-ui-test-scroll`).
+        static var seedsScrollHistory: Bool {
             UITestLaunchMode.isActive() && ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-scroll")
         }
 
@@ -66,7 +77,7 @@
         /// Each body's first line is "Scroll history <index>". With `-msgr-ui-test-scroll mixed` it seeds the
         /// mixed-content history instead.
         static func seed(_ database: MsgrDatabase) throws(MsgrStorageError) {
-            guard isActive else { return }
+            guard seedsScrollHistory else { return }
             let store = ConversationStore(database: database)
             if isMixed {
                 try ConversationFixture.seedMixedHistory(
@@ -100,7 +111,28 @@
             return (["Scroll history \(index)"] + extra).joined(separator: "\n")
         }
 
-        func sendText(conversationID: String, body: String, quoteMessageID _: String?) async throws {
+        func sendText(
+            conversationID: String,
+            body: String,
+            quoteMessageID _: String?,
+            linkPreview: LinkPreviewDraft?
+        ) async throws {
+            if Self.linkPreviewMode != nil || linkPreview != nil {
+                try await encryptedPreviewRelay.send(
+                    body: body,
+                    preview: linkPreview.map {
+                        OutgoingLinkPreview(
+                            url: $0.url.absoluteString,
+                            title: $0.title,
+                            description: $0.description,
+                            image: nil
+                        )
+                    },
+                    receiver: database.database(), peerAci: ConversationFixture.peerAci,
+                    localAci: ConversationFixture.selfAci
+                )
+                return
+            }
             let now = Int64(Date().timeIntervalSince1970 * 1000)
             if body.hasPrefix(Self.receiveOtherPrefix) {
                 let text = String(body.dropFirst(Self.receiveOtherPrefix.count))
@@ -116,7 +148,13 @@
                 try perform(event, conversationID: conversationID, store: store)
                 return
             }
-            let id = try store.insertOutgoing(conversationID: conversationID, body: body, quote: nil, timestamp: now)
+            let id = try store.insertOutgoingText(
+                conversationID: conversationID,
+                body: body,
+                quote: nil,
+                timestamp: now,
+                linkPreview: storedLinkPreview(linkPreview, body: body)
+            ).id
             try store.markSent(messageID: id)
         }
 

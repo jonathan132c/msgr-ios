@@ -48,6 +48,10 @@ struct AppEnvironment: Sendable {
     let profiles: ProfileHub
     let attachmentStore: EncryptedAttachmentStore
     let attachmentTransport: any AttachmentObjectTransport
+    /// The sender's Generate preview fetch (MSGR-5.13-IOS): ONE `LinkPreviewFetcher` (its own ephemeral session, never
+    /// the relay client) shared by every conversation screen's `LiveConversationMessaging`. A `var` only so wiring
+    /// tests can inject a counting fake through this production path; a UI-test launch never reaches it.
+    var linkMetadata: any LinkMetadataFetching = LinkPreviewFetcher()
     /// The one in-flight set every `AttachmentDownloader` shares (delivery's and each conversation screen's), so
     /// overlapping download passes fetch each file once.
     let attachmentDownloads = AttachmentDownloadClaims()

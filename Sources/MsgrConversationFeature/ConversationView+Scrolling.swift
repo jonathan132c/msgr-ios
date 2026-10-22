@@ -77,6 +77,18 @@ extension ConversationScrollState.Sample {
 }
 
 extension View {
+    /// Keep short chats bottom-aligned where SwiftUI supports an alignment-only anchor. Initial placement and
+    /// content-size changes belong to the explicit row/edge follow below: an automatic bottom anchor competes
+    /// with lazy rich-row realization on iOS 17 and can leave a restored preview below the reachable viewport.
+    @ViewBuilder
+    func conversationShortContentAlignment() -> some View {
+        if #available(iOS 18, macOS 15, *) {
+            defaultScrollAnchor(.bottom, for: .alignment)
+        } else {
+            self
+        }
+    }
+
     /// Scrolls the message list to the end of the messages for a new last message (MSGR-4.11-IOS: once SwiftUI has
     /// installed the new rows, after a yield) and for each new re-pin `request` of the coordinator (once SwiftUI has
     /// laid out the resized viewport, after a yield, unless a finger is on the list). On iOS 18 and later each

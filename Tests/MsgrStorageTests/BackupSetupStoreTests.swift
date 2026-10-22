@@ -25,8 +25,8 @@ final class BackupSetupStoreTests: XCTestCase {
         return try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
     }
 
-    func testV13IsTheLastMigrationAndStartsBackupsOffWithNoTier() throws {
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v13_backups")
+    func testV13PrecedesV14AndStartsBackupsOffWithNoTier() throws {
+        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(2)), ["v13_backups", "v14_link_previews"])
         let database = try open()
         let applied = try database.queue.read { db in try MsgrMigrations.migrator.appliedIdentifiers(db) }
         XCTAssertTrue(applied.contains("v13_backups"))

@@ -28,6 +28,8 @@ private let shippedMigrationOrder = [
     "v12_message_previews",
     // MSGR-9.3-IOS: appended after v12_message_previews.
     "v13_backups",
+    // MSGR-5.13-IOS: appended after that.
+    "v14_link_previews",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

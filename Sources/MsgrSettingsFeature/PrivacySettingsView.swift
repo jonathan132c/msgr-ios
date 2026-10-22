@@ -164,6 +164,8 @@ public struct PrivacySettingsView: View {
             return Binding(get: { model.preferences.readReceipts }, set: { model.setReadReceipts($0) })
         case .typingIndicators:
             return Binding(get: { model.preferences.typingIndicators }, set: { model.setTypingIndicators($0) })
+        case .linkPreviews:
+            return Binding(get: { model.preferences.linkPreviews }, set: { model.setLinkPreviews($0) })
         case .appLock:
             return Binding(
                 get: { model.preferences.appLock },

@@ -106,8 +106,9 @@ extension MessageSender {
         let sealed: SealedAttachment
     }
 
-    /// Seals `content` into `outbox`, asks for an upload URL for exactly its ciphertext length and PUTs it there.
-    private func upload(
+    /// Seals `content` into `outbox`, asks for an upload URL for exactly its ciphertext length and PUTs it there (also
+    /// a link preview's thumbnail, MSGR-5.13-IOS).
+    func upload(
         _ content: OutgoingAttachmentSource.Content,
         through outbox: URL,
         key: Data,
@@ -242,7 +243,7 @@ extension MessageSender {
 
     /// The sender's own copy, re-sealed under a fresh per-file key; nil when it could not be written (the message is
     /// still sent, and its row reads as failed on this device).
-    private func keepLocalCopy(of content: OutgoingAttachmentSource.Content) -> AttachmentLocalFile? {
+    func keepLocalCopy(of content: OutgoingAttachmentSource.Content) -> AttachmentLocalFile? {
         switch content {
         case let .data(data): try? attachmentStore.storeOutgoing(plaintext: data)
         case let .file(url): try? attachmentStore.storeOutgoing(fileAt: url)

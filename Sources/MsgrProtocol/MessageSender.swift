@@ -77,11 +77,15 @@ public actor MessageSender {
     /// to every device of the peer and marks it `sent`. Returns the message id. On a failure the row stays pending.
     /// With a disappearing-message timer on the conversation (MSGR-5.3-IOS) the document carries it as
     /// `expireTimerSeconds`, so the peer counts down with the sender's timer, and the row expires `timer` after send.
+    /// MSGR-5.13-IOS: `linkPreview` (the sender's own Generate preview result) goes into the document's `linkPreview`
+    /// and is stored with the row — only when its url is one of the body's links, else the text is sent alone; its
+    /// thumbnail goes through the attachment pipeline, and a thumbnail that cannot be sent leaves a card without one.
     @discardableResult
     public func sendText(
         conversationID: String,
         body: String,
-        quoteMessageID: String? = nil
+        quoteMessageID: String? = nil,
+        linkPreview: OutgoingLinkPreview? = nil
     ) async throws(MessageSendFailure) -> String {
         let local = try localAddress()
         let recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
@@ -96,16 +100,17 @@ public actor MessageSender {
                 text: reference.text
             )
         }
+        // Reserve this text’s position before an upload can let another send enter the actor.
         let timestamp = nextTimestamp()
+        let card = await preparedLinkPreview(linkPreview, body: body)
         // One timer read, in the inserting transaction: the document carries exactly the timer the row stored.
-        let inserted = try storage {
-            try messages.insertOutgoingText(
-                conversationID: conversationID,
-                body: body,
-                quote: quote,
-                timestamp: timestamp
-            )
-        }
+        let inserted = try insertOutgoingText(
+            conversationID: conversationID,
+            body: body,
+            quote: quote,
+            timestamp: timestamp,
+            card: card
+        )
         let document = ContentDocument.text(
             timestamp: timestamp,
             body: body,
@@ -117,7 +122,8 @@ public actor MessageSender {
                 )
             },
             profileKey: localProfileKey(),
-            expireTimerSeconds: inserted.timerSeconds
+            expireTimerSeconds: inserted.timerSeconds,
+            linkPreview: card?.document
         )
         try await submit(document, timestamp: timestamp, to: recipient)
         try storage { try messages.markSent(messageID: inserted.id) }

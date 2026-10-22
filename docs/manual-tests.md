@@ -196,6 +196,36 @@ can produce it on a simulator.
   (`xattr -l` shows `com.apple.metadata:com_apple_backup_excludeItem`), and the view-once photo's file is gone.
 - Nothing about the attachments (keys, URLs, file names) appears in the Xcode console or the device log.
 
+## MSGR-5.13-IOS — two-device link-preview round trip
+
+Optional live check against a local msgr-server with the attachment routes and an object store, plus a public https
+page with `og:title`, `og:description` and `og:image`. `MessageSenderLinkPreviewTests`, `LinkPreviewFetcherTests`,
+`LinkPreviewContentTests`, `LinkPreviewStorageTests` and `LinkPreviewWiringTests` prove the same path in-process on
+every `swift test`; `ConversationLinkPreviewUITests` covers the simulator UI (generate, send, restart, tap).
+
+**Actions**
+
+1. Do steps 1–3 of "MSGR-4.6-IOS — two-device text round trip" (A and B registered, A's conversation with B open).
+   On B run a proxy (e.g. Charles, or `tcpdump` on the Mac's bridge) that logs every host B's phone contacts.
+2. On A type a message containing the page's https link. Tap **Generate preview**; wait for the card; tap **Send**.
+3. On A type another link, tap **Generate preview**, then **Remove link preview** while it loads, then **Send**.
+4. On A: Settings → Privacy → turn **Generate link previews** off; type a link: no Generate preview is offered.
+5. On B open the conversation; force-quit and relaunch msgr; open it again. Tap the card.
+6. Set the conversation's timer to 30 seconds, repeat step 2, read it on B and wait for it to disappear; then
+   download B's container (Xcode → Devices and Simulators) and list `Application Support/attachments/`.
+
+**Expected observation**
+
+- Step 2: the card shows hostname, title, optional description and thumbnail on both phones; the server log shows only
+  `POST /attachments/upload-url`, the object PUT and `PUT /messages` from A — never the linked site's host, which only
+  A's phone contacted, and only after the tap.
+- Step 3: the text arrives on B without a card; A's proxy shows the fetch cancelled.
+- Step 4: no request to the linked site leaves A at all.
+- Step 5: B's proxy shows no request to the linked site or the image host — only the relay's download-url / object
+  GET; the card survives the relaunch; the tap opens the linked page in Safari, the message text unchanged.
+- Step 6: after expiry the message, its card and its thumbnail's sealed file are gone from both phones.
+- Nothing of the URL, the title or the body appears in the Xcode console or the device log.
+
 ## MSGR-4.7-IOS — APNs sandbox wake
 
 The one live-delivery path `swift test` cannot reach: a real APNs content-available push waking a backgrounded app.

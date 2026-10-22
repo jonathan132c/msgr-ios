@@ -99,7 +99,7 @@ public final class PrivacySettingsModel {
         }
     }
 
-    /// The four sections and twelve rows the screen draws.
+    /// The four sections and thirteen rows the screen draws.
     public var sections: [PrivacySection] {
         PrivacyRowPresenter.sections(
             preferences: preferences, account: account, hasDiscoverabilityChoice: hasDiscoverabilityChoice
@@ -119,6 +119,11 @@ public final class PrivacySettingsModel {
 
     public func setTypingIndicators(_ isOn: Bool) {
         update { $0.typingIndicators = isOn }
+    }
+
+    /// "Generate link previews" (MSGR-5.13-IOS): whether the composer offers Generate preview at all.
+    public func setLinkPreviews(_ isOn: Bool) {
+        update { $0.linkPreviews = isOn }
     }
 
     public func setBlockScreenshots(_ isOn: Bool) {

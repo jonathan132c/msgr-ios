@@ -10,8 +10,15 @@ import MsgrCore
 /// and never sees the plaintext leave. No method takes an aci: the implementation resolves the peer from the
 /// conversation id, so the screen never holds one.
 public protocol ConversationMessaging: Sendable {
-    /// Stores and sends `body` (quoting `quoteMessageID` when given) to the conversation's peer.
-    func sendText(conversationID: String, body: String, quoteMessageID: String?) async throws
+    /// Stores and sends `body` (quoting `quoteMessageID` when given) to the conversation's peer, with `linkPreview` —
+    /// the draft's generated card (MSGR-5.13-IOS), nil for a text-only send — inside the encrypted document. No
+    /// default: every implementation must decide what it does with a card.
+    func sendText(
+        conversationID: String,
+        body: String,
+        quoteMessageID: String?,
+        linkPreview: LinkPreviewDraft?
+    ) async throws
     /// The conversation is on screen and the app is active: send read receipts (when on) and mark unread rows read.
     func conversationViewed(conversationID: String) async throws
     /// Tell the peer typing started or stopped (when Typing indicators is on).
@@ -61,6 +68,16 @@ public protocol ConversationMessaging: Sendable {
     /// Places a video call to the conversation's 1:1 peer through the same call coordinator (camera access asked in
     /// context; denied leaves an audio call) and presents the call screen. Throws like `startVoiceCall`.
     func startVideoCall(conversationID: String) async throws
+
+    // MARK: MSGR-5.13-IOS
+
+    /// Whether the composer may offer Generate preview: the stored "Generate link previews" preference. False while
+    /// it cannot be read (fail closed: no fetch).
+    func linkPreviewsEnabled() async -> Bool
+    /// Fetches `url`'s preview metadata on THIS device, only because the user tapped Generate preview. Throws
+    /// `LinkPreviewRefusal` — never an underlying error — and refuses (`.disabled`) without fetching while the
+    /// preference is off or unreadable. Cancelling the calling task stops the fetch (`CancellationError`).
+    func generateLinkPreview(conversationID: String, url: URL) async throws -> LinkPreviewDraft
 }
 
 public extension ConversationMessaging {
@@ -132,7 +149,12 @@ public enum AttachmentSendRefusal: Error, Equatable, Sendable {
 public struct NoopConversationMessaging: ConversationMessaging {
     public init() {}
 
-    public func sendText(conversationID _: String, body _: String, quoteMessageID _: String?) async throws {}
+    public func sendText(
+        conversationID _: String,
+        body _: String,
+        quoteMessageID _: String?,
+        linkPreview _: LinkPreviewDraft?
+    ) async throws {}
 
     public func conversationViewed(conversationID _: String) async throws {}
 
@@ -168,4 +190,13 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func startVoiceCall(conversationID _: String) async throws {}
 
     public func startVideoCall(conversationID _: String) async throws {}
+
+    /// Never offers Generate preview: nothing here may reach a linked site.
+    public func linkPreviewsEnabled() async -> Bool {
+        false
+    }
+
+    public func generateLinkPreview(conversationID _: String, url _: URL) async throws -> LinkPreviewDraft {
+        throw LinkPreviewRefusal.disabled
+    }
 }

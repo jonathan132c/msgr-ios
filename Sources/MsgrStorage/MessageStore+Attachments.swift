@@ -188,22 +188,30 @@ extension MessageStore {
         return .storedAttachment(messageID: id, conversationID: conversationID)
     }
 
-    static func insertAttachments(_ db: Database, messageID: String, _ attachments: [NewAttachment]) throws {
-        for (position, attachment) in attachments.enumerated() {
+    /// Inserts `attachments` in order from `firstPosition`; `role` is `fileRole` for an ordinary file and
+    /// `linkPreviewRole` for a card's thumbnail (MSGR-5.13-IOS).
+    static func insertAttachments(
+        _ db: Database,
+        messageID: String,
+        _ attachments: [NewAttachment],
+        role: String = MessageStore.fileRole,
+        firstPosition: Int = 0
+    ) throws {
+        for (offset, attachment) in attachments.enumerated() {
             try db.execute(
                 sql: """
                 INSERT INTO attachments (
                     message_id, position, remote_id, content_type, file_name, size, duration_ms, width, height,
-                    view_once, digest, transport_key, transport_nonce, local_file, file_key, file_nonce, state
+                    view_once, digest, transport_key, transport_nonce, local_file, file_key, file_nonce, state, role
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 arguments: [
-                    messageID, position, attachment.remoteID?.lowercased(), attachment.contentType,
+                    messageID, firstPosition + offset, attachment.remoteID?.lowercased(), attachment.contentType,
                     attachment.fileName, attachment.size, attachment.durationMs, attachment.width,
                     attachment.height, attachment.viewOnce, attachment.digest, attachment.transportKey,
                     attachment.transportNonce, attachment.localFile?.fileID, attachment.localFile?.key,
-                    attachment.localFile?.nonce, attachment.state.rawValue,
+                    attachment.localFile?.nonce, attachment.state.rawValue, role,
                 ]
             )
         }
@@ -214,7 +222,8 @@ extension MessageStore {
         Array(repeating: "?", count: count).joined(separator: ", ")
     }
 
-    /// The descriptors of `messageIDs`' files, by message id, each list in document order.
+    /// The descriptors of `messageIDs`' files, by message id, each list in document order. Only ordinary files: a
+    /// link-preview thumbnail (MSGR-5.13-IOS) belongs to its card, never to the bubble's attachments.
     static func descriptors(_ db: Database, messageIDs: [String]) throws -> [String: [AttachmentDescriptor]] {
         guard !messageIDs.isEmpty else { return [:] }
         let rows = try Row.fetchAll(
@@ -222,7 +231,7 @@ extension MessageStore {
             sql: """
             SELECT message_id, position, content_type, file_name, size, duration_ms, width, height, view_once, state,
                 waveform
-            FROM attachments WHERE message_id IN (\(placeholders(messageIDs.count)))
+            FROM attachments WHERE role = '\(fileRole)' AND message_id IN (\(placeholders(messageIDs.count)))
             ORDER BY message_id, position
             """,
             arguments: StatementArguments(messageIDs)

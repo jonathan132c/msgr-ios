@@ -1,0 +1,47 @@
+{
+  "contract": "MSGR-5.13-IOS / MSGR-5.12-ANDROID shared linkPreview fixture (docs/content-schema.md, Link previews). Each document is a v1 content document; canonical ones must re-encode to exactly these bytes (sorted keys, no whitespace, slashes unescaped).",
+  "vectors": [
+    {
+      "name": "full",
+      "canonical": true,
+      "expect": {"url": "https://news.example/a?b=1", "title": "Headline", "description": "Short summary.", "image": true},
+      "document": {"body": "Read this: https://news.example/a?b=1", "kind": "text", "linkPreview": {"description": "Short summary.", "image": {"attachmentId": "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e", "contentType": "image/jpeg", "digest": "ERERERERERERERERERERERERERERERERERERERERERE=", "height": 360, "key": "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=", "nonce": "MzMzMzMzMzMzMzMz", "size": 20480, "viewOnce": false, "width": 640}, "title": "Headline", "url": "https://news.example/a?b=1"}, "timestamp": 1800000000000, "v": 1}
+    },
+    {
+      "name": "minimal",
+      "canonical": true,
+      "expect": {"url": "https://news.example/a?b=1", "title": null, "description": null, "image": false},
+      "document": {"body": "Read this: https://news.example/a?b=1", "kind": "text", "linkPreview": {"url": "https://news.example/a?b=1"}, "timestamp": 1800000000000, "v": 1}
+    },
+    {
+      "name": "malformedPreview",
+      "canonical": false,
+      "expect": null,
+      "document": {"body": "Read this: https://news.example/a?b=1", "kind": "text", "linkPreview": "not an object", "timestamp": 1800000000000, "v": 1}
+    },
+    {
+      "name": "httpURL",
+      "canonical": false,
+      "expect": null,
+      "document": {"body": "Read this: http://news.example/a", "kind": "text", "linkPreview": {"url": "http://news.example/a"}, "timestamp": 1800000000000, "v": 1}
+    },
+    {
+      "name": "malformedImage",
+      "canonical": false,
+      "expect": {"url": "https://news.example/a?b=1", "title": "Headline", "description": null, "image": false},
+      "document": {"body": "Read this: https://news.example/a?b=1", "kind": "text", "linkPreview": {"image": {"attachmentId": "not-a-uuid", "key": 7}, "title": "Headline", "url": "https://news.example/a?b=1"}, "timestamp": 1800000000000, "v": 1}
+    },
+    {
+      "name": "unknownFields",
+      "canonical": false,
+      "expect": {"url": "https://news.example/a?b=1", "title": null, "description": null, "image": false},
+      "document": {"body": "Read this: https://news.example/a?b=1", "futureField": 1, "kind": "text", "linkPreview": {"siteName": "News", "title": 42, "url": "https://news.example/a?b=1"}, "timestamp": 1800000000000, "v": 1, "zz": {"nested": true}}
+    },
+    {
+      "name": "urlAbsentFromBody",
+      "canonical": true,
+      "expect": {"url": "https://elsewhere.example/", "title": "Bait", "description": null, "image": false, "matchesBody": false},
+      "document": {"body": "Read this: https://news.example/a?b=1", "kind": "text", "linkPreview": {"title": "Bait", "url": "https://elsewhere.example/"}, "timestamp": 1800000000000, "v": 1}
+    }
+  ]
+}

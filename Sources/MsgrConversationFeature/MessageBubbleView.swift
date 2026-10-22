@@ -13,6 +13,9 @@ import SwiftUI
 ///
 /// MSGR-5.11-IOS: http(s) links in the body are underlined, tappable spans (`MessageLinks`); Copy still copies the
 /// original body, and the long-press menu and swipe-to-quote work on a linked bubble as on any other.
+///
+/// MSGR-5.13-IOS: a text with a link-preview card draws it under the body (`MessageLinkPreviewView`), from the stored
+/// preview only; a tap on the card opens its persisted url like a link tap.
 struct MessageBubbleView: View {
     let row: ConversationRow
     let model: ConversationModel
@@ -156,6 +159,11 @@ struct MessageBubbleView: View {
                     .accessibilityActions { linkActions }
                     .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
                     .accessibilityIdentifier("message-body-\(row.id)")
+            }
+            if let card = row.linkPreview {
+                // MSGR-5.13-IOS: the persisted card, under the untouched body.
+                MessageLinkPreviewView(messageID: row.id, card: card, outgoing: outgoing, model: model)
+                    .layoutValue(key: BubblePart.self, value: .fillsWidth)
             }
             Text(row.caption)
                 .font(ConversationStyle.statusFont)

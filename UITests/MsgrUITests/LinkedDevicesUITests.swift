@@ -106,18 +106,32 @@ final class LinkedDevicesUITests: XCTestCase {
     }
 
     /// The element with `identifier`, whatever its type: waited for (bounded, on its own existence) and scrolled
-    /// into view, at most three swipes, so its frame is on screen. One that never appears is returned as it is, so an
-    /// absence can be asserted.
+    /// into view, at most three swipes, so its frame is on screen and clear of the tab bar. One that never appears is
+    /// returned as it is, so an absence can be asserted.
     @MainActor
     private static func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         guard element.waitForExistence(timeout: 5) else { return element }
         var swipes = 0
-        while !element.isHittable, swipes < 3 {
+        while !isClear(element, in: app), swipes < 3 {
             app.swipeUp()
             swipes += 1
         }
+        XCTAssertTrue(isClear(element, in: app), "\(identifier) is not fully visible for interaction")
         return element
+    }
+
+    /// Whether `element` can take a tap: hittable AND not under the floating tab bar, which content scrolls beneath
+    /// (a row there still reads hittable, but a tap on it lands on the bar).
+    @MainActor
+    private static func isClear(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        guard element.isHittable else { return false }
+        let scrollView = app.scrollViews.firstMatch
+        let viewport = scrollView.exists ? scrollView.frame.intersection(app.frame) : app.frame
+        guard !viewport.isEmpty, viewport.contains(element.frame) else { return false }
+        let tabBar = app.tabBars.firstMatch
+        guard tabBar.exists else { return true }
+        return element.frame.maxY <= tabBar.frame.minY
     }
 
     /// Whether `identifier` is absent right now (no wait: the screen already settled on what it lists).

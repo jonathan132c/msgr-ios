@@ -50,15 +50,24 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public var senderName: String?
     /// The message's files, formatted (MSGR-5.5-IOS); empty for a text or a system row.
     public var attachments: [AttachmentRowContent] = []
+    /// The text's link-preview card (MSGR-5.13-IOS), or nil.
+    public var linkPreview: LinkPreviewCardContent?
     /// Whether the row can be swiped to quote: texts, and attachment messages that carry a caption.
     public var isQuotable: Bool {
         kind != .system && (attachments.isEmpty || !text.isEmpty)
     }
 
-    /// `<attachments>, <text>, <caption>` (plus `, replying to <author>: <quote>` for a quoted reply, then `, pinned`
-    /// and the reactions).
+    /// `<attachments>, <text>, <link preview>, <caption>` (plus `, replying to <author>: <quote>` for a quoted reply,
+    /// then `, pinned` and the reactions).
     public var accessibilityLabel: String {
-        let content = (attachments.map(\.label) + (text.isEmpty ? [] : [text])).joined(separator: ", ")
+        var parts = attachments.map(\.label)
+        if !text.isEmpty {
+            parts.append(text)
+        }
+        if let linkPreview {
+            parts.append(linkPreview.label)
+        }
+        let content = parts.joined(separator: ", ")
         var label = caption.isEmpty ? content : "\(content), \(caption)"
         if let senderName {
             label = "\(senderName): \(label)"
@@ -199,6 +208,10 @@ public struct ConversationPresenter: Sendable {
             ReactionPill(emoji: $0.emoji, count: $0.count, isMine: $0.includesMine)
         }
         row.senderName = outgoing ? nil : message.senderName
+        row.linkPreview = message.linkPreview.flatMap { preview in
+            guard LinkPreviewRules.previewURLMatchesBody(url: preview.url, body: message.body ?? "") else { return nil }
+            return Self.linkPreviewCard(preview)
+        }
         return row
     }
 
