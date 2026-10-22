@@ -26,6 +26,27 @@ public enum BackupEnrollmentFailure: Error, Equatable, Sendable {
 /// - The 40-byte recovery key and its written form are never stored or logged: they are used to derive and dropped.
 /// - The request carries no device credential (a backup belongs to the recovery key, not the account).
 public struct BackupEnroller: Sendable {
+    /// Shared across recreated setup models. A pending setup owns the whole registration/storage transaction;
+    /// another setup must retry after it finishes, rather than overwrite keys from an out-of-order response.
+    private static let enrollment = EnrollmentOwnership()
+
+    private final class EnrollmentOwnership: @unchecked Sendable {
+        private let lock = NSLock()
+        private var active = false
+
+        func acquire() -> Bool {
+            lock.withLock {
+                guard !active else { return false }
+                active = true
+                return true
+            }
+        }
+
+        func release() {
+            lock.withLock { active = false }
+        }
+    }
+
     /// The Keychain items one enrollment owns.
     public static let items: [KeychainItem] = [.backupId, .backupAuthKey, .backupArchiveKey]
 
@@ -39,7 +60,13 @@ public struct BackupEnroller: Sendable {
 
     /// Registers the backup `recoveryKey` derives and stores its keys; returns the derived keys.
     @discardableResult
-    public func enroll(_ recoveryKey: RecoveryKey) async throws(BackupEnrollmentFailure) -> BackupKeys {
+    public func enroll(
+        _ recoveryKey: RecoveryKey,
+        persist: @Sendable () throws -> Void = {}
+    ) async throws(BackupEnrollmentFailure) -> BackupKeys {
+        guard Self.enrollment.acquire() else { throw .refused }
+        defer { Self.enrollment.release() }
+        try prepareKeychain()
         let keys: BackupKeys
         do {
             keys = try BackupKeys(recoveryKey: recoveryKey)
@@ -53,25 +80,72 @@ public struct BackupEnroller: Sendable {
         } catch {
             throw .network
         }
+        guard !Task.isCancelled else { throw .network }
+        try store(keys, persist: persist)
+        return keys
+    }
+
+    private func prepareKeychain() throws(BackupEnrollmentFailure) {
+        // Setup does not replace an enrolled backup. Refuse even a partial prior key set, so a failed
+        // replacement can never roll back by deleting committed recovery material.
         do {
+            if let pending = try keychain.get(.backupEnrollmentPending) {
+                guard pending == Data([1]) else { throw BackupEnrollmentFailure.keychainUnavailable }
+                for item in Self.items {
+                    try keychain.delete(item)
+                }
+                try keychain.delete(.backupEnrollmentPending)
+            }
+            for item in Self.items where try keychain.get(item) != nil {
+                throw BackupEnrollmentFailure.refused
+            }
+        } catch let failure as BackupEnrollmentFailure {
+            throw failure
+        } catch {
+            throw .keychainUnavailable
+        }
+    }
+
+    private func store(_ keys: BackupKeys, persist: @Sendable () throws -> Void) throws(BackupEnrollmentFailure) {
+        do {
+            // Write-ahead marker survives interrupted or failed rollback across app launches. It
+            // authorizes retry cleanup only for this unfinished setup, never a committed backup.
+            try keychain.set(Data([1]), for: .backupEnrollmentPending)
             try keychain.set(keys.backupId, for: .backupId)
             try keychain.set(keys.authKeyBytes, for: .backupAuthKey)
             try keychain.set(keys.archiveKey, for: .backupArchiveKey)
+            // The shell's synchronous preferences commit belongs to the same exclusive transaction.
+            try persist()
+            try keychain.delete(.backupEnrollmentPending)
         } catch {
-            for item in Self.items {
-                try? keychain.delete(item)
-            }
+            rollbackUncommittedItems()
             throw .keychainUnavailable
         }
-        return keys
+    }
+
+    private func rollbackUncommittedItems() {
+        var cleaned = true
+        for item in Self.items {
+            do {
+                try keychain.delete(item)
+            } catch {
+                cleaned = false
+            }
+        }
+        if cleaned {
+            try? keychain.delete(.backupEnrollmentPending)
+        }
     }
 
     /// The stored backup keys, or nil when this device has none (never enrolled, or a partial write).
     public static func storedKeys(in keychain: any KeychainStoring) throws(BackupKeyError) -> BackupKeys? {
+        guard enrollment.acquire() else { return nil }
+        defer { Self.enrollment.release() }
         let id: Data?
         let auth: Data?
         let archive: Data?
         do {
+            guard try keychain.get(.backupEnrollmentPending) == nil else { return nil }
             id = try keychain.get(.backupId)
             auth = try keychain.get(.backupAuthKey)
             archive = try keychain.get(.backupArchiveKey)

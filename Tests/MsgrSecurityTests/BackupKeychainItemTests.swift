@@ -11,14 +11,14 @@ final class BackupKeychainItemTests: XCTestCase {
             KeychainItem.allCases.map(\.rawValue),
             [
                 "deviceCredential", "identityKeyPair", "registrationId", "dbKey",
-                "backupId", "backupAuthKey", "backupArchiveKey",
+                "backupId", "backupAuthKey", "backupArchiveKey", "backupEnrollmentPending",
             ]
         )
         XCTAssertFalse(KeychainItem.allCases.contains { $0.rawValue.lowercased().contains("recovery") })
     }
 
     func testEveryBackupItemIsWrittenThisDeviceOnlyAndNeverSynchronized() {
-        for item in [KeychainItem.backupId, .backupAuthKey, .backupArchiveKey] {
+        for item in [KeychainItem.backupId, .backupAuthKey, .backupArchiveKey, .backupEnrollmentPending] {
             let query = MsgrKeychain.addAttributes(
                 service: MsgrKeychain.defaultService,
                 account: item.rawValue,

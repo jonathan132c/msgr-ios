@@ -28,16 +28,10 @@ struct LiveBackupEnrolling: BackupEnrolling {
             throw .failed
         }
         do throws(BackupEnrollmentFailure) {
-            try await BackupEnroller(client: client, keychain: keychain).enroll(key)
-        } catch {
-            throw .failed
-        }
-        do {
-            try preferences.writeBackupSetup(StoredBackupSetup(state: .pendingFirstBackup, tierIntent: tier))
-        } catch {
-            for item in BackupEnroller.items {
-                try? keychain.delete(item)
+            try await BackupEnroller(client: client, keychain: keychain).enroll(key) {
+                try preferences.writeBackupSetup(StoredBackupSetup(state: .pendingFirstBackup, tierIntent: tier))
             }
+        } catch {
             throw .failed
         }
     }

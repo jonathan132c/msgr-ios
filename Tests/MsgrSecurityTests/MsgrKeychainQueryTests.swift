@@ -41,13 +41,13 @@ final class MsgrKeychainQueryTests: XCTestCase {
         XCTAssertEqual(MsgrKeychain().service, "com.jonathanecole.msgr")
     }
 
-    /// The four registration / database accounts plus MSGR-9.3-IOS's three secure-backup accounts; never a PIN.
+    /// Registration/database, three backup keys and an unfinished-enrollment marker; never a PIN.
     func testItemsAreTheNamedAccountsAndNoPin() {
         XCTAssertEqual(
             KeychainItem.allCases.map(\.rawValue),
             [
                 "deviceCredential", "identityKeyPair", "registrationId", "dbKey",
-                "backupId", "backupAuthKey", "backupArchiveKey",
+                "backupId", "backupAuthKey", "backupArchiveKey", "backupEnrollmentPending",
             ]
         )
         XCTAssertFalse(KeychainItem.allCases.contains { $0.rawValue.lowercased().contains("pin") })

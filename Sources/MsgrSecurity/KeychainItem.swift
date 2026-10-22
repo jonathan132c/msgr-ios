@@ -29,4 +29,8 @@ public enum KeychainItem: String, CaseIterable, Sendable {
     /// MSGR-9.3-IOS: the 32 raw HKDF bytes (info `msgr-backup-archive`) the archive is sealed under. Written with
     /// `backupId`; `CredentialStore.clear()` leaves it alone.
     case backupArchiveKey
+    /// Version byte for an unfinished setup transaction. Present before derived-key writes and removed
+    /// only after keys and preferences commit. It contains no key material; a retry may clean only these
+    /// marked, uncommitted items. A committed backup never carries this marker.
+    case backupEnrollmentPending
 }

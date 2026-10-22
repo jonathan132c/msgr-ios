@@ -12,6 +12,102 @@ import XCTest
 final class BackupEnrollerTests: XCTestCase {
     private static let route = "PUT /v1/backups/auth"
 
+    private final class TransientRollbackKeychain: KeychainStoring, @unchecked Sendable {
+        let backing = InMemoryKeychain()
+        private let lock = NSLock()
+        private var failing = true
+
+        func recover() {
+            lock.withLock { failing = false }
+        }
+
+        func set(_ data: Data, account: String) throws(KeychainError) {
+            if lock.withLock({ failing && account == KeychainItem.backupArchiveKey.rawValue }) {
+                throw .unexpectedStatus(-25308)
+            }
+            try backing.set(data, account: account)
+        }
+
+        func get(account: String) throws(KeychainError) -> Data? {
+            try backing.get(account: account)
+        }
+
+        func delete(account: String) throws(KeychainError) {
+            if lock.withLock({ failing && account == KeychainItem.backupAuthKey.rawValue }) {
+                throw .unexpectedStatus(-25308)
+            }
+            try backing.delete(account: account)
+        }
+    }
+
+    func testFailedRollbackCanRecoverWithoutDeletingACommittedBackup() async throws {
+        let server = RouteStubURLProtocol.makeServer()
+        server.on(Self.route, RouteResponse(status: 204, body: Data()))
+        let keychain = TransientRollbackKeychain()
+        let key = try BackupKeysVectorTests.vectorKey()
+        let enroller = BackupEnroller(client: server.client, keychain: keychain)
+        do {
+            try await enroller.enroll(key)
+            XCTFail("the first key write must fail")
+        } catch { XCTAssertEqual(error, .keychainUnavailable) }
+        XCTAssertNotNil(try keychain.get(.backupAuthKey), "the rollback failure actually left an item")
+        keychain.recover()
+        try await enroller.enroll(key)
+        XCTAssertNotNil(try BackupEnroller.storedKeys(in: keychain))
+        XCTAssertEqual(server.requests.count, 2)
+    }
+
+    func testFailedReplacementNeverDeletesPreviouslyCommittedBackupKeys() async throws {
+        let server = RouteStubURLProtocol.makeServer()
+        server.on(Self.route, RouteResponse(status: 204, body: Data()))
+        let keychain = InMemoryKeychain()
+        let key = try BackupKeysVectorTests.vectorKey()
+        let old = try BackupKeys(recoveryKey: key)
+        try keychain.set(old.backupId, for: .backupId)
+        try keychain.set(old.authKeyBytes, for: .backupAuthKey)
+        try keychain.set(old.archiveKey, for: .backupArchiveKey)
+        enum PersistenceFailure: Error { case refused }
+        do {
+            try await BackupEnroller(client: server.client, keychain: keychain).enroll(key) {
+                throw PersistenceFailure.refused
+            }
+            XCTFail("setup must refuse a replacement of already committed keys")
+        } catch {
+            XCTAssertEqual(error, .refused)
+        }
+        XCTAssertEqual(server.requests.count, 0)
+        XCTAssertEqual(try keychain.get(.backupId), old.backupId)
+        XCTAssertEqual(try keychain.get(.backupAuthKey), old.authKeyBytes)
+        XCTAssertEqual(try keychain.get(.backupArchiveKey), old.archiveKey)
+    }
+
+    func testAnotherSetupCannotRegisterOrReplaceKeysWhileEnrollmentIsPending() async throws {
+        let first = RouteStubURLProtocol.makeServer()
+        let second = RouteStubURLProtocol.makeServer()
+        first.on(Self.route, RouteResponse(status: 204, body: Data()))
+        second.on(Self.route, RouteResponse(status: 204, body: Data()))
+        let keychain = InMemoryKeychain()
+        let key = try BackupKeysVectorTests.vectorKey()
+        let arrived = expectation(description: "first registration pending")
+        first.hold(Self.route) { arrived.fulfill() }
+        let pending = Task { try await BackupEnroller(client: first.client, keychain: keychain).enroll(key) }
+        await fulfillment(of: [arrived], timeout: 10)
+        do {
+            try await BackupEnroller(client: second.client, keychain: keychain).enroll(key)
+            XCTFail("a second setup must be refused while another setup owns enrollment")
+        } catch let failure as BackupEnrollmentFailure {
+            XCTAssertEqual(failure, .refused)
+        }
+        XCTAssertEqual(second.requests.count, 0, "overlapping setup must not reach registration")
+        XCTAssertTrue(keychain.accounts.isEmpty, "the pending enrollment has not received approval")
+        first.release(Self.route)
+        _ = try await pending.value
+        XCTAssertEqual(try keychain.get(.backupId), try BackupKeys(recoveryKey: key).backupId)
+        // Completion releases enrollment; another empty store can enroll, without replacing these keys.
+        try await BackupEnroller(client: second.client, keychain: InMemoryKeychain()).enroll(key)
+        XCTAssertEqual(second.requests.count, 1)
+    }
+
     /// A Keychain whose writes to `failing` throw (the crypto side of a failure, distinct from the server's).
     private final class FailingKeychain: KeychainStoring, @unchecked Sendable {
         let backing = InMemoryKeychain()
