@@ -56,7 +56,9 @@ let package = Package(
     ],
     targets: [
         // Pure value types and invariants (BuildInfo, DeviceName, E164, VerificationCode, RegistrationLockPin,
-        // Nickname/Username (MSGR-4.9-IOS), later the protocol/session model). No dependencies.
+        // Nickname/Username (MSGR-4.9-IOS), RecoveryKey / BackupState (MSGR-9.3-IOS), later the protocol/session
+        // model).
+        // No package dependencies (system frameworks only: Security for SecRandomCopyBytes).
         .target(name: "MsgrCore"),
         .testTarget(name: "MsgrCoreTests", dependencies: ["MsgrCore"]),
 
@@ -164,6 +166,9 @@ let package = Package(
         // MSGR-8.3-IOS adds call signaling WITHOUT WebRTC: the `call` content kind (CallContent), MessageSender+Call
         // (envelope type `call`), EnvelopeProcessor's call routing, TurnCredentialCache, the PeerConnecting seam and
         // the one production CallCoordinator — all macOS-buildable and tested over a fake peer connection.
+        // MSGR-9.3-IOS adds secure-backup setup: BackupKeys (LibSignalClient HKDF + PrivateKey from the recovery key),
+        // BackupRequestSigner (the signed X-Backup-* headers; CryptoKit SHA-256 of the body is a digest, never a key)
+        // and BackupEnroller (PUT /backups/auth, then the Keychain items) — docs/secure-backups.md. No new edge.
         .target(
             name: "MsgrProtocol",
             dependencies: [
@@ -251,7 +256,10 @@ let package = Package(
         // MsgrSecurity for the AppLockController the App lock switch drives. The PIN passes through it, so it has no
         // logging call (SwiftLint no_logging_of_secrets). MSGR-2.9-IOS adds Who can find me by number
         // (ClientDiscoverability), the Profile screen (ProfileEditing seam) and the Notifications screen
-        // (NotificationAuthorizing seam).
+        // (NotificationAuthorizing seam). MSGR-9.3-IOS adds secure-backup setup (BackupSetupModel / View, the sensitive
+        // `.recoveryKey` screen) behind the data-only BackupEnrolling seam: it holds the recovery key in memory only
+        // and
+        // does no cryptography (MsgrProtocol's BackupEnroller, wired by the shell, derives and stores the keys).
         .target(
             name: "MsgrSettingsFeature",
             dependencies: [

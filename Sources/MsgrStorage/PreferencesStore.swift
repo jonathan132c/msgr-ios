@@ -21,9 +21,11 @@ import MsgrCore
 ///   server has it.
 /// - "Show message text" (`message_previews`, v12, MSGR-4.10-IOS) is written only by `writeMessagePreviews`, like the
 ///   username, so `write` never touches it.
+/// - Secure-backup setup (`backup_tier_intent`, `backup_state`, v13, MSGR-9.3-IOS) is written only by
+///   `writeBackupSetup` (PreferencesStore+Backups), so `write` never touches it.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class PreferencesStore: Sendable {
-    private let database: MsgrDatabase
+    let database: MsgrDatabase
 
     public init(database: MsgrDatabase) {
         self.database = database

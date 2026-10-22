@@ -265,7 +265,8 @@ struct AppEnvironment: Sendable {
     /// The Privacy screen's model (MSGR-4.8-IOS) for the registered `credential`: preferences through the shared cache,
     /// the registration lock through an authenticated `MsgrClient`, App lock through the shell's `appLock`. A DEBUG
     /// UI-test launch shows the artboard's account values and never reaches a server. The live Username row starts from
-    /// the stored username (MSGR-4.9-IOS); one that cannot be read shows Not set.
+    /// the stored username (MSGR-4.9-IOS); one that cannot be read shows Not set. The Secure backups row starts from
+    /// the stored backup state (MSGR-9.3-IOS); one that cannot be read shows Off.
     @MainActor
     func makePrivacySettings(credential: DeviceCredential, appLock: AppLockController) -> PrivacySettingsModel {
         #if DEBUG
@@ -285,7 +286,11 @@ struct AppEnvironment: Sendable {
             store: preferences,
             registrationLock: ClientRegistrationLock(client: client),
             appLock: appLock,
-            account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false),
+            account: AccountSummary(
+                username: username?.value,
+                linkedDevices: nil,
+                backupState: storedBackupState()
+            ),
             discoverability: LiveDiscoverability(hub: profiles, credential: credential),
             deviceListing: makeDeviceListing(credential: credential)
         )

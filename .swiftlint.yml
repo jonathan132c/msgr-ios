@@ -114,3 +114,19 @@ custom_rules:
       - string
     message: "No logging in MsgrCalls or MsgrCallFeature: SDPs, ICE candidates and TURN credentials never reach a log."
     severity: error
+  # MSGR-9.3-IOS: the secure-backup recovery key is shown once and never persisted or logged. The files that hold it
+  # (MsgrCore's RecoveryKey, the setup flow, the shell's enrollment wiring) have no logging call at all; MsgrProtocol's
+  # derivation is already covered by no_logging_in_protocol. scripts/lint-selftest.sh proves it goes red.
+  no_logging_of_recovery_key:
+    name: "No logging of the recovery key"
+    included:
+      - "Sources/MsgrCore/RecoveryKey\\.swift"
+      - "Sources/MsgrSettingsFeature/BackupSetup.*\\.swift"
+      - "Sources/MsgrAppShell/BackupSetupWiring\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in the recovery-key setup: the recovery key is shown once and never reaches a log."
+    severity: error
