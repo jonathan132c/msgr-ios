@@ -1,5 +1,5 @@
 .PHONY: build test lint lint-selftest format format-check xcodeproj plist-check uitest gate regressions unit-regressions \
-	uitest-regressions
+	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run framework-check
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -11,6 +11,10 @@ DESTINATION ?= platform=iOS Simulator,name=$(SIMULATOR),OS=$(IOS_VERSION)
 # product left there by an earlier build (e.g. a target once linked statically, now a framework) sits on the -I path
 # ahead of the fresh framework and shadows it, so a clean source tree fails to compile.
 DERIVED_DATA ?= .build/DerivedData
+UITEST_RESULT ?= .build/ui-gate.xcresult
+XCODE_TEST_FLAGS = -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' \
+	-derivedDataPath '$(DERIVED_DATA)'
+XCODE_PACKAGE_FLAGS = -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates
 # The SwiftPM library products of Package.swift. An earlier xcodebuild in DERIVED_DATA (another destination or an
 # earlier graph) can leave a static copy of one at the products root (<name>.swiftmodule / <name>.o). The compiler's
 # -I search of that root wins over the fresh PackageFrameworks/<name>.framework, so a target importing it compiles
@@ -26,6 +30,9 @@ build:
 
 test:
 	swift test --enable-code-coverage
+	@$(MAKE) --no-print-directory coverage-check
+
+coverage-check:
 	python3 scripts/ci/coverage.py --report "$$(swift test --show-codecov-path)"
 	python3 scripts/ci/coverage.py --self-test
 
@@ -60,11 +67,26 @@ plist-check:
 # another name (e.g. MsgrProtocol_<hash>_PackageProduct.framework, before MsgrProtocol became MsgrProtocol.framework)
 # stays beside the fresh one with the SAME bundle id, and the simulator refuses to install the app. Start each run
 # from a fresh app bundle; the compiled modules in DerivedData stay incremental.
-uitest: xcodeproj
+uitest-prepare: xcodeproj
 	rm -rf '$(SIM_PRODUCTS)/Msgr.app'
 	rm -rf $(foreach module,$(PACKAGE_MODULES),'$(SIM_PRODUCTS)/$(module).swiftmodule' '$(SIM_PRODUCTS)/$(module).o')
-	xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' -derivedDataPath '$(DERIVED_DATA)'
+	rm -rf '$(UITEST_RESULT)'
+
+# Compilation and execution are separate gate-plan phases. The direct native execution phase
+# can reserve a UI slot while another worktree compiles; the opaque preparation stays exclusive.
+uitest-build: uitest-prepare
+	xcodebuild build-for-testing $(XCODE_TEST_FLAGS) $(XCODE_PACKAGE_FLAGS)
+
+uitest-run:
+	xcodebuild test-without-building $(XCODE_TEST_FLAGS) -resultBundlePath '$(UITEST_RESULT)' \
+		-parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 $(XCODE_PACKAGE_FLAGS)
+
+framework-check:
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
+
+uitest: uitest-build
+	@$(MAKE) --no-print-directory uitest-run
+	@$(MAKE) --no-print-directory framework-check
 
 # MSGR-4.13-IOS AC4: the existing expiry, view-once, send/receive and protected-screen regressions, named suite by
 # suite, beside the relayout ones. The UI half runs on an iOS 18+ simulator by default: the relayout fix changed the
@@ -106,9 +128,12 @@ regressions: unit-regressions uitest-regressions
 # but a present tool's failure always fails the gate. `lint-selftest` proves the swiftlint leg can go red.
 # `uitest` is never skipped: a Mac without the simulator
 # runtime is a red gate, not a green one.
-gate: build test
+gate-checks:
 	@if command -v swiftlint >/dev/null; then swiftlint lint --strict; else echo "skip: swiftlint not installed"; fi
 	@bash scripts/lint-selftest.sh
 	@if command -v swiftformat >/dev/null; then swiftformat --lint .; else echo "skip: swiftformat not installed"; fi
 	@$(MAKE) --no-print-directory plist-check
+
+gate: build test
+	@$(MAKE) --no-print-directory gate-checks
 	@$(MAKE) --no-print-directory uitest
