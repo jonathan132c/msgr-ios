@@ -1,0 +1,235 @@
+{
+  "artifactDirectory": "ios413-ci26-sentinel-l-native",
+  "runId": "27704eba79d24b1888631e7e29cd9b9a",
+  "contract": {
+    "version": 1,
+    "candidate": "L parent-resolved realizedsentinel; no estimatedcontentheightprimarymetric",
+    "nonce": "09e651a59624444a9319049d9c7c5395",
+    "phases": [
+      "initial",
+      "history",
+      "return-bottom",
+      "keyboard-shown",
+      "keyboard-hidden"
+    ],
+    "requiredPositiveMarkerPhases": [
+      "initial",
+      "return-bottom",
+      "keyboard-shown",
+      "keyboard-hidden"
+    ],
+    "scalarAndRectTolerancePoints": 0.5,
+    "AXListTolerancePoints": 1,
+    "maximumLatestProjectionAgeSeconds": 15,
+    "historyCapacity": 2048,
+    "rules": [
+      "canonicalexact1PASS0FAIL0skip17/26.2/sourceunchanged/all4exports0; nativePASSaloneinsufficient",
+      "fiveuniquephaseexports sequentialcumulativecontinuoushistory/nooverflow/error; freshprojectionsequenceaftereachphase; allrecordsretained",
+      "UIsettledJSON list/window/keyboard/visibleIDs; historyvisible-setchange; return-bottomcontains83; shownvisiblekeyboard; allotherkeyboardabsent",
+      "positivephases latestanchorstatepresent/nativeMarkerpresent/currentassociationsverified; nullablefieldsrequiredasrealnull; no cachedrectangles",
+      "nativeprimaryreader revalidatescoordinator/probe/window/currentancestor/observedpan; marker owner/window/currentancestor SAMEscroll; recordactualmarkerbounds+viewportrect",
+      "compareviewportfullrectandfullsentinelrect x/y/width/height first, then sampleheight/distance; distance=sentinel.maxY-viewport.maxY BOTH independentpaths; neveruseestimatedcontentSize, neversubtractpadding/insetsagain",
+      "nativeMarkeractualboundsheight1within.5/positivewidth; recordallmarkeridentities/replacements; no same-marker-ID requirement; olddismantlecanonlyclearitself",
+      "historymissinganchor allowedONLYexplicitfreshmissingprojection+sampleNULL+nativeMarkerunavailable(missing/detached); foreign/duplicateanchorrefused; presentanchorwithoutnativeMarkerincomplete; missinganchorwithpresentmarker incomplete",
+      "callback supplied-value-copy interval/native adjacentreadinterval/checkpointreadinterval distinctordered; timestampsNOTframeworkmeasurementtime",
+      "allboundedtransitionalmismatches/missingassociationsretained andreported; positive settledcheckpointsstrict; no metricagreementwait/retry/filter/tolerancechange",
+      "atsettledpositiveviewport/nativeboundsagree.5, nativeviewportvsAXlist1; overlayaddsnosizingmodifiers/ids/scrollcommands andisnoninteractive/AXhiddenonOVERLAYCHILDonly",
+      "initialbaselineDAXlistrect0,118,402,646 onunchanged17/26.2context comparedexplicitly",
+      "calibrationUIViewmayaffectrealization; allmarker/hooks/measurementcode removedwithsource-review beforeoriginal47; productanchorpathunchanged",
+      "At history require either the declared fresh valid missing-anchor state, or an actual change in projected sentinel rectangle from initial while the viewport rectangle remains unchanged; sequence advancement alone is insufficient."
+    ],
+    "limits": [
+      "No claimanchorresolutionavoidsobservedhangmechanism",
+      "K7/K8rejectionsintact; Ldifferentphysical-markerrepresentation notrelaxedKcontract",
+      "NativecontentSize/insetsrecordedcontextonly; nonzeroinsetruntimeagreementmustbereportedactuallyobservednotassumed",
+      "missinggeometrynotnumericalagreement; fourpositivecheckpointsmandatory"
+    ]
+  },
+  "checkpoints": [
+    {
+      "phase": "initial",
+      "sequence": 12,
+      "ageSeconds": 1.646677999990061,
+      "anchorState": "present",
+      "viewport": {
+        "height": 646,
+        "width": 402,
+        "x": 0,
+        "y": 0
+      },
+      "sentinel": {
+        "height": 1,
+        "width": 370,
+        "x": 16,
+        "y": 632.6666666666661
+      },
+      "sample": {
+        "distanceToBottom": -12.33333333333394,
+        "viewportHeight": 646
+      },
+      "nativeMarkerState": "present",
+      "nativeMarkerRect": {
+        "height": 1,
+        "width": 370,
+        "x": 16,
+        "y": 632.6666666666661
+      }
+    },
+    {
+      "phase": "history",
+      "sequence": 13,
+      "ageSeconds": 2.6209609999787062,
+      "anchorState": "missing",
+      "viewport": {
+        "height": 646,
+        "width": 402,
+        "x": 0,
+        "y": 0
+      },
+      "sentinel": null,
+      "sample": null,
+      "nativeMarkerState": "detached",
+      "nativeMarkerRect": null
+    },
+    {
+      "phase": "return-bottom",
+      "sequence": 88,
+      "ageSeconds": 0.17912079161033034,
+      "anchorState": "present",
+      "viewport": {
+        "height": 646,
+        "width": 402,
+        "x": 0,
+        "y": 0
+      },
+      "sentinel": {
+        "height": 1,
+        "width": 370,
+        "x": 16,
+        "y": 632.6666666666661
+      },
+      "sample": {
+        "distanceToBottom": -12.33333333333394,
+        "viewportHeight": 646
+      },
+      "nativeMarkerState": "present",
+      "nativeMarkerRect": {
+        "height": 1,
+        "width": 370,
+        "x": 16,
+        "y": 632.6666666666661
+      }
+    },
+    {
+      "phase": "keyboard-shown",
+      "sequence": 93,
+      "ageSeconds": 0.6262198332697153,
+      "anchorState": "present",
+      "viewport": {
+        "height": 345,
+        "width": 402,
+        "x": 0,
+        "y": 0
+      },
+      "sentinel": {
+        "height": 1,
+        "width": 370,
+        "x": 16,
+        "y": 331.66666666666606
+      },
+      "sample": {
+        "distanceToBottom": -12.33333333333394,
+        "viewportHeight": 345
+      },
+      "nativeMarkerState": "present",
+      "nativeMarkerRect": {
+        "height": 1,
+        "width": 370,
+        "x": 16,
+        "y": 331.66666666666606
+      }
+    },
+    {
+      "phase": "keyboard-hidden",
+      "sequence": 259,
+      "ageSeconds": 0.42487612494733185,
+      "anchorState": "present",
+      "viewport": {
+        "height": 646,
+        "width": 402,
+        "x": 0,
+        "y": 0
+      },
+      "sentinel": {
+        "height": 1,
+        "width": 370,
+        "x": 16,
+        "y": 604.333333333333
+      },
+      "sample": {
+        "distanceToBottom": -40.66666666666697,
+        "viewportHeight": 646
+      },
+      "nativeMarkerState": "present",
+      "nativeMarkerRect": {
+        "height": 1,
+        "width": 370,
+        "x": 16,
+        "y": 604.333333333333
+      }
+    }
+  ],
+  "transitionalCounts": [
+    {
+      "anchor": "missing",
+      "marker": "unavailable",
+      "fullAgreement": "False",
+      "count": 1
+    },
+    {
+      "anchor": "present",
+      "marker": "detached",
+      "fullAgreement": "False",
+      "count": 33
+    },
+    {
+      "anchor": "present",
+      "marker": "present",
+      "fullAgreement": "False",
+      "count": 77
+    },
+    {
+      "anchor": "missing",
+      "marker": "present",
+      "fullAgreement": "False",
+      "count": 5
+    },
+    {
+      "anchor": "present",
+      "marker": "present",
+      "fullAgreement": "True",
+      "count": 113
+    },
+    {
+      "anchor": "missing",
+      "marker": "detached",
+      "fullAgreement": "False",
+      "count": 30
+    }
+  ],
+  "observedInsets": [
+    [
+      0,
+      0
+    ],
+    [
+      568,
+      0
+    ],
+    [
+      617,
+      0
+    ]
+  ],
+  "limit": "Four required positive settled checkpoints agreed within0.5pt; history was a valid fresh missing-anchor/null-sample/detached-marker state. All259callbacks retained, including transient disagreements. Adjacent reads are not simultaneous or framework sampling timestamps. All settled insets were zero. Diagnostic marker may affect realization."
+}

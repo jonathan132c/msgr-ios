@@ -249,7 +249,7 @@ public final class ConversationStore: Sendable {
                     WHERE \(state)
                 ) x
                 LEFT JOIN messages latest ON latest.id = x.latest_id
-                LEFT JOIN attachments a ON a.message_id = x.latest_id AND a.position = 0
+                LEFT JOIN attachments a ON a.message_id = x.latest_id AND a.position = 0 AND a.role = 'file'
             )
             \(filter)
             ORDER BY pinned DESC, last_message_at IS NULL, last_message_at DESC, id

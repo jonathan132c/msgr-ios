@@ -1,0 +1,274 @@
+{
+  "devices" : [
+    {
+      "architecture" : "arm64",
+      "deviceId" : "B53DC168-2E80-4DA4-8049-9363459CBEF2",
+      "deviceName" : "iPhone 15",
+      "modelName" : "iPhone 15",
+      "osBuildNumber" : "21F79",
+      "osVersion" : "17.5",
+      "platform" : "iOS Simulator"
+    }
+  ],
+  "testNodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "duration" : "15s",
+                  "durationInSeconds" : 15.110409021377563,
+                  "name" : "testAViewOncePhotoOpensOnceThenReadsOpened()",
+                  "nodeIdentifier" : "ConversationAttachmentUITests/testAViewOncePhotoOpensOnceThenReadsOpened()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationAttachmentUITests/testAViewOncePhotoOpensOnceThenReadsOpened",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "12s",
+                  "durationInSeconds" : 12.070381999015808,
+                  "name" : "testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed()",
+                  "nodeIdentifier" : "ConversationAttachmentUITests/testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationAttachmentUITests/testAVoiceMessageShowsItsDurationBarsAndCyclesSpeed",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "ConversationAttachmentUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationAttachmentUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            },
+            {
+              "children" : [
+                {
+                  "duration" : "2min 40s",
+                  "durationInSeconds" : 160.97815692424774,
+                  "name" : "testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()",
+                  "nodeIdentifier" : "ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationRelayoutUITests/testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "7min 10s",
+                  "durationInSeconds" : 430.8019469976425,
+                  "name" : "testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()",
+                  "nodeIdentifier" : "ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationRelayoutUITests/testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "4min 39s",
+                  "durationInSeconds" : 279.26178896427155,
+                  "name" : "testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()",
+                  "nodeIdentifier" : "ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationRelayoutUITests/testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "ConversationRelayoutUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationRelayoutUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            },
+            {
+              "children" : [
+                {
+                  "duration" : "36s",
+                  "durationInSeconds" : 36.7575489282608,
+                  "name" : "testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "44s",
+                  "durationInSeconds" : 44.57768499851227,
+                  "name" : "testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesWhileReadingHistoryKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "56s",
+                  "durationInSeconds" : 56.03967201709747,
+                  "name" : "testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsAtTheOldestMessagesKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "27s",
+                  "durationInSeconds" : 27.314677953720093,
+                  "name" : "testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testKeyboardTransitionsWhileReadingHistoryKeepTheReferenceMessage",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "18s",
+                  "durationInSeconds" : 18.930622935295105,
+                  "name" : "testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "16s",
+                  "durationInSeconds" : 16.695554971694946,
+                  "name" : "testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer()",
+                  "nodeIdentifier" : "ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests/testRepeatedKeyboardShowAndHideAtTheNewestMessageKeepsTheLastBubbleAboveTheComposer",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "ConversationScrollingUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationScrollingUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            },
+            {
+              "children" : [
+                {
+                  "duration" : "9s",
+                  "durationInSeconds" : 9.976034045219421,
+                  "name" : "testBackReturnsToTheChatList()",
+                  "nodeIdentifier" : "ConversationUITests/testBackReturnsToTheChatList()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationUITests/testBackReturnsToTheChatList",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "8s",
+                  "durationInSeconds" : 8.728784918785095,
+                  "name" : "testEveryControlIsAtLeast44PointsAndTypingOffersSend()",
+                  "nodeIdentifier" : "ConversationUITests/testEveryControlIsAtLeast44PointsAndTypingOffersSend()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationUITests/testEveryControlIsAtLeast44PointsAndTypingOffersSend",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "11s",
+                  "durationInSeconds" : 11.053354024887085,
+                  "name" : "testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge()",
+                  "nodeIdentifier" : "ConversationUITests/testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationUITests/testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "10s",
+                  "durationInSeconds" : 10.282567024230957,
+                  "name" : "testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer()",
+                  "nodeIdentifier" : "ConversationUITests/testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationUITests/testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "27s",
+                  "durationInSeconds" : 27.19983696937561,
+                  "name" : "testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker()",
+                  "nodeIdentifier" : "ConversationUITests/testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationUITests/testTheTimerScreenListsTheArtboardsOptionsAndCustomTimeOpensAPicker",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "9s",
+                  "durationInSeconds" : 9.095399022102356,
+                  "name" : "testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter()",
+                  "nodeIdentifier" : "ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationUITests/testThreePinsShowTheNewestInTheBannerAndATapAdvancesTheCounter",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "ConversationUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/ConversationUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            },
+            {
+              "children" : [
+                {
+                  "duration" : "5s",
+                  "durationInSeconds" : 5.568130970001221,
+                  "name" : "testALockedLaunchHidesTheChatsUntilUnlock()",
+                  "nodeIdentifier" : "PrivacyUITests/testALockedLaunchHidesTheChatsUntilUnlock()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/PrivacyUITests/testALockedLaunchHidesTheChatsUntilUnlock",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "10s",
+                  "durationInSeconds" : 10.527859091758728,
+                  "name" : "testBackToChatsReturnsToSettings()",
+                  "nodeIdentifier" : "PrivacyUITests/testBackToChatsReturnsToSettings()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/PrivacyUITests/testBackToChatsReturnsToSettings",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "12s",
+                  "durationInSeconds" : 12.925116062164307,
+                  "name" : "testDefaultTimerOpensTheTimerListAndSavesThePick()",
+                  "nodeIdentifier" : "PrivacyUITests/testDefaultTimerOpensTheTimerListAndSavesThePick()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/PrivacyUITests/testDefaultTimerOpensTheTimerListAndSavesThePick",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "11s",
+                  "durationInSeconds" : 11.373225927352905,
+                  "name" : "testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall()",
+                  "nodeIdentifier" : "PrivacyUITests/testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/PrivacyUITests/testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "12s",
+                  "durationInSeconds" : 12.333498001098633,
+                  "name" : "testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber()",
+                  "nodeIdentifier" : "PrivacyUITests/testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/PrivacyUITests/testWhoCanFindMeByNumberIsInteractiveAndSeparateFromWhoCanSeeMyNumber",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "PrivacyUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/PrivacyUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            }
+          ],
+          "name" : "MsgrUITests",
+          "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests",
+          "nodeType" : "UI test bundle",
+          "result" : "Passed"
+        }
+      ],
+      "name" : "Msgr",
+      "nodeType" : "Test Plan",
+      "result" : "Passed"
+    }
+  ],
+  "testPlanConfigurations" : [
+    {
+      "configurationId" : "1",
+      "configurationName" : "Test Scheme Action"
+    }
+  ]
+}

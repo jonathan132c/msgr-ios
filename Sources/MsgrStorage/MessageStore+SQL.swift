@@ -12,11 +12,11 @@ extension MessageStore {
         db: Database
     ) throws -> IncomingApplyOutcome {
         switch content {
-        case let .text(timestamp, body, quote, profileKey, timer):
+        case let .text(timestamp, body, quote, profileKey, timer, preview):
             try applyText(
                 IncomingText(
                     timestamp: timestamp, body: body, quote: quote,
-                    profileKey: profileKey, expireTimerSeconds: timer
+                    profileKey: profileKey, expireTimerSeconds: timer, linkPreview: preview
                 ),
                 from: source,
                 db: db
@@ -46,11 +46,14 @@ extension MessageStore {
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
         case .groupText, .groupKey, .senderKeyDistribution:
             try applyGroupContent(content, from: source, db: db)
-        case let .sentText(destinationAci, timestamp, body, quote, timer):
+        case let .sentText(destinationAci, timestamp, body, quote, timer, preview):
             try applySentText(
                 IncomingText(
                     timestamp: timestamp, body: body, quote: quote,
-                    profileKey: nil, expireTimerSeconds: timer
+                    profileKey: nil, expireTimerSeconds: timer,
+                    linkPreview: preview.map {
+                        NewLinkPreview(url: $0.url, title: $0.title, description: $0.description, thumbnail: nil)
+                    }
                 ),
                 to: destinationAci,
                 from: source,
@@ -94,11 +97,19 @@ extension MessageStore {
             ),
             senderDeviceId: source.deviceId
         )
+        // MSGR-5.13-IOS: the card commits with its text; a thumbnail is a `pending` file, so the text is reported as
+        // an attachment message and the caller's downloader fetches it after the ack.
+        if let preview = text.linkPreview {
+            try insertLinkPreview(db, messageID: id, preview)
+        }
         try db.execute(
             sql: "UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?",
             arguments: [conversationID]
         )
         try db.execute(sql: "DELETE FROM conversation_typing WHERE conversation_id = ?", arguments: [conversationID])
+        if text.linkPreview?.thumbnail?.state == .pending {
+            return .storedAttachment(messageID: id, conversationID: conversationID)
+        }
         return .storedText(messageID: id, conversationID: conversationID)
     }
 
@@ -306,6 +317,7 @@ extension MessageStore {
         let ids = rows.map { row -> String in row["id"] }
         let reactions = try fetchReactions(db, messageIDs: ids)
         let attachments = try descriptors(db, messageIDs: ids)
+        let previews = try linkPreviews(db, messageIDs: ids)
         guard let requestState = ConversationRequestState(rawValue: conversation["request_state"]) else {
             throw MsgrStorageError.corruptRecord
         }
@@ -321,7 +333,8 @@ extension MessageStore {
                 return try snapshotMessage(
                     from: row,
                     reactions: reactions[id] ?? [],
-                    attachments: attachments[id] ?? []
+                    attachments: attachments[id] ?? [],
+                    linkPreview: previews[id]
                 )
             },
             safetyNumberChanged: conversation["safety_number_changed"],

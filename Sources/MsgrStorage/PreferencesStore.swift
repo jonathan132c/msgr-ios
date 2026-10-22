@@ -21,9 +21,13 @@ import MsgrCore
 ///   server has it.
 /// - "Show message text" (`message_previews`, v12, MSGR-4.10-IOS) is written only by `writeMessagePreviews`, like the
 ///   username, so `write` never touches it.
+/// - Secure-backup setup (`backup_tier_intent`, `backup_state`, v13, MSGR-9.3-IOS) is written only by
+///   `writeBackupSetup` (PreferencesStore+Backups), so `write` never touches it.
+/// - "Generate link previews" (`link_previews`, v14, MSGR-5.13-IOS) is a Privacy switch: `read` / `write` carry it as
+///   `PrivacyPreferences.linkPreviews`; a missing or mistyped value is `.corruptRecord` (callers then fall back OFF).
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class PreferencesStore: Sendable {
-    private let database: MsgrDatabase
+    let database: MsgrDatabase
 
     public init(database: MsgrDatabase) {
         self.database = database
@@ -50,7 +54,8 @@ public final class PreferencesStore: Sendable {
               let registrationLockOn = row["registration_lock"] as Bool?,
               let findByNumber = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:)),
               let defaultTimerSeconds = row["default_timer_seconds"] as Int?,
-              defaultTimerSeconds >= 0
+              defaultTimerSeconds >= 0,
+              let linkPreviews = row["link_previews"] as Bool?
         else {
             throw .corruptRecord
         }
@@ -63,7 +68,8 @@ public final class PreferencesStore: Sendable {
             alwaysRelayCalls: alwaysRelayCalls,
             registrationLockOn: registrationLockOn,
             findByNumber: findByNumber,
-            defaultTimerSeconds: defaultTimerSeconds
+            defaultTimerSeconds: defaultTimerSeconds,
+            linkPreviews: linkPreviews
         )
     }
 
@@ -76,9 +82,9 @@ public final class PreferencesStore: Sendable {
                     sql: """
                     INSERT INTO preferences (
                         id, read_receipts, typing_indicators, number_visibility, app_lock, block_screenshots,
-                        always_relay_calls, registration_lock, find_by_number, default_timer_seconds
+                        always_relay_calls, registration_lock, find_by_number, default_timer_seconds, link_previews
                     )
-                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         read_receipts = excluded.read_receipts,
                         typing_indicators = excluded.typing_indicators,
@@ -94,7 +100,8 @@ public final class PreferencesStore: Sendable {
                             WHEN find_by_number = excluded.find_by_number THEN discoverability_synced ELSE 0
                         END,
                         find_by_number = excluded.find_by_number,
-                        default_timer_seconds = excluded.default_timer_seconds
+                        default_timer_seconds = excluded.default_timer_seconds,
+                        link_previews = excluded.link_previews
                     """,
                     arguments: [
                         preferences.readReceipts,
@@ -106,6 +113,7 @@ public final class PreferencesStore: Sendable {
                         preferences.registrationLockOn,
                         preferences.findByNumber.rawValue,
                         DisappearingTimer.normalized(preferences.defaultTimerSeconds),
+                        preferences.linkPreviews,
                     ]
                 )
             }

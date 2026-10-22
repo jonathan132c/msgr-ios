@@ -1,0 +1,8 @@
+destination: platform=iOS Simulator,name=iPhone 16,OS=18.5
+testRepeatedOverscrollAtBothEndsAndReversalsLeaveMessagesDrawnAndReachable: pre-fix Failed, fixed Passed
+  pre-fix failure: ConversationRelayoutUITests.swift:52: XCTAssertTrue failed - message 0 never came on screen after 40 drags: list (0.0, 115.0, 393.0, 627.0) messages 6 mixed 78…83 gap 23 duplicates []
+testTypingStatusAndAttachmentChangesDuringScrollingKeepEveryRowReachableOnce: pre-fix Failed, fixed Passed
+  pre-fix failure: ConversationRelayoutUITests.swift:110: XCTAssertTrue failed - message 0 never came on screen after 40 drags: list (0.0, 115.0, 393.0, 627.0) messages 6 mixed 78…83 gap 23 duplicates []
+testNavigatingAwayAndBackAfterScrollingAndAKeyboardDismissalShowsMessages: pre-fix Failed, fixed Passed
+  pre-fix failure: ConversationRelayoutUITests.swift:137: XCTAssertTrue failed - message 30 never came on screen after 40 drags: list (0.0, 115.0, 393.0, 627.0) messages 6 mixed 78…83 gap 23 duplicates []
+PROOF HOLDS: red before the fix, green after

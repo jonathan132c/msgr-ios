@@ -6,8 +6,8 @@
 /// Invariants:
 /// - `defaults` is what a fresh install stores: read receipts and typing indicators on, number visible to nobody,
 ///   app lock off, screenshots blocked, calls not forced through the relay, no registration lock, findable by
-///   number by everyone (the server's own default since its first migration, MSGR-2.3-SERVER), and new chats start
-///   with disappearing messages Off.
+///   number by everyone (the server's own default since its first migration, MSGR-2.3-SERVER), new chats start
+///   with disappearing messages Off, and Generate preview is offered (MSGR-5.13-IOS).
 /// - `registrationLockOn` is only the last answer the server confirmed for `PUT`/`DELETE /accounts/registration-lock`;
 ///   the PIN itself is never part of this type, so it can never be persisted.
 /// - Pure value: nothing here touches storage.
@@ -31,6 +31,10 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
     public var findByNumber: FindByNumber
     /// The disappearing-message timer a NEW conversation starts with (MSGR-5.3-IOS), in seconds; 0 is Off.
     public var defaultTimerSeconds: Int
+    /// Whether the composer offers Generate preview for a draft's first https link (MSGR-5.13-IOS). On by default: the
+    /// explicit Generate preview tap is the per-message consent to fetch, and nothing is ever fetched without it. A
+    /// reader that cannot read the stored choice treats it as OFF (no fetch).
+    public var linkPreviews: Bool
 
     public init(
         readReceipts: Bool,
@@ -41,8 +45,10 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
         alwaysRelayCalls: Bool = false,
         registrationLockOn: Bool = false,
         findByNumber: FindByNumber = .everyone,
-        defaultTimerSeconds: Int = DisappearingTimer.off
+        defaultTimerSeconds: Int = DisappearingTimer.off,
+        linkPreviews: Bool = true
     ) {
+        self.linkPreviews = linkPreviews
         self.readReceipts = readReceipts
         self.typingIndicators = typingIndicators
         self.numberVisibility = numberVisibility
@@ -64,6 +70,7 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
         alwaysRelayCalls: false,
         registrationLockOn: false,
         findByNumber: .everyone,
-        defaultTimerSeconds: DisappearingTimer.off
+        defaultTimerSeconds: DisappearingTimer.off,
+        linkPreviews: true
     )
 }

@@ -57,6 +57,22 @@ final class PrivacySettingsModelTests: XCTestCase {
         XCTAssertEqual(model.failure, .couldNotSave)
     }
 
+    /// MSGR-5.13-IOS: Generate link previews saves at once and a refused save reverts the switch.
+    func testGenerateLinkPreviewsSavesAndARefusalReverts() {
+        let store = InMemoryPreferences()
+        let model = makeModel(store: store)
+
+        model.setLinkPreviews(false)
+
+        XCTAssertFalse(store.current.linkPreviews)
+        XCTAssertEqual(model.sections.flatMap(\.rows).first { $0.kind == .linkPreviews }?.valueText, "Off")
+
+        store.failSaves()
+        model.setLinkPreviews(true)
+        XCTAssertFalse(model.preferences.linkPreviews, "the screen shows a choice that was not stored")
+        XCTAssertEqual(model.failure, .couldNotSave)
+    }
+
     func testTheModelStartsFromTheStoredPreferences() {
         var stored = PrivacyPreferences.defaults
         stored.typingIndicators = false

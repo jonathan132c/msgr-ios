@@ -202,7 +202,7 @@ public actor EnvelopeProcessor {
                     context: context
                 )
                 let timestamp: Int64? = switch content {
-                case let .text(value, _, _, _, _), let .attachment(value, _, _, _): value
+                case let .text(value, _, _, _, _, _), let .attachment(value, _, _, _): value
                 default: nil
                 }
                 return .applied(applied, timestamp: timestamp)

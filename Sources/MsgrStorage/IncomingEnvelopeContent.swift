@@ -19,6 +19,8 @@ struct IncomingText {
     let profileKey: Data?
     /// The sender's timer (MSGR-5.3-IOS), or nil.
     let expireTimerSeconds: Int?
+    /// The text's link-preview card (MSGR-5.13-IOS), or nil.
+    var linkPreview: NewLinkPreview?
 }
 
 /// One incoming attachment message (MSGR-5.5-IOS) as `MessageStore.apply` stores it.

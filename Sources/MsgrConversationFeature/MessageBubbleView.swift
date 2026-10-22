@@ -13,6 +13,9 @@ import SwiftUI
 ///
 /// MSGR-5.11-IOS: http(s) links in the body are underlined, tappable spans (`MessageLinks`); Copy still copies the
 /// original body, and the long-press menu and swipe-to-quote work on a linked bubble as on any other.
+///
+/// MSGR-5.13-IOS: a text with a link-preview card draws it under the body (`MessageLinkPreviewView`), from the stored
+/// preview only; a tap on the card opens its persisted url like a link tap.
 struct MessageBubbleView: View {
     let row: ConversationRow
     let model: ConversationModel
@@ -163,6 +166,11 @@ struct MessageBubbleView: View {
                     .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
                     .accessibilityIdentifier("message-body-\(row.id)")
             }
+            if let card = row.linkPreview {
+                // MSGR-5.13-IOS: the persisted card, under the untouched body.
+                MessageLinkPreviewView(messageID: row.id, card: card, outgoing: outgoing, model: model)
+                    .layoutValue(key: BubblePart.self, value: .fillsWidth)
+            }
             Text(row.caption)
                 .font(ConversationStyle.statusFont)
                 .foregroundStyle(outgoing ? ConversationStyle.outgoingStatus : ConversationStyle.incomingTime)
@@ -190,7 +198,12 @@ struct MessageBubbleView: View {
             }
         }
         .offset(x: dragOffset)
-        .simultaneousGesture(swipeToQuote, including: row.isQuotable ? .all : .subviews)
+        .modifier(SwipeToQuoteModifier(
+            isEnabled: row.isQuotable,
+            offset: $dragOffset,
+            onQuote: onQuote,
+            legacy: swipeToQuote
+        ))
     }
 
     /// MSGR-5.11-IOS: one named action per link ("Open link …"), so assistive technologies can open each link of the
@@ -254,6 +267,12 @@ struct MessageBubbleView: View {
 /// Swipe-to-quote's pure geometry: only a drag that is more horizontal than vertical moves or quotes a bubble, so a
 /// diagonal scroll through the list never quotes.
 enum SwipeToQuote {
+    /// The native recognizer calls this BEFORE beginning. Missing or nonfinite motion never claims a gesture.
+    static func begins(velocity: CGSize?) -> Bool {
+        guard let velocity, velocity.width.isFinite, velocity.height.isFinite else { return false }
+        return velocity.width > abs(velocity.height)
+    }
+
     /// How far the bubble follows the drag: the rightward width, clamped to `swipeToQuoteDistance`; 0 for a drag
     /// that is leftward or not horizontally dominant.
     static func offset(for translation: CGSize) -> CGFloat {

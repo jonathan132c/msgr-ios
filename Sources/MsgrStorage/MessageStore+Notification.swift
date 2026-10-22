@@ -31,7 +31,7 @@ public extension MessageStore {
                 sql: """
                 SELECT m.body FROM messages m
                 WHERE m.id = ? AND m.kind = 'text' AND m.direction = 'incoming'
-                    AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id)
+                    AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id AND a.role = 'file')
                 """,
                 arguments: [messageID]
             )

@@ -13,7 +13,7 @@ reactions, edits and pins MSGR-5.7-IOS; groups MSGR-6.3-IOS; `sentSync` MSGR-7.3
 
 | `kind` | Fields | Meaning |
 | --- | --- | --- |
-| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds` | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
+| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds`, optional `linkPreview` (MSGR-5.13-IOS, see "Link previews") | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
 | `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
 | `timerUpdate` | `v`, `kind`, `timestamp`, `expireTimerSeconds` | MSGR-5.3-IOS: the sender changed the chat's disappearing-message timer to `expireTimerSeconds` seconds (`0` = off; the Timer screen offers 30, 300, 3600, 28800, 86400, 604800, 2419200 or a custom 1 – 2419200). The receiver stores it on the conversation and shows "<Name> set disappearing messages to <label>" (or "<Name> turned off disappearing messages"). A missing or negative `expireTimerSeconds` makes it Unsupported. |
 | `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. |
@@ -40,6 +40,39 @@ reaction / pin (the peer) or the receiver itself.
   strangers.
 - A receiver accepts only standard base64 of exactly 32 bytes. Anything else — not a string, not base64, another
   length — is ignored and the text is still stored with no key learned; a malformed key never costs the message.
+
+### Link previews (MSGR-5.13-IOS; mirrored by MSGR-5.12-ANDROID)
+
+- `linkPreview` is an optional **field** of `text`, not a new kind: `{"url":"https://…","title":"…","description":"…",
+  "image":{<attachment file>}}`. `url` is required; `title`, `description` and `image` are optional and **omitted**
+  when absent (never `null`). Keys sort like every other object (`description`, `image`, `title`, `url`). A client
+  that predates it ignores the unknown field and shows the text; a text without a card keeps its pre-5.13 bytes.
+- `url` must be an `https` URL of at most 2048 UTF-8 bytes that is, character for character, one of the body's web
+  links (the same detection that makes a link tappable: trailing punctuation and unbalanced brackets are not part of
+  it). The sender sends a card only for such a url (the draft's FIRST https link); a receiver drops a card whose url
+  is not one of the body's links — the text is kept.
+- `title` (≤ 200 characters) and `description` (≤ 300) are already-plain metadata. The sending device strips
+  HTML tags and decodes entities once when ingesting the fetched page. Later draft, send, receive, storage and
+  display boundaries remove control / format (zero-width, bidi) / private-use characters, collapse whitespace and
+  enforce those length caps, without parsing tags or decoding entities again. Literal `<vector>` and `&amp;` text
+  therefore survives an encrypted round trip unchanged. Cards render metadata verbatim, never as HTML or markdown.
+- `image` is the **existing** encrypted attachment pointer of "Attachment files" below (attachmentId, contentType,
+  digest, key, nonce, size, viewOnce = false, width, height): the sender's own stripped, re-encoded JPEG thumbnail
+  (≤ 1024 px), sealed with the chunked AEAD and uploaded to the object store like any attachment. It is never a remote
+  URL: a receiver downloads it from the relay's object store after the ack (digest before decrypt) and never contacts
+  the linked site. A malformed pointer drops only the image.
+- Decoding is tolerant: a `linkPreview` that is not an object, lacks a string `url`, has a non-https `url`, or carries
+  mistyped fields never turns the text into `.unsupported` — the card (or just the bad field) is dropped.
+- Generate preview is currently offered only in loaded direct conversations. Group composers keep sending the
+  original clickable text without a generated card, matching their current transport capabilities.
+- Metadata is fetched ONLY on the sending device, only after its user tapped Generate preview with "Generate link
+  previews" on: https only, a 10 s budget, at most 3 redirects each re-validated, loopback / private / link-local
+  targets refused, 1 MiB of HTML and 5 MiB of image read at most, HTML read as text (no script, no WebView). Relay
+  APIs and pushes stay content-free.
+- The shared fixture both clients decode is `Tests/Fixtures/link-preview.json` (pinned by `LinkPreviewContentTests`):
+  `full`, `minimal` and `urlAbsentFromBody` must re-encode to exactly their bytes; `malformedPreview` and `httpURL`
+  decode to the text without a card; `malformedImage` keeps the card without its image; `unknownFields` ignores the
+  unknown fields and the mistyped `title`.
 
 ### Calls (MSGR-8.3-IOS)
 

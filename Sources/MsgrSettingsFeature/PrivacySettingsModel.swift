@@ -99,7 +99,7 @@ public final class PrivacySettingsModel {
         }
     }
 
-    /// The four sections and twelve rows the screen draws.
+    /// The four sections and thirteen rows the screen draws.
     public var sections: [PrivacySection] {
         PrivacyRowPresenter.sections(
             preferences: preferences, account: account, hasDiscoverabilityChoice: hasDiscoverabilityChoice
@@ -119,6 +119,11 @@ public final class PrivacySettingsModel {
 
     public func setTypingIndicators(_ isOn: Bool) {
         update { $0.typingIndicators = isOn }
+    }
+
+    /// "Generate link previews" (MSGR-5.13-IOS): whether the composer offers Generate preview at all.
+    public func setLinkPreviews(_ isOn: Bool) {
+        update { $0.linkPreviews = isOn }
     }
 
     public func setBlockScreenshots(_ isOn: Bool) {
@@ -183,7 +188,17 @@ public final class PrivacySettingsModel {
         account = AccountSummary(
             username: username?.value,
             linkedDevices: account.linkedDevices,
-            backupsOn: account.backupsOn
+            backupState: account.backupState
+        )
+    }
+
+    /// Secure-backup setup (MSGR-9.3-IOS) finished as `state`: the Secure backups row follows. Setup reports only
+    /// `.pendingFirstBackup`; `.on` comes from MSGR-9.4-IOS's first upload.
+    public func setBackupState(_ state: BackupState) {
+        account = AccountSummary(
+            username: account.username,
+            linkedDevices: account.linkedDevices,
+            backupState: state
         )
     }
 
@@ -193,7 +208,7 @@ public final class PrivacySettingsModel {
         account = AccountSummary(
             username: account.username,
             linkedDevices: LinkedDeviceCount(linked: count, limit: LinkedDevicesModel.limit),
-            backupsOn: account.backupsOn
+            backupState: account.backupState
         )
     }
 

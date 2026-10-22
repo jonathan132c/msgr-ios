@@ -10,8 +10,9 @@
 # `no_logging_in_api` rule: a compilable `print(frame)` planted under Sources/MsgrAPI must be flagged. Then the
 # MSGR-8.3-IOS `no_logging_in_calls` rule: a `print(sdp)` planted under Sources/MsgrCalls must be flagged. Then the
 # MSGR-8.8-IOS `no_logging_in_call_history` rule: a `print(entry)` planted as Sources/MsgrAppShell/*CallHistory*.swift
-# must be flagged. Skips (exit 0) without swiftlint, like the lint leg itself — a skipped step proves
-# nothing and the output says so.
+# must be flagged. Then the MSGR-9.3-IOS `no_logging_of_recovery_key` rule: a `print(key)` planted as a BackupSetup
+# file under Sources/MsgrSettingsFeature must be flagged. Skips (exit 0) without swiftlint, like the lint leg itself —
+# a skipped step proves nothing and the output says so.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 if ! command -v swiftlint >/dev/null; then
@@ -26,14 +27,15 @@ conversation_plant=Sources/MsgrConversationFeature/LintSelftestConversationPlant
 api_plant=Sources/MsgrAPI/LintSelftestAPIPlant.swift
 calls_plant=Sources/MsgrCalls/LintSelftestCallsPlant.swift
 history_plant=Sources/MsgrAppShell/LintSelftestCallHistoryPlant.swift
+recovery_plant=Sources/MsgrSettingsFeature/BackupSetupLintSelftestPlant.swift
 for f in "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" \
-  "$history_plant"; do
+  "$history_plant" "$recovery_plant"; do
   if [ -e "$f" ]; then
     echo "refusing: $f already exists"
     exit 2
   fi
 done
-trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" "$history_plant"' EXIT
+trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" "$history_plant" "$recovery_plant"' EXIT
 printf 'let lintSelftestPlant = 1 as Any as! Int\n' > "$plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$plant:" | grep -q '(force_cast)'; then
@@ -110,6 +112,16 @@ if printf '%s\n' "$out" | grep -F "/$history_plant:2:" | grep -q '(no_logging_in
   echo "ok: swiftlint --strict rejects a print(entry) in Sources/MsgrAppShell's call history"
 else
   echo "FAIL: swiftlint --strict did not flag no_logging_in_call_history in $history_plant"
+  printf '%s\n' "$out"
+  exit 1
+fi
+rm -f "$history_plant"
+printf 'func lintSelftestRecoveryPlant(_ key: String) {\n    print(key)\n}\n' > "$recovery_plant"
+out=$(swiftlint lint --strict --quiet 2>&1)
+if printf '%s\n' "$out" | grep -F "/$recovery_plant:2:" | grep -q '(no_logging_of_recovery_key)'; then
+  echo "ok: swiftlint --strict rejects a print(key) in the recovery-key setup"
+else
+  echo "FAIL: swiftlint --strict did not flag no_logging_of_recovery_key in $recovery_plant"
   printf '%s\n' "$out"
   exit 1
 fi

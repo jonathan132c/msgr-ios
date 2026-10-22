@@ -7,6 +7,8 @@ public enum PrivacyRowKind: String, CaseIterable, Sendable {
     case findByNumber = "find-by-number"
     case readReceipts = "read-receipts"
     case typingIndicators = "typing-indicators"
+    /// MSGR-5.13-IOS: "Generate link previews".
+    case linkPreviews = "link-previews"
     case defaultTimer = "default-timer"
     case appLock = "app-lock"
     case blockScreenshots = "block-screenshots"
@@ -60,16 +62,18 @@ public struct PrivacySection: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Turns the preferences and the account facts into the Privacy screen's four sections and twelve rows, in the
-/// artboard's order and with its labels. Pure, so the order, labels, values and which rows are inert are pinned by
+/// Turns the preferences and the account facts into the Privacy screen's four sections and thirteen rows, in the
+/// artboard's order and with its labels (plus MSGR-5.13-IOS's Generate link previews after Typing indicators, which
+/// the artboard predates). Pure, so the order, labels, values and which rows are inert are pinned by
 /// `swift test` without a simulator.
 ///
 /// Username opens the Username screen (MSGR-4.9-IOS). Who can find me by number (MSGR-2.9-IOS) shows the stored
 /// `PrivacyPreferences.findByNumber` and opens its Everyone / Nobody chooser; it is separate from Who can see my
 /// number. Default timer for new chats reads the stored `defaultTimerSeconds` ("Off", "1 week", …) and opens the
 /// Disappearing messages list (MSGR-5.3-IOS). Linked devices reads "N of 5" — N is every device `GET /devices`
-/// returns, this phone included — and opens the Linked devices screen (MSGR-7.3-IOS).
-/// Rows owned by tickets not built yet are inert and honest: Secure backups (MSGR-9.3-IOS).
+/// returns, this phone included — and opens the Linked devices screen (MSGR-7.3-IOS). Secure backups (MSGR-9.3-IOS)
+/// opens recovery-key setup and reads the stored `BackupState` — "Off", "Pending first backup" after a setup that has
+/// not uploaded yet, "On" only after MSGR-9.4-IOS's first upload — never a timestamp.
 public enum PrivacyRowPresenter {
     public static func sections(
         preferences: PrivacyPreferences, account: AccountSummary, hasDiscoverabilityChoice: Bool = true
@@ -121,6 +125,7 @@ public enum PrivacyRowPresenter {
         PrivacySection(id: "messages", title: "Messages", rows: [
             toggle(.readReceipts, "Read receipts", preferences.readReceipts),
             toggle(.typingIndicators, "Typing indicators", preferences.typingIndicators),
+            toggle(.linkPreviews, "Generate link previews", preferences.linkPreviews),
             PrivacyRow(
                 kind: .defaultTimer,
                 label: "Default timer for new chats",
@@ -161,9 +166,9 @@ public enum PrivacyRowPresenter {
             PrivacyRow(
                 kind: .secureBackups,
                 label: "Secure backups",
-                content: .value(account.backupsOn ? "On" : "Off", isUsername: false),
+                content: .value(account.backupState.displayName, isUsername: false),
                 showsChevron: true,
-                isInteractive: false
+                isInteractive: true
             ),
         ])
     }

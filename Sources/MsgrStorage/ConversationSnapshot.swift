@@ -113,13 +113,15 @@ public enum IncomingContent: Equatable, Sendable {
     /// A text message: its content timestamp (what receipts name), its body, the quote it carries, since
     /// MSGR-2.9-IOS the sender's 32-byte profile key when the document shared one (learned in the same transaction),
     /// and the sender's disappearing-message timer (MSGR-5.3-IOS; nil = none), whose countdown starts when this device
-    /// reads it.
+    /// reads it. MSGR-5.13-IOS: `linkPreview` is its card, already checked against the body by the caller and written
+    /// in the same transaction (a thumbnail `pending` like an attachment's file).
     case text(
         timestamp: Int64,
         body: String,
         quote: QuoteReference?,
         profileKey: Data? = nil,
-        expireTimerSeconds: Int? = nil
+        expireTimerSeconds: Int? = nil,
+        linkPreview: NewLinkPreview? = nil
     )
     /// An attachment message (MSGR-5.5-IOS): its content timestamp, its optional caption and its files, each still
     /// `pending` with the transport key and digest from the envelope (the download happens later, outside the apply),
@@ -156,12 +158,14 @@ public enum IncomingContent: Equatable, Sendable {
     /// A text this account sent to `destinationAci` from another of its own devices (MSGR-7.3-IOS `sentSync`), stored
     /// as an OUTGOING row, status sent, in the conversation with `destinationAci`. The caller (`EnvelopeProcessor`)
     /// builds this only for an envelope from the account's OWN aci; from anyone else it is never applied.
+    /// MSGR-5.13-IOS: `linkPreview` is the text's card without a thumbnail (the sending device keeps the image).
     case sentText(
         destinationAci: String,
         timestamp: Int64,
         body: String,
         quote: QuoteReference?,
-        expireTimerSeconds: Int?
+        expireTimerSeconds: Int?,
+        linkPreview: NewLinkPreview? = nil
     )
 }
 
@@ -259,6 +263,8 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
     public let senderName: String?
     /// The message's files in document order (MSGR-5.5-IOS); empty for a text. Carries no key or remote id.
     public let attachments: [AttachmentDescriptor]
+    /// The text's link-preview card (MSGR-5.13-IOS), or nil. Its thumbnail is NOT one of `attachments`.
+    public let linkPreview: LinkPreviewDescriptor?
 
     public init(
         id: String,
@@ -272,8 +278,10 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
         editedAt: Int64? = nil,
         reactions: [MessageReaction] = [],
         senderName: String? = nil,
-        attachments: [AttachmentDescriptor] = []
+        attachments: [AttachmentDescriptor] = [],
+        linkPreview: LinkPreviewDescriptor? = nil
     ) {
+        self.linkPreview = linkPreview
         self.senderName = senderName
         self.id = id
         self.direction = direction

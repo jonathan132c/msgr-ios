@@ -48,6 +48,10 @@ struct AppEnvironment: Sendable {
     let profiles: ProfileHub
     let attachmentStore: EncryptedAttachmentStore
     let attachmentTransport: any AttachmentObjectTransport
+    /// The sender's Generate preview fetch (MSGR-5.13-IOS): ONE `LinkPreviewFetcher` (its own ephemeral session, never
+    /// the relay client) shared by every conversation screen's `LiveConversationMessaging`. A `var` only so wiring
+    /// tests can inject a counting fake through this production path; a UI-test launch never reaches it.
+    var linkMetadata: any LinkMetadataFetching = LinkPreviewFetcher()
     /// The one in-flight set every `AttachmentDownloader` shares (delivery's and each conversation screen's), so
     /// overlapping download passes fetch each file once.
     let attachmentDownloads = AttachmentDownloadClaims()
@@ -201,7 +205,8 @@ struct AppEnvironment: Sendable {
                 // presentation.
                 let localMessaging = UITestConversationMessaging.isActive || UITestCallFixture.isRequested
                 let fixtureMessaging: any ConversationMessaging = localMessaging
-                    ? UITestConversationMessaging(database: launchDatabase) : NoopConversationMessaging()
+                    ? UITestConversationMessaging(database: launchDatabase, attachmentStore: attachmentStore)
+                    : NoopConversationMessaging()
                 guard let fixture, Self.conversationFixtures.contains(fixture) else {
                     // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
                     return ConversationModel(
@@ -221,7 +226,7 @@ struct AppEnvironment: Sendable {
                     messaging: fixtureMessaging,
                     attachments: attachments,
                     safetyNumbers: FixtureSafetyNumbers(),
-                    now: { now },
+                    now: { UITestConversationMessaging.isMixed ? UITestConversationClock.now() : now },
                     calendar: calendar,
                     locale: Locale(identifier: "en_GB")
                 )
@@ -264,7 +269,8 @@ struct AppEnvironment: Sendable {
     /// The Privacy screen's model (MSGR-4.8-IOS) for the registered `credential`: preferences through the shared cache,
     /// the registration lock through an authenticated `MsgrClient`, App lock through the shell's `appLock`. A DEBUG
     /// UI-test launch shows the artboard's account values and never reaches a server. The live Username row starts from
-    /// the stored username (MSGR-4.9-IOS); one that cannot be read shows Not set.
+    /// the stored username (MSGR-4.9-IOS); one that cannot be read shows Not set. The Secure backups row starts from
+    /// the stored backup state (MSGR-9.3-IOS); one that cannot be read shows Off.
     @MainActor
     func makePrivacySettings(credential: DeviceCredential, appLock: AppLockController) -> PrivacySettingsModel {
         #if DEBUG
@@ -284,7 +290,11 @@ struct AppEnvironment: Sendable {
             store: preferences,
             registrationLock: ClientRegistrationLock(client: client),
             appLock: appLock,
-            account: AccountSummary(username: username?.value, linkedDevices: nil, backupsOn: false),
+            account: AccountSummary(
+                username: username?.value,
+                linkedDevices: nil,
+                backupState: storedBackupState()
+            ),
             discoverability: LiveDiscoverability(hub: profiles, credential: credential),
             deviceListing: makeDeviceListing(credential: credential)
         )

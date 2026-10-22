@@ -16,8 +16,9 @@
     /// `artboard-no-request`, `conversation`, `conversation-pinned`, `conversation-attachments`, `conversation-links`,
     /// `group` or `empty`)
     /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store); `-msgr-ui-test-scroll`
-    /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`). The whole
-    /// file is compiled out of Release, so no
+    /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`), and
+    /// `-msgr-ui-test-scroll mixed` the relayout regressions' 84 mixed-content rows instead (MSGR-4.13-IOS,
+    /// `ConversationFixture.seedMixedHistory`). The whole file is compiled out of Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"
@@ -210,29 +211,32 @@
         }
 
         /// The UI-test launch's attachment store root: a fresh temporary directory per process, never Application
-        /// Support.
-        static let attachmentRoot = FileManager.default.temporaryDirectory
+        /// Support — or, with `-msgr-ui-test-store <name>` (MSGR-5.13-IOS), the pinned store's own `attachments`.
+        static let attachmentRoot = pinnedStoreDirectory()?.appendingPathComponent("attachments", isDirectory: true)
+            ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("msgr-ui-test-attachments-\(UUID().uuidString)", isDirectory: true)
 
         /// Opens a NEW encrypted database in a fresh temporary directory, keyed through `keychain` (the in-memory one),
         /// and seeds it with the requested chat fixture (attachment bytes go into `attachmentStore`). Never touches
-        /// `MsgrDatabase.defaultURL()`.
+        /// `MsgrDatabase.defaultURL()`. With `-msgr-ui-test-store <name>` the directory is that pinned throwaway one
+        /// (`pinnedStoreDirectory`): a relaunch reopens the database it left, unseeded, so a UI test can assert what
+        /// survives a restart (MSGR-5.13-IOS).
         static func openSeededDatabase(
             keychain: any KeychainStoring,
             attachmentStore: EncryptedAttachmentStore,
             arguments: [String] = ProcessInfo.processInfo.arguments
         ) throws(MsgrStorageError) -> MsgrDatabase {
-            let directory = FileManager.default.temporaryDirectory
+            let directory = pinnedStoreDirectory(arguments: arguments) ?? FileManager.default.temporaryDirectory
                 .appendingPathComponent("msgr-ui-test-\(UUID().uuidString)", isDirectory: true)
+            let url = directory.appendingPathComponent(MsgrDatabase.fileName, isDirectory: false)
+            let reopened = FileManager.default.fileExists(atPath: url.path)
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             } catch {
                 throw .couldNotOpenDatabase
             }
-            let database = try MsgrDatabase.open(
-                at: directory.appendingPathComponent(MsgrDatabase.fileName, isDirectory: false),
-                keychain: keychain
-            )
+            let database = try MsgrDatabase.open(at: url, keychain: keychain)
+            guard !reopened else { return database }
             let fixture = chatsFixture(arguments: arguments)
             if fixture == .artboard || fixture == .artboardNoRequest {
                 let calendar = fixtureCalendar
@@ -262,9 +266,48 @@
             return database
         }
 
+        /// The in-memory keychain the launch arguments ask for, or nil to use the real one.
+        static func keychain(arguments: [String] = ProcessInfo.processInfo.arguments) -> (any KeychainStoring)? {
+            guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1) else {
+                return nil
+            }
+            switch arguments[index + 1] {
+            case "empty":
+                return InMemoryKeychain()
+            case "registered", "locked-registered":
+                let keychain = InMemoryKeychain()
+                let credential = DeviceCredential(
+                    aci: "00000000-0000-4000-8000-000000000001",
+                    deviceId: 1,
+                    password: "ui-test"
+                )
+                guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {
+                    preconditionFailure("the UI-test registration could not be seeded")
+                }
+                // MSGR-5.13-IOS: a pinned throwaway store must reopen across launches, so its (in-memory) keychain
+                // holds the same test-only key every time. DEBUG UI-test launches only; never the real Keychain.
+                if pinnedStoreDirectory(arguments: arguments) != nil {
+                    guard (try? keychain.set(pinnedStoreKey, for: .dbKey)) != nil else {
+                        preconditionFailure("the pinned UI-test store key could not be seeded")
+                    }
+                }
+                #if canImport(UIKit)
+                    if arguments[index + 1] == "locked-registered" {
+                        return UITestLockedKeychain(backing: keychain)
+                    }
+                #endif
+                return keychain
+            default:
+                return nil
+            }
+        }
+    }
+
+    /// The UI-test database's fixture seeding.
+    private extension UITestLaunchMode {
         /// Mara's conversation for the fixtures that seed it: the artboard (`conversation`, and under
         /// `conversation-attachments`), with pins (`conversation-pinned`) or with links (`conversation-links`).
-        private static func seedConversation(
+        static func seedConversation(
             _ fixture: ChatsFixture,
             into database: MsgrDatabase
         ) throws(MsgrStorageError) {
@@ -289,6 +332,10 @@
                     messages: messages,
                     calendar: fixtureCalendar
                 )
+                // MSGR-5.13-IOS: the link-preview launch adds a received card.
+                if UITestConversationMessaging.linkPreviewMode != nil {
+                    try ConversationFixture.seedLinkPreview(messages: messages, calendar: fixtureCalendar)
+                }
             case .artboard, .artboardNoRequest, .empty, .group:
                 break
             }
@@ -296,7 +343,7 @@
 
         /// The `conversation-attachments` fixture's files: a view-once photo and a voice message, sealed into
         /// `attachmentStore` and attached to the seeded conversation.
-        private static func seedAttachments(
+        static func seedAttachments(
             into database: MsgrDatabase,
             attachmentStore: EncryptedAttachmentStore
         ) throws(MsgrStorageError) {
@@ -319,35 +366,6 @@
                 photo: ordinaryPhoto
             )
             UITestAttachmentProbe.recordViewOncePhoto(attachmentStore.url(for: photo.fileID))
-        }
-
-        /// The in-memory keychain the launch arguments ask for, or nil to use the real one.
-        static func keychain(arguments: [String] = ProcessInfo.processInfo.arguments) -> (any KeychainStoring)? {
-            guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1) else {
-                return nil
-            }
-            switch arguments[index + 1] {
-            case "empty":
-                return InMemoryKeychain()
-            case "registered", "locked-registered":
-                let keychain = InMemoryKeychain()
-                let credential = DeviceCredential(
-                    aci: "00000000-0000-4000-8000-000000000001",
-                    deviceId: 1,
-                    password: "ui-test"
-                )
-                guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {
-                    preconditionFailure("the UI-test registration could not be seeded")
-                }
-                #if canImport(UIKit)
-                    if arguments[index + 1] == "locked-registered" {
-                        return UITestLockedKeychain(backing: keychain)
-                    }
-                #endif
-                return keychain
-            default:
-                return nil
-            }
         }
     }
 #endif

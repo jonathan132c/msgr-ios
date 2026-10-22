@@ -3,8 +3,8 @@ import MsgrCore
 import XCTest
 
 /// AC1 (MSGR-4.8-IOS), the half `swift test` can reach: the four section headers and twelve rows in the Privacy
-/// artboard's order with its labels and identifiers; which rows are inert; the honest live values for rows owned by
-/// later tickets.
+/// artboard's order with its labels and identifiers; that every row now opens something (Secure backups since
+/// MSGR-9.3-IOS); the honest live values for rows owned by later tickets.
 final class PrivacyRowPresenterTests: XCTestCase {
     private let sections = PrivacyRowPresenter.sections(preferences: .defaults, account: .unknown)
 
@@ -18,7 +18,8 @@ final class PrivacyRowPresenterTests: XCTestCase {
         ])
     }
 
-    func testTwelveRowsInArtboardOrder() {
+    /// MSGR-5.13-IOS adds Generate link previews after Typing indicators (thirteen rows).
+    func testThirteenRowsInArtboardOrder() {
         let rows = sections.flatMap(\.rows)
         XCTAssertEqual(rows.map(\.label), [
             "Username",
@@ -26,6 +27,7 @@ final class PrivacyRowPresenterTests: XCTestCase {
             "Who can find me by number",
             "Read receipts",
             "Typing indicators",
+            "Generate link previews",
             "Default timer for new chats",
             "App lock",
             "Block screenshots",
@@ -36,7 +38,17 @@ final class PrivacyRowPresenterTests: XCTestCase {
         ])
         let expectedIdentifiers = PrivacyRowKind.allCases.map { "privacy-row-\($0.rawValue)" }
         XCTAssertEqual(rows.map(\.accessibilityIdentifier), expectedIdentifiers)
-        XCTAssertEqual(sections.map(\.rows.count), [3, 3, 3, 3])
+        XCTAssertEqual(sections.map(\.rows.count), [3, 4, 3, 3])
+    }
+
+    /// MSGR-5.13-IOS: the switch reads the stored choice, on by default.
+    func testGenerateLinkPreviewsReadsThePreference() {
+        XCTAssertEqual(sections.flatMap(\.rows).first { $0.kind == .linkPreviews }?.content, .toggle(isOn: true))
+        var preferences = PrivacyPreferences.defaults
+        preferences.linkPreviews = false
+        let rows = PrivacyRowPresenter.sections(preferences: preferences, account: .unknown).flatMap(\.rows)
+        XCTAssertEqual(rows.first { $0.kind == .linkPreviews }?.content, .toggle(isOn: false))
+        XCTAssertEqual(rows.first { $0.kind == .linkPreviews }?.accessibilityIdentifier, "privacy-row-link-previews")
     }
 
     func testTogglesChevronsAndInertRowsFollowTheArtboard() {
@@ -48,15 +60,24 @@ final class PrivacyRowPresenterTests: XCTestCase {
                 false
             }
         }.map(\.kind)
-        XCTAssertEqual(toggles, [.readReceipts, .typingIndicators, .appLock, .blockScreenshots, .relayCalls])
+        XCTAssertEqual(
+            toggles,
+            [.readReceipts, .typingIndicators, .linkPreviews, .appLock, .blockScreenshots, .relayCalls]
+        )
         XCTAssertEqual(
             rows.filter(\.showsChevron).map(\.kind),
             [.username, .defaultTimer, .linkedDevices, .secureBackups]
         )
         XCTAssertEqual(
             rows.filter { !$0.isInteractive }.map(\.kind),
-            [.secureBackups],
-            "Default timer (MSGR-5.3-IOS) and Linked devices (MSGR-7.3-IOS) open their screens"
+            [],
+            "Default timer (MSGR-5.3-IOS), Linked devices (MSGR-7.3-IOS) and Secure backups (MSGR-9.3-IOS) open their "
+                + "screens"
+        )
+        XCTAssertEqual(
+            rows.first { $0.kind == .secureBackups }?.isInteractive,
+            true,
+            "the Secure backups row opens recovery-key setup (MSGR-9.3-IOS)"
         )
         XCTAssertEqual(
             rows.first { $0.kind == .linkedDevices }?.isInteractive,
@@ -121,7 +142,7 @@ final class PrivacyRowPresenterTests: XCTestCase {
             let account = AccountSummary(
                 username: nil,
                 linkedDevices: LinkedDeviceCount(linked: count, limit: 5),
-                backupsOn: false
+                backupState: .off
             )
             return PrivacyRowPresenter.sections(preferences: .defaults, account: account)
                 .flatMap(\.rows).first { $0.kind == .linkedDevices }?.valueText

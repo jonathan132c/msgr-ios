@@ -139,6 +139,7 @@ public struct ShellView: View {
                         makeProfile: profileFactory,
                         makeNotifications: notificationsFactory,
                         makeLinkedDevices: linkedDevicesFactory,
+                        makeSecureBackups: secureBackupsFactory,
                         callHistory: callHistory
                     )
                     .overlay(alignment: .top) {
@@ -307,6 +308,15 @@ public struct ShellView: View {
         guard case let .registered(credential) = route, let privacy else { return nil }
         return {
             AppEnvironment.launch.makeLinkedDevices(credential: credential, privacy: privacy)
+        }
+    }
+
+    /// Secure-backup setup (MSGR-9.3-IOS), tied to the Privacy screen's model so its Secure backups row follows; nil
+    /// before registration. Enrollment carries no device credential (a backup belongs to the recovery key).
+    private var secureBackupsFactory: SecureBackupsFactory? {
+        guard case .registered = route, let privacy else { return nil }
+        return {
+            AppEnvironment.launch.makeBackupSetup(privacy: privacy)
         }
     }
 

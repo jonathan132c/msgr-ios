@@ -295,7 +295,12 @@ enum MsgrMigrations {
         registerInteractionsRequests(&migrator)
         // MSGR-4.10-IOS: appended after every shipped migration.
         registerMessagePreviews(&migrator)
-        // MSGR-8.8-IOS: call history, appended after that.
+        // MSGR-9.3-IOS: appended after v12_message_previews.
+        registerSecureBackups(&migrator)
+        // MSGR-5.13-IOS: appended after that.
+        registerLinkPreviews(&migrator)
+        // MSGR-8.8-IOS: call history, appended after every shipped migration (v13_backups and v14_link_previews
+        // shipped first), so a fresh install and an upgraded device apply the same order.
         registerCallHistory(&migrator)
         return migrator
     }
@@ -323,6 +328,8 @@ extension MsgrMigrations {
         "v10_discoverability_intent",
         "v10_interactions_requests",
         "v12_message_previews",
+        "v13_backups",
+        "v14_link_previews",
         "v13_call_history",
     ]
 }

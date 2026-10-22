@@ -30,6 +30,8 @@ import Observation
 ///   messaging layer once to fetch the conversation's pending downloads.
 /// - Image viewer (MSGR-5.9-IOS): only a stored, non-view-once photo, never consumed; closed by `stop()` and by any
 ///   snapshot that no longer holds it (expiry, Delete for me).
+/// - Link previews (MSGR-5.13-IOS, `ConversationModel+LinkPreview`): nothing is fetched until Generate preview is
+///   tapped with the preference on; Remove and a changed link cancel the fetch; Send never waits for one.
 @Observable
 @MainActor
 public final class ConversationModel {
@@ -100,11 +102,21 @@ public final class ConversationModel {
     public internal(set) var imageViewer: ImageViewerPresentation?
     public internal(set) var imageViewerContent = ImageViewerContent.loading
 
-    /// The composer's text. Changing it drives the outgoing typing indicator.
+    // MARK: Link previews (MSGR-5.13-IOS, `ConversationModel+LinkPreview`)
+
+    /// The composer's preview card for the draft's first https link.
+    public internal(set) var linkPreview = LinkPreviewComposerState.idle
+    /// Whether "Generate link previews" is on (read by every `start()`); Generate preview is offered only then.
+    public internal(set) var linkPreviewsEnabled = false
+    /// The running Generate preview fetch, cancelled by Remove, a changed link and `stop()`.
+    @ObservationIgnored var linkPreviewFetch: Task<Void, Never>?
+
+    /// The composer's text. Changing it drives the outgoing typing indicator and drops a card whose link left it.
     public var draft = "" {
         didSet {
             if draft != oldValue {
                 composerChanged()
+                linkPreviewDraftChanged()
             }
         }
     }
@@ -199,6 +211,7 @@ public final class ConversationModel {
         Task { await messaging.conversationOpened(conversationID: conversationID) }
         let stream = store.conversation(conversationID)
         fetchPendingAttachments()
+        refreshLinkPreviewsEnabled()
         observation = Task { [weak self] in
             do {
                 for try await snapshot in stream {
@@ -216,6 +229,7 @@ public final class ConversationModel {
     /// Stops observing and every pending timer (the screen went away, e.g. behind the app lock) and closes the viewer.
     public func stop() {
         closeImageViewer()
+        cancelLinkPreviewFetch()
         observation?.cancel()
         observation = nil
         typingExpiry?.cancel()
@@ -238,6 +252,8 @@ public final class ConversationModel {
             return
         }
         let quoteID = quote?.messageID
+        // MSGR-5.13-IOS: only a loaded card for the body's own link goes; loading / failed / removed send text only.
+        let card = takeLinkPreview(for: body)
         let stop = throttle.messageSent(at: now())
         idleStop?.cancel()
         quote = nil
@@ -250,7 +266,12 @@ public final class ConversationModel {
                 try? await messaging.sendTyping(stop, conversationID: conversationID)
             }
             do {
-                try await messaging.sendText(conversationID: conversationID, body: body, quoteMessageID: quoteID)
+                try await messaging.sendText(
+                    conversationID: conversationID,
+                    body: body,
+                    quoteMessageID: quoteID,
+                    linkPreview: card
+                )
             } catch {
                 self?.sendFailed = true
             }
@@ -364,35 +385,5 @@ public extension ConversationModel {
                 self?.acceptFailed = true
             }
         }
-    }
-}
-
-/// The composer's draft and quote, kept outside the class body (its length limit).
-public extension ConversationModel {
-    /// Whether Send is offered instead of Record voice message: the draft has non-blank text.
-    var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    /// Quotes `messageID` in the next send (swipe right on a bubble). Ignored for a system row or an unknown id.
-    func quote(messageID: String) {
-        guard let row = rows.first(where: { $0.id == messageID }), row.isQuotable else { return }
-        let author = row.kind == .outgoing ? ConversationPresenter.selfName : header.name
-        quote = QuoteDraft(messageID: row.id, author: author, text: row.text)
-    }
-
-    /// Drops the pending quote (the quote bar's clear button).
-    func clearQuote() {
-        quote = nil
-    }
-}
-
-/// Kept outside the class body (its length limit); the composer and the edit path both send typing through it. The
-/// Verify safety number and Timer screen models live in `ConversationModel+Screens`.
-extension ConversationModel {
-    func sendTyping(_ action: TypingAction) {
-        let messaging = messaging
-        let conversationID = conversationID
-        Task { try? await messaging.sendTyping(action, conversationID: conversationID) }
     }
 }

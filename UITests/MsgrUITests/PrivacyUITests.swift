@@ -17,6 +17,7 @@ final class PrivacyUITests: XCTestCase {
         ("privacy-row-find-by-number", "Who can find me by number"),
         ("privacy-row-read-receipts", "Read receipts"),
         ("privacy-row-typing-indicators", "Typing indicators"),
+        ("privacy-row-link-previews", "Generate link previews"),
         ("privacy-row-default-timer", "Default timer for new chats"),
         ("privacy-row-app-lock", "App lock"),
         ("privacy-row-block-screenshots", "Block screenshots"),
@@ -33,33 +34,58 @@ final class PrivacyUITests: XCTestCase {
     // MARK: - AC1
 
     @MainActor
-    func testFourSectionsAndTwelveRowsRenderInArtboardOrderAtLeast44PointsTall() {
+    func testFourSectionsAndThirteenRowsRenderInArtboardOrderAtLeast44PointsTall() {
         let app = Self.openPrivacy()
 
-        var lastMinY = -CGFloat.infinity
+        // Each element is compared with the previous one's frame read AFTER any scroll `element` made, so a swipe
+        // between the two cannot reorder them.
+        var previous: XCUIElement?
         var headerIndex = 0
         var rowIndex = 0
-        let sectionSizes = [3, 3, 3, 3]
+        // MSGR-5.13-IOS: Messages gains Generate link previews.
+        let sectionSizes = [3, 4, 3, 3]
         for (sectionIndex, size) in sectionSizes.enumerated() {
             let (headerID, headerLabel) = Self.sectionHeaders[sectionIndex]
             let header = Self.element(headerID, in: app)
             XCTAssertEqual(header.label, headerLabel, headerID)
-            XCTAssertGreaterThan(header.frame.minY, lastMinY, "\(headerID) is out of order")
-            lastMinY = header.frame.minY
+            if let previous {
+                XCTAssertGreaterThan(header.frame.minY, previous.frame.minY, "\(headerID) is out of order")
+            }
+            previous = header
             headerIndex += 1
 
             for _ in 0 ..< size {
                 let (rowID, rowLabel) = Self.rows[rowIndex]
                 let row = Self.element(rowID, in: app)
                 XCTAssertEqual(row.label, rowLabel, rowID)
-                XCTAssertGreaterThan(row.frame.minY, lastMinY, "\(rowID) is out of order")
+                if let previous {
+                    XCTAssertGreaterThan(row.frame.minY, previous.frame.minY, "\(rowID) is out of order")
+                }
                 XCTAssertGreaterThanOrEqual(row.frame.height, 44, rowID)
-                lastMinY = row.frame.minY
+                previous = row
                 rowIndex += 1
             }
         }
         XCTAssertEqual(headerIndex, 4)
-        XCTAssertEqual(rowIndex, 12)
+        XCTAssertEqual(rowIndex, 13)
+    }
+
+    // MARK: - Generate link previews (MSGR-5.13-IOS)
+
+    /// The switch reads On on a fresh store and turning it off is stored (its value reads Off).
+    @MainActor
+    func testGenerateLinkPreviewsIsAStoredSwitchOnByDefault() {
+        let app = Self.openPrivacy()
+        let row = Self.element("privacy-row-link-previews", in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "the Generate link previews row is missing")
+        XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+        let toggle = app.switches["privacy-row-link-previews"].firstMatch
+        let control = toggle.exists ? toggle : row
+        XCTAssertEqual(control.value as? String, "1", "Generate link previews is not on by default")
+        control.tap()
+        let off = NSPredicate(format: "value == %@", "0")
+        expectation(for: off, evaluatedWith: control)
+        waitForExpectations(timeout: 5)
     }
 
     @MainActor

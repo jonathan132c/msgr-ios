@@ -92,8 +92,16 @@ struct ConversationScrollState: Equatable, Sendable {
         return abs(sample.distanceToBottom) > Self.epsilon ? .followToBottom : .none
     }
 
-    /// The list's drag began (`true`) or ended (`false`).
-    mutating func dragChanged(_ dragging: Bool) -> Action {
+    /// The list's drag began (`true`) or ended (`false`). `measured` is how far the end of the messages lies below the
+    /// viewport's bottom edge at that moment, read off the scroll view itself (nil when it cannot be read).
+    ///
+    /// MSGR-4.13-IOS: a release is judged from `measured` when there is one, not from the latest sentinel sample. On
+    /// iOS 18.5 every slow, held drag into the history was pulled straight back to the newest message by a re-pin
+    /// (measured: with the re-pin disabled the drags scrolled). The 1 pt sentinel lives in the lazy stack; once a drag
+    /// carries it out of the viewport its samples stop, so the last one can still read "at the bottom" (inferred, not
+    /// traced). A fling escaped because the edge scroll is ignored while the list decelerates; on iOS 17 the proxy
+    /// re-pin to the unlaid-out sentinel does nothing. The viewport height is kept, so this is never a resize.
+    mutating func dragChanged(_ dragging: Bool, distanceToBottom measured: CGFloat? = nil) -> Action {
         guard dragging != isDragging else { return .none }
         isDragging = dragging
         if dragging {
@@ -101,6 +109,10 @@ struct ConversationScrollState: Equatable, Sendable {
             followsWhenHidden = false
             dragStartHeight = last?.viewportHeight
             return .none
+        }
+        if let measured, let sample = last {
+            last = Sample(viewportHeight: sample.viewportHeight, distanceToBottom: measured)
+            isAtBottom = measured <= bottomTolerance
         }
         // A drag released with the keyboard where it began dismissed nothing: it only scrolled above the keyboard, or
         // the keyboard followed the finger down and sprang back (no will-show need come after the release): a later

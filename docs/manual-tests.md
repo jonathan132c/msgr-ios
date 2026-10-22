@@ -196,6 +196,36 @@ can produce it on a simulator.
   (`xattr -l` shows `com.apple.metadata:com_apple_backup_excludeItem`), and the view-once photo's file is gone.
 - Nothing about the attachments (keys, URLs, file names) appears in the Xcode console or the device log.
 
+## MSGR-5.13-IOS — two-device link-preview round trip
+
+Optional live check against a local msgr-server with the attachment routes and an object store, plus a public https
+page with `og:title`, `og:description` and `og:image`. `MessageSenderLinkPreviewTests`, `LinkPreviewFetcherTests`,
+`LinkPreviewContentTests`, `LinkPreviewStorageTests` and `LinkPreviewWiringTests` prove the same path in-process on
+every `swift test`; `ConversationLinkPreviewUITests` covers the simulator UI (generate, send, restart, tap).
+
+**Actions**
+
+1. Do steps 1–3 of "MSGR-4.6-IOS — two-device text round trip" (A and B registered, A's conversation with B open).
+   On B run a proxy (e.g. Charles, or `tcpdump` on the Mac's bridge) that logs every host B's phone contacts.
+2. On A type a message containing the page's https link. Tap **Generate preview**; wait for the card; tap **Send**.
+3. On A type another link, tap **Generate preview**, then **Remove link preview** while it loads, then **Send**.
+4. On A: Settings → Privacy → turn **Generate link previews** off; type a link: no Generate preview is offered.
+5. On B open the conversation; force-quit and relaunch msgr; open it again. Tap the card.
+6. Set the conversation's timer to 30 seconds, repeat step 2, read it on B and wait for it to disappear; then
+   download B's container (Xcode → Devices and Simulators) and list `Application Support/attachments/`.
+
+**Expected observation**
+
+- Step 2: the card shows hostname, title, optional description and thumbnail on both phones; the server log shows only
+  `POST /attachments/upload-url`, the object PUT and `PUT /messages` from A — never the linked site's host, which only
+  A's phone contacted, and only after the tap.
+- Step 3: the text arrives on B without a card; A's proxy shows the fetch cancelled.
+- Step 4: no request to the linked site leaves A at all.
+- Step 5: B's proxy shows no request to the linked site or the image host — only the relay's download-url / object
+  GET; the card survives the relaunch; the tap opens the linked page in Safari, the message text unchanged.
+- Step 6: after expiry the message, its card and its thumbnail's sealed file are gone from both phones.
+- Nothing of the URL, the title or the body appears in the Xcode console or the device log.
+
 ## MSGR-4.7-IOS — APNs sandbox wake
 
 The one live-delivery path `swift test` cannot reach: a real APNs content-available push waking a backgrounded app.
@@ -898,3 +928,37 @@ and rings normally.
 | Step 6: decline ends A as declined; late offer ends unanswered with one missed call (yes / no) | |
 | Not in Recents; call screen shielded in a screenshot (yes / no) | |
 | Deviations / notes | |
+
+## MSGR-9.3-IOS — recovery-key setup for secure backups
+
+Live check of secure-backup setup against a real msgr-server (MSGR-9.1-SERVER's `PUT /v1/backups/auth`).
+`RecoveryKeyTests`, `BackupKeysVectorTests` and `BackupRequestSignerTests` pin the contract vector of
+docs/secure-backups.md; `BackupEnrollerTests` the registration body, the Keychain writes only after a 2xx and the
+failure paths; `BackupSetupModelTests` / `BackupSetupPresenterTests` the gating and copy; `BackupSetupWiringTests` the
+production wiring; `BackupSetupUITests` the screen over the scripted fixture (`-msgr-ui-test-backups ready|fail`). This
+adds what they cannot: the real server, the real Keychain, the real pasteboard, share sheet and print panel.
+
+**Actions**
+
+1. Register a simulator against a local msgr-server as in "MSGR-4.2-IOS — register against a local server".
+2. Settings → **Privacy**; the **Secure backups** row reads **Off**. Tap it, read step 1, tap **Continue**.
+3. On step 2, take a screenshot. Tap **Copy recovery key**, paste into Notes, wait 70 s and paste again.
+4. Tap **Password manager** (the share sheet opens; cancel it) and **Print or write down** (the print panel opens;
+   cancel it).
+5. Pick the **US$1.99 a month** card, check the acknowledgment, tap **Turn on backups**. Type one wrong group and the
+   other three right, tap **Confirm and turn on**; then fix it and confirm again. Tap **Done**.
+6. Read the server log and its `backups` table; quit and relaunch the app and open **Privacy** again.
+7. Stop the server, start setup again on a second simulator and confirm the four groups.
+
+**Expected observation**
+
+- Step 3: the screenshot is black where the key was (Block screenshots on); the first paste shows the 16 groups, the
+  second (after the 60 s expiry) pastes nothing; the key never reaches another device's Universal Clipboard.
+- Step 5: the wrong group shows "Those groups don't match your recovery key…" and nothing is sent; the right ones send
+  one `PUT /v1/backups/auth` with an `X-Backup-Id` header, a `publicKey` body and NO `Authorization` header (204).
+- Step 6: the `backups` row holds the backupId and a 33-byte public key starting `05`; after the relaunch the row reads
+  **Pending first backup** — never On and never a date (no backup has been uploaded; MSGR-9.4-IOS owns that).
+- Step 7: setup shows "Could not turn on backups…" and Privacy still reads **Off**.
+- The recovery key appears nowhere in the Xcode console, the device log, the server log or the app's sandbox
+  (`grep -r` for one of its groups over `xcrun simctl get_app_container booted com.jonathanecole.msgr data` finds
+  nothing).

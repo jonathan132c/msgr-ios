@@ -109,7 +109,28 @@ final class PrivacyPreferencesCacheTests: XCTestCase {
         var expected = PrivacyPreferences.defaults
         expected.readReceipts = false
         expected.typingIndicators = false
+        // MSGR-5.13-IOS: an unreadable store never lets Generate preview fetch.
+        expected.linkPreviews = false
         XCTAssertEqual(PrivacyPreferencesCache.unreadableFallback, expected)
+    }
+
+    /// MSGR-5.13-IOS: "Generate link previews" fails CLOSED like the other opt-out switches; a stored Off is obeyed.
+    func testLinkPreviewsFailClosedAndFollowTheStoredChoice() throws {
+        let unreadable = PrivacyPreferencesCache(
+            database: LaunchDatabase { () throws(MsgrStorageError) -> MsgrDatabase in
+                throw MsgrStorageError.couldNotOpenDatabase
+            }
+        )
+        XCTAssertFalse(unreadable.current().linkPreviews, "an unreadable store turned link previews on")
+
+        let database = try openDatabase()
+        let cache = PrivacyPreferencesCache(database: LaunchDatabase { database })
+        XCTAssertTrue(cache.current().linkPreviews, "the stored default is on")
+        var choice = PrivacyPreferences.defaults
+        choice.linkPreviews = false
+        try cache.save(choice)
+        XCTAssertFalse(cache.current().linkPreviews)
+        XCTAssertFalse(try PreferencesStore(database: database).read().linkPreviews, "the Off was not stored")
     }
 }
 

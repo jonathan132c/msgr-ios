@@ -1,0 +1,203 @@
+# Adopt the existing MSGR-5.12-ANDROID-owned optional encrypted Content extension.
+# This consumer handoff requires its exact published text/linkPreview fields and wire optionality;
+# it does not introduce another server API or a competing producer schema.
+# Tests/Fixtures/link-preview.json and LinkPreviewContentTests exercise the shared v1 documents,
+# unknown fields, malformed optional values, canonical encoding and body-matching URL checks.
+# The optional image uses the already published encrypted attachment-pointer contract.
+# HTML interpretation belongs only to sender ingestion; wire metadata is bounded inert plaintext
+# rendered verbatim. Group generation remains unavailable until its transport supports cards.
+key: MSGR-5.13-IOS
+exposes:
+- name: content-document-text-link-preview
+  type: mock
+  spec:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - body
+    - quote
+    - expireTimerSeconds
+    - mentions
+    - linkPreview
+    - profileKey
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      body:
+        name: body
+        nullable: false
+        optional: false
+      quote:
+        name: quote
+        nullable: false
+        optional: true
+      expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: true
+      mentions:
+        name: mentions
+        nullable: false
+        optional: true
+      linkPreview:
+        name: linkPreview
+        nullable: false
+        optional: true
+      profileKey:
+        name: profileKey
+        nullable: false
+        optional: true
+- name: content-link-preview
+  type: mock
+  spec:
+    fields:
+    - url
+    - title
+    - description
+    - image
+    wire:
+      url:
+        name: url
+        nullable: false
+        optional: false
+      title:
+        name: title
+        nullable: false
+        optional: true
+      description:
+        name: description
+        nullable: false
+        optional: true
+      image:
+        name: image
+        nullable: false
+        optional: true
+dependsOn:
+- name: content-document-text-link-preview
+  requires:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - body
+    - quote
+    - expireTimerSeconds
+    - mentions
+    - linkPreview
+    - profileKey
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      body:
+        name: body
+        nullable: false
+        optional: false
+      quote:
+        name: quote
+        nullable: false
+        optional: true
+      expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: true
+      mentions:
+        name: mentions
+        nullable: false
+        optional: true
+      linkPreview:
+        name: linkPreview
+        nullable: false
+        optional: true
+      profileKey:
+        name: profileKey
+        nullable: false
+        optional: true
+- name: content-link-preview
+  requires:
+    fields:
+    - url
+    - title
+    - description
+    - image
+    wire:
+      url:
+        name: url
+        nullable: false
+        optional: false
+      title:
+        name: title
+        nullable: false
+        optional: true
+      description:
+        name: description
+        nullable: false
+        optional: true
+      image:
+        name: image
+        nullable: false
+        optional: true
+- name: attachment-pointer
+  requires:
+    fields:
+    - attachmentId
+    - key
+    - nonce
+    - digest
+    - size
+    - contentType
+    - fileName
+    - duration
+    - viewOnce
+    - width
+    - height
+    wire:
+      attachmentId:
+        name: attachmentId
+        optional: false
+      key:
+        name: key
+        optional: false
+      nonce:
+        name: nonce
+        optional: false
+      digest:
+        name: digest
+        optional: false
+      size:
+        name: size
+        optional: false
+      contentType:
+        name: contentType
+        optional: false
+      fileName:
+        name: fileName
+      duration:
+        name: duration
+      viewOnce:
+        name: viewOnce
+        optional: false
+      width:
+        name: width
+      height:
+        name: height

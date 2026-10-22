@@ -9,7 +9,7 @@ import MsgrStorage
 ///   "profileKey":"<base64>","expireTimerSeconds":<n>}` (`quote` absent when the text quotes nothing; `profileKey`,
 ///   MSGR-2.9-IOS, absent when the sender shares none — an optional FIELD, not a new kind, so a client that predates
 ///   it still reads the text; `expireTimerSeconds` absent when the sender's chat has no disappearing-message timer —
-///   MSGR-5.3-IOS);
+///   MSGR-5.3-IOS; `linkPreview` absent without a preview card — MSGR-5.13-IOS, `ContentDocument.LinkPreview`);
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
 /// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`;
 /// - `{"v":1,"kind":"timerUpdate","timestamp":<ms>,"expireTimerSeconds":<n>}` (MSGR-5.3-IOS; 0 turns the timer off);
@@ -75,8 +75,15 @@ public enum ContentDocument: Equatable, Sendable {
     public static let profileKeyLength = 32
 
     /// A text; `profileKey` is the sender's shared profile key (nil when it shares none), `expireTimerSeconds` the
-    /// sender's disappearing-message timer, nil when it has none.
-    case text(timestamp: Int64, body: String, quote: Quote?, profileKey: Data? = nil, expireTimerSeconds: Int? = nil)
+    /// sender's disappearing-message timer, nil when it has none; `linkPreview` its optional card (MSGR-5.13-IOS).
+    case text(
+        timestamp: Int64,
+        body: String,
+        quote: Quote?,
+        profileKey: Data? = nil,
+        expireTimerSeconds: Int? = nil,
+        linkPreview: LinkPreview? = nil
+    )
     /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file. `expireTimerSeconds` is
     /// the sender's disappearing-message timer, nil when it has none (as on a text).
     case attachment(timestamp: Int64, body: String?, attachments: [Attachment], expireTimerSeconds: Int? = nil)
@@ -154,11 +161,12 @@ public enum ContentDocument: Equatable, Sendable {
         var candidates: [CallContent.Candidate]?
         var video: Bool?
         var reason: String?
+        var linkPreview: LenientLinkPreview?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
             switch document {
-            case let .text(timestamp, body, quote, profileKey, timer):
+            case let .text(timestamp, body, quote, profileKey, timer, preview):
                 kind = "text"
                 self.timestamp = timestamp
                 self.body = body
@@ -167,6 +175,7 @@ public enum ContentDocument: Equatable, Sendable {
                     key.count == ContentDocument.profileKeyLength ? LenientString(key.base64EncodedString()) : nil
                 }
                 expireTimerSeconds = timer
+                linkPreview = preview.map(LenientLinkPreview.init)
             case let .attachment(timestamp, body, attachments, timer):
                 kind = "attachment"
                 self.timestamp = timestamp
@@ -254,7 +263,8 @@ public enum ContentDocument: Equatable, Sendable {
                     body: body,
                     quote: quote,
                     profileKey: decodedProfileKey,
-                    expireTimerSeconds: expireTimerSeconds
+                    expireTimerSeconds: expireTimerSeconds,
+                    linkPreview: linkPreview?.wire?.preview
                 )
             case "attachment":
                 guard let timestamp, let wires = attachments, !wires.isEmpty else { break }
@@ -359,27 +369,9 @@ extension ContentDocument {
     }
 }
 
-/// The wire helpers `Wire` holds, kept out of the enum body for its length limit.
+/// The wire helpers `Wire` holds, kept out of the enum body for its length limit (`LenientString` and the
+/// `linkPreview` field's types live in ContentDocument+LinkPreview.swift).
 extension ContentDocument {
-    /// A string field that decodes to nil instead of failing when it holds another JSON type, so a malformed
-    /// optional field (a number where a base64 string belongs) never turns a readable text into `.unsupported`.
-    private struct LenientString: Codable {
-        let value: String?
-
-        init(_ value: String) {
-            self.value = value
-        }
-
-        init(from decoder: any Decoder) throws {
-            value = try? decoder.singleValueContainer().decode(String.self)
-        }
-
-        func encode(to encoder: any Encoder) throws {
-            var container = encoder.singleValueContainer()
-            try container.encode(value)
-        }
-    }
-
     /// A nested document (`sentSync`'s `content`): a class, so `Wire` can hold one of its own kind. It encodes and
     /// decodes as the bare nested object.
     private final class Nested: Codable {
