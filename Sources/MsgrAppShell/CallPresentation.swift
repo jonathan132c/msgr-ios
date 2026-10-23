@@ -126,7 +126,7 @@ public final class CallPresentation {
             model.apply(.ended)
             screen = nil
         case .missed:
-            // MSGR-8.6-IOS persists missed calls; nothing is presented for one.
+            // Nothing is presented for a missed call; the stack's `CallHistoryRecorder` (MSGR-8.8-IOS) persists it.
             break
         }
     }

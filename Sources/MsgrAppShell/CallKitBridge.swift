@@ -195,7 +195,7 @@ final class CallKitBridge: CallSystemActionHandling {
             mutedByCoordinator(muted, callId: callId)
         case let .ended(callId, reason):
             ended(callId, reason: reason)
-        case let .missed(callId, _):
+        case let .missed(callId, _, _, _):
             // Only a push's placeholder is ended for a missed call; an offer that never rang was never reported.
             guard !seen.contains(callId), placeholder != nil else { return }
             seen.insert(callId)

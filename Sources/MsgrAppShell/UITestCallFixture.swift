@@ -40,16 +40,23 @@
             return arguments[index + 1]
         }
 
+        /// MSGR-8.8-IOS: the fixture coordinator's call history, recorded into the launch's throwaway database like
+        /// the production stack's, so a UI test that places and ends a call sees it on the Calls tab.
+        @MainActor static var history: CallHistoryRecorder?
+
         @MainActor
         static func makePresentation(database: LaunchDatabase) -> CallPresentation {
             let candidateType = candidateType
+            let recording = CallHistoryRecorder.make(store: { try MessageStore(database: database.database()) })
+            history = recording.recorder
             let coordinator = CallCoordinator(
                 signaling: ScriptedSignaling(),
                 peers: ScriptedPeerConnections(candidateType: candidateType),
                 configuration: { video in
                     PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
                 },
-                camera: ScriptedCamera(granted: cameraGranted)
+                camera: ScriptedCamera(granted: cameraGranted),
+                observers: [recording.observer]
             )
             return CallPresentation(
                 coordinator: coordinator,

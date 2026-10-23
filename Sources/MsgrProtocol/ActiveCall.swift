@@ -10,6 +10,8 @@ struct ActiveCall {
     var eventTask: Task<Void, Never>?
     /// An incoming call's offer SDP, held until Accept.
     var remoteOffer: String?
+    /// An incoming call's offer envelope timestamp (the relay's, ms-epoch): when its `.missed` says it was offered.
+    var offeredAt: Int64?
     var remoteDescriptionSet = false
     var pendingRemote: [CallContent.Candidate] = []
     var localDescriptionSent = false

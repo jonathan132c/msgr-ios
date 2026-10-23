@@ -126,11 +126,15 @@ final class CallCoordinatorTests: XCTestCase {
         await calls.receive(marker)
 
         let first = try await CallFixture.next(&events, "the missed call")
-        XCTAssertEqual(first, .missed(callId: stale.content.callId, peerAci: peer))
+        // MSGR-8.8-IOS: the event carries the offer's media kind and relay timestamp for call history.
+        XCTAssertEqual(
+            first,
+            .missed(callId: stale.content.callId, peerAci: peer, video: false, offeredAt: stale.serverTimestamp)
+        )
         let second = try await CallFixture.next(&events, "the marker")
         XCTAssertEqual(
             second,
-            .missed(callId: marker.content.callId, peerAci: peer),
+            .missed(callId: marker.content.callId, peerAci: peer, video: false, offeredAt: marker.serverTimestamp),
             "the stale offer was missed twice"
         )
         XCTAssertTrue(media.peers.isEmpty, "a stale offer started media")

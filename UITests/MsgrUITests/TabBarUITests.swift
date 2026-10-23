@@ -31,6 +31,11 @@ final class TabBarUITests: XCTestCase {
         for tab in ["calls", "stories", "settings", "chats"] {
             app.tabBars.buttons["tab-\(tab)"].tap()
             XCTAssertTrue(app.staticTexts["title-\(tab)"].waitForExistence(timeout: 5), "\(tab) title never appeared")
+            if tab == "calls" {
+                // MSGR-8.8-IOS: the Calls tab is call history now, not a placeholder (no calls yet in this launch).
+                let empty = app.descendants(matching: .any).matching(identifier: "calls-empty").firstMatch
+                XCTAssertTrue(empty.waitForExistence(timeout: 5), "the Calls tab is still a placeholder")
+            }
         }
     }
 

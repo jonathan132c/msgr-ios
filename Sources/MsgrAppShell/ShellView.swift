@@ -53,6 +53,7 @@ import SwiftUI
 ///
 /// Calls (MSGR-8.3-IOS): a registered device owns ONE `CallPresentation` over the process's ONE `CallCoordinator`
 /// (the same one live delivery hands incoming call steps to); its active call is presented full screen over the tabs.
+/// MSGR-8.8-IOS: it also owns the Calls tab's `CallHistoryModel`, reading what the stack's `CallHistoryRecorder` wrote.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -66,6 +67,8 @@ public struct ShellView: View {
     @State private var groupJoin: GroupJoinState?
     /// The active-call presentation (MSGR-8.3-IOS): the call screen over the tabs while a call is up.
     @State private var calls: CallPresentation?
+    /// The Calls tab's call history (MSGR-8.8-IOS).
+    @State private var callHistory: CallHistoryModel?
     @Environment(\.scenePhase) private var scenePhase
 
     /// `callMedia` is the app target's WebRTC peer-connection factory (MsgrCalls, iOS only, MSGR-8.3-IOS); without one
@@ -97,6 +100,7 @@ public struct ShellView: View {
             live?.expiryJob = expiry
             _expiryJob = State(initialValue: expiry)
             _calls = State(initialValue: environment.makeCalls(credential: credential))
+            _callHistory = State(initialValue: environment.makeCallHistory())
         }
     }
 
@@ -135,7 +139,8 @@ public struct ShellView: View {
                         makeProfile: profileFactory,
                         makeNotifications: notificationsFactory,
                         makeLinkedDevices: linkedDevicesFactory,
-                        makeSecureBackups: secureBackupsFactory
+                        makeSecureBackups: secureBackupsFactory,
+                        callHistory: callHistory
                     )
                     .overlay(alignment: .top) {
                         if let groupJoin {
@@ -211,6 +216,8 @@ public struct ShellView: View {
         appLock = nil
         privacy = nil
         calls = nil
+        callHistory?.stop()
+        callHistory = nil
         CallPresentation.current = nil
         route = .needsRegistration
     }
@@ -232,6 +239,7 @@ public struct ShellView: View {
         live?.expiryJob = expiry
         expiryJob = expiry
         calls = environment.makeCalls(credential: credential)
+        callHistory = environment.makeCallHistory()
         route = .registered(credential)
         setup?.start()
         activateServices()

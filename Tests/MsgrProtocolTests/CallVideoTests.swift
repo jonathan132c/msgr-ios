@@ -256,7 +256,11 @@ final class CallVideoTests: XCTestCase {
         await calls.receive(stale)
 
         let missed = try await CallFixture.next(&events, "the missed video call")
-        XCTAssertEqual(missed, .missed(callId: stale.content.callId, peerAci: peer))
+        XCTAssertEqual(
+            missed,
+            .missed(callId: stale.content.callId, peerAci: peer, video: true, offeredAt: stale.serverTimestamp),
+            "a missed video call must say it was video (MSGR-8.8-IOS call history)"
+        )
         XCTAssertTrue(media.peers.isEmpty)
         XCTAssertEqual(camera.asks, 0)
         XCTAssertEqual(media.captures.openedSessions, 0)

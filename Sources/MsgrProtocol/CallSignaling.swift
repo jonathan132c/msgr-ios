@@ -51,8 +51,10 @@ public enum CallEvent: Equatable, Sendable {
     /// The call ended (either side, busy, or failure); its media is released.
     case ended(callId: String, CallEndReason)
     /// An offer that was never answered here: stale on arrival (older than 60 s), or hung up by the caller while it
-    /// rang. Published once per `callId`. MSGR-8.6-IOS persists it.
-    case missed(callId: String, peerAci: String)
+    /// rang. Published once per `callId`. MSGR-8.8-IOS's `CallHistoryRecorder` persists it: `video` is the offer's
+    /// media kind (a missed voice vs video call) and `offeredAt` the offer envelope's relay timestamp in ms (nil when
+    /// unknown), so a stale offer drained hours later is dated when it was placed, not when it was read.
+    case missed(callId: String, peerAci: String, video: Bool = false, offeredAt: Int64? = nil)
 }
 
 /// Why `CallCoordinator.startVoiceCall` / `startVideoCall` placed no call. Payload-free.

@@ -299,6 +299,9 @@ enum MsgrMigrations {
         registerSecureBackups(&migrator)
         // MSGR-5.13-IOS: appended after that.
         registerLinkPreviews(&migrator)
+        // MSGR-8.8-IOS: call history, appended after every shipped migration (v13_backups and v14_link_previews
+        // shipped first), so a fresh install and an upgraded device apply the same order.
+        registerCallHistory(&migrator)
         return migrator
     }
 }
@@ -327,5 +330,6 @@ extension MsgrMigrations {
         "v12_message_previews",
         "v13_backups",
         "v14_link_previews",
+        "v13_call_history",
     ]
 }

@@ -26,6 +26,8 @@ struct MainTabView: View {
     var makeLinkedDevices: LinkedDevicesFactory?
     /// Secure-backup setup (MSGR-9.3-IOS, `AppEnvironment.makeBackupSetup`); nil opens nothing.
     var makeSecureBackups: SecureBackupsFactory?
+    /// The Calls tab's call history (MSGR-8.8-IOS); nil shows the empty state.
+    var callHistory: CallHistoryModel?
     @State private var selection: MsgrTab = .chats
     @State private var chatPath: [ChatsRoute] = []
 
@@ -41,7 +43,8 @@ struct MainTabView: View {
                     makeProfile: makeProfile,
                     makeNotifications: makeNotifications,
                     makeLinkedDevices: makeLinkedDevices,
-                    makeSecureBackups: makeSecureBackups
+                    makeSecureBackups: makeSecureBackups,
+                    callHistory: callHistory
                 )
                 .background(TabBarIdentifiers())
                 .tabItem {
@@ -114,11 +117,12 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         makeProfile: ProfileFactory? = nil,
         makeNotifications: NotificationsFactory? = nil,
         makeLinkedDevices: LinkedDevicesFactory? = nil,
-        makeSecureBackups: SecureBackupsFactory? = nil
+        makeSecureBackups: SecureBackupsFactory? = nil,
+        callHistory: CallHistoryModel? = nil
     ) -> some View {
         switch self {
         case .chats: ChatsView(model: chatList, makeConversation: makeConversation, path: chatPath)
-        case .calls: CallsView()
+        case .calls: CallsView(model: callHistory)
         case .stories: StoriesView()
         case .settings:
             SettingsView(

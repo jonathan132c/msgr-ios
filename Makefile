@@ -24,6 +24,10 @@ XCODE_PACKAGE_FLAGS = -disableAutomaticPackageResolution -onlyUsePackageVersions
 PACKAGE_MODULES := MsgrCore MsgrDesign MsgrAPI MsgrSecurity MsgrRegistration MsgrStorage MsgrProtocol \
 	MsgrChatsFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrAppShell
 SIM_PRODUCTS = $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator
+# Extra `xcodebuild test-without-building` arguments for `make uitest-run`, e.g. an -only-testing selection
+# (scripts/call-history-evidence.sh). Empty for the gate: every test runs. The result bundle is UITEST_RESULT
+# (already passed as -resultBundlePath): override that, never add a second -resultBundlePath here.
+UITEST_ARGS ?=
 
 build:
 	swift build
@@ -79,7 +83,8 @@ uitest-build: uitest-prepare
 
 uitest-run:
 	xcodebuild test-without-building $(XCODE_TEST_FLAGS) -resultBundlePath '$(UITEST_RESULT)' \
-		-parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 $(XCODE_PACKAGE_FLAGS)
+		-parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 $(XCODE_PACKAGE_FLAGS) \
+		$(UITEST_ARGS)
 
 framework-check:
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'

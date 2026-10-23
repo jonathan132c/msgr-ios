@@ -216,7 +216,7 @@ final class CallEventCollector: @unchecked Sendable {
 
     func missed(_ callId: String) -> Int {
         events.filter { event in
-            if case let .missed(id, _) = event {
+            if case let .missed(id, _, _, _) = event {
                 return id == callId
             }
             return false

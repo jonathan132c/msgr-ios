@@ -186,13 +186,17 @@ final class LazyCallSignaling: CallSignaling, @unchecked Sendable {
 
 /// The ONE call coordinator of the process (MSGR-8.3-IOS) and its signaling, shared by live delivery's
 /// `EnvelopeProcessor` (incoming steps) and the call presentation (outgoing calls). Built once per credential.
+/// MSGR-8.8-IOS: it also keeps the stack's ONE `CallHistoryRecorder`, registered on the coordinator when it was built,
+/// so a stack built by a VoIP push records history with no screen up.
 final class CallStack: Sendable {
     let coordinator: CallCoordinator
     let signaling: LazyCallSignaling
+    let history: CallHistoryRecorder?
 
-    init(coordinator: CallCoordinator, signaling: LazyCallSignaling) {
+    init(coordinator: CallCoordinator, signaling: LazyCallSignaling, history: CallHistoryRecorder? = nil) {
         self.coordinator = coordinator
         self.signaling = signaling
+        self.history = history
     }
 
     private static let registry = Registry()
@@ -284,14 +288,25 @@ extension AppEnvironment {
                 turn: TurnCredentialCache(client: client),
                 preferences: preferences
             )
+            // MSGR-8.8-IOS: call history writes through the same lazily opened store as the calls' signaling.
+            let history = CallHistoryRecorder.make(store: { try signaling.resolve().messages })
             let coordinator = CallCoordinator(
                 signaling: signaling,
                 peers: InstalledPeerConnections(),
                 configuration: configuration,
-                camera: LiveCameraAuthorizer()
+                camera: LiveCameraAuthorizer(),
+                observers: [history.observer]
             )
-            return CallStack(coordinator: coordinator, signaling: signaling)
+            return CallStack(coordinator: coordinator, signaling: signaling, history: history.recorder)
         }
+    }
+
+    /// The Calls tab's call history (MSGR-8.8-IOS) over the shared database, opened on the tab's first appearance. In a
+    /// UI-test launch that is the launch's throwaway database, seeded by `-msgr-ui-test-calls history`.
+    @MainActor
+    func makeCallHistory() -> CallHistoryModel {
+        let launchDatabase = database
+        return CallHistoryModel(makeStore: { try MessageStore(database: launchDatabase.database()) })
     }
 
     /// The registered device's call presentation (also `CallPresentation.current`). A DEBUG UI-test launch gets the
