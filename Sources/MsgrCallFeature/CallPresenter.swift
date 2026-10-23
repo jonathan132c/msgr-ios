@@ -32,6 +32,12 @@ public enum CallPresenter {
     public static let minimizeLabel = "Minimize call"
     public static let returnToCallHint = "Return to call"
 
+    /// MSGR-11.46-IOS: the green banner's VoiceOver label, which says it is an active call before naming the peer —
+    /// the peer's name alone read like a contact, not a call to return to. The state stays the banner's value.
+    public static func bannerLabel(peerName: String) -> String {
+        "Active call with " + peerName
+    }
+
     /// The line under the status: the phase, or the running duration once connected.
     public static func stateText(phase: CallPhase, elapsedSeconds: Int?, isVideo: Bool = false) -> String {
         switch phase {

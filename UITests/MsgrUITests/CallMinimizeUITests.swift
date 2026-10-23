@@ -195,6 +195,13 @@ final class CallMinimizeUITests: XCTestCase {
         XCTAssertLessThan(frame.minY, screen.height * 0.2, "the banner is not at the top", file: file, line: line)
         XCTAssertTrue(banner.isHittable, "the banner cannot be tapped", file: file, line: line)
         XCTAssertTrue(banner.label.contains("Mara Okafor"), "banner label: \(banner.label)", file: file, line: line)
+        // MSGR-11.46-IOS: VoiceOver hears that this is a call, not just a name.
+        XCTAssertTrue(
+            banner.label.contains("Active call"),
+            "the banner's label never says it is a call: \(banner.label)",
+            file: file,
+            line: line
+        )
     }
 
     /// From the open conversation: the banner there, on Chats and on Calls; then back into the conversation.

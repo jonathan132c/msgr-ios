@@ -101,4 +101,10 @@ final class CallStyleTests: XCTestCase {
         XCTAssertGreaterThan(MsgrMetric.callSelfViewCaptionMaxSize, CallStyle.captionSize, "the caption never grows")
         XCTAssertEqual(CallStyle.initialsMinScale, MsgrMetric.callTileInitialsMinScale)
     }
+
+    /// MSGR-11.46-IOS: the banner's VoiceOver label says it is an active call, then names the peer; the state stays
+    /// its value and "Return to call" its hint.
+    func testTheActiveCallBannerLabelSaysItIsACall() {
+        XCTAssertEqual(CallPresenter.bannerLabel(peerName: "Mara Okafor"), "Active call with Mara Okafor")
+    }
 }

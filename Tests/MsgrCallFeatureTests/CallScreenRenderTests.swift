@@ -37,6 +37,47 @@ private final class PublishedScreen: @unchecked Sendable {
     }
 }
 
+/// MSGR-11.46-IOS: every distinct copy of a view SwiftUI builds, told apart by a per-identity token, so a
+/// re-evaluation of the same copy is not counted twice. The first copy and any second copy are signalled to the test.
+private final class BuiltCopies: @unchecked Sendable {
+    private let lock = NSLock()
+    private var tokens: Set<UUID> = []
+    let first = XCTestExpectation(description: "the bar's content was built")
+    let second = XCTestExpectation(description: "the bar's content was built a second time")
+
+    init() {
+        second.isInverted = true
+    }
+
+    func record(_ token: UUID) {
+        let count = lock.withLock {
+            tokens.insert(token).inserted ? tokens.count : 0
+        }
+        if count == 1 {
+            first.fulfill()
+        } else if count == 2 {
+            second.fulfill()
+        }
+    }
+}
+
+/// One token per view identity: `@StateObject` evaluates its initializer once per identity, unlike a `@State` initial
+/// value, which is computed with the (shared) view value.
+private final class ProbeIdentity: ObservableObject {
+    let token = UUID()
+}
+
+/// A bar-sized fill that records its identity each time SwiftUI evaluates it.
+private struct BuildProbe: View {
+    let copies: BuiltCopies
+    @StateObject private var identity = ProbeIdentity()
+
+    var body: some View {
+        copies.record(identity.token)
+        return MsgrColor.accent.frame(maxWidth: .infinity, minHeight: 44)
+    }
+}
+
 /// MSGR-8.3-IOS: the call screen hosted in an AppKit window on macOS, one model state at a time (the simulator UI
 /// tests drive it end to end): the same state draws the same pixels, and a state change redraws.
 @MainActor
@@ -149,6 +190,29 @@ final class CallScreenRenderTests: XCTestCase {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         await fulfillment(of: [protected], timeout: 5)
+    }
+
+    // MARK: MSGR-11.46-IOS
+
+    /// A sensitive bar builds its content ONCE: the banner's 1 Hz timeline must not run twice for as long as a call is
+    /// minimized (the MSGR-8.6-IOS host laid out a hidden copy and drew a second copy in the container over it).
+    func testTheSensitiveBarBuildsItsContentOnce() async {
+        let copies = BuiltCopies()
+        let host = NSHostingView(rootView: BuildProbe(copies: copies).msgrSensitiveBar())
+        let window = NSWindow(
+            contentRect: CGRect(origin: .zero, size: Self.banner),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        host.display()
+        await fulfillment(of: [copies.first], timeout: 5)
+        // Inverted, bounded: a second copy built within the second fails the test.
+        await fulfillment(of: [copies.second], timeout: 1)
     }
 
     func testTheSameStateDrawsTheSamePixels() throws {
