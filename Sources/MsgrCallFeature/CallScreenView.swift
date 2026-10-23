@@ -8,18 +8,22 @@ import SwiftUI
 /// incoming call rings). A voice call shows the peer's initials tile and this device's "You" tile captioned "Camera
 /// off"; a video call shows the remote video tile with a small draggable self-view (`CallVideoTiles`) and adds Turn
 /// camera on / off and Flip camera to the bar. The artboard's group-only chrome — Copy call link, Share screen, Raise
-/// hand, "+7 View everyone" — and its minimize control are not drawn (minimize is MSGR-8.6-IOS). Every value comes from
-/// `CallStyle`; every control is at least 44 pt.
+/// hand, "+7 View everyone" — are not drawn; its 44 pt chevron-down Minimize call (MSGR-8.6-IOS) leads the header.
+/// Every value comes from `CallStyle`; every control is at least 44 pt.
 ///
 /// Registered as the sensitive `.call` screen, so it is hosted in a SecureContainer while Block screenshots is on.
 public struct CallScreenView: View {
     @Bindable private var model: CallModel
+    private let onMinimize: () -> Void
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: CallModel) {
+    /// `onMinimize` is the header's Minimize call (MSGR-8.6-IOS). It is required, so no host can draw the control
+    /// without wiring it to the presenter that keeps the call up behind the banner.
+    public init(model: CallModel, onMinimize: @escaping () -> Void) {
         self.model = model
+        self.onMinimize = onMinimize
     }
 
     public var body: some View {
@@ -40,6 +44,32 @@ public struct CallScreenView: View {
     // MARK: Header
 
     private var header: some View {
+        HStack(spacing: CallStyle.headerGap) {
+            minimizeButton
+            headerText
+        }
+        .frame(maxWidth: .infinity, minHeight: CallStyle.headerHeight, alignment: .leading)
+    }
+
+    /// MSGR-8.6-IOS: the artboard's 44 pt chevron-down "Minimize call" at the header's leading edge. It only hides this
+    /// screen — the call, its peer connection and tracks stay up — and the shell shows the green banner to return.
+    private var minimizeButton: some View {
+        Button(action: onMinimize) {
+            Image(systemName: "chevron.down")
+                .resizable()
+                .scaledToFit()
+                .frame(width: CallStyle.minimizeIconSize, height: CallStyle.minimizeIconSize)
+                .foregroundStyle(CallStyle.minimizeForeground)
+                .frame(width: CallStyle.minimizeSize, height: CallStyle.minimizeSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.phase == .ended)
+        .accessibilityLabel(CallPresenter.minimizeLabel)
+        .accessibilityIdentifier("call-minimize")
+    }
+
+    private var headerText: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(model.peerName)
                 .font(CallStyle.titleFont)
@@ -65,8 +95,8 @@ public struct CallScreenView: View {
                     .accessibilityIdentifier("call-state")
             }
         }
-        .frame(maxWidth: .infinity, minHeight: CallStyle.headerHeight, alignment: .leading)
-        .padding(.horizontal, CallStyle.headerGap)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.trailing, CallStyle.headerGap)
     }
 
     // MARK: Tiles

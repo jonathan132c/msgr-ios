@@ -12,7 +12,8 @@
     /// relay|direct` names (relay by default). MSGR-8.4-IOS: camera access is scripted by `-msgr-ui-test-camera
     /// granted|denied` (granted by default) — simulators have no camera, so a video call's tiles draw initials and the
     /// scripted peer only acknowledges the camera and flip steps. No network, no TURN fetch, no WebRTC, no capture
-    /// device. Never built in Release.
+    /// device. MSGR-8.6-IOS: it counts the peer connections its factory builds and can script the peer's hangup
+    /// (`UITestCallProbeView`). Never built in Release.
     enum UITestCallFixture {
         static let argument = "-msgr-ui-test-call"
         static let cameraArgument = "-msgr-ui-test-camera"
@@ -44,6 +45,32 @@
         /// the production stack's, so a UI test that places and ends a call sees it on the Calls tab.
         @MainActor static var history: CallHistoryRecorder?
 
+        /// MSGR-8.6-IOS: the fixture's coordinator, so the probe's scripted remote hangup reaches the SAME one.
+        @MainActor static var coordinator: CallCoordinator?
+
+        /// MSGR-8.6-IOS: how many peer connections the coordinator asked the scripted factory for in this launch —
+        /// the production seam every call's media goes through — shown by `UITestCallProbeView`.
+        @MainActor static var peerConnectionsMade = 0
+
+        /// MSGR-8.6-IOS: the PEER hangs up the active call. The step enters through the coordinator's production
+        /// receive entry (`CallEnvelopeHandling.receive`, what `EnvelopeProcessor` calls for a decrypted `call`
+        /// envelope) from the call's own peer and callId — never by editing the presentation.
+        @MainActor
+        static func remoteHangup() {
+            guard let coordinator else { return }
+            Task {
+                guard let session = await coordinator.activeSession,
+                      let hangup = CallContent(callId: session.callId, type: .hangup, video: session.video)
+                else { return }
+                await coordinator.receive(IncomingCallSignal(
+                    sourceAci: session.peerAci,
+                    sourceDeviceId: 1,
+                    serverTimestamp: Int64(Date().timeIntervalSince1970 * 1000),
+                    content: hangup
+                ))
+            }
+        }
+
         @MainActor
         static func makePresentation(database: LaunchDatabase) -> CallPresentation {
             let candidateType = candidateType
@@ -58,6 +85,7 @@
                 camera: ScriptedCamera(granted: cameraGranted),
                 observers: [recording.observer]
             )
+            self.coordinator = coordinator
             return CallPresentation(
                 coordinator: coordinator,
                 resolvePeer: { conversationID in
@@ -102,7 +130,8 @@
             configuration _: PeerConnectionConfiguration,
             events: AsyncStream<PeerConnectionEvent>.Continuation
         ) async throws -> any PeerConnecting {
-            ScriptedPeerConnection(candidateType: candidateType, events: events)
+            await MainActor.run { UITestCallFixture.peerConnectionsMade += 1 }
+            return ScriptedPeerConnection(candidateType: candidateType, events: events)
         }
     }
 
