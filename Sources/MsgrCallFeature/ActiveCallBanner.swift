@@ -49,7 +49,7 @@ public struct ActiveCallBanner: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(model.peerName)
+            .accessibilityLabel(CallPresenter.bannerLabel(peerName: model.peerName))
             .accessibilityValue(stateText)
             .accessibilityHint(CallPresenter.returnToCallHint)
             .accessibilityIdentifier("active-call-banner")

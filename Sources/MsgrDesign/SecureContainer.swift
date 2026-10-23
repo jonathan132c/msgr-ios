@@ -22,19 +22,25 @@ public extension EnvironmentValues {
 ///
 /// Turning `enabled` off or on moves the same hosted view in or out of the canvas, so the content keeps its state. On
 /// macOS (`swift build`) the content passes through unchanged.
+///
+/// By default the container fills the space it is offered, safe area included (a whole screen). `sizedToContent`
+/// (MSGR-11.46-IOS, for a bar in a stack) makes it take the offered width and only its content's own height, inside
+/// the safe area, so the content is built once and the container covers exactly the content's frame.
 public struct SecureContainer<Content: View>: View {
     private let enabled: Bool
+    private let sizedToContent: Bool
     private let content: Content
 
-    public init(enabled: Bool, @ViewBuilder content: () -> Content) {
+    public init(enabled: Bool, sizedToContent: Bool = false, @ViewBuilder content: () -> Content) {
         self.enabled = enabled
+        self.sizedToContent = sizedToContent
         self.content = content()
     }
 
     public var body: some View {
         #if canImport(UIKit)
-            SecureHost(enabled: enabled, content: content)
-                .ignoresSafeArea()
+            SecureHost(enabled: enabled, sizedToContent: sizedToContent, content: content)
+                .ignoresSafeArea(sizedToContent ? [] : .all)
         #else
             content
         #endif
@@ -44,15 +50,31 @@ public struct SecureContainer<Content: View>: View {
 #if canImport(UIKit)
     private struct SecureHost<Content: View>: UIViewControllerRepresentable {
         let enabled: Bool
+        let sizedToContent: Bool
         let content: Content
 
         func makeUIViewController(context _: Context) -> SecureHostingController<Content> {
-            SecureHostingController(rootView: content, enabled: enabled)
+            let controller = SecureHostingController(rootView: content, enabled: enabled)
+            if sizedToContent {
+                controller.sizeToContent()
+            }
+            return controller
         }
 
         func updateUIViewController(_ controller: SecureHostingController<Content>, context _: Context) {
             controller.rootView = content
             controller.enabled = enabled
+        }
+
+        /// A sized-to-content container answers with its content's fitting size (the offered width, the content's
+        /// height); a screen container keeps the representable's default — all the space it is offered.
+        func sizeThatFits(
+            _ proposal: ProposedViewSize,
+            uiViewController controller: SecureHostingController<Content>,
+            context _: Context
+        ) -> CGSize? {
+            guard sizedToContent else { return nil }
+            return controller.fittingSize(for: proposal)
         }
     }
 
@@ -118,6 +140,24 @@ public struct SecureContainer<Content: View>: View {
             canvas.isUserInteractionEnabled = true
             canvas.backgroundColor = .clear
             return canvas
+        }
+
+        /// MSGR-11.46-IOS: hosts the content for a container sized to it — the hosted view reports its intrinsic size
+        /// and lays its content out without the window's safe-area insets (the container sits inside them already).
+        func sizeToContent() {
+            hosting.sizingOptions = .intrinsicContentSize
+            hosting.safeAreaRegions = []
+        }
+
+        /// The content's size for a SwiftUI `proposal`: the offered width (the content's own when none is offered) and
+        /// the height the content needs at that width.
+        func fittingSize(for proposal: ProposedViewSize) -> CGSize {
+            let width = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+            let fitted = hosting.sizeThatFits(in: CGSize(
+                width: width ?? CGFloat.greatestFiniteMagnitude,
+                height: CGFloat.greatestFiniteMagnitude
+            ))
+            return CGSize(width: width ?? fitted.width, height: fitted.height)
         }
 
         override public func viewDidLoad() {

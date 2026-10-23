@@ -39,9 +39,10 @@ public extension View {
     /// Protects a bar that sits OUTSIDE every sensitive screen (MSGR-8.6-IOS's active-call banner above the tabs) the
     /// way `msgrSensitiveScreen(_:)` protects a screen: the bar is hosted in a `SecureContainer` enabled while the
     /// environment's `msgrBlockScreenshots` is on, so a screenshot or recording shows black where it is. Unlike a
-    /// screen it keeps its own size in a stack — a hidden copy of the bar lays it out and the container is drawn over
-    /// exactly that frame — and it publishes `MsgrSensitiveBarKey`, not a `SensitiveScreen`, so it never stands in for
-    /// the screen around it.
+    /// screen it keeps its own size in a stack — the container is sized to the bar (`SecureContainer`'s
+    /// `sizedToContent`), so it covers exactly the bar's frame and the bar is built once (MSGR-11.46-IOS: a hidden
+    /// sizing copy used to run the banner's 1 Hz timeline twice) — and it publishes `MsgrSensitiveBarKey`, not a
+    /// `SensitiveScreen`, so it never stands in for the screen around it.
     func msgrSensitiveBar() -> some View {
         SensitiveBarHost(content: self)
             .preference(key: MsgrSensitiveBarKey.self, value: true)
@@ -60,20 +61,15 @@ private struct SensitiveScreenHost<Content: View>: View {
     }
 }
 
-/// Sizes the bar from a hidden, inaccessible copy of it and draws the secure container over that frame only, so the
-/// container's representable never claims the free space of the stack it sits in.
+/// Hosts the bar ONCE in a secure container sized to it, so the container's representable never claims the free space
+/// of the stack it sits in (MSGR-11.46-IOS: no hidden sizing copy, so no second copy of the bar's timeline).
 private struct SensitiveBarHost<Content: View>: View {
     let content: Content
     @Environment(\.msgrBlockScreenshots) private var blockScreenshots
 
     var body: some View {
-        content
-            .hidden()
-            .accessibilityHidden(true)
-            .overlay {
-                SecureContainer(enabled: blockScreenshots) {
-                    content
-                }
-            }
+        SecureContainer(enabled: blockScreenshots, sizedToContent: true) {
+            content
+        }
     }
 }
