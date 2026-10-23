@@ -1,28 +1,36 @@
 ---
 name: quality-gate
-description: Use when checking that a change is ready to commit or ship: runs msgr-ios's gate — swift build, swift test, swiftlint --strict, its lint-selftest (`scripts/lint-selftest.sh`), swiftformat --lint, the Info.plist ATS/https check, and the app-hosted + UI tests on an iOS simulator (`make uitest`). `make gate` runs all seven.
+description: "Use when checking that msgr-ios is ready to commit or ship: run every phase in the committed gate plan, including coverage, app-hosted tests, UI tests, and framework validation."
 ---
 
 !`git status --short`
 
-## Phase manifest — declare EXACTLY these rows, in this order, from the repo root
+## Phase manifest
 
-| name | kind | argv | what it proves |
+`.claude/gate-plan.json` is the contract. This table documents its exact names, kinds, arguments, working directories, and order. Update both together when the gate changes.
+
+| name | kind | argv | cwd |
 |---|---|---|---|
-| `build` | check | `swift build` | every package target compiles under Swift 6 strict concurrency |
-| `test` | test | `swift test` | the package XCTest targets (`MsgrAPITests`, `MsgrCoreTests`, …) |
-| `lint` | check | `swiftlint lint --strict` | the strict lint rules incl. the custom ones in `.swiftlint.yml` |
-| `lint-selftest` | check | `bash scripts/lint-selftest.sh` | proves the swiftlint --strict leg and each custom no_logging_* rule can go red (Makefile:64) |
-| `format-check` | check | `swiftformat --lint .` | formatting |
-| `plist-check` | check | `make plist-check` | regenerates `Msgr.xcodeproj` + `App/Info.plist` with xcodegen and asserts no ATS exception, an `https://` `MSGR_BASE_URL`, a `UISupportedInterfaceOrientations` list and a `CFBundleVersion` read from `CURRENT_PROJECT_VERSION` (both needed by the TestFlight upload) |
-| `uitest` | test | `make uitest` | `xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5'`: the app-hosted `MsgrAppTests` (bundled fonts, title font family) and the `MsgrUITests` XCUITests (tab bar order, identifiers, titles, 44pt) on a booted iOS 17 simulator |
+| build | check | `swift build` | . |
+| gate-checks | check | `make gate-checks` | . |
+| uitest-prepare | check | `make uitest-prepare` | . |
+| uitest-build | check | `xcodebuild build-for-testing -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' -derivedDataPath .build/DerivedData -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates` | . |
+| test | test | `swift test --enable-code-coverage` | . |
+| coverage-check | test | `make coverage-check` | . |
+| uitest | test | `xcodebuild test-without-building -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' -derivedDataPath .build/DerivedData -resultBundlePath .build/ui-gate.xcresult -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates` | . |
+| framework-check | test | `python3 .github/testflight/check_call_frameworks.py .build/DerivedData/Build/Products/Debug-iphonesimulator/Msgr.app` | . |
 
-`make gate` runs these seven legs in this order and stops at the first failure; running them as the seven phases above is the same gate with per-phase receipts. **Do not drop `uitest` and do not report it skipped**: the screen criteria of every UI ticket live only there. If the iOS 17.5 simulator runtime is missing, install it once (`xcodebuild -downloadPlatform iOS -buildVersion 17.5`) or pass `SIMULATOR=… IOS_VERSION=…`; a missing runtime is a red gate, not a skip.
+Run all eight phases from the repository root in the declared order, through the delivery engine's committed-plan runner and test-lifecycle admission. Stop at the first failure. A non-zero exit is the verdict; report it rather than working around it.
 
-swiftlint and swiftformat ARE installed on the lane host; if either is genuinely absent, report that leg SKIPPED, never passed.
+`make gate` runs the same required checks. The lane plan groups the build and checks before test execution and records each phase separately:
 
-Report: PASS or FAIL, the first failing phase, and the exact error lines (file:line). Do not fix anything inside this skill; hand failures back to the owning agent (core-model-specialist, design-tokens-specialist, app-shell-specialist, build-gate-specialist).
+- `gate-checks` runs `swiftlint lint --strict`, its custom-rule selftest (`scripts/lint-selftest.sh`), `swiftformat --lint .`, and the generated Info.plist checks for ATS/HTTPS, supported orientations, and build-version metadata.
+- `test` runs the package XCTest targets with coverage enabled. `coverage-check` validates the coverage floors and the coverage checker's selftest.
+- `uitest-prepare` regenerates the project and removes the previous app bundle, package products, and result bundle while retaining other incremental build data. `uitest-build` compiles the complete native test bundle; `uitest` executes the app-hosted `MsgrAppTests` and all `MsgrUITests` without rebuilding, using the same workspace, scheme, destination, and derived data.
+- `framework-check` validates the required call frameworks in the built app.
 
----
+**Never drop or report the UI phase skipped.** UI ticket criteria require the app-hosted and XCUITest evidence. An unavailable simulator or runtime is a failed gate, not a skip. Do not add test selectors that narrow the full suite.
 
-A skipped lint/format step is reported as skipped, never as passed. `uitest` is never skipped.
+swiftlint and swiftformat are installed on the lane host. If a tool is genuinely unavailable, report that step SKIPPED, never passed. UI tests are never skipped.
+
+Report PASS or FAIL, the first failing phase, and the exact error lines (file:line). Do not fix anything inside this skill; hand failures back to the owning agent (core-model-specialist, design-tokens-specialist, app-shell-specialist, build-gate-specialist).
