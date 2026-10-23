@@ -51,8 +51,8 @@ grep -E "^Test Case '-\[[A-Za-z]+Tests\.[A-Za-z]+ [A-Za-z]+\]' (passed|failed)|^
 echo "swift test exit $swift_status" >>"$EVIDENCE/swift-tests.txt"
 
 echo "== make uitest (CallHistoryUITests, TabBarUITests)"
-make uitest UITEST_ARGS="-resultBundlePath $OUT/ui.xcresult \
--only-testing:MsgrUITests/CallHistoryUITests -only-testing:MsgrUITests/TabBarUITests" >"$OUT/uitest.log" 2>&1
+make uitest UITEST_RESULT="$OUT/ui.xcresult" UITEST_ARGS="-only-testing:MsgrUITests/CallHistoryUITests \
+-only-testing:MsgrUITests/TabBarUITests" >"$OUT/uitest.log" 2>&1
 ui_status=$?
 if [ -d "$OUT/ui.xcresult" ]; then
     xcrun xcresulttool get test-results tests --path "$OUT/ui.xcresult" >"$EVIDENCE/ui-tests.json"

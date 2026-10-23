@@ -25,15 +25,30 @@ struct CallHistoryRow: Equatable, Sendable, Identifiable {
 
 /// Maps the store's `CallHistoryEntry` rows to what the Calls tab shows. Pure: `now`, the calendar and locale are
 /// passed in, so the same entry always formats the same way in tests.
+///
+/// Its three time formatters are built once, in `init`, not once per row (the chat list's `ChatRowPresenter` rule):
+/// `CallHistoryModel` builds one presenter per observed change and maps up to `callHistoryWindow` rows through it.
 struct CallHistoryPresenter: Sendable {
     /// The name of a peer without a conversation title. Never a number or an aci.
     static let unknownName = "Unknown"
     /// The empty state.
     static let emptyText = "No calls yet"
+    /// The failed state: the store could not be opened or its observation failed.
+    static let failedText = "Calls could not be loaded."
+    /// The failed state's retry button.
+    static let retryText = "Try again"
 
     let now: Date
     let calendar: Calendar
     let locale: Locale
+    private let formatters: CallTimeFormatters
+
+    init(now: Date, calendar: Calendar, locale: Locale) {
+        self.now = now
+        self.calendar = calendar
+        self.locale = locale
+        formatters = CallTimeFormatters(calendar: calendar, locale: locale)
+    }
 
     func row(for entry: CallHistoryEntry) -> CallHistoryRow {
         let trimmed = entry.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -83,19 +98,42 @@ struct CallHistoryPresenter: Sendable {
             from: calendar.startOfDay(for: date),
             to: calendar.startOfDay(for: now)
         ).day ?? 0
-        let pattern: String
         switch days {
-        case ...0: pattern = "HH:mm"
-        case 1: return "Yesterday"
-        case 2 ... 6: pattern = "EEE"
-        default: pattern = "d MMM"
+        case ...0:
+            return formatters.hourMinute.string(from: date)
+        case 1:
+            return "Yesterday"
+        case 2 ... 6:
+            return formatters.weekday.string(from: date)
+        default:
+            return formatters.dayMonth.string(from: date)
         }
+    }
+}
+
+/// The Calls tab's three time formatters ("HH:mm", "EEE", "d MMM"), each configured once with the presenter's
+/// calendar, its time zone and locale.
+///
+/// `@unchecked Sendable` because nothing mutates a formatter after `init` and `DateFormatter.string(from:)` is
+/// thread-safe (iOS 7+ / macOS 10.9+). Every stored property is an immutable `let`.
+private final class CallTimeFormatters: @unchecked Sendable {
+    let hourMinute: DateFormatter
+    let weekday: DateFormatter
+    let dayMonth: DateFormatter
+
+    init(calendar: Calendar, locale: Locale) {
+        hourMinute = Self.formatter("HH:mm", calendar: calendar, locale: locale)
+        weekday = Self.formatter("EEE", calendar: calendar, locale: locale)
+        dayMonth = Self.formatter("d MMM", calendar: calendar, locale: locale)
+    }
+
+    private static func formatter(_ pattern: String, calendar: Calendar, locale: Locale) -> DateFormatter {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.locale = locale
         formatter.dateFormat = pattern
-        return formatter.string(from: date)
+        return formatter
     }
 }
 

@@ -69,6 +69,36 @@ final class CallHistoryModelTests: XCTestCase {
         XCTAssertEqual(presenter.row(for: entry(.completed, startedAt: 1_799_913_600_000)).timeLabel, "Yesterday")
     }
 
+    func testOnePresenterDatesEveryBucketWithItsOwnFormatters() {
+        let presenter = CallHistoryPresenter(now: now, calendar: calendar, locale: Locale(identifier: "en_GB"))
+
+        // 2027-01-15 08:00 UTC is a Friday: three days earlier is a Tuesday, ten days earlier 5 Jan.
+        XCTAssertEqual(presenter.timeLabel(1_800_000_000_000), "08:00")
+        XCTAssertEqual(presenter.timeLabel(1_800_000_000_000 - 3 * 86_400_000), "Tue")
+        XCTAssertEqual(presenter.timeLabel(1_800_000_000_000 - 10 * 86_400_000), "5 Jan")
+        XCTAssertEqual(presenter.timeLabel(1_800_000_000_000 - 3_600_000), "07:00")
+    }
+
+    func testAFailedLoadRecoversOnTryAgain() async throws {
+        let fixture = try ShellFixture()
+        defer { fixture.remove() }
+        let messages = MessageStore(database: fixture.database)
+        let opens = OpenAttempts()
+        let model = CallHistoryModel(makeStore: {
+            guard opens.next() > 1 else { throw MsgrStorageError.couldNotOpenDatabase }
+            return messages
+        })
+        model.start()
+        defer { model.stop() }
+        try await waitFor("the failure") { model.state == .failed }
+
+        model.start()
+
+        XCTAssertEqual(model.state, .loading)
+        try await waitFor("the retried load") { model.state == .loaded }
+        XCTAssertTrue(model.rows.isEmpty)
+    }
+
     func testRowsAreAtLeastTheMinimumHitTargetAndUseOnlyDesignTokens() {
         XCTAssertGreaterThanOrEqual(CallHistoryStyle.rowHeight, MsgrMetric.minHitTarget)
         XCTAssertEqual(CallHistoryStyle.rowHeight, MsgrMetric.rowHeight)
@@ -119,5 +149,18 @@ final class CallHistoryModelTests: XCTestCase {
             }
             try await Task.sleep(for: .milliseconds(10))
         }
+    }
+}
+
+/// Counts `makeStore` calls across the detached open task.
+private final class OpenAttempts: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func next() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        count += 1
+        return count
     }
 }

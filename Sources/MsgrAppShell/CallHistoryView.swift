@@ -31,6 +31,25 @@ struct CallHistoryView: View {
                 }
             }
             .accessibilityIdentifier("calls-list")
+        } else if model?.state == .loading {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: CallHistoryStyle.rowHeight)
+                .accessibilityIdentifier("calls-loading")
+            Spacer(minLength: 0)
+        } else if let model, model.state == .failed {
+            VStack(spacing: 0) {
+                Text(CallHistoryPresenter.failedText)
+                    .font(CallHistoryStyle.detailFont)
+                    .foregroundStyle(CallHistoryStyle.errorText)
+                    .accessibilityIdentifier("calls-load-failed")
+                Button(CallHistoryPresenter.retryText) { model.start() }
+                    .font(CallHistoryStyle.detailFont)
+                    .foregroundStyle(CallHistoryStyle.retry)
+                    .frame(minWidth: CallHistoryStyle.minHitTarget, minHeight: CallHistoryStyle.minHitTarget)
+                    .accessibilityIdentifier("calls-retry")
+            }
+            .frame(maxWidth: .infinity, minHeight: CallHistoryStyle.rowHeight)
+            Spacer(minLength: 0)
         } else {
             Text(CallHistoryPresenter.emptyText)
                 .font(CallHistoryStyle.detailFont)

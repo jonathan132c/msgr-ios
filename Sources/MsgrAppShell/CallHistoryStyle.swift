@@ -30,6 +30,9 @@ enum CallHistoryStyle {
     static let detail = MsgrColor.muted
     static let time = MsgrColor.muted
     static let emptyText = MsgrColor.muted
+    /// The failed state's line (the chat list's load-failure color) and its Try again button.
+    static let errorText = MsgrColor.warn
+    static let retry = MsgrColor.accent
 
     // MARK: Type
 
