@@ -139,7 +139,10 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(ConversationStyle.bubbleMaxWidth, 280)
         XCTAssertEqual(ConversationStyle.bubbleCornerRadius, 20)
         XCTAssertEqual(ConversationStyle.bubbleTailRadius, 6)
+        // MSGR-4.14-IOS: 10 pt is now the gap around deliberate structure (system rows, notices, the typing line),
+        // unchanged; two adjacent bubbles sit about 3 pt apart.
         XCTAssertEqual(ConversationStyle.messageSpacing, 10)
+        XCTAssertEqual(ConversationStyle.bubbleGap, 3, "MSGR-4.14-IOS's ~3 pt bubble gap")
         XCTAssertEqual(ConversationStyle.composerCornerRadius, 15)
         XCTAssertEqual(ConversationStyle.composerBottomPadding, 24)
         XCTAssertEqual(ConversationStyle.statusSize, 12)

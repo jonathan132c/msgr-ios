@@ -22,7 +22,10 @@ import SwiftUI
 /// - MSGR-5.7-IOS: the message-request "sheet" is a bottom panel in the composer's place (so the messages stay
 ///   readable above it), and the header gains a More menu holding Block for accepted chats;
 /// - MSGR-5.11-IOS: web links in a body have no artboard; they keep the body face and are underlined, `accent` in an
-///   incoming bubble and `onAccent` in an outgoing one.
+///   incoming bubble and `onAccent` in an outgoing one;
+/// - MSGR-4.14-IOS: two adjacent bubbles sit `bubbleGap` (3 pt) apart, whatever their content (text, photo, file,
+///   voice, view-once), instead of the artboard's 10 pt; system rows, the one-line notices, the typing line and the
+///   bottom sentinel keep `messageSpacing` (10 pt) from what precedes them (`topGaps(rows:)`, `trailingGaps`).
 enum ConversationStyle {
     // MARK: Screen
 
@@ -51,7 +54,10 @@ enum ConversationStyle {
 
     // MARK: Message list
 
+    /// The gap between a row and deliberate structure next to it: a system row, a notice, the typing line.
     static let messageSpacing = MsgrMetric.messageSpacing
+    /// The gap between two adjacent bubbles (MSGR-4.14-IOS).
+    static let bubbleGap = MsgrMetric.bubbleGap
     static let listHorizontalPadding = MsgrMetric.messageListHorizontalPadding
     static let listTopPadding = MsgrMetric.messageListTopPadding
     static let listBottomPadding = MsgrMetric.messageListBottomPadding
@@ -318,5 +324,39 @@ enum ConversationStyle {
     /// A quote's author (Hanken 600, 13 pt).
     static var quoteAuthorFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: quoteSize)
+    }
+}
+
+// MARK: - Message list gaps (MSGR-4.14-IOS)
+
+extension ConversationStyle {
+    /// The space above each row of the message list, by row id: none above the first row, `bubbleGap` between two
+    /// bubbles (incoming or outgoing, of any content: text, photo, file, voice, view-once), `messageSpacing` where
+    /// either neighbour is a system row. Keyed only on `ConversationRow.Kind`, so no content kind can keep another gap.
+    static func topGaps(rows: [ConversationRow]) -> [ConversationRow.ID: CGFloat] {
+        var gaps: [ConversationRow.ID: CGFloat] = [:]
+        var previous: ConversationRow.Kind?
+        for row in rows {
+            gaps[row.id] = previous.map { gap(between: $0, and: row.kind) } ?? 0
+            previous = row.kind
+        }
+        return gaps
+    }
+
+    /// The gap between two adjacent rows of these kinds.
+    static func gap(between upper: ConversationRow.Kind, and lower: ConversationRow.Kind) -> CGFloat {
+        upper == .system || lower == .system ? messageSpacing : bubbleGap
+    }
+
+    /// The space above each element that may follow the rows (the notices, the typing line, then the bottom sentinel),
+    /// in order: `messageSpacing` once a row or an earlier present element precedes it, 0 for the first element of an
+    /// otherwise empty list — exactly the gaps the list's former uniform `messageSpacing` gave them.
+    static func trailingGaps(hasRows: Bool, present: [Bool]) -> [CGFloat] {
+        var preceded = hasRows
+        return present.map { isPresent in
+            let gap = preceded ? messageSpacing : 0
+            preceded = preceded || isPresent
+            return gap
+        }
     }
 }
