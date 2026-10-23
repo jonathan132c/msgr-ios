@@ -9,7 +9,8 @@ import MsgrCore
 /// - Every read and write goes through the one `MsgrDatabase.queue`; no GRDB type crosses this API.
 /// - At most one note-to-self conversation (`ensureNoteToSelf` is idempotent) and one direct conversation per aci
 ///   (`openOrCreateDirectConversation` is idempotent); both are also enforced by v4 partial unique indexes.
-/// - Folder names are trimmed, never blank, and unique case-insensitively.
+/// - Folder names are trimmed, never blank, and unique case-insensitively; folder positions stay contiguous after a
+///   reorder (ConversationStore+Folders, MSGR-4.18-IOS).
 /// - Message requests (`request_state` = 'pending', MSGR-5.7-IOS) are never listed, only counted — and a blocked
 ///   request is not even counted; `requests` lists them (ConversationStore+Requests).
 /// - Search runs locally in SQL (LIKE with `%`, `_` and `\` escaped); nothing here touches the network.
@@ -208,8 +209,8 @@ public final class ConversationStore: Sendable {
     // MARK: - SQL
 
     private static func fetchSnapshot(_ db: Database, _ query: ChatListQuery) throws -> ChatListSnapshot {
-        let folders = try Row.fetchAll(db, sql: "SELECT id, name, position FROM folders ORDER BY position, id")
-            .map { ChatFolder(id: $0["id"], name: $0["name"], position: $0["position"]) }
+        // MSGR-4.18-IOS: each folder carries its chat count (ConversationStore+Folders).
+        let folders = try fetchFolders(db)
         let requestCount = try Int.fetchOne(
             db,
             sql: "SELECT count(*) FROM conversations WHERE request_state = 'pending' AND blocked = 0"

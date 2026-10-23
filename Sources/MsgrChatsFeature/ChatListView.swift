@@ -15,11 +15,13 @@ import SwiftUI
 /// lifecycle (`ChatsView`'s `.task`) and the pushed conversation stay outside it.
 ///
 /// Seams for later tickets: `onOpen` (a row tap; the conversation screen is MSGR-4.6-IOS), `onOpenRequests` (the
-/// requests screen) and `onCamera` (no behavior is specified yet) default to no-ops.
+/// requests screen), `onEditFolders` (the chip row's Edit folders button, which pushes the Chat folders screen,
+/// MSGR-4.18-IOS) and `onCamera` (no behavior is specified yet) default to no-ops.
 public struct ChatListView: View {
     private let model: ChatListModel?
     private let onOpen: @MainActor (String) -> Void
     private let onOpenRequests: @MainActor () -> Void
+    private let onEditFolders: @MainActor () -> Void
     private let onCamera: @MainActor () -> Void
 
     @State private var showsNewMessage = false
@@ -30,11 +32,13 @@ public struct ChatListView: View {
         model: ChatListModel?,
         onOpen: @escaping @MainActor (String) -> Void = { _ in },
         onOpenRequests: @escaping @MainActor () -> Void = {},
+        onEditFolders: @escaping @MainActor () -> Void = {},
         onCamera: @escaping @MainActor () -> Void = {}
     ) {
         self.model = model
         self.onOpen = onOpen
         self.onOpenRequests = onOpenRequests
+        self.onEditFolders = onEditFolders
         self.onCamera = onCamera
     }
 
@@ -147,14 +151,14 @@ public struct ChatListView: View {
                 FilterChip(title: "Unread", identifier: "chip-unread", isSelected: filter == .unread) {
                     model?.select(.unread)
                 }
-                Button {
-                    showsNewFolder = true
-                } label: {
-                    Image(systemName: "plus")
+                // MSGR-4.18-IOS: the chip row's last button opens the Chat folders screen (it was New folder; creating
+                // a folder now lives there and in More options).
+                Button(action: onEditFolders) {
+                    Image(systemName: "pencil")
                         .resizable()
                         .scaledToFit()
                         .frame(width: ChatListStyle.smallIconSize, height: ChatListStyle.smallIconSize)
-                        .foregroundStyle(ChatListStyle.newFolderForeground)
+                        .foregroundStyle(ChatListStyle.editFoldersForeground)
                         .frame(width: ChatListStyle.chipHeight, height: ChatListStyle.chipHeight)
                         .overlay(
                             Circle().strokeBorder(
@@ -170,8 +174,8 @@ public struct ChatListView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(model == nil)
-                .accessibilityLabel("New folder")
-                .accessibilityIdentifier("chip-new-folder")
+                .accessibilityLabel("Edit folders")
+                .accessibilityIdentifier("chip-edit-folders")
             }
             .padding(.horizontal, ChatListStyle.screenPadding)
         }

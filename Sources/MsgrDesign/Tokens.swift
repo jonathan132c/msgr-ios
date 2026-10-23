@@ -40,6 +40,8 @@ public enum MsgrColor {
     public static let callCaption = Color(hex: 0x0A0D0E).opacity(0.7)
     /// Text on a `warn` fill: the call screen's End button (Call.dc.html, `#2A120A`).
     public static let onWarn = Color(hex: 0x2A120A)
+    /// A user folder's drag-to-reorder handle on the Chat folders screen (design/msgr/Folders.dc.html, `#4A565B`).
+    public static let reorderHandle = Color(hex: 0x4A565B)
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation
