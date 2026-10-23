@@ -77,6 +77,9 @@ public final class ChatListModel {
     @ObservationIgnored private let contactDiscovery: (any ContactDiscovering)?
     @ObservationIgnored private let openSystemSettings: @MainActor () -> Void
     @ObservationIgnored let groupCreator: (any GroupCreating)?
+    /// Folder deletion and its Undo (MSGR-4.15-IOS) over the same store factory and sleeper. After a deletion of the
+    /// selected folder the list falls back to All (`folderDeleted`).
+    @ObservationIgnored public let folderStore: FolderStore
 
     /// `makeStore` opens the encrypted store (on the first `start()`, and again on a later one if it threw), off the
     /// main actor; `now`, `calendar` and `locale` format the row times; `searchDebounce` is the typing pause before a
@@ -106,6 +109,8 @@ public final class ChatListModel {
         self.contactDiscovery = contactDiscovery
         self.openSystemSettings = openSystemSettings
         self.groupCreator = groupCreator
+        folderStore = FolderStore(makeStore: makeStore, sleep: sleep)
+        folderStore.onDeleted = { [weak self] id in self?.folderDeleted(id) }
     }
 
     /// Starts observing the current query, first opening the store off the main actor when it is not open yet (a
@@ -195,6 +200,17 @@ public final class ChatListModel {
         let target = index + step
         guard folders.indices.contains(target), target != index else { return }
         try moveFolders(fromOffsets: IndexSet(integer: index), toOffset: step > 0 ? target + 1 : target)
+    }
+
+    /// A folder was deleted (`folderStore`, MSGR-4.15-IOS): its row and chip go at once, and when it was the selected
+    /// chip the list selects All (which restarts the observation). The observation then republishes the same folders.
+    private func folderDeleted(_ id: String) {
+        folders = folders.filter { $0.id != id }.enumerated().map { position, folder in
+            ChatFolder(id: folder.id, name: folder.name, position: position, chatCount: folder.chatCount)
+        }
+        if filter == .folder(id) {
+            filter = .all
+        }
     }
 
     /// Files a conversation under a folder, or removes it from its folder when `folderID` is nil (row context menu).

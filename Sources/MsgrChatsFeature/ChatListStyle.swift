@@ -147,6 +147,39 @@ enum ChatListStyle {
     /// The chip row's Edit folders button (it replaced New folder): the dashed circle in the muted glyph color.
     static let editFoldersForeground = MsgrColor.muted
 
+    // MARK: Delete folder and Undo (design/msgr/Folders.dc.html, MSGR-4.15-IOS)
+
+    /// A user folder's Delete <name> trash glyph, in its 44 pt square.
+    static let foldersDelete = MsgrColor.warn
+    /// The confirmation sheet: on `surface` over the dimmed screen, rounded 28 pt at the top.
+    static let foldersSheetScrim = MsgrColor.scrim
+    static let foldersSheetBackground = MsgrColor.surface
+    static let foldersSheetCornerRadius = MsgrMetric.folderSheetCornerRadius
+    static let foldersSheetTopPadding = MsgrMetric.folderSheetTopPadding
+    static let foldersSheetBottomPadding = MsgrMetric.folderSheetBottomPadding
+    static let foldersSheetGap = MsgrMetric.folderSheetGap
+    static let foldersSheetTitle = MsgrColor.text
+    static let foldersSheetTitleFace = MsgrFont.displayBold
+    static let foldersSheetTitleSize = MsgrMetric.folderSheetTitleSize
+    static let foldersSheetBody = MsgrColor.muted
+    /// Delete folder: `warn` filled, `onWarn` text; Cancel: `surface2` filled, `text`. Both 52 pt, radius 18.
+    static let foldersConfirmFill = MsgrColor.warn
+    static let foldersConfirmText = MsgrColor.onWarn
+    static let foldersCancelFill = MsgrColor.surface2
+    static let foldersCancelText = MsgrColor.text
+    static let foldersSheetButtonHeight = MsgrMetric.folderSheetButtonHeight
+    static let foldersSheetButtonCornerRadius = MsgrMetric.folderSheetButtonCornerRadius
+    /// The Undo toast: a 52 pt `surface2` bar, `text` line, accent Undo.
+    static let foldersToastFill = MsgrColor.surface2
+    static let foldersToastText = MsgrColor.text
+    static let foldersUndo = MsgrColor.accent
+    static let foldersToastHeight = MsgrMetric.folderToastHeight
+    static let foldersToastCornerRadius = MsgrMetric.folderToastCornerRadius
+    static let foldersToastLeading = MsgrMetric.folderToastLeading
+    static let foldersToastTrailing = MsgrMetric.folderToastTrailing
+    static let foldersToastGap = MsgrMetric.folderToastGap
+    static let foldersUndoPadding = MsgrMetric.folderUndoPadding
+
     // MARK: Type
 
     static let titleSize = MsgrMetric.titleSize
@@ -191,5 +224,10 @@ enum ChatListStyle {
     /// The Chat folders title (Bricolage 700, 26 pt).
     static var foldersTitleFont: Font {
         MsgrFont.scaled(foldersTitleFace, size: foldersTitleSize)
+    }
+
+    /// The Delete folder sheet's title (Bricolage 700, 22 pt).
+    static var foldersSheetTitleFont: Font {
+        MsgrFont.scaled(foldersSheetTitleFace, size: foldersSheetTitleSize)
     }
 }

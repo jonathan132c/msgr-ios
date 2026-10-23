@@ -10,7 +10,8 @@ import MsgrCore
 /// - At most one note-to-self conversation (`ensureNoteToSelf` is idempotent) and one direct conversation per aci
 ///   (`openOrCreateDirectConversation` is idempotent); both are also enforced by v4 partial unique indexes.
 /// - Folder names are trimmed, never blank, and unique case-insensitively; folder positions stay contiguous after a
-///   reorder (ConversationStore+Folders, MSGR-4.18-IOS).
+///   reorder (ConversationStore+Folders, MSGR-4.18-IOS) and after a delete or its undo (MSGR-4.15-IOS); deleting a
+///   folder never deletes a conversation.
 /// - Message requests (`request_state` = 'pending', MSGR-5.7-IOS) are never listed, only counted — and a blocked
 ///   request is not even counted; `requests` lists them (ConversationStore+Requests).
 /// - Search runs locally in SQL (LIKE with `%`, `_` and `\` escaped); nothing here touches the network.

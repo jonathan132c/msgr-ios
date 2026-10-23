@@ -16,8 +16,10 @@ import SwiftUI
 ///   is at least 44 pt. Folder names are user data, so the screen is registered as the sensitive `.chatList` screen
 ///   like the list it comes from.
 ///
-/// The artboard's Delete, its confirmation and Undo belong to MSGR-4.15-IOS; each user row is its own view keyed by
-/// the folder's id so those actions slot in beside Edit.
+/// MSGR-4.15-IOS: each user row also carries a `warn` "Delete <name>" trash button (the fixed rows never do). It opens
+/// the Delete folder sheet (`DeleteFolderSheet`); Delete folder deletes through `ChatListModel.folderStore` — the one
+/// owner of delete and undo, this view holds no delete logic — and the Undo toast (`FolderUndoToast`) then sits below
+/// Create folder for `FolderStore.undoWindow`.
 public struct ChatFoldersView: View {
     private let model: ChatListModel
     private let onBack: @MainActor () -> Void
@@ -37,11 +39,25 @@ public struct ChatFoldersView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(ChatListStyle.screenBackground.ignoresSafeArea())
+        // Inside the sensitive container: the sheet names the folder.
+        .overlay {
+            if let pending = folderStore.pendingDelete {
+                DeleteFolderSheet(
+                    folder: pending,
+                    onConfirm: { try? folderStore.confirmDelete() },
+                    onCancel: { folderStore.cancelDelete() }
+                )
+            }
+        }
         .msgrSensitiveScreen(.chatList)
         .task { model.start() }
         .sheet(item: $sheet) { mode in
             NewFolderSheet(model: model, mode: mode)
         }
+    }
+
+    private var folderStore: FolderStore {
+        model.folderStore
     }
 
     // MARK: Header
@@ -110,6 +126,7 @@ public struct ChatFoldersView: View {
                     folder: folder,
                     edge: folder.id == model.folders.last?.id ? .bottom : .middle,
                     onEdit: { sheet = .rename(folder) },
+                    onDelete: { folderStore.requestDelete(folder) },
                     onStep: { step in try? model.moveFolder(id: folder.id, by: step) }
                 )
             }
@@ -127,6 +144,20 @@ public struct ChatFoldersView: View {
                 )
                 .listRowBackground(ChatListStyle.foldersClear)
                 .listRowSeparator(.hidden)
+            if let toast = folderStore.toast {
+                FolderUndoToast(toast: toast, onUndo: { try? folderStore.undo() })
+                    .listRowInsets(
+                        EdgeInsets(
+                            top: 0,
+                            leading: ChatListStyle.screenPadding,
+                            bottom: ChatListStyle.sectionSpacing,
+                            trailing: ChatListStyle.screenPadding
+                        )
+                    )
+                    .listRowBackground(ChatListStyle.foldersClear)
+                    .listRowSeparator(.hidden)
+                    .moveDisabled(true)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -247,12 +278,14 @@ private struct FixedFolderRow: View {
     }
 }
 
-/// One user folder: the drag handle, its name and count, and Edit. The handle is not a control of its own — a long
-/// press on the row starts the List's drag (`onMove`) — so for VoiceOver it offers Move up and Move down.
+/// One user folder: the drag handle, its name and count, Edit and Delete (MSGR-4.15-IOS, the `warn` trash). The
+/// handle is not a control of its own — a long press on the row starts the List's drag (`onMove`) — so for VoiceOver
+/// it offers Move up and Move down.
 private struct UserFolderRow: View {
     let folder: ChatFolder
     let edge: FolderCardEdge
     let onEdit: @MainActor () -> Void
+    let onDelete: @MainActor () -> Void
     let onStep: @MainActor (Int) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -289,6 +322,18 @@ private struct UserFolderRow: View {
             .buttonStyle(.borderless)
             .accessibilityLabel(ChatFoldersPresenter.editLabel(folder))
             .accessibilityIdentifier("folders-edit-\(folder.name)")
+            Button(action: onDelete) {
+                Image(systemName: "trash")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: ChatListStyle.foldersActionIconSize, height: ChatListStyle.foldersActionIconSize)
+                    .foregroundStyle(ChatListStyle.foldersDelete)
+                    .frame(width: ChatListStyle.minHitTarget, height: ChatListStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(ChatFoldersPresenter.deleteLabel(folder))
+            .accessibilityIdentifier("folders-delete-\(folder.name)")
         }
         .frame(minHeight: ChatListStyle.foldersRowHeight)
         .listRowInsets(

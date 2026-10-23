@@ -1,8 +1,9 @@
 import Foundation
 import MsgrStorage
 
-/// Every string the Chat folders screen shows (MSGR-4.18-IOS, design/msgr/Folders.dc.html), in one place so
-/// `ChatFoldersPresenterTests` pins the exact copy the acceptance criteria name.
+/// Every string the Chat folders screen shows (MSGR-4.18-IOS; Delete, its sheet and Undo MSGR-4.15-IOS;
+/// design/msgr/Folders.dc.html), in one place so `ChatFoldersPresenterTests` pins the exact copy the acceptance
+/// criteria name.
 enum ChatFoldersPresenter {
     static let title = "Chat folders"
     static let backLabel = "Back to chats"
@@ -32,4 +33,27 @@ enum ChatFoldersPresenter {
     static func editLabel(_ folder: ChatFolder) -> String {
         "Edit \(folder.name)"
     }
+
+    // MARK: Delete and Undo (MSGR-4.15-IOS)
+
+    static func deleteLabel(_ folder: ChatFolder) -> String {
+        "Delete \(folder.name)"
+    }
+
+    /// The confirmation sheet's title: `Delete "Work"?`.
+    static func confirmTitle(_ name: String) -> String {
+        "Delete \"\(name)\"?"
+    }
+
+    static let confirmBody = "The folder is removed. Its chats stay in All chats."
+    /// The sheet's destructive button (and the sheet's accessibility name, as the artboard's `aria-label`).
+    static let confirmAction = "Delete folder"
+    static let cancel = "Cancel"
+
+    /// The Undo toast's line on this screen: `Deleted "Work"`.
+    static func deletedToast(_ name: String) -> String {
+        "Deleted \"\(name)\""
+    }
+
+    static let undo = "Undo"
 }
