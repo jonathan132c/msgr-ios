@@ -101,6 +101,36 @@ final class CallMinimizeUITests: XCTestCase {
         Self.assertPeerConnections(app, 1)
     }
 
+    // MARK: Block screenshots covers the banner
+
+    /// The banner names the peer and shows the call's state above the tabs, outside every sensitive screen, so it
+    /// carries its own protection. Block screenshots defaults on (MSGR-4.8-IOS): once the banner is up and measured, a
+    /// screenshot is black over its call glyph, its middle and its trailing state — none of which is drawn black.
+    @MainActor
+    func testTheMinimizedCallsBannerIsBlackInAScreenshot() throws {
+        let app = Self.openCall(video: false)
+        Self.minimize(app)
+        Self.assertBanner(app)
+        let frame = Self.element("active-call-banner", in: app).frame
+
+        let screenshot = try XCTUnwrap(
+            CallScreenshot(XCUIScreen.main.screenshot().image),
+            "screenshot not decodable"
+        )
+        let probes = [
+            ("call glyph", CGPoint(x: frame.minX + 24, y: frame.midY)),
+            ("middle", CGPoint(x: frame.midX, y: frame.midY)),
+            ("state", CGPoint(x: frame.maxX - 30, y: frame.midY)),
+        ]
+        for (what, point) in probes {
+            let rgb = try XCTUnwrap(screenshot.pixel(at: point), "\(what): no pixel at \(point)")
+            XCTAssertTrue(
+                rgb.allSatisfy { $0 <= 4 },
+                "the banner's \(what) is visible in a screenshot (\(rgb)): the banner is not protected"
+            )
+        }
+    }
+
     // MARK: - Steps
 
     /// Launches over the call fixture and places the call from the conversation's production action.

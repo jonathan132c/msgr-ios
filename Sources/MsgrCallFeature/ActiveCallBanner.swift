@@ -5,9 +5,11 @@ import SwiftUI
 /// the open conversation, until it ends. It draws the SAME `CallModel` the call screen drew — the peer's trusted name
 /// (the conversation title, never an aci) and its state or running duration — and a tap hands back to `onReturn`,
 /// which re-presents that model; nothing here places, accepts or rebuilds a call. Every value comes from `CallStyle`;
-/// the bar is at least 44 pt tall. It is a bar, not a screen: it is NOT registered with `msgrSensitiveScreen` (whose
-/// SecureContainer is a full-screen, safe-area-ignoring host with a recording shield and would take half the window in
-/// a stack); the screens around it keep their own registrations.
+/// the bar is at least 44 pt tall. It sits above the tabs, outside every sensitive screen's container, yet shows who
+/// the user is talking to and for how long — so it carries its own protection: `msgrSensitiveBar()` hosts it in a
+/// SecureContainer while Block screenshots is on (a screenshot or recording shows black where the name and state are),
+/// sized to the bar rather than the window. It is a bar, not a screen, so it never registers a `SensitiveScreen`; the
+/// screens around it keep their own registrations.
 public struct ActiveCallBanner: View {
     private let model: CallModel
     private let onReturn: () -> Void
@@ -21,8 +23,11 @@ public struct ActiveCallBanner: View {
     }
 
     public var body: some View {
-        Button(action: onReturn) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
+        // The timeline drives the visible state AND the VoiceOver value from the same tick, so VoiceOver reads the
+        // running duration the bar shows rather than the one from the last phase change.
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let stateText = model.stateText(at: context.date)
+            Button(action: onReturn) {
                 HStack(spacing: CallStyle.bannerGap) {
                     Image(systemName: model.isVideo ? "video.fill" : "phone.fill")
                         .resizable()
@@ -33,7 +38,7 @@ public struct ActiveCallBanner: View {
                         .font(CallStyle.bannerNameFont)
                         .lineLimit(1)
                     Spacer(minLength: CallStyle.bannerGap)
-                    Text(model.stateText(at: context.date))
+                    Text(stateText)
                         .font(CallStyle.bannerStateFont)
                         .monospacedDigit()
                         .lineLimit(1)
@@ -43,12 +48,15 @@ public struct ActiveCallBanner: View {
                 .frame(maxWidth: .infinity, minHeight: CallStyle.bannerHeight)
                 .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.peerName)
+            .accessibilityValue(stateText)
+            .accessibilityHint(CallPresenter.returnToCallHint)
+            .accessibilityIdentifier("active-call-banner")
         }
-        .buttonStyle(.plain)
-        .background(CallStyle.bannerFill.ignoresSafeArea(edges: .top))
-        .accessibilityLabel(model.peerName)
-        .accessibilityValue(model.stateText)
-        .accessibilityHint(CallPresenter.returnToCallHint)
-        .accessibilityIdentifier("active-call-banner")
+        // The fill stays inside the bar: it never runs under the status bar, whose glyphs stay light in the shell's
+        // forced dark scheme and would be unreadable on the lime accent.
+        .background(CallStyle.bannerFill)
+        .msgrSensitiveBar()
     }
 }
