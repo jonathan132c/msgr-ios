@@ -78,13 +78,24 @@ final class CallScreenRenderTests: XCTestCase {
     }
 
     private func draw(_ model: CallModel, published: PublishedScreen? = nil) throws -> Data {
+        try draw(CallScreenView(model: model) {}, size: Self.screen, published: published)
+    }
+
+    /// MSGR-8.6-IOS: the green active-call banner, drawn alone at the width of the screen.
+    private func drawBanner(_ model: CallModel, published: PublishedScreen? = nil) throws -> Data {
+        try draw(ActiveCallBanner(model: model) {}, size: Self.banner, published: published)
+    }
+
+    private static let banner = CGSize(width: 390, height: 44)
+
+    private func draw(_ view: some View, size: CGSize, published: PublishedScreen?) throws -> Data {
         let host = NSHostingView(
-            rootView: CallScreenView(model: model)
+            rootView: view
                 .environment(\.msgrBlockScreenshots, false)
                 .onPreferenceChange(MsgrSensitiveScreenKey.self) { screen in published?.record(screen) }
         )
         let window = NSWindow(
-            contentRect: CGRect(origin: .zero, size: Self.screen),
+            contentRect: CGRect(origin: .zero, size: size),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
@@ -96,8 +107,48 @@ final class CallScreenRenderTests: XCTestCase {
         host.display()
         let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds), "the screen did not draw")
         host.cacheDisplay(in: host.bounds, to: bitmap)
-        XCTAssertEqual(bitmap.size, Self.screen)
+        XCTAssertEqual(bitmap.size, size)
         return try XCTUnwrap(bitmap.tiffRepresentation)
+    }
+
+    // MARK: MSGR-8.6-IOS
+
+    /// The banner draws the call it returns to: the same state draws the same pixels, and the state line (the running
+    /// duration once connected) redraws it, and a video call draws its own glyph.
+    func testTheActiveCallBannerDrawsItsCallsState() throws {
+        let ringing = try drawBanner(model())
+        XCTAssertEqual(ringing, try drawBanner(model()))
+        let connected = model()
+        connected.apply(.phase(.connected))
+        XCTAssertNotEqual(ringing, try drawBanner(connected), "the banner did not follow its call's state")
+        XCTAssertNotEqual(ringing, try drawBanner(model(isVideo: true)), "a video call drew the voice glyph")
+    }
+
+    /// The banner shows the peer's name and the call's state outside every sensitive screen, so it carries its own
+    /// screenshot protection: it registers as a sensitive bar (hosted in a SecureContainer while Block screenshots is
+    /// on), observed where SwiftUI publishes the registration.
+    func testTheActiveCallBannerIsHostedAsASensitiveBar() async {
+        let protected = XCTestExpectation(description: "the banner published its sensitive-bar registration")
+        protected.assertForOverFulfill = false
+        let host = NSHostingView(
+            rootView: ActiveCallBanner(model: model()) {}
+                .onPreferenceChange(MsgrSensitiveBarKey.self) { registered in
+                    if registered {
+                        protected.fulfill()
+                    }
+                }
+        )
+        let window = NSWindow(
+            contentRect: CGRect(origin: .zero, size: Self.banner),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        await fulfillment(of: [protected], timeout: 5)
     }
 
     func testTheSameStateDrawsTheSamePixels() throws {

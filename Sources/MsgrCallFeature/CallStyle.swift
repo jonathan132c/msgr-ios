@@ -19,6 +19,11 @@ public enum CallStyle {
     public static let headerGap = MsgrMetric.callHeaderGap
     public static let headerForeground = MsgrColor.text
     public static let titleSize = MsgrMetric.callTitleSize
+    /// MSGR-8.6-IOS: the artboard's Minimize call control (`width: 44px; height: 44px`, a 22 px chevron-down drawn in
+    /// the header's `currentColor`).
+    public static let minimizeSize = MsgrMetric.minHitTarget
+    public static let minimizeIconSize = MsgrMetric.iconSize
+    public static let minimizeForeground = MsgrColor.text
     /// The lock + "Encrypted · relayed" line (`color: #C8F169`).
     public static let status = MsgrColor.accent
     public static let statusSize = MsgrMetric.captionSize
@@ -129,7 +134,28 @@ public enum CallStyle {
     public static let endForeground = MsgrColor.onWarn
     public static let endPadding = MsgrMetric.callEndPadding
 
+    // MARK: Active-call banner (MSGR-8.6-IOS)
+
+    /// The green bar a minimized call leaves over the tabs. No artboard draws it (Call.dc.html shows only the Minimize
+    /// control), so it is built from the palette's green — the accent the call screen's lock line already uses — on
+    /// `onAccent`, at least `minHitTarget` tall.
+    public static let bannerFill = MsgrColor.accent
+    public static let bannerForeground = MsgrColor.onAccent
+    public static let bannerHeight = MsgrMetric.minHitTarget
+    public static let bannerInset = MsgrMetric.screenPadding
+    public static let bannerGap = MsgrMetric.callHeaderGap
+    public static let bannerIconSize = MsgrMetric.smallIconSize
+
     // MARK: Type
+
+    /// The banner's peer name (Hanken 600, 15 pt) and its state / duration (Hanken 400, 15 pt).
+    static var bannerNameFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.bodySize)
+    }
+
+    static var bannerStateFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.bodySize)
+    }
 
     /// The peer name (Bricolage 700, 20 pt).
     static var titleFont: Font {

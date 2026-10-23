@@ -67,6 +67,22 @@ final class CallStyleTests: XCTestCase {
         XCTAssertEqual(CallStyle.selfViewInset, CallStyle.captionInset)
     }
 
+    /// MSGR-8.6-IOS: the artboard's 44 pt Minimize call (chevron in the header's text color, `aria-label="Minimize
+    /// call"`) and the GREEN active-call banner — the palette's green accent on `onAccent`, at least 44 pt tall.
+    /// XCUITest cannot read a color, so the banner's green is pinned here, property by property.
+    func testTheMinimizeControlAndTheGreenActiveCallBanner() {
+        XCTAssertEqual(CallStyle.minimizeSize, 44)
+        XCTAssertGreaterThanOrEqual(CallStyle.minimizeSize, MsgrMetric.minHitTarget)
+        XCTAssertEqual(CallStyle.minimizeIconSize, 22)
+        XCTAssertEqual(CallStyle.minimizeForeground, MsgrColor.text)
+        XCTAssertEqual(CallPresenter.minimizeLabel, "Minimize call")
+        XCTAssertEqual(CallPresenter.returnToCallHint, "Return to call")
+
+        XCTAssertEqual(CallStyle.bannerFill, MsgrColor.accent, "the active-call banner is not the palette's green")
+        XCTAssertEqual(CallStyle.bannerForeground, MsgrColor.onAccent)
+        XCTAssertGreaterThanOrEqual(CallStyle.bannerHeight, MsgrMetric.minHitTarget)
+    }
+
     /// MSGR-11.42-IOS: the self-view's VoiceOver action is presenter copy like every other label, and the artboard's
     /// tile caption keeps its values (only the self-view's chip is compact).
     func testTheSelfViewActionCopyAndTheCaptionLayouts() {

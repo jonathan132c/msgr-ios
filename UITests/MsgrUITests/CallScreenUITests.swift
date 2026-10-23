@@ -217,8 +217,8 @@ final class CallScreenUITests: XCTestCase {
 }
 
 /// A screenshot decoded ONCE into sRGB RGBA bytes, addressed in points (the same decoding ChatListUITests' Bitmap uses
-/// for the chat list's black-screenshot check).
-private struct CallScreenshot {
+/// for the chat list's black-screenshot check). Shared with CallMinimizeUITests' banner check.
+struct CallScreenshot {
     let width: Int
     let height: Int
     let scale: CGFloat

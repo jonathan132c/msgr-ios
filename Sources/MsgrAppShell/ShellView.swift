@@ -54,6 +54,7 @@ import SwiftUI
 /// Calls (MSGR-8.3-IOS): a registered device owns ONE `CallPresentation` over the process's ONE `CallCoordinator`
 /// (the same one live delivery hands incoming call steps to); its active call is presented full screen over the tabs.
 /// MSGR-8.8-IOS: it also owns the Calls tab's `CallHistoryModel`, reading what the stack's `CallHistoryRecorder` wrote.
+/// MSGR-8.6-IOS: a minimized call shows the green `ActiveCallBanner` above the tabs until it is restored or ends.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -131,24 +132,30 @@ public struct ShellView: View {
                 } else if let appLock, appLock.isLocked {
                     AppLockView(controller: appLock)
                 } else {
-                    MainTabView(
-                        chatList: chatList,
-                        makeConversation: conversationFactory,
-                        privacy: privacy,
-                        makeUsername: usernameFactory,
-                        makeProfile: profileFactory,
-                        makeNotifications: notificationsFactory,
-                        makeLinkedDevices: linkedDevicesFactory,
-                        makeSecureBackups: secureBackupsFactory,
-                        callHistory: callHistory
-                    )
-                    .overlay(alignment: .top) {
-                        if let groupJoin {
-                            GroupJoinBanner(state: groupJoin) { self.groupJoin = nil }
-                        } else if delivery?.state == .signedInElsewhere {
-                            SignedInElsewhereBanner()
-                        } else if preKeySetup?.state == .finishing {
-                            FinishingSetupBanner()
+                    // MSGR-8.6-IOS: a minimized call's green banner sits ABOVE the tabs (not over them), so it is on
+                    // every tab and the pushed conversation without covering their headers; the tabs keep their
+                    // identity (and navigation) while it comes and goes.
+                    VStack(spacing: 0) {
+                        ActiveCallBannerSlot(calls: calls)
+                        MainTabView(
+                            chatList: chatList,
+                            makeConversation: conversationFactory,
+                            privacy: privacy,
+                            makeUsername: usernameFactory,
+                            makeProfile: profileFactory,
+                            makeNotifications: notificationsFactory,
+                            makeLinkedDevices: linkedDevicesFactory,
+                            makeSecureBackups: secureBackupsFactory,
+                            callHistory: callHistory
+                        )
+                        .overlay(alignment: .top) {
+                            if let groupJoin {
+                                GroupJoinBanner(state: groupJoin) { self.groupJoin = nil }
+                            } else if delivery?.state == .signedInElsewhere {
+                                SignedInElsewhereBanner()
+                            } else if preKeySetup?.state == .finishing {
+                                FinishingSetupBanner()
+                            }
                         }
                     }
                     .callPresentation(calls)
@@ -183,6 +190,7 @@ public struct ShellView: View {
         .modifier(ProtectedDataRecovery(onAvailable: retryLaunch))
         .onOpenURL(perform: openInviteLink)
         .overlay(alignment: .bottomTrailing) { uiTestProbe }
+        .overlay(alignment: .leading) { uiTestCallProbe }
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
         .preferredColorScheme(.dark)
     }
@@ -277,6 +285,16 @@ public struct ShellView: View {
             }
             if UITestLaunchMode.chatsFixture() == .conversationLinks {
                 UITestOpenURLProbeView()
+            }
+        #endif
+    }
+
+    /// DEBUG UI-test launches with the call fixture only (MSGR-8.6-IOS): the peer-connection count and the scripted
+    /// remote hangup (`UITestCallProbeView`), at the leading edge so they cover no tab or header control.
+    @ViewBuilder private var uiTestCallProbe: some View {
+        #if DEBUG
+            if UITestCallFixture.isRequested {
+                UITestCallProbeView()
             }
         #endif
     }
