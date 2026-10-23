@@ -1,8 +1,8 @@
 import Foundation
 import GRDB
 
-/// Folder management for the Chat folders screen (MSGR-4.18-IOS): rename and reorder, both local writes in ONE
-/// transaction each. Creating a folder stays `ConversationStore.createFolder`.
+/// Folder management for the Chat folders screen (MSGR-4.18-IOS): rename and reorder, and (MSGR-4.15-IOS) delete and
+/// its undo, each a local write in ONE transaction. Creating a folder stays `ConversationStore.createFolder`.
 ///
 /// A conversation is filed by the folder's id (`conversations.folder` holds `folders.id`, v4), never by a copy of its
 /// name, so a rename touches only the folder row and every conversation filed under it follows at once: its chip,
@@ -64,9 +64,120 @@ extension ConversationStore {
             guard ids.count == stored.count, Set(ids) == Set(stored) else {
                 throw MsgrStorageError.writeFailed
             }
-            for (position, id) in ids.enumerated() {
-                try db.execute(sql: "UPDATE folders SET position = ? WHERE id = ?", arguments: [position, id])
-            }
+            try Self.storePositions(db, ids: ids)
         }
     }
+
+    // MARK: - Delete and restore (MSGR-4.15-IOS)
+
+    /// Deletes the folder `id` in ONE write transaction: every conversation filed under it (a message request
+    /// included) loses its `folder`, the folders row goes, and the remaining folders are renumbered 0 … n-1 in their
+    /// order. No conversation is deleted — each stays in All chats. An unknown id is `.writeFailed` and nothing is
+    /// written. Returns what `restoreFolder(_:)` needs to undo it: the folder's row, its place in the order and the
+    /// exact conversations it held.
+    @discardableResult
+    public func deleteFolder(id: String) throws(MsgrStorageError) -> DeletedFolder {
+        try write { db in
+            guard let row = try Row.fetchOne(
+                db,
+                sql: "SELECT id, name, position, created_at FROM folders WHERE id = ?",
+                arguments: [id]
+            ) else {
+                throw MsgrStorageError.writeFailed
+            }
+            let order = try Self.orderedFolderIDs(db)
+            let members = try String.fetchAll(
+                db,
+                sql: "SELECT id FROM conversations WHERE folder = ? ORDER BY id",
+                arguments: [id]
+            )
+            try db.execute(sql: "UPDATE conversations SET folder = NULL WHERE folder = ?", arguments: [id])
+            try db.execute(sql: "DELETE FROM folders WHERE id = ?", arguments: [id])
+            guard db.changesCount == 1 else {
+                throw MsgrStorageError.writeFailed
+            }
+            try Self.storePositions(db, ids: order.filter { $0 != id })
+            return DeletedFolder(
+                id: row["id"],
+                name: row["name"],
+                position: order.firstIndex(of: id) ?? order.count,
+                createdAtMs: row["created_at"],
+                conversationIDs: members
+            )
+        }
+    }
+
+    /// Undoes `deleteFolder` in ONE write transaction: the folder comes back with its id, name and creation time at
+    /// its old place in the order (the folders after it move down one; positions stay 0 … n-1), and exactly the
+    /// conversations it held at delete time are filed under it again — one deleted meanwhile is skipped, one filed
+    /// elsewhere meanwhile returns to it. Nothing is written when it throws: `.folderNameTaken` when a folder with the
+    /// same name (case-insensitively) was created since, `.writeFailed` when the folder already exists again.
+    @discardableResult
+    public func restoreFolder(_ folder: DeletedFolder) throws(MsgrStorageError) -> ChatFolder {
+        try write { db in
+            let exists = try Bool.fetchOne(
+                db,
+                sql: "SELECT EXISTS (SELECT 1 FROM folders WHERE id = ?)",
+                arguments: [folder.id]
+            ) ?? false
+            if exists {
+                throw MsgrStorageError.writeFailed
+            }
+            let taken = try Bool.fetchOne(
+                db,
+                sql: "SELECT EXISTS (SELECT 1 FROM folders WHERE name = ? COLLATE NOCASE)",
+                arguments: [folder.name]
+            ) ?? false
+            if taken {
+                throw MsgrStorageError.folderNameTaken
+            }
+            var order = try Self.orderedFolderIDs(db)
+            order.insert(folder.id, at: min(max(folder.position, 0), order.count))
+            try db.execute(
+                sql: "INSERT INTO folders (id, name, position, created_at) VALUES (?, ?, ?, ?)",
+                arguments: [folder.id, folder.name, folder.position, folder.createdAtMs]
+            )
+            try Self.storePositions(db, ids: order)
+            for conversationID in folder.conversationIDs {
+                try db.execute(
+                    sql: "UPDATE conversations SET folder = ? WHERE id = ?",
+                    arguments: [folder.id, conversationID]
+                )
+            }
+            guard let restored = try Row.fetchOne(
+                db,
+                sql: "SELECT \(Self.folderColumnsSQL) FROM folders f WHERE f.id = ?",
+                arguments: [folder.id]
+            ).map(Self.folder) else {
+                throw MsgrStorageError.writeFailed
+            }
+            return restored
+        }
+    }
+
+    /// Every folder id in chip order (position, then id).
+    static func orderedFolderIDs(_ db: Database) throws -> [String] {
+        try String.fetchAll(db, sql: "SELECT id FROM folders ORDER BY position, id")
+    }
+
+    /// Stores `ids` as positions 0 … n-1, in order.
+    static func storePositions(_ db: Database, ids: [String]) throws {
+        for (position, id) in ids.enumerated() {
+            try db.execute(sql: "UPDATE folders SET position = ? WHERE id = ?", arguments: [position, id])
+        }
+    }
+}
+
+/// A folder `ConversationStore.deleteFolder` removed, as `restoreFolder` puts it back (MSGR-4.15-IOS's Undo): the row
+/// itself, its index in the chip order at delete time and EVERY conversation that was filed under it then — a message
+/// request too, which `ChatFolder.chatCount` never counts — so Undo restores membership exactly, never by count.
+public struct DeletedFolder: Equatable, Sendable {
+    public let id: String
+    public let name: String
+    /// The folder's index in the order (0 = first) when it was deleted.
+    public let position: Int
+    /// `folders.created_at` (ms-epoch), kept so the restored row is the same row.
+    public let createdAtMs: Int64
+    /// The ids of the conversations filed under it at delete time, sorted.
+    public let conversationIDs: [String]
 }

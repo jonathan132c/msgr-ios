@@ -28,4 +28,31 @@ public extension MsgrMetric {
     static let folderCreateCornerRadius: CGFloat = 18
     /// Gap between the Create folder button's plus and its label (`gap: 8px`).
     static let folderCreateGap: CGFloat = 8
+
+    // MARK: Delete folder sheet and the Undo toast (MSGR-4.15-IOS)
+
+    /// Top corner radius of the Delete folder sheet (`border-radius: 28px 28px 0 0`).
+    static let folderSheetCornerRadius: CGFloat = 28
+    /// The sheet's padding (`padding: 24px 20px 32px 20px`; the sides are `screenPadding`).
+    static let folderSheetTopPadding: CGFloat = 24
+    static let folderSheetBottomPadding: CGFloat = 32
+    /// Gap between the sheet's title, body and buttons (`gap: 14px`).
+    static let folderSheetGap: CGFloat = 14
+    /// The sheet's `h2` (Bricolage 700, `font-size: 22px`).
+    static let folderSheetTitleSize: CGFloat = 22
+    /// Height of Delete folder and Cancel (`height: 52px`).
+    static let folderSheetButtonHeight: CGFloat = 52
+    /// Corner radius of Delete folder and Cancel (`border-radius: 18px`).
+    static let folderSheetButtonCornerRadius: CGFloat = 18
+    /// Height of the Undo toast (`height: 52px`).
+    static let folderToastHeight: CGFloat = 52
+    /// Corner radius of the Undo toast (`border-radius: 16px`).
+    static let folderToastCornerRadius: CGFloat = 16
+    /// The toast's padding (`padding: 0 6px 0 16px`).
+    static let folderToastLeading: CGFloat = 16
+    static let folderToastTrailing: CGFloat = 6
+    /// Gap between the toast's line and Undo (`gap: 12px`).
+    static let folderToastGap: CGFloat = 12
+    /// Undo's horizontal padding (`padding: 0 14px`); its height is `minHitTarget`.
+    static let folderUndoPadding: CGFloat = 14
 }

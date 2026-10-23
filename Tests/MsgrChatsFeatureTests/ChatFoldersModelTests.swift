@@ -162,6 +162,43 @@ final class ChatFoldersModelTests: XCTestCase {
         XCTAssertEqual(model.folders.last?.chatCount, 0)
     }
 
+    // MARK: - MSGR-4.15-IOS AC4: the selected chip falls back to All
+
+    func testDeletingTheSelectedFolderSelectsAll() async throws {
+        let model = try await started()
+        let work = try XCTUnwrap(model.folders.first { $0.name == "Work" })
+        model.select(.folder(work.id))
+        await waitUntil("Work's chip lists its six chats") { model.rows.count == 6 }
+
+        model.folderStore.requestDelete(work)
+        try model.folderStore.confirmDelete()
+
+        XCTAssertEqual(model.filter, .all, "the deleted folder is still the selected chip")
+        XCTAssertEqual(model.folders.map(\.name), ["Family"], "the deleted folder's chip is still shown")
+        await waitUntil("All lists every chat again, Work's six included") {
+            Set((1 ... 6).map { "work-\($0)" }).isSubset(of: Set(model.rows.map(\.id)))
+        }
+        XCTAssertEqual(try storedNames(), ["Family"])
+    }
+
+    func testDeletingAFolderThatIsNotSelectedKeepsTheSelection() async throws {
+        let model = try await started()
+        let family = try XCTUnwrap(model.folders.first { $0.name == "Family" })
+        model.select(.unread)
+
+        try model.folderStore.delete(family)
+
+        XCTAssertEqual(model.filter, .unread, "deleting an unselected folder changed the selected chip")
+        await waitUntil("the observation drops Family") { model.folders.map(\.name) == ["Work"] }
+
+        let work = try XCTUnwrap(model.folders.first)
+        model.select(.folder(work.id))
+        XCTAssertThrowsError(try model.folderStore.delete(family)) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .writeFailed)
+        }
+        XCTAssertEqual(model.filter, .folder(work.id), "a refused delete moved the selection")
+    }
+
     // MARK: - AC5: local only
 
     func testCreateRenameAndReorderMakeNoNetworkRequest() async throws {

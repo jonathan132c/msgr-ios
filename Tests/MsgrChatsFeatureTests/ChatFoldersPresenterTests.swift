@@ -38,6 +38,57 @@ final class ChatFoldersPresenterTests: XCTestCase {
         XCTAssertEqual(ChatFoldersPresenter.editLabel(work), "Edit Work")
     }
 
+    // MARK: - Delete and Undo (MSGR-4.15-IOS)
+
+    func testTheDeleteCopyIsTheArtboards() {
+        let work = ChatFolder(id: "w", name: "Work", position: 0, chatCount: 6)
+
+        XCTAssertEqual(ChatFoldersPresenter.deleteLabel(work), "Delete Work")
+        XCTAssertEqual(ChatFoldersPresenter.confirmTitle("Work"), "Delete \"Work\"?")
+        XCTAssertEqual(ChatFoldersPresenter.confirmBody, "The folder is removed. Its chats stay in All chats.")
+        XCTAssertEqual(ChatFoldersPresenter.confirmAction, "Delete folder")
+        XCTAssertEqual(ChatFoldersPresenter.cancel, "Cancel")
+        XCTAssertEqual(ChatFoldersPresenter.deletedToast("Work"), "Deleted \"Work\"")
+        XCTAssertEqual(ChatFoldersPresenter.undo, "Undo")
+        XCTAssertEqual(FolderStore.undoWindow, .seconds(5))
+    }
+
+    func testDeleteIsStyledWarnAndTheSheetAndToastAreTheArtboards() {
+        assertColor(ChatListStyle.foldersDelete, 0xFFB199, "Delete <name>")
+        assertColor(MsgrColor.warn, 0xFFB199, "MsgrColor.warn")
+        assertColor(ChatListStyle.foldersSheetBackground, 0x171C1F, "sheet")
+        assertColor(ChatListStyle.foldersSheetBody, 0x9BA7A6, "sheet body")
+        assertColor(ChatListStyle.foldersConfirmFill, 0xFFB199, "Delete folder fill")
+        assertColor(ChatListStyle.foldersConfirmText, 0x2A120A, "Delete folder text")
+        assertColor(ChatListStyle.foldersCancelFill, 0x1F262A, "Cancel fill")
+        assertColor(ChatListStyle.foldersCancelText, 0xEEF1EC, "Cancel text")
+        assertColor(ChatListStyle.foldersToastFill, 0x1F262A, "toast")
+        assertColor(ChatListStyle.foldersToastText, 0xEEF1EC, "toast text")
+        assertColor(ChatListStyle.foldersUndo, 0xC8F169, "Undo")
+        assertColor(ChatListStyle.foldersSheetScrim, 0x050708, "scrim")
+        XCTAssertEqual(
+            ChatListStyle.foldersSheetScrim.resolve(in: EnvironmentValues()).opacity,
+            0.7,
+            accuracy: 0.01,
+            "scrim opacity"
+        )
+    }
+
+    func testTheSheetAndToastSizesAreTheArtboardsAndClear44Points() {
+        XCTAssertEqual(ChatListStyle.foldersSheetCornerRadius, 28)
+        XCTAssertEqual(ChatListStyle.foldersSheetTopPadding, 24)
+        XCTAssertEqual(ChatListStyle.foldersSheetBottomPadding, 32)
+        XCTAssertEqual(ChatListStyle.foldersSheetGap, 14)
+        XCTAssertEqual(ChatListStyle.foldersSheetTitleSize, 22)
+        XCTAssertEqual(ChatListStyle.foldersSheetTitleFace, MsgrFont.displayBold)
+        XCTAssertEqual(ChatListStyle.foldersSheetButtonHeight, 52)
+        XCTAssertEqual(ChatListStyle.foldersSheetButtonCornerRadius, 18)
+        XCTAssertEqual(ChatListStyle.foldersToastHeight, 52)
+        XCTAssertEqual(ChatListStyle.foldersToastCornerRadius, 16)
+        XCTAssertGreaterThanOrEqual(ChatListStyle.foldersSheetButtonHeight, 44)
+        XCTAssertGreaterThanOrEqual(ChatListStyle.foldersToastHeight, 44)
+    }
+
     // MARK: - The name sheet
 
     func testTheSheetCreatesOrRenamesWithTheSameFields() {
