@@ -274,8 +274,12 @@ public enum MsgrMetric {
     public static let quoteHorizontalPadding: CGFloat = 10
     /// Gap between a quote's author and its text.
     public static let quoteSpacing: CGFloat = 2
-    /// Gap between two rows of the message list.
+    /// Gap between a message-list row and deliberate structure next to it: a system row, the one-line notices and the
+    /// typing line under the bubbles. Two adjacent bubbles use `bubbleGap` instead (MSGR-4.14-IOS).
     public static let messageSpacing: CGFloat = 10
+    /// Gap between two adjacent chat bubbles (incoming or outgoing, any content kind) in the message list: about 3 pt,
+    /// as MSGR-4.14-IOS asks ("like 3px"). Deliberate structure keeps `messageSpacing`.
+    public static let bubbleGap: CGFloat = 3
     /// Horizontal padding of the message list.
     public static let messageListHorizontalPadding: CGFloat = 16
     /// Top padding of the message list.

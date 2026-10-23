@@ -295,12 +295,17 @@ public struct ConversationView: View {
     }
 }
 
-/// The message list's content: the bubbles, then the one-line notices under them. Kept apart from the view's body so
-/// `ConversationView` stays within the type length limit.
+/// The message list's content: the bubbles, then the one-line notices under them (`ConversationListNotices`). Kept
+/// apart from the view's body so `ConversationView` stays within the type length limit.
+///
+/// MSGR-4.14-IOS: the stack has no spacing of its own; each element carries the gap above it — `bubbleGap` (3 pt)
+/// between two bubbles, `messageSpacing` (10 pt) around system rows, the notices and the sentinel, whose gap sits
+/// outside its observed 1 pt frame, so the geometry MSGR-4.12/4.13-IOS read is unchanged.
 private extension ConversationView {
     var messageScrollView: some View {
         ScrollView {
-            LazyVStack(spacing: ConversationStyle.messageSpacing) {
+            LazyVStack(spacing: 0) {
+                let gaps = ConversationStyle.topGaps(rows: model.rows)
                 ForEach(model.rows) { row in
                     MessageBubbleView(
                         row: row,
@@ -310,54 +315,15 @@ private extension ConversationView {
                         menu: menu(for: row)
                     )
                     .id(row.id)
+                    .padding(.top, gaps[row.id] ?? 0)
                 }
-                if let notice = model.requestNotice {
-                    Text(notice)
-                        .font(ConversationStyle.captionFont)
-                        .foregroundStyle(ConversationStyle.systemText)
-                        .frame(maxWidth: .infinity)
-                        .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("conversation-request-notice")
-                }
-                if model.interactionFailed {
-                    Text(ConversationPresenter.interactionFailedText)
-                        .font(ConversationStyle.captionFont)
-                        .foregroundStyle(ConversationStyle.systemText)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .accessibilityIdentifier("conversation-interaction-failed")
-                }
-                if let typing = model.typingText {
-                    Text(typing)
-                        .font(ConversationStyle.captionFont)
-                        .foregroundStyle(ConversationStyle.typingText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("conversation-typing")
-                }
-                if let notice = model.attachmentNotice {
-                    Text(notice)
-                        .font(ConversationStyle.captionFont)
-                        .foregroundStyle(ConversationStyle.noticeText)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .accessibilityIdentifier("conversation-attachment-notice")
-                }
-                if model.sendFailed {
-                    Text("Message not sent.")
-                        .font(ConversationStyle.captionFont)
-                        .foregroundStyle(ConversationStyle.systemText)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .accessibilityIdentifier("conversation-send-failed")
-                }
-                if model.phase == .failed {
-                    Text("This conversation could not be loaded.")
-                        .font(ConversationStyle.captionFont)
-                        .foregroundStyle(ConversationStyle.systemText)
-                        .accessibilityIdentifier("conversation-load-failed")
-                }
+                ConversationListNotices(model: model)
                 Color.clear
                     .frame(height: 1)
                     .id(ConversationScrollCoordinator.bottomID)
                     .accessibilityHidden(true)
                     .conversationSentinelObservation(scrolling)
+                    .padding(.top, ConversationListSlot.sentinel.gap(in: model))
             }
             .padding(.top, ConversationStyle.listTopPadding)
             .padding(.horizontal, ConversationStyle.listHorizontalPadding)
