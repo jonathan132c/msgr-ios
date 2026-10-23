@@ -28,7 +28,8 @@ typealias LinkedDevicesFactory = @MainActor () -> LinkedDevicesModel
 /// app-hosted `BundledFontTests` hosts it to read the rendered title's face), and a row opens nothing.
 ///
 /// MSGR-5.7-IOS: the message-request row pushes the Message requests list (`ChatsRoute.requests`), whose rows push the
-/// request's conversation like any other.
+/// request's conversation like any other. MSGR-4.18-IOS: the chip row's Edit folders button pushes the Chat folders
+/// screen (`ChatsRoute.folders`).
 public struct ChatsView: View {
     private let model: ChatListModel?
     private let makeConversation: ConversationFactory?
@@ -49,7 +50,7 @@ public struct ChatsView: View {
 
     public var body: some View {
         NavigationStack(path: $path) {
-            ChatListView(model: model, onOpen: open, onOpenRequests: openRequests)
+            ChatListView(model: model, onOpen: open, onOpenRequests: openRequests, onEditFolders: openFolders)
                 .task {
                     model?.start()
                 }
@@ -66,6 +67,10 @@ public struct ChatsView: View {
                         if let model {
                             RequestsScreen(makeModel: model.makeRequestsModel, onBack: pop, onOpen: open)
                         }
+                    case .folders:
+                        if let model {
+                            FoldersScreen(model: model, onBack: pop)
+                        }
                     }
                 }
         }
@@ -81,6 +86,11 @@ public struct ChatsView: View {
         path.append(.requests)
     }
 
+    private func openFolders() {
+        guard model != nil else { return }
+        path.append(.folders)
+    }
+
     private func pop() {
         if !path.isEmpty {
             path.removeLast()
@@ -93,6 +103,24 @@ enum ChatsRoute: Hashable {
     case conversation(String)
     /// The Message requests list (MSGR-5.7-IOS).
     case requests
+    /// The Chat folders screen (MSGR-4.18-IOS), from the chip row's Edit folders button.
+    case folders
+}
+
+/// The pushed Chat folders screen (MSGR-4.18-IOS): it works on the chat list's own model, so its renames, creates and
+/// reorders reach the chip row through the one observation; the system bars are hidden.
+private struct FoldersScreen: View {
+    let model: ChatListModel
+    let onBack: @MainActor () -> Void
+
+    var body: some View {
+        ChatFoldersView(model: model, onBack: onBack)
+        #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .tabBar)
+        #endif
+            .navigationBarBackButtonHidden(true)
+    }
 }
 
 /// The pushed Message requests list (MSGR-5.7-IOS): its model is built once per push, the system bars are hidden.

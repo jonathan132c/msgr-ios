@@ -84,16 +84,21 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     }
 }
 
-/// A user chat folder (Work, Family, …). Names are unique case-insensitively; `position` orders the chip row.
+/// A user chat folder (Work, Family, …). Names are unique case-insensitively; `position` orders the chip row and the
+/// Chat folders screen (MSGR-4.18-IOS), contiguous from 0 after any reorder.
 public struct ChatFolder: Equatable, Sendable, Identifiable {
     public let id: String
     public let name: String
     public let position: Int
+    /// How many listed conversations (accepted, so never a message request) are filed under the folder — exactly the
+    /// rows its chip lists unfiltered (MSGR-4.18-IOS: the Chat folders screen's "6 chats").
+    public let chatCount: Int
 
-    public init(id: String, name: String, position: Int) {
+    public init(id: String, name: String, position: Int, chatCount: Int = 0) {
         self.id = id
         self.name = name
         self.position = position
+        self.chatCount = chatCount
     }
 }
 

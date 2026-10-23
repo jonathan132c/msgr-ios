@@ -151,7 +151,7 @@ final class ChatListUITests: XCTestCase {
         let app = Self.launch(fixture: "artboard")
 
         for identifier in [
-            "chip-all", "chip-folder-Work", "chip-folder-Family", "chip-unread", "chip-new-folder",
+            "chip-all", "chip-folder-Work", "chip-folder-Family", "chip-unread", "chip-edit-folders",
             "chats-camera", "chats-more-options", "chats-new-message",
         ] {
             let element = app.buttons[identifier]
@@ -161,6 +161,9 @@ final class ChatListUITests: XCTestCase {
         }
         XCTAssertEqual(app.buttons["chats-camera"].label, "Camera")
         XCTAssertEqual(app.buttons["chats-more-options"].label, "More options")
+        // MSGR-4.18-IOS: Edit folders replaced the chip row's New folder button.
+        XCTAssertEqual(app.buttons["chip-edit-folders"].label, "Edit folders")
+        XCTAssertFalse(app.buttons["chip-new-folder"].exists, "the chip row still has New folder")
     }
 
     @MainActor

@@ -70,6 +70,43 @@
             }
         }
 
+        /// The Chat folders artboard's folders (design/msgr/Folders.dc.html, MSGR-4.18-IOS): Work then Family.
+        public static let foldersNames = ["Work", "Family"]
+
+        /// How many chats the Chat folders artboard files under each folder: Work 6, Family 3.
+        public static let foldersCounts = ["Work": 6, "Family": 3]
+
+        /// Writes the Chat folders artboard (MSGR-4.18-IOS): folders Work and Family, six conversations filed under
+        /// Work and three under Family, plus the boundaries a count must not include — an unfiled conversation and a
+        /// message request filed under Work (requests are never listed, so never counted). Call once, on an empty
+        /// database. Separate from `seedArtboard`, whose Work and Family (0 and 1 chats) the chat-list tests pin.
+        public static func seedFolders(into store: ConversationStore, now: Date) throws(MsgrStorageError) {
+            let work = try store.createFolder(name: "Work", createdAt: now)
+            let family = try store.createFolder(name: "Family", createdAt: now)
+            try store.ensureNoteToSelf()
+            let workChats = ["Ana Duarte", "Ben Okoro", "Chloe Park", "Dev Team", "Eli Moss", "Fern Abara"]
+            for (index, title) in workChats.enumerated() {
+                try store.insertConversation(
+                    NewConversation(id: "work-\(index + 1)", kind: .direct, title: title, folderID: work.id)
+                )
+            }
+            for (index, title) in ["Mum", "Dad", "Sofia"].enumerated() {
+                try store.insertConversation(
+                    NewConversation(id: "family-\(index + 1)", kind: .direct, title: title, folderID: family.id)
+                )
+            }
+            try store.insertConversation(NewConversation(id: "unfiled", kind: .direct, title: "Jonas Reyes"))
+            try store.insertConversation(
+                NewConversation(
+                    id: "work-request",
+                    kind: .direct,
+                    title: nil,
+                    folderID: work.id,
+                    isMessageRequest: true
+                )
+            )
+        }
+
         /// One seeded conversation and its one message.
         private struct Seed {
             let conversation: NewConversation

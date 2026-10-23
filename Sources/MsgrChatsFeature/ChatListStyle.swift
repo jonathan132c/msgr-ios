@@ -40,7 +40,6 @@ enum ChatListStyle {
     static let selectedChipText = MsgrColor.onAccent
     static let chipText = MsgrColor.text
     static let chipBorder = MsgrColor.border
-    static let newFolderForeground = MsgrColor.muted
     static let chipHeight = MsgrMetric.chipHeight
     static let chipCornerRadius = MsgrMetric.chipCornerRadius
     static let chipSpacing = MsgrMetric.chipSpacing
@@ -105,6 +104,49 @@ enum ChatListStyle {
     /// How far a chip's 44 pt hit area overhangs its 36 pt capsule, above and below.
     static let chipHitSlop = (minHitTarget - chipHeight) / 2
 
+    // MARK: Chat folders (design/msgr/Folders.dc.html, MSGR-4.18-IOS)
+
+    /// The pushed screen's 52 pt header: Back to chats and the title, inset 8 pt, 4 pt apart (the Privacy header).
+    static let foldersHeaderHeight = MsgrMetric.navHeaderHeight
+    static let foldersHeaderInset = MsgrMetric.navHeaderInset
+    static let foldersHeaderGap = MsgrMetric.navHeaderGap
+    /// The "Chat folders" title: the display family (`titleFamily`) in its bold face at 26 pt, tracked -0.3.
+    static let foldersTitleFace = MsgrFont.displayBold
+    static let foldersTitleSize = MsgrMetric.navTitleSize
+    static let foldersTitleTracking = MsgrMetric.navTitleTracking
+    /// The intro copy: muted body text at line-height 1.45.
+    static let foldersIntro = MsgrColor.muted
+    static let foldersIntroLineSpacing = MsgrMetric.folderIntroLineSpacing
+    /// The folders card and its rows.
+    static let foldersCard = MsgrColor.surface
+    static let foldersCardCornerRadius = MsgrMetric.folderCardCornerRadius
+    /// A row's 1 px bottom border is the screen background showing through.
+    static let foldersRowSeparator = MsgrColor.background
+    static let foldersRowHeight = MsgrMetric.folderRowHeight
+    static let foldersFixedRowLeading = MsgrMetric.folderFixedRowLeading
+    static let foldersFixedRowTrailing = MsgrMetric.folderFixedRowTrailing
+    static let foldersRowLeading = MsgrMetric.folderRowLeading
+    static let foldersRowTrailing = MsgrMetric.folderRowTrailing
+    static let foldersRowGap = MsgrMetric.folderRowGap
+    static let foldersRowTextGap = MsgrMetric.folderRowTextGap
+    static let foldersRowName = MsgrColor.text
+    static let foldersRowDetail = MsgrColor.muted
+    /// The drag handle (six dots) and the Edit pencil, each in a 44 pt square (the artboard draws the handle 36 pt
+    /// wide; the ticket asks every action to clear 44 pt).
+    static let foldersHandle = MsgrColor.reorderHandle
+    static let foldersEdit = MsgrColor.text
+    static let foldersActionIconSize = MsgrMetric.smallIconSize
+    /// Create folder: a 52 pt dashed `border` button with accent text and a plus.
+    static let foldersCreateText = MsgrColor.accent
+    static let foldersCreateBorder = MsgrColor.border
+    static let foldersCreateHeight = MsgrMetric.folderCreateHeight
+    static let foldersCreateCornerRadius = MsgrMetric.folderCreateCornerRadius
+    static let foldersCreateGap = MsgrMetric.folderCreateGap
+    /// No fill: the list rows outside the card (the intro, Create folder) sit on the screen background.
+    static let foldersClear = MsgrColor.transparent
+    /// The chip row's Edit folders button (it replaced New folder): the dashed circle in the muted glyph color.
+    static let editFoldersForeground = MsgrColor.muted
+
     // MARK: Type
 
     static let titleSize = MsgrMetric.titleSize
@@ -144,5 +186,10 @@ enum ChatListStyle {
     /// The unread badge's count (Hanken 600, 13 pt).
     static var badgeFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: captionSize)
+    }
+
+    /// The Chat folders title (Bricolage 700, 26 pt).
+    static var foldersTitleFont: Font {
+        MsgrFont.scaled(foldersTitleFace, size: foldersTitleSize)
     }
 }

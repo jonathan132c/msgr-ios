@@ -2,22 +2,67 @@ import MsgrDesign
 import MsgrStorage
 import SwiftUI
 
-/// The New folder sheet: a name field and Create. A blank name or one an existing folder already has
-/// (case-insensitively) is refused inline; success dismisses, and the new chip appears from the observation.
+/// The folder name sheet: a name field and Create (New folder) or Save (Edit <name>, MSGR-4.18-IOS, prefilled with the
+/// folder's name). A blank name or one another folder already has (case-insensitively) is refused inline; success
+/// dismisses, and the chip row and the Chat folders screen follow from the observation. Both modes are the same sheet,
+/// with the same field and error identifiers.
 struct NewFolderSheet: View {
-    let model: ChatListModel?
+    /// What saving does.
+    enum Mode: Equatable, Identifiable {
+        /// Creates a folder at the end of the chip row.
+        case create
+        /// Renames this folder.
+        case rename(ChatFolder)
 
-    @State private var name = ""
+        var id: String {
+            switch self {
+            case .create: "create"
+            case let .rename(folder): "rename-\(folder.id)"
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .create: "New folder"
+            case let .rename(folder): "Edit \(folder.name)"
+            }
+        }
+
+        var confirmTitle: String {
+            switch self {
+            case .create: "Create"
+            case .rename: "Save"
+            }
+        }
+
+        var initialName: String {
+            switch self {
+            case .create: ""
+            case let .rename(folder): folder.name
+            }
+        }
+    }
+
+    let model: ChatListModel?
+    let mode: Mode
+
+    @State private var name: String
     @State private var failure: MsgrStorageError?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(model: ChatListModel?, mode: Mode = .create) {
+        self.model = model
+        self.mode = mode
+        _name = State(initialValue: mode.initialName)
+    }
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: ChatListStyle.sectionSpacing) {
                 SheetField(placeholder: "Folder name", text: $name, identifier: "new-folder-name")
                 if let failure {
-                    Text(Self.message(for: failure))
+                    Text(Self.message(for: failure, mode: mode))
                         .font(ChatListStyle.captionFont)
                         .foregroundStyle(ChatListStyle.errorText)
                         .accessibilityIdentifier("new-folder-error")
@@ -27,13 +72,14 @@ struct NewFolderSheet: View {
             .padding(ChatListStyle.screenPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(ChatListStyle.screenBackground.ignoresSafeArea())
-            .navigationTitle("New folder")
+            .navigationTitle(mode.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("new-folder-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Create", action: create)
+                    Button(mode.confirmTitle, action: save)
                         .accessibilityIdentifier("new-folder-create")
                 }
             }
@@ -41,21 +87,26 @@ struct NewFolderSheet: View {
         .tint(ChatListStyle.selectedChipFill)
     }
 
-    private func create() {
+    private func save() {
         guard let model else { return }
         do throws(MsgrStorageError) {
-            try model.createFolder(name: name)
+            switch mode {
+            case .create:
+                try model.createFolder(name: name)
+            case let .rename(folder):
+                try model.renameFolder(id: folder.id, to: name)
+            }
             dismiss()
         } catch {
             failure = error
         }
     }
 
-    static func message(for error: MsgrStorageError) -> String {
+    static func message(for error: MsgrStorageError, mode: Mode = .create) -> String {
         switch error {
         case .invalidFolderName: "Enter a folder name."
         case .folderNameTaken: "A folder with that name already exists."
-        default: "The folder could not be created."
+        default: mode == .create ? "The folder could not be created." : "The folder could not be renamed."
         }
     }
 }

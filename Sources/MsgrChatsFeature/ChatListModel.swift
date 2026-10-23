@@ -160,6 +160,43 @@ public final class ChatListModel {
         try requireStore().createFolder(name: name, createdAt: now())
     }
 
+    /// Renames a folder (the Chat folders screen's Edit <name>, MSGR-4.18-IOS). Conversations are filed by the folder's
+    /// id, so every one filed under it follows. Throws `.invalidFolderName` / `.folderNameTaken` for the sheet to show.
+    @discardableResult
+    public func renameFolder(id: String, to name: String) throws(MsgrStorageError) -> ChatFolder {
+        try requireStore().renameFolder(id: id, to: name)
+    }
+
+    /// Moves the user folders at `source` (offsets into `folders`, as SwiftUI's `onMove` reports them) to before
+    /// `destination` and stores the new order (MSGR-4.18-IOS). The All and Unread chips are not folders, so they can
+    /// never move. The observation then republishes `folders` in the stored order.
+    public func moveFolders(fromOffsets source: IndexSet, toOffset destination: Int) throws(MsgrStorageError) {
+        let current = folders
+        guard source.allSatisfy({ current.indices.contains($0) }), (0 ... current.count).contains(destination) else {
+            throw .writeFailed
+        }
+        let moving = source.map { current[$0] }
+        var reordered = current.enumerated().filter { !source.contains($0.offset) }.map(\.element)
+        let insertion = destination - source.count(in: 0 ..< destination)
+        reordered.insert(contentsOf: moving, at: insertion)
+        guard reordered.map(\.id) != current.map(\.id) else { return }
+        try requireStore().reorderFolders(ids: reordered.map(\.id))
+        // The list shows the stored order at once (a List drop must not snap back while the observation catches up);
+        // the observation then republishes the same folders, so nothing changes again.
+        folders = reordered.enumerated().map { position, folder in
+            ChatFolder(id: folder.id, name: folder.name, position: position, chatCount: folder.chatCount)
+        }
+    }
+
+    /// Moves one folder up (`by: -1`) or down (`by: 1`): the reorder handle's accessibility actions (MSGR-4.18-IOS),
+    /// for anyone who cannot drag. A move past either end does nothing.
+    public func moveFolder(id: String, by step: Int) throws(MsgrStorageError) {
+        guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
+        let target = index + step
+        guard folders.indices.contains(target), target != index else { return }
+        try moveFolders(fromOffsets: IndexSet(integer: index), toOffset: step > 0 ? target + 1 : target)
+    }
+
     /// Files a conversation under a folder, or removes it from its folder when `folderID` is nil (row context menu).
     public func assign(_ conversationID: String, to folderID: String?) throws(MsgrStorageError) {
         try requireStore().assign(conversationID: conversationID, toFolder: folderID)
