@@ -7,12 +7,15 @@ The caller owns compilation, simulator/device admission, and the overall deadlin
 """
 import argparse
 import fnmatch
+import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
 import tempfile
+import time
+import uuid
 from pathlib import Path
 
 
@@ -150,7 +153,55 @@ def selection_args(policy, plan):
     return ['-Pandroid.testInstrumentationRunnerArguments.class=' + ','.join(plan['selected'])]
 
 
+def describe_selection(root, policy, changed, plan):
+    """Advisory explanation only: never feed diagnostics back into selection or authority."""
+    result = dict(status='available', paths=[], fallbackReasons=[], executedTests=None,
+                  selectedSelectors=None, mandatorySmokeSelectors=None,
+                  alwaysSelectors=None, featureSelectors=None)
+    try:
+        result.update(mandatorySmokeSelectors=len(policy.get('smoke', [])),
+                      alwaysSelectors=len(policy.get('always', [])))
+        known, test_paths = inventory(root, policy)
+        if plan['reason'] not in ('mapped-changes', 'explicit-full'):
+            result['fallbackReasons'].append(plan['reason'])
+        features = set()
+        for status, path in changed or []:
+            matches = [i for i, rule in enumerate(policy.get('features', []))
+                       if any(fnmatch.fnmatchcase(path, p) for p in rule['paths'])]
+            row = dict(path=path, matchingRules=matches, selectedRule=None)
+            if status not in ('M', 'A'):
+                row['classification'] = 'deleted-or-renamed'
+            elif path in test_paths and test_paths[path]:
+                row['classification'] = 'changed-test'
+            elif matches:
+                row.update(classification='feature', selectedRule=matches[0])
+                patterns = policy['features'][matches[0]]['tests']
+                features.update(v for v in known if any(fnmatch.fnmatchcase(v, p) for p in patterns))
+            elif any(fnmatch.fnmatchcase(path, p) for p in policy.get('safePaths', [])):
+                row['classification'] = 'safe-path'
+            else:
+                row['classification'] = 'unmapped-or-shared'
+            if row['classification'] in ('deleted-or-renamed', 'unmapped-or-shared'):
+                reason = row['classification'] + ':' + path
+                if reason not in result['fallbackReasons']:
+                    result['fallbackReasons'].append(reason)
+            result['paths'].append(row)
+        result['featureSelectors'] = len(features)
+        if plan['mode'] == 'focused':
+            counts = dict(target=0, **{'class': 0}, method=0)
+            for value in plan['selected']:
+                unit = ('class' if policy['kind'] == 'gradle' else
+                        ('target', 'class', 'method')[min(value.count('/'), 2)])
+                counts[unit] += 1
+            result['selectedSelectors'] = counts
+    except (KeyError, OSError, TypeError, ValueError, AttributeError):
+        # The authoritative selector already ran. A diagnostic cannot add a new refusal.
+        result.update(status='unavailable', paths=[], featureSelectors=None)
+    return result
+
+
 def main():
+    started = time.monotonic()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--policy', default=str(Path(__file__).with_name('ui-policy.json')))
     parser.add_argument('--mode', choices=('focused', 'full'), default='focused')
@@ -161,7 +212,8 @@ def main():
     parser.add_argument('command', nargs=argparse.REMAINDER)
     args = parser.parse_args()
     root = Path.cwd()
-    policy = json.loads(Path(args.policy).read_text()) if not args.command_suite else {}
+    policy_bytes = Path(args.policy).read_bytes() if not args.command_suite else None
+    policy = json.loads(policy_bytes) if policy_bytes is not None else {}
     changed, anchor = changes(root, args.base) if args.mode == 'focused' and not args.command_suite else ([], None)
     plan = (select(root, policy, changed, args.mode) if not args.command_suite else
             {'mode': 'full', 'reason': 'unfiltered-component-suite', 'selected': [],
@@ -171,24 +223,47 @@ def main():
            for v in command):
         raise ValueError('caller-supplied test selectors are forbidden')
     command += selection_args(policy, plan)
+    diagnostics = (describe_selection(root, policy, changed, plan) if not args.command_suite else
+                   dict(status='available', paths=[], fallbackReasons=[], executedTests=None,
+                        selectedSelectors=None, mandatorySmokeSelectors=None,
+                        alwaysSelectors=None, featureSelectors=None))
     plan.update(version=1, base=anchor, head=git(root, 'rev-parse', 'HEAD'),
                 dirty=bool(git(root, 'status', '--porcelain')),
                 workflowRun=os.environ.get('GITHUB_RUN_ID'),
                 workflowAttempt=os.environ.get('GITHUB_RUN_ATTEMPT'),
                 job=os.environ.get('GITHUB_JOB'),
                 command=command, complete=False, exitCode=None,
+                runId=uuid.uuid4().hex, lifecycleRunId=os.environ.get('GANTRY_TEST_RUN'),
+                runnerSha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                policySha256=hashlib.sha256(policy_bytes).hexdigest() if policy_bytes is not None else None,
+                diagnostics=diagnostics, executionState='planned' if args.plan_only else 'running',
+                timings=dict(selection=time.monotonic() - started, execution=None, runner=None),
                 environment={k: os.environ[k] for k in ('RUNNER_OS', 'RUNNER_ARCH') if k in os.environ})
+    plan['timings']['runner'] = time.monotonic() - started
     atomic(args.receipt, plan)
     print(json.dumps(plan), flush=True)
     if args.plan_only:
         return 0
     if not command:
+        plan['executionState'] = 'failed-to-start'
+        atomic(args.receipt, plan)
         raise ValueError('an execution command is required')
+    executing = time.monotonic()
     try:
         result = subprocess.run(command, check=False)
-        plan.update(complete=True, exitCode=result.returncode)
+        plan.update(complete=result.returncode >= 0, exitCode=result.returncode,
+                    executionState='completed' if result.returncode >= 0 else 'interrupted')
+        plan['timings']['execution'] = time.monotonic() - executing
         return result.returncode if result.returncode >= 0 else 1
+    except OSError:
+        plan['executionState'] = 'failed-to-start'
+        raise
+    except KeyboardInterrupt:
+        plan['executionState'] = 'interrupted'
+        plan['timings']['execution'] = time.monotonic() - executing
+        raise
     finally:
+        plan['timings']['runner'] = time.monotonic() - started
         atomic(args.receipt, plan)
 
 
