@@ -1,17 +1,47 @@
-name: SwiftFormat environment diagnostic
+name: Package formatter environment diagnostic
 on:
   workflow_dispatch: {}
 permissions:
   contents: read
 jobs:
-  format:
+  package:
+    # TODO: GitHub's hosted macOS runners are slow + metered — switch to a self-hosted macOS runner.
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Install the same formatter
-        run: brew install swiftformat
-      - name: Report version and uncached source lint
+        with:
+          fetch-depth: 0
+      - name: Select Xcode 26.6
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved') }}
+      - name: Build
+        run: swift build
+      - name: Test
+        run: make test
+      - name: Package coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-coverage
+          path: .build/**/codecov/*.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - name: Install lint, format and project tools
+        run: brew install swiftlint swiftformat xcodegen
+      - name: SwiftLint (strict, required)
+        run: swiftlint lint --strict
+      - name: SwiftLint self-test (the strict leg rejects a planted force_cast)
+        run: bash scripts/lint-selftest.sh
+      - name: SwiftFormat (lint, required)
         run: |
           swiftformat --version
+          git status --short
           swiftformat --lint --cache ignore .
+      - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)
+        run: xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist
+
