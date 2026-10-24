@@ -23,6 +23,12 @@ final class ConversationScrollCoordinator {
         perform(state.observe(sample))
     }
 
+    /// Missing anchors cannot supply a distance, but their own viewport can still report a resize.
+    func observeMissingViewport(_ projection: ConversationSentinelProjection) {
+        guard projection.owner == ObjectIdentifier(self), let height = projection.missingViewportHeight else { return }
+        perform(state.observeMissingViewport(height))
+    }
+
     /// `distanceToBottom`: the scroll view's own reading at the edge (MSGR-4.13-IOS), so a release is judged from where
     /// the list is, not from a sentinel sample the lazy stack stopped delivering.
     func dragChanged(_ dragging: Bool, distanceToBottom: CGFloat? = nil) {

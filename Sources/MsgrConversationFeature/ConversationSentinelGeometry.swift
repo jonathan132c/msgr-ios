@@ -20,6 +20,13 @@ struct ConversationSentinelProjection: Equatable {
         return ConversationScrollState.Sample(viewportHeight: viewport.height, distanceToBottom: distance)
     }
 
+    /// A missing lazy anchor leaves its owning viewport measurable; this never manufactures a sample.
+    var missingViewportHeight: CGFloat? {
+        guard state == .missing, sentinel == nil, viewport.width > 0, viewport.height > 0,
+              Self.isFinite(viewport) else { return nil }
+        return viewport.height
+    }
+
     private static func isFinite(_ rect: CGRect) -> Bool {
         [rect.origin.x, rect.origin.y, rect.width, rect.height, rect.maxX, rect.maxY].allSatisfy(\.isFinite)
     }
@@ -30,6 +37,15 @@ final class ConversationSentinelDelivery {
     private weak var coordinator: ConversationScrollCoordinator?
     private var initialized = false
     private var last: ConversationScrollState.Sample?
+
+    func deliver(_ projection: ConversationSentinelProjection, to coordinator: ConversationScrollCoordinator) {
+        guard projection.owner == ObjectIdentifier(coordinator) else { return }
+        // Height changes must arrive even when consecutive missing anchors both produce nil samples.
+        coordinator.observeMissingViewport(projection)
+        if accepts(projection.sample, for: coordinator) {
+            coordinator.observe(projection.sample)
+        }
+    }
 
     func accepts(_ sample: ConversationScrollState.Sample?, for coordinator: ConversationScrollCoordinator) -> Bool {
         if self.coordinator !== coordinator {
@@ -121,10 +137,7 @@ extension View {
                                 owner: owner, viewport: rect, sentinel: sentinel, state: state
                             )
                         } action: { projection in
-                            let delivered = delivery.accepts(projection.sample, for: coordinator)
-                            if delivered {
-                                coordinator.observe(projection.sample)
-                            }
+                            delivery.deliver(projection, to: coordinator)
                         }
                 }
                 .allowsHitTesting(false)
