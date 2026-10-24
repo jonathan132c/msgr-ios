@@ -41,8 +41,9 @@ public protocol RecoveryKeyPrinting: Sendable {
     @MainActor func cancelPrinting()
 }
 
+@MainActor
 public extension RecoveryKeyPrinting {
-    @MainActor func cancelPrinting() {}
+    func cancelPrinting() {}
 }
 
 #if canImport(UIKit)

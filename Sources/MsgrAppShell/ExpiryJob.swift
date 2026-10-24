@@ -152,11 +152,11 @@ final class ExpiryJob {
     }
 }
 
+@MainActor
 extension AppEnvironment {
     /// The disappearing-message deletion job (MSGR-5.3-IOS) over the shared database: one per registered shell,
     /// activated while the app is active; expired messages' attachment files go with them (MSGR-5.5-IOS). A UI-test
     /// launch gets one too (it only deletes local rows and files).
-    @MainActor
     func makeExpiryJob() -> ExpiryJob {
         let launchDatabase = database
         let files = attachmentFiles

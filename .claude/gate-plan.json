@@ -71,6 +71,11 @@
       "name": "uitest",
       "kind": "test",
       "argv": [
+        "python3",
+        "scripts/ci/ui-tests.py",
+        "--mode",
+        "focused",
+        "--",
         "xcodebuild",
         "test-without-building",
         "-workspace",

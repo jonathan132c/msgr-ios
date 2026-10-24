@@ -102,7 +102,9 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(planner["steps"][1]["env"], {
             "INPUT_BUILD_NUMBER": "${{ inputs.build_number }}", "INPUT_APP_VERSION": "${{ inputs.app_version }}"})
         upload = jobs["upload"]
-        self.assertEqual(upload["needs"], "version")
+        self.assertEqual(upload["needs"], ["version", "regression"])
+        self.assertEqual(jobs["regression"]["needs"], "version")
+        self.assertEqual(jobs["regression"]["uses"], "./.github/workflows/claude-quality-gate.yml")
         self.assertIn("needs.version.outputs.mode == 'upload'", upload["if"])
         upload_plan = next(s for s in upload["steps"] if s.get("id") == "version")
         self.assertEqual(upload_plan["run"], "python3 .github/testflight/version.py plan")

@@ -1,0 +1,4 @@
+# The existing TestFlight upload runner has this custom GitHub runner label.
+self-hosted-runner:
+  labels:
+    - nightly

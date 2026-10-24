@@ -4,18 +4,17 @@ import MsgrProtocol
 import MsgrRegistration
 import MsgrStorage
 
+@MainActor
 extension AppEnvironment {
     /// The CallKit bridge for `credential` (MSGR-8.5-IOS): the SAME coordinator the call screen and live delivery use
     /// (`callStack`), callers named from the local conversation title only, and a VoIP push's pull through the
     /// process's one `DeliveryModel` (`handlePush`, the MSGR-4.7-IOS pull path).
-    @MainActor
     func makeCallKitBridge(credential: DeviceCredential, reporter: any CallSystemReporting) -> CallKitBridge {
         Self.callKitBridge(stack: callStack(credential: credential), reporter: reporter)
     }
 
     /// The bridge's composition over `stack` (what `makeCallKitBridge` builds; `swift test` drives it over a fixture
     /// stack). `delivery` is where the push's pull finds the process's `DeliveryModel` (`DeliveryHub`).
-    @MainActor
     static func callKitBridge(
         stack: CallStack,
         reporter: any CallSystemReporting,
@@ -33,7 +32,6 @@ extension AppEnvironment {
 
     /// A VoIP push's pull: the process's `DeliveryModel.handlePush`; without one (no readable credential) the pull
     /// fails as `.storage`, so the bridge ends its placeholder as failed.
-    @MainActor
     static func voipPull(
         delivery: @escaping @MainActor () -> DeliveryModel?
     ) -> @MainActor () async throws -> Void {

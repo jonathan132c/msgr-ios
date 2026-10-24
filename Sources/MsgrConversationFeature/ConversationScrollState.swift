@@ -47,6 +47,7 @@ struct ConversationScrollState: Equatable, Sendable {
     private(set) var isAtBottom = true
     private(set) var isDragging = false
     private(set) var last: Sample?
+    private var lastObservedViewportHeight: CGFloat?
     /// Whether the latest drag since the keyboard showed began at the newest message; nil without one, and cleared on
     /// release when that drag left the keyboard where it was.
     private(set) var dragStartedAtBottom: Bool?
@@ -68,7 +69,10 @@ struct ConversationScrollState: Equatable, Sendable {
 
     /// Takes one layout sample and answers whether to re-pin the bottom.
     mutating func observe(_ sample: Sample) -> Action {
-        defer { last = sample }
+        defer {
+            last = sample
+            lastObservedViewportHeight = sample.viewportHeight
+        }
         guard let last else {
             isAtBottom = sample.distanceToBottom <= bottomTolerance
             return .none
@@ -90,6 +94,17 @@ struct ConversationScrollState: Equatable, Sendable {
         // scroll view keeps its offset (measured on iOS 17.5: 19 pt per shrunk draft line, 300 pt for the menu). Both
         // re-pin.
         return abs(sample.distanceToBottom) > Self.epsilon ? .followToBottom : .none
+    }
+
+    /// A real viewport resize while the lazy sentinel is unrealized. Preserve the last real distance;
+    /// a known bottom reader still needs a follow, while history and active drags keep their position.
+    mutating func observeMissingViewport(_ height: CGFloat) -> Action {
+        guard height.isFinite, height > 0 else { return .none }
+        let previous = lastObservedViewportHeight
+        lastObservedViewportHeight = height
+        guard last != nil, let previous, abs(height - previous) > Self.epsilon,
+              isAtBottom, !isDragging, !followsWhenHidden else { return .none }
+        return .followToBottom
     }
 
     /// The list's drag began (`true`) or ended (`false`). `measured` is how far the end of the messages lies below the

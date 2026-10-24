@@ -1,5 +1,5 @@
 .PHONY: build test lint lint-selftest format format-check xcodeproj plist-check uitest gate regressions unit-regressions \
-	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run framework-check
+	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -12,6 +12,7 @@ DESTINATION ?= platform=iOS Simulator,name=$(SIMULATOR),OS=$(IOS_VERSION)
 # ahead of the fresh framework and shadows it, so a clean source tree fails to compile.
 DERIVED_DATA ?= .build/DerivedData
 UITEST_RESULT ?= .build/ui-gate.xcresult
+UI_TEST_MODE ?= focused
 XCODE_TEST_FLAGS = -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination '$(DESTINATION)' \
 	-derivedDataPath '$(DERIVED_DATA)'
 XCODE_PACKAGE_FLAGS = -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates
@@ -82,9 +83,12 @@ uitest-build: uitest-prepare
 	xcodebuild build-for-testing $(XCODE_TEST_FLAGS) $(XCODE_PACKAGE_FLAGS)
 
 uitest-run:
-	xcodebuild test-without-building $(XCODE_TEST_FLAGS) -resultBundlePath '$(UITEST_RESULT)' \
+	python3 scripts/ci/ui-tests.py --mode $(UI_TEST_MODE) -- xcodebuild test-without-building $(XCODE_TEST_FLAGS) -resultBundlePath '$(UITEST_RESULT)' \
 		-parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 $(XCODE_PACKAGE_FLAGS) \
 		$(UITEST_ARGS)
+
+ui-full:
+	@$(MAKE) --no-print-directory uitest UI_TEST_MODE=full
 
 framework-check:
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'

@@ -207,9 +207,9 @@ final class UsernameUITests: XCTestCase {
     }
 }
 
+@MainActor
 private extension XCUIElement {
     /// Waits (bounded) until the element's accessibility value is `expected`, on the element's own value change.
-    @MainActor
     func waitForValue(_ expected: String, timeout: TimeInterval = 5) -> Bool {
         let predicate = NSPredicate(format: "value == %@", expected)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: self)

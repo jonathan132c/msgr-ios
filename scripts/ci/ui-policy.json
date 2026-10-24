@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "kind": "xcode",
+  "testRoots": [
+    {
+      "path": "UITests/MsgrUITests",
+      "target": "MsgrUITests"
+    },
+    {
+      "path": "AppTests",
+      "target": "MsgrAppTests"
+    }
+  ],
+  "smoke": [
+    "MsgrUITests/RegistrationUITests/testSwissNumberEnablesContinueWhenTypedInInternationalFormat",
+    "MsgrUITests/TabBarUITests",
+    "MsgrUITests/ConversationUITests/testTheSeededConversationShowsHeaderQuoteStatusTypingAndComposer"
+  ],
+  "always": [
+    "MsgrAppTests",
+    "MsgrUITests/RelayoutSettlingTests"
+  ],
+  "features": [
+    {
+      "paths": [
+        "Sources/MsgrConversationFeature/*LinkPreview*.swift",
+        "Sources/MsgrConversationFeature/MessageLinks.swift",
+        "Sources/MsgrConversationFeature/MessageLink*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ConversationLink*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrConversationFeature/*Attachment*.swift",
+        "Sources/MsgrConversationFeature/*Voice*.swift",
+        "Sources/MsgrConversationFeature/*Image*.swift",
+        "Sources/MsgrConversationFeature/ViewOnce*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ConversationAttachmentUITests",
+        "MsgrUITests/ConversationGestureUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrConversationFeature/*Timer*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ConversationUITests",
+        "MsgrUITests/PrivacyUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrConversationFeature/GroupInfo*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/GroupInfoUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrConversationFeature/SafetyNumber*.swift",
+        "Sources/MsgrConversationFeature/QRScanner*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ConversationUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrSettingsFeature/Username*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/UsernameUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrSettingsFeature/Backup*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/BackupSetupUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrSettingsFeature/LinkedDevices*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/LinkedDevicesUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrSettingsFeature/Privacy*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/PrivacyUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrConversationFeature/**"
+      ],
+      "tests": [
+        "MsgrUITests/Conversation*",
+        "MsgrUITests/GroupInfo*",
+        "MsgrUITests/MessageRequest*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrChatsFeature/**"
+      ],
+      "tests": [
+        "MsgrUITests/Chat*",
+        "MsgrUITests/FindContacts*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrSettingsFeature/**"
+      ],
+      "tests": [
+        "MsgrUITests/Privacy*",
+        "MsgrUITests/Username*",
+        "MsgrUITests/BackupSetup*",
+        "MsgrUITests/LinkedDevices*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrCallFeature/**"
+      ],
+      "tests": [
+        "MsgrUITests/Call*"
+      ]
+    }
+  ],
+  "safePaths": [
+    "docs/**",
+    "README.md"
+  ],
+  "fullOnly": [
+    "MsgrUITests/LiveMessagingUITests",
+    "MsgrUITests/NotificationSetupUITests"
+  ]
+}

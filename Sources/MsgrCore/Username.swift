@@ -12,8 +12,8 @@ public struct Nickname: Equatable, Hashable, Sendable {
 
     public init?(_ raw: String) {
         let folded = raw.trimmingWhitespace().lowercased()
-        guard (Self.minLength ... Self.maxLength).contains(folded.count), let first = folded.first else { return nil }
-        guard Self.isLetterOrUnderscore(first), folded.allSatisfy(Self.isAllowed) else { return nil }
+        guard (Self.minLength ... Self.maxLength).contains(folded.count), let first = folded.first,
+              Self.isLetterOrUnderscore(first), folded.allSatisfy(Self.isAllowed) else { return nil }
         value = folded
     }
 

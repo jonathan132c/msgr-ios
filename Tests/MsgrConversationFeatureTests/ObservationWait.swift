@@ -29,9 +29,9 @@ final class ObservationWaiter {
     }
 }
 
+@MainActor
 extension XCTestCase {
     /// Waits (at most `timeout`) until `condition` holds, re-evaluated on every observed change it reads.
-    @MainActor
     func waitUntil(
         _ description: String,
         timeout: TimeInterval = 1,

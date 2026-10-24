@@ -114,11 +114,11 @@ final class MessageStoreDeliveryTests: XCTestCase {
     func testNotificationPreviewIsOnlyAnIncomingTextsDisplayableBody() throws {
         let store = try requireStore()
         let stored = try apply(.text(timestamp: 1, body: "  See you at 6\n", quote: nil))
-        guard case let .storedText(text, conversation) = stored else { return XCTFail("not stored") }
-        guard case let .storedText(blank, _) = try apply(.text(timestamp: 2, body: " \n\t ", quote: nil)) else {
-            return XCTFail("not stored")
-        }
-        guard case let .storedUndecryptable(system) = try apply(.undecryptable(timestamp: 3)) else {
+        guard case let .storedText(text, conversation) = stored, case let .storedText(blank, _) = try apply(.text(
+            timestamp: 2,
+            body: " \n\t ",
+            quote: nil
+        )), case let .storedUndecryptable(system) = try apply(.undecryptable(timestamp: 3)) else {
             return XCTFail("not stored")
         }
         let outgoing = try store.insertOutgoing(conversationID: conversation, body: "mine", quote: nil, timestamp: 4)

@@ -272,10 +272,11 @@ extension PreKeyManager {
     /// Whether the current signed prekey or last-resort Kyber record is missing or older than 48 hours.
     func needsRotation(now: UInt64) throws(PreKeyFailure) -> Bool {
         let current = try state()
-        guard let signedId = current.currentSignedPreKeyId, current.currentLastResortKyberId != nil else {
-            return true
-        }
-        guard let signed = try? store.loadSignedPreKey(id: signedId, context: context) else { return true }
+        guard let signedId = current.currentSignedPreKeyId, current.currentLastResortKyberId != nil,
+              let signed = try? store.loadSignedPreKey(
+                  id: signedId,
+                  context: context
+              ) else { return true }
         return now > signed.timestamp && now - signed.timestamp > Self.rotationIntervalMilliseconds
     }
 

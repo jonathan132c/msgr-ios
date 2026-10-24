@@ -1,5 +1,6 @@
 """Exercise required-load parsing, bundle containment, architectures, and gate signals."""
 import plistlib
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -133,11 +134,12 @@ class CallFrameworks(unittest.TestCase):
 
 
     def test_local_gate_checks_the_product_its_ui_tests_just_built(self):
-        make = (ROOT / 'Makefile').read_text()
-        recipe = make.split('uitest: xcodeproj', 1)[1].split('\n\n', 1)[0]
-        self.assertIn("-derivedDataPath '$(DERIVED_DATA)'", recipe)
-        self.assertIn("python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'", recipe)
-        self.assertLess(recipe.index('xcodebuild test'), recipe.index('check_call_frameworks.py'))
+        recipe = subprocess.check_output(
+            ['make', '--no-print-directory', '-n', 'uitest', 'DERIVED_DATA=.build/framework-signal'],
+            cwd=ROOT, text=True)
+        self.assertIn("-derivedDataPath '.build/framework-signal'", recipe)
+        self.assertIn("python3 .github/testflight/check_call_frameworks.py '.build/framework-signal/Build/Products/Debug-iphonesimulator/Msgr.app'", recipe)
+        self.assertLess(recipe.index('xcodebuild test-without-building'), recipe.index('check_call_frameworks.py'))
 
     def test_simulator_ci_checks_the_same_explicit_product(self):
         ci = (ROOT / '.github/workflows/claude-quality-gate.yml').read_text()
