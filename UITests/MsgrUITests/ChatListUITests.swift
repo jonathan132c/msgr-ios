@@ -319,10 +319,10 @@ final class ChatListUITests: XCTestCase {
 
 /// Block screenshots (MSGR-11.13-IOS): the chat list is a sensitive screen, so the token test turns the preference off
 /// before it samples pixels.
+@MainActor
 private extension ChatListUITests {
     /// Settings > Privacy > Block screenshots off (the row is one button; its accessibility value is "1"/"0"), then
     /// Back and the Chats tab. Each step waits on its own element, bounded at 5 s.
-    @MainActor
     static func turnOffBlockScreenshots(in app: XCUIApplication) {
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]
@@ -349,7 +349,6 @@ private extension ChatListUITests {
     }
 
     /// Re-screenshots until the pixel under `point` is no longer `hex` (the secure container lifting), bounded at 5 s.
-    @MainActor
     static func waitForPixel(at point: CGPoint, notToBe hex: UInt32) -> Bool {
         let target = (Int(hex >> 16 & 0xFF), Int(hex >> 8 & 0xFF), Int(hex & 0xFF))
         let predicate = NSPredicate { _, _ in
@@ -363,9 +362,9 @@ private extension ChatListUITests {
 
 /// MSGR-2.7-IOS AC4: the verified badge. Kept in an extension so the class body stays under SwiftLint's
 /// type_body_length; XCTest discovers test methods declared in extensions too.
+@MainActor
 extension ChatListUITests {
     /// No artboard contact is verified, so no row draws the accent check or reads "verified".
-    @MainActor
     func testNoUnverifiedRowShowsTheVerifiedBadge() {
         let app = Self.launch(fixture: "artboard")
 

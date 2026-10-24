@@ -44,7 +44,7 @@
         ) async {
             guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
                   let messageID = response.notification.request.content
-                  .userInfo[NotificationRoute.messageKey] as? String
+                      .userInfo[NotificationRoute.messageKey] as? String
             else { return }
             await MainActor.run { NotificationRoute.shared.receive(messageID: messageID) }
         }

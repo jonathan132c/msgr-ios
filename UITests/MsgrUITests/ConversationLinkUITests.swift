@@ -195,10 +195,10 @@ final class ConversationLinkUITests: XCTestCase {
     }
 }
 
+@MainActor
 extension ConversationLinkUITests {
     /// AC2: invoke the actual menu Copy and paste into the production composer.
     /// A unique prior pasteboard value prevents a missing Copy from reusing an earlier result.
-    @MainActor
     func testCopyKeepsTheCompleteLinkedMessageWhenPastedIntoTheComposer() {
         UIPasteboard.general.string = "MSGR Copy baseline \(UUID().uuidString)"
         let app = Self.openConversation()

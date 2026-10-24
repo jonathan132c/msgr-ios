@@ -150,8 +150,7 @@ public extension MessageStore {
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
-        guard ReactionEmoji.isValid(change.emoji) else { return .ignored }
-        guard let conversationID = try directConversation(db, of: source.aci),
+        guard ReactionEmoji.isValid(change.emoji), let conversationID = try directConversation(db, of: source.aci),
               let messageID = try targetMessage(db, conversationID: conversationID, target: target, sender: source.aci)
         else { return .ignored }
         try setReaction(db, messageID: messageID, sender: source.aci, change: change)

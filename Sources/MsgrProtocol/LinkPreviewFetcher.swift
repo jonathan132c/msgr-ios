@@ -139,8 +139,8 @@ public final class LinkPreviewFetcher: LinkMetadataFetching {
 
     private func metadata(for url: URL) async throws -> LinkMetadata {
         let page = try await get(url, cap: LinkPreviewRules.maxHTMLBytes)
-        guard Self.isHTML(page.contentType) else { throw LinkPreviewFetchFailure.noMetadata }
-        guard let html = Self.text(of: page.body) else { throw LinkPreviewFetchFailure.noMetadata }
+        guard Self.isHTML(page.contentType),
+              let html = Self.text(of: page.body) else { throw LinkPreviewFetchFailure.noMetadata }
         let found = LinkPreviewHTML.metadata(in: html, pageURL: page.url)
         guard found.title != nil || found.description != nil else { throw LinkPreviewFetchFailure.noMetadata }
         var image: Data?

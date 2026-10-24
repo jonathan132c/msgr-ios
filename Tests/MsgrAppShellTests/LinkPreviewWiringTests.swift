@@ -234,8 +234,8 @@ private final class Waiter {
     }
 }
 
+@MainActor
 private extension XCTestCase {
-    @MainActor
     func waitUntil(
         _ description: String,
         timeout: TimeInterval = 5,

@@ -289,8 +289,8 @@ public final class ConversationModel {
         guard !draft.isEmpty else { return }
         let sleep = sleep
         idleStop = Task { [weak self] in
-            guard await (try? sleep(.seconds(TypingThrottle.idleStop))) != nil, !Task.isCancelled else { return }
-            guard let self, let action = throttle.tick(at: now()) else { return }
+            guard await (try? sleep(.seconds(TypingThrottle.idleStop))) != nil, !Task.isCancelled, let self,
+                  let action = throttle.tick(at: now()) else { return }
             sendTyping(action)
         }
     }

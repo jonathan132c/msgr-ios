@@ -36,9 +36,7 @@ public struct LinkingQRPayload: Equatable, Hashable, Sendable {
               components.path.isEmpty,
               components.user == nil, components.password == nil, components.port == nil,
               components.fragment == nil,
-              let items = components.queryItems
-        else { throw LinkingQRPayloadError() }
-        guard let address = Self.single("address", in: items),
+              let items = components.queryItems, let address = Self.single("address", in: items),
               let key = Self.single("key", in: items),
               let publicKey = Self.base64URLDecoded(key),
               publicKey.count == Self.publicKeyLength,
