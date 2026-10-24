@@ -56,4 +56,9 @@ enum ChatFoldersPresenter {
     }
 
     static let undo = "Undo"
+
+    // MARK: Reorder failure (MSGR-11.50-IOS)
+
+    /// Shown when the store refused a reorder, so a drag that snaps back is never silent.
+    static let reorderFailedText = "Couldn't move the folder. Try again."
 }

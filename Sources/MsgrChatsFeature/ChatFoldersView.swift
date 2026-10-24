@@ -9,6 +9,7 @@ import SwiftUI
 ///
 /// - The fixed rows carry no action and are outside the `ForEach` the `onMove` belongs to, so they never move and
 ///   All chats stays first; only user folders reorder, through `ChatListModel.moveFolders`, which stores the order.
+///   A reorder the store refuses shows `FolderReorderFailedRow` instead of snapping back silently (MSGR-11.50-IOS).
 /// - Edit <name> and Create folder open the same name sheet as the More options menu's New folder
 ///   (`NewFolderSheet`).
 /// - Everything here is a local write to the encrypted store; this module cannot reach the network.
@@ -51,6 +52,7 @@ public struct ChatFoldersView: View {
         }
         .msgrSensitiveScreen(.chatList)
         .task { model.start() }
+        .onDisappear { model.dismissFolderReorderFailure() }
         .sheet(item: $sheet) { mode in
             NewFolderSheet(model: model, mode: mode)
         }
@@ -127,11 +129,11 @@ public struct ChatFoldersView: View {
                     edge: folder.id == model.folders.last?.id ? .bottom : .middle,
                     onEdit: { sheet = .rename(folder) },
                     onDelete: { folderStore.requestDelete(folder) },
-                    onStep: { step in try? model.moveFolder(id: folder.id, by: step) }
+                    onStep: { step in model.attemptMoveFolder(id: folder.id, by: step) }
                 )
             }
             .onMove { source, destination in
-                try? model.moveFolders(fromOffsets: source, toOffset: destination)
+                model.attemptMoveFolders(fromOffsets: source, toOffset: destination)
             }
             createButton
                 .listRowInsets(
@@ -144,6 +146,20 @@ public struct ChatFoldersView: View {
                 )
                 .listRowBackground(ChatListStyle.foldersClear)
                 .listRowSeparator(.hidden)
+            if model.folderReorderFailed {
+                FolderReorderFailedRow()
+                    .listRowInsets(
+                        EdgeInsets(
+                            top: 0,
+                            leading: ChatListStyle.screenPadding,
+                            bottom: ChatListStyle.sectionSpacing,
+                            trailing: ChatListStyle.screenPadding
+                        )
+                    )
+                    .listRowBackground(ChatListStyle.foldersClear)
+                    .listRowSeparator(.hidden)
+                    .moveDisabled(true)
+            }
             if let toast = folderStore.toast {
                 FolderUndoToast(toast: toast, onUndo: { try? folderStore.undo() })
                     .listRowInsets(
@@ -170,10 +186,12 @@ public struct ChatFoldersView: View {
             sheet = .create
         } label: {
             HStack(spacing: ChatListStyle.foldersCreateGap) {
+                // Decorative: VoiceOver reads only "Create folder", never the symbol's own name (MSGR-11.50-IOS).
                 Image(systemName: "plus")
                     .resizable()
                     .scaledToFit()
                     .frame(width: ChatListStyle.foldersActionIconSize, height: ChatListStyle.foldersActionIconSize)
+                    .accessibilityHidden(true)
                 Text(ChatFoldersPresenter.createTitle)
                     .font(ChatListStyle.bodySemiBoldFont)
             }
@@ -229,11 +247,20 @@ private struct FolderCardRowBackground: View {
     }
 }
 
-/// A row's name over its detail line, read as one element ("Work, 6 chats").
-private struct FolderRowText: View {
+/// A row's name over its detail line, read as one element ("Work, 6 chats"). One line each at the standard text
+/// sizes; at the accessibility sizes the lines wrap instead of truncating, so a long name stays readable
+/// (MSGR-11.50-IOS).
+struct FolderRowText: View {
     let name: String
     let detail: String
     let identifier: String
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The line cap for `size`: nil (wrap) at the accessibility sizes, 1 otherwise.
+    static func lineLimit(for size: DynamicTypeSize) -> Int? {
+        size.isAccessibilitySize ? nil : 1
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: ChatListStyle.foldersRowTextGap) {
@@ -244,7 +271,8 @@ private struct FolderRowText: View {
                 .font(ChatListStyle.captionFont)
                 .foregroundStyle(ChatListStyle.foldersRowDetail)
         }
-        .lineLimit(1)
+        .lineLimit(Self.lineLimit(for: dynamicTypeSize))
+        .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(ChatFoldersPresenter.rowLabel(name: name, detail: detail))
@@ -301,7 +329,8 @@ private struct UserFolderRow: View {
                 .contentShape(Rectangle())
                 .accessibilityElement()
                 .accessibilityLabel(ChatFoldersPresenter.reorderLabel(folder))
-                .accessibilityAddTraits(.isButton)
+                // No `.isButton` (MSGR-11.50-IOS): the handle has no default action, so announcing a button would
+                // promise a double-tap that does nothing; VoiceOver reorders through the two named actions below.
                 .accessibilityIdentifier("folders-reorder-\(folder.name)")
                 .accessibilityAction(named: "Move up") { onStep(-1) }
                 .accessibilityAction(named: "Move down") { onStep(1) }

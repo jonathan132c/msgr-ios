@@ -42,9 +42,9 @@
             _: UNUserNotificationCenter,
             didReceive response: UNNotificationResponse
         ) async {
+            let userInfo = response.notification.request.content.userInfo
             guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-                  let messageID = response.notification.request.content
-                      .userInfo[NotificationRoute.messageKey] as? String
+                  let messageID = userInfo[NotificationRoute.messageKey] as? String
             else { return }
             await MainActor.run { NotificationRoute.shared.receive(messageID: messageID) }
         }

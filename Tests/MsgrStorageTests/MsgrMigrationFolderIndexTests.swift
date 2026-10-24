@@ -1,0 +1,92 @@
+import Foundation
+import GRDB
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-11.50-IOS: `v15_folder_index` indexes `conversations(folder, request_state)` so each folder's chat count — the
+/// correlated `count(*)` in `ConversationStore.folderColumnsSQL` that every chat-list snapshot runs once per folder —
+/// is an index search, not a scan of every conversation. The planner's own plan is asserted, not just the index's
+/// existence; an upgraded database keeps every count; and the migration follows every shipped one.
+final class MsgrMigrationFolderIndexTests: XCTestCase {
+    private var directory: URL?
+
+    override func setUpWithError() throws {
+        directory = try Fixture.tempDirectory()
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func migratedQueue() throws -> DatabaseQueue {
+        let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
+        try MsgrMigrations.migrator.migrate(queue)
+        return queue
+    }
+
+    /// The pre-change schema has no index on `conversations.folder` (only `conversations_list_order`).
+    func testTheFolderIndexExists() throws {
+        let queue = try migratedQueue()
+
+        try queue.read { db in
+            let sql = try String.fetchOne(
+                db,
+                sql: "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = 'conversations_folder_count'"
+            )
+            let definition = try XCTUnwrap(sql, "no conversations_folder_count index")
+            XCTAssertTrue(definition.contains("conversations(folder, request_state)"), definition)
+        }
+    }
+
+    /// The pre-change plan reads `SCAN c` for the count — every conversation, once per folder.
+    func testTheFolderCountQueryUsesTheIndex() throws {
+        let queue = try migratedQueue()
+
+        let details = try queue.read { db in
+            try Row.fetchAll(
+                db,
+                sql: "EXPLAIN QUERY PLAN SELECT \(ConversationStore.folderColumnsSQL) FROM folders f"
+            ).map { $0["detail"] as String }
+        }
+
+        XCTAssertTrue(
+            details.contains { $0.contains("USING") && $0.contains("INDEX conversations_folder_count") },
+            "the folder count does not use the index: \(details)"
+        )
+        XCTAssertFalse(
+            details.contains { $0.hasPrefix("SCAN c") },
+            "the folder count still scans conversations: \(details)"
+        )
+    }
+
+    func testAnUpgradedDatabaseKeepsEveryFoldersCount() throws {
+        let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v13_call_history")
+        try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO folders (id, name, position, created_at) VALUES ('fw', 'Work', 0, 1), ('ff', 'Family', 1, 2);
+            INSERT INTO conversations (id, kind, recipient_aci, title, folder, request_state) VALUES
+                ('c1', 'direct', 'p1', 'A', 'fw', 'accepted'),
+                ('c2', 'direct', 'p2', 'B', 'fw', 'accepted'),
+                ('c3', 'direct', 'p3', 'C', 'fw', 'pending'),
+                ('c4', 'direct', 'p4', 'D', 'ff', 'accepted'),
+                ('c5', 'direct', 'p5', 'E', NULL, 'accepted');
+            """)
+        }
+        let before = try queue.read { db in try ConversationStore.fetchFolders(db) }
+
+        try MsgrMigrations.migrator.migrate(queue)
+
+        let after = try queue.read { db in try ConversationStore.fetchFolders(db) }
+        XCTAssertEqual(after, before)
+        XCTAssertEqual(after.map(\.name), ["Work", "Family"])
+        XCTAssertEqual(after.map(\.chatCount), [2, 1], "a message request was counted, or a filed chat was lost")
+    }
+
+    func testItFollowsEveryShippedMigration() {
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v15_folder_index")
+        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(2)), ["v13_call_history", "v15_folder_index"])
+    }
+}

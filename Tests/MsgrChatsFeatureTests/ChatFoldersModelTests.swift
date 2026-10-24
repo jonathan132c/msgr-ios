@@ -125,6 +125,66 @@ final class ChatFoldersModelTests: XCTestCase {
         XCTAssertEqual(try storedNames(), ["Work", "Family"])
     }
 
+    // MARK: - MSGR-11.50-IOS: a refused reorder is surfaced, never swallowed
+
+    func testAReorderTheStoreRefusesIsSurfacedAndChangesNothing() async throws {
+        let model = try await started()
+        let store = try XCTUnwrap(store)
+        // Freeze the model's list (no observation catches up), then delete Family behind it: the model still offers
+        // Work and Family, so the drag it reports names a folder the store no longer has.
+        model.stop()
+        let family = try XCTUnwrap(model.folders.first { $0.name == "Family" })
+        try store.deleteFolder(id: family.id)
+        XCTAssertFalse(model.folderReorderFailed)
+
+        model.attemptMoveFolders(fromOffsets: IndexSet(integer: 0), toOffset: 2)
+
+        XCTAssertTrue(model.folderReorderFailed, "the refused reorder was swallowed")
+        XCTAssertEqual(model.folders.map(\.name), ["Work", "Family"], "a refused reorder changed the shown order")
+        XCTAssertEqual(try storedNames(), ["Work"], "a refused reorder wrote something")
+    }
+
+    func testAMoveActionTheStoreRefusesIsSurfacedToo() async throws {
+        let model = try await started()
+        model.stop()
+        let work = try XCTUnwrap(model.folders.first { $0.name == "Work" })
+        let family = try XCTUnwrap(model.folders.first { $0.name == "Family" })
+        try XCTUnwrap(store).deleteFolder(id: family.id)
+
+        model.attemptMoveFolder(id: work.id, by: 1)
+
+        XCTAssertTrue(model.folderReorderFailed, "the refused Move down was swallowed")
+        XCTAssertEqual(try storedNames(), ["Work"])
+    }
+
+    func testBadOffsetsAreSurfacedAndTheNextGoodMoveClearsTheFailure() async throws {
+        let model = try await started()
+
+        model.attemptMoveFolders(fromOffsets: IndexSet(integer: 5), toOffset: 0)
+        XCTAssertTrue(model.folderReorderFailed, "bad offsets were swallowed")
+        XCTAssertEqual(try storedNames(), ["Work", "Family"])
+
+        model.attemptMoveFolders(fromOffsets: IndexSet(integer: 0), toOffset: 2)
+        XCTAssertFalse(model.folderReorderFailed, "a successful move kept the failure")
+        XCTAssertEqual(try storedNames(), ["Family", "Work"])
+
+        model.attemptMoveFolders(fromOffsets: IndexSet(integer: 0), toOffset: 9)
+        XCTAssertTrue(model.folderReorderFailed)
+        model.dismissFolderReorderFailure()
+        XCTAssertFalse(model.folderReorderFailed, "leaving the screen kept the failure")
+    }
+
+    func testASuccessfulMoveRaisesNoFailure() async throws {
+        let model = try await started()
+        let work = try XCTUnwrap(model.folders.first)
+
+        model.attemptMoveFolder(id: work.id, by: 1)
+        model.attemptMoveFolder(id: work.id, by: 1)
+
+        XCTAssertFalse(model.folderReorderFailed, "a move past the end is a no-op, not a failure")
+        XCTAssertEqual(try storedNames(), ["Family", "Work"])
+    }
+
     // MARK: - AC4: rename and create
 
     func testRenamingWorkKeepsItsSixChatsUnderTheRenamedChip() async throws {

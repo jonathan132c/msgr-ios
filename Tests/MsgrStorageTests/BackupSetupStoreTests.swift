@@ -27,8 +27,8 @@ final class BackupSetupStoreTests: XCTestCase {
 
     func testV13PrecedesV14AndStartsBackupsOffWithNoTier() throws {
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(3)),
-            ["v13_backups", "v14_link_previews", "v13_call_history"]
+            Array(MsgrMigrations.identifiers.suffix(4)),
+            ["v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index"]
         )
         let database = try open()
         let applied = try database.queue.read { db in try MsgrMigrations.migrator.appliedIdentifiers(db) }

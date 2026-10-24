@@ -89,6 +89,19 @@ final class ChatFoldersPresenterTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ChatListStyle.foldersToastHeight, 44)
     }
 
+    // MARK: - MSGR-11.50-IOS
+
+    func testAFailedReorderHasItsOwnLine() {
+        XCTAssertEqual(ChatFoldersPresenter.reorderFailedText, "Couldn't move the folder. Try again.")
+    }
+
+    func testFolderRowsWrapOnlyAtTheAccessibilitySizes() {
+        XCTAssertEqual(FolderRowText.lineLimit(for: .large), 1)
+        XCTAssertEqual(FolderRowText.lineLimit(for: .xxxLarge), 1)
+        XCTAssertNil(FolderRowText.lineLimit(for: .accessibility1))
+        XCTAssertNil(FolderRowText.lineLimit(for: .accessibility5))
+    }
+
     // MARK: - The name sheet
 
     func testTheSheetCreatesOrRenamesWithTheSameFields() {
