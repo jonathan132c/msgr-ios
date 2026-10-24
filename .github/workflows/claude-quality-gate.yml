@@ -24,12 +24,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Test formatter installation and gate wiring
-        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
       - name: Test release identity, archive verification and workflow wiring
         run: python3 -m unittest discover -s .github/testflight -p 'test_*.py'
       - name: Test exact TestFlight distribution
         run: ruby .github/testflight/check.rb
+      - name: Test formatter installation and gate wiring
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
 
   package:
     # TODO: GitHub's hosted macOS runners are slow + metered — switch to a self-hosted macOS runner.
