@@ -94,7 +94,7 @@ struct ConversationScrollingScreen {
                 agreeing += 1
                 if agreeing >= 2 {
                     let trace = app.descendants(matching: .any).matching(identifier: "conversation-scroll-debug").firstMatch
-                    print("SCROLL_TRACE \(note)\n\(trace.exists ? String(describing: trace.value) : "diagnostic node absent")")
+                    print("SCROLL_TRACE \(note)\n\(trace.exists ? (trace.value as? String ?? "diagnostic value absent") : "diagnostic node absent")")
                     return current
                 }
             } else {
