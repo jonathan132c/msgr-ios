@@ -61,6 +61,10 @@ and an `https://` `MSGR_BASE_URL`, plus the orientation list and build-number ke
 needs). Locally an absent tool is skipped, never failed — but a present tool's
 failure fails the gate. CI (`.github/workflows/claude-quality-gate.yml`, `macos-latest`) runs
 `swift build && swift test` and installs the tools so the lint, format and plist legs are required there.
+`make format`, `make format-check`, and `make gate` install and verify SwiftFormat 0.64.0
+from its checksum-pinned official release. They use the repository-local executable, so
+a different Homebrew formatter cannot change validation. Installation failures preserve
+the previous tool and fail the gate; a missing formatter is no longer skipped.
 `make uitest` runs the app-hosted and UI tests on an iOS 17 simulator (`SIMULATOR="iPhone 15" IOS_VERSION=17.5`
 by default; install the runtime with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or override both); it
 is the gate's last leg and is never skipped — the shell and screen criteria live only there. `make format` rewrites

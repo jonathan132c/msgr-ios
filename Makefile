@@ -1,4 +1,4 @@
-.PHONY: build test lint lint-selftest format format-check xcodeproj plist-check uitest gate regressions unit-regressions \
+.PHONY: build test lint lint-selftest format format-check setup-swiftformat xcodeproj plist-check uitest gate regressions unit-regressions \
 	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
@@ -48,11 +48,14 @@ lint:
 lint-selftest:
 	bash scripts/lint-selftest.sh
 
-format:
-	swiftformat .
+setup-swiftformat:
+	bash scripts/ci/install-swiftformat.sh
 
-format-check:
-	swiftformat --lint .
+format: setup-swiftformat
+	"$(CURDIR)/.build/tools/swiftformat" .
+
+format-check: setup-swiftformat
+	"$(CURDIR)/.build/tools/swiftformat" --lint .
 
 # The app shell; the generated project is gitignored on purpose.
 xcodeproj:
@@ -133,14 +136,15 @@ uitest-regressions: xcodeproj
 
 regressions: unit-regressions uitest-regressions
 
-# THE gate. CI runs the same legs with the tools installed; locally an absent tool is skipped, never failed —
+# THE gate. SwiftFormat is pinned and required; other absent local tools are skipped, never passed —
 # but a present tool's failure always fails the gate. `lint-selftest` proves the swiftlint leg can go red.
 # `uitest` is never skipped: a Mac without the simulator
 # runtime is a red gate, not a green one.
-gate-checks:
+gate-checks: setup-swiftformat
+	python3 -m unittest discover -s scripts/ci -p 'test_*.py'
 	@if command -v swiftlint >/dev/null; then swiftlint lint --strict; else echo "skip: swiftlint not installed"; fi
 	@bash scripts/lint-selftest.sh
-	@if command -v swiftformat >/dev/null; then swiftformat --lint .; else echo "skip: swiftformat not installed"; fi
+	"$(CURDIR)/.build/tools/swiftformat" --lint .
 	@$(MAKE) --no-print-directory plist-check
 
 gate: build test

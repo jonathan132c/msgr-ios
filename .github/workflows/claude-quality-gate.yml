@@ -24,6 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Test formatter installation and gate wiring
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
       - name: Test release identity, archive verification and workflow wiring
         run: python3 -m unittest discover -s .github/testflight -p 'test_*.py'
       - name: Test exact TestFlight distribution
@@ -56,14 +58,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
-      - name: Install lint, format and project tools
-        run: brew install swiftlint swiftformat xcodegen
+      - name: Install lint and project tools
+        run: brew install swiftlint xcodegen
       - name: SwiftLint (strict, required)
         run: swiftlint lint --strict
       - name: SwiftLint self-test (the strict leg rejects a planted force_cast)
         run: bash scripts/lint-selftest.sh
       - name: SwiftFormat (lint, required)
-        run: swiftformat --lint .
+        run: make format-check
       - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)
         run: xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist
 
