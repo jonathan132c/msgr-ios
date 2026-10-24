@@ -302,6 +302,8 @@ enum MsgrMigrations {
         // MSGR-8.8-IOS: call history, appended after every shipped migration (v13_backups and v14_link_previews
         // shipped first), so a fresh install and an upgraded device apply the same order.
         registerCallHistory(&migrator)
+        // MSGR-11.50-IOS: the folder-count index, appended after every shipped migration (so after v13_call_history).
+        registerFolderIndex(&migrator)
         return migrator
     }
 }
@@ -331,5 +333,6 @@ extension MsgrMigrations {
         "v13_backups",
         "v14_link_previews",
         "v13_call_history",
+        "v15_folder_index",
     ]
 }

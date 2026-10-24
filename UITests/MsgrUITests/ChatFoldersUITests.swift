@@ -59,23 +59,34 @@ final class ChatFoldersUITests: XCTestCase {
 
         for fixed in ["All chats", "Unread"] {
             XCTAssertFalse(app.buttons["Edit \(fixed)"].exists, "\(fixed) has an Edit action")
-            XCTAssertFalse(app.buttons["Reorder \(fixed)"].exists, "\(fixed) has a reorder handle")
+            XCTAssertFalse(
+                app.descendants(matching: .any)["Reorder \(fixed)"].exists,
+                "\(fixed) has a reorder handle"
+            )
             XCTAssertFalse(app.buttons["Delete \(fixed)"].exists, "\(fixed) has a Delete action")
         }
         XCTAssertEqual(all.descendants(matching: .button).count, 0)
         XCTAssertEqual(unread.descendants(matching: .button).count, 0)
 
-        for identifier in [
-            "folders-back", "folders-reorder-Work", "folders-edit-Work", "folders-reorder-Family",
-            "folders-edit-Family", "folders-create",
-        ] {
+        for identifier in ["folders-back", "folders-edit-Work", "folders-edit-Family", "folders-create"] {
             let action = app.buttons[identifier]
             XCTAssertTrue(action.exists, identifier)
             XCTAssertGreaterThanOrEqual(action.frame.width, 44, identifier)
             XCTAssertGreaterThanOrEqual(action.frame.height, 44, identifier)
         }
-        XCTAssertEqual(app.buttons["folders-reorder-Work"].label, "Reorder Work")
+        // MSGR-11.50-IOS: the drag handle is not announced as a button (it has no default action; VoiceOver moves a
+        // folder through its Move up / Move down actions), but it keeps its label and its 44 pt square.
+        for identifier in ["folders-reorder-Work", "folders-reorder-Family"] {
+            XCTAssertFalse(app.buttons[identifier].exists, "\(identifier) is announced as a button")
+            let handle = Self.element(identifier, in: app)
+            XCTAssertTrue(handle.exists, identifier)
+            XCTAssertGreaterThanOrEqual(handle.frame.width, 44, identifier)
+            XCTAssertGreaterThanOrEqual(handle.frame.height, 44, identifier)
+        }
+        XCTAssertEqual(Self.element("folders-reorder-Work", in: app).label, "Reorder Work")
         XCTAssertEqual(app.buttons["folders-edit-Work"].label, "Edit Work")
+        // MSGR-11.50-IOS: the plus glyph is decorative, so Create folder reads exactly its title.
+        XCTAssertEqual(app.buttons["folders-create"].label, "Create folder")
         // The rows themselves (not their text blocks) are at least 44 pt: measured as the pitch between rows.
         XCTAssertGreaterThanOrEqual(unread.frame.minY - all.frame.minY, 44, "the All chats row")
         XCTAssertGreaterThanOrEqual(family.frame.minY - work.frame.minY, 44, "the Work row")
@@ -92,7 +103,7 @@ final class ChatFoldersUITests: XCTestCase {
         let allTop = all.frame.minY
         let unreadTop = unread.frame.minY
 
-        let handle = app.buttons["folders-reorder-Work"]
+        let handle = Self.element("folders-reorder-Work", in: app)
         let family = Self.element("folders-row-Family", in: app)
         handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
             forDuration: 1.0,
