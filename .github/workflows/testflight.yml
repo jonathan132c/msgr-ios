@@ -45,8 +45,13 @@ jobs:
           INPUT_APP_VERSION: ${{ inputs.app_version }}
         run: python3 .github/testflight/version.py plan
 
-  upload:
+  regression:
     needs: version
+    if: ${{ needs.version.outputs.mode == 'upload' }}
+    uses: ./.github/workflows/claude-quality-gate.yml
+
+  upload:
+    needs: [version, regression]
     if: ${{ needs.version.outputs.mode == 'upload' }}
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}
