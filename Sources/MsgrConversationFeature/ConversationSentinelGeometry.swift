@@ -121,6 +121,7 @@ extension View {
                                 owner: owner, viewport: rect, sentinel: sentinel, state: state
                             )
                         } action: { projection in
+                            coordinator.trace("projection state=\(projection.state.rawValue) viewport=\(projection.viewport) sentinel=\(String(describing: projection.sentinel))")
                             let delivered = delivery.accepts(projection.sample, for: coordinator)
                             if delivered {
                                 coordinator.observe(projection.sample)

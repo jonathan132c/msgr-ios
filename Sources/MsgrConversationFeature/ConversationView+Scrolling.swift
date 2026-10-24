@@ -1,4 +1,5 @@
 import Combine
+import Foundation
 import SwiftUI
 #if os(iOS)
     import UIKit
@@ -13,35 +14,61 @@ final class ConversationScrollCoordinator {
     /// Asks the view for one scroll to the end of the messages.
     var onFollow: (@MainActor () -> Void)?
 
+    let diagnosticsEnabled = ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-scroll")
+    var traceSink: ((String) -> Void)?
+    var traceGeometry: (() -> String)?
+    private var traceLines: [String] = []
+    private var traceSequence = 0
+
+    func trace(_ event: String) {
+        guard diagnosticsEnabled else { return }
+        traceSequence += 1
+        let sample = state.last.map { "h=\($0.viewportHeight),d=\($0.distanceToBottom)" } ?? "nil"
+        let time = String(format: "%.3f", ProcessInfo.processInfo.systemUptime)
+        traceLines.append("\(traceSequence) @\(time) \(event) last=\(sample) bottom=\(state.isAtBottom) drag=\(state.isDragging) hidden=\(state.followsWhenHidden) \(traceGeometry?() ?? "")")
+        if traceLines.count > 120 { traceLines.removeFirst(traceLines.count - 120) }
+        traceSink?(traceLines.joined(separator: "\n"))
+    }
+
     /// Whether a finger is on the list: a queued follow is dropped rather than fight it.
     var isDragging: Bool {
         state.isDragging
     }
 
     func observe(_ sample: ConversationScrollState.Sample?) {
-        guard let sample else { return }
-        perform(state.observe(sample))
+        trace("observe incoming=" + (sample.map { "h=\($0.viewportHeight),d=\($0.distanceToBottom)" } ?? "nil"))
+        guard let sample else { trace("observe nil ignored"); return }
+        let action = state.observe(sample)
+        trace("observe after action=\(action)")
+        perform(action)
     }
 
     /// `distanceToBottom`: the scroll view's own reading at the edge (MSGR-4.13-IOS), so a release is judged from where
     /// the list is, not from a sentinel sample the lazy stack stopped delivering.
     func dragChanged(_ dragging: Bool, distanceToBottom: CGFloat? = nil) {
+        trace("pan before dragging=\(dragging) measured=\(String(describing: distanceToBottom))")
         perform(state.dragChanged(dragging, distanceToBottom: distanceToBottom))
+        trace("pan after")
     }
 
     func keyboardWillChange(showing: Bool) {
+        trace("keyboard willChange before showing=\(showing)")
         if showing {
             state.keyboardWillShow()
         } else {
             state.keyboardWillHide()
         }
+        trace("keyboard willChange after showing=\(showing)")
     }
 
     func keyboardDidHide() {
+        trace("keyboard didHide before")
         perform(state.keyboardDidHide())
+        trace("keyboard didHide after")
     }
 
     private func perform(_ action: ConversationScrollState.Action) {
+        trace("perform action=\(action)")
         guard action == .followToBottom else { return }
         onFollow?()
     }
@@ -49,9 +76,12 @@ final class ConversationScrollCoordinator {
     /// Whether the view's follow task for `request` should scroll: never for the initial 0, and only once SwiftUI has
     /// laid out the resized viewport (a yield) and while no finger is on the list.
     func shouldFollow(_ request: Int) async -> Bool {
+        trace("request=\(request) before yield")
         guard request > 0 else { return false }
         await Task.yield()
-        return !Task.isCancelled && !isDragging
+        let allowed = !Task.isCancelled && !isDragging
+        trace("request=\(request) after yield allowed=\(allowed) cancelled=\(Task.isCancelled)")
+        return allowed
     }
 
     /// Whether the view's new-last-message follow should scroll: the database observation arrives asynchronously, so
@@ -120,8 +150,8 @@ extension View {
     func conversationScrollSignals(_ coordinator: ConversationScrollCoordinator) -> some View {
         #if os(iOS)
             background(
-                ScrollDragProbe { coordinator.dragChanged($0, distanceToBottom: $1) }
-                    .accessibilityHidden(true)
+                ScrollDragProbe(coordinator: coordinator) { coordinator.dragChanged($0, distanceToBottom: $1) }
+                    .accessibilityHidden(!coordinator.diagnosticsEnabled)
             )
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                 coordinator.keyboardWillChange(showing: true)
@@ -187,15 +217,22 @@ private struct ConversationEdgeFollow: ViewModifier {
                     proxy.scrollTo(lastMessageID, anchor: .bottom)
                     guard await ConversationScrollCoordinator.rowsInstalled() else { return }
                 }
+                coordinator.trace("edge before request=\(request)")
                 position.scrollTo(edge: .bottom)
+                coordinator.trace("edge after request=\(request)")
             }
             .task(id: request) {
+                coordinator.trace("follow task entered request=\(request)")
                 guard await coordinator.shouldFollow(request) else { return }
                 if let lastMessageID {
+                    coordinator.trace("proxy before request=\(request) last=\(lastMessageID)")
                     proxy.scrollTo(lastMessageID, anchor: .bottom)
+                    coordinator.trace("proxy after request=\(request)")
                     guard await coordinator.shouldFollow(request) else { return }
                 }
+                coordinator.trace("edge before request=\(request)")
                 position.scrollTo(edge: .bottom)
+                coordinator.trace("edge after request=\(request)")
             }
     }
 }
@@ -206,6 +243,7 @@ private struct ConversationEdgeFollow: ViewModifier {
     /// falls back to geometry alone.
     private struct ScrollDragProbe: UIViewRepresentable {
         /// Whether a finger is on the list, and at the release how far the end of the messages lies below the viewport.
+        let coordinator: ConversationScrollCoordinator
         let onChange: @MainActor (Bool, CGFloat?) -> Void
 
         func makeUIView(context _: Context) -> ProbeView {
@@ -213,6 +251,13 @@ private struct ConversationEdgeFollow: ViewModifier {
             // Never a touch target: it only listens to the scroll view's own pan recognizer.
             view.isUserInteractionEnabled = false
             view.backgroundColor = .clear
+            if coordinator.diagnosticsEnabled {
+                view.isAccessibilityElement = true
+                view.accessibilityIdentifier = "conversation-scroll-debug"
+                view.accessibilityLabel = "Scroll diagnostic"
+                coordinator.traceSink = { [weak view] value in view?.accessibilityValue = value }
+                coordinator.traceGeometry = { [weak view] in view?.diagnosticGeometry() ?? "probe gone" }
+            }
             return view
         }
 
@@ -259,6 +304,11 @@ private struct ConversationEdgeFollow: ViewModifier {
                     ancestor = candidate.superview
                 }
                 return nil
+            }
+
+            func diagnosticGeometry() -> String {
+                guard let scroll = enclosingScrollView() else { return "scroll=nil" }
+                return "offset=\(scroll.contentOffset) content=\(scroll.contentSize) bounds=\(scroll.bounds) insets=\(scroll.adjustedContentInset)"
             }
 
             @objc private func panChanged(_ pan: UIPanGestureRecognizer) {

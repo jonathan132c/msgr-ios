@@ -269,7 +269,7 @@ public struct ConversationView: View {
             canEdit: model.canEdit(row),
             react: { model.react(messageID: row.id, emoji: $0) },
             more: { reactionTarget = ReactionTarget(id: row.id) },
-            reply: { model.quote(messageID: row.id) },
+            reply: { scrolling.trace("reply selected before"); model.quote(messageID: row.id); scrolling.trace("reply selected after") },
             edit: { model.beginEdit(messageID: row.id) },
             togglePin: { model.togglePin(messageID: row.id) },
             copy: { MessagePasteboard.copy(row.text) },
@@ -284,7 +284,7 @@ public struct ConversationView: View {
     private var messageList: some View {
         ScrollViewReader { proxy in
             messageScrollView
-                .onAppear { scrolling.onFollow = { followRequest += 1 } }
+                .onAppear { scrolling.onFollow = { followRequest += 1; scrolling.trace("request emitted=\(followRequest)") } }
                 .conversationBottomFollow(
                     lastMessageID: model.rows.last?.id,
                     request: followRequest,

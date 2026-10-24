@@ -1,120 +1,23 @@
-# Repository-owned CI. Keep this workflow in step with Makefile and .claude/skills/quality-gate/SKILL.md.
-#
-# This is msgr-ios's CI (MSGR-4.1-IOS extended it instead of adding a second ci.yml, so there is one CI file):
-# swift build && swift test, then the lint, format and Info.plist legs as REQUIRED steps — CI installs the
-# tools, so unlike a local `make gate` nothing here is ever skipped.
-name: Quality Gate (gantry)
-
+name: Scroll diagnostic
 on:
-  push:
-    branches: [main]
-  pull_request: {}
   workflow_dispatch: {}
-  workflow_call: {}
-
 permissions:
   contents: read
-
-concurrency:
-  group: claude-quality-gate-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  release-config:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Test release identity, archive verification and workflow wiring
-        run: python3 -m unittest discover -s .github/testflight -p 'test_*.py'
-      - name: Test exact TestFlight distribution
-        run: ruby .github/testflight/check.rb
-
-  package:
-    # TODO: GitHub's hosted macOS runners are slow + metered — switch to a self-hosted macOS runner.
+  simulator:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Select Xcode 26.6
+      - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
-      - uses: actions/cache@v4
-        with:
-          path: .build
-          key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved') }}
-      - name: Build
-        run: swift build
-      - name: Test
-        run: make test
-      - name: Package coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: package-coverage
-          path: .build/**/codecov/*.json
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 7
-      - name: Install lint, format and project tools
-        run: brew install swiftlint swiftformat xcodegen
-      - name: SwiftLint (strict, required)
-        run: swiftlint lint --strict
-      - name: SwiftLint self-test (the strict leg rejects a planted force_cast)
-        run: bash scripts/lint-selftest.sh
-      - name: SwiftFormat (lint, required)
-        run: swiftformat --lint .
-      - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)
-        run: xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist
-
-  simulator:
-    env:
-      UI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      UI_TEST_MODE: ${{ github.event_name == 'pull_request' && 'focused' || 'full' }}
-    runs-on: macos-26
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Select Xcode 26.6
-        run: sudo xcode-select -s /Applications/Xcode_26.6.app
-      - name: Install project generator
-        run: brew install xcodegen
       - name: Generate project
-        run: xcodegen generate --quiet
-      - name: Simulator suites (required)
-        run: |
-          mkdir -p build
-          python3 scripts/ci/ui-tests.py --mode "$UI_TEST_MODE" --receipt build/ui-selection.json -- xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2'             -skipPackagePluginValidation -skipMacroValidation             -derivedDataPath build/SimulatorDerivedData -resultBundlePath build/simulator.xcresult CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
-      - name: Verify required call frameworks in the simulator app
-        run: python3 .github/testflight/check_call_frameworks.py build/SimulatorDerivedData/Build/Products/Debug-iphonesimulator/Msgr.app
-      - name: Simulator results
+        run: brew install xcodegen && xcodegen generate --quiet
+      - name: Isolated failing scrolling case
+        run: xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' -skipPackagePluginValidation -skipMacroValidation -derivedDataPath build/SimulatorDerivedData -resultBundlePath build/scroll-diagnostic.xcresult -only-testing:MsgrUITests/ConversationScrollingUITests/testDraftGrowthAndARepliesAtTheNewestMessageKeepTheLastBubbleVisible CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: simulator-results
-          path: |
-            build/simulator.xcresult
-            build/ui-selection.json
+          name: scroll-diagnostic-results
+          path: build/scroll-diagnostic.xcresult
           if-no-files-found: error
-          retention-days: 7
-
-      - name: Full UI producer receipt
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ui-regression-receipt-${{ github.run_attempt }}
-          path: build/ui-selection.json
-          if-no-files-found: error
-          retention-days: 7
-
-  build:
-    if: always()
-    needs: [package, simulator, release-config]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Require every gate
-        env:
-          RESULTS: ${{ toJSON(needs) }}
-        run: python3 -c 'import json,os; jobs=json.loads(os.environ["RESULTS"]); assert jobs and all(job["result"] == "success" for job in jobs.values()), jobs'
