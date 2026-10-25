@@ -157,6 +157,7 @@ struct AppEnvironment: Sendable {
                     now: { now },
                     calendar: calendar,
                     locale: Locale(identifier: "en_US_POSIX"),
+                    folderUndoWindow: UITestLaunchMode.folderUndoWindow() ?? FolderStore.undoWindow,
                     usernameResolver: resolver,
                     contactDiscovery: UITestLaunchMode.contactDiscovery(),
                     openSystemSettings: {}

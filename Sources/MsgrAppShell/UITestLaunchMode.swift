@@ -38,6 +38,20 @@
             appLockValue(arguments: arguments) == "relock"
         }
 
+        /// `-msgr-ui-test-folder-undo-window <seconds>` (MSGR-11.51-IOS): the Chat folders Undo window for this
+        /// launch, so the delete UI tests never race the production 5 s (`FolderStore.undoWindow`) on a loaded
+        /// simulator.
+        static let folderUndoWindowArgument = "-msgr-ui-test-folder-undo-window"
+
+        /// The undo window the launch asks for: a whole number of seconds above zero, or nil (the production window).
+        static func folderUndoWindow(arguments: [String] = ProcessInfo.processInfo.arguments) -> Duration? {
+            guard let index = arguments.firstIndex(of: folderUndoWindowArgument),
+                  arguments.indices.contains(index + 1),
+                  let seconds = Int(arguments[index + 1]), seconds > 0
+            else { return nil }
+            return .seconds(seconds)
+        }
+
         private static func appLockValue(arguments: [String]) -> String? {
             guard let index = arguments.firstIndex(of: appLockArgument), arguments.indices.contains(index + 1) else {
                 return nil
