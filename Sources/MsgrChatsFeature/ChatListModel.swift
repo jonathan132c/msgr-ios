@@ -83,7 +83,8 @@ public final class ChatListModel {
     @ObservationIgnored private let openSystemSettings: @MainActor () -> Void
     @ObservationIgnored let groupCreator: (any GroupCreating)?
     /// Folder deletion and its Undo (MSGR-4.15-IOS) over the same store factory and sleeper. After a deletion of the
-    /// selected folder the list falls back to All (`folderDeleted`).
+    /// selected folder the list falls back to All (`folderDeleted`). It is handed the store `start()` opens
+    /// (`FolderStore.adopt`, MSGR-11.51-IOS), so a delete never opens a second one on the main actor.
     @ObservationIgnored public let folderStore: FolderStore
 
     /// `makeStore` opens the encrypted store (on the first `start()`, and again on a later one if it threw), off the
@@ -92,6 +93,8 @@ public final class ChatListModel {
     /// lookup (nil: Find stays disabled); `contactDiscovery` backs Find contacts (MSGR-2.9-IOS; nil: no entry) and
     /// `openSystemSettings` opens msgr's page in the Settings app.
     /// lookup (nil: Find stays disabled); `groupCreator` is New group (MSGR-6.3-IOS; nil: not offered).
+    /// `folderUndoWindow` is how long `folderStore` offers Undo (production: `FolderStore.undoWindow`; a DEBUG UI-test
+    /// launch injects its own so the UI tests never race the real 5 s, MSGR-11.51-IOS), waited out by `sleep`.
     public init(
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> ConversationStore,
         now: @escaping @Sendable () -> Date = { Date() },
@@ -99,6 +102,7 @@ public final class ChatListModel {
         locale: Locale = .autoupdatingCurrent,
         searchDebounce: Duration = .milliseconds(250),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        folderUndoWindow: Duration = FolderStore.undoWindow,
         usernameResolver: (any UsernameResolving)? = nil,
         contactDiscovery: (any ContactDiscovering)? = nil,
         openSystemSettings: @escaping @MainActor () -> Void = {},
@@ -114,7 +118,7 @@ public final class ChatListModel {
         self.contactDiscovery = contactDiscovery
         self.openSystemSettings = openSystemSettings
         self.groupCreator = groupCreator
-        folderStore = FolderStore(makeStore: makeStore, sleep: sleep)
+        folderStore = FolderStore(makeStore: makeStore, undoWindow: folderUndoWindow, sleep: sleep)
         folderStore.onDeleted = { [weak self] id in self?.folderDeleted(id) }
     }
 
@@ -136,10 +140,12 @@ public final class ChatListModel {
             if store == nil {
                 store = opened
             }
-            guard store != nil else {
+            guard let store else {
                 phase = .failed
                 return
             }
+            // MSGR-11.51-IOS: folder deletes reuse this store rather than opening another on the main actor.
+            folderStore.adopt(store)
             restartObservation()
         }
     }

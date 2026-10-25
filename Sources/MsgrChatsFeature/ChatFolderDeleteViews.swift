@@ -6,6 +6,10 @@ import SwiftUI
 /// by `scrim`, and a bottom sheet on `surface` (rounded 28 pt at the top) holding `Delete "<name>"?` in the display
 /// face, the body copy, the destructive Delete folder (`warn` fill) and Cancel (`surface2`), both 52 pt. It only calls
 /// back; `FolderStore` does the deleting.
+///
+/// MSGR-11.51-IOS: a hand-built overlay gets none of a system sheet's ways out, so it adds them itself, both routed to
+/// `onCancel` (which writes nothing): a tap on the scrim above the sheet and VoiceOver's escape gesture (the
+/// two-finger Z) on the modal sheet. The scrim stays hidden from VoiceOver so focus stays inside the modal sheet.
 struct DeleteFolderSheet: View {
     let folder: ChatFolder
     let onConfirm: @MainActor () -> Void
@@ -17,6 +21,8 @@ struct DeleteFolderSheet: View {
         ZStack(alignment: .bottom) {
             ChatListStyle.foldersSheetScrim
                 .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { onCancel() }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: ChatListStyle.foldersSheetGap) {
                 Text(ChatFoldersPresenter.confirmTitle(folder.name))
@@ -63,6 +69,7 @@ struct DeleteFolderSheet: View {
             .accessibilityLabel(ChatFoldersPresenter.confirmAction)
             .accessibilityAddTraits(.isModal)
             .accessibilityIdentifier("delete-folder-sheet")
+            .accessibilityAction(.escape) { onCancel() }
         }
     }
 }

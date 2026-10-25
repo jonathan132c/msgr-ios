@@ -4,8 +4,16 @@ import XCTest
 /// production view and `FolderStore`, on the DEBUG-only seeded launch (`-msgr-ui-test-chats folders`: Work with 6
 /// chats, Family with 3) in a throwaway encrypted database. No server is reachable. Layout claims are measured from
 /// frames; every wait is bounded and on the element's own appearance or disappearance, never a fixed sleep.
+///
+/// MSGR-11.51-IOS: the undo window is injected per launch (`-msgr-ui-test-folder-undo-window <seconds>`), so no test
+/// races the production 5 s window on a loaded simulator — the toast and Undo paths run under a window far longer
+/// than any test, and only the expiry test runs under a short one, waiting on the toast's own disappearance.
 final class ChatFolderDeleteUITests: XCTestCase {
     private static let confirmBody = "The folder is removed. Its chats stay in All chats."
+    /// A window no test outlives: the toast and Undo can never expire under a test that taps them.
+    private static let longUndoWindowSeconds = 600
+    /// The expiry test's window: short, so the test waits a few seconds rather than racing the production 5 s.
+    private static let shortUndoWindowSeconds = 3
 
     override func setUp() {
         continueAfterFailure = false
@@ -153,29 +161,56 @@ final class ChatFolderDeleteUITests: XCTestCase {
         XCTAssertTrue(Self.waitForRowCount(6, in: app), "the restored chip does not list Work's six chats")
     }
 
-    // MARK: - AC6: after 5 s the deletion stands and Undo goes
+    // MARK: - AC6: when the window runs out the deletion stands and Undo goes
 
     @MainActor
-    func testTheToastGoesAfterFiveSecondsAndTheDeletionStands() {
-        let app = Self.openFolders(Self.launch())
+    func testTheToastGoesWhenTheUndoWindowRunsOutAndTheDeletionStands() {
+        let app = Self.openFolders(Self.launch(undoWindowSeconds: Self.shortUndoWindowSeconds))
         Self.deleteWork(in: app)
         let toast = Self.element("folders-toast", in: app)
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "no Undo toast")
 
-        // The window is 5 s of real time here; wait on the toast's own disappearance, bounded well above it.
-        XCTAssertTrue(toast.waitForNonExistence(timeout: 10), "the Undo toast outlived its window")
+        // The launch injects a 3 s window (the production 5 s is pinned by FolderStoreTests); wait on the
+        // toast's own disappearance, bounded well above it.
+        XCTAssertTrue(toast.waitForNonExistence(timeout: 15), "the Undo toast outlived its window")
 
         XCTAssertFalse(app.buttons["folders-undo"].exists, "Undo is still offered")
         XCTAssertFalse(Self.element("folders-row-Work", in: app).exists, "the deletion did not stand")
         XCTAssertEqual(Self.element("folders-row-Family", in: app).label, "Family, 3 chats")
     }
 
-    // MARK: - Helpers
+    // MARK: - MSGR-11.51-IOS: the scrim dismisses like Cancel
 
     @MainActor
-    private static func launch() -> XCUIApplication {
+    func testTappingTheScrimDismissesTheSheetAndWritesNothing() {
+        let app = Self.openFolders(Self.launch())
+        app.buttons["folders-delete-Work"].tap()
+        let title = app.staticTexts["delete-folder-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "the confirmation sheet never opened")
+        let sheetTop = Self.element("delete-folder-sheet", in: app).frame.minY
+        XCTAssertGreaterThan(sheetTop, 100, "the sheet leaves no scrim above it to tap")
+
+        // A point on the dimmed screen above the sheet: the scrim, not the sheet.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.width / 2, dy: sheetTop / 2))
+            .tap()
+
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "tapping the scrim did not close the sheet")
+        XCTAssertEqual(Self.element("folders-row-Work", in: app).label, "Work, 6 chats", "the scrim changed Work")
+        XCTAssertFalse(Self.element("folders-toast", in: app).exists, "the scrim deleted the folder")
+        XCTAssertTrue(app.staticTexts["title-chat-folders"].exists, "the scrim tap left the Chat folders screen")
+    }
+
+    // MARK: - Helpers
+
+    /// Launches on the folders fixture with an undo window of `undoWindowSeconds` (MSGR-11.51-IOS).
+    @MainActor
+    private static func launch(
+        undoWindowSeconds: Int = ChatFolderDeleteUITests.longUndoWindowSeconds
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "folders"]
+        app.launchArguments += ["-msgr-ui-test-folder-undo-window", String(undoWindowSeconds)]
         app.launch()
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         XCTAssertTrue(app.buttons["chip-edit-folders"].waitForExistence(timeout: 10), "no Edit folders button")

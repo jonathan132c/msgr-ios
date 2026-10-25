@@ -63,6 +63,15 @@ public final class FolderStore {
         self.sleep = sleep
     }
 
+    /// Hands over the store `ChatListModel.start()` already opened off the main actor (MSGR-11.51-IOS), so the first
+    /// delete or undo reuses it instead of running `makeStore` — opening the database and writing Note to Self —
+    /// synchronously on the main actor. Does nothing once a store is held; `makeStore` stays the fallback.
+    func adopt(_ opened: ConversationStore) {
+        if store == nil {
+            store = opened
+        }
+    }
+
     /// Delete <name> was tapped: shows the confirmation sheet. Writes nothing.
     public func requestDelete(_ folder: ChatFolder) {
         pendingDelete = folder
