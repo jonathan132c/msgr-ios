@@ -64,6 +64,8 @@ jobs:
         run: bash scripts/lint-selftest.sh
       - name: SwiftFormat (lint, required)
         run: swiftformat --lint .
+      - name: Format portability (no wrapped member chain in a condition; SwiftFormat-version independent)
+        run: make format-portability
       - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)
         run: xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist
 
