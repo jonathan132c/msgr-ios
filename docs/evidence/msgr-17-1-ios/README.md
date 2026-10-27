@@ -10,6 +10,9 @@
   inventory and finished `complete: true, exitCode: 0`. Because that receipt shows `dirty: true` with head
   `2eb6c81`, it is not a receipt for a repair commit. The commit's own gate rewrites `.build/ui-selection.json`;
   `scripts/**`, `Makefile` and `Sources/MsgrAppShell/` are still unmapped, so that run is full as well.
+  MSGR-11.54-IOS removed the receipt's `command` array (a review nit on PR #66): it held the lane host's
+  absolute paths and a simulator UDID. The fields above are unchanged; it was an `xcodebuild
+  test-without-building` of the `Msgr` scheme on one simulator, with no parallel testing.
 
 - Delegate repair = upstream main's bytes. `main` moved on after the fork point: MSGR-11.51-IOS (`4caa715`)
   rewrote the same `userNotificationCenter(_:didReceive:)` guard (bind `userInfo` first, no continuation line),
