@@ -1,0 +1,9 @@
+{
+  "id": 394847589,
+  "name": "Full UI regression (nightly)",
+  "path": ".github/workflows/ui-regression-nightly.yml",
+  "state": "active",
+  "html_url": "https://github.com/jonathan132c/msgr-ios/blob/main/.github/workflows/ui-regression-nightly.yml",
+  "sourceSha": "9922c260ceb84ad52f5d863fcc91e4cc8039802f",
+  "schedulePresent": true
+}

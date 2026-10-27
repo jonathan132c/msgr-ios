@@ -56,8 +56,10 @@ struct TabBarIdentifiers: View {
             private var observations: [NSKeyValueObservation] = []
 
             func stamp() {
-                guard let tabBar = (tabBarController ?? Self.tabBarController(in: view.window?.rootViewController))?
-                    .tabBar, let items = tabBar.items else { return }
+                // Bound first: a member chain wrapped inside the condition formats differently per SwiftFormat version
+                // (MSGR-17.1-IOS, scripts/ci/format-portability.py).
+                let controller = tabBarController ?? Self.tabBarController(in: view.window?.rootViewController)
+                guard let tabBar = controller?.tabBar, let items = tabBar.items else { return }
                 // Only a differing identifier is written, so the observation below cannot loop on its own stamp.
                 let pairs = zip(items, TabBarIdentifiers.identifiers).filter { $0.accessibilityIdentifier != $1 }
                 for (item, identifier) in pairs {

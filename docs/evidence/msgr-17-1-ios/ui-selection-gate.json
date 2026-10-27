@@ -1,0 +1,47 @@
+{
+  "mode": "full",
+  "reason": "unmapped-or-shared:Sources/MsgrAppShell/MsgrAppDelegate.swift",
+  "selected": [],
+  "inventoryCount": 165,
+  "changedPaths": [
+    [
+      "M",
+      "README.md"
+    ],
+    [
+      "M",
+      "Sources/MsgrAppShell/MsgrAppDelegate.swift"
+    ]
+  ],
+  "version": 1,
+  "base": "2eb6c811984c69d3c32964ccf5c1fb78fad08bd9",
+  "head": "2eb6c811984c69d3c32964ccf5c1fb78fad08bd9",
+  "dirty": true,
+  "workflowRun": null,
+  "workflowAttempt": null,
+  "job": null,
+  "command": [
+    "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild",
+    "test-without-building",
+    "-workspace",
+    "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/ios-msgr-17-1-ios/xcode/Msgr.xcworkspace",
+    "-scheme",
+    "Msgr",
+    "-destination",
+    "platform=iOS Simulator,id=B53DC168-2E80-4DA4-8049-9363459CBEF2",
+    "-derivedDataPath",
+    "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/ios-msgr-17-1-ios/.build/DerivedData",
+    "-resultBundlePath",
+    "/Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/ios-msgr-17-1-ios/.build/ui-gate.xcresult",
+    "-parallel-testing-enabled",
+    "NO",
+    "-maximum-concurrent-test-simulator-destinations",
+    "1",
+    "-disableAutomaticPackageResolution",
+    "-onlyUsePackageVersionsFromResolvedFile",
+    "-skipPackageUpdates"
+  ],
+  "complete": true,
+  "exitCode": 0,
+  "environment": {}
+}

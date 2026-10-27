@@ -61,6 +61,18 @@ and an `https://` `MSGR_BASE_URL`, plus the orientation list and build-number ke
 needs). Locally an absent tool is skipped, never failed — but a present tool's
 failure fails the gate. CI (`.github/workflows/claude-quality-gate.yml`, `macos-latest`) runs
 `swift build && swift test` and installs the tools so the lint, format and plist legs are required there.
+`brew install` keeps a tool the runner image already has, so CI's SwiftFormat is the image's version (0.63.1 when
+MSGR-17.1-IOS repaired the nightly), not the newest one. Versions disagree on how to indent a wrapped continuation
+line, so write code that reads the same to every version (bind a value, don't wrap a member chain inside a
+`guard`/`if` condition) rather than reformatting with whichever version is installed locally.
+`make format-portability` (`scripts/ci/format-portability.py`, part of `make gate-checks` and a required CI step) is
+that rule's regression assertion: it needs no SwiftFormat, flags a member chain wrapped inside a `guard` / `if` /
+`while` condition, and its `--self-test` proves it rejects the exact pre-fix code
+(`scripts/ci/fixtures/format-portability/`).
+`make nightly-check` (`.github/testflight/test_ui_nightly.py`, also part of `make gate-checks` and CI's
+`release-config` job) keeps `.github/workflows/ui-regression-nightly.yml` scheduled, dispatchable and calling this
+gate in full UI mode with an uploaded producer receipt; the canary at a published commit is the manual step
+"MSGR-17.1-IOS — AC2" in `docs/manual-tests.md`.
 `make uitest` runs the app-hosted and UI tests on an iOS 17 simulator (`SIMULATOR="iPhone 15" IOS_VERSION=17.5`
 by default; install the runtime with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or override both); it
 is the gate's last leg and is never skipped — the shell and screen criteria live only there. `make format` rewrites
