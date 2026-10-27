@@ -39,6 +39,11 @@ public final class LinkedDevicesModel {
         case couldNotLoad
         case couldNotUnlink
         case couldNotLink
+        /// MSGR-7.6-IOS: the history decision's outcomes.
+        case historyTransferred
+        case historyStartedFresh
+        case historyDeviceGone
+        case couldNotTransferHistory
 
         public var message: String {
             switch self {
@@ -49,15 +54,18 @@ public final class LinkedDevicesModel {
             case .couldNotLoad: "Could not load your devices. Check your connection and try again."
             case .couldNotUnlink: "Could not unlink that device. Try again."
             case .couldNotLink: "Could not link that device. Try again."
+            case .historyTransferred: "Message history sent to your new device"
+            case .historyStartedFresh: "Your new device starts without message history"
+            case .historyDeviceGone: "That device is no longer linked. No history was sent."
+            case .couldNotTransferHistory: "Could not send your message history. Nothing was shared."
             }
         }
 
         /// Whether it reports a success rather than a problem.
         public var isSuccess: Bool {
-            if case .linked = self {
-                true
-            } else {
-                false
+            switch self {
+            case .linked, .historyTransferred, .historyStartedFresh: true
+            default: false
             }
         }
     }
@@ -70,16 +78,25 @@ public final class LinkedDevicesModel {
     /// Whether a link (request + wait for the new device) is in flight.
     public private(set) var isLinking = false
     /// The last notice, shown under the header.
-    public private(set) var notice: Notice?
+    public internal(set) var notice: Notice?
     /// Whether the camera scanner is up.
     public var isScanning = false
     /// The device awaiting the unlink confirmation.
     public var pendingUnlink: LinkedDeviceInfo?
     /// The scanned, parsed code awaiting the "Link this device?" confirmation. Never raw QR text.
     public var pendingLink: LinkingQRPayload?
+    /// MSGR-7.6-IOS: the device the last link added, awaiting the owner's history decision (Transfer history / Start
+    /// fresh / Cancel). Only set when a history service is installed.
+    public internal(set) var pendingHistoryDevice: LinkedDeviceInfo?
+    /// Whether a history decision is being carried out.
+    public internal(set) var isTransferringHistory = false
+    /// The only device id a history decision may be made for: the one the last link added, until a decision or
+    /// Cancel. Survives the dialog's own dismissal (which runs before its button's task).
+    @ObservationIgnored var historyCandidateId: Int?
 
     @ObservationIgnored private let listing: any DeviceListing
     @ObservationIgnored private let linking: any DeviceLinking
+    @ObservationIgnored let history: (any HistoryTransferring)?
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let pollInterval: Duration
@@ -87,10 +104,12 @@ public final class LinkedDevicesModel {
     @ObservationIgnored private let onCountChanged: @MainActor (Int) -> Void
 
     /// `onCountChanged` receives the device count after every successful load and unlink (the Privacy row's N).
-    /// `now` is the wall clock the post-link poll budget is measured on.
+    /// `now` is the wall clock the post-link poll budget is measured on. `history` (MSGR-7.6-IOS) carries out the
+    /// owner's history decision after a link; without one no decision is offered and no history ever leaves.
     public init(
         listing: any DeviceListing,
         linking: any DeviceLinking,
+        history: (any HistoryTransferring)? = nil,
         pollInterval: Duration = .seconds(2),
         pollTimeout: Duration = .seconds(60),
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
@@ -99,6 +118,7 @@ public final class LinkedDevicesModel {
     ) {
         self.listing = listing
         self.linking = linking
+        self.history = history
         self.pollInterval = pollInterval
         self.pollTimeout = pollTimeout
         self.sleep = sleep
@@ -195,6 +215,10 @@ public final class LinkedDevicesModel {
             return false
         }
         apply(devices.filter { $0.id != device.id })
+        if historyCandidateId == device.id {
+            pendingHistoryDevice = nil
+            historyCandidateId = nil
+        }
         if notice == .couldNotUnlink {
             notice = nil
         }
@@ -265,13 +289,21 @@ public final class LinkedDevicesModel {
             notice = .couldNotLink
             return
         }
-        notice = await waitForNewDevice(after: before)
+        guard let added = await waitForNewDevice(after: before) else {
+            notice = .didNotFinish
+            return
+        }
+        notice = .linked(name: LinkedDevicesPresenter.displayName(added))
+        if history != nil, !added.isPrimary {
+            pendingHistoryDevice = added
+            historyCandidateId = added.id
+        }
     }
 
-    /// Polls `GET /devices` every `pollInterval` until a device whose id is not in `before` appears. The budget is
-    /// `pollTimeout` of wall-clock time on `now` (a slow `GET /devices` counts against it), and never more than
-    /// `pollTimeout` of requested sleeps; at least one attempt is always made.
-    private func waitForNewDevice(after before: Set<Int>) async -> Notice {
+    /// Polls `GET /devices` every `pollInterval` until a device whose id is not in `before` appears, and returns it.
+    /// The budget is `pollTimeout` of wall-clock time on `now` (a slow `GET /devices` counts against it), and never
+    /// more than `pollTimeout` of requested sleeps; at least one attempt is always made. Nil when none appeared.
+    private func waitForNewDevice(after before: Set<Int>) async -> LinkedDeviceInfo? {
         let start = now()
         let budget = Self.seconds(pollTimeout)
         var slept = Duration.zero
@@ -279,17 +311,17 @@ public final class LinkedDevicesModel {
             do {
                 try await sleep(pollInterval)
             } catch {
-                return .didNotFinish
+                return nil
             }
             slept += pollInterval
             if let current = try? await listing.devices() {
                 apply(current)
                 if let added = current.first(where: { !before.contains($0.id) }) {
-                    return .linked(name: LinkedDevicesPresenter.displayName(added))
+                    return added
                 }
             }
         } while slept < pollTimeout && now().timeIntervalSince(start) < budget
-        return .didNotFinish
+        return nil
     }
 
     private nonisolated static func seconds(_ duration: Duration) -> TimeInterval {

@@ -1,0 +1,114 @@
+# Linked-device history transfer, v1 (MSGR-7.6-IOS)
+
+The contract between the phone (producer, MSGR-7.6-IOS) and the desktop importer (consumer, MSGR-12.8-DESKTOP) for
+moving message history to a device that just linked. Machine-readable parameters and the retained encrypted producer
+vectors: `contracts/schemas/linked-history-transfer-v1.json` (published with `contracts/msgr-7-6-ios.yaml`). Every
+vector there is reproduced by the production codecs in `Tests/MsgrProtocolTests/LinkedHistoryTransferVectorTests.swift`.
+
+The v1 provisioning envelope (`docs/provisioning.md`) is unchanged: it never carries an archive key. No recovery key
+(`docs/secure-backups.md`) is involved anywhere in this flow.
+
+## Consent
+
+1. The phone links a device as before (`DeviceLinker`, which now returns the `LinkSession`: aci, link code, the
+   scanned address and link-session public key; the shell keeps it in memory only).
+2. Once the new device appears in `GET /devices`, the Linked devices screen asks **Transfer message history?** with
+   **Transfer history**, **Start fresh** and **Cancel** (`LinkedDevicesModel.pendingHistoryDevice`).
+3. Nothing leaves the phone without one of the first two choices, and only for the device that link added:
+   - **Transfer history** — the archive below is built, uploaded, and its one-time key sealed to the new device.
+   - **Start fresh** — a decision envelope with `"decision":"startFresh"` and no archive fields; no archive or key
+     exists.
+   - **Cancel** (or no choice) — nothing is sent; the importer times out and starts with no history.
+4. Before either decision is relayed the phone re-reads `GET /devices`; a device that is no longer linked (unlinked,
+   revoked) gets nothing (`recipientUnavailable`). One decision per link session.
+
+## What is carried
+
+- **All text**: every `kind = 'text'` message of every conversation (message requests included), oldest first, each
+  once. System rows are local notices and are not carried. Attachment messages are text entries (body = caption).
+- **Media of the last 45 days**: `mediaCutoff = linkSessionStart − 45 × 86 400 000 ms`; a file is carried when its
+  MESSAGE timestamp is `>= mediaCutoff` (a message at the cutoff millisecond is in, one a millisecond earlier is not)
+  and it is a `stored`, non-view-once, ordinary (`role = 'file'`) attachment. Older media, pending / failed /
+  consumed files, view-once photos and link-preview thumbnails stay on the phone.
+
+## Key exchange (the decision envelope)
+
+Sealed to the link-session public key the new device showed in its QR code and relayed with
+`PUT /provisioning/{address}` (`ProvisioningEnvelopeBody`: `ephemeralPublicKey`, `nonce`, `ciphertext`):
+
+1. a fresh ephemeral libsignal key pair; 2. libsignal `keyAgreement` with the link-session public key;
+3. HKDF-SHA256 over it, empty salt, info **`msgr-history-transfer`** (distinct from `msgr-provisioning`), 32 bytes;
+4. AES-256-GCM, random 12-byte nonce, no AAD; `ciphertext` = ct ‖ 16-byte tag.
+
+Plaintext, UTF-8 JSON in exactly this key order, no whitespace, `/` unescaped:
+
+| key | type | present |
+| --- | --- | --- |
+| `v` | number, `1` | always |
+| `decision` | `"transfer"` \| `"startFresh"` | always |
+| `aci` | string, the account | always |
+| `deviceId` | number, the new device's id | always |
+| `linkCode` | string, this link session's one-time code | always |
+| `archiveId` | string | `transfer` only |
+| `archiveKey` | base64 of the 32-byte one-time key | `transfer` only |
+| `indexAttachmentId` | string, where the index part was uploaded | `transfer` only |
+| `indexDigest` | base64 SHA-256 of the index part's ciphertext | `transfer` only |
+| `expiresAt` | number, ms-epoch | `transfer` only |
+
+Absent fields are omitted, never `null`. The importer accepts the decision only when `aci`, `deviceId` and
+`linkCode` equal its own (`HistoryTransferEnvelope.open(_:with:expecting:)`); anything else — another account,
+device or session, a wrong key, a tampered body, a malformed plaintext — is refused.
+
+## Archive
+
+- **Parts.** Part 0 is the manifest; part *n* (1 …) is the *n*-th media file's plaintext; the **index part** (key
+  index `4294967295`) is written and uploaded last.
+- **Part keys.** `HKDF-SHA256(archiveKey, salt: empty, info: "msgr-history-part" ‖ index as big-endian uint32)`,
+  32 bytes. Each part is sealed with the chunked AEAD of `docs/content-schema.md` (1 MiB chunks, AAD = chunk index ‖
+  final flag) under its own key and the all-zero 12-byte base nonce (each part key seals exactly one plaintext), so a
+  swapped, re-ordered, dropped or truncated part never opens.
+- **No plaintext staging.** Media is read from the encrypted attachment store chunk by chunk and each verified chunk
+  is re-sealed straight into the part file; parts are ciphertext on disk (`<i>.sealing`, renamed to `<i>.part` when
+  complete) and at the relay.
+- **Transport.** Each part goes up through `POST /attachments/upload-url` + the presigned PUT (the relay sees only
+  ciphertext, ≤ 100 MiB per part). The importer downloads with `GET /attachments/{id}/download-url`.
+- **Index** (canonical JSON: sorted keys, no whitespace, `/` unescaped, base64 data):
+  `{"archiveId","parts":[{"attachmentId","digest","index","size"}],"v":1}`.
+- **Manifest** (same encoding; absent optionals omitted):
+  `{"aci","archiveId","conversations":[{"id","kind","peerAci"?,"title"?}],"createdAt","deviceId","expiresAt",`
+  `"media":[{"contentType","durationMs"?,"fileName"?,"messageId","part","position","size"}],"mediaCutoff",`
+  `"messages":[{"body"?,"conversationId","direction","id","senderAci"?,"timestamp"}],"v":1}`; `kind` is
+  `direct | group | noteToSelf`, `direction` `incoming | outgoing`.
+
+## Integrity, expiry, retry, consumption
+
+- **Integrity.** The importer checks a part's SHA-256 against the index (the index's against `indexDigest`) BEFORE
+  decrypting: a mismatch is a transport failure (`digestMismatch`, nothing decrypted, re-download). A part whose
+  digest matches but whose chunks do not verify is tampering (`authenticationFailed`): the import stops, nothing is
+  applied.
+- **Expiry.** `expiresAt = createdAt + 86 400 s`; the importer refuses an expired decision.
+- **Retry / resume.** Each part upload is tried at most 3 times. An interrupted run resumes within the same approved
+  session: complete parts are kept (the manifest frozen in part 0 is what the resume continues, so no entry is added
+  or duplicated), partial `.sealing` files are deleted, and a part this session already uploaded is never uploaded
+  again. The one-time key lives only in memory: a killed app abandons the session (a new transfer needs a new
+  approval and a fresh key).
+- **Consumption.** The key is consumed when the decision envelope carrying it is sealed — only after every part
+  (and the index) was uploaded. A second archive or envelope under a consumed key is refused (`keyConsumed`); the
+  importer imports an `archiveId` at most once.
+
+## Vectors
+
+`contracts/schemas/linked-history-transfer-v1.json` → `vectors`:
+
+- **keyExchange**: new-device private key `11…11`, ephemeral `22…22`, nonce `33…33`; the agreement
+  `9e004098…f35056` (as in provisioning) derives `40e8c1ad195ed671dfe52766d2f45632c8f28ad57229b0ca1373e4d87198135e`
+  under `msgr-history-transfer`; the transfer and Start fresh plaintexts and their sealed bytes.
+- **archive**: archive key `44…44`; part keys 0, 1 and the index key; a manifest, its sealed part 0 and SHA-256; a
+  3-byte media part 1; the index naming both and its sealed bytes and SHA-256.
+
+## Open items for the counterpart
+
+- No dedicated relay route for history exists; the archive rides the attachment object store (its server-side
+  retention, not `expiresAt`, decides when objects disappear) and the decision rides the provisioning socket, so the
+  new device must keep its provisioning address open after linking until it receives a decision (or times out).
+  Both are counterpart runtime behaviours this repo cannot prove.

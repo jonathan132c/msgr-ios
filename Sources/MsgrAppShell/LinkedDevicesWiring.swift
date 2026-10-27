@@ -10,10 +10,12 @@ import MsgrStorage
 /// Keychain through the shared database's protocol store for this one call, sealed (with the account's profile key,
 /// MSGR-2.9-IOS, when there is one) into the provisioning envelope and relayed. The Settings feature sees only the
 /// parsed QR payload and a payload-free error; this shell never touches a key or a LibSignalClient type.
+/// MSGR-7.6-IOS: a completed link's session goes into `sessions` (memory only) for the history decision.
 struct LiveDeviceLinking: DeviceLinking {
     let database: LaunchDatabase
     let keychain: any KeychainStoring
     let client: MsgrClient
+    var sessions: LinkSessionSlot?
 
     func link(_ payload: LinkingQRPayload) async throws(DeviceLinkError) {
         let store: MsgrSignalProtocolStore
@@ -26,7 +28,8 @@ struct LiveDeviceLinking: DeviceLinking {
             throw .failed
         }
         do throws(DeviceLinkFailure) {
-            try await DeviceLinker(client: client, store: store, profiles: profiles).link(payload)
+            let session = try await DeviceLinker(client: client, store: store, profiles: profiles).link(payload)
+            sessions?.store(session)
         } catch .deviceLimitReached {
             throw .limitReached
         } catch {
@@ -56,15 +59,29 @@ extension AppEnvironment {
                 return LinkedDevicesModel(
                     listing: Self.uiTestDevices,
                     linking: Self.uiTestDevices,
+                    history: UITestHistoryTransfer.make(),
                     onCountChanged: onCountChanged
                 )
             }
         #endif
         let client = MsgrClient(baseURL: baseURL, credential: credential)
+        let sessions = LinkSessionSlot()
         return LinkedDevicesModel(
             listing: ClientDeviceList(client: client),
-            linking: LiveDeviceLinking(database: database, keychain: keychain, client: client),
+            linking: LiveDeviceLinking(database: database, keychain: keychain, client: client, sessions: sessions),
+            history: makeHistoryTransfer(client: client, sessions: sessions),
             onCountChanged: onCountChanged
+        )
+    }
+
+    /// The history decision (MSGR-7.6-IOS) for links made through `sessions`.
+    func makeHistoryTransfer(client: MsgrClient, sessions: LinkSessionSlot) -> LiveHistoryTransfer {
+        LiveHistoryTransfer(
+            database: database,
+            client: client,
+            attachments: attachmentStore,
+            transport: attachmentTransport,
+            sessions: sessions
         )
     }
 

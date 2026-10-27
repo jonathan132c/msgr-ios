@@ -151,6 +151,33 @@ final class ScriptedLinking: DeviceLinking, @unchecked Sendable {
     }
 }
 
+/// MSGR-7.6-IOS: records every history decision it was asked to carry out; fails with `failure` when set.
+final class RecordingHistory: HistoryTransferring, @unchecked Sendable {
+    struct Call: Equatable {
+        let choice: HistoryTransferChoice
+        let deviceId: Int
+    }
+
+    private let lock = NSLock()
+    private var recorded: [Call] = []
+    private let failure: HistoryTransferError?
+
+    init(failure: HistoryTransferError? = nil) {
+        self.failure = failure
+    }
+
+    var calls: [Call] {
+        lock.withLock { recorded }
+    }
+
+    func complete(_ choice: HistoryTransferChoice, deviceId: Int) async throws(HistoryTransferError) {
+        lock.withLock { recorded.append(Call(choice: choice, deviceId: deviceId)) }
+        if let failure {
+            throw failure
+        }
+    }
+}
+
 /// The counts `onCountChanged` reported, in order.
 @MainActor
 final class CountRecorder {
