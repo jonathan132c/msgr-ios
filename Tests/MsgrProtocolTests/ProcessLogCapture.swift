@@ -1,11 +1,17 @@
 import Foundation
 import OSLog
-import XCTest
 
-/// Captures everything this test process logs while it is running: its stdout and stderr (where `print`,
-/// `debugPrint`, `dump` and `NSLog` write) redirected into temporary files, and its unified-log entries (`os_log`,
-/// `Logger`, `NSLog`) read back from `OSLogStore(scope: .currentProcessIdentifier)`. The same helper as
-/// MsgrAppShellTests' (MSGR-8.8-IOS), copied for MSGR-7.4-IOS's linked-state flow (test targets share no sources).
+/// Captures everything this test process logs while it is running (MSGR-8.8-IOS AC3, MSGR-7.4-IOS's linked-state
+/// flow): its stdout and stderr (where `print`, `debugPrint`, `dump` and `NSLog` write) redirected into temporary
+/// files, and its unified-log entries (`os_log`, `Logger`, `NSLog`) read back from
+/// `OSLogStore(scope: .currentProcessIdentifier)`.
+///
+/// MsgrAppShellTests and MsgrProtocolTests each keep a byte-identical copy (like TestClock): a SwiftPM test target
+/// cannot depend on another,
+/// a shared helper library target outside Sources/ is refused by the CI coverage gate (scripts/ci/coverage.py:
+/// "Production target outside covered roots"), and a symlink makes both targets report the same resolved file
+/// ("Duplicate coverage filename"). Keep the two copies identical: a fix to the canary or the redirects goes into
+/// both; ProcessLogCaptureCopyTests fails when they differ.
 ///
 /// A capture proves it can see before it is believed: `finish()` emits a unique canary through every channel and
 /// waits (bounded) until the canary is read back from each one, so an empty capture can never pass as "nothing
@@ -61,6 +67,7 @@ final class ProcessLogCapture {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    /// Why a capture could not be trusted.
     enum CaptureError: Error {
         case cannotRedirect(String)
         case canaryNeverSeen(String)

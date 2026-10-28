@@ -98,6 +98,11 @@ address-book discovery stays MSGR-12.7-DESKTOP's own.
   re-requests; nothing was recorded for it); a chunk whose ciphertext was tampered with fails Signal decryption, is
   recorded as processed and acked, and likewise never completes the response. Neither partially applies.
 - The phone stops a response at its first chunk that cannot be sent; the requester re-requests.
+- The phone sends a response on its own task, outside its delivery gate, so the request is acked and other envelopes
+  keep flowing while the chunks go out. It runs at most ONE response per requesting device: a re-request that
+  arrives while that device's response is still being sent is dropped (`Refusal.alreadyResponding`), and the
+  running response is the answer. A consumer whose response did not complete re-requests once it stops receiving
+  chunks.
 
 ## Vectors
 

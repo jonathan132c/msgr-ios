@@ -15,6 +15,11 @@ import MsgrStorage
 ///   `snapshotId`, so a re-request supersedes any partial earlier response instead of mixing with it.
 /// - Every chunk leaves only as LibSignalClient ciphertext (`MessageSender.sendSnapshotChunk`); the first failed
 ///   chunk ends the response (the requester re-requests; a partial response never completes).
+/// - The response never runs inside the delivery FIFO gate: `receive` only starts it on its own task and returns, so
+///   the request is acked and every other envelope (texts, receipts, call offers) keeps flowing while up to
+///   `SnapshotChunk.maxChunks` sends are in flight. At most ONE response per requesting device is in flight; a
+///   request from a device whose response is still running is dropped (`Refusal.alreadyResponding`) — the running
+///   response is the answer, and if it fails the requester asks again.
 /// - Nothing logs; every outcome is payload-free.
 public actor LinkedStateSnapshotCoordinator: SnapshotRequestHandling {
     /// Why a request got nothing.
@@ -29,6 +34,8 @@ public actor LinkedStateSnapshotCoordinator: SnapshotRequestHandling {
         case storage
         /// The document would need more than `SnapshotChunk.maxChunks` chunks.
         case tooLarge
+        /// A response to the same device is still in flight; this request was dropped, not answered twice.
+        case alreadyResponding
     }
 
     /// What one request led to.
@@ -47,6 +54,8 @@ public actor LinkedStateSnapshotCoordinator: SnapshotRequestHandling {
     private let clock: PreKeyClock
     private let makeSnapshotId: @Sendable () -> String
     private var observer: (@Sendable (Outcome) -> Void)?
+    /// The running response per requesting device id (one at most each).
+    private var inFlight: [Int: Task<Void, Never>] = [:]
 
     /// `client` must carry this device's credential (the same one `sender` uses).
     public init(
@@ -68,8 +77,28 @@ public actor LinkedStateSnapshotCoordinator: SnapshotRequestHandling {
         self.observer = observer
     }
 
+    /// Starts the response to `request` on its own task and returns at once (the caller holds the delivery gate), or
+    /// drops it when a response to the same device is still in flight.
     public func receive(_ request: IncomingSnapshotRequest) async {
+        let device = request.sourceDeviceId
+        guard inFlight[device] == nil else {
+            observer?(.refused(.alreadyResponding))
+            return
+        }
+        // Registered before this actor can run anything else, so the task's own removal always follows it.
+        inFlight[device] = Task { await self.run(request) }
+    }
+
+    /// Test seam: returns once no response is in flight (each response's own task finished). Production never waits.
+    public func waitUntilIdle() async {
+        while let running = inFlight.values.first {
+            await running.value
+        }
+    }
+
+    private func run(_ request: IncomingSnapshotRequest) async {
         let outcome = await respond(to: request)
+        inFlight[request.sourceDeviceId] = nil
         observer?(outcome)
     }
 

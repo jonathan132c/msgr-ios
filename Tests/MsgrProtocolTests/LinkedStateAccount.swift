@@ -75,6 +75,14 @@ struct LinkedStateAccount {
         return try MessagingFixture.envelope(XCTUnwrap(linked.batches(to: phone.aci).last), from: linked, toDevice: 1)
     }
 
+    /// The phone processes `envelope`, then waits on the coordinator's own signal that every response it started has
+    /// finished (the response runs on its own task, outside the delivery gate, so `process` returns before it).
+    func process(_ envelope: IncomingEnvelope) async throws(EnvelopeFailure) -> EnvelopeOutcome {
+        let outcome = try await phone.processor.process(envelope)
+        await coordinator.waitUntilIdle()
+        return outcome
+    }
+
     /// The own-aci batches the phone submitted (each one chunk of a response).
     func chunkBatches() throws -> [OutgoingMessageBatch] {
         try phone.batches(to: phone.aci)

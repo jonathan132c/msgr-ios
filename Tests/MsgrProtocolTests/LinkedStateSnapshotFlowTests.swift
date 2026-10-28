@@ -33,7 +33,7 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
         let account = try await account()
         account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
 
-        let outcome = try await account.phone.processor.process(account.request())
+        let outcome = try await account.process(account.request())
 
         XCTAssertEqual(outcome, .applied(.ignored), "a request is recorded, never a message row")
         XCTAssertEqual(account.outcomes.all, [.sent(snapshotId: "5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e", chunks: 1)])
@@ -72,7 +72,7 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
         )
         account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2, 3]))
 
-        _ = try await account.phone.processor.process(account.request())
+        _ = try await account.process(account.request())
 
         let batch = try XCTUnwrap(account.chunkBatches().first)
         XCTAssertEqual(batch.messages.map(\.destinationDeviceId), [2, 3])
@@ -92,6 +92,44 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
             MessagingFixture.envelope(batch, from: account.phone, toDevice: 2)
         )
         XCTAssertEqual(linkedOutcome, .applied(.ignored))
+    }
+
+    // MARK: - Off the delivery gate
+
+    /// The response's network work (roster read, up to 1024 chunk PUTs) never runs inside the delivery FIFO gate:
+    /// `process` returns, so the request can be acked and the next envelope handled, while the roster read is still
+    /// unanswered. A re-request from the same device while its response is in flight is dropped, not answered twice.
+    func testProcessReturnsWhileTheResponseIsStillInFlight() async throws {
+        let account = try await account()
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
+        let rosterParked = expectation(description: "the response's roster read is parked")
+        account.phone.server.hold(LinkedStateAccount.getDevices) { rosterParked.fulfill() }
+        let envelope = try await account.request()
+        let processed = expectation(description: "process returned with the roster read unanswered")
+        let processor = account.phone.processor
+        let processing = Task {
+            let outcome = try await processor.process(envelope)
+            processed.fulfill()
+            return outcome
+        }
+
+        await fulfillment(of: [rosterParked, processed], timeout: 10)
+        XCTAssertTrue(account.outcomes.all.isEmpty, "the response finished before process returned")
+        let outcome = try await processing.value
+        XCTAssertEqual(outcome, .applied(.ignored))
+
+        let again = try await account.phone.processor.process(account.request(timestamp: 78))
+        XCTAssertEqual(again, .applied(.ignored))
+        XCTAssertEqual(account.outcomes.all, [.refused(.alreadyResponding)], "a re-request was not dropped")
+        account.phone.server.release(LinkedStateAccount.getDevices)
+        await account.coordinator.waitUntilIdle()
+
+        XCTAssertEqual(account.outcomes.all, [
+            .refused(.alreadyResponding),
+            .sent(snapshotId: "5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e", chunks: 1),
+        ])
+        XCTAssertEqual(account.phone.server.requests(LinkedStateAccount.getDevices).count, 1)
+        XCTAssertEqual(try account.chunkBatches().count, 1, "one response, one chunk batch")
     }
 
     // MARK: - Refusals: nothing is sent
@@ -123,7 +161,7 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
         let account = try await account()
         account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
 
-        let outcome = try await account.phone.processor.process(account.request(envelopeType: nil))
+        let outcome = try await account.process(account.request(envelopeType: nil))
 
         guard case .applied(.storedUnsupported) = outcome else { return XCTFail("unexpected \(outcome)") }
         try assertNothingSent(account)
@@ -134,7 +172,7 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
         // Device 2 was unlinked after it sent the request: the roster read at response time no longer lists it.
         account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1]))
 
-        _ = try await account.phone.processor.process(account.request())
+        _ = try await account.process(account.request())
 
         XCTAssertEqual(account.outcomes.all, [.refused(.requesterNotLinked)])
         XCTAssertTrue(try account.chunkBatches().isEmpty)
@@ -144,7 +182,7 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
         let account = try await account()
         account.phone.server.on(LinkedStateAccount.getDevices, ProtocolFixture.serverError(500, code: "INTERNAL"))
 
-        _ = try await account.phone.processor.process(account.request())
+        _ = try await account.process(account.request())
 
         XCTAssertEqual(account.outcomes.all, [.refused(.rosterUnavailable)])
         XCTAssertTrue(try account.chunkBatches().isEmpty)
@@ -184,6 +222,7 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
             from: account.phone,
             toDevice: 2
         ))
+        await coordinator.waitUntilIdle()
 
         XCTAssertEqual(outcome, .applied(.ignored))
         XCTAssertEqual(outcomes.all, [.refused(.notPrimary)])
@@ -204,7 +243,7 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
         )
         account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2, 3]))
 
-        _ = try await account.phone.processor.process(account.request())
+        _ = try await account.process(account.request())
 
         XCTAssertEqual(account.outcomes.all, [.failed(.invalidBundle)])
         XCTAssertTrue(try account.chunkBatches().isEmpty)
@@ -217,7 +256,7 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
         account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
 
         let capture = try ProcessLogCapture()
-        _ = try await account.phone.processor.process(account.request())
+        _ = try await account.process(account.request())
         var reassembler = LinkedStateReassembler()
         let snapshots = try account.openedChunks().compactMap { reassembler.accept($0) }
         let captured = try await capture.finish()

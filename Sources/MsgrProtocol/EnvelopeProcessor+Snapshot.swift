@@ -19,7 +19,8 @@ public struct IncomingSnapshotRequest: Equatable, Sendable {
 /// Receives the linked-state requests `EnvelopeProcessor` decrypted (MSGR-7.4-IOS). Production:
 /// `LinkedStateSnapshotCoordinator`, installed by the shell's composition root.
 public protocol SnapshotRequestHandling: Sendable {
-    /// Called once per committed request envelope, before the caller acks it, inside the delivery FIFO gate.
+    /// Called once per committed request envelope, before the caller acks it, inside the delivery FIFO gate — so it
+    /// must return promptly: any network work (the roster read, the chunk sends) runs on the handler's own task.
     func receive(_ request: IncomingSnapshotRequest) async
 }
 

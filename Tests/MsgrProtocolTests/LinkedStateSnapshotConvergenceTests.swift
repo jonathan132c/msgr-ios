@@ -52,7 +52,7 @@ final class LinkedStateSnapshotConvergenceTests: XCTestCase {
     /// One full response: the phone answers a fresh request; returns the chunks as device 2 opened them.
     private func respond(_ account: LinkedStateAccount, timestamp: Int64) async throws -> [Chunk] {
         let before = try account.chunkBatches().count
-        _ = try await account.phone.processor.process(account.request(timestamp: timestamp))
+        _ = try await account.process(account.request(timestamp: timestamp))
         let batches = try Array(account.chunkBatches().dropFirst(before))
         return try batches.map { batch in
             guard case let .snapshotChunk(chunk) = try ContentDocument.decode(ContentPadding.unpad(account.open(batch)))
@@ -142,7 +142,7 @@ final class LinkedStateSnapshotConvergenceTests: XCTestCase {
     /// unlike the lost chunk above, the envelope WAS delivered and is recorded as processed.
     func testATamperedChunkFailsDecryptionIsOnlyRecordedAndNeverApplied() async throws {
         let account = try await largeAccount()
-        _ = try await account.phone.processor.process(account.request(timestamp: 10))
+        _ = try await account.process(account.request(timestamp: 10))
         let batches = try account.chunkBatches()
         XCTAssertGreaterThanOrEqual(batches.count, 3)
         let tamperedIndex = 1
