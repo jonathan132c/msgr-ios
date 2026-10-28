@@ -20,7 +20,7 @@ final class LinkedDevicesTransferTests: XCTestCase {
     }
 
     /// A model that loads [1] and, after the link, sees [1, 2].
-    private func makeModel(history: RecordingHistory?) -> LinkedDevicesModel {
+    private func makeModel(history: (any HistoryTransferring)?) -> LinkedDevicesModel {
         LinkedDevicesModel(
             listing: ScriptedListing([Self.device(1)], then: [[Self.device(1), Self.device(2)]]),
             linking: ScriptedLinking(),
@@ -147,6 +147,32 @@ final class LinkedDevicesTransferTests: XCTestCase {
         await other.transferHistory()
         XCTAssertEqual(other.notice, .couldNotTransferHistory)
         XCTAssertEqual(other.notice?.message, "Could not send your message history. Nothing was shared.")
+    }
+
+    /// A second link cannot start while a decision is being carried out: its own dialog would come up and its
+    /// buttons would do nothing (the decision refuses to run while another one does).
+    func testLinkNewDeviceIsDisabledWhileHistoryIsBeingSent() async {
+        let arrived = expectation(description: "the transfer reached the history seam")
+        let history = GatedHistory { arrived.fulfill() }
+        let model = makeModel(history: history)
+        await link(model)
+        XCTAssertTrue(model.canLinkNewDevice, "a free slot and no transfer: Link new device is live")
+
+        let decision = Task { await model.transferHistory() }
+        await fulfillment(of: [arrived], timeout: 5)
+
+        XCTAssertTrue(model.isTransferringHistory)
+        XCTAssertFalse(model.canLinkNewDevice, "Link new device stays disabled while history is being sent")
+        model.beginScanning()
+        XCTAssertFalse(model.isScanning, "no scanner while history is being sent")
+        model.scanned(LinkingQRPayload.text(address: "def", publicKey: Self.newDeviceKey))
+        await model.confirmLink()
+        XCTAssertNil(model.pendingHistoryDevice, "no second decision raised during the transfer")
+
+        history.release()
+        await decision.value
+        XCTAssertEqual(model.notice, .historyTransferred)
+        XCTAssertTrue(model.canLinkNewDevice, "Link new device comes back once the transfer ended")
     }
 
     func testWithoutAHistoryServiceNoDecisionIsOffered() async {

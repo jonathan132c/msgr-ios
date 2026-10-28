@@ -41,8 +41,11 @@ struct LiveDeviceLinking: DeviceLinking {
 extension AppEnvironment {
     #if DEBUG
         /// The DEBUG UI-test launch's one device service, shared by the Privacy row and the Linked devices screen so
-        /// an unlink shows in both: the fixture's five devices, no server.
-        static let uiTestDevices = PrivacySettingsFixture.DeviceService()
+        /// an unlink shows in both: the fixture's five devices, no server — or, with `-msgr-ui-test-history fixture`
+        /// (MSGR-7.6-IOS), three devices and a link that adds a fourth.
+        static let uiTestDevices = UITestHistoryTransfer.isActive()
+            ? PrivacySettingsFixture.historyDeviceService()
+            : PrivacySettingsFixture.DeviceService()
     #endif
 
     /// The Linked devices screen's model (MSGR-7.3-IOS) for the registered `credential`: `GET /devices` and

@@ -263,7 +263,8 @@ private struct NotificationsScreen: View {
 
 /// One pushed Linked devices screen (MSGR-7.3-IOS): its model is built once per push (held in `@State`), bars hidden
 /// so the screen draws its own header; Back pops it. The scanner it presents registers itself as the sensitive
-/// `.deviceLinking` screen. A DEBUG UI-test launch pins the rows' clock to the fixture's.
+/// `.deviceLinking` screen. A DEBUG UI-test launch pins the rows' clock to the fixture's; with the history fixture
+/// (MSGR-7.6-IOS) it also carries the invisible `UITestHistoryProbeView` in the header's empty trailing corner.
 private struct LinkedDevicesScreen: View {
     @State private var model: LinkedDevicesModel
     private let onBack: @MainActor () -> Void
@@ -276,6 +277,13 @@ private struct LinkedDevicesScreen: View {
     var body: some View {
         LinkedDevicesView(model: model, onBack: onBack, now: Self.now)
             .pushedEdgeToEdge()
+        #if DEBUG
+            .overlay(alignment: .topTrailing) {
+                if UITestHistoryTransfer.isActive() {
+                    UITestHistoryProbeView(model: model)
+                }
+            }
+        #endif
     }
 
     private static func now() -> Date {

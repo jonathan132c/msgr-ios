@@ -10,6 +10,7 @@
     "mediaCutoff": "linkSessionStart - 45 * 86400000 ms; a media file is carried when its MESSAGE timestamp >= mediaCutoff",
     "eligibleMedia": "attachment rows with state 'stored', viewOnce false, role 'file'; older, pending, failed, consumed, view-once and link-preview files stay on the phone",
     "expirySeconds": 86400,
+    "expiry": "expiresAt = createdAt + expirySeconds * 1000 (ms-epoch); the importer refuses a transfer decision at or after expiresAt before downloading or decrypting any part (reference reader: HistoryArchiveReader.index(_:archive:now:) -> expired)",
     "maxUploadAttempts": 3,
     "consumption": "the 32-byte one-time archive key is fresh per approved session, held in memory only, and consumed when the decision envelope carrying it is sealed; a second archive or envelope under it is refused",
     "resume": "a part is written to <i>.sealing and renamed to <i>.part when complete; a resume keeps the manifest frozen in part 0, skips complete parts and never re-uploads a part this session uploaded",

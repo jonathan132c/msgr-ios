@@ -141,9 +141,10 @@ public final class LinkedDevicesModel {
         count >= Self.limit
     }
 
-    /// Whether Link new device can be tapped.
+    /// Whether Link new device can be tapped. Not while a history decision is carried out (MSGR-7.6-IOS): a link
+    /// finishing then would raise a decision for its device that could not run until the transfer ended.
     public var canLinkNewDevice: Bool {
-        hasLoaded && !isAtLimit && !isLinking
+        hasLoaded && !isAtLimit && !isLinking && !isTransferringHistory
     }
 
     /// The limit copy while at the limit (shown beside the disabled button), else nil.
@@ -271,7 +272,7 @@ public final class LinkedDevicesModel {
 
     /// Links the device that showed `payload`, then waits for it to appear in `GET /devices`.
     public func link(_ payload: LinkingQRPayload) async {
-        guard !isLinking else { return }
+        guard !isLinking, !isTransferringHistory else { return }
         guard !isAtLimit else {
             notice = .limitReached
             return

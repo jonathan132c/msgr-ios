@@ -218,11 +218,14 @@ final class LinkedHistoryTransferVectorTests: XCTestCase {
             indexDigest: indexDigest,
             expiresAt: manifest.expiresAt
         )
-        let opened = try HistoryArchiveReader.index(
-            XCTUnwrap(Data(base64Encoded: Self.string(vector, "indexBase64"))),
-            archive: archive
-        )
+        let indexBytes = try XCTUnwrap(Data(base64Encoded: Self.string(vector, "indexBase64")))
+        let opened = try HistoryArchiveReader.index(indexBytes, archive: archive, now: manifest.createdAt)
         XCTAssertEqual(opened, index)
+        XCTAssertThrowsError(
+            try HistoryArchiveReader.index(indexBytes, archive: archive, now: manifest.expiresAt)
+        ) { error in
+            XCTAssertEqual(error as? HistoryArchiveReadError, .expired, "the published decision expires at expiresAt")
+        }
         let openedManifest = try HistoryArchiveReader.manifest(
             XCTUnwrap(Data(base64Encoded: Self.string(vector, "part0Base64"))),
             part: opened.parts[0],

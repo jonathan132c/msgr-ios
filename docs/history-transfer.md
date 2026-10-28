@@ -13,14 +13,17 @@ The v1 provisioning envelope (`docs/provisioning.md`) is unchanged: it never car
 1. The phone links a device as before (`DeviceLinker`, which now returns the `LinkSession`: aci, link code, the
    scanned address and link-session public key; the shell keeps it in memory only).
 2. Once the new device appears in `GET /devices`, the Linked devices screen asks **Transfer message history?** with
-   **Transfer history**, **Start fresh** and **Cancel** (`LinkedDevicesModel.pendingHistoryDevice`).
+   **Transfer history**, **Start fresh** and **Cancel** (`LinkedDevicesModel.pendingHistoryDevice`). While a
+   decision is being carried out, Link new device is disabled, so no second link (and no second dialog) can start.
 3. Nothing leaves the phone without one of the first two choices, and only for the device that link added:
    - **Transfer history** — the archive below is built, uploaded, and its one-time key sealed to the new device.
    - **Start fresh** — a decision envelope with `"decision":"startFresh"` and no archive fields; no archive or key
      exists.
    - **Cancel** (or no choice) — nothing is sent; the importer times out and starts with no history.
 4. Before either decision is relayed the phone re-reads `GET /devices`; a device that is no longer linked (unlinked,
-   revoked) gets nothing (`recipientUnavailable`). One decision per link session.
+   revoked) gets nothing (`recipientUnavailable`). For **Transfer history** it is read before the export AND again
+   after the last part is uploaded, before the one-time key is consumed, so an unlink during the upload still leaves
+   the device without a key. One decision per link session.
 
 ## What is carried
 
@@ -86,12 +89,18 @@ device or session, a wrong key, a tampered body, a malformed plaintext — is re
   decrypting: a mismatch is a transport failure (`digestMismatch`, nothing decrypted, re-download). A part whose
   digest matches but whose chunks do not verify is tampering (`authenticationFailed`): the import stops, nothing is
   applied.
-- **Expiry.** `expiresAt = createdAt + 86 400 s`; the importer refuses an expired decision.
+- **Expiry.** `expiresAt = createdAt + 86 400 s`; the importer refuses an expired decision — at or after
+  `expiresAt` on its own clock — before downloading or decrypting any part. The reference reader enforces it:
+  `HistoryArchiveReader.index(_:archive:now:)` throws `expired` (pinned by `HistoryArchiveExpiryTests` and
+  `LinkedHistoryTransferVectorTests`).
 - **Retry / resume.** Each part upload is tried at most 3 times. An interrupted run resumes within the same approved
   session: complete parts are kept (the manifest frozen in part 0 is what the resume continues, so no entry is added
   or duplicated), partial `.sealing` files are deleted, and a part this session already uploaded is never uploaded
   again. The one-time key lives only in memory: a killed app abandons the session (a new transfer needs a new
-  approval and a fresh key).
+  approval and a fresh key). The shell's `LiveHistoryTransfer` takes the link session once and makes ONE attempt:
+  when that attempt fails it deletes the attempt's `outbox/history-<archiveId>` directory (no sealed part stays on
+  the phone) and the decision is spent, so resuming is the `HistoryTransfer` API's behaviour within a session, not
+  something the live screen offers after a failure.
 - **Consumption.** The key is consumed when the decision envelope carrying it is sealed — only after every part
   (and the index) was uploaded. A second archive or envelope under a consumed key is refused (`keyConsumed`); the
   importer imports an `archiveId` at most once.

@@ -43,13 +43,18 @@ struct HistoryPhone {
     }
 
     func transfer(linked: Bool = true) -> HistoryTransfer {
+        transfer { _ in linked }
+    }
+
+    /// A transfer whose `GET /devices` answer is `isLinked`, read at every check.
+    func transfer(isLinked: @escaping @Sendable (Int) async throws -> Bool) -> HistoryTransfer {
         let work = workDirectory
         return HistoryTransfer(
             messages: messages,
             attachments: attachments,
             uploader: relay,
             delivery: delivery,
-            isLinked: { _ in linked },
+            isLinked: isLinked,
             workDirectory: { work.appendingPathComponent($0, isDirectory: true) }
         )
     }
@@ -105,10 +110,15 @@ struct HistoryPhone {
         return try XCTUnwrap(HistoryTransferEnvelope.open(body, with: newDevice, expecting: binding))
     }
 
-    /// The new device's import: the index, the manifest and every media part, through the production reader.
+    /// The new device's import: the index, the manifest and every media part, through the production reader, at the
+    /// link session's start (well inside the decision's expiry).
     func imported() throws -> (manifest: HistoryArchiveManifest, media: [UInt32: Data]) {
         let archive = try XCTUnwrap(receivedDecision().archive)
-        let index = try HistoryArchiveReader.index(XCTUnwrap(relay.object(archive.indexAttachmentId)), archive: archive)
+        let index = try HistoryArchiveReader.index(
+            XCTUnwrap(relay.object(archive.indexAttachmentId)),
+            archive: archive,
+            now: Self.linkStart
+        )
         let manifestPart = try XCTUnwrap(index.parts.first { $0.index == 0 })
         let manifest = try HistoryArchiveReader.manifest(
             XCTUnwrap(relay.object(manifestPart.attachmentId)),

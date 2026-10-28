@@ -302,10 +302,13 @@ public enum HistoryArchiveReadError: Error, Equatable, Sendable {
     case authenticationFailed
     /// The decrypted document is not the contract's JSON, or names another archive.
     case malformed
+    /// The decision's `expiresAt` has passed on the importer's clock: nothing is downloaded or decrypted.
+    case expired
 }
 
 /// The receiving side of a history archive — what MSGR-12.8-DESKTOP implements, and what the producer's tests open
-/// the archive with: digest first, then the part key's chunked AEAD, then the document.
+/// the archive with: expiry first (an expired decision opens nothing), then the digest, then the part key's chunked
+/// AEAD, then the document.
 public enum HistoryArchiveReader {
     /// The plaintext of part `index`, after its digest verified.
     public static func open(
@@ -325,11 +328,15 @@ public enum HistoryArchiveReader {
         }
     }
 
-    /// The index part named by a decision envelope's `archive`.
+    /// The index part named by a decision envelope's `archive`, read at `now` (ms-epoch, the importer's clock): a
+    /// decision at or after its `expiresAt` is refused (`expired`) before anything is decrypted, so the archive it
+    /// names is never imported.
     public static func index(
         _ ciphertext: Data,
-        archive: HistoryTransferEnvelope.Archive
+        archive: HistoryTransferEnvelope.Archive,
+        now: Int64
     ) throws(HistoryArchiveReadError) -> HistoryArchiveIndex {
+        guard now < archive.expiresAt else { throw .expired }
         let plaintext = try open(
             part: ciphertext,
             index: HistoryArchiver.indexPart,

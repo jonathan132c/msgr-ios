@@ -1,5 +1,6 @@
 import Foundation
 import MsgrAPI
+import MsgrCore
 import MsgrProtocol
 import MsgrSettingsFeature
 import MsgrStorage
@@ -68,23 +69,30 @@ struct LiveHistoryTransfer: HistoryTransferring {
         }
         let client = client
         let outbox = attachments.outbox
+        let workDirectory: @Sendable (String) -> URL = {
+            outbox.appendingPathComponent("history-\($0)", isDirectory: true)
+        }
         let transfer = HistoryTransfer(
             messages: messages,
             attachments: attachments,
             uploader: ObjectStoreArchiveUploader(client: client, transport: transport),
             delivery: ProvisioningKeyDelivery(client: client, address: link.address),
             isLinked: { id in try await client.listDevices().devices.contains { $0.deviceId == id } },
-            workDirectory: { outbox.appendingPathComponent("history-\($0)", isDirectory: true) }
+            workDirectory: workDirectory
         )
         let binding = HistoryTransferEnvelope.Binding(aci: link.aci, deviceId: deviceId, linkCode: link.linkCode)
         do throws(HistoryTransferFailure) {
             switch choice {
             case .transfer:
                 let createdAt = Int64((now().timeIntervalSince1970 * 1000).rounded(.down))
-                try await transfer.transfer(
-                    HistoryTransferSession(binding: binding, createdAt: createdAt),
-                    to: link.publicKey
-                )
+                let session = HistoryTransferSession(binding: binding, createdAt: createdAt)
+                do throws(HistoryTransferFailure) {
+                    try await transfer.transfer(session, to: link.publicKey)
+                } catch {
+                    // The link session was taken above, so this archive id is never resumed: drop its sealed parts.
+                    try? FileManager.default.removeItem(at: workDirectory(session.archiveId))
+                    throw error
+                }
             case .startFresh:
                 try await transfer.startFresh(binding, to: link.publicKey)
             }
@@ -97,18 +105,76 @@ struct LiveHistoryTransfer: HistoryTransferring {
 }
 
 #if DEBUG
-    /// The DEBUG UI-test launch's history decision, only with `-msgr-ui-test-history fixture`: reaches no server and
-    /// always succeeds. Without the argument a UI-test launch offers no decision, as before MSGR-7.6-IOS.
+    /// The DEBUG UI-test launch's history decision, only with `-msgr-ui-test-history fixture`: reaches no
+    /// server, and each decision waits until `gate` is released (the probe's `ui-test-history-finish`,
+    /// `UITestHistoryProbeView`) so a UI test can see the progress line, then succeeds. The same launch's
+    /// device service starts with three devices and links "iPad"
+    /// (`PrivacySettingsFixture.historyDeviceService`), and the probe's `ui-test-history-scan` stands in for
+    /// the camera with `scannedCode`. Without the argument a UI-test launch offers no decision, as before
+    /// MSGR-7.6-IOS.
     struct UITestHistoryTransfer: HistoryTransferring {
         static let argument = "-msgr-ui-test-history"
+        /// What the probe "scans": a well-formed linking code for a fixture address (no device ever reads it).
+        static let scannedCode = LinkingQRPayload.text(
+            address: "uitesthistory",
+            publicKey: Data([LinkingQRPayload.publicKeyType] + Array(repeating: 0x7B, count: 32))
+        )
 
-        static func make(arguments: [String] = ProcessInfo.processInfo.arguments) -> UITestHistoryTransfer? {
-            guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1),
-                  arguments[index + 1] == "fixture"
-            else { return nil }
-            return UITestHistoryTransfer()
+        var gate = UITestHistoryGate.shared
+
+        /// Whether the launch asks for the history fixture.
+        static func isActive(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1) else {
+                return false
+            }
+            return arguments[index + 1] == "fixture"
         }
 
-        func complete(_: HistoryTransferChoice, deviceId _: Int) async throws(HistoryTransferError) {}
+        static func make(arguments: [String] = ProcessInfo.processInfo.arguments) -> UITestHistoryTransfer? {
+            isActive(arguments: arguments) ? UITestHistoryTransfer() : nil
+        }
+
+        func complete(_: HistoryTransferChoice, deviceId _: Int) async throws(HistoryTransferError) {
+            await gate.wait()
+        }
+    }
+
+    /// Holds the UI-test history decisions until `release()`; a release that comes first lets the next wait through.
+    final class UITestHistoryGate: @unchecked Sendable {
+        static let shared = UITestHistoryGate()
+
+        private let lock = NSLock()
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        private var released = 0
+
+        func wait() async {
+            await withCheckedContinuation { continuation in
+                let passes: Bool = lock.withLock {
+                    guard released > 0 else {
+                        waiting.append(continuation)
+                        return false
+                    }
+                    released -= 1
+                    return true
+                }
+                if passes {
+                    continuation.resume()
+                }
+            }
+        }
+
+        /// Lets every waiting decision finish (or, with none waiting, the next one).
+        func release() {
+            let resumed: [CheckedContinuation<Void, Never>] = lock.withLock {
+                defer { waiting = [] }
+                if waiting.isEmpty {
+                    released += 1
+                }
+                return waiting
+            }
+            for continuation in resumed {
+                continuation.resume()
+            }
+        }
     }
 #endif

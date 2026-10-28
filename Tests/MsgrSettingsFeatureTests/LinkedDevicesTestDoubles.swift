@@ -178,6 +178,33 @@ final class RecordingHistory: HistoryTransferring, @unchecked Sendable {
     }
 }
 
+/// MSGR-7.6-IOS: holds each history decision until the test releases it; `arrived` runs once one is waiting.
+final class GatedHistory: HistoryTransferring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: CheckedContinuation<Void, Never>?
+    private let arrived: @Sendable () -> Void
+
+    init(arrived: @escaping @Sendable () -> Void) {
+        self.arrived = arrived
+    }
+
+    func complete(_: HistoryTransferChoice, deviceId _: Int) async throws(HistoryTransferError) {
+        await withCheckedContinuation { continuation in
+            lock.withLock { held = continuation }
+            arrived()
+        }
+    }
+
+    /// Lets the waiting decision finish successfully.
+    func release() {
+        let continuation = lock.withLock {
+            defer { held = nil }
+            return held
+        }
+        continuation?.resume()
+    }
+}
+
 /// The counts `onCountChanged` reported, in order.
 @MainActor
 final class CountRecorder {

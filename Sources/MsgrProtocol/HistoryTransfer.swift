@@ -20,7 +20,8 @@ public protocol HistoryKeyDelivering: Sendable {
 /// `transfer`: the target device must still be one of the account's devices (`isLinked`), else nothing is archived or
 /// sent (`recipientUnavailable`); the history is read from the real encrypted stores; the archive is streamed into
 /// sealed parts (`HistoryArchiver`, resumable), each part uploaded at most `maxUploadAttempts` times and never twice;
-/// the index part names them all; only then is the session's one-time key consumed, sealed into the decision envelope
+/// the index part names them all; `isLinked` is read AGAIN (an unlink during the upload leaves the device without a
+/// key, `recipientUnavailable`); only then is the session's one-time key consumed, sealed into the decision envelope
 /// for the link-session public key and relayed. A failure at any step leaves the new device without a key — no
 /// half-approved transfer — and a failure after the key was consumed cannot be retried with it (a new transfer needs
 /// a new approval and key). `startFresh` relays a decision without any archive or key. Nothing here logs.
@@ -96,6 +97,9 @@ public struct HistoryTransfer: Sendable {
             throw .archiveFailed
         }
         let index = try await upload(indexPart, session: session)
+        // The owner may have unlinked the device while the archive went up: re-read `GET /devices` right before the
+        // one-time key is consumed and relayed, so a device that is no longer linked gets nothing.
+        try await requireLinked(session.binding.deviceId)
         try session.consume()
         let plaintext = HistoryTransferEnvelope.Plaintext(
             binding: session.binding,

@@ -100,7 +100,7 @@ final class HistoryArchiverTests: XCTestCase {
         try await phone.transfer().transfer(phone.session(), to: phone.newDevice.publicKey.serialize())
         let archive = try XCTUnwrap(phone.receivedDecision().archive)
         let indexBytes = try XCTUnwrap(phone.relay.object(archive.indexAttachmentId))
-        let index = try HistoryArchiveReader.index(indexBytes, archive: archive)
+        let index = try HistoryArchiveReader.index(indexBytes, archive: archive, now: HistoryPhone.linkStart)
         let part = try XCTUnwrap(index.parts.first)
         var ciphertext = try XCTUnwrap(phone.relay.object(part.attachmentId))
         ciphertext[ciphertext.startIndex + 3] ^= 0x01
