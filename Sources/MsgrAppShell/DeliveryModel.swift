@@ -96,6 +96,8 @@ final class DeliveryModel {
     @ObservationIgnored private var foregroundRevision: UInt64 = 0
     @ObservationIgnored private var askedForNotifications = false
     @ObservationIgnored private var coalescer = NewMessageCoalescer()
+    /// The OS already displays an alert for these drains, including when protected storage is unavailable.
+    @ObservationIgnored private var remoteAlertDrains = 0
     /// The latest APNs token and whether the server confirmed it (re-sent on foreground until it has).
     @ObservationIgnored private var pushToken: Data?
     @ObservationIgnored private var confirmedPushToken: Data?
@@ -196,7 +198,15 @@ final class DeliveryModel {
 
     /// A content-available push arrived: run the pull path for at most `pushDrainBudget`, notifying each conversation
     /// at most once. True when it stored at least one new text.
-    func handlePush() async throws -> Bool {
+    func handlePush(presentedRemotely: Bool = false) async throws -> Bool {
+        if presentedRemotely {
+            remoteAlertDrains += 1
+        }
+        defer {
+            if presentedRemotely {
+                remoteAlertDrains -= 1
+            }
+        }
         guard let coordinator = resolve()?.coordinator else { throw DeliveryFailure.storage }
         coalescer.beginWake()
         defer { coalescer.endWake() }
@@ -237,12 +247,25 @@ final class DeliveryModel {
     /// logged, and no error carries it.
     @discardableResult
     func uploadPushToken(_ token: Data, platform: String = PushTokenRequest.apns) async -> Bool {
-        let request = PushTokenRequest(platform: platform, token: token.map { String(format: "%02x", $0) }.joined())
+        let encodedToken = token.map { String(format: "%02x", $0) }.joined()
+        let request = PushTokenRequest(
+            platform: platform, token: encodedToken,
+            alertNotifications: platform == PushTokenRequest.apns ? true : nil
+        )
         for attempt in 1 ... Self.pushTokenAttempts {
             do {
                 try await client.setPushToken(request)
                 confirm(token, platform: platform)
                 return true
+            } catch MsgrAPIError.http(status: 400, _) where platform == PushTokenRequest.apns {
+                // A server rollback may predate alert capability. Preserve legacy silent delivery and its local banner.
+                do {
+                    try await client.setPushToken(PushTokenRequest(platform: platform, token: encodedToken))
+                    confirm(token, platform: platform)
+                    return true
+                } catch {
+                    return false
+                }
             } catch where Self.isTransient(error) && attempt < Self.pushTokenAttempts {
                 do {
                     try await sleep(UploadBackoff.delay(afterFailures: attempt))
@@ -324,7 +347,7 @@ final class DeliveryModel {
     /// A text was stored (the coordinator's `onNewText`): post its local notification when the app is not active —
     /// with the message's text as its body only when `previewAllowed` says so at post time (MSGR-4.10-IOS).
     func newText(messageID: String) async {
-        guard !isAppActive, let notifier, let parts else { return }
+        guard !isAppActive, remoteAlertDrains == 0, let notifier, let parts else { return }
         let revision = foregroundRevision
         let messages = parts.messages
         let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
@@ -341,7 +364,7 @@ final class DeliveryModel {
             lookup: { try? messages.notificationPreview(messageID: $0) }
         )
         // The lookups suspended: the app may have become active meanwhile.
-        guard !isAppActive, coalescer.admits(title) else { return }
+        guard !isAppActive, remoteAlertDrains == 0, coalescer.admits(title) else { return }
         // A foreground visit may have disabled previews since the off-main snapshot was read.
         // Keep the notification and its route, but never publish text from that stale snapshot.
         let preview = revision == foregroundRevision && previewAllowed(candidate) ? candidate.text : nil
