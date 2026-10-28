@@ -20,6 +20,7 @@ struct VoIPPushFixture {
     let aliceAci: String
     let alice: MessageSender
     private let aliceServer: RouteStubURLProtocol.Server
+    private let aliceConversationID: String
     let clock: TestClock
     let coordinator: CallCoordinator
     /// The calls' signaling over Bob's store (what the production `CallStack` pairs with its coordinator).
@@ -43,6 +44,7 @@ struct VoIPPushFixture {
         aliceAci = caller.aci
         alice = caller.sender
         aliceServer = caller.server
+        aliceConversationID = caller.conversationID
         let aliceAci = caller.aci
 
         // Bob's production receive stack over his fixture database and stub.
@@ -145,15 +147,17 @@ struct VoIPPushFixture {
             messages: MessageStore(database: database),
             client: server.client
         )
-        _ = try ConversationStore(database: database).openOrCreateDirectConversation(aci: bob.credential.aci)
+        let conversationID = try ConversationStore(database: database)
+            .openOrCreateDirectConversation(aci: bob.credential.aci)
         _ = try ConversationStore(database: bob.database).openOrCreateDirectConversation(aci: aci)
-        return Caller(aci: aci, sender: sender, server: server)
+        return Caller(aci: aci, sender: sender, server: server, conversationID: conversationID)
     }
 
     private struct Caller {
         let aci: String
         let sender: MessageSender
         let server: RouteStubURLProtocol.Server
+        let conversationID: String
     }
 
     /// Alice seals an offer for a new call; returns the envelope the relay would deliver to Bob, stamped `age`
@@ -167,6 +171,16 @@ struct VoIPPushFixture {
     /// Alice seals any call step (MSGR-8.8-IOS: a video offer, her hangup) as the envelope the relay delivers to Bob.
     func sealed(_ content: CallContent, age: TimeInterval = 0) async throws -> IncomingEnvelope {
         try await alice.sendCall(content, to: bob.credential.aci)
+        return try latestEnvelope(age: age)
+    }
+
+    /// A real encrypted text for the notification-alert receive path, using the same two device stores.
+    func sealedText(_ body: String) async throws -> IncomingEnvelope {
+        try await alice.sendText(conversationID: aliceConversationID, body: body)
+        return try latestEnvelope(age: 0)
+    }
+
+    private func latestEnvelope(age: TimeInterval) throws -> IncomingEnvelope {
         let body = try XCTUnwrap(aliceServer.requests("PUT /v1/messages/\(bob.credential.aci)").last?.httpBody)
         let batch = try MsgrWire.makeDecoder().decode(OutgoingMessageBatch.self, from: body)
         let message = try XCTUnwrap(batch.messages.first { $0.destinationDeviceId == bob.credential.deviceId })

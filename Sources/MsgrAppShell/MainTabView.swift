@@ -57,6 +57,11 @@ struct MainTabView: View {
             }
         }
         .tint(MsgrColor.accent)
+        .task(id: NotificationRoute.shared.pendingInboxRequest) {
+            guard NotificationRoute.shared.consumeInboxRequest() else { return }
+            selection = .chats
+            chatPath = []
+        }
         .task(id: NotificationRoute.shared.pendingMessageID) {
             // Without a pending tap there is nothing to resolve: returning before touching the store or awaiting keeps
             // a plain launch from re-laying the tab bar, which dropped the `tab-*` identifiers `TabBarIdentifiers` set.
