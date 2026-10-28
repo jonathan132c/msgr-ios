@@ -56,7 +56,8 @@ public struct HistoryTransfer: Sendable {
     }
 
     /// Transfers `session`'s history to the device whose link-session public key is `newDevicePublicKey`. Calling it
-    /// again after a failure before the key was consumed resumes (no part is written or uploaded twice).
+    /// again after a failure before the key was consumed resumes (no part is written or uploaded twice); once the key
+    /// is consumed the work directory is deleted whatever happens next, since nothing can resume under that key.
     public func transfer(
         _ session: HistoryTransferSession,
         to newDevicePublicKey: Data
@@ -100,6 +101,9 @@ public struct HistoryTransfer: Sendable {
         // The owner may have unlinked the device while the archive went up: re-read `GET /devices` right before the
         // one-time key is consumed and relayed, so a device that is no longer linked gets nothing.
         try await requireLinked(session.binding.deviceId)
+        // From here the session's key is spent (or already was): no failure below can be resumed, so the sealed parts
+        // are deleted on every exit, success or not.
+        defer { try? FileManager.default.removeItem(at: directory) }
         try session.consume()
         let plaintext = HistoryTransferEnvelope.Plaintext(
             binding: session.binding,
@@ -112,7 +116,6 @@ public struct HistoryTransfer: Sendable {
             )
         )
         try await deliver(plaintext, to: newDevicePublicKey)
-        try? FileManager.default.removeItem(at: directory)
     }
 
     /// Start fresh: relays a decision that carries no archive and no key. Still only to a device that is linked.

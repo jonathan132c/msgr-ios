@@ -97,7 +97,8 @@ device or session, a wrong key, a tampered body, a malformed plaintext — is re
   session: complete parts are kept (the manifest frozen in part 0 is what the resume continues, so no entry is added
   or duplicated), partial `.sealing` files are deleted, and a part this session already uploaded is never uploaded
   again. The one-time key lives only in memory: a killed app abandons the session (a new transfer needs a new
-  approval and a fresh key). The shell's `LiveHistoryTransfer` takes the link session once and makes ONE attempt:
+  approval and a fresh key). Once the key is consumed `HistoryTransfer` deletes the session's work directory on every
+  exit, so a relay failure after consumption (`deliveryFailed`) leaves no sealed part behind. The shell's `LiveHistoryTransfer` takes the link session once and makes ONE attempt:
   when that attempt fails it deletes the attempt's `outbox/history-<archiveId>` directory (no sealed part stays on
   the phone) and the decision is spent, so resuming is the `HistoryTransfer` API's behaviour within a session, not
   something the live screen offers after a failure.
