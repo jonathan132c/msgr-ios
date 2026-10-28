@@ -1,0 +1,251 @@
+import Foundation
+import LibSignalClient
+import MsgrAPI
+@testable import MsgrProtocol
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-7.4-IOS AC1 over the PRODUCTION path: a controlled second device of the account sends `snapshotRequest`
+/// through the phone's real `EnvelopeProcessor` (own aci + identity binding) → `LinkedStateSnapshotCoordinator`
+/// (primary-only, `GET /devices` roster) → `LinkedStateInventoryStore` over a seeded real encrypted database →
+/// `MessageSender.sendSnapshotChunk` (LibSignalClient, envelope type `sync`). The peer decrypts the captured relay
+/// traffic with its own real session and reconstructs exactly the seeded state. Every refusal sends nothing.
+final class LinkedStateSnapshotFlowTests: XCTestCase {
+    private var directory: URL?
+
+    override func setUpWithError() throws {
+        directory = try ProtocolFixture.tempDirectory()
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func account() async throws -> LinkedStateAccount {
+        try await LinkedStateAccount.make(in: XCTUnwrap(directory))
+    }
+
+    // MARK: - The production path
+
+    func testALinkedDeviceRequestReconstructsTheSeededStateFromTheRelayCiphertext() async throws {
+        let account = try await account()
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
+
+        let outcome = try await account.phone.processor.process(account.request())
+
+        XCTAssertEqual(outcome, .applied(.ignored), "a request is recorded, never a message row")
+        XCTAssertEqual(account.outcomes.all, [.sent(snapshotId: "5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e", chunks: 1)])
+        XCTAssertEqual(account.phone.server.requests(LinkedStateAccount.getDevices).count, 1, "roster read at response")
+        let batches = try account.chunkBatches()
+        XCTAssertEqual(batches.count, 1)
+        XCTAssertEqual(batches.first?.messages.map(\.destinationDeviceId), [2], "only the requester is addressed")
+        XCTAssertEqual(batches.first?.messages.map(\.type), ["sync"])
+
+        var reassembler = LinkedStateReassembler()
+        let snapshots = try account.openedChunks().compactMap { reassembler.accept($0) }
+        XCTAssertEqual(snapshots, [LinkedStateFixture.expected(ownAci: account.phone.aci)])
+        XCTAssertEqual(
+            snapshots.first?.encoded(),
+            try LinkedStateSnapshot(LinkedStateInventoryStore(database: account.phone.database).read()).encoded(),
+            "the bytes the peer reassembled are the production encoder's bytes of the stores"
+        )
+        let rows = try ProtocolFixture.rows(account.phone.database, "SELECT count(*) FROM messages")
+        XCTAssertEqual(rows, 1, "only the seeded history row; the request wrote none")
+    }
+
+    /// The relay requires every other own device in an own-aci batch: a third device gets the `{"v":1}` filler,
+    /// never the chunk, and its own client reads it as nothing.
+    func testAnotherLinkedDeviceGetsOnlyTheFillerNeverTheState() async throws {
+        let account = try await account()
+        let root = try XCTUnwrap(directory)
+        let third = try MessagingFixture.party(
+            "linked-3", in: root, aci: account.phone.aci, deviceId: 3, identity: account.phone.party.identity
+        )
+        let upload3 = try await MessagingFixture.publish(third)
+        try account.phone.server.on(
+            "GET /v1/keys/\(account.phone.aci)/3",
+            MessagingFixture.bundle(upload3, [
+                MessagingFixture.device(upload3, deviceId: 3, registrationId: third.registrationId),
+            ])
+        )
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2, 3]))
+
+        _ = try await account.phone.processor.process(account.request())
+
+        let batch = try XCTUnwrap(account.chunkBatches().first)
+        XCTAssertEqual(batch.messages.map(\.destinationDeviceId), [2, 3])
+        // The third device opens its entry with its own session: the padded filler, nothing else.
+        let entry = try XCTUnwrap(batch.messages.first { $0.destinationDeviceId == 3 })
+        let padded = try signalDecryptPreKey(
+            message: PreKeySignalMessage(bytes: entry.content),
+            from: ProtocolAddress(name: account.phone.aci, deviceId: 1),
+            localAddress: ProtocolAddress(name: account.phone.aci, deviceId: 3),
+            sessionStore: third.party.store, identityStore: third.party.store, preKeyStore: third.party.store,
+            signedPreKeyStore: third.party.store, kyberPreKeyStore: third.party.store, context: NullContext()
+        )
+        XCTAssertEqual(padded, ContentPadding.pad(MessageSender.snapshotFiller))
+        XCTAssertEqual(ContentDocument.decode(ContentPadding.unpad(padded)), .unsupported(timestamp: nil))
+        // Device 2's own iOS processor also only records a chunk: iOS never imports a snapshot.
+        let linkedOutcome = try await account.linked.processor.process(
+            MessagingFixture.envelope(batch, from: account.phone, toDevice: 2)
+        )
+        XCTAssertEqual(linkedOutcome, .applied(.ignored))
+    }
+
+    // MARK: - Refusals: nothing is sent
+
+    func testASyncRequestFromAnotherAccountIsRefusedBeforeDecryptingAndSendsNothing() async throws {
+        let account = try await account()
+        let root = try XCTUnwrap(directory)
+        let stranger = try MessagingFixture.party("stranger", in: root)
+        try await MessagingFixture.connect(stranger, to: account.phone, upload: MessagingFixture.publish(account.phone))
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
+        try await stranger.sender.submit(
+            encoded: ContentDocument.snapshotRequest(timestamp: 5).encoded(),
+            timestamp: 5,
+            to: account.phone.aci,
+            envelopeType: "sync"
+        )
+        let envelope = try MessagingFixture.lastEnvelope(from: stranger, to: account.phone)
+
+        do {
+            _ = try await account.phone.processor.process(envelope)
+            XCTFail("a foreign account's sync was accepted")
+        } catch {
+            XCTAssertEqual(error, .unsupportedEnvelopeType)
+        }
+        try assertNothingSent(account)
+    }
+
+    func testARequestOutsideASyncEnvelopeIsAnUnsupportedRowAndSendsNothing() async throws {
+        let account = try await account()
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
+
+        let outcome = try await account.phone.processor.process(account.request(envelopeType: nil))
+
+        guard case .applied(.storedUnsupported) = outcome else { return XCTFail("unexpected \(outcome)") }
+        try assertNothingSent(account)
+    }
+
+    func testARevokedOrUnlinkedRequesterGetsNothing() async throws {
+        let account = try await account()
+        // Device 2 was unlinked after it sent the request: the roster read at response time no longer lists it.
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1]))
+
+        _ = try await account.phone.processor.process(account.request())
+
+        XCTAssertEqual(account.outcomes.all, [.refused(.requesterNotLinked)])
+        XCTAssertTrue(try account.chunkBatches().isEmpty)
+    }
+
+    func testAnUnreadableRosterSendsNothing() async throws {
+        let account = try await account()
+        account.phone.server.on(LinkedStateAccount.getDevices, ProtocolFixture.serverError(500, code: "INTERNAL"))
+
+        _ = try await account.phone.processor.process(account.request())
+
+        XCTAssertEqual(account.outcomes.all, [.refused(.rosterUnavailable)])
+        XCTAssertTrue(try account.chunkBatches().isEmpty)
+    }
+
+    /// A linked device is never a producer: the same request reaching device 2 (from the phone) sends nothing and does
+    /// not even read the roster.
+    func testANonPrimaryDeviceNeverAnswers() async throws {
+        let account = try await account()
+        let linked = account.linked
+        let coordinator = LinkedStateSnapshotCoordinator(
+            sender: linked.sender,
+            inventory: LinkedStateInventoryStore(database: linked.database),
+            client: linked.server.client
+        )
+        let outcomes = OutcomeRecorder()
+        await coordinator.observeOutcomes { outcomes.record($0) }
+        await linked.processor.setSnapshotHandler(coordinator)
+        let linkedUpload = try XCTUnwrap(ProtocolFixture.uploads(linked.server).first)
+        try account.phone.server.on(
+            "GET /v1/keys/\(account.phone.aci)/*",
+            MessagingFixture.bundle(linkedUpload, [
+                MessagingFixture.device(linkedUpload, deviceId: 2, registrationId: linked.registrationId),
+            ])
+        )
+        try await account.phone.sender.submit(
+            encoded: ContentDocument.snapshotRequest(timestamp: 9).encoded(),
+            timestamp: 9,
+            to: account.phone.aci,
+            envelopeType: "sync"
+        )
+        let sent = try XCTUnwrap(account.phone.batches(to: account.phone.aci).last)
+        let requestCount = linked.server.requests.count
+
+        let outcome = try await linked.processor.process(MessagingFixture.envelope(
+            sent,
+            from: account.phone,
+            toDevice: 2
+        ))
+
+        XCTAssertEqual(outcome, .applied(.ignored))
+        XCTAssertEqual(outcomes.all, [.refused(.notPrimary)])
+        XCTAssertEqual(linked.server.requests.count, requestCount, "no roster read, no send")
+    }
+
+    /// The roster names a device whose bundle is under another identity (a relay-made ghost): no session, no send.
+    func testAGhostDeviceOnTheRosterGetsNoSessionAndNoChunk() async throws {
+        let account = try await account()
+        let root = try XCTUnwrap(directory)
+        let ghost = try MessagingFixture.party("ghost", in: root, aci: account.phone.aci, deviceId: 3)
+        let ghostUpload = try await MessagingFixture.publish(ghost)
+        try account.phone.server.on(
+            "GET /v1/keys/\(account.phone.aci)/3",
+            MessagingFixture.bundle(ghostUpload, [
+                MessagingFixture.device(ghostUpload, deviceId: 3, registrationId: ghost.registrationId),
+            ])
+        )
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2, 3]))
+
+        _ = try await account.phone.processor.process(account.request())
+
+        XCTAssertEqual(account.outcomes.all, [.failed(.invalidBundle)])
+        XCTAssertTrue(try account.chunkBatches().isEmpty)
+    }
+
+    // MARK: - Hygiene
+
+    func testNoSeededPlaintextOrKeyReachesTheRelayOrAnyLog() async throws {
+        let account = try await account()
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
+
+        let capture = try ProcessLogCapture()
+        _ = try await account.phone.processor.process(account.request())
+        var reassembler = LinkedStateReassembler()
+        let snapshots = try account.openedChunks().compactMap { reassembler.accept($0) }
+        let captured = try await capture.finish()
+
+        XCTAssertEqual(snapshots.count, 1, "the path ran to a complete snapshot")
+        let identity = account.phone.party.identity
+        // The private half only: a PreKeySignalMessage carries the (public) identity key by design.
+        let keys = [identity.privateKey.serialize(), identity.serialize()]
+        for secret in LinkedStateFixture.secrets + keys {
+            for traffic in account.relayTraffic {
+                XCTAssertNil(traffic.range(of: secret), "seeded plaintext or key bytes reached the relay")
+            }
+            if let text = String(bytes: secret, encoding: .utf8) {
+                XCTAssertFalse(captured.all.contains(text), "seeded plaintext reached a log")
+            }
+            XCTAssertFalse(captured.all.contains(secret.base64EncodedString()), "key material reached a log")
+        }
+    }
+
+    private func assertNothingSent(_ account: LinkedStateAccount, line: UInt = #line) throws {
+        let file: StaticString = #filePath
+        XCTAssertTrue(try account.chunkBatches().isEmpty, "a snapshot chunk was sent", file: file, line: line)
+        XCTAssertTrue(
+            account.phone.server.requests(LinkedStateAccount.getDevices).isEmpty,
+            "the roster was read for a refused request",
+            file: file,
+            line: line
+        )
+        XCTAssertTrue(account.outcomes.all.isEmpty, "the request reached the coordinator", file: file, line: line)
+    }
+}

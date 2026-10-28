@@ -1,0 +1,62 @@
+{
+  "ticket": "MSGR-7.4-IOS",
+  "contract": "msgr-linked-initial-state-v1",
+  "run": "boundary-optional",
+  "mutation": "producer omits contacts.profileKey when unknown (optional: true); consumer requires it present",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-7.4-IOS",
+    "--worktree",
+    "<scratch worktree-boundary-optional>"
+  ],
+  "exit": 1,
+  "expectedExit": 1,
+  "verdict": {
+    "key": "MSGR-7.4-IOS",
+    "contracts": [
+      {
+        "name": "msgr-linked-initial-state-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": true,
+    "breaking_consumers": [
+      "MSGR-12.7-DESKTOP"
+    ],
+    "details": [
+      "MSGR-12.7-DESKTOP: field 'contacts.profileKey': producer may omit it but the consumer requires it present"
+    ],
+    "severity": "breaking",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-7.4-IOS",
+    "producerSource": "this round's candidate proposal (worktree contracts/msgr-7-4-ios.yaml)",
+    "producersOfNameInStore": [],
+    "consumersOfName": [
+      "MSGR-12.7-DESKTOP"
+    ],
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-12.7-DESKTOP",
+      "label": "expectation-fixture",
+      "record": "consumer-boundary-optional.yaml",
+      "sha256": "f91d90cc20c2f11a3337983579cb0d4adf414a3c84e747347bfaf05dc9a497a4"
+    }
+  ],
+  "sha256": {
+    "producerYaml": "61a2e42df203c2312f51094145fcbcc65a0c0a454d62d97c917f5f6332f181f0",
+    "consumerYaml": "f91d90cc20c2f11a3337983579cb0d4adf414a3c84e747347bfaf05dc9a497a4",
+    "schemaJson": "66e01d1c482e279d29c968204f1592c8ad2a61da4a9c6b1945bab6d371d26025"
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}
