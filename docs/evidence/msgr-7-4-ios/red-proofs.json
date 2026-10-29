@@ -1,0 +1,42 @@
+{
+  "ticket": "MSGR-7.4-IOS",
+  "host": "macOS arm64, swift test via test_lifecycle.py --resource build (no simulator, no network, no physical phone)",
+  "runs": [
+    {
+      "phase": "red-vectors (pre-implementation tree, docs vectors added first)",
+      "command": "swift test --filter ContentDocumentVectorTests",
+      "result": "FAILED: 15 tests, 2 failures",
+      "failures": [
+        "testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented: Linked-state snapshot request did not decode",
+        "testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented: Linked-state snapshot chunk did not decode"
+      ]
+    },
+    {
+      "phase": "green-vectors (after ContentDocument+LinkedState)",
+      "command": "swift test --filter ContentDocumentVectorTests",
+      "result": "PASSED: 15 tests, 0 failures"
+    },
+    {
+      "phase": "pre-fix positive path (snapshotRequest handed off nowhere: recorded-only, the pre-change behaviour)",
+      "mutation": "EnvelopeProcessor+Snapshot.syncContent: the snapshotRequest hand-off disabled",
+      "command": "swift test --filter LinkedStateSnapshotFlowTests",
+      "result": "FAILED: 9 tests, 13 failures",
+      "failures": [
+        "testALinkedDeviceRequestReconstructsTheSeededStateFromTheRelayCiphertext: outcomes [] != [.sent(snapshotId, chunks: 1)]; GET /devices 0 != 1; batches 0 != 1; reassembled [] != expected snapshot",
+        "testNoSeededPlaintextOrKeyReachesTheRelayOrAnyLog: the path ran to a complete snapshot 0 != 1",
+        "testAnotherLinkedDeviceGetsOnlyTheFillerNeverTheState, testARevokedOrUnlinkedRequesterGetsNothing, testAnUnreadableRosterSendsNothing, testANonPrimaryDeviceNeverAnswers, testAGhostDeviceOnTheRosterGetsNoSessionAndNoChunk: the coordinator never received the request"
+      ]
+    },
+    {
+      "phase": "authorization mutation (roster check weakened in LinkedStateSnapshotCoordinator.respond)",
+      "command": "swift test --filter LinkedStateSnapshotFlowTests/testARevokedOrUnlinkedRequesterGetsNothing",
+      "result": "FAILED: outcome .failed(.noDevices) != .refused(.requesterNotLinked) (the sender's own roster guard still sent nothing)"
+    },
+    {
+      "phase": "restored tree",
+      "command": "swift test --filter LinkedState",
+      "result": "PASSED: 28 tests, 0 failures (Builder 5, Convergence 5, Flow 9, Vector 5, ContentDocument 3, AppShell wiring 1)"
+    }
+  ],
+  "notCertified": "Device release certification of this path was not executed and remains incomplete."
+}

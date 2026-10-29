@@ -29,6 +29,9 @@ import MsgrStorage
 ///   (MSGR-7.3-IOS): this account's own copy of what it sent to `destinationAci`, for its other devices. The nested
 ///   document is any other kind except `sentSync` itself; one that is unreadable makes the whole document Unsupported.
 /// - `{"v":1,"kind":"call",…}` (MSGR-8.3-IOS, see `CallContent`): call signaling, never stored as a message row.
+/// - `{"v":1,"kind":"snapshotRequest","timestamp":<ms>}` and `{"v":1,"kind":"snapshotChunk",…}` (MSGR-7.4-IOS, see
+///   ContentDocument+LinkedState.swift and docs/linked-initial-state.md): the linked-device initial state, only ever
+///   honoured inside an own-account `sync` envelope.
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
@@ -46,30 +49,6 @@ import MsgrStorage
 public enum ContentDocument: Equatable, Sendable {
     /// The one version this build writes and reads.
     public static let version = 1
-
-    /// The quoted message a text refers to.
-    public struct Quote: Codable, Equatable, Sendable {
-        public let timestamp: Int64
-        public let authorAci: String
-        public let text: String
-
-        public init(timestamp: Int64, authorAci: String, text: String) {
-            self.timestamp = timestamp
-            self.authorAci = authorAci
-            self.text = text
-        }
-    }
-
-    /// The message a reaction or pin refers to: its content timestamp and its author's aci (lowercase UUID).
-    public struct Target: Equatable, Sendable {
-        public let timestamp: Int64
-        public let authorAci: String
-
-        public init(timestamp: Int64, authorAci: String) {
-            self.timestamp = timestamp
-            self.authorAci = authorAci
-        }
-    }
 
     /// A profile key's only valid length in bytes.
     public static let profileKeyLength = 32
@@ -110,6 +89,10 @@ public enum ContentDocument: Equatable, Sendable {
     indirect case sentSync(destinationAci: String, timestamp: Int64, content: ContentDocument)
     /// One call-signaling step (MSGR-8.3-IOS): handed to the call coordinator, never stored as a message.
     case call(CallContent)
+    /// A linked device asks the primary for the initial linked-device state (MSGR-7.4-IOS).
+    case snapshotRequest(timestamp: Int64)
+    /// One consecutive byte range of the initial linked-device state (MSGR-7.4-IOS), see `SnapshotChunk`.
+    case snapshotChunk(SnapshotChunk)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -132,8 +115,9 @@ public enum ContentDocument: Equatable, Sendable {
     }
 
     /// The JSON shape: every field optional, so decoding never fails on a field another kind carries; nil fields are
-    /// omitted when encoding.
-    private struct Wire: Codable {
+    /// omitted when encoding. Module-internal (not private) so the per-kind helpers can live beside their kinds
+    /// (CallContent.swift, ContentDocument+LinkedState.swift) and this file stays within its length limit.
+    struct Wire: Codable {
         var v: Int?
         var kind: String?
         var timestamp: Int64?
@@ -162,6 +146,10 @@ public enum ContentDocument: Equatable, Sendable {
         var video: Bool?
         var reason: String?
         var linkPreview: LenientLinkPreview?
+        var snapshotId: String?
+        var index: Int?
+        var total: Int?
+        var data: LenientString?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -194,7 +182,7 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "timerUpdate"
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
-            case .reaction, .edit, .pin, .sentSync:
+            case .reaction, .edit, .pin, .sentSync, .snapshotRequest, .snapshotChunk:
                 setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
@@ -212,8 +200,8 @@ public enum ContentDocument: Equatable, Sendable {
             }
         }
 
-        /// The reaction / edit / pin fields (MSGR-5.7-IOS) and the own-device `sentSync` copy (MSGR-7.3-IOS); kept
-        /// out of `init` for its complexity limit.
+        /// The reaction / edit / pin fields (MSGR-5.7-IOS), the own-device `sentSync` copy (MSGR-7.3-IOS) and the
+        /// linked-state documents (MSGR-7.4-IOS); kept out of `init` for its complexity limit.
         private mutating func setInteraction(_ document: ContentDocument) {
             switch document {
             case let .sentSync(destinationAci, timestamp, content):
@@ -239,6 +227,8 @@ public enum ContentDocument: Equatable, Sendable {
                 targetTimestamp = target.timestamp
                 targetAuthorAci = target.authorAci
                 self.unpin = unpin
+            case .snapshotRequest, .snapshotChunk:
+                ContentDocument.setLinkedState(document, on: &self)
             default:
                 break
             }
@@ -313,6 +303,10 @@ public enum ContentDocument: Equatable, Sendable {
                 if let call = ContentDocument.call(in: self) {
                     return .call(call)
                 }
+            case "snapshotRequest", "snapshotChunk":
+                if let linked = ContentDocument.linkedState(in: self) {
+                    return linked
+                }
             default:
                 break
             }
@@ -342,39 +336,40 @@ public enum ContentDocument: Equatable, Sendable {
     }
 }
 
-/// The call-signaling fields of `Wire` (MSGR-8.3-IOS), kept out of the enum body for its length limit.
-extension ContentDocument {
-    private static func setCall(_ call: CallContent, on wire: inout Wire) {
-        wire.kind = "call"
-        wire.callId = call.callId
-        wire.type = call.type.rawValue
-        wire.sdp = call.sdp
-        wire.candidates = call.candidates
-        wire.video = call.video
-        wire.reason = call.reason
+/// The quote and target value types, kept out of the enum body for its length limit (MSGR-7.4-IOS moved them).
+public extension ContentDocument {
+    /// The quoted message a text refers to.
+    struct Quote: Codable, Equatable, Sendable {
+        public let timestamp: Int64
+        public let authorAci: String
+        public let text: String
+
+        public init(timestamp: Int64, authorAci: String, text: String) {
+            self.timestamp = timestamp
+            self.authorAci = authorAci
+            self.text = text
+        }
     }
 
-    /// `wire`'s call when every field satisfies `CallContent`'s invariants (`video` is required).
-    private static func call(in wire: Wire) -> CallContent? {
-        guard let callId = wire.callId, let type = wire.type.flatMap(CallContent.SignalType.init(rawValue:)),
-              let video = wire.video else { return nil }
-        return CallContent(
-            callId: callId,
-            type: type,
-            sdp: wire.sdp,
-            candidates: wire.candidates,
-            video: video,
-            reason: wire.reason
-        )
+    /// The message a reaction or pin refers to: its content timestamp and its author's aci (lowercase UUID).
+    struct Target: Equatable, Sendable {
+        public let timestamp: Int64
+        public let authorAci: String
+
+        public init(timestamp: Int64, authorAci: String) {
+            self.timestamp = timestamp
+            self.authorAci = authorAci
+        }
     }
 }
 
 /// The wire helpers `Wire` holds, kept out of the enum body for its length limit (`LenientString` and the
-/// `linkPreview` field's types live in ContentDocument+LinkPreview.swift).
+/// `linkPreview` field's types live in ContentDocument+LinkPreview.swift; the call fields' in CallContent.swift, the
+/// linked-state fields' in ContentDocument+LinkedState.swift).
 extension ContentDocument {
     /// A nested document (`sentSync`'s `content`): a class, so `Wire` can hold one of its own kind. It encodes and
     /// decodes as the bare nested object.
-    private final class Nested: Codable {
+    final class Nested: Codable {
         let wire: Wire
 
         init(_ wire: Wire) {

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "msgr-linked-initial-state-v1",
+  "title": "msgr linked-device initial state, v1 (MSGR-7.4-IOS producer)",
+  "description": "The canonical document the phone (device 1) sends a newly linked device of the same account, split into snapshotChunk documents inside LibSignalClient sync envelopes. CLOSED: every object rejects unknown properties. Absent optionals are omitted, never null. Data fields are standard padded base64. Arrays are sorted by merge key (contacts.aci, groups.groupId, conversations.id), which are unique. See docs/linked-initial-state.md; producer bytes in Tests/Fixtures/linked-initial-state-vector.json.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "contacts", "groups", "conversations", "settings"],
+  "properties": {
+    "v": { "type": "integer", "description": "Always 1." },
+    "contacts": { "type": "array", "items": { "$ref": "#/$defs/contact" } },
+    "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } },
+    "conversations": { "type": "array", "items": { "$ref": "#/$defs/conversation" } },
+    "settings": { "$ref": "#/$defs/settings" }
+  },
+  "$defs": {
+    "contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aci", "numberHashes"],
+      "properties": {
+        "aci": { "type": "string", "description": "Lowercase UUID; merge key." },
+        "numberHashes": { "type": "array", "items": { "type": "string" }, "description": "Base64 HMAC-SHA256 discovery hashes, sorted; never a number." },
+        "profileKey": { "type": "string", "description": "Base64 of the peer's 32-byte profile key; omitted when unknown." },
+        "username": { "type": "string", "description": "The validated username used to reach the peer; omitted when none." }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["addMembers", "editInfo", "pinMessages", "sendMessages"],
+      "properties": {
+        "addMembers": { "type": "string", "enum": ["admins", "members"] },
+        "editInfo": { "type": "string", "enum": ["admins", "members"] },
+        "pinMessages": { "type": "string", "enum": ["admins", "members"] },
+        "sendMessages": { "type": "string", "enum": ["admins", "members"] }
+      }
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aci", "role"],
+      "properties": {
+        "aci": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "member", "pending"] }
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["groupId", "key", "revision", "description", "timerSeconds", "permissions", "inviteLinkApproval", "members"],
+      "properties": {
+        "groupId": { "type": "string", "description": "The server's lowercase group id; merge key. Only groups this account is a server-confirmed member of." },
+        "key": { "type": "string", "description": "Base64 of the 32-byte group key." },
+        "revision": { "type": "integer" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "timerSeconds": { "type": "integer" },
+        "permissions": { "$ref": "#/$defs/permissions" },
+        "inviteLinkId": { "type": "string" },
+        "inviteLinkApproval": { "type": "boolean" },
+        "members": { "type": "array", "items": { "$ref": "#/$defs/member" }, "description": "Roster order." }
+      }
+    },
+    "conversation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "timerSeconds", "pinned", "blocked", "requestState"],
+      "properties": {
+        "id": { "type": "string", "description": "The phone's conversation id; merge key." },
+        "kind": { "type": "string", "enum": ["direct", "group", "noteToSelf"] },
+        "recipientAci": { "type": "string", "description": "Present only for kind direct." },
+        "groupId": { "type": "string", "description": "Present only for kind group; always one of groups[].groupId." },
+        "title": { "type": "string" },
+        "timerSeconds": { "type": "integer", "description": "0 = off." },
+        "pinned": { "type": "boolean" },
+        "blocked": { "type": "boolean" },
+        "requestState": { "type": "string", "enum": ["accepted", "pending"] }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["readReceipts", "typingIndicators", "linkPreviews", "defaultTimerSeconds", "numberVisibility", "findByNumber"],
+      "properties": {
+        "readReceipts": { "type": "boolean" },
+        "typingIndicators": { "type": "boolean" },
+        "linkPreviews": { "type": "boolean" },
+        "defaultTimerSeconds": { "type": "integer" },
+        "numberVisibility": { "type": "string", "enum": ["nobody", "myContacts", "everyone"] },
+        "findByNumber": { "type": "string", "enum": ["everyone", "nobody"] },
+        "username": { "type": "string" }
+      }
+    },
+    "snapshotRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["snapshotRequest"] },
+        "timestamp": { "type": "integer" }
+      }
+    },
+    "snapshotChunk": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "snapshotId", "index", "total", "data"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["snapshotChunk"] },
+        "timestamp": { "type": "integer", "description": "The response's time (ms); orders responses with snapshotId." },
+        "snapshotId": { "type": "string", "description": "Lowercase UUID, fresh per response." },
+        "index": { "type": "integer", "description": "0-based; < total." },
+        "total": { "type": "integer", "description": "1..1024; the bounded completion marker." },
+        "data": { "type": "string", "description": "Base64 of 1..32768 consecutive snapshot bytes." }
+      }
+    }
+  }
+}
