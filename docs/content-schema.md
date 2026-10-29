@@ -25,6 +25,8 @@ reactions, edits and pins MSGR-5.7-IOS; groups MSGR-6.3-IOS; `sentSync` MSGR-7.3
 | `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds` | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
 | `call` | `v`, `kind`, `callId`, `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"` \| `"busy"`, `video`, optional `sdp`, optional `candidates` = `[{candidate, sdpMLineIndex, sdpMid}]`, optional `reason` | MSGR-8.3-IOS / MSGR-8.2-ANDROID call signaling (see "Calls" below). `callId` is a lowercase UUID that correlates every step of one call. `offer` / `answer` carry a non-empty `sdp` (the full session description, its DTLS fingerprint included) and no `candidates`; `ice` carries one or more trickled `candidates` and no `sdp`; `hangup` / `busy` carry neither. `reason` is written only on a `hangup` that is not a plain hang-up (`"timeout"`). `video` is always written. Anything else is Unsupported. |
 | `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
+| `snapshotRequest` | `v`, `kind`, `timestamp` | MSGR-7.4-IOS: a linked device of this account asks the primary (device 1) for the initial linked-device state. Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else it is Unsupported. See `docs/linked-initial-state.md`. |
+| `snapshotChunk` | `v`, `kind`, `timestamp`, `snapshotId`, `index`, `total`, `data` | MSGR-7.4-IOS: one consecutive byte range (`data`, standard base64, 1 – 32768 bytes) of the canonical `msgr-linked-initial-state-v1` document, sent by the primary in envelope type `sync` to the requesting device only. `snapshotId` is a lowercase UUID naming one response; `index` is 0-based and `total` (1 – 1024) is the bounded completion marker. Anything out of range is Unsupported. See `docs/linked-initial-state.md`. |
 
 `v` is always `1`. `remove` and `unpin` are always written; a reader treats an absent one as `false`. A reaction or pin
 names a message by (`targetTimestamp`, `targetAuthorAci`): in a 1:1 chat the author is either the sender of the
@@ -443,6 +445,27 @@ Padded length: 160 bytes.
 ```
 
 (97 bytes before padding.)
+
+### Linked-state snapshot request
+
+Padded length: 160 bytes.
+
+```json
+{"kind":"snapshotRequest","timestamp":1800000900000,"v":1}
+```
+
+(58 bytes before padding.)
+
+### Linked-state snapshot chunk
+
+Padded length: 160 bytes.
+
+```json
+{"data":"eyJ2IjoxfQ==","index":0,"kind":"snapshotChunk","snapshotId":"5b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e","timestamp":1800000900000,"total":1,"v":1}
+```
+
+(150 bytes before padding; `data` is standard base64 of the snapshot bytes `{"v":1}` — a real snapshot is
+`docs/linked-initial-state.md`'s document.)
 
 ### Unknown kind (stored as an Unsupported system row)
 

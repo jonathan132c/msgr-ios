@@ -1,0 +1,58 @@
+{
+  "ticket": "MSGR-7.4-IOS",
+  "contract": "msgr-linked-initial-state-v1",
+  "run": "green",
+  "mutation": "the consumer mirrors every producer field and wire fact",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-7.4-IOS",
+    "--worktree",
+    "<scratch worktree-green>"
+  ],
+  "exit": 0,
+  "expectedExit": 0,
+  "verdict": {
+    "key": "MSGR-7.4-IOS",
+    "contracts": [
+      {
+        "name": "msgr-linked-initial-state-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": false,
+    "breaking_consumers": [],
+    "details": [],
+    "severity": "safe",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-7.4-IOS",
+    "producerSource": "this round's candidate proposal (worktree contracts/msgr-7-4-ios.yaml)",
+    "producersOfNameInStore": [],
+    "consumersOfName": [
+      "MSGR-12.7-DESKTOP"
+    ],
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": false,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-12.7-DESKTOP",
+      "label": "expectation-fixture",
+      "record": "consumer-green.yaml",
+      "sha256": "bd88c0dffdf1d4f01643077dde7af4df88be61e2fd4e5106c3e1e5816adeefa0"
+    }
+  ],
+  "sha256": {
+    "producerYaml": "61a2e42df203c2312f51094145fcbcc65a0c0a454d62d97c917f5f6332f181f0",
+    "consumerYaml": "bd88c0dffdf1d4f01643077dde7af4df88be61e2fd4e5106c3e1e5816adeefa0",
+    "schemaJson": "66e01d1c482e279d29c968204f1592c8ad2a61da4a9c6b1945bab6d371d26025"
+  },
+  "passed": true,
+  "countsAsCompatibility": true
+}

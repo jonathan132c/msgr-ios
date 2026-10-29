@@ -1072,3 +1072,57 @@ passed)
 | Job conclusions | |
 | Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
 | `main` cron line and workflow `state` | |
+
+## MSGR-17.1-IOS — AC2: full-suite nightly canary at the repair commit
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> Given the nightly workflow, when a full-suite canary runs at the repair commit, then all required jobs pass and its
+> producer receipt identifies that commit; the default-branch schedule is configured and enabled.
+
+Already proven locally before merge (automated, not this step): `make nightly-check`
+(`.github/testflight/test_ui_nightly.py`, part of `make gate-checks` and CI's `release-config` job) asserts the
+checked-in `ui-regression-nightly.yml` has a valid cron schedule and `workflow_dispatch`, calls the whole reusable
+gate exactly once and unconditionally, that a non-PR run selects `UI_TEST_MODE=full`, that the simulator leg writes
+`build/ui-selection.json` and always uploads it as `ui-regression-receipt-<attempt>`, and that the receipt records
+`head` and `workflowRun`. What only GitHub can show is the run itself and the workflow's enabled state.
+
+**Required identity:** the repair commit `<sha>` = the MSGR-17.1-IOS commit as pushed (the PR head, and after merge
+the squash commit on `main`); record which one was run. A run at any other SHA does not count.
+
+**Actions**
+
+1. `REPO=jonathan132c/msgr-ios; SHA=<repair commit>; BRANCH=<branch whose head is SHA>`;
+   confirm `gh api repos/$REPO/commits/$BRANCH --jq .sha` prints `$SHA`.
+2. Dispatch the canary: `gh workflow run ui-regression-nightly.yml --repo $REPO --ref $BRANCH`.
+3. Find it: `gh run list --repo $REPO --workflow ui-regression-nightly.yml --branch $BRANCH --event workflow_dispatch
+   --json databaseId,headSha,status,conclusion,url --limit 5`; take the newest run whose `headSha` is `$SHA` as `RUN`.
+4. Wait for it: `gh run watch $RUN --repo $REPO --exit-status` (exit 0 only if it concluded `success`).
+5. Jobs: `gh run view $RUN --repo $REPO --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`.
+6. Receipt: `gh run download $RUN --repo $REPO --pattern 'ui-regression-receipt-*'
+   --dir docs/evidence/msgr-17-1-ios/canary-$RUN`, then
+   `jq '{mode, head, dirty, workflowRun, complete, exitCode}' docs/evidence/msgr-17-1-ios/canary-$RUN/*/ui-selection.json`.
+7. Default-branch schedule: `gh api "repos/$REPO/contents/.github/workflows/ui-regression-nightly.yml?ref=main"
+   --jq .content | base64 -d | grep -A2 'schedule:'` and
+   `gh api repos/$REPO/actions/workflows/ui-regression-nightly.yml --jq '{state, path}'`.
+
+**Expected observation**
+
+- Step 4 exits 0; step 5 lists `full / release-config`, `full / package`, `full / simulator` and `full / build`, every
+  one `success`.
+- Step 6 prints `"mode": "full"`, `"head": "<SHA>"`, `"workflowRun": "<RUN>"`, `"complete": true`, `"exitCode": 0`
+  (record `dirty` as printed; on the runner it reflects only generated, untracked build inputs).
+- Step 7 shows a `cron:` line under `schedule:` on `main` and `"state": "active"`.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-17-1-ios/canary-<RUN>/`; a blank field means not observed, never
+passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Repair commit SHA run (PR head or `main` squash) | |
+| Canary run URL and id | |
+| Job conclusions (release-config, package, simulator, build) | |
+| Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
+| `main` cron line and workflow `state` | |

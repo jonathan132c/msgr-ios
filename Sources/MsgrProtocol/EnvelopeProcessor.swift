@@ -73,6 +73,8 @@ public actor EnvelopeProcessor {
     let localDeviceId: Int
     /// Where decrypted call signaling goes after its envelope committed (MSGR-8.3-IOS: the shell's `CallCoordinator`).
     var callHandler: (any CallEnvelopeHandling)?
+    /// Where an own device's linked-state request goes after its envelope committed (MSGR-7.4-IOS).
+    var snapshotHandler: (any SnapshotRequestHandling)?
 
     /// `localAci` / `localDeviceId` are this device's credential identifiers (the address envelopes are encrypted to).
     public init(
@@ -82,7 +84,8 @@ public actor EnvelopeProcessor {
         localAci: String,
         localDeviceId: Int,
         clock: PreKeyClock = .system,
-        callHandler: (any CallEnvelopeHandling)? = nil
+        callHandler: (any CallEnvelopeHandling)? = nil,
+        snapshotHandler: (any SnapshotRequestHandling)? = nil
     ) {
         self.store = store
         self.messages = messages
@@ -91,6 +94,7 @@ public actor EnvelopeProcessor {
         self.localDeviceId = localDeviceId
         self.clock = clock
         self.callHandler = callHandler
+        self.snapshotHandler = snapshotHandler
     }
 
     /// The own-device sync envelope type (MSGR-7.3-IOS).
@@ -117,9 +121,9 @@ public actor EnvelopeProcessor {
         switch try applyAtomically(envelope) {
         case .droppedFromBlocked:
             return .droppedFromBlocked
-        case let .call(content):
-            // Committed (only the guid): the coordinator acts on it now, and the caller acks once this returns.
-            await callHandler?.receive(IncomingCallSignal(envelope: envelope, content: content))
+        case let .handOff(handOff):
+            // Committed (only the guid): the handler acts on it now, and the caller acks once this returns.
+            await deliver(handOff, from: envelope)
             return .applied(.ignored)
         case let .applied(outcome, contentTimestamp):
             applied = outcome
@@ -169,8 +173,8 @@ public actor EnvelopeProcessor {
     private enum AtomicApply {
         case applied(IncomingApplyOutcome, timestamp: Int64?)
         case droppedFromBlocked
-        /// A call-signaling step (MSGR-8.3-IOS): only its guid was recorded; it goes to `callHandler` after commit.
-        case call(CallContent)
+        /// A call step (MSGR-8.3-IOS) or linked-state request (MSGR-7.4-IOS): guid only, handed off after commit.
+        case handOff(HandOff)
     }
 
     /// No await or network work inside this boundary: every protocol callback and message write uses its context.
@@ -188,8 +192,8 @@ public actor EnvelopeProcessor {
                     return .droppedFromBlocked
                 case .recordedOnly:
                     return .applied(.ignored, timestamp: nil)
-                case let .call(call):
-                    return .call(call)
+                case let .handOff(handOff):
+                    return .handOff(handOff)
                 case let .content(decrypted):
                     content = decrypted
                 }
@@ -244,15 +248,15 @@ public actor EnvelopeProcessor {
     }
 
     /// What `decryptedContent` found in one decrypted envelope.
-    private enum Decrypted {
+    enum Decrypted {
         /// Apply this content.
         case content(IncomingContent)
         /// A blocked sender's envelope; its guid alone was recorded (MSGR-5.7-IOS).
         case blocked
         /// A `sync` without a `sentSync` text (MSGR-7.3-IOS) or a non-call `call` (MSGR-8.3-IOS); guid alone recorded.
         case recordedOnly
-        /// A 1:1 call-signaling step (MSGR-8.3-IOS); its guid alone was recorded, no message row is written.
-        case call(CallContent)
+        /// A call step (MSGR-8.3-IOS) or own linked-state request (MSGR-7.4-IOS); guid alone recorded, no message row.
+        case handOff(HandOff)
     }
 
     /// Whether `envelope` came from this account's own aci (any of its devices).
@@ -284,19 +288,14 @@ public actor EnvelopeProcessor {
         }
         if case let .call(call) = document {
             try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
-            return .call(call)
+            return .handOff(.call(call))
         }
         if envelope.type == CallEnvelope.type {
             try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
             return .recordedOnly
         }
         if envelope.type == Self.syncType {
-            // `process` already refused a `sync` from any other aci, before decrypting.
-            guard let synced = Self.sentSyncContent(document) else {
-                try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
-                return .recordedOnly
-            }
-            return .content(synced)
+            return try syncContent(document, envelope: envelope, receivedAt: receivedAt, context: context)
         }
         return try .content(
             receiveSenderKey(document, from: source, context: context)

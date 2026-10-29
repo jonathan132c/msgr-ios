@@ -74,23 +74,31 @@ extension AppEnvironment {
         let store = MsgrSignalProtocolStore(database: database, keychain: keychain)
         let messages = MessageStore(database: database, attachmentFiles: attachmentFiles)
         let profileParts = try? hub.parts(for: credential)
+        let sender = MessageSender(
+            store: store,
+            messages: messages,
+            client: client,
+            preferences: { preferences.current() },
+            localProfileKey: { hub.localProfileKey(for: credential) },
+            transport: attachmentTransport,
+            attachmentStore: attachmentStore
+        )
         let processor = EnvelopeProcessor(
             store: store,
             messages: messages,
-            sender: MessageSender(
-                store: store,
-                messages: messages,
-                client: client,
-                preferences: { preferences.current() },
-                localProfileKey: { hub.localProfileKey(for: credential) },
-                transport: attachmentTransport,
-                attachmentStore: attachmentStore
-            ),
+            sender: sender,
             localAci: credential.aci,
             localDeviceId: credential.deviceId,
             // MSGR-8.3-IOS: decrypted call steps go to the process's ONE call coordinator (the same one the call
             // screen drives), after their envelope committed and before it is acked.
-            callHandler: callStack(credential: credential).coordinator
+            callHandler: callStack(credential: credential).coordinator,
+            // MSGR-7.4-IOS: an own linked device's initial-state request is answered from the production stores
+            // (the coordinator itself refuses on any device but the primary and for any requester not on the roster).
+            snapshotHandler: LinkedStateSnapshotCoordinator(
+                sender: sender,
+                inventory: LinkedStateInventoryStore(database: database),
+                client: client
+            )
         )
         let request = try client.webSocketRequest()
         let coordinator = DeliveryCoordinator(

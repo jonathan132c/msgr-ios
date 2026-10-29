@@ -1,0 +1,23 @@
+        public nonisolated func userNotificationCenter(
+            _: UNUserNotificationCenter,
+            didReceive response: UNNotificationResponse
+        ) async {
+            let userInfo = response.notification.request.content.userInfo
+            guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+                  let messageID = userInfo[NotificationRoute.messageKey] as? String
+            else { return }
+            await MainActor.run { NotificationRoute.shared.receive(messageID: messageID) }
+        }
+
+        func implicitMembersAreNotChains(_ state: State, _ items: [Item]) -> Bool {
+            if state == .ready,
+               items.contains(
+                   .init(kind: .text)
+               ) {
+                return true
+            }
+            guard let first = items.first,
+                  first.kind != .text
+            else { return false }
+            return first.kind == .file
+        }
