@@ -39,7 +39,7 @@ final class PushTokenRetryTests: XCTestCase {
         XCTAssertEqual(requests.first?.httpBody, requests.last?.httpBody, "the same token is retried")
         XCTAssertNotNil(requests.last?.value(forHTTPHeaderField: "Authorization"), "the existing authenticated API")
         let body = try XCTUnwrap(requests.last?.httpBody.flatMap { String(data: $0, encoding: .utf8) })
-        XCTAssertEqual(body, #"{"platform":"apns","token":"abcd01"}"#)
+        XCTAssertEqual(body, #"{"alertNotifications":true,"platform":"apns","token":"abcd01"}"#)
         XCTAssertEqual(sleeper.slept, [.seconds(1)])
     }
 
@@ -65,6 +65,22 @@ final class PushTokenRetryTests: XCTestCase {
         XCTAssertFalse(confirmed)
         XCTAssertEqual(server.requests(Self.route).count, 1)
         XCTAssertEqual(sleeper.slept, [])
+    }
+
+    func testAnOlderServerCanKeepRegisteringTheSilentToken() async throws {
+        let server = credentialServer()
+        server.on(Self.route, RouteResponse(status: 400), RouteResponse(status: 204, body: Data()))
+        let confirmed = await model(server, sleeper: RecordingSleeper()).uploadPushToken(Self.token)
+        XCTAssertTrue(confirmed)
+        let requests = server.requests(Self.route)
+        XCTAssertEqual(requests.count, 2)
+        let first = try XCTUnwrap(requests.first?.httpBody)
+        let last = try XCTUnwrap(requests.last?.httpBody)
+        XCTAssertEqual(
+            String(data: first, encoding: .utf8),
+            #"{"alertNotifications":true,"platform":"apns","token":"abcd01"}"#
+        )
+        XCTAssertEqual(String(data: last, encoding: .utf8), #"{"platform":"apns","token":"abcd01"}"#)
     }
 
     func testAnUnconfirmedTokenIsSentAgainOnTheNextForegroundAndAConfirmedOneIsNot() async {

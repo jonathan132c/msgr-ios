@@ -10,9 +10,29 @@ final class NotificationRoute {
     nonisolated static let messageKey = "msgr.local-message-id"
 
     private(set) var pendingMessageID: String?
+    private(set) var pendingInboxRequest: UUID?
+
+    /// A generic remote alert opens Chats after unlock; it cannot name a conversation from encrypted content.
+    func receive(_ tap: MessageNotificationTap) {
+        switch tap {
+        case let .message(messageID):
+            receive(messageID: messageID)
+        case .inbox:
+            pendingMessageID = nil
+            pendingInboxRequest = UUID()
+        }
+    }
+
+    /// Consumed only by the authenticated, unlocked tab view, without touching protected storage.
+    func consumeInboxRequest() -> Bool {
+        guard pendingInboxRequest != nil else { return false }
+        pendingInboxRequest = nil
+        return true
+    }
 
     func receive(messageID: String) {
         guard UUID(uuidString: messageID) != nil else { return }
+        pendingInboxRequest = nil
         pendingMessageID = messageID.lowercased()
     }
 
@@ -31,5 +51,6 @@ final class NotificationRoute {
 
     func clear() {
         pendingMessageID = nil
+        pendingInboxRequest = nil
     }
 }
