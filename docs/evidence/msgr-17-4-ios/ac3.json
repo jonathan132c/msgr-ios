@@ -1,0 +1,52 @@
+{
+  "ticket": "MSGR-17.4-IOS",
+  "criterion": "AC3: Given the observed failure, when its narrow regression assertion runs against the previous code or configuration, then it fails and the repair makes it pass.",
+  "status": "red observed against the pre-fix helper; green observed with the repair (deterministic pair)",
+  "cause": "see failure.json: one lost tap on backup-setup-acknowledge in the first UI test of run 40298473262; the same commit passed run 40179474526",
+  "regression": {
+    "test": "MsgrUITests/BackupSetupUITests/testALostAcknowledgmentTapStillReachesStepThree",
+    "file": "UITests/MsgrUITests/BackupSetupUITests.swift:116",
+    "injection": "continueToConfirmation(in:tap:) takes the acknowledgment tap as a parameter (the real XCUIElement.tap by default). The regression passes a tap that does nothing the first time and taps for real afterwards: the remote failure's state (box still 'Not checked' after the first tap) reproduced on every run instead of by chance.",
+    "assertions": [
+      "UITests/MsgrUITests/BackupSetupUITests.swift:166 XCTAssertTrue(wait(turnOn, \"isEnabled == true\"), \"Turn on backups never enabled\") - the same assertion that failed remotely at :143",
+      "taps == 2 (the lost tap was repeated exactly once)",
+      "backup-setup-step reads 'Secure backups · step 3 of 3'"
+    ]
+  },
+  "producer": {
+    "cwd": "subprojects/repos/.worktrees/ios-msgr-17-4-ios",
+    "base": "4caa715b564cb7bc782825a7605adad9f266418f",
+    "build": "make uitest-build SIMULATOR=\"iPhone 17\" IOS_VERSION=26.2",
+    "argv": [
+      "xcodebuild", "test-without-building", "-workspace", "xcode/Msgr.xcworkspace", "-scheme", "Msgr",
+      "-destination", "platform=iOS Simulator,name=iPhone 17,OS=26.2", "-derivedDataPath", ".build/DerivedData",
+      "-resultBundlePath", "<per run, below>", "-parallel-testing-enabled", "NO", "<-only-testing, per run>"
+    ],
+    "wrapper": "python3 .claude/hooks/test_lifecycle.py run --mode mutate --resource device (kit root)"
+  },
+  "runs": [
+    {
+      "tree": "pre-fix helper: continueToConfirmation's check(element, tap: tap) replaced by the previous single tap(element(\"backup-setup-acknowledge\")) followed by the unchanged Turn on wait; app code and the new regression test unchanged; rebuilt with the build command above",
+      "phase": "ac3-red",
+      "onlyTesting": "MsgrUITests/BackupSetupUITests/testALostAcknowledgmentTapStillReachesStepThree",
+      "resultBundle": ".build/msgr-17-4-ios-ac3-red.xcresult",
+      "exitCode": 65,
+      "result": "Executed 1 test, with 1 failure; BackupSetupUITests.swift:166: XCTAssertTrue failed - Turn on backups never enabled (23.741 s); ** TEST EXECUTE FAILED **"
+    },
+    {
+      "tree": "repair (BackupSetupUITests.check(_:tap:) restored), rebuilt with the build command above",
+      "phase": "ac3-green",
+      "onlyTesting": "MsgrUITests/BackupSetupUITests",
+      "resultBundle": ".build/msgr-17-4-ios-ac3-green.xcresult",
+      "exitCode": 0,
+      "result": "Executed 4 tests, with 0 failures; testALostAcknowledgmentTapStillReachesStepThree passed (28.549 s), testARefusedRegistrationLeavesThePrivacyRowOff passed (32.859 s), testStepThreeNeedsTheFourAskedGroupsThenPrivacyReadsPendingFirstBackup passed (35.311 s), testStepTwoShowsTheKeyAndGatesTurnOnBackupsOnTheAcknowledgment passed (29.102 s)"
+    }
+  ],
+  "earlierAttempt": "Before the injection seam, the unmodified pre-fix test passed locally (3 tests, 0 failures): the lost tap is nondeterministic on a real simulator, which is why the regression injects it.",
+  "remoteRed": {
+    "run": 40298473262,
+    "assertion": "UITests/MsgrUITests/BackupSetupUITests.swift:143 XCTAssertTrue failed (Turn on backups never enabled) at 4caa715b",
+    "receiptExitCode": 65
+  },
+  "notClaimed": "The injected lost tap models the observed state (a tap the box did not receive), not the simulator-level reason the remote tap was lost. The live full-suite runs stay pending in docs/manual-tests.md (MSGR-17.4-IOS - AC1, AC2)."
+}

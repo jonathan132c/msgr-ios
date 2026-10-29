@@ -962,3 +962,113 @@ adds what they cannot: the real server, the real Keychain, the real pasteboard, 
 - The recovery key appears nowhere in the Xcode console, the device log, the server log or the app's sandbox
   (`grep -r` for one of its groups over `xcrun simctl get_app_container booted com.jonathanecole.msgr data` finds
   nothing).
+
+## MSGR-17.4-IOS — AC1: TestFlight full gate at the repair commit
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> Given the failure evidence, when gh workflow run testflight.yml runs at the repair commit, then the full suite passes.
+
+Failure evidence: TestFlight run 32, <https://github.com/jonathan132c/msgr-ios/actions/runs/40298473262> (`schedule`,
+`main` @ `4caa715b564cb7bc782825a7605adad9f266418f`), failed jobs `regression / simulator` and its aggregator
+`regression / build`; incident `27df7693ad19eef53ac46f47`. The one failing test was
+`BackupSetupUITests/testARefusedRegistrationLeavesThePrivacyRowOff` (a lost tap on the acknowledgment; the same commit
+passed run 40179474526), recorded in `docs/evidence/msgr-17-4-ios/failure.json` and `ac3.json`. Verified locally
+before merge (automated, not this step): `BackupSetupUITests` on iPhone 17 (iOS 26.2) with the repaired helper, the
+repo gate `make gate UI_TEST_MODE=full` and `python3 -m unittest discover -s .github/testflight -p 'test_*.py'` (CI's
+`release-config` job). What only GitHub can show is the hosted macos-26 / Xcode 26.6 / iPhone 17 (iOS 26.2) simulator
+job, the self-hosted archive and the App Store Connect upload.
+
+**Required identity:** the repair commit `<sha>` = the MSGR-17.4-IOS commit as pushed (the PR head, and after merge
+the squash commit on `main`); record which one was run. A run at any other SHA does not count.
+
+**Actions**
+
+1. `REPO=jonathan132c/msgr-ios; SHA=<repair commit>; BRANCH=<branch whose head is SHA>`;
+   confirm `gh api repos/$REPO/commits/$BRANCH --jq .sha` prints `$SHA`.
+2. Dispatch: `gh workflow run testflight.yml --repo $REPO --ref $BRANCH` (no inputs: a new upload, so `regression`
+   runs).
+3. Find it: `gh run list --repo $REPO --workflow testflight.yml --branch $BRANCH --event workflow_dispatch
+   --json databaseId,headSha,status,conclusion,url --limit 5`; take the newest run whose `headSha` is `$SHA` as `RUN`.
+4. Wait for it: `gh run watch $RUN --repo $REPO --exit-status` (exit 0 only if it concluded `success`).
+5. Jobs: `gh run view $RUN --repo $REPO --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`.
+6. Results: `gh run download $RUN --repo $REPO --pattern 'simulator-results' --dir
+   docs/evidence/msgr-17-4-ios/testflight-$RUN`, then
+   `jq '{mode, head, workflowRun, complete, exitCode}' docs/evidence/msgr-17-4-ios/testflight-$RUN/*/ui-selection.json`
+   and `xcrun xcresulttool get test-results summary --path
+   docs/evidence/msgr-17-4-ios/testflight-$RUN/simulator-results/simulator.xcresult`.
+
+**Expected observation**
+
+- Step 4 exits 0; step 5 lists `version`, `regression / release-config`, `regression / package`,
+  `regression / simulator`, `regression / build`, `upload` and `distribute`, every one `success`.
+- Step 6 prints `"mode": "full"`, `"head": "<SHA>"`, `"workflowRun": "<RUN>"`, `"complete": true`, `"exitCode": 0`, and
+  the xcresult summary reports `"result": "Passed"` with 0 failed tests.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-17-4-ios/testflight-<RUN>/`; a blank field means not observed,
+never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Repair commit SHA run (PR head or `main` squash) | |
+| TestFlight run URL and id | |
+| Job conclusions (version, release-config, package, simulator, build, upload, distribute) | |
+| Receipt `mode` / `head` / `workflowRun` / `complete` / `exitCode` | |
+| xcresult result / failed-test count | |
+
+## MSGR-17.4-IOS — AC2: full-suite nightly canary at the repair commit
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> Given the nightly workflow, when a full-suite canary runs at the repair commit, then all required jobs pass and its
+> producer receipt identifies that commit; the default-branch schedule is configured and enabled.
+
+Already proven locally before merge (automated, not this step): `.github/testflight/test_schedule.py` (CI's
+`release-config` job) asserts `testflight.yml` carries `schedule: cron '0 9 * * *'` and `workflow_dispatch`, calls the
+reusable gate, and that a non-PR run selects `UI_TEST_MODE=full`; it goes red on a copy without the schedule. The
+producer receipt is `build/ui-selection.json`, uploaded by the gate's `simulator` job as `ui-regression-receipt-<attempt>`
+and written by `scripts/ci/ui-tests.py` with `head` and `workflowRun`. What only GitHub can show is the run itself and
+the workflow's enabled state.
+
+**Required identity:** the repair commit `<sha>` = the MSGR-17.4-IOS commit as pushed (the PR head, and after merge
+the squash commit on `main`); record which one was run. A run at any other SHA does not count.
+
+**Actions**
+
+1. `REPO=jonathan132c/msgr-ios; SHA=<repair commit>; BRANCH=<branch whose head is SHA>`;
+   confirm `gh api repos/$REPO/commits/$BRANCH --jq .sha` prints `$SHA`.
+2. Dispatch the canary: `gh workflow run ui-regression-nightly.yml --repo $REPO --ref $BRANCH` when that workflow
+   exists on `$BRANCH` (MSGR-17.1-IOS); otherwise the nightly is `testflight.yml` itself:
+   `gh workflow run testflight.yml --repo $REPO --ref $BRANCH`. Record which workflow was dispatched as `WF`.
+3. Find it: `gh run list --repo $REPO --workflow $WF --branch $BRANCH --event workflow_dispatch
+   --json databaseId,headSha,status,conclusion,url --limit 5`; take the newest run whose `headSha` is `$SHA` as `RUN`.
+4. Wait for it: `gh run watch $RUN --repo $REPO --exit-status`.
+5. Jobs: `gh run view $RUN --repo $REPO --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`.
+6. Receipt: `gh run download $RUN --repo $REPO --pattern 'ui-regression-receipt-*'
+   --dir docs/evidence/msgr-17-4-ios/canary-$RUN`, then
+   `jq '{mode, head, dirty, workflowRun, complete, exitCode}' docs/evidence/msgr-17-4-ios/canary-$RUN/*/ui-selection.json`.
+7. Default-branch schedule: `gh api "repos/$REPO/contents/.github/workflows/$WF?ref=main" --jq .content | base64 -d
+   | grep -A2 'schedule:'` and `gh api repos/$REPO/actions/workflows/$WF --jq '{state, path}'`.
+
+**Expected observation**
+
+- Step 4 exits 0; step 5 lists every job of `$WF` (for `testflight.yml`: `version`, the four `regression / …` jobs,
+  `upload`, `distribute`) `success`.
+- Step 6 prints `"mode": "full"`, `"head": "<SHA>"`, `"workflowRun": "<RUN>"`, `"complete": true`, `"exitCode": 0`
+  (record `dirty` as printed).
+- Step 7 shows a `cron:` line under `schedule:` on `main` and `"state": "active"`.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-17-4-ios/canary-<RUN>/`; a blank field means not observed, never
+passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Repair commit SHA run (PR head or `main` squash) | |
+| Workflow dispatched (`WF`), canary run URL and id | |
+| Job conclusions | |
+| Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
+| `main` cron line and workflow `state` | |

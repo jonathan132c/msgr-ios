@@ -107,6 +107,25 @@ final class BackupSetupUITests: XCTestCase {
         XCTAssertTrue(Self.wait(Self.element("privacy-row-secure-backups", in: app), "value == 'Off'"))
     }
 
+    /// MSGR-17.4-IOS AC3: run 40298473262's failure made deterministic. There the first tap on the acknowledgment was
+    /// synthesized but the box never received it, so it stayed "Not checked" and Turn on backups never enabled. Here
+    /// the first tap is dropped on purpose (the injected `tap` does nothing the first time); every later tap is real.
+    /// Against the pre-fix helper, which tapped once and waited only on Turn on backups, this fails at
+    /// `continueToConfirmation`'s "Turn on backups never enabled"; with `check(_:tap:)` it reaches step 3.
+    @MainActor
+    func testALostAcknowledgmentTapStillReachesStepThree() {
+        let app = Self.openSetup()
+        var taps = 0
+        Self.continueToConfirmation(in: app) { acknowledge in
+            taps += 1
+            if taps > 1 {
+                acknowledge.tap()
+            }
+        }
+        XCTAssertEqual(taps, 2, "the lost tap was not repeated exactly once")
+        XCTAssertEqual(app.staticTexts["backup-setup-step"].label, "Secure backups · step 3 of 3")
+    }
+
     // MARK: - Helpers
 
     @MainActor
@@ -136,16 +155,38 @@ final class BackupSetupUITests: XCTestCase {
         return app
     }
 
+    /// `tap` is how the acknowledgment is tapped: the real tap by default; the AC3 regression injects a lost one.
     @MainActor
-    private static func continueToConfirmation(in app: XCUIApplication) {
-        element("backup-setup-acknowledge", in: app).tap()
+    private static func continueToConfirmation(
+        in app: XCUIApplication,
+        tap: @MainActor (XCUIElement) -> Void = { $0.tap() }
+    ) {
+        check(element("backup-setup-acknowledge", in: app), tap: tap)
         let turnOn = element("backup-setup-turn-on", in: app)
-        XCTAssertTrue(wait(turnOn, "isEnabled == true"))
+        XCTAssertTrue(wait(turnOn, "isEnabled == true"), "Turn on backups never enabled")
         turnOn.tap()
         XCTAssertTrue(
             app.textFields["backup-setup-confirm-field-0"].waitForExistence(timeout: 5),
             "step 3 never opened"
         )
+    }
+
+    /// Checks the acknowledgment and waits on ITS OWN state ("Checked"), not only on Turn on backups downstream.
+    /// MSGR-17.4-IOS: in TestFlight run 40298473262 the first UI test of a cold simulator run lost this one tap — the
+    /// event was synthesized and the app went idle, but the box stayed "Not checked", so Turn on backups never enabled
+    /// (the same commit passed the night before, run 40179474526). A tap the box demonstrably did not receive is
+    /// repeated once; a box that never reads Checked still fails here, and the caller still asserts the gate.
+    /// `testALostAcknowledgmentTapStillReachesStepThree` pins that repeat with an injected lost tap.
+    @MainActor
+    private static func check(_ acknowledge: XCUIElement, tap: @MainActor (XCUIElement) -> Void) {
+        for attempt in 1 ... 2 {
+            XCTAssertEqual(acknowledge.value as? String, "Not checked", "attempt \(attempt) found the box already set")
+            tap(acknowledge)
+            if wait(acknowledge, "value == 'Checked'") {
+                return
+            }
+        }
+        XCTFail("the acknowledgment never read Checked")
     }
 
     @MainActor
