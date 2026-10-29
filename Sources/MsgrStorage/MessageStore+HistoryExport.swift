@@ -102,7 +102,8 @@ public extension MessageStore {
     /// Every text message of every conversation (oldest first, then insertion order — a stable order, so a resumed
     /// archive lists each entry once) and exactly the eligible media of messages at or after `mediaCutoff`. Media
     /// older than the cutoff, pending, failed, consumed or view-once files and link-preview thumbnails stay on the
-    /// phone. System rows are local notices and are not carried.
+    /// phone. System rows are local notices and are not carried, nor are disappearing messages or their files
+    /// (`notDisappearing`).
     func historyExport(mediaCutoff: Int64) throws(MsgrStorageError) -> HistoryExport {
         try read { db in
             try HistoryExport(
@@ -116,6 +117,11 @@ public extension MessageStore {
 }
 
 extension MessageStore {
+    /// A disappearing message (MSGR-5.3-IOS) never leaves the phone in a history transfer: the archive carries
+    /// no timer, so a timed row would be permanent on the linked device. Out: any row counting down (`expires_at`
+    /// set, even one already expired but not yet swept) or carrying a timer still waiting for its read; 0 is Off.
+    static let notDisappearing = "m.expires_at IS NULL AND COALESCE(m.expire_timer_seconds, 0) = 0"
+
     static func exportConversations(_ db: Database) throws -> [HistoryExportConversation] {
         try Row.fetchAll(
             db,
@@ -135,8 +141,8 @@ extension MessageStore {
         try Row.fetchAll(
             db,
             sql: """
-            SELECT id, conversation_id, timestamp, direction, sender_aci, body FROM messages
-            WHERE kind = 'text' ORDER BY timestamp, rowid
+            SELECT m.id, m.conversation_id, m.timestamp, m.direction, m.sender_aci, m.body FROM messages m
+            WHERE m.kind = 'text' AND \(notDisappearing) ORDER BY m.timestamp, m.rowid
             """
         ).map { row throws -> HistoryExportMessage in
             guard let direction = MessageDirection(rawValue: row["direction"]) else {
@@ -163,7 +169,7 @@ extension MessageStore {
             FROM attachments a JOIN messages m ON m.id = a.message_id
             WHERE a.role = '\(fileRole)' AND a.state = 'stored' AND a.view_once = 0 AND m.kind = 'text'
                 AND m.timestamp >= ? AND a.local_file IS NOT NULL AND a.file_key IS NOT NULL
-                AND a.file_nonce IS NOT NULL
+                AND a.file_nonce IS NOT NULL AND \(notDisappearing)
             ORDER BY m.timestamp, m.rowid, a.position
             """,
             arguments: [cutoff]

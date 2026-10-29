@@ -29,6 +29,9 @@ The v1 provisioning envelope (`docs/provisioning.md`) is unchanged: it never car
 
 - **All text**: every `kind = 'text'` message of every conversation (message requests included), oldest first, each
   once. System rows are local notices and are not carried. Attachment messages are text entries (body = caption).
+- **Never disappearing messages**: the manifest has no timer or expiry, so a message with a disappearing-message timer
+  (`expire_timer_seconds` non-zero, even while it waits to be read) or an expiry (`expires_at` set, including one
+  already past but not yet swept) stays on the phone with its files; a timer of 0 (Off) is an ordinary message.
 - **Media of the last 45 days**: `mediaCutoff = linkSessionStart − 45 × 86 400 000 ms`; a file is carried when its
   MESSAGE timestamp is `>= mediaCutoff` (a message at the cutoff millisecond is in, one a millisecond earlier is not)
   and it is a `stored`, non-view-once, ordinary (`role = 'file'`) attachment. Older media, pending / failed /

@@ -133,6 +133,58 @@ final class MessageStoreHistoryExportTests: XCTestCase {
         XCTAssertEqual(export.messages.count, 7, "every attachment message is still a text entry")
     }
 
+    /// A disappearing message never reaches the linked device: the archive has no timer, so a timed row there would be
+    /// permanent. Counting down, waiting for its read, already expired but not yet swept: all stay on the phone, and
+    /// so do their files. A timer of 0 (Off) is an ordinary message.
+    func testDisappearingMessagesAndTheirMediaAreNotExported() throws {
+        let stores = try stores()
+        let future = Self.cutoff + 86_400_000
+        try stores.conversations.insertMessage(
+            NewMessage(id: "plain", conversationID: "c1", timestamp: 10, body: "a")
+        )
+        try stores.conversations.insertMessage(
+            NewMessage(id: "off", conversationID: "c1", timestamp: 11, body: "b", expireTimerSeconds: 0)
+        )
+        try stores.conversations.insertMessage(
+            NewMessage(
+                id: "unread",
+                conversationID: "c1",
+                timestamp: 12,
+                body: "c",
+                senderAci: "peer-1",
+                direction: .incoming,
+                expireTimerSeconds: 3600,
+                expiresAt: nil
+            )
+        )
+        try stores.conversations.insertMessage(
+            NewMessage(
+                id: "counting",
+                conversationID: "c1",
+                timestamp: 13,
+                body: "d",
+                expireTimerSeconds: 3600,
+                expiresAt: future
+            )
+        )
+        try stores.conversations.insertMessage(
+            NewMessage(id: "expired", conversationID: "c1", timestamp: 14, body: "e", expiresAt: 15)
+        )
+        let kept = try Self.media(stores, at: Self.cutoff)
+        let timed = try Self.media(stores, at: Self.cutoff + 1)
+        try stores.messages.write { db in
+            try db.execute(
+                sql: "UPDATE messages SET expire_timer_seconds = 3600, expires_at = ? WHERE id = ?",
+                arguments: [future, timed]
+            )
+        }
+
+        let export = try stores.messages.historyExport(mediaCutoff: Self.cutoff)
+
+        XCTAssertEqual(export.messages.map(\.id), ["plain", "off", kept], "no timed row is carried")
+        XCTAssertEqual(export.media.map(\.messageID), [kept], "nor a timed message's file")
+    }
+
     func testTheCoreRuleMatchesTheBoundary() {
         XCTAssertEqual(HistoryTransferRules.mediaCutoff(linkSessionStart: 1_800_000_000_000), Self.cutoff)
         XCTAssertTrue(HistoryTransferRules.includesMedia(messageTimestamp: Self.cutoff, cutoff: Self.cutoff))
