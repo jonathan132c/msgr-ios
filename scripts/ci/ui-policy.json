@@ -90,7 +90,8 @@
         "Sources/MsgrSettingsFeature/LinkedDevices*.swift"
       ],
       "tests": [
-        "MsgrUITests/LinkedDevicesUITests"
+        "MsgrUITests/LinkedDevicesUITests",
+        "MsgrUITests/HistoryTransferUITests"
       ]
     },
     {
@@ -128,7 +129,8 @@
         "MsgrUITests/Privacy*",
         "MsgrUITests/Username*",
         "MsgrUITests/BackupSetup*",
-        "MsgrUITests/LinkedDevices*"
+        "MsgrUITests/LinkedDevices*",
+        "MsgrUITests/HistoryTransfer*"
       ]
     },
     {

@@ -1,0 +1,111 @@
+{
+  "ticket": "MSGR-7.6-IOS",
+  "contract": "msgr-linked-history-transfer-v1",
+  "checker": "mock (contract_checkers.CHECKERS)",
+  "engine": ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+  "date": "2026-10-27",
+  "isolatedStore": {
+    "path": "<worktree>/.build/contract-gate/MSGR (never committed, never published)",
+    "copiedFrom": "subprojects/boards/MSGR: impl/config.json, normalized/stories.yaml, normalized/dependencies.yaml, contracts/ (unchanged published records)",
+    "addedRecord": "contracts/msgr-12-8-desktop.yaml = docs/evidence/msgr-7-6-ios/expectation-fixture-msgr-12-8-desktop.yaml"
+  },
+  "producer": {
+    "key": "MSGR-7.6-IOS",
+    "coverage": "implemented-candidate-proposal",
+    "record": "contracts/msgr-7-6-ios.yaml (worktree proposal; the store holds no record for MSGR-7.6-IOS)",
+    "sha256": "cbc9bd560f7e650b1a46f4ab34b006c3885bf9ffff6a991db0265c91ba34478d",
+    "schema": "contracts/schemas/linked-history-transfer-v1.json",
+    "schemaSha256": "2ca8bc47d4d251298a892142aa69f641f219621bc1e8b1ad1442f18f2402d6d1"
+  },
+  "consumers": [
+    {
+      "key": "MSGR-12.8-DESKTOP",
+      "coverage": "expectation-fixture",
+      "record": "docs/evidence/msgr-7-6-ios/expectation-fixture-msgr-12-8-desktop.yaml",
+      "sha256": "3b86170351d53c8f0b84e6a21ee0e24f333dae009267bf29baa23a59cc0b4452",
+      "note": "MSGR-12.8-DESKTOP is unimplemented and has no record in the store; this fixture proves expected compatibility only, NOT live downstream coverage"
+    }
+  ],
+  "registeredStoreConsumers": [],
+  "pairResolution": {
+    "reader": "lane_lib.Lane(<isolated store>).consumers_of('msgr-linked-history-transfer-v1', exclude='MSGR-7.6-IOS')",
+    "result": {"consumers": ["MSGR-12.8-DESKTOP"]}
+  },
+  "runs": [
+    {
+      "id": "no-consumer",
+      "producerSha256": "cbc9bd560f7e650b1a46f4ab34b006c3885bf9ffff6a991db0265c91ba34478d",
+      "consumer": null,
+      "exit": 0,
+      "details": ["msgr-linked-history-transfer-v1: no consumers in the store — nothing can break"],
+      "verdict": "REJECTED as a no-op: a zero exit with no consumer is not evidence of compatibility"
+    },
+    {
+      "id": "green",
+      "producerSha256": "cbc9bd560f7e650b1a46f4ab34b006c3885bf9ffff6a991db0265c91ba34478d",
+      "consumerSha256": "3b86170351d53c8f0b84e6a21ee0e24f333dae009267bf29baa23a59cc0b4452",
+      "exit": 0,
+      "output": {"breaking": false, "breaking_consumers": [], "details": [], "severity": "safe", "error": false},
+      "verdict": "compatible pair (expectation-fixture coverage)"
+    },
+    {
+      "id": "remove-required-field",
+      "mutation": "docs/evidence/msgr-7-6-ios/mutations/remove-field.yaml (linkCode removed)",
+      "producerSha256": "6ab8d0f51e15391341a7252fbb0fc99484755abf1ccc51d26cda9df2dfdbf6e1",
+      "consumerSha256": "3b86170351d53c8f0b84e6a21ee0e24f333dae009267bf29baa23a59cc0b4452",
+      "exit": 1,
+      "breaking_consumers": ["MSGR-12.8-DESKTOP"],
+      "details": [
+        "MSGR-12.8-DESKTOP requires field(s) ['linkCode'] absent from the proposed contract",
+        "MSGR-12.8-DESKTOP: field 'linkCode': the consumer asserts wire facts the producer publishes none for"
+      ]
+    },
+    {
+      "id": "wire-name-mismatch",
+      "mutation": "docs/evidence/msgr-7-6-ios/mutations/rename-wire.yaml (deviceId serialized as device_id)",
+      "producerSha256": "be49addacd99375c4cabe973fb4a098999627e5b0a18b333d4855caaebaeea69",
+      "consumerSha256": "3b86170351d53c8f0b84e6a21ee0e24f333dae009267bf29baa23a59cc0b4452",
+      "exit": 1,
+      "breaking_consumers": ["MSGR-12.8-DESKTOP"],
+      "details": ["MSGR-12.8-DESKTOP: field 'deviceId': producer serializes it as 'device_id' but the consumer decodes 'deviceId'"]
+    },
+    {
+      "id": "optional-boundary",
+      "mutation": "docs/evidence/msgr-7-6-ios/mutations/optional.yaml (aci optional: true)",
+      "producerSha256": "348f3a8d23f2cdd2d4dfd6f5304d82653133a91bd4c75ce812ae3e1bd50529da",
+      "consumerSha256": "3b86170351d53c8f0b84e6a21ee0e24f333dae009267bf29baa23a59cc0b4452",
+      "exit": 1,
+      "breaking_consumers": ["MSGR-12.8-DESKTOP"],
+      "details": ["MSGR-12.8-DESKTOP: field 'aci': producer may omit it but the consumer requires it present"]
+    },
+    {
+      "id": "nullable-boundary",
+      "mutation": "docs/evidence/msgr-7-6-ios/mutations/nullable.yaml (archiveKey nullable: true)",
+      "producerSha256": "0e3fb928d370cb42e4f8fe7460b59e62c1012e5679351e7d3e6950f7b74147ee",
+      "consumerSha256": "3b86170351d53c8f0b84e6a21ee0e24f333dae009267bf29baa23a59cc0b4452",
+      "exit": 1,
+      "breaking_consumers": ["MSGR-12.8-DESKTOP"],
+      "details": ["MSGR-12.8-DESKTOP: field 'archiveKey': producer may emit null but the consumer cannot decode null"]
+    },
+    {
+      "id": "enum-boundary",
+      "mutation": "docs/evidence/msgr-7-6-ios/mutations/enum.yaml (decision also emits merge)",
+      "producerSha256": "071be79f03f9719dc37590938106c85762d9336558b1c4f4c675cec708cbdec3",
+      "consumerSha256": "3b86170351d53c8f0b84e6a21ee0e24f333dae009267bf29baa23a59cc0b4452",
+      "exit": 1,
+      "breaking_consumers": ["MSGR-12.8-DESKTOP"],
+      "details": ["MSGR-12.8-DESKTOP: field 'decision': producer emits ['merge'] which the consumer's enum ['startFresh', 'transfer'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"]
+    },
+    {
+      "id": "unverifiable",
+      "mutation": "docs/evidence/msgr-7-6-ios/mutations/unverifiable.yaml (expiresAt wire entry dropped)",
+      "producerSha256": "a79edcd660e844f664d344b280977a5514f722248bd3c6f577040ad6c5b851be",
+      "consumerSha256": "3b86170351d53c8f0b84e6a21ee0e24f333dae009267bf29baa23a59cc0b4452",
+      "exit": 2,
+      "details": ["msgr-linked-history-transfer-v1: could not run — unverifiable wire assertion(s) — publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-12.8-DESKTOP: field 'expiresAt': the consumer asserts wire facts the producer publishes none for"],
+      "verdict": "could-not-run, never a pass"
+    }
+  ],
+  "outsideTheChecker": "schema nesting, byte lengths, the cryptographic validity of the vectors, binding/authorization and runtime behaviour are not evaluated by mock; they are pinned by LinkedHistoryTransferVectorTests, HistoryTransferEnvelopeTests, HistoryArchiverTests, MessageStoreHistoryExportTests, LinkedDevicesTransferTests and HistoryTransferWiringTests",
+  "publication": "NOT performed by the implementer (it writes outside the worktree). The workflow's Contracts phase publishes the unchanged validated proposal (sha256 above) with contract_gate.py --publish against subprojects/boards/MSGR and reads back the stored record and schemas/linked-history-transfer-v1.json; any change to the proposal or schema requires re-running these gates first. Jira Blocks links (MSGR-7.3-IOS, MSGR-5.5-IOS) remain the merge-order prerequisite."
+}

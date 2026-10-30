@@ -50,6 +50,29 @@ public protocol DeviceLinking: Sendable {
     func link(_ payload: LinkingQRPayload) async throws(DeviceLinkError)
 }
 
+/// What the phone's owner chose for a device that just linked (MSGR-7.6-IOS). Cancel is not a choice: it calls nothing.
+public enum HistoryTransferChoice: Equatable, Sendable {
+    /// Send an encrypted archive of all text and the last 45 days of media.
+    case transfer
+    /// Tell the new device to start with no history; no archive and no key exist.
+    case startFresh
+}
+
+/// Why a history decision did not reach the new device. Payload-free.
+public enum HistoryTransferError: Error, Equatable, Sendable {
+    /// The device is no longer linked (unlinked, revoked) or was never this link session's: nothing was sent.
+    case recipientUnavailable
+    /// Anything else: the archive, an upload or the relay failed. The new device holds no key.
+    case failed
+}
+
+/// Carries out the owner's decision for the device `deviceId` that this screen's last link added (MSGR-7.6-IOS). The
+/// shell fills it with MsgrProtocol's `HistoryTransfer` over the encrypted stores; this target never sees a message,
+/// a file or a key — the seam carries only the choice and the device id.
+public protocol HistoryTransferring: Sendable {
+    func complete(_ choice: HistoryTransferChoice, deviceId: Int) async throws(HistoryTransferError)
+}
+
 /// `DeviceListing` over an authenticated `MsgrClient`. Nothing here logs.
 public struct ClientDeviceList: DeviceListing {
     let client: MsgrClient
