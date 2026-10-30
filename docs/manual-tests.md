@@ -976,9 +976,15 @@ Failure evidence: TestFlight run 32, <https://github.com/jonathan132c/msgr-ios/a
 `BackupSetupUITests/testARefusedRegistrationLeavesThePrivacyRowOff` (a lost tap on the acknowledgment; the same commit
 passed run 40179474526), recorded in `docs/evidence/msgr-17-4-ios/failure.json` and `ac3.json`. Verified locally
 before merge (automated, not this step): `BackupSetupUITests` on iPhone 17 (iOS 26.2) with the repaired helper, the
-repo gate `make gate UI_TEST_MODE=full` and `python3 -m unittest discover -s .github/testflight -p 'test_*.py'` (CI's
-`release-config` job). What only GitHub can show is the hosted macos-26 / Xcode 26.6 / iPhone 17 (iOS 26.2) simulator
-job, the self-hosted archive and the App Store Connect upload.
+repo gate (whose `scripts/ci/ui-tests.py --mode focused` escalates this diff to the full suite, reason
+`unmapped-or-shared:.github/testflight/test_schedule.py`; the runner itself is unchanged from `main`) and
+`python3 -m unittest discover -s .github/testflight -p 'test_*.py'` (CI's `release-config` job), and the FULL UI
+selection a TestFlight run uses (`scripts/ci/ui-tests.py --mode full -- xcodebuild test-without-building …`, iPhone 17 /
+iOS 26.2, local simulator): receipt `mode: full`, `complete: true`, `exitCode: 0`; 16 app-hosted tests and 114 UI tests,
+0 failures, 1 skipped (the env-gated `LiveMessagingUITests/testLiveDeviceConversation`, skipped on CI too), recorded in
+`docs/evidence/msgr-17-4-ios/ui-full-local.json`. That local run is not this step: it does not establish the live pass.
+What only GitHub can show is the full-mode hosted macos-26 / Xcode 26.6 / iPhone 17 (iOS 26.2) simulator job at the
+pushed repair commit, the self-hosted archive and the App Store Connect upload.
 
 **Required identity:** the repair commit `<sha>` = the MSGR-17.4-IOS commit as pushed (the PR head, and after merge
 the squash commit on `main`); record which one was run. A run at any other SHA does not count.
@@ -1030,8 +1036,16 @@ Already proven locally before merge (automated, not this step): `.github/testfli
 `release-config` job) asserts `testflight.yml` carries `schedule: cron '0 9 * * *'` and `workflow_dispatch`, calls the
 reusable gate, and that a non-PR run selects `UI_TEST_MODE=full`; it goes red on a copy without the schedule. The
 producer receipt is `build/ui-selection.json`, uploaded by the gate's `simulator` job as `ui-regression-receipt-<attempt>`
-and written by `scripts/ci/ui-tests.py` with `head` and `workflowRun`. What only GitHub can show is the run itself and
-the workflow's enabled state.
+and written by `scripts/ci/ui-tests.py` with `head` and `workflowRun`. The full UI selection the canary runs passed
+locally (`ui-tests.py --mode full`, receipt `complete: true` / `exitCode: 0`, 114 UI + 16 app-hosted tests, 0 failures;
+`docs/evidence/msgr-17-4-ios/ui-full-local.json`). Not proven before merge, and pending here: the canary itself — a
+hosted full-suite run at the pushed repair commit in which every required job passes and whose receipt names that
+commit and run — and the workflow's ENABLED state on GitHub at the time of the canary; the repository can only carry
+the schedule's configuration. Observed once before merge (2026-10-29, read-only, not a substitute for step 7):
+`gh api repos/jonathan132c/msgr-ios/actions/workflows/testflight.yml --jq .state` printed `active`, recorded in
+`docs/evidence/msgr-17-4-ios/workflow-state.json`; step 7 re-observes it at the canary, because a workflow can be
+disabled (by hand, or by GitHub after 60 days without repository activity) after that read. What only GitHub can show
+is the run itself and the enabled state at that run.
 
 **Required identity:** the repair commit `<sha>` = the MSGR-17.4-IOS commit as pushed (the PR head, and after merge
 the squash commit on `main`); record which one was run. A run at any other SHA does not count.
