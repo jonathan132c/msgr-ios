@@ -88,14 +88,15 @@ public struct LinkedDevicesView: View {
         } message: { _ in
             Text(LinkedDevicesPresenter.linkConfirmMessage)
         }
+        .modifier(LinkedDevicesHistoryDecision(model: model))
         #if os(iOS)
-        .fullScreenCover(isPresented: $model.isScanning) {
-            LinkingScannerView(
-                onScan: { text in model.scanned(text) },
-                onCancel: { model.isScanning = false }
-            )
-            .msgrSensitiveScreen(.deviceLinking)
-        }
+            .fullScreenCover(isPresented: $model.isScanning) {
+                LinkingScannerView(
+                    onScan: { text in model.scanned(text) },
+                    onCancel: { model.isScanning = false }
+                )
+                .msgrSensitiveScreen(.deviceLinking)
+            }
         #endif
     }
 
@@ -254,6 +255,9 @@ public struct LinkedDevicesView: View {
             if model.isLinking {
                 // The footer is already inset by the screen padding.
                 progressLine(LinkedDevicesPresenter.linkingText, id: "linked-devices-linking", inset: 0)
+            }
+            if model.isTransferringHistory {
+                progressLine(LinkedDevicesPresenter.historyTransferringText, id: "linked-devices-history", inset: 0)
             }
             Button {
                 model.beginScanning()

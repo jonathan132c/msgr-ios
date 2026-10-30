@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 
 /// What one row of the Linked devices list shows (MSGR-7.3-IOS). `accessibilityIdentifier` is
 /// `linked-device-row-<id>`.
@@ -45,6 +46,20 @@ public enum LinkedDevicesPresenter {
     public static let linkConfirmButton = "Link"
     /// The confirmation's dismiss button.
     public static let linkCancelButton = "Cancel"
+
+    /// MSGR-7.6-IOS: the decision raised once a linked device appeared. Static copy only.
+    public static let historyTitle = "Transfer message history?"
+    /// The decision's explanation.
+    public static let historyMessage = "Send an end-to-end encrypted copy of all your messages and the last "
+        + "\(HistoryTransferRules.mediaWindowDays) days of photos and files. Older media stays on this phone."
+    /// Sends the archive.
+    public static let historyTransferButton = "Transfer history"
+    /// Tells the new device to start empty.
+    public static let historyStartFreshButton = "Start fresh"
+    /// Sends nothing.
+    public static let historyCancelButton = "Cancel"
+    /// The progress line while a decision is carried out.
+    public static let historyTransferringText = "Sending your message history…"
 
     /// The row shown while the first `GET /devices` is in flight.
     public static let loadingText = "Loading your devices…"
