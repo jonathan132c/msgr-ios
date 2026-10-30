@@ -59,6 +59,9 @@ public final class ConversationModel {
         subtitle: ""
     )
     public private(set) var rows: [ConversationRow] = []
+    /// The gap above each row (`ConversationStyle.topGaps(rows:)`), derived once per snapshot alongside `rows` so the
+    /// message list's body never rebuilds the whole-history dictionary on a re-render (MSGR-11.47-IOS).
+    public private(set) var rowTopGaps: [ConversationRow.ID: CGFloat] = [:]
     /// "Mara is typing" while the peer's last `started` is under 15 s old; nil otherwise.
     public private(set) var typingText: String?
     /// The reply the next send quotes (set by swiping a bubble), or nil.
@@ -302,6 +305,7 @@ public final class ConversationModel {
         timerModel?.timerChanged(snapshot.timerSeconds)
         header = presenter.header(for: snapshot)
         rows = presenter.rows(for: snapshot)
+        rowTopGaps = ConversationStyle.topGaps(rows: rows)
         isSendBlocked = snapshot.safetyNumberChanged
         if !snapshot.safetyNumberChanged {
             acceptFailed = false
@@ -345,9 +349,12 @@ public final class ConversationModel {
             self?.refreshTyping()
         }
     }
+}
 
+/// The read-receipt report, kept outside the class body (its length limit).
+private extension ConversationModel {
     /// Calls `conversationViewed` when visible, active and the unread set changed since the last call.
-    private func reportViewedIfNeeded() {
+    func reportViewedIfNeeded() {
         guard isVisible, isAppActive, let snapshot,
               snapshot.requestState == .accepted, !snapshot.isBlocked
         else { return }
