@@ -1,0 +1,37 @@
+{
+  "ticket": "MSGR-17.4-IOS",
+  "criterion": "AC1 / AC2 local automated proof of the binding implementation behaviour: the FULL UI suite (ui-tests.py --mode full, the selection a non-PR TestFlight / nightly run uses) passes with the repair.",
+  "status": "full-mode local run completed, exit 0 (local simulator, not the hosted macos-26 runner; the live TestFlight and nightly observations stay pending in docs/manual-tests.md, MSGR-17.4-IOS - AC1 and AC2)",
+  "observedAt": "2026-10-29",
+  "cwd": "subprojects/repos/.worktrees/ios-msgr-17-4-ios",
+  "head": "f63711f4ca8ec148843abc7dc9fbfea5ee796d1a",
+  "dirty": "true: only docs/ and scripts/ci/ edits were uncommitted; no Swift source or test differed from head, so the built products are the head's",
+  "runnerNote": "This run used an uncommitted variant of scripts/ci/ui-tests.py (a fail-fast xcodebuild wrapper) that was withdrawn and is NOT part of this change; the committed runner is unchanged from main (runnerSha256 bd1d9bdbbeab67b66a186a9cc5379cf9c9509876b763b1019293d2457ed593cf). The selection and the xcodebuild argv were identical. With the committed runner the repo gate's focused mode escalates this diff to the full suite (reason unmapped-or-shared:.github/testflight/test_schedule.py), so the gate's own UI receipt is the full-suite proof at the repair commit.",
+  "build": "make uitest-build SIMULATOR=\"iPhone 17\" IOS_VERSION=26.2",
+  "argv": [
+    "python3", "scripts/ci/ui-tests.py", "--mode", "full", "--receipt", ".build/ui-selection-full-repair2.json", "--",
+    "xcodebuild", "test-without-building", "-workspace", "xcode/Msgr.xcworkspace", "-scheme", "Msgr",
+    "-destination", "platform=iOS Simulator,name=iPhone 17,OS=26.2", "-derivedDataPath", ".build/DerivedData",
+    "-resultBundlePath", ".build/ui-full-msgr-17-4-repair2.xcresult", "-parallel-testing-enabled", "NO",
+    "-maximum-concurrent-test-simulator-destinations", "1", "-disableAutomaticPackageResolution",
+    "-onlyUsePackageVersionsFromResolvedFile", "-skipPackageUpdates"
+  ],
+  "wrapper": "python3 .claude/hooks/test_lifecycle.py run --mode read --phase ui-full-suite --timeout 6600 --resource device (kit root)",
+  "receipt": {
+    "mode": "full",
+    "reason": "explicit-full",
+    "inventoryCount": 167,
+    "complete": true,
+    "exitCode": 0,
+    "executionState": "completed",
+    "executionSeconds": 2765.2
+  },
+  "result": {
+    "MsgrAppTests": "Executed 16 tests, with 0 failures",
+    "MsgrUITests": "Executed 114 tests, with 1 test skipped and 0 failures (2727.3 s)",
+    "skipped": "LiveMessagingUITests/testLiveDeviceConversation (env-gated live-device test; also skipped in TestFlight run 40298473262)",
+    "xcodebuild": "** TEST EXECUTE SUCCEEDED **",
+    "includes": "BackupSetupUITests/testARefusedRegistrationLeavesThePrivacyRowOff (the remote failure) and testALostAcknowledgmentTapStillReachesStepThree passed as the first UI tests after launch"
+  },
+  "notClaimed": "A local full-mode run is not the hosted TestFlight run, its archive or upload, nor a nightly canary at the pushed repair commit; those, and the workflow's enabled state at the canary, are observed only by docs/manual-tests.md MSGR-17.4-IOS - AC1 / AC2."
+}

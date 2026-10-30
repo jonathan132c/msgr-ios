@@ -1,0 +1,63 @@
+{
+  "ticket": "MSGR-17.4-IOS",
+  "incident": "27df7693ad19eef53ac46f47",
+  "run": {
+    "id": 40298473262,
+    "url": "https://github.com/jonathan132c/msgr-ios/actions/runs/40298473262",
+    "workflow": ".github/workflows/testflight.yml",
+    "event": "schedule",
+    "headSha": "4caa715b564cb7bc782825a7605adad9f266418f",
+    "runner": "macos-26-arm64 image 20261013.0424.1, macOS 26.6.2, Xcode 26.6",
+    "destination": "platform=iOS Simulator,name=iPhone 17,OS=26.2"
+  },
+  "fetchedWith": [
+    "gh run view 40298473262 --repo jonathan132c/msgr-ios --log-failed",
+    "gh run download 40298473262 --repo jonathan132c/msgr-ios --name simulator-results",
+    "xcrun xcresulttool export attachments --path simulator.xcresult --only-failures"
+  ],
+  "failedJobs": {
+    "regression / simulator": "step 'Simulator suites (required)': xcodebuild test exit 65 (** TEST FAILED **)",
+    "regression / build": "aggregator only: 'Require every gate' asserts every needed job succeeded; not a separate defect"
+  },
+  "notFailed": [
+    "regression / package",
+    "regression / release-config",
+    "simulator job steps after the test step (check_call_frameworks.py was not reached; both artifact uploads ran under always())"
+  ],
+  "receipt": {
+    "artifact": "simulator-results/ui-selection.json",
+    "mode": "full",
+    "head": "4caa715b564cb7bc782825a7605adad9f266418f",
+    "dirty": false,
+    "workflowRun": "40298473262",
+    "complete": true,
+    "exitCode": 65
+  },
+  "result": "Executed 113 tests, with 1 test skipped and 1 failure",
+  "failingTest": {
+    "id": "MsgrUITests/BackupSetupUITests/testARefusedRegistrationLeavesThePrivacyRowOff",
+    "position": "the first UI test of the run (first launch after the simulator booted)",
+    "assertion": "UITests/MsgrUITests/BackupSetupUITests.swift:143 XCTAssertTrue(wait(turnOn, \"isEnabled == true\")) in continueToConfirmation",
+    "timeline": [
+      "t=19.13s Tap \"backup-setup-acknowledge\" Button: found, no interrupting element, event synthesized, app idle at 19.58s",
+      "t=22.14s Expect predicate isEnabled == 1 for \"backup-setup-turn-on\": not met within 5 s",
+      "t=26.41s XCTAssertTrue failed"
+    ]
+  },
+  "sameFlowPassedInTheSameRun": [
+    "BackupSetupUITests/testStepThreeNeedsTheFourAskedGroupsThenPrivacyReadsPendingFirstBackup (same continueToConfirmation, same tap sequence)",
+    "BackupSetupUITests/testStepTwoShowsTheKeyAndGatesTurnOnBackupsOnTheAcknowledgment (acknowledge enables, then disables Turn on)"
+  ],
+  "sameCommitPassedElsewhere": {
+    "id": 40179474526,
+    "url": "https://github.com/jonathan132c/msgr-ios/actions/runs/40179474526",
+    "workflow": ".github/workflows/testflight.yml",
+    "event": "schedule",
+    "headSha": "4caa715b564cb7bc782825a7605adad9f266418f",
+    "conclusion": "success",
+    "createdAt": "2026-10-25T09:09:23Z"
+  },
+  "classification": "test defect: a nondeterministic lost tap. The app's gate (acknowledged -> Turn on backups enabled) holds in BackupSetupModelTests and in two other launches of the same run; the workflow, Xcode selection, simulator runtime and artifact steps worked. The test asserted only on the downstream effect of one tap and had no signal for the tap itself.",
+  "repair": "BackupSetupUITests.check(_:tap:) waits on the acknowledgment's own accessibility value (\"Checked\") and repeats a tap the box demonstrably did not receive, once; the test, its Turn on assertion and its subject (a refused registration leaves the Privacy row Off) are unchanged. testALostAcknowledgmentTapStillReachesStepThree injects the lost tap deterministically (ac3.json).",
+  "otherAttachment": "RegistrationUITests/testSwitzerlandPickerSelectionPreservesNationalDigitsAndEnablesContinue carries a non-failing runtime issue ('_UIReparentingView' added under UIHostingController.view); it did not fail the run and is out of this ticket's scope."
+}
