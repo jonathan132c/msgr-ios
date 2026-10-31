@@ -91,6 +91,66 @@ final class ChatRowAvatarTests: XCTestCase {
         XCTAssertNil(MsgrAvatarDecoder.image(from: Data(truncated), maxPixelSize: 144))
     }
 
+    /// Peer bytes reach no ImageIO parser but the JPEG one: a perfectly valid PNG is refused undecoded.
+    func testTheDecoderRefusesAnyFormatButJPEG() throws {
+        let png = try Self.encoded(width: 64, height: 64, type: UTType.png.identifier)
+        XCTAssertNotNil(CGImageSourceCreateWithData(png as CFData, nil), "the fixture is a real PNG")
+        XCTAssertNil(MsgrAvatarDecoder.image(from: png, maxPixelSize: 144))
+    }
+
+    /// A JPEG declaring an edge over `maxDimension` is refused before its thumbnail is made; one at the limit decodes.
+    func testTheDecoderRefusesAPictureDeclaringHugeDimensions() throws {
+        let limit = MsgrAvatarDecoder.maxDimension
+        let atLimit = try Self.encoded(width: limit, height: 1, type: UTType.jpeg.identifier)
+        XCTAssertNotNil(MsgrAvatarDecoder.image(from: atLimit, maxPixelSize: 144))
+        let tooWide = try Self.encoded(width: limit + 1, height: 1, type: UTType.jpeg.identifier)
+        XCTAssertNil(MsgrAvatarDecoder.image(from: tooWide, maxPixelSize: 144))
+    }
+
+    /// The tile is rebuilt on every `body` pass of its parent; the same bytes at the same size are decoded once and
+    /// the cached image handed back (the same object), while another size is its own decode.
+    func testTheDecoderDecodesTheSamePictureOnce() throws {
+        let picture = try Self.jpeg()
+        let first = try XCTUnwrap(MsgrAvatarDecoder.image(from: picture, maxPixelSize: 144))
+        let again = try XCTUnwrap(MsgrAvatarDecoder.image(from: Data(picture), maxPixelSize: 144))
+        XCTAssertTrue(first === again, "the same picture was decoded twice")
+        let smaller = try XCTUnwrap(MsgrAvatarDecoder.image(from: picture, maxPixelSize: 16))
+        XCTAssertFalse(first === smaller)
+        XCTAssertEqual(max(smaller.width, smaller.height), 16)
+    }
+
+    /// The row is ONE VoiceOver stop (its tile is hidden), so its own label carries the picture state — and only when
+    /// the tile really draws the picture.
+    func testTheRowLabelCarriesThePictureStateTheTileDraws() throws {
+        let row = try presenter.row(for: entry(avatar: Self.jpeg()))
+        XCTAssertEqual(
+            ChatRowPresenter.rowAccessibilityLabel(for: row, avatar: .image),
+            "Mara Okafor, profile picture"
+        )
+        XCTAssertEqual(ChatRowPresenter.rowAccessibilityLabel(for: row, avatar: .initials), "Mara Okafor")
+    }
+
+    /// An image of `width` x `height` encoded as `type`.
+    static func encoded(width: Int, height: Int, type: String) throws -> Data {
+        let context = try XCTUnwrap(CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        let image = try XCTUnwrap(context.makeImage())
+        let output = NSMutableData()
+        let destination = try XCTUnwrap(
+            CGImageDestinationCreateWithData(output as CFMutableData, type as CFString, 1, nil)
+        )
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return output as Data
+    }
+
     @MainActor
     func testTheTileDrawsThePictureOnlyWhenItDecodes() throws {
         func tile(_ picture: Data?) -> MsgrAvatarView<EmptyView> {

@@ -126,6 +126,13 @@ public struct ChatRowPresenter: Sendable {
         row.isNoteToSelf ? "Note to self" : "\(row.name), no profile picture"
     }
 
+    /// The row's ONE VoiceOver label (MSGR-2.15-IOS): `row.accessibilityLabel`, plus ", profile picture" while the tile
+    /// actually draws the picture (`avatar` is the tile's decoded state, so bytes that do not decode add nothing). The
+    /// tile itself is hidden from VoiceOver, so the row is still a single stop.
+    public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
+        avatar == .image ? "\(row.accessibilityLabel), profile picture" : row.accessibilityLabel
+    }
+
     /// The trimmed title, or "Unknown". Reads only the title: a row has no other name source, so it can never fall
     /// back to a number or an aci.
     public static func name(for entry: ChatListEntry) -> String {

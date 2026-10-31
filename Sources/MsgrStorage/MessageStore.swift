@@ -279,7 +279,8 @@ public final class MessageStore: Sendable {
 
     /// The conversation screen's content, read once. Throws `.conversationNotFound` for an unknown id.
     public func snapshot(conversationID: String) throws(MsgrStorageError) -> ConversationSnapshot {
-        let snapshot = try read { db in try Self.fetchSnapshot(db, conversationID) }
+        let avatars = database.peerAvatars
+        let snapshot = try read { db in try Self.fetchSnapshot(db, conversationID, avatars: avatars) }
         guard let snapshot else { throw .conversationNotFound }
         return snapshot
     }
@@ -288,8 +289,9 @@ public final class MessageStore: Sendable {
     /// `ValueObservation`, duplicates removed), from any writer on any thread. The stream ends with `.readFailed` if a
     /// read fails and `.conversationNotFound` if the conversation is gone; cancelling the consuming task stops it.
     public func conversation(_ conversationID: String) -> AsyncThrowingStream<ConversationSnapshot, any Error> {
+        let avatars = database.peerAvatars
         let observation = ValueObservation
-            .tracking { db in try Self.fetchSnapshot(db, conversationID) }
+            .tracking { db in try Self.fetchSnapshot(db, conversationID, avatars: avatars) }
             .removeDuplicates()
         let queue = database.queue
         let scheduler = observationQueue

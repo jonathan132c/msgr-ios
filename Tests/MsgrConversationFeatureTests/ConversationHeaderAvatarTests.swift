@@ -41,6 +41,15 @@ final class ConversationHeaderAvatarTests: XCTestCase {
         XCTAssertEqual(header.avatarLabel, "Mara Okafor, no profile picture")
     }
 
+    /// Stored bytes that do not decode draw the placeholder, and the placeholder must not read as a picture: the
+    /// header hands the tile a label per state, never `avatarLabel` (which sees only that bytes are stored) for both.
+    func testUndecodableBytesReadAsThePlaceholderNotAPicture() {
+        let header = presenter.header(for: snapshot(peerAvatar: Data("not a jpeg".utf8)))
+        XCTAssertEqual(header.avatarLabel, "Mara Okafor, profile picture", "bytes are stored")
+        XCTAssertEqual(header.pictureLabel, "Mara Okafor, profile picture")
+        XCTAssertEqual(header.placeholderLabel, "Mara Okafor, no profile picture")
+    }
+
     func testAGroupNeverDrawsAPeerPicture() {
         let header = presenter.header(for: snapshot(peerAvatar: Data([1]), isGroup: true))
         XCTAssertNil(header.peerAvatar)

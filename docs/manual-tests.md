@@ -600,8 +600,9 @@ simulator procedure below remains the by-hand version.
 
 **Expected observation**
 
-- After step 4, B's row for A and B's conversation header both draw P1: their tiles are `chat-row-<id>-avatar-image`
-  and `conversation-avatar-image` (VoiceOver: "<name>, profile picture"), never the `…-avatar-initials` placeholder.
+- After step 4, B's row for A and B's conversation header both draw P1: the row is one VoiceOver stop whose label
+  ends ", profile picture" (its tile is hidden from VoiceOver), and the header tile is `conversation-avatar-image`
+  (VoiceOver: "<name>, profile picture"), never the `conversation-avatar-initials` placeholder.
 - After step 6 both surfaces draw P2, not P1; B's server log shows a second avatar object `GET` only for the changed
   profile (an unchanged `updatedAt` costs no download).
 - The server log and the device log show no avatar bytes, no decrypted name and no presigned avatar URL.

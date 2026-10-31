@@ -109,6 +109,50 @@ final class PeerProfileAvatarTests: XCTestCase {
         XCTAssertNil(try messages().snapshot(conversationID: id).peerAvatar)
     }
 
+    // MARK: - Token, not BLOB
+
+    /// The chat list and the header select the picture's token (version + length), not its BLOB: with the token
+    /// unchanged the bytes come from the database's `PeerAvatarCache` — proven by swapping the stored BLOB behind the
+    /// cache's back (same length, same version) and still reading the first bytes — and a new version reloads them.
+    func testTheReadsSelectTheTokenAndLoadTheBytesOnlyWhenItChanges() throws {
+        let database = try XCTUnwrap(database)
+        let id = try conversations().openOrCreateDirectConversation(aci: Self.peer)
+        try peers().learnProfileKey(aci: Self.peer, key: Self.key)
+        let first = Data("picture-AAAA".utf8)
+        let swapped = Data("picture-BBBB".utf8)
+        try record(first, version: "tok-1")
+        XCTAssertEqual(try conversations().snapshot(ChatListQuery()).entries.first { $0.id == id }?.avatar, first)
+
+        try database.queue.write { db in
+            try db.execute(sql: "UPDATE peer_profiles SET avatar = ? WHERE aci = ?", arguments: [swapped, Self.peer])
+        }
+        XCTAssertEqual(
+            try conversations().snapshot(ChatListQuery()).entries.first { $0.id == id }?.avatar,
+            first,
+            "the read loaded the BLOB although its token did not change"
+        )
+        XCTAssertEqual(try messages().snapshot(conversationID: id).peerAvatar, first)
+
+        try record(swapped, version: "tok-2")
+        XCTAssertEqual(try conversations().snapshot(ChatListQuery()).entries.first { $0.id == id }?.avatar, swapped)
+        XCTAssertEqual(try messages().snapshot(conversationID: id).peerAvatar, swapped)
+    }
+
+    /// A picture stored without a version token (fetched before `v16_profile_versions`) is never served from the cache.
+    func testAPictureWithoutAVersionIsReadEveryTime() throws {
+        let database = try XCTUnwrap(database)
+        let id = try conversations().openOrCreateDirectConversation(aci: Self.peer)
+        try peers().learnProfileKey(aci: Self.peer, key: Self.key)
+        let first = Data("picture-AAAA".utf8)
+        let swapped = Data("picture-BBBB".utf8)
+        try record(first, version: nil)
+        XCTAssertEqual(try messages().snapshot(conversationID: id).peerAvatar, first)
+        try database.queue.write { db in
+            try db.execute(sql: "UPDATE peer_profiles SET avatar = ? WHERE aci = ?", arguments: [swapped, Self.peer])
+        }
+        XCTAssertEqual(try messages().snapshot(conversationID: id).peerAvatar, swapped)
+    }
+
     // MARK: - Live observations
 
     /// The chat list's `ValueObservation` reads `peer_profiles` (the row's picture subquery), so a fetch recorded by

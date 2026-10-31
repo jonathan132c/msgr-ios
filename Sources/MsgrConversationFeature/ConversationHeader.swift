@@ -149,8 +149,8 @@ struct ConversationHeader: View {
             size: ConversationStyle.avatarSize,
             cornerRadius: ConversationStyle.avatarCornerRadius,
             identifierPrefix: "conversation",
-            pictureLabel: content.avatarLabel,
-            placeholderLabel: content.avatarLabel
+            pictureLabel: content.pictureLabel,
+            placeholderLabel: content.placeholderLabel
         ) {
             initials
         }

@@ -108,9 +108,21 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     /// initials placeholder) when the peer has none or its key is not shared yet, and always nil in a group.
     public var peerAvatar: Data?
 
-    /// What VoiceOver reads for the header's tile: the picture, or the initials placeholder.
+    /// What VoiceOver reads for the header's tile when it draws the picture.
+    public var pictureLabel: String {
+        "\(name), profile picture"
+    }
+
+    /// What VoiceOver reads for the header's tile when it draws the initials placeholder — also when stored bytes do
+    /// not decode, so VoiceOver never announces a picture that is not on screen.
+    public var placeholderLabel: String {
+        "\(name), no profile picture"
+    }
+
+    /// What VoiceOver reads for the header's tile given the stored picture alone: `pictureLabel` with bytes,
+    /// `placeholderLabel` without. The tile picks between the two by what it actually decoded.
     public var avatarLabel: String {
-        peerAvatar == nil ? "\(name), no profile picture" : "\(name), profile picture"
+        peerAvatar == nil ? placeholderLabel : pictureLabel
     }
 }
 

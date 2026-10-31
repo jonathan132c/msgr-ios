@@ -3,12 +3,14 @@ import XCTest
 /// MSGR-2.15-IOS AC3 (+ its inverse): on the DEBUG seeded launch, a contact WITHOUT a profile picture
 /// (`-msgr-ui-test-chats conversation`) shows the initials placeholder in the chat row and the conversation header,
 /// and the screen opens without error; the same contact WITH a recorded picture (`conversation-avatar`,
-/// `ConversationFixture.seedPeerAvatar`) shows the picture in BOTH places, the placeholder gone. Each tile's state is
-/// its own identifier (`MsgrAvatarState`), so this asserts which rendering is on screen, not that an avatar exists.
-/// Not AC1/AC2's proof: those need two clients against a local relay (scripts/profile-avatar-evidence.sh).
+/// `ConversationFixture.seedPeerAvatar`) shows the picture in BOTH places, the placeholder gone. The header tile's
+/// state is its own identifier (`MsgrAvatarState`); the row's tile is hidden from VoiceOver (one stop per row) and its
+/// decoded state is read into the row's own label (", profile picture"). Both assert which rendering is on screen,
+/// not that an avatar exists. Not AC1/AC2's proof: those need two clients against a local relay
+/// (scripts/profile-avatar-evidence.sh).
 final class ProfileAvatarUITests: XCTestCase {
-    private static let rowImage = "chat-row-mara-okafor-avatar-image"
-    private static let rowInitials = "chat-row-mara-okafor-avatar-initials"
+    private static let row = "chat-row-mara-okafor"
+    private static let rowPictureSuffix = ", profile picture"
     private static let headerImage = "conversation-avatar-image"
     private static let headerInitials = "conversation-avatar-initials"
 
@@ -20,9 +22,8 @@ final class ProfileAvatarUITests: XCTestCase {
     func testAContactWithoutAPictureShowsThePlaceholderAndTheConversationOpens() {
         let app = Self.launch(fixture: "conversation")
 
-        let rowPlaceholder = Self.element(Self.rowInitials, in: app)
-        XCTAssertTrue(rowPlaceholder.waitForExistence(timeout: 10), "the chat row drew no placeholder")
-        XCTAssertFalse(Self.element(Self.rowImage, in: app).exists, "the row drew a picture the contact has not got")
+        let row = app.buttons[Self.row]
+        XCTAssertFalse(row.label.hasSuffix(Self.rowPictureSuffix), "the row drew a picture the contact has not got")
         Self.screenshot("row-placeholder", app)
 
         Self.open(app)
@@ -46,9 +47,12 @@ final class ProfileAvatarUITests: XCTestCase {
     func testAContactWithAPictureShowsItInTheRowAndTheHeader() {
         let app = Self.launch(fixture: "conversation-avatar")
 
-        let rowPicture = Self.element(Self.rowImage, in: app)
-        XCTAssertTrue(rowPicture.waitForExistence(timeout: 10), "the chat row drew no picture")
-        XCTAssertFalse(Self.element(Self.rowInitials, in: app).exists, "the row still drew the placeholder")
+        let row = app.buttons[Self.row]
+        let drawn = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label ENDSWITH %@", Self.rowPictureSuffix),
+            object: row
+        )
+        XCTAssertEqual(XCTWaiter().wait(for: [drawn], timeout: 10), .completed, "the chat row drew no picture")
         Self.screenshot("row-picture", app)
 
         Self.open(app)
@@ -64,13 +68,13 @@ final class ProfileAvatarUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture]
         app.launch()
-        XCTAssertTrue(app.buttons["chat-row-mara-okafor"].waitForExistence(timeout: 10), "no chat row for Mara")
+        XCTAssertTrue(app.buttons[row].waitForExistence(timeout: 10), "no chat row for Mara")
         return app
     }
 
     @MainActor
     private static func open(_ app: XCUIApplication) {
-        app.buttons["chat-row-mara-okafor"].tap()
+        app.buttons[row].tap()
     }
 
     @MainActor
