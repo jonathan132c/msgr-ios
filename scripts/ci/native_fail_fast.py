@@ -14,6 +14,27 @@ XCTEST = re.compile(r"^Test Case '(?P<test>[^'\r\n]+)' failed \([0-9.]+ seconds\
 GRADLE = re.compile(r'^(?P<test>[A-Za-z_$][\w.$]* > .+) FAILED$')
 ANSI = re.compile(r'\x1b\[[0-9;]*m')
 GRADLE_EXIT_GRACE = 2.0
+# Build infrastructure that outlives its client by design and produces no test result: the same vocabulary
+# the lifecycle supervisor excuses (its EXCUSED_STRAGGLER), plus Xcode's build service, which `xcodebuild
+# test` spawns on a fresh runner. Still reaped with the scope; never a verdict. Every hosted run after the
+# canonical rollout had ended "owned child processes did not stop" AFTER a green suite because of these.
+EXCUSED_STRAGGLER = re.compile(r'org\.gradle\.launcher\.daemon\.bootstrap\.GradleDaemon'
+                               r'|org\.jetbrains\.kotlin\.daemon\.KotlinCompileDaemon'
+                               r'|DVTInstrumentsFoundation\.framework/Resources/DTServiceHub'
+                               r'|(^|/)XCBBuildService(\s|$)')
+
+
+def straggler_names(owned):
+    """`ps` command lines for the owned pids; an unreadable one is named by pid and never excused."""
+    names = {pid: str(pid) + ' (command unreadable)' for pid in owned}
+    listing = subprocess.run(['ps', '-o', 'pid=,command=', '-p', ','.join(str(pid) for pid in owned)],
+                             capture_output=True, text=True)
+    if listing.returncode == 0:
+        for line in listing.stdout.splitlines():
+            fields = line.strip().split(None, 1)
+            if len(fields) == 2 and re.fullmatch(r'[1-9][0-9]*', fields[0]) and int(fields[0]) in names:
+                names[int(fields[0])] = line.strip()
+    return names
 
 
 def producer(command):
@@ -107,13 +128,14 @@ def run(command, root, on_failure):
                     return
         finalization_deadline = time.monotonic() + GRADLE_EXIT_GRACE
         drain(finalization_deadline, stop_on_failure=first is None)
-        # Gradle's successful client can exit just before its single-use daemon. Wait for
-        # natural disappearance without signaling; root exit alone never authorizes green.
-        if kind == 'gradle' and actual == 0 and first is None:
+        # A successful client can exit just before its owned helpers (Gradle's single-use daemon, an
+        # Xcode helper). Wait for natural disappearance without signaling; root exit alone never
+        # authorizes green.
+        leftover = {}
+        if actual == 0 and first is None:
             while first is None:
-                if time.monotonic() >= finalization_deadline:
-                    raise RuntimeError('Gradle owned teardown exceeded its natural-exit deadline')
-                if not scope.owned(deadline=finalization_deadline):
+                leftover = scope.owned()
+                if not leftover or time.monotonic() >= finalization_deadline:
                     break
                 time.sleep(min(0.05, max(0, finalization_deadline - time.monotonic())))
                 drain(finalization_deadline, stop_on_failure=True)
@@ -123,9 +145,16 @@ def run(command, root, on_failure):
             # remaining output under a separate bounded drain; never extend a green deadline.
             finalization_deadline = time.monotonic() + 1.0
             drain(finalization_deadline)
-        elif scope.owned():
-            scope.stop()
-            raise RuntimeError('native command left owned descendants running')
+        elif leftover or scope.owned():
+            names = straggler_names(leftover or scope.owned())
+            leaked = [name for name in names.values() if not EXCUSED_STRAGGLER.search(name)]
+            scope.stop()  # excused build infrastructure is reaped with the scope, never a verdict
+            if leaked:
+                raise RuntimeError('native command left owned descendants running: '
+                                   + '; '.join(name[:120] for name in leaked))
+            # A reaped straggler may have held the output pipe; collect its tail under the same
+            # bounded drain the failure path uses, never extending the green deadline itself.
+            finalization_deadline = time.monotonic() + 1.0
         if not eof:
             drain(finalization_deadline)
         if not eof:
