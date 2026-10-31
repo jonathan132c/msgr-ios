@@ -1,0 +1,117 @@
+{
+  "ticket": "MSGR-2.15-IOS",
+  "run": "green-cipher",
+  "mutation": "the candidate consumer against the published MSGR-2.9-IOS record, unchanged",
+  "contracts": [
+    "profile-cipher-v1",
+    "content-profile-key"
+  ],
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-2.9-IOS"
+  ],
+  "exit": 0,
+  "expectedExit": 0,
+  "verdict": {
+    "key": "MSGR-2.9-IOS",
+    "contracts": [
+      {
+        "name": "profile-cipher-v1",
+        "type": "mock"
+      },
+      {
+        "name": "content-profile-key",
+        "type": "mock"
+      },
+      {
+        "name": "profile-put-request",
+        "type": "mock"
+      },
+      {
+        "name": "avatar-upload-url-request",
+        "type": "mock"
+      },
+      {
+        "name": "avatar-blob-put",
+        "type": "mock"
+      },
+      {
+        "name": "discovery-numbers-request",
+        "type": "mock"
+      },
+      {
+        "name": "discoverability-request",
+        "type": "mock"
+      }
+    ],
+    "breaking": false,
+    "breaking_consumers": [],
+    "details": [
+      "profile-put-request: no consumers in the store \u2014 nothing can break",
+      "avatar-upload-url-request: no consumers in the store \u2014 nothing can break",
+      "avatar-blob-put: no consumers in the store \u2014 nothing can break",
+      "discovery-numbers-request: no consumers in the store \u2014 nothing can break",
+      "discoverability-request: no consumers in the store \u2014 nothing can break"
+    ],
+    "severity": "safe",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-2.9-IOS",
+    "producerSource": "registered-store (published record, unchanged)",
+    "consumer": "MSGR-2.15-IOS",
+    "consumerSource": "this round's candidate proposal (worktree contracts/msgr-2-15-ios.yaml)",
+    "byName": {
+      "profile-cipher-v1": {
+        "producers": [
+          "MSGR-2.9-IOS"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "content-profile-key": {
+        "producers": [
+          "MSGR-2.8-ANDROID",
+          "MSGR-2.9-IOS"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      }
+    },
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": false,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "contract": "profile-cipher-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f"
+    },
+    {
+      "contract": "content-profile-key",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f"
+    }
+  ],
+  "sha256": {
+    "producerYaml": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4",
+    "consumerYaml": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f",
+    "candidateProposal": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f",
+    "schemaJson": {
+      "schemas/profile-cipher-v1.json": "4c51a2c49680fdd278e38879a9c025afe39b7b798d767bb35ef74ce538d3203b"
+    }
+  },
+  "passed": true,
+  "countsAsCompatibility": true
+}

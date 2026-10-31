@@ -299,6 +299,14 @@ extension MessageStore {
         AND NOT EXISTS (SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust != 1))
     """
 
+    /// SQL for "the decrypted profile picture of conversation `c`'s peer" (MSGR-2.15-IOS): `peer_profiles.avatar` for a
+    /// direct conversation, NULL for groups and note to self. Shared by the conversation snapshot and the chat list, so
+    /// the header and the row can never show different pictures; reading `peer_profiles` here also makes both live
+    /// observations track it, so a fetched (or changed) picture redraws both without a relaunch.
+    static let peerAvatarSQL = """
+    (SELECT p.avatar FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
+    """
+
     /// The conversation's row, typing state and its newest `limit` messages, oldest first (timestamp, then insertion
     /// order). Each quote author is resolved here: `peer` when the quote names the conversation's peer, `me` only when
     /// a local OUTGOING row of this conversation has the quoted timestamp, `unknown` otherwise.
@@ -341,7 +349,8 @@ extension MessageStore {
             pinnedMessageIDs: fetchPinnedIDs(db, conversationID),
             requestState: requestState,
             isBlocked: conversation["blocked"],
-            isGroup: kind == ConversationKind.group.rawValue
+            isGroup: kind == ConversationKind.group.rawValue,
+            peerAvatar: conversation["peer_avatar"]
         )
     }
 
@@ -353,6 +362,7 @@ extension MessageStore {
             sql: """
             SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked,
                 \(verifiedSQL) AS is_verified,
+                \(peerAvatarSQL) AS peer_avatar,
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
                 ) AS safety_number_changed

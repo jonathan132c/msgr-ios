@@ -40,6 +40,7 @@ final class DeliveryModelProfileTitleTests: XCTestCase {
             nameCiphertext: ProfileCipher.sealText(name, field: .name, profileKey: Self.key),
             aboutCiphertext: ProfileCipher.sealText("", field: .about, profileKey: Self.key),
             identityKey: "BQ==",
+            updatedAt: "v-\(name)",
             avatarUrl: nil
         ))
         fixture.server.on("GET /v1/profile/\(Self.peer)", RouteResponse(status: 200, body: body))

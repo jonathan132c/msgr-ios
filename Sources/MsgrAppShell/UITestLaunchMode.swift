@@ -14,7 +14,7 @@
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
     /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
     /// `artboard-no-request`, `conversation`, `conversation-pinned`, `conversation-attachments`, `conversation-links`,
-    /// `group`, `folders` (MSGR-4.18-IOS) or `empty`)
+    /// `conversation-avatar` (MSGR-2.15-IOS), `group`, `folders` (MSGR-4.18-IOS) or `empty`)
     /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store); `-msgr-ui-test-scroll`
     /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`), and
     /// `-msgr-ui-test-scroll mixed` the relayout regressions' 84 mixed-content rows instead (MSGR-4.13-IOS,
@@ -195,6 +195,9 @@
             /// The same chat plus an incoming and an outgoing message with two web links each and a decoy message
             /// whose text only looks like links (`ConversationFixture.seedLinks`, MSGR-5.11-IOS).
             case conversationLinks = "conversation-links"
+            /// The same chat, with Mara's fetched profile picture recorded (`ConversationFixture.seedPeerAvatar`,
+            /// MSGR-2.15-IOS): her row and the header draw the picture instead of the initials.
+            case conversationAvatar = "conversation-avatar"
             /// Nothing but Note to Self.
             case empty
             /// The Chat folders artboard (`ChatListFixture.seedFolders`, MSGR-4.18-IOS): Work with 6 chats and Family
@@ -337,12 +340,15 @@
             let conversations = ConversationStore(database: database)
             let messages = MessageStore(database: database)
             switch fixture {
-            case .conversation, .conversationAttachments:
+            case .conversation, .conversationAttachments, .conversationAvatar:
                 try ConversationFixture.seed(
                     conversations: conversations,
                     messages: messages,
                     calendar: fixtureCalendar
                 )
+                if fixture == .conversationAvatar {
+                    try ConversationFixture.seedPeerAvatar(UITestFixtureMedia.photo(), database: database)
+                }
             case .conversationPinned:
                 try ConversationFixture.seedPinned(
                     conversations: conversations,

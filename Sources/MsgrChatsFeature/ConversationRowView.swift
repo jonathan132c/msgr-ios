@@ -2,8 +2,9 @@ import MsgrDesign
 import MsgrStorage
 import SwiftUI
 
-/// One 68 pt conversation row (design/msgr/Main.dc.html): the 48 pt circular avatar (initials, or the document icon
-/// for Note to Self, on the conversation's tint), the name and trailing time, then the one-line muted preview and the
+/// One 68 pt conversation row (design/msgr/Main.dc.html): the 48 pt circular avatar (the peer's profile picture,
+/// MSGR-2.15-IOS, else initials, or the document icon for Note to Self, on the conversation's tint), the name and
+/// trailing time, then the one-line muted preview and the
 /// unread badge; a verified contact (MSGR-2.7-IOS) gets the accent check after the name. VoiceOver reads it as one
 /// element: `<name>[, verified], <time>[, <n> unread]`, with the preview as its value.
 /// Its context menu files it under a folder or removes it from one.
@@ -16,9 +17,22 @@ struct ConversationRowView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        // MSGR-2.15-IOS: the avatar tile is drawn OVER the row's button, in the slot the button leaves for it, so it is
+        // its own accessibility element (the button folds its children into one label) and a UI test can tell the
+        // picture from the placeholder. It takes no touches: a tap on it still opens the conversation.
+        ZStack(alignment: .leading) {
+            rowButton
+            avatar
+                .padding(.leading, ChatListStyle.screenPadding)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var rowButton: some View {
         Button(action: onOpen) {
             HStack(spacing: ChatListStyle.rowSpacing) {
-                avatar
+                Color.clear
+                    .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
                 VStack(alignment: .leading, spacing: ChatListStyle.rowTextSpacing) {
                     HStack(alignment: .firstTextBaseline, spacing: ChatListStyle.chipSpacing) {
                         Text(row.name)
@@ -77,7 +91,22 @@ struct ConversationRowView: View {
         }
     }
 
+    /// The peer's picture when it has one that decodes (MSGR-2.15-IOS), else the initials / Note-to-Self tile on the
+    /// conversation's tint: `chat-row-<id>-avatar-image` or `chat-row-<id>-avatar-initials`.
     private var avatar: some View {
+        MsgrAvatarView(
+            picture: row.hasAvatarPicture ? row.avatar : nil,
+            size: ChatListStyle.avatarSize,
+            cornerRadius: ChatListStyle.avatarCornerRadius,
+            identifierPrefix: "chat-row-\(row.id)",
+            pictureLabel: ChatRowPresenter.avatarLabel(for: row.name),
+            placeholderLabel: ChatRowPresenter.placeholderLabel(for: row)
+        ) {
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
         let tint = ChatListStyle.tint(for: row)
         return ZStack {
             RoundedRectangle(cornerRadius: ChatListStyle.avatarCornerRadius, style: .continuous)
@@ -94,7 +123,5 @@ struct ConversationRowView: View {
             }
         }
         .foregroundStyle(tint.foreground)
-        .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
-        .accessibilityHidden(true)
     }
 }

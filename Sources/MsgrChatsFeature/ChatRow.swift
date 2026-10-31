@@ -38,10 +38,19 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// The peer's safety number was verified (MSGR-2.7-IOS): the row draws the accent check next to the name. False
     /// for an unverified, changed or key-less contact, a group and note to self.
     public let isVerified: Bool
+    /// The peer's decrypted profile picture (MSGR-2.15-IOS), drawn instead of the initials when it decodes; nil (the
+    /// initials placeholder) when the peer has none, its key is not shared yet, a group or note to self.
+    public let avatar: Data?
 
     /// Whether the row shows the unread treatment (accent time, badge).
     public var isUnread: Bool {
         badgeText != nil
+    }
+
+    /// Whether the row's avatar tile is the peer's picture rather than the initials placeholder. A picture that does
+    /// not decode is still drawn as the placeholder (`MsgrAvatarView`).
+    public var hasAvatarPicture: Bool {
+        avatar != nil && !isNoteToSelf
     }
 }
 
@@ -102,8 +111,19 @@ public struct ChatRowPresenter: Sendable {
             badgeText: badge,
             accessibilityLabel: label,
             folderID: entry.folderID,
-            isVerified: entry.isVerified
+            isVerified: entry.isVerified,
+            avatar: entry.kind == .direct ? entry.avatar : nil
         )
+    }
+
+    /// What VoiceOver reads for a row's profile picture (MSGR-2.15-IOS).
+    public static func avatarLabel(for name: String) -> String {
+        "\(name), profile picture"
+    }
+
+    /// What VoiceOver reads for a row's placeholder tile: the initials it shows.
+    public static func placeholderLabel(for row: ChatRow) -> String {
+        row.isNoteToSelf ? "Note to self" : "\(row.name), no profile picture"
     }
 
     /// The trimmed title, or "Unknown". Reads only the title: a row has no other name source, so it can never fall

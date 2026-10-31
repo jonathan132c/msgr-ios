@@ -104,6 +104,14 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     public let subtitle: String
     /// A group conversation (MSGR-6.3-IOS): the name block opens Group info instead of Verify safety number.
     public var isGroup = false
+    /// The peer's decrypted profile picture (MSGR-2.15-IOS), drawn instead of the initials when it decodes; nil (the
+    /// initials placeholder) when the peer has none or its key is not shared yet, and always nil in a group.
+    public var peerAvatar: Data?
+
+    /// What VoiceOver reads for the header's tile: the picture, or the initials placeholder.
+    public var avatarLabel: String {
+        peerAvatar == nil ? "\(name), no profile picture" : "\(name), profile picture"
+    }
 }
 
 /// Maps a storage `ConversationSnapshot` to what the screen shows. Pure: the calendar and locale are passed in, so the
@@ -189,7 +197,8 @@ public struct ConversationPresenter: Sendable {
             tintIndex: AvatarMonogram.tintIndex(for: snapshot.id, count: tintCount),
             isVerified: snapshot.isVerified,
             subtitle: DisappearingTimer.subtitle(seconds: snapshot.timerSeconds),
-            isGroup: snapshot.isGroup
+            isGroup: snapshot.isGroup,
+            peerAvatar: snapshot.isGroup ? nil : snapshot.peerAvatar
         )
     }
 

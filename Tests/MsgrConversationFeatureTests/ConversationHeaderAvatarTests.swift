@@ -1,0 +1,67 @@
+import Foundation
+@testable import MsgrConversationFeature
+import MsgrDesign
+import MsgrStorage
+import SwiftUI
+import XCTest
+
+/// MSGR-2.15-IOS: the header draws the peer's profile picture from the snapshot, the initials placeholder without one,
+/// and never a picture in a group; each state reads differently to VoiceOver.
+final class ConversationHeaderAvatarTests: XCTestCase {
+    private let presenter = ConversationPresenter(
+        calendar: Calendar(identifier: .gregorian),
+        locale: Locale(identifier: "en_GB")
+    )
+
+    private func snapshot(peerAvatar: Data?, isGroup: Bool = false) -> ConversationSnapshot {
+        ConversationSnapshot(
+            id: "mara-okafor",
+            title: "Mara Okafor",
+            isVerified: false,
+            timerSeconds: nil,
+            typingSince: nil,
+            messages: [],
+            isGroup: isGroup,
+            peerAvatar: peerAvatar
+        )
+    }
+
+    func testAPeerWithAPictureGetsItInTheHeader() {
+        let picture = Data([0xFF, 0xD8, 0xFF])
+        let header = presenter.header(for: snapshot(peerAvatar: picture))
+        XCTAssertEqual(header.peerAvatar, picture)
+        XCTAssertEqual(header.initials, "MO", "the placeholder's initials stay available")
+        XCTAssertEqual(header.avatarLabel, "Mara Okafor, profile picture")
+    }
+
+    func testAPeerWithoutAPictureGetsThePlaceholder() {
+        let header = presenter.header(for: snapshot(peerAvatar: nil))
+        XCTAssertNil(header.peerAvatar)
+        XCTAssertEqual(header.initials, "MO")
+        XCTAssertEqual(header.avatarLabel, "Mara Okafor, no profile picture")
+    }
+
+    func testAGroupNeverDrawsAPeerPicture() {
+        let header = presenter.header(for: snapshot(peerAvatar: Data([1]), isGroup: true))
+        XCTAssertNil(header.peerAvatar)
+    }
+
+    /// The tile's state is what the UI tests assert; nil and undecodable bytes are the placeholder, never a crash.
+    @MainActor
+    func testTheTileShowsThePlaceholderForNoOrUndecodableBytes() {
+        func tile(_ picture: Data?) -> MsgrAvatarView<EmptyView> {
+            MsgrAvatarView(
+                picture: picture,
+                size: 36,
+                cornerRadius: 10,
+                identifierPrefix: "conversation",
+                pictureLabel: "p",
+                placeholderLabel: "i"
+            ) { EmptyView() }
+        }
+        XCTAssertEqual(tile(nil).state, .initials)
+        XCTAssertEqual(tile(Data("not a jpeg".utf8)).state, .initials)
+        XCTAssertEqual(tile(nil).state.identifier(prefix: "conversation"), "conversation-avatar-initials")
+        XCTAssertEqual(MsgrAvatarState.image.identifier(prefix: "conversation"), "conversation-avatar-image")
+    }
+}

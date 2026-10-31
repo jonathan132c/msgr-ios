@@ -1,0 +1,27 @@
+{
+  "finishedAt": "2026-10-31T15:24:46Z",
+  "leaks": [],
+  "objectStore": {
+    "DELETE": 1,
+    "GET": 2,
+    "PUT": 2,
+    "unsignedOrRefused": 0
+  },
+  "passed": true,
+  "server": {
+    "commit": "0956fcc0530e",
+    "uncommittedSourceChanges": false
+  },
+  "steps": {
+    "2": "PASS",
+    "4-header": "PASS",
+    "4-row": "PASS",
+    "6-header": "PASS",
+    "6-row": "PASS"
+  },
+  "swiftTest": {
+    "executedWithoutFailures": true,
+    "exit": 0
+  },
+  "test": "MsgrAppShellTests.LiveProfileAvatarTwoClientTests"
+}

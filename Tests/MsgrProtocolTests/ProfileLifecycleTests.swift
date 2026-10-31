@@ -90,6 +90,7 @@ final class ProfileLifecycleTests: XCTestCase {
             nameCiphertext: sent.nameCiphertext,
             aboutCiphertext: sent.aboutCiphertext,
             identityKey: "BQ==",
+            updatedAt: "v-\(name)",
             avatarUrl: nil
         )
         return try RouteResponse(status: 200, body: MsgrWire.makeEncoder().encode(response))

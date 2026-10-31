@@ -187,7 +187,8 @@ public final class ConversationStore: Sendable {
         }
     }
 
-    /// The chat list for `query`, now and after every committed change to conversations, messages or folders (GRDB
+    /// The chat list for `query`, now and after every committed change to conversations, messages, folders or a peer's
+    /// fetched profile picture (MSGR-2.15-IOS: each row reads `peer_profiles.avatar`, so a fetch redraws it) (GRDB
     /// `ValueObservation`, duplicates removed), from any writer on any thread. The stream ends with `.readFailed` if a
     /// read fails; cancelling the consuming task stops the observation.
     public func chatList(_ query: ChatListQuery) -> AsyncThrowingStream<ChatListSnapshot, any Error> {
@@ -246,7 +247,8 @@ public final class ConversationStore: Sendable {
                     SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
                         (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                          ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_id,
-                        \(MessageStore.verifiedSQL) AS is_verified
+                        \(MessageStore.verifiedSQL) AS is_verified,
+                        \(MessageStore.peerAvatarSQL) AS peer_avatar
                     FROM conversations c
                     WHERE \(state)
                 ) x
@@ -271,7 +273,8 @@ public final class ConversationStore: Sendable {
                 latestBody: row["latest_body"],
                 draft: row["draft"],
                 latestAttachment: latestAttachment(row),
-                isVerified: row["is_verified"]
+                isVerified: row["is_verified"],
+                avatar: row["peer_avatar"]
             )
         }
     }

@@ -1,0 +1,176 @@
+{
+  "ticket": "MSGR-2.15-IOS",
+  "run": "breaking-required-field-removed",
+  "mutation": "the PRODUCER drops updatedAt, which the consumer requires (required-field removal)",
+  "contracts": [
+    "msgr-server-profile-put-request-v1",
+    "msgr-server-profile-get-response-v1",
+    "msgr-server-avatar-upload-url-request-v1",
+    "msgr-server-avatar-upload-url-response-v1",
+    "msgr-server-avatar-blob-put-v1"
+  ],
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-1.13-SERVER",
+    "--worktree",
+    "<scratch MSGR-producer-breaking-required-field-removed>"
+  ],
+  "exit": 1,
+  "expectedExit": 1,
+  "verdict": {
+    "key": "MSGR-1.13-SERVER",
+    "contracts": [
+      {
+        "name": "msgr-server-profile-put-request-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-profile-get-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-avatar-upload-url-request-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-avatar-upload-url-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-avatar-blob-put-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-discovery-pepper-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-discovery-numbers-request-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-discovery-numbers-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-discoverability-request-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": true,
+    "breaking_consumers": [
+      "MSGR-2.15-IOS"
+    ],
+    "details": [
+      "msgr-server-profile-get-response-v1: the store's copy of this record publishes wire facts for ['updatedAt'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block \u2014 the gate never carries it forward for you)",
+      "MSGR-2.15-IOS requires field(s) ['updatedAt'] absent from the proposed contract",
+      "MSGR-2.15-IOS: field 'updatedAt': the consumer asserts wire facts the producer publishes none for",
+      "msgr-server-discovery-pepper-response-v1: no consumers in the store \u2014 nothing can break",
+      "msgr-server-discovery-numbers-request-v1: no consumers in the store \u2014 nothing can break",
+      "msgr-server-discovery-numbers-response-v1: no consumers in the store \u2014 nothing can break",
+      "msgr-server-discoverability-request-v1: no consumers in the store \u2014 nothing can break"
+    ],
+    "severity": "breaking",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-1.13-SERVER",
+    "producerSource": "the published record, deliberately mutated (--worktree proposal)",
+    "consumer": "MSGR-2.15-IOS",
+    "consumerSource": "this round's candidate proposal (worktree contracts/msgr-2-15-ios.yaml)",
+    "byName": {
+      "msgr-server-profile-put-request-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "msgr-server-profile-get-response-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "msgr-server-avatar-upload-url-request-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "msgr-server-avatar-upload-url-response-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "msgr-server-avatar-blob-put-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      }
+    },
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "contract": "msgr-server-profile-put-request-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f"
+    },
+    {
+      "contract": "msgr-server-profile-get-response-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f"
+    },
+    {
+      "contract": "msgr-server-avatar-upload-url-request-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f"
+    },
+    {
+      "contract": "msgr-server-avatar-upload-url-response-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f"
+    },
+    {
+      "contract": "msgr-server-avatar-blob-put-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f"
+    }
+  ],
+  "sha256": {
+    "producerYaml": "fb641f7a9f2708a5e911dfdbba86d07a44b3c7ca287a157ca4d98dc25286c2e4",
+    "consumerYaml": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f",
+    "candidateProposal": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f",
+    "schemaJson": null
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}

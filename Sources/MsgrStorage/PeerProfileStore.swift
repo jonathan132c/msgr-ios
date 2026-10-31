@@ -19,11 +19,15 @@ public struct FetchedProfile: Equatable, Sendable {
     public let about: ProfileAbout?
     /// The decrypted avatar JPEG; nil when the profile has none.
     public let avatar: Data?
+    /// The server's opaque `updatedAt` token of the fetched profile (MSGR-2.15-IOS), compared for equality only; nil
+    /// when the fetch carried none.
+    public let version: String?
 
-    public init(name: ProfileName?, about: ProfileAbout?, avatar: Data?) {
+    public init(name: ProfileName?, about: ProfileAbout?, avatar: Data?, version: String? = nil) {
         self.name = name
         self.about = about
         self.avatar = avatar
+        self.version = version
     }
 }
 
@@ -47,6 +51,8 @@ public struct PeerProfile: Equatable, Sendable {
     public let fetchAttempts: Int
     /// Whether a fetch is owed (a new or changed key).
     public let needsFetch: Bool
+    /// The opaque `updatedAt` token of the last successful fetch (v16, MSGR-2.15-IOS); nil before one carried it.
+    public let profileVersion: String?
 
     /// The name every screen shows (`DisplayNameRule`): the profile name, else the username, else nil.
     public var displayName: String? {
@@ -98,8 +104,9 @@ public final class PeerProfileStore: Sendable {
         try write { db in try Self.rememberUsername(db, aci: aci, username: username) }
     }
 
-    /// Records a successful fetch made with `key`: the decrypted fields replace the previous ones, the fetch is no
-    /// longer owed and the backoff resets. False (nothing written) when `aci`'s key is no longer `key`.
+    /// Records a successful fetch made with `key`: the decrypted fields and the profile's version token replace the
+    /// previous ones, the fetch is no longer owed and the backoff resets. False (nothing written) when `aci`'s key is
+    /// no longer `key`. An avatar write re-emits every live chat-list and conversation observation that shows it.
     @discardableResult
     public func recordFetch(
         aci: String,
@@ -112,11 +119,11 @@ public final class PeerProfileStore: Sendable {
             try db.execute(
                 sql: """
                 UPDATE peer_profiles
-                SET name = ?, about = ?, avatar = ?, fetched_at = ?, next_fetch_at = NULL, fetch_attempts = 0,
-                    needs_fetch = 0
+                SET name = ?, about = ?, avatar = ?, profile_version = ?, fetched_at = ?, next_fetch_at = NULL,
+                    fetch_attempts = 0, needs_fetch = 0
                 WHERE aci = ? AND profile_key = ?
                 """,
-                arguments: [profile.name?.value, profile.about?.value, profile.avatar, now, aci, key]
+                arguments: [profile.name?.value, profile.about?.value, profile.avatar, profile.version, now, aci, key]
             )
             guard db.changesCount == 1 else { return false }
             try Self.refreshTitle(db, aci: aci)
@@ -205,7 +212,8 @@ public final class PeerProfileStore: Sendable {
                 fetchedAt: row["fetched_at"],
                 nextFetchAt: row["next_fetch_at"],
                 fetchAttempts: row["fetch_attempts"],
-                needsFetch: row["needs_fetch"]
+                needsFetch: row["needs_fetch"],
+                profileVersion: row["profile_version"]
             )
         }
     }
