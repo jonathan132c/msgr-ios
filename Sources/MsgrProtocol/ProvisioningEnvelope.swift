@@ -131,6 +131,23 @@ public enum ProvisioningEnvelope {
     }
 }
 
+/// One completed link (MSGR-7.6-IOS): the account, the one-time link code the new device registered with, and the
+/// scanned link-session address and public key. A history decision (`HistoryTransferEnvelope`) is bound to it and
+/// sealed for its key. Held in memory only, by the shell, until the phone's owner decided.
+public struct LinkSession: Equatable, Sendable {
+    public let aci: String
+    public let linkCode: String
+    public let address: String
+    public let publicKey: Data
+
+    public init(aci: String, linkCode: String, address: String, publicKey: Data) {
+        self.aci = aci
+        self.linkCode = linkCode
+        self.address = address
+        self.publicKey = publicKey
+    }
+}
+
 /// Why linking a new device did not complete. Payload-free: no case carries a key, a code or an address.
 public enum DeviceLinkFailure: Error, Equatable, Sendable {
     /// The account already has the maximum of 5 devices (a 409 on `POST /devices/link-code`).
@@ -187,7 +204,9 @@ public struct DeviceLinker: Sendable {
     }
 
     /// Links the new device that showed `payload`: mints a link code, seals the plaintext for its key and relays it.
-    public func link(_ payload: LinkingQRPayload) async throws(DeviceLinkFailure) {
+    /// Returns the link session (MSGR-7.6-IOS): what a later history decision is bound to and sealed for.
+    @discardableResult
+    public func link(_ payload: LinkingQRPayload) async throws(DeviceLinkFailure) -> LinkSession {
         guard let aci = client.credential?.aci.lowercased() else { throw .missingCredential }
         let linkCode: String
         do throws(MsgrAPIError) {
@@ -224,6 +243,7 @@ public struct DeviceLinker: Sendable {
         } catch {
             throw Self.failure(error)
         }
+        return LinkSession(aci: aci, linkCode: linkCode, address: payload.address, publicKey: payload.publicKey)
     }
 
     private static func failure(_ error: MsgrAPIError) -> DeviceLinkFailure {

@@ -1,0 +1,44 @@
+MSGR-17.1-IOS: the nightly's failure and its regression assertion, red against the fork point, green on the repair.
+Fork point = HEAD = origin/main merge-base = 2eb6c811984c69d3c32964ccf5c1fb78fad08bd9. Recorded 2026-10-24 on the lane host.
+
+== Failed nightly: run 40073929545 (main, schedule, 2026-10-24T07:23:16Z), headSha 2eb6c811984c69d3c32964ccf5c1fb78fad08bd9
+failing jobs: full / package :: SwiftFormat (lint, required); full / build :: Require every gate (aggregates the first)
+gh run view 40073929545 --log-failed, package job:
+  Run swiftformat --lint .
+  /Users/runner/work/msgr-ios/msgr-ios/Sources/MsgrAppShell/MsgrAppDelegate.swift:47:1: error: (indent) Indent code in accordance with the scope level.
+  Source input did not pass lint check.
+  1/739 files require formatting, 17 files skipped.
+  ##[error]Process completed with exit code 1.
+Only the format leg failed: the simulator (full UI) and release-config jobs of that run did not fail.
+
+== Same version locally: swiftformat --version -> 0.63.1 (the runner image's version)
+[0.63.1 lint] fork-point MsgrAppDelegate.swift (git show HEAD:..., via stdin, --config .swiftformat)
+  Sources/MsgrAppShell/MsgrAppDelegate.swift:47:1: error: (indent) Indent code in accordance with the scope level.
+  exit=1
+[0.63.1 lint] repaired MsgrAppDelegate.swift                       exit=0
+[0.63.1 lint] repaired TabBarIdentifiers.swift                     exit=0
+[0.63.1 lint] whole tree: 0/739 files require formatting           exit=0
+
+== Version-independent assertion: python3 scripts/ci/format-portability.py (make format-portability, gate-checks, CI)
+--self-test (committed bad fixture = the pre-fix function, good fixture = the repair)   exit=0
+fork-point MsgrAppDelegate.swift
+  .build/fork-point-MsgrAppDelegate.swift:47: wrapped member chain inside a guard/if/while condition: .userInfo[NotificationRoute.messageKey] as? String
+  exit=1
+fork-point TabBarIdentifiers.swift (same shape; 0.63.1 happens to accept it, a newer version may not)
+  .build/fork-point-TabBarIdentifiers.swift:60: wrapped member chain inside a guard/if/while condition: .tabBar, let items = tabBar.items else { return }
+  exit=1
+make format-portability on the repaired tree: ok: no wrapped member chain inside a guard/if/while condition   exit=0
+swiftlint lint --strict on both changed sources                                                              exit=0
+python3 scripts/ci/test_gate_plan.py                                                                         OK
+
+== 2026-10-25 re-check: the delegate repair aligned to upstream main 4caa715 (byte-identical file)
+gh run list --workflow ui-regression-nightly.yml: 40172656754 schedule @4caa715 success (the day after the red one)
+python3 scripts/ci/format-portability.py scripts/ci/fixtures/format-portability/bad-guard-member-chain.swift.fixture
+  ...fixture:7: wrapped member chain inside a guard/if/while condition: .userInfo[NotificationRoute.messageKey] as? String
+  exit=1
+make format-portability (self-test + whole tree)                                                exit=0
+swiftformat 0.63.1 --lint MsgrAppDelegate.swift TabBarIdentifiers.swift -> 0/2 files require formatting  exit=0
+make uitest-build SIMULATOR='iPhone 17' IOS_VERSION=26.2 -> ** TEST BUILD SUCCEEDED **
+
+== Nightly workflow state (gh api repos/jonathan132c/msgr-ios/actions/workflows/ui-regression-nightly.yml)
+{"path":".github/workflows/ui-regression-nightly.yml","state":"active"}; schedule cron '11 7 * * *' on main.

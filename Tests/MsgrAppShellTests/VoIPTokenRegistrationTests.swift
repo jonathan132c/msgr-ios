@@ -94,7 +94,7 @@ final class VoIPTokenRegistrationTests: XCTestCase {
             request.httpBody.flatMap { String(data: $0, encoding: .utf8) }
         }
         XCTAssertEqual(bodies, [
-            #"{"platform":"apns","token":"01"}"#,
+            #"{"alertNotifications":true,"platform":"apns","token":"01"}"#,
             #"{"platform":"apns-voip","token":"c0ffee"}"#,
         ])
     }

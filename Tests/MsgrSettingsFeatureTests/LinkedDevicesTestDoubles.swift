@@ -151,6 +151,60 @@ final class ScriptedLinking: DeviceLinking, @unchecked Sendable {
     }
 }
 
+/// MSGR-7.6-IOS: records every history decision it was asked to carry out; fails with `failure` when set.
+final class RecordingHistory: HistoryTransferring, @unchecked Sendable {
+    struct Call: Equatable {
+        let choice: HistoryTransferChoice
+        let deviceId: Int
+    }
+
+    private let lock = NSLock()
+    private var recorded: [Call] = []
+    private let failure: HistoryTransferError?
+
+    init(failure: HistoryTransferError? = nil) {
+        self.failure = failure
+    }
+
+    var calls: [Call] {
+        lock.withLock { recorded }
+    }
+
+    func complete(_ choice: HistoryTransferChoice, deviceId: Int) async throws(HistoryTransferError) {
+        lock.withLock { recorded.append(Call(choice: choice, deviceId: deviceId)) }
+        if let failure {
+            throw failure
+        }
+    }
+}
+
+/// MSGR-7.6-IOS: holds each history decision until the test releases it; `arrived` runs once one is waiting.
+final class GatedHistory: HistoryTransferring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: CheckedContinuation<Void, Never>?
+    private let arrived: @Sendable () -> Void
+
+    init(arrived: @escaping @Sendable () -> Void) {
+        self.arrived = arrived
+    }
+
+    func complete(_: HistoryTransferChoice, deviceId _: Int) async throws(HistoryTransferError) {
+        await withCheckedContinuation { continuation in
+            lock.withLock { held = continuation }
+            arrived()
+        }
+    }
+
+    /// Lets the waiting decision finish successfully.
+    func release() {
+        let continuation = lock.withLock {
+            defer { held = nil }
+            return held
+        }
+        continuation?.resume()
+    }
+}
+
 /// The counts `onCountChanged` reported, in order.
 @MainActor
 final class CountRecorder {

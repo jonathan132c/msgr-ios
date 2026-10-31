@@ -291,10 +291,13 @@ public struct PushTokenRequest: Codable, Equatable, Sendable {
 
     public let platform: String
     public let token: String
+    /// Opts an upgraded APNs client into generic OS-displayed alerts; omitted for legacy and VoIP requests.
+    public let alertNotifications: Bool?
 
-    public init(platform: String = PushTokenRequest.apns, token: String) {
+    public init(platform: String = PushTokenRequest.apns, token: String, alertNotifications: Bool? = nil) {
         self.platform = platform
         self.token = token
+        self.alertNotifications = alertNotifications
     }
 }
 

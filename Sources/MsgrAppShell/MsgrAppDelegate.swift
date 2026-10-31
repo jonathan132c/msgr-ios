@@ -44,9 +44,9 @@
         ) async {
             let userInfo = response.notification.request.content.userInfo
             guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-                  let messageID = userInfo[NotificationRoute.messageKey] as? String
+                  let tap = MessageNotificationTap(userInfo: userInfo)
             else { return }
-            await MainActor.run { NotificationRoute.shared.receive(messageID: messageID) }
+            await MainActor.run { NotificationRoute.shared.receive(tap) }
         }
 
         public func application(
@@ -75,18 +75,20 @@
 
         public func application(
             _ application: UIApplication,
-            didReceiveRemoteNotification _: [AnyHashable: Any]
+            didReceiveRemoteNotification userInfo: [AnyHashable: Any]
         ) async -> UIBackgroundFetchResult {
             // On a LOCKED phone the WhenUnlockedThisDeviceOnly Keychain is unreadable, so a cold launch resolves no
-            // model and returns .noData; nothing is acked, and the next foreground drain delivers
-            // (docs/manual-tests.md).
+            // model and returns .noData; nothing is acked, and the next foreground drain delivers. The OS still
+            // displays a generic remote alert without opening the database or reading any keys.
             guard let delivery = DeliveryHub.resolve() else { return .noData }
             let backgroundTask = BackgroundTask(application: application) { [weak delivery] in
                 delivery?.stopPushDrain()
             }
             defer { backgroundTask.end() }
             do {
-                return try await delivery.handlePush() ? .newData : .noData
+                return try await delivery.handlePush(
+                    presentedRemotely: RemoteMessageAlert.isPresent(in: userInfo)
+                ) ? .newData : .noData
             } catch {
                 return .failed
             }

@@ -1,0 +1,20 @@
+# MUTATION (scratch, never published): `expiresAt` still listed but its wire entry dropped, so the consumer's
+# assertion about it cannot be checked (expected: exit 2, never a pass).
+key: MSGR-7.6-IOS
+exposes:
+- name: msgr-linked-history-transfer-v1
+  type: mock
+  spec:
+    path: schemas/linked-history-transfer-v1.json
+    fields: [v, decision, aci, deviceId, linkCode, archiveId, archiveKey, indexAttachmentId, indexDigest, expiresAt]
+    wire:
+      v: {name: v, nullable: false, optional: false}
+      decision: {name: decision, nullable: false, optional: false, enum: [transfer, startFresh]}
+      aci: {name: aci, nullable: false, optional: false}
+      deviceId: {name: deviceId, nullable: false, optional: false}
+      linkCode: {name: linkCode, nullable: false, optional: false}
+      archiveId: {name: archiveId, nullable: false, optional: true}
+      archiveKey: {name: archiveKey, nullable: false, optional: true}
+      indexAttachmentId: {name: indexAttachmentId, nullable: false, optional: true}
+      indexDigest: {name: indexDigest, nullable: false, optional: true}
+dependsOn: []

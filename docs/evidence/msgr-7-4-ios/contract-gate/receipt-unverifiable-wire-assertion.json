@@ -1,0 +1,60 @@
+{
+  "ticket": "MSGR-7.4-IOS",
+  "contract": "msgr-linked-initial-state-v1",
+  "run": "unverifiable-wire-assertion",
+  "mutation": "consumer asserts wire facts for settings.theme, for which the producer publishes none",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-7.4-IOS",
+    "--worktree",
+    "<scratch worktree-unverifiable-wire-assertion>"
+  ],
+  "exit": 2,
+  "expectedExit": 2,
+  "verdict": {
+    "key": "MSGR-7.4-IOS",
+    "contracts": [
+      {
+        "name": "msgr-linked-initial-state-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": false,
+    "breaking_consumers": [],
+    "details": [
+      "msgr-linked-initial-state-v1: could not run \u2014 unverifiable wire assertion(s) \u2014 publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-12.7-DESKTOP: field 'settings.theme': the consumer asserts wire facts the producer publishes none for"
+    ],
+    "severity": "unknown",
+    "error": true,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-7.4-IOS",
+    "producerSource": "this round's candidate proposal (worktree contracts/msgr-7-4-ios.yaml)",
+    "producersOfNameInStore": [],
+    "consumersOfName": [
+      "MSGR-12.7-DESKTOP"
+    ],
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-12.7-DESKTOP",
+      "label": "expectation-fixture",
+      "record": "consumer-unverifiable-wire-assertion.yaml",
+      "sha256": "5f6695d93f9ee6373f9a114ecad16ba4c4ae3779129c22e03ce1f52367cff81d"
+    }
+  ],
+  "sha256": {
+    "producerYaml": "61a2e42df203c2312f51094145fcbcc65a0c0a454d62d97c917f5f6332f181f0",
+    "consumerYaml": "5f6695d93f9ee6373f9a114ecad16ba4c4ae3779129c22e03ce1f52367cff81d",
+    "schemaJson": "66e01d1c482e279d29c968204f1592c8ad2a61da4a9c6b1945bab6d371d26025"
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}
