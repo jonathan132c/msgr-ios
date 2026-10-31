@@ -34,6 +34,8 @@ private let shippedMigrationOrder = [
     "v13_call_history",
     // MSGR-11.50-IOS: the folder-count index, appended after every shipped migration.
     "v15_folder_index",
+    // MSGR-2.15-IOS: the peer profile version token, appended after v15_folder_index.
+    "v16_profile_versions",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

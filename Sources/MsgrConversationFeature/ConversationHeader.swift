@@ -1,7 +1,8 @@
 import MsgrDesign
 import SwiftUI
 
-/// The 56 pt conversation header (design/msgr/Conversation.dc.html): Back to chats, the initials avatar, the name with
+/// The 56 pt conversation header (design/msgr/Conversation.dc.html): Back to chats, the avatar (the peer's profile
+/// picture, MSGR-2.15-IOS, else its initials), the name with
 /// its Verified slot and the timer subtitle ("Disappears after 1 week"), then Disappearing messages (opens the Timer
 /// screen, MSGR-5.3-IOS), Video call (MSGR-8.4-IOS) and Voice call (MSGR-8.3-IOS). The
 /// avatar and name block is one button (at least 44 pt) that opens Verify safety number (MSGR-2.7-IOS); the accent
@@ -140,7 +141,22 @@ struct ConversationHeader: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// The peer's picture when it has one that decodes (MSGR-2.15-IOS), else the initials tile on the conversation's
+    /// tint: `conversation-avatar-image` or `conversation-avatar-initials` (the same `MsgrAvatarView` as the chat row).
     private var avatar: some View {
+        MsgrAvatarView(
+            picture: content.peerAvatar,
+            size: ConversationStyle.avatarSize,
+            cornerRadius: ConversationStyle.avatarCornerRadius,
+            identifierPrefix: "conversation",
+            pictureLabel: content.pictureLabel,
+            placeholderLabel: content.placeholderLabel
+        ) {
+            initials
+        }
+    }
+
+    private var initials: some View {
         let tint = ConversationStyle.tint(index: content.tintIndex)
         return Text(content.initials)
             .font(ConversationStyle.avatarFont)
@@ -151,7 +167,6 @@ struct ConversationHeader: View {
                 tint.background,
                 in: RoundedRectangle(cornerRadius: ConversationStyle.avatarCornerRadius, style: .continuous)
             )
-            .accessibilityHidden(true)
     }
 }
 

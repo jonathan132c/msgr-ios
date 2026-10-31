@@ -181,18 +181,22 @@ public final class ConversationStore: Sendable {
     /// The chat list for `query`, read once.
     public func snapshot(_ query: ChatListQuery) throws(MsgrStorageError) -> ChatListSnapshot {
         do {
-            return try database.queue.read { db in try Self.fetchSnapshot(db, query) }
+            let avatars = database.peerAvatars
+            return try database.queue.read { db in try Self.fetchSnapshot(db, query, avatars: avatars) }
         } catch {
             throw .readFailed
         }
     }
 
-    /// The chat list for `query`, now and after every committed change to conversations, messages or folders (GRDB
+    /// The chat list for `query`, now and after every committed change to conversations, messages, folders or a peer's
+    /// fetched profile picture (MSGR-2.15-IOS: each row reads its peer's picture token — `profile_version` and the
+    /// BLOB's length, never the BLOB — so a fetch redraws it, and the bytes come from `PeerAvatarCache`) (GRDB
     /// `ValueObservation`, duplicates removed), from any writer on any thread. The stream ends with `.readFailed` if a
     /// read fails; cancelling the consuming task stops the observation.
     public func chatList(_ query: ChatListQuery) -> AsyncThrowingStream<ChatListSnapshot, any Error> {
+        let avatars = database.peerAvatars
         let observation = ValueObservation
-            .tracking { db in try Self.fetchSnapshot(db, query) }
+            .tracking { db in try Self.fetchSnapshot(db, query, avatars: avatars) }
             .removeDuplicates()
         let queue = database.queue
         let scheduler = observationQueue
@@ -209,19 +213,27 @@ public final class ConversationStore: Sendable {
 
     // MARK: - SQL
 
-    private static func fetchSnapshot(_ db: Database, _ query: ChatListQuery) throws -> ChatListSnapshot {
+    private static func fetchSnapshot(
+        _ db: Database,
+        _ query: ChatListQuery,
+        avatars: PeerAvatarCache
+    ) throws -> ChatListSnapshot {
         // MSGR-4.18-IOS: each folder carries its chat count (ConversationStore+Folders).
         let folders = try fetchFolders(db)
         let requestCount = try Int.fetchOne(
             db,
             sql: "SELECT count(*) FROM conversations WHERE request_state = 'pending' AND blocked = 0"
         ) ?? 0
-        return try ChatListSnapshot(entries: fetchEntries(db, query), folders: folders, requestCount: requestCount)
+        return try ChatListSnapshot(
+            entries: fetchEntries(db, query, avatars: avatars),
+            folders: folders,
+            requestCount: requestCount
+        )
     }
 
     /// The pending, unblocked message requests, newest first (MSGR-5.7-IOS).
-    static func fetchRequests(_ db: Database) throws -> [ChatListEntry] {
-        try fetchEntries(db, ChatListQuery(), requests: true)
+    static func fetchRequests(_ db: Database, avatars: PeerAvatarCache) throws -> [ChatListEntry] {
+        try fetchEntries(db, ChatListQuery(), requests: true, avatars: avatars)
     }
 
     /// The listed conversations: accepted ones (or, with `requests`, the unblocked pending requests), filtered by
@@ -231,7 +243,8 @@ public final class ConversationStore: Sendable {
     private static func fetchEntries(
         _ db: Database,
         _ query: ChatListQuery,
-        requests: Bool = false
+        requests: Bool = false,
+        avatars: PeerAvatarCache
     ) throws -> [ChatListEntry] {
         let (filter, arguments) = predicates(for: query)
         let state = requests ? "c.request_state = 'pending' AND c.blocked = 0" : "c.request_state = 'accepted'"
@@ -246,7 +259,8 @@ public final class ConversationStore: Sendable {
                     SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
                         (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                          ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_id,
-                        \(MessageStore.verifiedSQL) AS is_verified
+                        \(MessageStore.verifiedSQL) AS is_verified,
+                        \(MessageStore.peerAvatarTokenSQL)
                     FROM conversations c
                     WHERE \(state)
                 ) x
@@ -260,7 +274,7 @@ public final class ConversationStore: Sendable {
         )
         return try rows.map { row in
             guard let kind = ConversationKind(rawValue: row["kind"]) else { throw MsgrStorageError.corruptRecord }
-            return ChatListEntry(
+            return try ChatListEntry(
                 id: row["id"],
                 kind: kind,
                 title: row["title"],
@@ -271,7 +285,8 @@ public final class ConversationStore: Sendable {
                 latestBody: row["latest_body"],
                 draft: row["draft"],
                 latestAttachment: latestAttachment(row),
-                isVerified: row["is_verified"]
+                isVerified: row["is_verified"],
+                avatar: avatars.resolve(db, row)
             )
         }
     }
@@ -298,6 +313,20 @@ public final class ConversationStore: Sendable {
         return (predicates.isEmpty ? "" : "WHERE " + predicates.joined(separator: " AND "), arguments)
     }
 
+    /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
+    /// `.writeFailed`.
+    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+        do {
+            return try database.queue.write(body)
+        } catch let error as MsgrStorageError {
+            throw error
+        } catch {
+            throw .writeFailed
+        }
+    }
+}
+
+extension ConversationStore {
     /// `text` with LIKE's wildcards and the escape character escaped, so it matches only itself.
     static func escapeLike(_ text: String) -> String {
         var escaped = ""
@@ -314,20 +343,6 @@ public final class ConversationStore: Sendable {
         Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
-    /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
-    /// `.writeFailed`.
-    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
-        do {
-            return try database.queue.write(body)
-        } catch let error as MsgrStorageError {
-            throw error
-        } catch {
-            throw .writeFailed
-        }
-    }
-}
-
-extension ConversationStore {
     /// The latest message's first file as the chat list summarizes it (MSGR-5.5-IOS), or nil without one.
     static func latestAttachment(_ row: Row) -> AttachmentSummary? {
         let contentType: String? = row["latest_content_type"]

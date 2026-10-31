@@ -22,16 +22,28 @@ public struct ProfileWriteRequest: Codable, Equatable, Sendable {
 
 /// `GET /profile/{aci}` response: everything is ciphertext except the account's public identity key; `avatarUrl` is a
 /// short-lived presigned object-store URL, present only when the profile has an avatar.
+///
+/// `updatedAt` (MSGR-1.13-SERVER, required, never null) is the server's OPAQUE version token of the stored profile: it
+/// changes on every `PUT /profile`. It is compared for equality only — never parsed or ordered as a time — so a client
+/// can tell "the same profile as last time" (keep the cached avatar) from "a new one" (download it again).
 public struct ProfileResponse: Codable, Equatable, Sendable {
     public let nameCiphertext: String
     public let aboutCiphertext: String
     public let identityKey: String
+    public let updatedAt: String
     public let avatarUrl: String?
 
-    public init(nameCiphertext: String, aboutCiphertext: String, identityKey: String, avatarUrl: String?) {
+    public init(
+        nameCiphertext: String,
+        aboutCiphertext: String,
+        identityKey: String,
+        updatedAt: String,
+        avatarUrl: String?
+    ) {
         self.nameCiphertext = nameCiphertext
         self.aboutCiphertext = aboutCiphertext
         self.identityKey = identityKey
+        self.updatedAt = updatedAt
         self.avatarUrl = avatarUrl
     }
 }

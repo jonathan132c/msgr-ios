@@ -566,6 +566,50 @@ This is a regression fix supported by the crash signature and replay, not proof 
 The corrected build-12 candidate subsequently passed the physical delivery check recorded in
 [the attended proof](msgr20-attended-proof.md).
 
+## MSGR-2.15-IOS — profile picture shared and changed across two devices
+
+The driven two-client proof of AC1 (A's picture shows in B's chat list AND conversation header) and AC2 (A's changed
+picture shows on B after B's next fetch), against a local msgr-server with the MSGR-1.13-SERVER profile routes
+(`GET /v1/profile/{aci}` answering the opaque `updatedAt` token). No unit or fixture result substitutes for it:
+`ProfileAvatarUITests` proves only the seeded rendering (AC3 and its inverse), and `ProfileRefresherAvatarTests` /
+`PeerProfileAvatarTests` prove fetch → store → snapshot over stubs and a real encrypted temp database.
+
+**Driven run:** `bash scripts/profile-avatar-evidence.sh` performs steps 2–6 end to end against a local relay: a
+throwaway Postgres, msgr-server from its own checkout (compiled into `.build/`, migrations applied, the log
+verification sender) and a TLS S3-compatible object store that verifies every SigV4 presigned signature and refuses an
+`Authorization` header. It verifies two registration sessions and runs `LiveProfileAvatarTwoClientTests`, whose two
+clients are composed like the app (`AppEnvironment`, `ProfileHub`, `LiveProfileEditor`, `LiveConversationMessaging`,
+`makeDeliveryParts`, `makeChatList`, `makeConversation`); B's chat row and conversation header are rendered by their
+own SwiftUI views and checked pixel by pixel (P1 pure green, P2 pure magenta). Its result, screenshots and object-store
+request counts land in `docs/evidence/msgr-2-15-ios/two-client/` (README.md carries the status of the last run). The
+simulator procedure below remains the by-hand version.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" on two simulators (A and B) and wait until
+   **Finishing setup…** disappears on both.
+2. On A: Settings → Profile → set a name and pick photo P1 (a distinct, recognisable image) → **Save**. In the server
+   log: `POST /v1/profile/avatar/upload-url`, the object `PUT`, then `PUT /v1/profile` with an `avatarKey`.
+3. On A: open a conversation with B (as in "MSGR-4.6-IOS — two-device text round trip") and send `hello` (the text
+   carries A's profile key).
+4. On B: wait for `hello`, then foreground the app (the drain's refresh fetches A's profile). Open Chats, then the
+   conversation with A. Capture a screenshot of each.
+5. On A: Settings → Profile → pick photo P2 (visibly different from P1) → **Save**.
+6. On B: background and foreground the app (or reopen the conversation after the stale window), so B's next fetch
+   runs. Capture the chat list and the header again.
+
+**Expected observation**
+
+- After step 4, B's row for A and B's conversation header both draw P1: the row is one VoiceOver stop whose label
+  ends ", profile picture" (its tile is hidden from VoiceOver), and the header tile is `conversation-avatar-image`
+  (VoiceOver: "<name>, profile picture"), never the `conversation-avatar-initials` placeholder.
+- After step 6 both surfaces draw P2, not P1; B's server log shows a second avatar object `GET` only for the changed
+  profile (an unchanged `updatedAt` costs no download).
+- The server log and the device log show no avatar bytes, no decrypted name and no presigned avatar URL.
+
+Record each step as PASS or UNVERIFIED with its screenshot under `docs/evidence/msgr-2-15-ios/two-client/`; a step not
+actually observed stays UNVERIFIED.
+
 ## MSGR-5.3-IOS — disappearing message across devices
 
 Live check of disappearing messages between two devices on a real msgr-server. `TimerUpdateTests` (the canonical

@@ -65,6 +65,8 @@ let package = Package(
         // Design tokens (colors, type, sizes, avatar tints) as Swift constants, the Dynamic Type font helper, and
         // the one shared screen-title component (MsgrScreenTitle) every screen draws its h1 with. MSGR-11.37-IOS adds
         // the one iOS-only camera QR reader (QRCaptureView, AVFoundation — a system framework) both scanners use.
+        // MSGR-2.15-IOS adds the one shared profile-picture tile (MsgrAvatarView: ImageIO decode, never UIKit, with
+        // the caller's initials placeholder) the chat list and the conversation header both draw.
         .target(name: "MsgrDesign", dependencies: ["MsgrCore"]),
 
         // The HTTP client for the msgr server's /v1 wire contract: MsgrClient (one authenticated,

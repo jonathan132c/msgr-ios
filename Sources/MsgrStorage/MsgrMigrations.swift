@@ -304,6 +304,8 @@ enum MsgrMigrations {
         registerCallHistory(&migrator)
         // MSGR-11.50-IOS: the folder-count index, appended after every shipped migration (so after v13_call_history).
         registerFolderIndex(&migrator)
+        // MSGR-2.15-IOS: the peer profile version token, appended after v15_folder_index.
+        registerProfileVersions(&migrator)
         return migrator
     }
 }
@@ -334,5 +336,6 @@ extension MsgrMigrations {
         "v14_link_previews",
         "v13_call_history",
         "v15_folder_index",
+        "v16_profile_versions",
     ]
 }

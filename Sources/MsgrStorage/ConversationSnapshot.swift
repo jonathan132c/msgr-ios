@@ -326,6 +326,9 @@ public struct ConversationSnapshot: Equatable, Sendable {
     public let isBlocked: Bool
     /// Whether this is a group conversation (MSGR-6.3-IOS): the header opens Group info instead of Verify.
     public let isGroup: Bool
+    /// The peer's decrypted profile picture (MSGR-2.15-IOS), the same bytes the chat-list row shows; nil when the peer
+    /// has none or its key is not shared yet, and always nil for groups and note to self.
+    public let peerAvatar: Data?
 
     public init(
         id: String,
@@ -338,9 +341,11 @@ public struct ConversationSnapshot: Equatable, Sendable {
         pinnedMessageIDs: [String] = [],
         requestState: ConversationRequestState = .accepted,
         isBlocked: Bool = false,
-        isGroup: Bool = false
+        isGroup: Bool = false,
+        peerAvatar: Data? = nil
     ) {
         self.isGroup = isGroup
+        self.peerAvatar = peerAvatar
         self.id = id
         self.title = title
         self.isVerified = isVerified
