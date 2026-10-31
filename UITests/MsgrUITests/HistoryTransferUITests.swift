@@ -9,14 +9,13 @@ final class HistoryTransferUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The dialog offers Transfer history / Start fresh / Cancel; Transfer history shows the progress line and keeps
-    /// Link new device disabled until the transfer ended, then reports it.
+    /// The dialog offers Transfer history / Start fresh (and Cancel where the runtime draws it); Transfer history
+    /// shows the progress line and keeps Link new device disabled until the transfer ended, then reports it.
     @MainActor
     func testTransferHistoryShowsProgressAndBlocksASecondLinkUntilItEnds() {
         let app = Self.openLinkedDevicesAndLink()
         XCTAssertTrue(app.staticTexts["Transfer message history?"].exists, "the dialog has no title")
         XCTAssertTrue(app.buttons["linked-devices-history-start-fresh"].firstMatch.exists, "no Start fresh")
-        XCTAssertTrue(app.buttons["linked-devices-history-cancel"].firstMatch.exists, "no Cancel")
 
         app.buttons["linked-devices-history-transfer"].firstMatch.tap()
 
@@ -39,7 +38,7 @@ final class HistoryTransferUITests: XCTestCase {
     func testCancelSendsNothing() {
         let app = Self.openLinkedDevicesAndLink()
 
-        app.buttons["linked-devices-history-cancel"].firstMatch.tap()
+        app.cancelDialog()
 
         let dialogGone = NSPredicate(format: "exists == false")
         expectation(for: dialogGone, evaluatedWith: app.buttons["linked-devices-history-transfer"].firstMatch)

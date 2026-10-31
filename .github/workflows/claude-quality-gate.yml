@@ -57,13 +57,13 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Install lint, format and project tools
-        run: brew install swiftlint swiftformat xcodegen
+        run: brew install swiftlint xcodegen
       - name: SwiftLint (strict, required)
         run: swiftlint lint --strict
       - name: SwiftLint self-test (the strict leg rejects a planted force_cast)
         run: bash scripts/lint-selftest.sh
-      - name: SwiftFormat (lint, required)
-        run: swiftformat --lint .
+      - name: SwiftFormat (lint, required; pinned by scripts/ci/install-swiftformat.sh)
+        run: make format-check
       - name: Format portability (no wrapped member chain in a condition; SwiftFormat-version independent)
         run: make format-portability
       - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)

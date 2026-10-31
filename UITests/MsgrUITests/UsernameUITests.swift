@@ -97,13 +97,7 @@ final class UsernameUITests: XCTestCase {
         delete.tap()
 
         XCTAssertTrue(app.staticTexts["Delete username?"].waitForExistence(timeout: 5), "no confirmation dialog")
-        let cancel = app.buttons["Cancel"]
-        if cancel.exists {
-            cancel.tap()
-        } else {
-            // iOS 26 on iPhone draws the dialog without its cancel-role button: tapping outside it is the Cancel.
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
-        }
+        app.cancelDialog()
         XCTAssertTrue(app.staticTexts["Delete username?"].waitForNonExistence(timeout: 5), "the dialog stayed open")
         XCTAssertTrue(app.staticTexts["username-link"].waitForExistence(timeout: 5), "Cancel deleted the username")
     }
