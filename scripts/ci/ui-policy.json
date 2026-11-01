@@ -203,10 +203,10 @@
     "*.md",
     "Tests/**",
     "contracts/**",
-    ".github/**",
     "scripts/ci/fixtures/**",
     "scripts/ci/format-portability.py",
-    ".gitignore"
+    ".gitignore",
+    ".github/testflight/test_*.py"
   ],
   "fullOnly": [
     "MsgrUITests/LiveMessagingUITests",
