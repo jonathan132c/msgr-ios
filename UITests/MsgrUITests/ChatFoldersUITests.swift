@@ -27,7 +27,7 @@ final class ChatFoldersUITests: XCTestCase {
         edit.tap()
 
         let title = app.staticTexts["title-chat-folders"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "Chat folders never opened")
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.standard), "Chat folders never opened")
         XCTAssertEqual(title.label, "Chat folders")
         let back = app.buttons["folders-back"]
         XCTAssertEqual(back.label, "Back to chats")
@@ -35,7 +35,10 @@ final class ChatFoldersUITests: XCTestCase {
         XCTAssertLessThan(back.frame.minY, Self.element("folders-intro", in: app).frame.minY)
 
         back.tap()
-        XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 5), "Back to chats did not return")
+        XCTAssertTrue(
+            app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard),
+            "Back to chats did not return"
+        )
     }
 
     // MARK: - AC2: rows, counts, fixed rows first, 44 pt actions
@@ -122,7 +125,7 @@ final class ChatFoldersUITests: XCTestCase {
         XCTAssertLessThan(unread.frame.minY, Self.element("folders-row-Family", in: app).frame.minY)
 
         app.buttons["folders-back"].tap()
-        XCTAssertTrue(app.buttons["chip-folder-Work"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chip-folder-Work"].waitForExistence(timeout: UIWait.standard))
         XCTAssertLessThan(
             app.buttons["chip-folder-Family"].frame.minX,
             app.buttons["chip-folder-Work"].frame.minX,
@@ -147,27 +150,33 @@ final class ChatFoldersUITests: XCTestCase {
         let app = Self.openFolders(Self.launch(store: store))
 
         app.buttons["folders-edit-Work"].tap()
-        XCTAssertTrue(app.navigationBars["Edit Work"].waitForExistence(timeout: 5), "the name sheet never opened")
+        XCTAssertTrue(
+            app.navigationBars["Edit Work"].waitForExistence(timeout: UIWait.standard),
+            "the name sheet never opened"
+        )
         let field = app.textFields["new-folder-name"]
         XCTAssertEqual(field.value as? String, "Work", "the sheet is not prefilled with the folder's name")
         Self.replaceText(in: field, with: "Projects")
         app.buttons["new-folder-create"].tap()
 
         let projects = Self.element("folders-row-Projects", in: app)
-        XCTAssertTrue(projects.waitForExistence(timeout: 5), "the renamed row never appeared")
+        XCTAssertTrue(projects.waitForExistence(timeout: UIWait.standard), "the renamed row never appeared")
         XCTAssertEqual(projects.label, "Projects, 6 chats", "the renamed folder lost its chats")
         XCTAssertFalse(Self.element("folders-row-Work", in: app).exists)
 
         app.buttons["folders-back"].tap()
         let chip = app.buttons["chip-folder-Projects"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5), "the chip row did not follow the rename")
+        XCTAssertTrue(chip.waitForExistence(timeout: UIWait.standard), "the chip row did not follow the rename")
         XCTAssertFalse(app.buttons["chip-folder-Work"].exists)
         chip.tap()
         XCTAssertTrue(Self.waitForRowCount(6, in: app), "the renamed chip does not list Work's six chats")
 
         app.terminate()
         let relaunched = Self.launch(store: store)
-        XCTAssertTrue(relaunched.buttons["chip-folder-Projects"].waitForExistence(timeout: 5), "the rename was lost")
+        XCTAssertTrue(
+            relaunched.buttons["chip-folder-Projects"].waitForExistence(timeout: UIWait.standard),
+            "the rename was lost"
+        )
     }
 
     @MainActor
@@ -175,19 +184,25 @@ final class ChatFoldersUITests: XCTestCase {
         let app = Self.openFolders(Self.launch())
 
         app.buttons["folders-create"].tap()
-        XCTAssertTrue(app.navigationBars["New folder"].waitForExistence(timeout: 5), "the name sheet never opened")
+        XCTAssertTrue(
+            app.navigationBars["New folder"].waitForExistence(timeout: UIWait.standard),
+            "the name sheet never opened"
+        )
         let field = app.textFields["new-folder-name"]
         field.tap()
         field.typeText("Errands")
         app.buttons["new-folder-create"].tap()
 
         let errands = Self.element("folders-row-Errands", in: app)
-        XCTAssertTrue(errands.waitForExistence(timeout: 5), "the new folder never appeared")
+        XCTAssertTrue(errands.waitForExistence(timeout: UIWait.standard), "the new folder never appeared")
         XCTAssertEqual(errands.label, "Errands, 0 chats")
         XCTAssertGreaterThan(errands.frame.minY, Self.element("folders-row-Family", in: app).frame.minY)
 
         app.buttons["folders-back"].tap()
-        XCTAssertTrue(app.buttons["chip-folder-Errands"].waitForExistence(timeout: 5), "no chip for the new folder")
+        XCTAssertTrue(
+            app.buttons["chip-folder-Errands"].waitForExistence(timeout: UIWait.standard),
+            "no chip for the new folder"
+        )
     }
 
     // MARK: - Helpers
@@ -208,8 +223,14 @@ final class ChatFoldersUITests: XCTestCase {
     @MainActor
     private static func openFolders(_ app: XCUIApplication) -> XCUIApplication {
         app.buttons["chip-edit-folders"].tap()
-        XCTAssertTrue(app.staticTexts["title-chat-folders"].waitForExistence(timeout: 5), "Chat folders never opened")
-        XCTAssertTrue(element("folders-row-Family", in: app).waitForExistence(timeout: 5), "the folders never loaded")
+        XCTAssertTrue(
+            app.staticTexts["title-chat-folders"].waitForExistence(timeout: UIWait.standard),
+            "Chat folders never opened"
+        )
+        XCTAssertTrue(
+            element("folders-row-Family", in: app).waitForExistence(timeout: UIWait.standard),
+            "the folders never loaded"
+        )
         return app
     }
 
@@ -232,7 +253,7 @@ final class ChatFoldersUITests: XCTestCase {
         let predicate = NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: nil)
         expectation.expectationDescription = description
-        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: UIWait.standard) == .completed
     }
 
     @MainActor
@@ -242,6 +263,6 @@ final class ChatFoldersUITests: XCTestCase {
             (object as? XCUIElementQuery)?.count == count
         }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: rows)
-        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: UIWait.standard) == .completed
     }
 }

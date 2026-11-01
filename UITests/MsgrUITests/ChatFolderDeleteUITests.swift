@@ -54,7 +54,7 @@ final class ChatFolderDeleteUITests: XCTestCase {
         app.buttons["folders-delete-Work"].tap()
 
         let title = app.staticTexts["delete-folder-title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "the confirmation sheet never opened")
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.standard), "the confirmation sheet never opened")
         XCTAssertEqual(title.label, "Delete \"Work\"?")
         XCTAssertEqual(app.staticTexts["delete-folder-body"].label, Self.confirmBody)
         let confirm = app.buttons["delete-folder-confirm"]
@@ -70,12 +70,12 @@ final class ChatFolderDeleteUITests: XCTestCase {
 
         cancel.tap()
 
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Cancel did not close the sheet")
+        XCTAssertTrue(title.waitForNonExistence(timeout: UIWait.standard), "Cancel did not close the sheet")
         XCTAssertEqual(Self.element("folders-row-Work", in: app).label, "Work, 6 chats", "Cancel changed Work")
         XCTAssertFalse(Self.element("folders-toast", in: app).exists, "Cancel showed the Undo toast")
         app.buttons["folders-back"].tap()
         let chip = app.buttons["chip-folder-Work"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5), "Work's chip is gone after Cancel")
+        XCTAssertTrue(chip.waitForExistence(timeout: UIWait.standard), "Work's chip is gone after Cancel")
         chip.tap()
         XCTAssertTrue(Self.waitForRowCount(6, in: app), "Work no longer lists its six chats after Cancel")
     }
@@ -92,11 +92,11 @@ final class ChatFolderDeleteUITests: XCTestCase {
         Self.deleteWork(in: app)
 
         XCTAssertTrue(
-            Self.element("folders-row-Work", in: app).waitForNonExistence(timeout: 5),
+            Self.element("folders-row-Work", in: app).waitForNonExistence(timeout: UIWait.standard),
             "Work's row is still shown"
         )
         let toast = Self.element("folders-toast", in: app)
-        XCTAssertTrue(toast.waitForExistence(timeout: 5), "no Undo toast")
+        XCTAssertTrue(toast.waitForExistence(timeout: UIWait.standard), "no Undo toast")
         XCTAssertEqual(app.staticTexts["folders-toast-text"].label, "Deleted \"Work\"")
         let undo = app.buttons["folders-undo"]
         XCTAssertEqual(undo.label, "Undo")
@@ -109,8 +109,11 @@ final class ChatFolderDeleteUITests: XCTestCase {
         )
 
         app.buttons["folders-back"].tap()
-        XCTAssertTrue(app.buttons["chip-all"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["chip-folder-Work"].waitForNonExistence(timeout: 5), "Work's chip is still shown")
+        XCTAssertTrue(app.buttons["chip-all"].waitForExistence(timeout: UIWait.standard))
+        XCTAssertTrue(
+            app.buttons["chip-folder-Work"].waitForNonExistence(timeout: UIWait.standard),
+            "Work's chip is still shown"
+        )
         XCTAssertTrue(Self.waitForRowCount(allRows.count, in: app), "All lost chats")
         XCTAssertEqual(Self.rowIDs(in: app), allRows, "the deletion removed a chat from All")
     }
@@ -123,11 +126,11 @@ final class ChatFolderDeleteUITests: XCTestCase {
         XCTAssertTrue(app.buttons["chip-folder-Work"].isSelected)
 
         Self.deleteWork(in: Self.openFolders(app))
-        XCTAssertTrue(Self.element("folders-row-Work", in: app).waitForNonExistence(timeout: 5))
+        XCTAssertTrue(Self.element("folders-row-Work", in: app).waitForNonExistence(timeout: UIWait.standard))
         app.buttons["folders-back"].tap()
 
         let all = app.buttons["chip-all"]
-        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        XCTAssertTrue(all.waitForExistence(timeout: UIWait.standard))
         XCTAssertTrue(all.isSelected, "All is not selected after the selected folder was deleted")
     }
 
@@ -138,12 +141,12 @@ final class ChatFolderDeleteUITests: XCTestCase {
         let app = Self.openFolders(Self.launch())
         Self.deleteWork(in: app)
         let undo = app.buttons["folders-undo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: UIWait.standard), "no Undo")
 
         undo.tap()
 
         let work = Self.element("folders-row-Work", in: app)
-        XCTAssertTrue(work.waitForExistence(timeout: 5), "Undo did not bring Work back")
+        XCTAssertTrue(work.waitForExistence(timeout: UIWait.standard), "Undo did not bring Work back")
         XCTAssertEqual(work.label, "Work, 6 chats", "Work came back without its six chats")
         XCTAssertLessThan(
             work.frame.minY,
@@ -151,11 +154,14 @@ final class ChatFolderDeleteUITests: XCTestCase {
             "Work did not return to the first place"
         )
         XCTAssertGreaterThan(work.frame.minY, Self.element("folders-fixed-unread", in: app).frame.minY)
-        XCTAssertTrue(Self.element("folders-toast", in: app).waitForNonExistence(timeout: 5), "Undo left the toast")
+        XCTAssertTrue(
+            Self.element("folders-toast", in: app).waitForNonExistence(timeout: UIWait.standard),
+            "Undo left the toast"
+        )
 
         app.buttons["folders-back"].tap()
         let chip = app.buttons["chip-folder-Work"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5), "Work's chip did not come back")
+        XCTAssertTrue(chip.waitForExistence(timeout: UIWait.standard), "Work's chip did not come back")
         XCTAssertLessThan(chip.frame.minX, app.buttons["chip-folder-Family"].frame.minX)
         chip.tap()
         XCTAssertTrue(Self.waitForRowCount(6, in: app), "the restored chip does not list Work's six chats")
@@ -168,7 +174,7 @@ final class ChatFolderDeleteUITests: XCTestCase {
         let app = Self.openFolders(Self.launch(undoWindowSeconds: Self.shortUndoWindowSeconds))
         Self.deleteWork(in: app)
         let toast = Self.element("folders-toast", in: app)
-        XCTAssertTrue(toast.waitForExistence(timeout: 5), "no Undo toast")
+        XCTAssertTrue(toast.waitForExistence(timeout: UIWait.standard), "no Undo toast")
 
         // The launch injects a 3 s window (the production 5 s is pinned by FolderStoreTests); wait on the
         // toast's own disappearance, bounded well above it.
@@ -186,7 +192,7 @@ final class ChatFolderDeleteUITests: XCTestCase {
         let app = Self.openFolders(Self.launch())
         app.buttons["folders-delete-Work"].tap()
         let title = app.staticTexts["delete-folder-title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "the confirmation sheet never opened")
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.standard), "the confirmation sheet never opened")
         let sheetTop = Self.element("delete-folder-sheet", in: app).frame.minY
         XCTAssertGreaterThan(sheetTop, 100, "the sheet leaves no scrim above it to tap")
 
@@ -195,7 +201,7 @@ final class ChatFolderDeleteUITests: XCTestCase {
             .withOffset(CGVector(dx: app.frame.width / 2, dy: sheetTop / 2))
             .tap()
 
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "tapping the scrim did not close the sheet")
+        XCTAssertTrue(title.waitForNonExistence(timeout: UIWait.standard), "tapping the scrim did not close the sheet")
         XCTAssertEqual(Self.element("folders-row-Work", in: app).label, "Work, 6 chats", "the scrim changed Work")
         XCTAssertFalse(Self.element("folders-toast", in: app).exists, "the scrim deleted the folder")
         XCTAssertTrue(app.staticTexts["title-chat-folders"].exists, "the scrim tap left the Chat folders screen")
@@ -222,8 +228,14 @@ final class ChatFolderDeleteUITests: XCTestCase {
     @MainActor
     private static func openFolders(_ app: XCUIApplication) -> XCUIApplication {
         app.buttons["chip-edit-folders"].tap()
-        XCTAssertTrue(app.staticTexts["title-chat-folders"].waitForExistence(timeout: 5), "Chat folders never opened")
-        XCTAssertTrue(element("folders-row-Family", in: app).waitForExistence(timeout: 5), "the folders never loaded")
+        XCTAssertTrue(
+            app.staticTexts["title-chat-folders"].waitForExistence(timeout: UIWait.standard),
+            "Chat folders never opened"
+        )
+        XCTAssertTrue(
+            element("folders-row-Family", in: app).waitForExistence(timeout: UIWait.standard),
+            "the folders never loaded"
+        )
         return app
     }
 
@@ -232,7 +244,7 @@ final class ChatFolderDeleteUITests: XCTestCase {
     private static func deleteWork(in app: XCUIApplication) {
         app.buttons["folders-delete-Work"].tap()
         let confirm = app.buttons["delete-folder-confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the confirmation sheet never opened")
+        XCTAssertTrue(confirm.waitForExistence(timeout: UIWait.standard), "the confirmation sheet never opened")
         confirm.tap()
     }
 
@@ -257,6 +269,6 @@ final class ChatFolderDeleteUITests: XCTestCase {
             (object as? XCUIElementQuery)?.count == count
         }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: rowQuery(in: app))
-        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: UIWait.standard) == .completed
     }
 }

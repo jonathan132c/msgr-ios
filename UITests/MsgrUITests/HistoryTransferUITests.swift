@@ -20,7 +20,10 @@ final class HistoryTransferUITests: XCTestCase {
         app.buttons["linked-devices-history-transfer"].firstMatch.tap()
 
         let progress = app.descendants(matching: .any).matching(identifier: "linked-devices-history").firstMatch
-        XCTAssertTrue(progress.waitForExistence(timeout: 5), "no progress line while history is being sent")
+        XCTAssertTrue(
+            progress.waitForExistence(timeout: UIWait.standard),
+            "no progress line while history is being sent"
+        )
         let link = app.buttons["linked-devices-link"]
         XCTAssertFalse(link.isEnabled, "Link new device is enabled while history is being sent")
 
@@ -42,7 +45,7 @@ final class HistoryTransferUITests: XCTestCase {
 
         let dialogGone = NSPredicate(format: "exists == false")
         expectation(for: dialogGone, evaluatedWith: app.buttons["linked-devices-history-transfer"].firstMatch)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: UIWait.standard)
         XCTAssertFalse(
             app.descendants(matching: .any).matching(identifier: "linked-devices-history").firstMatch.exists,
             "Cancel started a transfer"
@@ -65,11 +68,14 @@ final class HistoryTransferUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]
-        XCTAssertTrue(privacy.waitForExistence(timeout: 5), "Privacy row never appeared")
+        XCTAssertTrue(privacy.waitForExistence(timeout: UIWait.standard), "Privacy row never appeared")
         privacy.tap()
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Privacy never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Privacy never opened"
+        )
         let row = app.descendants(matching: .any).matching(identifier: "privacy-row-linked-devices").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "the Linked devices row never appeared")
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "the Linked devices row never appeared")
         XCTAssertTrue(waitForValue(row, "3 of 5"), "the Privacy row did not read the fixture's 3 of 5")
         // The row sits low on Privacy: it can read hittable while it is under the floating tab bar, and a tap there
         // lands on the bar (Settings again), so scroll until it is clear of the bar first.
@@ -81,7 +87,7 @@ final class HistoryTransferUITests: XCTestCase {
         XCTAssertTrue(isClear(row, in: app), "the Linked devices row is not fully visible for interaction")
         row.tap()
         XCTAssertTrue(
-            app.staticTexts["title-linked-devices"].waitForExistence(timeout: 5),
+            app.staticTexts["title-linked-devices"].waitForExistence(timeout: UIWait.standard),
             "Linked devices never opened"
         )
         XCTAssertTrue(
@@ -91,7 +97,10 @@ final class HistoryTransferUITests: XCTestCase {
 
         app.buttons["ui-test-history-scan"].tap()
         let confirm = app.buttons["linked-devices-link-confirm"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the scanned code raised no link confirmation")
+        XCTAssertTrue(
+            confirm.waitForExistence(timeout: UIWait.standard),
+            "the scanned code raised no link confirmation"
+        )
         confirm.tap()
 
         // The screen polls GET /devices every 2 s after the link, so the decision follows the first poll.
@@ -118,7 +127,7 @@ final class HistoryTransferUITests: XCTestCase {
         let predicate = NSPredicate(format: "value == %@", value)
         return XCTWaiter().wait(
             for: [XCTNSPredicateExpectation(predicate: predicate, object: element)],
-            timeout: 5
+            timeout: UIWait.standard
         ) == .completed
     }
 

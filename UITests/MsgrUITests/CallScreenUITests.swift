@@ -40,8 +40,12 @@ final class CallScreenUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(end.frame.height, 44)
         end.tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: name)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, "End did not close the call screen")
-        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5))
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [gone], timeout: UIWait.standard),
+            .completed,
+            "End did not close the call screen"
+        )
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: UIWait.standard))
     }
 
     @MainActor
@@ -104,7 +108,7 @@ final class CallScreenUITests: XCTestCase {
         XCTAssertGreaterThan(abs(after.minY - before.minY), 40, "dragging did not move the self tile down")
 
         app.buttons["call-end"].tap()
-        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: UIWait.standard))
     }
 
     @MainActor
@@ -193,21 +197,21 @@ final class CallScreenUITests: XCTestCase {
     private static func wait(for element: XCUIElement, labelContaining text: String) {
         let predicate = NSPredicate(format: "label CONTAINS %@", text)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "never read \(text)")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: UIWait.standard), .completed, "never read \(text)")
     }
 
     @MainActor
     private static func wait(for element: XCUIElement, label: String) {
         let predicate = NSPredicate(format: "label == %@", label)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "never read \(label)")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: UIWait.standard), .completed, "never read \(label)")
     }
 
     @MainActor
     private static func wait(for element: XCUIElement, value: String) {
         let predicate = NSPredicate(format: "value == %@", value)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "never read \(value)")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: UIWait.standard), .completed, "never read \(value)")
     }
 
     @MainActor

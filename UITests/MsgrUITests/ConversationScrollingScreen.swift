@@ -198,7 +198,7 @@ struct ConversationScrollingScreen {
 
     /// Whether the keyboard has left the screen (an off-window keyboard element counts as gone), within 5 s.
     func waitForKeyboardHidden() -> Bool {
-        if case .success = waitForLayout(timeout: 5, until: { $0.keyboard == nil }) {
+        if case .success = waitForLayout(timeout: UIWait.standard, until: { $0.keyboard == nil }) {
             return true
         }
         return false
@@ -315,7 +315,7 @@ struct ConversationScrollingScreen {
                 }
             }
             body(index).press(forDuration: 1.0)
-            _ = reply.waitForExistence(timeout: 5)
+            _ = reply.waitForExistence(timeout: UIWait.standard)
         }
         XCTAssertTrue(
             reply.exists,
@@ -326,7 +326,7 @@ struct ConversationScrollingScreen {
         reply.tap()
         XCTAssertTrue(
             app.descendants(matching: .any).matching(identifier: "conversation-quote-draft").firstMatch
-                .waitForExistence(timeout: 5),
+                .waitForExistence(timeout: UIWait.standard),
             "the reply bar never appeared",
             file: file,
             line: line
@@ -338,7 +338,7 @@ struct ConversationScrollingScreen {
         let gone = NSPredicate(format: "exists == false")
         let bar = app.descendants(matching: .any).matching(identifier: "conversation-quote-draft").firstMatch
         XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: bar)], timeout: 5),
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: bar)], timeout: UIWait.standard),
             .completed,
             "the reply bar never went away",
             file: file,

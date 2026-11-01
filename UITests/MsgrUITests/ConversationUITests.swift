@@ -19,12 +19,12 @@ final class ConversationUITests: XCTestCase {
         XCTAssertEqual(title.label, "Mara Okafor")
 
         let quote = Self.element("conversation-quote", in: app)
-        XCTAssertTrue(quote.waitForExistence(timeout: 5), "no quoted reply block")
+        XCTAssertTrue(quote.waitForExistence(timeout: UIWait.standard), "no quoted reply block")
         XCTAssertTrue(quote.label.contains("Mara Okafor"), quote.label)
         XCTAssertTrue(quote.label.contains("Did the draft agreement come through?"), quote.label)
 
         let reply = Self.element("message-body-mara-okafor-1402", in: app)
-        XCTAssertTrue(reply.waitForExistence(timeout: 5), "no outgoing reply")
+        XCTAssertTrue(reply.waitForExistence(timeout: UIWait.standard), "no outgoing reply")
         XCTAssertEqual(reply.label, "Yes, reading it now. Sending notes tonight.")
         XCTAssertLessThanOrEqual(quote.frame.maxY, reply.frame.minY, "the quote is not above the outgoing body")
         let bubble = Self.element("message-bubble-mara-okafor-1402", in: app)
@@ -36,7 +36,7 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(status.label.hasSuffix("Read"), status.label)
 
         let typing = Self.element("conversation-typing", in: app)
-        XCTAssertTrue(typing.waitForExistence(timeout: 5), "no typing row")
+        XCTAssertTrue(typing.waitForExistence(timeout: UIWait.standard), "no typing row")
         XCTAssertEqual(typing.label, "Mara is typing")
 
         let composer = app.textViews["conversation-composer"].exists
@@ -84,7 +84,7 @@ final class ConversationUITests: XCTestCase {
         composer.tap()
         composer.typeText("On my way")
         let send = app.buttons["conversation-send"]
-        XCTAssertTrue(send.waitForExistence(timeout: 5), "Send never replaced Record voice message")
+        XCTAssertTrue(send.waitForExistence(timeout: UIWait.standard), "Send never replaced Record voice message")
         XCTAssertGreaterThanOrEqual(send.frame.height, 44)
         XCTAssertGreaterThanOrEqual(send.frame.width, 44)
     }
@@ -97,7 +97,10 @@ final class ConversationUITests: XCTestCase {
 
         app.buttons["conversation-back"].tap()
 
-        XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 5), "Back did not return to Chats")
+        XCTAssertTrue(
+            app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard),
+            "Back did not return to Chats"
+        )
     }
 
     // MARK: - Safety numbers (MSGR-2.7-IOS)
@@ -117,9 +120,12 @@ final class ConversationUITests: XCTestCase {
         entry.tap()
 
         let title = Self.element("safety-number-title", in: app)
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "Verify safety number never opened")
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.standard), "Verify safety number never opened")
         XCTAssertEqual(title.label, "Verify safety number")
-        XCTAssertTrue(Self.element("safety-number-qr", in: app).waitForExistence(timeout: 5), "no QR code")
+        XCTAssertTrue(
+            Self.element("safety-number-qr", in: app).waitForExistence(timeout: UIWait.standard),
+            "no QR code"
+        )
         let groups = app.descendants(matching: .any).matching(identifier: "safety-number-group")
         XCTAssertEqual(groups.count, 12)
         XCTAssertTrue(groups.allElementsBoundByIndex.allSatisfy { $0.label.count == 5 })
@@ -132,7 +138,10 @@ final class ConversationUITests: XCTestCase {
 
         app.buttons["safety-number-back"].tap()
 
-        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5), "Back did not return")
+        XCTAssertTrue(
+            Self.element("conversation-title", in: app).waitForExistence(timeout: UIWait.standard),
+            "Back did not return"
+        )
     }
 
     // MARK: - Pins, edits and reactions (MSGR-5.7-IOS)
@@ -156,10 +165,14 @@ final class ConversationUITests: XCTestCase {
 
         let advanced = NSPredicate(format: "label == '2 of 3'")
         let expectation = XCTNSPredicateExpectation(predicate: advanced, object: counter)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "the counter did not advance")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [expectation], timeout: UIWait.standard),
+            .completed,
+            "the counter did not advance"
+        )
 
         let status = Self.element("message-status-mara-okafor-1402", in: app)
-        XCTAssertTrue(status.waitForExistence(timeout: 5), "no status line")
+        XCTAssertTrue(status.waitForExistence(timeout: UIWait.standard), "no status line")
         XCTAssertTrue(status.label.hasPrefix("Edited · "), status.label)
         XCTAssertTrue(Self.element("message-reactions-mara-okafor-1402", in: app).exists, "no reaction pills")
     }
@@ -175,7 +188,7 @@ final class ConversationUITests: XCTestCase {
         let app = Self.openConversation()
         XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 10))
         let subtitle = Self.element("conversation-subtitle", in: app)
-        XCTAssertTrue(subtitle.waitForExistence(timeout: 5), "no timer subtitle")
+        XCTAssertTrue(subtitle.waitForExistence(timeout: UIWait.standard), "no timer subtitle")
         XCTAssertTrue(subtitle.label.contains("Disappears after 1 week"), subtitle.label)
 
         let timerButton = app.buttons["conversation-timer-button"]
@@ -183,7 +196,7 @@ final class ConversationUITests: XCTestCase {
         timerButton.tap()
 
         let title = Self.element("timer-title", in: app)
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "the Timer screen never opened")
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.standard), "the Timer screen never opened")
         XCTAssertEqual(title.label, "Disappearing messages")
 
         Self.assertTheNineOptionsInArtboardOrder(in: app)
@@ -196,14 +209,17 @@ final class ConversationUITests: XCTestCase {
 
         app.buttons["timer-option-custom-time"].tap()
         XCTAssertTrue(
-            Self.element("timer-duration-picker", in: app).waitForExistence(timeout: 5),
+            Self.element("timer-duration-picker", in: app).waitForExistence(timeout: UIWait.standard),
             "Custom time did not open the duration picker"
         )
         XCTAssertTrue(app.buttons["timer-custom-set"].exists)
         app.buttons["timer-custom-cancel"].tap()
 
         app.buttons["timer-back"].tap()
-        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5), "Back did not return")
+        XCTAssertTrue(
+            Self.element("conversation-title", in: app).waitForExistence(timeout: UIWait.standard),
+            "Back did not return"
+        )
     }
 
     /// The nine radio rows, in the artboard's order (top to bottom), with its labels, each at least 44 pt.
@@ -223,7 +239,7 @@ final class ConversationUITests: XCTestCase {
         var previousY = -CGFloat.greatestFiniteMagnitude
         for (identifier, label) in expected {
             let row = app.buttons[identifier]
-            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(identifier) is missing")
+            XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "\(identifier) is missing")
             XCTAssertEqual(row.label, label)
             XCTAssertGreaterThan(row.frame.minY, previousY, "\(identifier) is out of the artboard's order")
             XCTAssertGreaterThanOrEqual(row.frame.height, 44, identifier)
@@ -240,7 +256,7 @@ final class ConversationUITests: XCTestCase {
             ("timer-footnote-backups", "Timers under 1 day are never backed up."),
         ] {
             let note = element(identifier, in: app)
-            XCTAssertTrue(note.waitForExistence(timeout: 5), "\(identifier) is missing")
+            XCTAssertTrue(note.waitForExistence(timeout: UIWait.standard), "\(identifier) is missing")
             XCTAssertTrue(note.label.contains(text), note.label)
         }
     }

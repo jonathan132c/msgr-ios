@@ -20,19 +20,22 @@ final class NotificationSetupUITests: XCTestCase {
 
         app.tabBars.buttons["tab-settings"].tap()
         let row = app.buttons["settings-row-notifications"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "the Notifications row never appeared")
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "the Notifications row never appeared")
         XCTAssertGreaterThanOrEqual(row.frame.height, 44)
         row.tap()
-        XCTAssertTrue(app.staticTexts["title-notifications"].waitForExistence(timeout: 5), "Notifications never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-notifications"].waitForExistence(timeout: UIWait.standard),
+            "Notifications never opened"
+        )
 
         let status = app.descendants(matching: .any).matching(identifier: "notifications-status").firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
+        XCTAssertTrue(status.waitForExistence(timeout: UIWait.standard))
         let settled = NSPredicate(format: "value != %@", "Checking…")
         expectation(for: settled, evaluatedWith: status)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: UIWait.standard)
         // MSGR-4.10-IOS: the "Show message text" switch row, at least 44 pt tall.
         let preview = app.descendants(matching: .any).matching(identifier: "notifications-show-message-text").firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: 5), "Show message text never appeared")
+        XCTAssertTrue(preview.waitForExistence(timeout: UIWait.standard), "Show message text never appeared")
         XCTAssertGreaterThanOrEqual(preview.frame.height, 44)
         let action = app.buttons["notifications-action"]
 

@@ -29,21 +29,27 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         composer.typeText(Self.draft)
 
         let generate = app.buttons["conversation-generate-link-preview"]
-        XCTAssertTrue(generate.waitForExistence(timeout: 5), "Generate preview was not offered for the draft's link")
+        XCTAssertTrue(
+            generate.waitForExistence(timeout: UIWait.standard),
+            "Generate preview was not offered for the draft's link"
+        )
         XCTAssertGreaterThanOrEqual(generate.frame.height, 44)
         let heightBefore = bar.frame.height
         generate.tap()
 
         let card = Self.element("conversation-link-preview-draft", in: app)
-        XCTAssertTrue(card.waitForExistence(timeout: 5), "no draft card after Generate preview")
+        XCTAssertTrue(card.waitForExistence(timeout: UIWait.standard), "no draft card after Generate preview")
         XCTAssertGreaterThanOrEqual(card.frame.height, 44, "the draft card is under 44 pt")
-        XCTAssertTrue(Self.wait(for: bar, heightAbove: heightBefore, timeout: 5), "the composer bar did not grow")
+        XCTAssertTrue(
+            Self.wait(for: bar, heightAbove: heightBefore, timeout: UIWait.standard),
+            "the composer bar did not grow"
+        )
         XCTAssertTrue(app.buttons["conversation-link-preview-remove"].exists, "no Remove for the draft card")
 
         app.buttons["conversation-send"].tap()
         let sentCard = Self.sentCard(in: app)
         XCTAssertTrue(sentCard.waitForExistence(timeout: 10), "the sent message shows no card")
-        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "the draft card outlived the send")
+        XCTAssertTrue(card.waitForNonExistence(timeout: UIWait.standard), "the draft card outlived the send")
 
         // Restart onto the same pinned store: the card is read back from the encrypted database.
         app.terminate()
@@ -67,7 +73,10 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         XCTAssertEqual(probe.label, Self.nothingOpened, "rendering the card opened a URL")
         Self.expose(restored, in: app)
         restored.tap()
-        XCTAssertTrue(Self.wait(for: probe, notLabel: Self.nothingOpened, timeout: 5), "the card tap opened nothing")
+        XCTAssertTrue(
+            Self.wait(for: probe, notLabel: Self.nothingOpened, timeout: UIWait.standard),
+            "the card tap opened nothing"
+        )
         XCTAssertEqual(probe.label, Self.link, "the card opened another URL")
     }
 
@@ -83,7 +92,7 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         XCTAssertTrue(probe.waitForExistence(timeout: 10))
         XCTAssertEqual(probe.label, Self.nothingOpened, "rendering a received card opened a URL")
         received.tap()
-        XCTAssertTrue(Self.wait(for: probe, notLabel: Self.nothingOpened, timeout: 5))
+        XCTAssertTrue(Self.wait(for: probe, notLabel: Self.nothingOpened, timeout: UIWait.standard))
         XCTAssertEqual(probe.label, Self.link)
     }
 
@@ -97,9 +106,10 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         let text = "No card for \(Self.link) please"
         composer.typeText(text)
         let generate = app.buttons["conversation-generate-link-preview"]
-        XCTAssertTrue(generate.waitForExistence(timeout: 5))
+        XCTAssertTrue(generate.waitForExistence(timeout: UIWait.standard))
         generate.tap()
-        XCTAssertTrue(Self.element("conversation-link-preview-failed", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(Self.element("conversation-link-preview-failed", in: app)
+            .waitForExistence(timeout: UIWait.standard))
 
         app.buttons["conversation-send"].tap()
         let sent = app.staticTexts.matching(NSPredicate(format: "label == %@", text)).firstMatch

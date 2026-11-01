@@ -31,7 +31,7 @@ final class ProfileAvatarUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the conversation never opened")
         XCTAssertEqual(title.label, "Mara Okafor")
         let headerPlaceholder = Self.element(Self.headerInitials, in: app)
-        XCTAssertTrue(headerPlaceholder.waitForExistence(timeout: 5), "the header drew no placeholder")
+        XCTAssertTrue(headerPlaceholder.waitForExistence(timeout: UIWait.standard), "the header drew no placeholder")
         XCTAssertEqual(headerPlaceholder.label, "Mara Okafor, no profile picture")
         XCTAssertFalse(Self.element(Self.headerImage, in: app).exists)
         XCTAssertGreaterThan(headerPlaceholder.frame.width, 0, "the placeholder has no size")

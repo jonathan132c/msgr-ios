@@ -37,7 +37,7 @@ final class ConversationScrollingUITests: XCTestCase {
             ? app.textViews["conversation-composer"] : app.textFields["conversation-composer"]
         composer.tap()
         XCTAssertTrue(
-            app.keyboards.firstMatch.waitForExistence(timeout: 5),
+            app.keyboards.firstMatch.waitForExistence(timeout: UIWait.standard),
             "the scrolling regression must exercise the software keyboard"
         )
         assertVisible(history, in: app, note: "opening the keyboard")

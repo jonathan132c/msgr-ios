@@ -77,7 +77,7 @@ final class PrivacyUITests: XCTestCase {
     func testGenerateLinkPreviewsIsAStoredSwitchOnByDefault() {
         let app = Self.openPrivacy()
         let row = Self.element("privacy-row-link-previews", in: app)
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "the Generate link previews row is missing")
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "the Generate link previews row is missing")
         XCTAssertGreaterThanOrEqual(row.frame.height, 44)
         let toggle = app.switches["privacy-row-link-previews"].firstMatch
         let control = toggle.exists ? toggle : row
@@ -85,7 +85,7 @@ final class PrivacyUITests: XCTestCase {
         control.tap()
         let off = NSPredicate(format: "value == %@", "0")
         expectation(for: off, evaluatedWith: control)
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: UIWait.standard)
     }
 
     @MainActor
@@ -97,7 +97,10 @@ final class PrivacyUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(back.frame.height, 44)
         back.tap()
 
-        XCTAssertTrue(app.staticTexts["title-settings"].waitForExistence(timeout: 5), "Back did not pop Privacy")
+        XCTAssertTrue(
+            app.staticTexts["title-settings"].waitForExistence(timeout: UIWait.standard),
+            "Back did not pop Privacy"
+        )
     }
 
     // MARK: - Who can find me by number (MSGR-2.9-IOS)
@@ -111,12 +114,12 @@ final class PrivacyUITests: XCTestCase {
         row.tap()
 
         let nobody = app.buttons["Nobody"]
-        XCTAssertTrue(nobody.waitForExistence(timeout: 5), "the chooser never opened")
+        XCTAssertTrue(nobody.waitForExistence(timeout: UIWait.standard), "the chooser never opened")
         nobody.tap()
 
         let changed = NSPredicate(format: "value == %@", "Nobody")
         expectation(for: changed, evaluatedWith: Self.element("privacy-row-find-by-number", in: app))
-        waitForExpectations(timeout: 5)
+        waitForExpectations(timeout: UIWait.standard)
         XCTAssertEqual(
             Self.element("privacy-row-number-visibility", in: app).value as? String,
             seeNumber,
@@ -135,14 +138,20 @@ final class PrivacyUITests: XCTestCase {
         XCTAssertEqual(row.value as? String, "Off")
         row.tap()
 
-        XCTAssertTrue(app.staticTexts["timer-title"].waitForExistence(timeout: 5), "the Timer list never opened")
+        XCTAssertTrue(
+            app.staticTexts["timer-title"].waitForExistence(timeout: UIWait.standard),
+            "the Timer list never opened"
+        )
         XCTAssertTrue(app.buttons["timer-option-off"].isSelected)
         XCTAssertEqual(app.buttons["timer-back"].label, "Back to privacy")
         app.buttons["timer-option-1-week"].tap()
         XCTAssertTrue(app.buttons["timer-option-1-week"].isSelected)
 
         app.buttons["timer-back"].tap()
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Back did not return")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Back did not return"
+        )
         XCTAssertEqual(Self.element("privacy-row-default-timer", in: app).value as? String, "1 week")
     }
 
@@ -176,11 +185,14 @@ final class PrivacyUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]
-        XCTAssertTrue(privacy.waitForExistence(timeout: 5), "Privacy row never appeared")
+        XCTAssertTrue(privacy.waitForExistence(timeout: UIWait.standard), "Privacy row never appeared")
         privacy.tap()
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Privacy never opened")
         XCTAssertTrue(
-            element(rows[0].0, in: app).waitForExistence(timeout: 5),
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Privacy never opened"
+        )
+        XCTAssertTrue(
+            element(rows[0].0, in: app).waitForExistence(timeout: UIWait.standard),
             "the Privacy rows never loaded"
         )
         return app

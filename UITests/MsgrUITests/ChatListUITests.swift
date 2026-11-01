@@ -172,11 +172,14 @@ final class ChatListUITests: XCTestCase {
         app.tabBars.buttons["tab-settings"].tap()
 
         let privacy = app.buttons["settings-row-privacy"]
-        XCTAssertTrue(privacy.waitForExistence(timeout: 5), "Privacy row never appeared")
+        XCTAssertTrue(privacy.waitForExistence(timeout: UIWait.standard), "Privacy row never appeared")
         XCTAssertGreaterThanOrEqual(privacy.frame.height, 44)
         privacy.tap()
 
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Privacy never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Privacy never opened"
+        )
     }
 
     @MainActor
@@ -217,7 +220,7 @@ final class ChatListUITests: XCTestCase {
             (object as? XCUIElementQuery)?.count == count
         }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: app.buttons.matching(rowPredicate))
-        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: UIWait.standard) == .completed
     }
 
     private struct RGB {
@@ -326,26 +329,36 @@ private extension ChatListUITests {
     static func turnOffBlockScreenshots(in app: XCUIApplication) {
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]
-        XCTAssertTrue(privacy.waitForExistence(timeout: 5), "Privacy row never appeared")
+        XCTAssertTrue(privacy.waitForExistence(timeout: UIWait.standard), "Privacy row never appeared")
         privacy.tap()
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Privacy never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Privacy never opened"
+        )
 
         let toggle = app.descendants(matching: .any).matching(identifier: "privacy-row-block-screenshots").firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "Block screenshots row never appeared")
+        XCTAssertTrue(toggle.waitForExistence(timeout: UIWait.standard), "Block screenshots row never appeared")
         if !toggle.isHittable {
             app.swipeUp()
         }
         XCTAssertEqual(toggle.value as? String, "1", "Block screenshots is not on by default")
         toggle.tap()
         let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: toggle)
-        XCTAssertEqual(XCTWaiter.wait(for: [off], timeout: 5), .completed, "Block screenshots did not turn off")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [off], timeout: UIWait.standard),
+            .completed,
+            "Block screenshots did not turn off"
+        )
 
         // Privacy hides the tab bar: pop to Settings first.
         app.buttons["privacy-back"].tap()
         let chatsTab = app.tabBars.buttons["tab-chats"]
-        XCTAssertTrue(chatsTab.waitForExistence(timeout: 5), "Back did not pop Privacy")
+        XCTAssertTrue(chatsTab.waitForExistence(timeout: UIWait.standard), "Back did not pop Privacy")
         chatsTab.tap()
-        XCTAssertTrue(app.textFields["chats-search"].waitForExistence(timeout: 5), "Chats did not come back")
+        XCTAssertTrue(
+            app.textFields["chats-search"].waitForExistence(timeout: UIWait.standard),
+            "Chats did not come back"
+        )
     }
 
     /// Re-screenshots until the pixel under `point` is no longer `hex` (the secure container lifting), bounded at 5 s.
@@ -356,7 +369,7 @@ private extension ChatListUITests {
             return (rgb.red, rgb.green, rgb.blue) != target
         }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: nil)
-        return XCTWaiter.wait(for: [expectation], timeout: 5) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: UIWait.standard) == .completed
     }
 }
 
