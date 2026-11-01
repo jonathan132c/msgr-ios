@@ -40,10 +40,7 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         let card = Self.element("conversation-link-preview-draft", in: app)
         XCTAssertTrue(card.waitForExistence(timeout: UIWait.standard), "no draft card after Generate preview")
         XCTAssertGreaterThanOrEqual(card.frame.height, 44, "the draft card is under 44 pt")
-        XCTAssertTrue(
-            Self.wait(for: bar, heightAbove: heightBefore, timeout: UIWait.standard),
-            "the composer bar did not grow"
-        )
+        XCTAssertTrue(Self.wait(for: bar, heightAbove: heightBefore), "the composer bar did not grow")
         XCTAssertTrue(app.buttons["conversation-link-preview-remove"].exists, "no Remove for the draft card")
 
         app.buttons["conversation-send"].tap()
@@ -73,10 +70,7 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         XCTAssertEqual(probe.label, Self.nothingOpened, "rendering the card opened a URL")
         Self.expose(restored, in: app)
         restored.tap()
-        XCTAssertTrue(
-            Self.wait(for: probe, notLabel: Self.nothingOpened, timeout: UIWait.standard),
-            "the card tap opened nothing"
-        )
+        XCTAssertTrue(Self.wait(for: probe, notLabel: Self.nothingOpened), "the card tap opened nothing")
         XCTAssertEqual(probe.label, Self.link, "the card opened another URL")
     }
 
@@ -92,7 +86,7 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         XCTAssertTrue(probe.waitForExistence(timeout: 10))
         XCTAssertEqual(probe.label, Self.nothingOpened, "rendering a received card opened a URL")
         received.tap()
-        XCTAssertTrue(Self.wait(for: probe, notLabel: Self.nothingOpened, timeout: UIWait.standard))
+        XCTAssertTrue(Self.wait(for: probe, notLabel: Self.nothingOpened))
         XCTAssertEqual(probe.label, Self.link)
     }
 
@@ -183,14 +177,22 @@ final class ConversationLinkPreviewUITests: XCTestCase {
     }
 
     @MainActor
-    private static func wait(for element: XCUIElement, notLabel label: String, timeout: TimeInterval) -> Bool {
+    private static func wait(
+        for element: XCUIElement,
+        notLabel label: String,
+        timeout: TimeInterval = UIWait.standard
+    ) -> Bool {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", label), object: element)
         return XCTWaiter.wait(for: [changed], timeout: timeout) == .completed
     }
 
     /// Waits until `element`'s measured height exceeds `height`: a layout change, not mere presence.
     @MainActor
-    private static func wait(for element: XCUIElement, heightAbove height: CGFloat, timeout: TimeInterval) -> Bool {
+    private static func wait(
+        for element: XCUIElement,
+        heightAbove height: CGFloat,
+        timeout: TimeInterval = UIWait.standard
+    ) -> Bool {
         let grown = NSPredicate { _, _ in element.frame.height > height + 1 }
         return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: grown, object: element)], timeout: timeout)
             == .completed
