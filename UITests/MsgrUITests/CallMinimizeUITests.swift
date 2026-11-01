@@ -276,10 +276,14 @@ final class CallMinimizeUITests: XCTestCase {
 
     // MARK: - Waits
 
+    /// Waits on the element's own disappearance. Bounded at 15 s, not 5: the gate runs three simulator clones
+    /// in parallel, and on a loaded host the full-screen cover's dismissal took longer than 5 s.
+    /// `testVideoCallMinimizesAndReturnsWithItsCameraStillOn` failed "Minimize did not close the call screen" on
+    /// Clone 3 and then passed on its own with the same build.
     @MainActor
     private static func waitGone(_ element: XCUIElement, _ message: String) {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, message)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 15), .completed, message)
     }
 
     @MainActor

@@ -207,12 +207,14 @@ final class BackupSetupUITests: XCTestCase {
         field.typeText(value + "\n")
     }
 
-    /// Waits (bounded, on the element's own state) until `format` holds for `element`.
+    /// Waits (bounded, on the element's own state) until `format` holds for `element`. Bounded at 15 s, not 5: the gate
+    /// runs three simulator clones in parallel, and on a loaded host "Turn on backups never enabled" fired at 5 s. The
+    /// same build then passed on its own.
     @MainActor
     private static func wait(_ element: XCUIElement, _ format: String) -> Bool {
         XCTWaiter().wait(
             for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: element)],
-            timeout: 5
+            timeout: 15
         ) == .completed
     }
 
