@@ -126,13 +126,27 @@ public final class LinkedStateInventoryStore: Sendable {
         return try ids.compactMap { id in try GroupStore.fetch(db, sql: "g.id = ?", argument: id) }
     }
 
+    /// A direct conversation's title as it may leave the phone: nil when it is only the address-book name of the
+    /// contact the user picked (MSGR-2.12-IOS, `peer_profiles.contact_name`) — that name is local-only and never
+    /// exported. A title the profile name or username resolves to (`DisplayNameRule` without the contact name) is kept.
+    private static func exportableTitle(_ row: Row) -> String? {
+        let title: String? = row["title"]
+        guard let title, let contactName = row["peer_contact_name"] as String?, title == contactName else {
+            return title
+        }
+        let shared = DisplayNameRule.resolve(profileName: row["peer_name"], username: row["peer_username"])
+        return shared == title ? title : nil
+    }
+
     private static func conversations(_ db: Database) throws -> [LinkedStateInventory.Conversation] {
         try Row.fetchAll(
             db,
             sql: """
             SELECT c.id, c.kind, c.recipient_aci, c.title, c.timer_seconds, c.pinned, c.blocked, c.request_state,
-                g.id AS group_id
+                g.id AS group_id, p.name AS peer_name, p.username AS peer_username,
+                p.contact_name AS peer_contact_name
             FROM conversations c LEFT JOIN groups g ON g.conversation_id = c.id
+                LEFT JOIN peer_profiles p ON c.kind = 'direct' AND p.aci = c.recipient_aci
             ORDER BY c.id
             """
         ).map { row in
@@ -145,7 +159,7 @@ public final class LinkedStateInventoryStore: Sendable {
                 kind: kind,
                 recipientAci: kind == .direct ? row["recipient_aci"] : nil,
                 groupId: kind == .group ? row["group_id"] : nil,
-                title: row["title"],
+                title: exportableTitle(row),
                 timerSeconds: timer ?? 0,
                 pinned: row["pinned"],
                 blocked: row["blocked"],
