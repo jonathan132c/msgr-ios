@@ -63,8 +63,8 @@ final class MsgrMigrationContactNamesTests: XCTestCase {
     func testItFollowsEveryShippedMigration() {
         XCTAssertEqual(MsgrMigrations.identifiers.last, "v16_contact_names")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(2)),
-            ["v15_folder_index", "v16_contact_names"]
+            Array(MsgrMigrations.identifiers.suffix(4)),
+            ["v15_folder_index", "v16_profile_versions", "v16_account_state", "v16_contact_names"]
         )
     }
 }
