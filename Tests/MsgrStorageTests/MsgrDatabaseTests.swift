@@ -36,6 +36,8 @@ private let shippedMigrationOrder = [
     "v15_folder_index",
     // MSGR-2.15-IOS: the peer profile version token, appended after v15_folder_index.
     "v16_profile_versions",
+    // MSGR-7.5-IOS: the account-state sync tables, appended after every shipped migration.
+    "v16_account_state",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

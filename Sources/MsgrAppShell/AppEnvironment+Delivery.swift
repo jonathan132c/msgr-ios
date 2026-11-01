@@ -119,7 +119,17 @@ extension AppEnvironment {
             downloader: AttachmentDownloader(
                 messages: messages, client: client, transport: attachmentTransport,
                 store: attachmentStore, claims: attachmentDownloads
-            )
+            ),
+            accountState: Self.startAccountStatePublisher(sender: sender, database: database)
         )
+    }
+
+    /// MSGR-7.5-IOS: the store-only account-state changes (Delete for me, folders, privacy toggles) reach this
+    /// account's other devices through the delivery stack's sender; the publisher observes the shared encrypted store
+    /// from now on.
+    static func startAccountStatePublisher(sender: MessageSender, database: MsgrDatabase) -> AccountStatePublisher {
+        let publisher = AccountStatePublisher(sender: sender, store: AccountStateStore(database: database))
+        Task { await publisher.start() }
+        return publisher
     }
 }

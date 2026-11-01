@@ -60,8 +60,10 @@ public extension ConversationModel {
         }
     }
 
-    /// Delete for me: removes the message from this device only; nothing is sent. The write runs off the main actor —
-    /// the process shares one serial database queue, so an in-flight envelope apply would otherwise stall the tap.
+    /// Delete for me: removes the message for this user; nothing is sent to the peer. MSGR-7.5-IOS: the store queues
+    /// the deletion for this account's other devices in the same transaction (the shell's publisher sends it), so the
+    /// screen still writes only the local store. The write runs off the main actor — the process shares one serial
+    /// database queue, so an in-flight envelope apply would otherwise stall the tap.
     func deleteForMe(messageID: String) {
         interactionFailed = false
         guard let store else {

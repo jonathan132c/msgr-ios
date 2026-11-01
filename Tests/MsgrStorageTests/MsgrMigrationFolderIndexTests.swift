@@ -86,11 +86,11 @@ final class MsgrMigrationFolderIndexTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        // MSGR-2.15-IOS's v16_profile_versions is the one migration appended after it.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v16_profile_versions")
+        // MSGR-2.15-IOS's v16_profile_versions, then MSGR-7.5-IOS's v16_account_state, are appended after it.
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v16_account_state")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(3)),
-            ["v13_call_history", "v15_folder_index", "v16_profile_versions"]
+            Array(MsgrMigrations.identifiers.suffix(4)),
+            ["v13_call_history", "v15_folder_index", "v16_profile_versions", "v16_account_state"]
         )
     }
 }

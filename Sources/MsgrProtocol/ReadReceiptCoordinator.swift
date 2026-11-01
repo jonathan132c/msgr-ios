@@ -13,6 +13,7 @@ import MsgrStorage
 ///   NOTHING — no receipt is submitted and no row is marked read — so Accept can still send the held delivery receipts
 ///   and the next view the read receipts.
 /// - Marking a row read starts its disappearing-message countdown at the sender's clock's now (MSGR-5.3-IOS).
+/// - MSGR-7.5-IOS: the rows marked read are also synced to this account's other devices (`readSync`).
 /// - Nothing here logs.
 public struct ReadReceiptCoordinator: Sendable {
     let messages: MessageStore
@@ -58,6 +59,10 @@ public struct ReadReceiptCoordinator: Sendable {
             } catch {
                 throw .storage
             }
+            // MSGR-7.5-IOS: the account's other devices mark the same rows read (a `readSync`, Read receipts on or
+            // off — it is this account's own state, never a receipt to the peer). It never fails the view.
+            let readIDs = Set(read)
+            await sender.syncMessageState(.read, rows: unread.filter { readIDs.contains($0.id) }, at: readAt)
         }
         if let firstFailure {
             throw firstFailure

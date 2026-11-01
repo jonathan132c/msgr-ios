@@ -160,6 +160,10 @@ public final class MessageStore: Sendable {
                     return .ignored
                 }
                 let source = EnvelopeSource(guid: guid, aci: aci, deviceId: sourceDeviceId, receivedAt: receivedAt)
+                if case let .accountState(event) = content {
+                    // MSGR-7.5-IOS: a synced deletion / edit removes files through this store's remover.
+                    return try Self.applyAccountState(event, from: source, db: db, files: attachmentFiles)
+                }
                 let outcome = try Self.apply(content, from: source, db: db)
                 if case let .editApplied(messageID) = outcome, case let .edit(_, body, _) = content {
                     try Self.invalidateLinkPreview(db, messageID: messageID, body: body, files: attachmentFiles)

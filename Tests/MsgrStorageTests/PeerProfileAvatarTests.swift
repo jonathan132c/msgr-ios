@@ -265,7 +265,10 @@ final class MsgrMigrationV16Tests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v16_profile_versions")
-        XCTAssertEqual(MsgrMigrations.identifiers.dropLast().last, "v15_folder_index")
+        // MSGR-7.5-IOS's v16_account_state is the one migration appended after it.
+        XCTAssertEqual(
+            Array(MsgrMigrations.identifiers.suffix(3)),
+            ["v15_folder_index", "v16_profile_versions", "v16_account_state"]
+        )
     }
 }

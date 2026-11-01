@@ -40,12 +40,12 @@ final class MsgrMigrationMessagePreviewsTests: XCTestCase {
         }
         // It follows every migration shipped before it; MSGR-9.3-IOS's v13_backups, then MSGR-5.13-IOS's
         // v14_link_previews, then MSGR-8.8-IOS's v13_call_history, then MSGR-11.50-IOS's v15_folder_index, then
-        // MSGR-2.15-IOS's v16_profile_versions follow it.
+        // MSGR-2.15-IOS's v16_profile_versions, then MSGR-7.5-IOS's v16_account_state follow it.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(6)),
+            Array(MsgrMigrations.identifiers.suffix(7)),
             [
                 "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
-                "v16_profile_versions",
+                "v16_profile_versions", "v16_account_state",
             ],
             "it must follow every shipped one"
         )

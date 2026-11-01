@@ -32,6 +32,10 @@ import MsgrStorage
 /// - `{"v":1,"kind":"snapshotRequest","timestamp":<ms>}` and `{"v":1,"kind":"snapshotChunk",…}` (MSGR-7.4-IOS, see
 ///   ContentDocument+LinkedState.swift and docs/linked-initial-state.md): the linked-device initial state, only ever
 ///   honoured inside an own-account `sync` envelope.
+/// - `readSync`, `deleteSync`, `blockSync`, `folderSync` and `privacySync` (MSGR-7.5-IOS, see
+///   ContentDocument+AccountState.swift and docs/linked-account-state.md): the linked-device account-state changes,
+///   also only ever honoured inside an own-account `sync` envelope. `sentSync` itself is unchanged; MSGR-7.5-IOS only
+///   APPLIES more of its nested kinds (reaction, edit, pin, timerUpdate).
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
@@ -93,6 +97,8 @@ public enum ContentDocument: Equatable, Sendable {
     case snapshotRequest(timestamp: Int64)
     /// One consecutive byte range of the initial linked-device state (MSGR-7.4-IOS), see `SnapshotChunk`.
     case snapshotChunk(SnapshotChunk)
+    /// One linked-device account-state change (MSGR-7.5-IOS), see `AccountState`.
+    case accountState(AccountState)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -113,7 +119,11 @@ public enum ContentDocument: Equatable, Sendable {
         guard let wire = try? JSONDecoder().decode(Wire.self, from: data) else { return .unsupported(timestamp: nil) }
         return wire.document
     }
+}
 
+/// The wire shape, kept out of the enum body for its length limit (MSGR-7.5-IOS moved it, unchanged but for the
+/// account-state fields).
+extension ContentDocument {
     /// The JSON shape: every field optional, so decoding never fails on a field another kind carries; nil fields are
     /// omitted when encoding. Module-internal (not private) so the per-kind helpers can live beside their kinds
     /// (CallContent.swift, ContentDocument+LinkedState.swift) and this file stays within its length limit.
@@ -150,6 +160,13 @@ public enum ContentDocument: Equatable, Sendable {
         var index: Int?
         var total: Int?
         var data: LenientString?
+        var peerAci: String?
+        var blocked: Bool?
+        var folders: [SyncedFolder]?
+        var readReceipts: Bool?
+        var typingIndicators: Bool?
+        var linkPreviews: Bool?
+        var defaultTimerSeconds: Int?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -182,7 +199,7 @@ public enum ContentDocument: Equatable, Sendable {
                 kind = "timerUpdate"
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
-            case .reaction, .edit, .pin, .sentSync, .snapshotRequest, .snapshotChunk:
+            case .reaction, .edit, .pin, .sentSync, .snapshotRequest, .snapshotChunk, .accountState:
                 setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
@@ -229,6 +246,8 @@ public enum ContentDocument: Equatable, Sendable {
                 self.unpin = unpin
             case .snapshotRequest, .snapshotChunk:
                 ContentDocument.setLinkedState(document, on: &self)
+            case let .accountState(state):
+                ContentDocument.setAccountState(state, on: &self)
             default:
                 break
             }
@@ -307,6 +326,10 @@ public enum ContentDocument: Equatable, Sendable {
                 if let linked = ContentDocument.linkedState(in: self) {
                     return linked
                 }
+            case "readSync", "deleteSync", "blockSync", "folderSync", "privacySync":
+                if let state = ContentDocument.accountState(in: self) {
+                    return .accountState(state)
+                }
             default:
                 break
             }
@@ -359,29 +382,6 @@ public extension ContentDocument {
         public init(timestamp: Int64, authorAci: String) {
             self.timestamp = timestamp
             self.authorAci = authorAci
-        }
-    }
-}
-
-/// The wire helpers `Wire` holds, kept out of the enum body for its length limit (`LenientString` and the
-/// `linkPreview` field's types live in ContentDocument+LinkPreview.swift; the call fields' in CallContent.swift, the
-/// linked-state fields' in ContentDocument+LinkedState.swift).
-extension ContentDocument {
-    /// A nested document (`sentSync`'s `content`): a class, so `Wire` can hold one of its own kind. It encodes and
-    /// decodes as the bare nested object.
-    final class Nested: Codable {
-        let wire: Wire
-
-        init(_ wire: Wire) {
-            self.wire = wire
-        }
-
-        init(from decoder: any Decoder) throws {
-            wire = try Wire(from: decoder)
-        }
-
-        func encode(to encoder: any Encoder) throws {
-            try wire.encode(to: encoder)
         }
     }
 }
