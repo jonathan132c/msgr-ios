@@ -1,0 +1,172 @@
+{
+  "ticket": "MSGR-2.15-IOS",
+  "run": "breaking-wire-name-mismatch",
+  "mutation": "the consumer decodes avatarUrl as `avatarURL`",
+  "contracts": [
+    "msgr-server-profile-put-request-v1",
+    "msgr-server-profile-get-response-v1",
+    "msgr-server-avatar-upload-url-request-v1",
+    "msgr-server-avatar-upload-url-response-v1",
+    "msgr-server-avatar-blob-put-v1"
+  ],
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-1.13-SERVER"
+  ],
+  "exit": 1,
+  "expectedExit": 1,
+  "verdict": {
+    "key": "MSGR-1.13-SERVER",
+    "contracts": [
+      {
+        "name": "msgr-server-profile-put-request-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-profile-get-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-avatar-upload-url-request-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-avatar-upload-url-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-avatar-blob-put-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-discovery-pepper-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-discovery-numbers-request-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-discovery-numbers-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-discoverability-request-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": true,
+    "breaking_consumers": [
+      "MSGR-2.15-IOS"
+    ],
+    "details": [
+      "MSGR-2.15-IOS: field 'avatarUrl': producer serializes it as 'avatarUrl' but the consumer decodes 'avatarURL'",
+      "msgr-server-discovery-pepper-response-v1: no consumers in the store \u2014 nothing can break",
+      "msgr-server-discovery-numbers-request-v1: no consumers in the store \u2014 nothing can break",
+      "msgr-server-discovery-numbers-response-v1: no consumers in the store \u2014 nothing can break",
+      "msgr-server-discoverability-request-v1: no consumers in the store \u2014 nothing can break"
+    ],
+    "severity": "breaking",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-1.13-SERVER",
+    "producerSource": "registered-store (published record, unchanged)",
+    "consumer": "MSGR-2.15-IOS",
+    "consumerSource": "this round's candidate proposal (worktree contracts/msgr-2-15-ios.yaml, deliberately mutated)",
+    "byName": {
+      "msgr-server-profile-put-request-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "msgr-server-profile-get-response-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "msgr-server-avatar-upload-url-request-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "msgr-server-avatar-upload-url-response-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      },
+      "msgr-server-avatar-blob-put-v1": {
+        "producers": [
+          "MSGR-1.13-SERVER"
+        ],
+        "consumers": [
+          "MSGR-2.15-IOS"
+        ]
+      }
+    },
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "contract": "msgr-server-profile-put-request-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "78faa8b8c5f80f893454c67a60f180b643adf0d5ed884a4e046516b05ca05977"
+    },
+    {
+      "contract": "msgr-server-profile-get-response-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "78faa8b8c5f80f893454c67a60f180b643adf0d5ed884a4e046516b05ca05977"
+    },
+    {
+      "contract": "msgr-server-avatar-upload-url-request-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "78faa8b8c5f80f893454c67a60f180b643adf0d5ed884a4e046516b05ca05977"
+    },
+    {
+      "contract": "msgr-server-avatar-upload-url-response-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "78faa8b8c5f80f893454c67a60f180b643adf0d5ed884a4e046516b05ca05977"
+    },
+    {
+      "contract": "msgr-server-avatar-blob-put-v1",
+      "consumer": "MSGR-2.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "msgr-2-15-ios.yaml",
+      "sha256": "78faa8b8c5f80f893454c67a60f180b643adf0d5ed884a4e046516b05ca05977"
+    }
+  ],
+  "sha256": {
+    "producerYaml": "14889947af353971d34a7e489eee0366a8610a566bc5c3201a59b02fb635b01e",
+    "consumerYaml": "78faa8b8c5f80f893454c67a60f180b643adf0d5ed884a4e046516b05ca05977",
+    "candidateProposal": "b0dc48a0878f6d1badac131b58bc8dbc9a5c41b63cc56fd8599e7e327488316f",
+    "schemaJson": null
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}

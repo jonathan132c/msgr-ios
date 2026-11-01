@@ -129,7 +129,8 @@ public extension ConversationStore {
     /// The pending, unblocked message requests, newest first, read once.
     func pendingRequests() throws(MsgrStorageError) -> [ChatListEntry] {
         do {
-            return try database.queue.read { db in try Self.fetchRequests(db) }
+            let avatars = database.peerAvatars
+            return try database.queue.read { db in try Self.fetchRequests(db, avatars: avatars) }
         } catch {
             throw .readFailed
         }
@@ -138,8 +139,9 @@ public extension ConversationStore {
     /// The pending requests now and after every committed change (GRDB `ValueObservation`, duplicates removed). The
     /// stream ends with `.readFailed` if a read fails; cancelling the consuming task stops it.
     func requests() -> AsyncThrowingStream<[ChatListEntry], any Error> {
+        let avatars = database.peerAvatars
         let observation = ValueObservation
-            .tracking { db in try Self.fetchRequests(db) }
+            .tracking { db in try Self.fetchRequests(db, avatars: avatars) }
             .removeDuplicates()
         let queue = database.queue
         let scheduler = observationQueue

@@ -48,11 +48,15 @@ lint:
 lint-selftest:
 	bash scripts/lint-selftest.sh
 
-format:
-	swiftformat .
+# Pinned SwiftFormat (scripts/ci/install-swiftformat.sh): the same checksum-verified binary locally and on CI.
+setup-swiftformat:
+	bash scripts/ci/install-swiftformat.sh
 
-format-check:
-	swiftformat --lint .
+format: setup-swiftformat
+	"$(CURDIR)/.build/tools/swiftformat" .
+
+format-check: setup-swiftformat
+	"$(CURDIR)/.build/tools/swiftformat" --lint .
 
 # MSGR-17.1-IOS: SwiftFormat versions (CI's image 0.63.1 vs a newer local one) indent a member chain wrapped inside a
 # guard/if/while condition differently, so `swiftformat --lint .` can pass locally and fail the nightly. This leg needs
@@ -152,7 +156,7 @@ regressions: unit-regressions uitest-regressions
 gate-checks:
 	@if command -v swiftlint >/dev/null; then swiftlint lint --strict; else echo "skip: swiftlint not installed"; fi
 	@bash scripts/lint-selftest.sh
-	@if command -v swiftformat >/dev/null; then swiftformat --lint .; else echo "skip: swiftformat not installed"; fi
+	@$(MAKE) --no-print-directory format-check
 	@$(MAKE) --no-print-directory format-portability
 	@$(MAKE) --no-print-directory nightly-check
 	@$(MAKE) --no-print-directory plist-check

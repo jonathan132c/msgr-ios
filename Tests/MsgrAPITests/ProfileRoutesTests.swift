@@ -41,7 +41,10 @@ final class ProfileRoutesTests: XCTestCase {
         let route = "GET /v1/profile/\(Self.aci)"
         server.on(
             route,
-            .json(200, #"{"nameCiphertext":"bg==","aboutCiphertext":"YQ==","identityKey":"BQ=="}"#),
+            .json(
+                200,
+                #"{"nameCiphertext":"bg==","aboutCiphertext":"YQ==","identityKey":"BQ==","updatedAt":"v1"}"#
+            ),
             .json(404, #"{"error":{"code":"NOT_FOUND","message":"m","requestId":"r"}}"#)
         )
 
@@ -50,11 +53,33 @@ final class ProfileRoutesTests: XCTestCase {
             nameCiphertext: "bg==",
             aboutCiphertext: "YQ==",
             identityKey: "BQ==",
+            updatedAt: "v1",
             avatarUrl: nil
         ))
         let missing = try await server.client.fetchProfile(aci: Self.aci)
         XCTAssertNil(missing)
         XCTAssertEqual(server.requests(route).count, 2, "the aci is lowercased in the path")
+    }
+
+    /// MSGR-2.15-IOS: the MSGR-1.13-SERVER body as the server serves it — `updatedAt` an opaque 22-character base64url
+    /// token (profiles.version), `avatarUrl` present only with an avatar. The token is carried verbatim, never parsed.
+    func testTheProfileResponseCarriesTheServersOpaqueUpdatedAtToken() throws {
+        let json = """
+        {"nameCiphertext":"bg==","aboutCiphertext":"YQ==","identityKey":"BQ==",\
+        "updatedAt":"Zk3x_-9QwErTyUiOpAsDfG","avatarUrl":"https://objects.example/avatars/k?X-Sig=1"}
+        """
+        let decoded = try MsgrWire.makeDecoder().decode(ProfileResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.updatedAt, "Zk3x_-9QwErTyUiOpAsDfG")
+        XCTAssertEqual(decoded.avatarUrl, "https://objects.example/avatars/k?X-Sig=1")
+    }
+
+    /// Pre-fix the type had no `updatedAt` and decoded this body; now a body without the required token is refused,
+    /// so a client can never silently treat every fetch as "unchanged" or "changed".
+    func testAProfileResponseWithoutUpdatedAtDoesNotDecode() {
+        let json = #"{"nameCiphertext":"bg==","aboutCiphertext":"YQ==","identityKey":"BQ=="}"#
+        XCTAssertThrowsError(try MsgrWire.makeDecoder().decode(ProfileResponse.self, from: Data(json.utf8)))
+        let null = #"{"nameCiphertext":"bg==","aboutCiphertext":"YQ==","identityKey":"BQ==","updatedAt":null}"#
+        XCTAssertThrowsError(try MsgrWire.makeDecoder().decode(ProfileResponse.self, from: Data(null.utf8)))
     }
 
     func testAvatarUploadURLAndTheObjectStoreTransfersCarryNoAuthorization() async throws {
