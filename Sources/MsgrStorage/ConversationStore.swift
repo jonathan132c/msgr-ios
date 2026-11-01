@@ -52,10 +52,16 @@ public final class ConversationStore: Sendable {
     /// the peer's local fallback name in the SAME transaction (`PeerProfileStore`), so the conversation is titled with
     /// it (unless a decrypted profile name is already known) and no second conversation can appear in between. A new
     /// conversation with a peer whose name is already known is titled at once; with nothing known it stays untitled.
+    ///
+    /// `knownContactName` (MSGR-2.12-IOS) is the address-book name of the contact the user chose in Find contacts: it
+    /// is remembered, in the same transaction, as the LAST fallback (`DisplayNameRule`: profile name, then username,
+    /// then contact name), so a contact added with no profile name and no username reads their contact name instead of
+    /// "Unknown", and a later profile name or username still retitles over it. Nil or blank writes nothing.
     @discardableResult
     public func openOrCreateDirectConversation(
         aci: String,
-        knownUsername: Username? = nil
+        knownUsername: Username? = nil,
+        knownContactName: String? = nil
     ) throws(MsgrStorageError) -> String {
         guard let uuid = UUID(uuidString: aci.trimmingCharacters(in: .whitespacesAndNewlines)) else {
             throw .invalidAci
@@ -81,9 +87,12 @@ public final class ConversationStore: Sendable {
             }
             if let knownUsername {
                 try PeerProfileStore.rememberUsername(db, aci: normalized, username: knownUsername)
-            } else {
-                try PeerProfileStore.refreshTitle(db, aci: normalized)
             }
+            if let knownContactName {
+                try PeerProfileStore.rememberContactName(db, aci: normalized, name: knownContactName)
+            }
+            // Titles a conversation with a peer already known (and is a no-op after the writes above refreshed it).
+            try PeerProfileStore.refreshTitle(db, aci: normalized)
             return id
         }
     }

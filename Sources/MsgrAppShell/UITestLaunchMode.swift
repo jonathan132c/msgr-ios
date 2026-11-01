@@ -160,7 +160,11 @@
 
             func discover() async throws(ContactDiscoveryFailure) -> [DiscoveredContact] {
                 guard await access() == .authorized else { return [] }
-                return [DiscoveredContact(aci: "00000000-0000-4000-8000-0000000000aa", displayName: "Mara Okafor")]
+                return [DiscoveredContact(
+                    aci: "00000000-0000-4000-8000-0000000000aa",
+                    displayName: "Mara Okafor",
+                    contactName: "Mara Okafor"
+                )]
             }
         }
 

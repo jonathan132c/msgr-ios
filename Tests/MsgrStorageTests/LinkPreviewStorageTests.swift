@@ -79,9 +79,9 @@ final class LinkPreviewStorageTests: XCTestCase {
             XCTAssertEqual(try Bool.fetchOne(db, sql: "SELECT link_previews FROM preferences"), true)
         }
         // It followed every migration shipped before it; MSGR-8.8-IOS's v13_call_history, then MSGR-11.50-IOS's
-        // v15_folder_index, are appended after it.
-        let expected = ["v14_link_previews", "v13_call_history", "v15_folder_index"]
-        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(3)), expected, "it must follow every shipped one")
+        // v15_folder_index and MSGR-2.12-IOS's v16_contact_names, are appended after it.
+        let expected = ["v14_link_previews", "v13_call_history", "v15_folder_index", "v16_contact_names"]
+        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(4)), expected, "it must follow every shipped one")
     }
 
     func testV14PreservesAlreadyConfiguredBackups() throws {

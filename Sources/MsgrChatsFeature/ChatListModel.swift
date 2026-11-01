@@ -230,10 +230,12 @@ public final class ChatListModel {
     }
 
     /// Opens (creating when needed) the direct conversation with `aci` and returns its id: the username lookup's last
-    /// step, and the DEBUG developer field's. Throws `.invalidAci` for a non-UUID.
+    /// step, the DEBUG developer field's and Find contacts'. `contactName` (MSGR-2.12-IOS) is the chosen contact's
+    /// address-book name, remembered in the same transaction as the conversation's last fallback name (after the
+    /// profile name and the username), so it never reads "Unknown". Throws `.invalidAci` for a non-UUID.
     @discardableResult
-    public func openDirectConversation(aci: String) throws(MsgrStorageError) -> String {
-        try requireStore().openOrCreateDirectConversation(aci: aci)
+    public func openDirectConversation(aci: String, contactName: String? = nil) throws(MsgrStorageError) -> String {
+        try requireStore().openOrCreateDirectConversation(aci: aci, knownContactName: contactName)
     }
 
     /// Whether the New message sheet can look a username up.
@@ -253,7 +255,9 @@ public final class ChatListModel {
         return FindContactsModel(
             discovering: contactDiscovery,
             openSettings: openSystemSettings,
-            open: { [weak self] aci in try? self?.openDirectConversation(aci: aci) }
+            open: { [weak self] aci, contactName in
+                try? self?.openDirectConversation(aci: aci, contactName: contactName)
+            }
         )
     }
 

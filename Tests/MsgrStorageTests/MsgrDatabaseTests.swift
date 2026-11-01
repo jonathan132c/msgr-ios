@@ -34,6 +34,8 @@ private let shippedMigrationOrder = [
     "v13_call_history",
     // MSGR-11.50-IOS: the folder-count index, appended after every shipped migration.
     "v15_folder_index",
+    // MSGR-2.12-IOS: the chosen contact's name, appended after every shipped migration.
+    "v16_contact_names",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

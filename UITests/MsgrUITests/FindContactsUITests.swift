@@ -2,7 +2,7 @@ import XCTest
 
 /// MSGR-2.9-IOS AC5: Find contacts from New message over the scripted address book (`-msgr-ui-test-contacts`, no
 /// Contacts framework, no network). The permission is asked for only after Continue; a denied permission offers Open
-/// Settings and no Continue; choosing a match opens its conversation.
+/// Settings and no Continue; choosing a match opens its conversation, headed by the contact's name (MSGR-2.12-IOS).
 final class FindContactsUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -37,10 +37,18 @@ final class FindContactsUITests: XCTestCase {
         XCTAssertTrue(row.label.contains("Mara Okafor"))
         XCTAssertGreaterThanOrEqual(row.frame.height, 44)
         row.tap()
-        XCTAssertTrue(
-            app.descendants(matching: .any).matching(identifier: "conversation-title").firstMatch
-                .waitForExistence(timeout: 5),
-            "choosing a match did not open its conversation"
+        let title = app.descendants(matching: .any).matching(identifier: "conversation-title").firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "choosing a match did not open its conversation")
+        // MSGR-2.12-IOS: the scripted contact has no profile name and no username, so the header reads its contact
+        // name — never "Unknown". Waits on the label itself, bounded.
+        let named = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "Mara Okafor"),
+            object: title
+        )
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [named], timeout: 5),
+            .completed,
+            "the header read \(title.label), not the contact name"
         )
     }
 

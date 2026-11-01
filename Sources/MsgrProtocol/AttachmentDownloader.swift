@@ -52,9 +52,9 @@ public actor AttachmentDownloader {
         claims: AttachmentDownloadClaims = AttachmentDownloadClaims(),
         isProtectedDataAvailable: @escaping @Sendable () async -> Bool = {
             #if canImport(UIKit)
-                return await MainActor.run { UIApplication.shared.isProtectedDataAvailable }
+                await MainActor.run { UIApplication.shared.isProtectedDataAvailable }
             #else
-                return true
+                true
             #endif
         }
     ) {

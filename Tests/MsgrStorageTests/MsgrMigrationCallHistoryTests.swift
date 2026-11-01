@@ -136,10 +136,13 @@ final class MsgrMigrationCallHistoryTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        // MSGR-11.50-IOS's v15_folder_index is the one migration appended after it.
+        // MSGR-11.50-IOS's v15_folder_index, then MSGR-2.12-IOS's v16_contact_names, are appended after it.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(5)),
-            ["v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index"]
+            Array(MsgrMigrations.identifiers.suffix(6)),
+            [
+                "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
+                "v16_contact_names",
+            ]
         )
     }
 }
