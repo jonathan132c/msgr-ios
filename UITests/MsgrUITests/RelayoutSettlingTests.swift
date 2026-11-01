@@ -57,7 +57,7 @@ final class RelayoutSettlingTests: XCTestCase {
     func testMissingAndInsufficientCoverageExpireWithBoundedHistory() {
         let clock = Clock()
         var reads = 0
-        let result = RelayoutSettling.wait(timeout: UIWait.standard, now: clock.now) {
+        let result = RelayoutSettling.wait(timeout: 5, now: clock.now) {
             reads += 1
             clock.time += 0.1
             return reads.isMultiple(of: 2) ? nil : self.layout([CGRect(x: 0, y: 100, width: 393, height: 20)])

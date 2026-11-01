@@ -213,7 +213,7 @@ final class ChatListUITests: XCTestCase {
         app.buttons.matching(rowPredicate).allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }
     }
 
-    /// Waits on the row query itself (XCUITest re-evaluates it), bounded at 5 s.
+    /// Waits on the row query itself (XCUITest re-evaluates it), bounded by `UIWait.standard`.
     @MainActor
     private static func waitForRowCount(_ count: Int, in app: XCUIApplication) -> Bool {
         let predicate = NSPredicate { object, _ in
@@ -325,7 +325,7 @@ final class ChatListUITests: XCTestCase {
 @MainActor
 private extension ChatListUITests {
     /// Settings > Privacy > Block screenshots off (the row is one button; its accessibility value is "1"/"0"), then
-    /// Back and the Chats tab. Each step waits on its own element, bounded at 5 s.
+    /// Back and the Chats tab. Each step waits on its own element, bounded by `UIWait.standard`.
     static func turnOffBlockScreenshots(in app: XCUIApplication) {
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]
@@ -361,7 +361,8 @@ private extension ChatListUITests {
         )
     }
 
-    /// Re-screenshots until the pixel under `point` is no longer `hex` (the secure container lifting), bounded at 5 s.
+    /// Re-screenshots until the pixel under `point` is no longer `hex` (the secure container lifting), bounded by
+    /// `UIWait.standard`.
     static func waitForPixel(at point: CGPoint, notToBe hex: UInt32) -> Bool {
         let target = (Int(hex >> 16 & 0xFF), Int(hex >> 8 & 0xFF), Int(hex & 0xFF))
         let predicate = NSPredicate { _, _ in

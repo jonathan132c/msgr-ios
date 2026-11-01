@@ -94,7 +94,7 @@ final class ConversationLinkUITests: XCTestCase {
         while attempt < 3, !reply.exists {
             attempt += 1
             outgoingBody.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.08)).press(forDuration: 1.0)
-            _ = reply.waitForExistence(timeout: UIWait.standard)
+            _ = reply.waitForExistence(timeout: UIWait.probe)
         }
         XCTAssertTrue(reply.exists, "no Reply in a linked message's menu after \(attempt) long press(es)")
         XCTAssertTrue(app.buttons["message-menu-copy"].exists, "no Copy in a linked message's menu")

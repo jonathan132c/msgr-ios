@@ -97,8 +97,8 @@ final class CallScreenUITests: XCTestCase {
         let before = selfTile.frame
         let start = selfTile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: -120, dy: 160)))
-        // Bounded on the tile's own measured frame (the layout change), re-read until it settles or 5 s pass.
-        let deadline = Date().addingTimeInterval(5)
+        // Bounded on the tile's own measured frame (the layout change), re-read until it settles or the bound passes.
+        let deadline = Date().addingTimeInterval(UIWait.standard)
         var after = selfTile.frame
         while abs(after.minX - before.minX) <= 40 || abs(after.minY - before.minY) <= 40, Date() < deadline {
             _ = XCTWaiter.wait(for: [XCTestExpectation(description: "the self tile settles")], timeout: 0.1)

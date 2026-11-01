@@ -247,7 +247,7 @@ final class ChatFoldersUITests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
     }
 
-    /// Waits on `condition` re-evaluated by XCTest's predicate polling, bounded at 5 s.
+    /// Waits on `condition` re-evaluated by XCTest's predicate polling, bounded by `UIWait.standard`.
     @MainActor
     private static func wait(_ description: String, _ condition: @escaping @MainActor () -> Bool) -> Bool {
         let predicate = NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }

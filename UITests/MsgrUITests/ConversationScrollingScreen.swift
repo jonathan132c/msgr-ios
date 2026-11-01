@@ -196,7 +196,8 @@ struct ConversationScrollingScreen {
         }
     }
 
-    /// Whether the keyboard has left the screen (an off-window keyboard element counts as gone), within 5 s.
+    /// Whether the keyboard has left the screen (an off-window keyboard element counts as gone), within
+    /// `UIWait.standard`.
     func waitForKeyboardHidden() -> Bool {
         if case .success = waitForLayout(timeout: UIWait.standard, until: { $0.keyboard == nil }) {
             return true
@@ -315,7 +316,7 @@ struct ConversationScrollingScreen {
                 }
             }
             body(index).press(forDuration: 1.0)
-            _ = reply.waitForExistence(timeout: UIWait.standard)
+            _ = reply.waitForExistence(timeout: UIWait.probe)
         }
         XCTAssertTrue(
             reply.exists,
