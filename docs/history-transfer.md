@@ -84,7 +84,10 @@ device or session, a wrong key, a tampered body, a malformed plaintext — is re
   `{"aci","archiveId","conversations":[{"id","kind","peerAci"?,"title"?}],"createdAt","deviceId","expiresAt",`
   `"media":[{"contentType","durationMs"?,"fileName"?,"messageId","part","position","size"}],"mediaCutoff",`
   `"messages":[{"body"?,"conversationId","direction","id","senderAci"?,"timestamp"}],"v":1}`; `kind` is
-  `direct | group | noteToSelf`, `direction` `incoming | outgoing`.
+  `direct | group | noteToSelf`, `direction` `incoming | outgoing`. A direct conversation titled only by the
+  device address-book name of the contact the user picked (MSGR-2.12-IOS, `peer_profiles.contact_name`) is exported
+  with no `title` (the optional is omitted; the shape is unchanged) — the same rule, one shared helper
+  (`ExportableTitle`), the linked initial-state snapshot applies.
 
 ## Integrity, expiry, retry, consumption
 

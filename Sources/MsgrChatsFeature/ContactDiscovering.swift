@@ -13,18 +13,25 @@ public enum ContactsAccess: Equatable, Sendable {
 }
 
 /// One address-book contact who is on msgr: the matched account and the contact's name as THIS device's address book
-/// spells it. The name is held in memory for the picker only — it is never stored or uploaded.
+/// spells it. The matches are held in memory for the picker; nothing about them is uploaded. Only when the user
+/// CHOOSES a contact is its `contactName` remembered — locally, in the encrypted database — as the conversation's last
+/// fallback name (MSGR-2.12-IOS: after the profile name and the username), so it never reads "Unknown".
 public struct DiscoveredContact: Equatable, Hashable, Sendable, Identifiable {
     public let aci: String
+    /// What the picker shows: the contact's name, or a placeholder ("Contact on msgr") when the address book has none.
     public let displayName: String
+    /// The contact's nonblank address-book name; nil when it has none. Never the picker's placeholder, so a
+    /// placeholder can never become a stored name.
+    public let contactName: String?
 
     public var id: String {
         aci
     }
 
-    public init(aci: String, displayName: String) {
+    public init(aci: String, displayName: String, contactName: String?) {
         self.aci = aci
         self.displayName = displayName
+        self.contactName = contactName
     }
 }
 

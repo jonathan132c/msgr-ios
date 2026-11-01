@@ -1,0 +1,358 @@
+# MSGR-2.12-IOS: an added contact's display name falls back profile name -> username -> device contact name.
+#
+# Contract applicability (AC3). The fix itself is a local display-name fallback (MsgrCore DisplayNameRule, the
+# nullable peer_profiles.contact_name column of v16_contact_names, written in the conversation-open transaction), but
+# it writes the address-book name into conversations.title, and two cross-platform producers export that column to a
+# linked device. The N/A disposition therefore does not apply and this record re-declares both producers this diff
+# changes, re-carrying their published specs and wire facts unchanged:
+#
+#   - msgr-linked-initial-state-v1 (published by MSGR-7.4-IOS). Producer: Sources/MsgrStorage/LinkedStateInventoryStore.swift
+#     `conversations(_:)`, encoded by Sources/MsgrProtocol/LinkedStateSnapshot.swift. Change: `conversations.title`
+#     goes through Sources/MsgrStorage/ExportableTitle.swift and is OMITTED (never null) for a direct conversation
+#     titled only by the local address-book contact name. `conversations.title` was already `optional: true,
+#     nullable: false`, so the wire shape is unchanged. Consumer (declares its own dependsOn): MSGR-12.7-DESKTOP.
+#     Tests: LinkedStateSnapshotVectorTests (producer bytes vs schemas/linked-initial-state-v1.json),
+#     LinkedStateSnapshotBuilderTests (the contact-name-only title is omitted; a profile/username title is kept),
+#     LinkedStateWiringTests.
+#
+#   - msgr-linked-history-transfer-v1 (published by MSGR-7.6-IOS). Producer: Sources/MsgrStorage/MessageStore+HistoryExport.swift
+#     `exportConversations`, put into the archive manifest by Sources/MsgrProtocol/HistoryArchiver.swift
+#     (docs/history-transfer.md: `conversations[].title` is optional). Change: the manifest's conversation `title`
+#     goes through the same ExportableTitle rule and is omitted for a contact-name-only title. The decision-envelope
+#     fields below are unchanged; the manifest's optional `title` keeps its shape. Consumer (declares its own
+#     dependsOn): MSGR-12.8-DESKTOP. Tests: LinkedHistoryTransferVectorTests (vectors in
+#     schemas/linked-history-transfer-v1.json), HistoryArchiveTitleTests and MessageStoreHistoryExportTests (the
+#     contact-name-only title never reaches the manifest), HistoryArchiverTests.
+#
+# Privacy boundary: the device contact name is local-only. It lives in the SQLCipher store (peer_profiles.contact_name)
+# and is never uploaded, logged, or exported by either producer above. Pinned by PeerProfileContactNameTests,
+# MsgrMigrationContactNamesTests and the two exporter tests above.
+#
+# The `mock` checker compares field names and wire facts only; the omission rule is a runtime property, pinned by the
+# tests named above, not by this record.
+#
+# DEPENDS ON no contract: this ticket consumes no cross-ticket interface.
+key: MSGR-2.12-IOS
+exposes:
+- name: msgr-linked-initial-state-v1
+  type: mock
+  spec:
+    path: schemas/linked-initial-state-v1.json
+    fields:
+    - v
+    - contacts
+    - contacts.aci
+    - contacts.numberHashes
+    - contacts.profileKey
+    - contacts.username
+    - groups
+    - groups.groupId
+    - groups.key
+    - groups.revision
+    - groups.name
+    - groups.description
+    - groups.timerSeconds
+    - groups.permissions
+    - groups.permissions.addMembers
+    - groups.permissions.editInfo
+    - groups.permissions.pinMessages
+    - groups.permissions.sendMessages
+    - groups.inviteLinkId
+    - groups.inviteLinkApproval
+    - groups.members
+    - groups.members.aci
+    - groups.members.role
+    - conversations
+    - conversations.id
+    - conversations.kind
+    - conversations.recipientAci
+    - conversations.groupId
+    - conversations.title
+    - conversations.timerSeconds
+    - conversations.pinned
+    - conversations.blocked
+    - conversations.requestState
+    - settings
+    - settings.readReceipts
+    - settings.typingIndicators
+    - settings.linkPreviews
+    - settings.defaultTimerSeconds
+    - settings.numberVisibility
+    - settings.findByNumber
+    - settings.username
+    - snapshotRequest.kind
+    - snapshotRequest.timestamp
+    - snapshotChunk.kind
+    - snapshotChunk.timestamp
+    - snapshotChunk.snapshotId
+    - snapshotChunk.index
+    - snapshotChunk.total
+    - snapshotChunk.data
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      contacts:
+        name: contacts
+        nullable: false
+        optional: false
+      contacts.aci:
+        name: aci
+        nullable: false
+        optional: false
+      contacts.numberHashes:
+        name: numberHashes
+        nullable: false
+        optional: false
+      contacts.profileKey:
+        name: profileKey
+        nullable: false
+        optional: true
+      contacts.username:
+        name: username
+        nullable: false
+        optional: true
+      groups:
+        name: groups
+        nullable: false
+        optional: false
+      groups.groupId:
+        name: groupId
+        nullable: false
+        optional: false
+      groups.key:
+        name: key
+        nullable: false
+        optional: false
+      groups.revision:
+        name: revision
+        nullable: false
+        optional: false
+      groups.name:
+        name: name
+        nullable: false
+        optional: true
+      groups.description:
+        name: description
+        nullable: false
+        optional: false
+      groups.timerSeconds:
+        name: timerSeconds
+        nullable: false
+        optional: false
+      groups.permissions:
+        name: permissions
+        nullable: false
+        optional: false
+      groups.permissions.addMembers:
+        name: addMembers
+        nullable: false
+        optional: false
+        enum: [admins, members]
+      groups.permissions.editInfo:
+        name: editInfo
+        nullable: false
+        optional: false
+        enum: [admins, members]
+      groups.permissions.pinMessages:
+        name: pinMessages
+        nullable: false
+        optional: false
+        enum: [admins, members]
+      groups.permissions.sendMessages:
+        name: sendMessages
+        nullable: false
+        optional: false
+        enum: [admins, members]
+      groups.inviteLinkId:
+        name: inviteLinkId
+        nullable: false
+        optional: true
+      groups.inviteLinkApproval:
+        name: inviteLinkApproval
+        nullable: false
+        optional: false
+      groups.members:
+        name: members
+        nullable: false
+        optional: false
+      groups.members.aci:
+        name: aci
+        nullable: false
+        optional: false
+      groups.members.role:
+        name: role
+        nullable: false
+        optional: false
+        enum: [admin, member, pending]
+      conversations:
+        name: conversations
+        nullable: false
+        optional: false
+      conversations.id:
+        name: id
+        nullable: false
+        optional: false
+      conversations.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum: [direct, group, noteToSelf]
+      conversations.recipientAci:
+        name: recipientAci
+        nullable: false
+        optional: true
+      conversations.groupId:
+        name: groupId
+        nullable: false
+        optional: true
+      conversations.title:
+        name: title
+        nullable: false
+        optional: true
+      conversations.timerSeconds:
+        name: timerSeconds
+        nullable: false
+        optional: false
+      conversations.pinned:
+        name: pinned
+        nullable: false
+        optional: false
+      conversations.blocked:
+        name: blocked
+        nullable: false
+        optional: false
+      conversations.requestState:
+        name: requestState
+        nullable: false
+        optional: false
+        enum: [accepted, pending]
+      settings:
+        name: settings
+        nullable: false
+        optional: false
+      settings.readReceipts:
+        name: readReceipts
+        nullable: false
+        optional: false
+      settings.typingIndicators:
+        name: typingIndicators
+        nullable: false
+        optional: false
+      settings.linkPreviews:
+        name: linkPreviews
+        nullable: false
+        optional: false
+      settings.defaultTimerSeconds:
+        name: defaultTimerSeconds
+        nullable: false
+        optional: false
+      settings.numberVisibility:
+        name: numberVisibility
+        nullable: false
+        optional: false
+        enum: [nobody, myContacts, everyone]
+      settings.findByNumber:
+        name: findByNumber
+        nullable: false
+        optional: false
+        enum: [everyone, nobody]
+      settings.username:
+        name: username
+        nullable: false
+        optional: true
+      snapshotRequest.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum: [snapshotRequest]
+      snapshotRequest.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      snapshotChunk.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum: [snapshotChunk]
+      snapshotChunk.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      snapshotChunk.snapshotId:
+        name: snapshotId
+        nullable: false
+        optional: false
+      snapshotChunk.index:
+        name: index
+        nullable: false
+        optional: false
+      snapshotChunk.total:
+        name: total
+        nullable: false
+        optional: false
+      snapshotChunk.data:
+        name: data
+        nullable: false
+        optional: false
+- name: msgr-linked-history-transfer-v1
+  type: mock
+  spec:
+    path: schemas/linked-history-transfer-v1.json
+    fields:
+    - v
+    - decision
+    - aci
+    - deviceId
+    - linkCode
+    - archiveId
+    - archiveKey
+    - indexAttachmentId
+    - indexDigest
+    - expiresAt
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      decision:
+        name: decision
+        nullable: false
+        optional: false
+        enum:
+        - transfer
+        - startFresh
+      aci:
+        name: aci
+        nullable: false
+        optional: false
+      deviceId:
+        name: deviceId
+        nullable: false
+        optional: false
+      linkCode:
+        name: linkCode
+        nullable: false
+        optional: false
+      archiveId:
+        name: archiveId
+        nullable: false
+        optional: true
+      archiveKey:
+        name: archiveKey
+        nullable: false
+        optional: true
+      indexAttachmentId:
+        name: indexAttachmentId
+        nullable: false
+        optional: true
+      indexDigest:
+        name: indexDigest
+        nullable: false
+        optional: true
+      expiresAt:
+        name: expiresAt
+        nullable: false
+        optional: true
+dependsOn: []

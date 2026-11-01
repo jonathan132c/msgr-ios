@@ -122,16 +122,22 @@ extension MessageStore {
     /// set, even one already expired but not yet swept) or carrying a timer still waiting for its read; 0 is Off.
     static let notDisappearing = "m.expires_at IS NULL AND COALESCE(m.expire_timer_seconds, 0) = 0"
 
+    /// Every conversation, its title through `ExportableTitle` (the rule the linked initial-state snapshot shares): a
+    /// direct conversation titled only by the address-book contact name (MSGR-2.12-IOS) is carried with no title.
     static func exportConversations(_ db: Database) throws -> [HistoryExportConversation] {
         try Row.fetchAll(
             db,
-            sql: "SELECT id, kind, title, recipient_aci FROM conversations ORDER BY rowid"
+            sql: """
+            SELECT c.id, c.kind, c.title, c.recipient_aci, \(ExportableTitle.peerColumns)
+            FROM conversations c \(ExportableTitle.peerJoin)
+            ORDER BY c.rowid
+            """
         ).map { row throws -> HistoryExportConversation in
             guard let kind = ConversationKind(rawValue: row["kind"]) else { throw MsgrStorageError.corruptRecord }
             return HistoryExportConversation(
                 id: row["id"],
                 kind: kind,
-                title: row["title"],
+                title: ExportableTitle.resolve(row),
                 peerAci: row["recipient_aci"]
             )
         }

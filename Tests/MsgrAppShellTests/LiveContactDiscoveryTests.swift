@@ -88,7 +88,10 @@ final class LiveContactDiscoveryTests: XCTestCase {
 
         let found = try await discovery(source, fixture).discover()
 
-        XCTAssertEqual(found, [DiscoveredContact(aci: Self.maraAci, displayName: "Mara Okafor")])
+        XCTAssertEqual(
+            found,
+            [DiscoveredContact(aci: Self.maraAci, displayName: "Mara Okafor", contactName: "Mara Okafor")]
+        )
         let post = try XCTUnwrap(fixture.server.requests("POST /v1/discovery/numbers").first?.httpBody)
         let body = try XCTUnwrap(String(data: post, encoding: .utf8))
         XCTAssertFalse(body.contains("Mara") || body.contains("Joe"), "a contact name left the device")
@@ -99,6 +102,38 @@ final class LiveContactDiscoveryTests: XCTestCase {
             try DiscoveredContactStore(database: fixture.database).matches(),
             [DiscoveredMatch(numberHash: maraHash, aci: Self.maraAci)]
         )
+    }
+
+    /// MSGR-2.12-IOS: a match the address book has no (or a blank) name for shows the picker placeholder and carries
+    /// no contact name, so the placeholder can never be stored as the conversation's name; a named one is trimmed.
+    func testANamelessMatchShowsThePlaceholderButCarriesNoContactName() async throws {
+        let fixture = try ShellFixture()
+        self.fixture = fixture
+        let mara = try XCTUnwrap(E164("+442079460958"))
+        let joe = try XCTUnwrap(E164("+447700900123"))
+        let joeAci = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+        let maraHash = DiscoveryManager.numberHash(mara, pepper: Self.pepper)
+        let joeHash = DiscoveryManager.numberHash(joe, pepper: Self.pepper)
+        fixture.server.on("GET /v1/discovery/pepper", .json(200, #"{"pepper":"dGVzdC1wZXBwZXI="}"#))
+        fixture.server.on(
+            "POST /v1/discovery/numbers",
+            .json(
+                200,
+                #"{"matches":[{"numberHash":"\#(maraHash)","aci":"\#(Self.maraAci)"},"#
+                    + #"{"numberHash":"\#(joeHash)","aci":"\#(joeAci)"}]}"#
+            )
+        )
+        let source = ScriptedSource(.authorized, [
+            AddressBookContact(displayName: "   ", numbers: ["+44 20 7946 0958"]),
+            AddressBookContact(displayName: " Joe Bloggs ", numbers: ["+44 7700 900123"]),
+        ])
+
+        let found = try await discovery(source, fixture).discover()
+
+        XCTAssertEqual(Set(found), [
+            DiscoveredContact(aci: Self.maraAci, displayName: "Contact on msgr", contactName: nil),
+            DiscoveredContact(aci: joeAci, displayName: "Joe Bloggs", contactName: "Joe Bloggs"),
+        ])
     }
 
     func testDeniedOrRestrictedReadsNothingAndSendsNothing() async throws {

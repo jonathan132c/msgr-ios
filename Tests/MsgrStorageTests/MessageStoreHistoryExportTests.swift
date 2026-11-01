@@ -185,6 +185,71 @@ final class MessageStoreHistoryExportTests: XCTestCase {
         XCTAssertEqual(export.media.map(\.messageID), [kept], "nor a timed message's file")
     }
 
+    /// MSGR-2.12-IOS: a direct conversation titled only by the address-book name of the contact the user picked
+    /// (`peer_profiles.contact_name`) is exported with no title — that name never leaves the phone, the same rule the
+    /// linked initial-state snapshot applies. A title the profile name or the username resolves to is kept.
+    private struct Peer {
+        let id: String
+        let aci: String
+        let title: String
+        let name: String?
+        let username: String?
+        let contactName: String
+    }
+
+    func testAContactNameOnlyTitleIsNotExported() throws {
+        let stores = try stores()
+        let peers = [
+            Peer(
+                id: "contact",
+                aci: "00000000-0000-4000-8000-000000000001",
+                title: "Grandma Rose",
+                name: nil,
+                username: nil,
+                contactName: "Grandma Rose"
+            ),
+            Peer(
+                id: "profile",
+                aci: "00000000-0000-4000-8000-000000000002",
+                title: "Bea",
+                name: "Bea",
+                username: nil,
+                contactName: "Address Book"
+            ),
+            Peer(
+                id: "username",
+                aci: "00000000-0000-4000-8000-000000000003",
+                title: "cara.42",
+                name: nil,
+                username: "cara.42",
+                contactName: "Address Book"
+            ),
+        ]
+        for peer in peers {
+            try stores.conversations.insertConversation(
+                NewConversation(id: peer.id, kind: .direct, title: peer.title, recipientAci: peer.aci)
+            )
+        }
+        try stores.messages.write { db in
+            for peer in peers {
+                try db.execute(
+                    sql: "INSERT INTO peer_profiles (aci, name, username, contact_name) VALUES (?, ?, ?, ?)",
+                    arguments: [peer.aci, peer.name, peer.username, peer.contactName]
+                )
+            }
+        }
+
+        let titles = try Dictionary(
+            uniqueKeysWithValues: stores.messages.historyExport(mediaCutoff: Self.cutoff).conversations
+                .map { ($0.id, $0.title) }
+        )
+
+        XCTAssertEqual(titles["contact"], .some(nil), "the address-book name left the phone")
+        XCTAssertEqual(titles["profile"], "Bea")
+        XCTAssertEqual(titles["username"], "cara.42")
+        XCTAssertEqual(titles["c1"], "Ana", "a title with no peer profile row is kept")
+    }
+
     func testTheCoreRuleMatchesTheBoundary() {
         XCTAssertEqual(HistoryTransferRules.mediaCutoff(linkSessionStart: 1_800_000_000_000), Self.cutoff)
         XCTAssertTrue(HistoryTransferRules.includesMedia(messageTimestamp: Self.cutoff, cutoff: Self.cutoff))

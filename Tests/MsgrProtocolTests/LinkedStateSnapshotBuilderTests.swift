@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import MsgrCore
 @testable import MsgrProtocol
 @testable import MsgrStorage
 import XCTest
@@ -105,6 +106,34 @@ final class LinkedStateSnapshotBuilderTests: XCTestCase {
                 "username",
             ]
         )
+    }
+
+    /// MSGR-2.12-IOS: a direct conversation titled only by the address-book name of the contact the user picked is
+    /// exported WITHOUT a title — that name never leaves the phone — while a title from a learned username is kept.
+    func testAContactNameOnlyTitleIsNeverExported() throws {
+        let database = try seededDatabase()
+        let dana = "77777777-7777-4777-8777-777777777777"
+        let contactName = "Dana from my address book"
+        try ConversationStore(database: database).insertConversation(NewConversation(
+            id: "conv-dana", kind: .direct, title: nil, recipientAci: dana
+        ))
+        let peers = PeerProfileStore(database: database)
+        try peers.rememberContactName(aci: dana, name: contactName)
+        let localTitle = try database.queue.read { db in
+            try String.fetchOne(db, sql: "SELECT title FROM conversations WHERE id = 'conv-dana'")
+        }
+        XCTAssertEqual(localTitle, contactName, "the local fallback title is kept on this device")
+
+        let inventory = try LinkedStateInventoryStore(database: database).read()
+        let row = try XCTUnwrap(inventory.conversations.first { $0.id == "conv-dana" })
+        XCTAssertNil(row.title, "a contact-name-only title is exported as absent")
+        let bytes = LinkedStateSnapshot(inventory).encoded()
+        let text = try XCTUnwrap(String(bytes: bytes, encoding: .utf8))
+        XCTAssertFalse(text.contains(contactName), "the address-book name leaked into the snapshot")
+
+        try peers.rememberUsername(aci: dana, username: XCTUnwrap(Username("dana.42")))
+        let learned = try LinkedStateInventoryStore(database: database).read()
+        XCTAssertEqual(learned.conversations.first { $0.id == "conv-dana" }?.title, "dana.42")
     }
 
     func testAMissingPreferencesRowIsCorruptNeverGuessed() throws {
