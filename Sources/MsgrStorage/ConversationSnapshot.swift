@@ -167,6 +167,9 @@ public enum IncomingContent: Equatable, Sendable {
         expireTimerSeconds: Int?,
         linkPreview: NewLinkPreview? = nil
     )
+    /// An account-wide state change another device of this account made (MSGR-7.5-IOS, `AccountStateEvent`). Like
+    /// `sentText`, the caller builds this only for an own-account, own-identity `sync` envelope.
+    case accountState(AccountStateEvent)
 }
 
 /// What one `MessageStore.apply` did.
@@ -202,6 +205,9 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case senderKeyRecorded(groupID: String)
     /// A text sent from another of this account's devices was stored as outgoing message `messageID` (MSGR-7.3-IOS).
     case storedSentSync(messageID: String, conversationID: String)
+    /// An account-state change from another of this account's devices won and was applied (MSGR-7.5-IOS); a change
+    /// that lost to a newer one, or named nothing held here, is `.ignored` instead.
+    case accountStateApplied
     /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
     /// typing indicator, reaction or pin was only recorded; also an own-device `sync` envelope with nothing to apply.
     case ignored

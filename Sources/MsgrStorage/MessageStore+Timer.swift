@@ -64,6 +64,13 @@ extension MessageStore {
         try writeRow { db in
             guard try Self.conversationExists(db, conversationID) else { throw MsgrStorageError.conversationNotFound }
             try Self.storeTimer(db, conversationID: conversationID, seconds: seconds)
+            // MSGR-7.5-IOS: stamped, so an older timer change synced from another own device never undoes this one.
+            try AccountStateVersions.accept(
+                db,
+                key: AccountStateVersions.timerKey(conversationID: conversationID),
+                timestamp: timestamp,
+                value: String(DisappearingTimer.normalized(seconds))
+            )
             try Self.insert(
                 db,
                 NewMessage(
@@ -274,7 +281,7 @@ extension MessageStore {
         return DisappearingTimer.isOn(seconds) ? seconds : nil
     }
 
-    private static func storeTimer(_ db: Database, conversationID: String, seconds: Int) throws {
+    static func storeTimer(_ db: Database, conversationID: String, seconds: Int) throws {
         let value = DisappearingTimer.normalized(seconds)
         try db.execute(
             sql: "UPDATE conversations SET timer_seconds = ? WHERE id = ?",

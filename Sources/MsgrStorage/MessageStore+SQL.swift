@@ -40,7 +40,8 @@ extension MessageStore {
             try applyUnsupported(timestamp: timestamp, from: source, db: db)
         case let .undecryptable(timestamp):
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
-        case .reaction, .edit, .pin:
+        case .reaction, .edit, .pin, .accountState:
+            // MSGR-7.5-IOS: `MessageStore.apply` routes `.accountState` itself (with its file remover).
             try applyInteraction(content, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)

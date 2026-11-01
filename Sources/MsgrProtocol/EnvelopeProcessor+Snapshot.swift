@@ -57,7 +57,8 @@ extension EnvelopeProcessor {
         receivedAt: Int64,
         context: StoreContext
     ) throws -> Decrypted {
-        if let synced = Self.sentSyncContent(document) {
+        // MSGR-7.5-IOS: an account-state change applies in this same transaction (EnvelopeProcessor+AccountState).
+        if let synced = Self.sentSyncContent(document) ?? Self.accountStateContent(document) {
             return .content(synced)
         }
         try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)

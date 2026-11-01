@@ -304,6 +304,8 @@ enum MsgrMigrations {
         registerCallHistory(&migrator)
         // MSGR-11.50-IOS: the folder-count index, appended after every shipped migration (so after v13_call_history).
         registerFolderIndex(&migrator)
+        // MSGR-7.5-IOS: the account-state sync tables, appended after every shipped migration (so after v15).
+        registerAccountState(&migrator)
         return migrator
     }
 }
@@ -334,5 +336,6 @@ extension MsgrMigrations {
         "v14_link_previews",
         "v13_call_history",
         "v15_folder_index",
+        "v16_account_state",
     ]
 }

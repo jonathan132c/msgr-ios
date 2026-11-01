@@ -53,6 +53,13 @@ public extension MessageStore {
                 sender: localAci.lowercased(),
                 change: ReactionChange(emoji: emoji, remove: remove, timestamp: timestamp)
             )
+            // MSGR-7.5-IOS: stamped, so an older change synced from another own device never undoes this one.
+            try AccountStateVersions.accept(
+                db,
+                key: AccountStateVersions.reactionKey(messageID: messageID),
+                timestamp: timestamp,
+                value: remove ? "" : emoji
+            )
         }
     }
 
@@ -87,15 +94,24 @@ public extension MessageStore {
                 arguments: [messageID]
             ) else { throw MsgrStorageError.messageNotFound }
             try Self.setPin(db, conversationID: conversationID, messageID: messageID, unpin: unpin, at: timestamp)
+            try AccountStateVersions.accept(
+                db,
+                key: AccountStateVersions.pinKey(messageID: messageID),
+                timestamp: timestamp,
+                value: unpin ? "0" : "1"
+            )
         }
     }
 
     /// Delete for me: removes `messageID` (and, by cascade, its reactions, edits, pin and attachment rows) from this
-    /// device only. Its stored attachment files (MSGR-5.5-IOS) are read before the delete and removed through
-    /// `attachmentFiles` only after the transaction committed, as `deleteExpired` does.
+    /// device. Nothing goes to the peer. MSGR-7.5-IOS: it is an ACCOUNT-scoped deletion — the same transaction queues
+    /// a `deleteSync` for this account's other devices in `account_state_outbox` (a message row only, never a system
+    /// row), which `AccountStatePublisher` sends. Its stored attachment files (MSGR-5.5-IOS) are read before the delete
+    /// and removed through `attachmentFiles` only after the transaction committed, as `deleteExpired` does.
     func deleteForMe(messageID: String) throws(MsgrStorageError) {
         let files: [(messageID: String, fileIDs: [String])] = try write { db in
             let files = try Self.localFiles(of: [messageID], db: db)
+            try AccountStateStore.queueDelete(db, messageID: messageID)
             try db.execute(sql: "DELETE FROM messages WHERE id = ?", arguments: [messageID])
             guard db.changesCount == 1 else { throw MsgrStorageError.messageNotFound }
             return files
@@ -138,6 +154,8 @@ public extension MessageStore {
             try applyEdit(targetTimestamp: targetTimestamp, body: body, timestamp: timestamp, from: source, db: db)
         case let .pin(target, unpin, timestamp):
             try applyPin(target: target, unpin: unpin, timestamp: timestamp, from: source, db: db)
+        case let .accountState(event):
+            try applyAccountState(event, from: source, db: db, files: NoAttachmentFiles())
         default:
             .ignored
         }
@@ -263,7 +281,7 @@ public extension MessageStore {
         )
     }
 
-    private static func setReaction(
+    internal static func setReaction(
         _ db: Database,
         messageID: String,
         sender: String,
@@ -286,7 +304,7 @@ public extension MessageStore {
     }
 
     /// Keeps the current body in `message_edits`, then replaces it and stamps `edited_at`.
-    private static func replaceBody(_ db: Database, messageID: String, body: String, at timestamp: Int64) throws {
+    internal static func replaceBody(_ db: Database, messageID: String, body: String, at timestamp: Int64) throws {
         try db.execute(
             sql: """
             INSERT INTO message_edits (message_id, old_body, edited_at) SELECT id, body, ? FROM messages WHERE id = ?
@@ -300,7 +318,7 @@ public extension MessageStore {
     }
 
     /// Pins (keeping only the `maxPins` most recent) or unpins `messageID`.
-    private static func setPin(
+    internal static func setPin(
         _ db: Database,
         conversationID: String,
         messageID: String,

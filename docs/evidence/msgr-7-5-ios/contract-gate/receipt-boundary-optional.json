@@ -1,0 +1,64 @@
+{
+  "ticket": "MSGR-7.5-IOS",
+  "contract": "msgr-linked-account-state-v1",
+  "run": "boundary-optional",
+  "mutation": "producer marked privacySync.defaultTimerSeconds optional: true; consumer requires it present",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-7.5-IOS",
+    "--worktree",
+    "<scratch worktree-boundary-optional>"
+  ],
+  "exit": 1,
+  "expectedExit": 1,
+  "verdict": {
+    "key": "MSGR-7.5-IOS",
+    "contracts": [
+      {
+        "name": "msgr-linked-account-state-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": true,
+    "breaking_consumers": [
+      "MSGR-12.11-DESKTOP"
+    ],
+    "details": [
+      "MSGR-12.11-DESKTOP: field 'privacySync.defaultTimerSeconds': producer may omit it but the consumer requires it present"
+    ],
+    "severity": "breaking",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-7.5-IOS",
+    "producerSource": "this round's candidate proposal (worktree contracts/msgr-7-5-ios.yaml, deliberately mutated)",
+    "producerIsUnmutatedCandidate": false,
+    "producersOfNameInStore": [],
+    "consumersOfName": [
+      "MSGR-12.11-DESKTOP"
+    ],
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-12.11-DESKTOP",
+      "label": "expectation-fixture",
+      "record": "consumer-boundary-optional.yaml",
+      "sha256": "8008bfb2cb7e1c96cada27a4697fe474004f2f9a22275d90381a3965a4547485"
+    }
+  ],
+  "sha256": {
+    "candidateProducerYaml": "dbafecc33623f65eff8d7d1ad9d79eb2a34c44f99926102a52962d06d9da4555",
+    "producerYaml": "0cd7576b807ccf885990b88f8505358cfc613671df7c7293c2d1d4c3cd5bc45e",
+    "consumerYaml": "8008bfb2cb7e1c96cada27a4697fe474004f2f9a22275d90381a3965a4547485",
+    "schemaJson": "83b69e793ab193ec756450c0e46c0edc3891c56a32684cdfb9b8f614a372b338"
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}

@@ -34,6 +34,8 @@ private let shippedMigrationOrder = [
     "v13_call_history",
     // MSGR-11.50-IOS: the folder-count index, appended after every shipped migration.
     "v15_folder_index",
+    // MSGR-7.5-IOS: the account-state sync tables, appended after every shipped migration.
+    "v16_account_state",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

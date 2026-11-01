@@ -129,12 +129,12 @@ extension MessageStore {
     static func invalidateLinkPreview(
         _ db: Database, messageID: String, body: String, files: any AttachmentFileRemoving
     ) throws {
-        guard let url = try String.fetchOne(
+        let url = try String.fetchOne(
             db,
             sql: "SELECT url FROM link_previews WHERE message_id = ?",
             arguments: [messageID]
-        ),
-            !LinkPreviewRules.previewURLMatchesBody(url: url, body: body) else { return }
+        )
+        guard let url, !LinkPreviewRules.previewURLMatchesBody(url: url, body: body) else { return }
         let fileIDs = try String.fetchAll(
             db,
             sql: "SELECT local_file FROM attachments WHERE message_id = ? AND role = ? AND local_file IS NOT NULL",

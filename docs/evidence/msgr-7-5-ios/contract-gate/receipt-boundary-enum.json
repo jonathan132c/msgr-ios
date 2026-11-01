@@ -1,0 +1,64 @@
+{
+  "ticket": "MSGR-7.5-IOS",
+  "contract": "msgr-linked-account-state-v1",
+  "run": "boundary-enum",
+  "mutation": "consumer cannot decode readSync.type `delivery`, which the producer emits",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-7.5-IOS",
+    "--worktree",
+    "<scratch worktree-boundary-enum>"
+  ],
+  "exit": 1,
+  "expectedExit": 1,
+  "verdict": {
+    "key": "MSGR-7.5-IOS",
+    "contracts": [
+      {
+        "name": "msgr-linked-account-state-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": true,
+    "breaking_consumers": [
+      "MSGR-12.11-DESKTOP"
+    ],
+    "details": [
+      "MSGR-12.11-DESKTOP: field 'readSync.type': producer emits ['delivery'] which the consumer's enum ['read'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+    ],
+    "severity": "breaking",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-7.5-IOS",
+    "producerSource": "this round's candidate proposal (worktree contracts/msgr-7-5-ios.yaml)",
+    "producerIsUnmutatedCandidate": true,
+    "producersOfNameInStore": [],
+    "consumersOfName": [
+      "MSGR-12.11-DESKTOP"
+    ],
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-12.11-DESKTOP",
+      "label": "expectation-fixture",
+      "record": "consumer-boundary-enum.yaml",
+      "sha256": "af3db680baeab3d4ea84618d5dcdcaf2b35183d48901eb1e3c55e0571c2c7e02"
+    }
+  ],
+  "sha256": {
+    "candidateProducerYaml": "dbafecc33623f65eff8d7d1ad9d79eb2a34c44f99926102a52962d06d9da4555",
+    "producerYaml": "dbafecc33623f65eff8d7d1ad9d79eb2a34c44f99926102a52962d06d9da4555",
+    "consumerYaml": "af3db680baeab3d4ea84618d5dcdcaf2b35183d48901eb1e3c55e0571c2c7e02",
+    "schemaJson": "83b69e793ab193ec756450c0e46c0edc3891c56a32684cdfb9b8f614a372b338"
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}

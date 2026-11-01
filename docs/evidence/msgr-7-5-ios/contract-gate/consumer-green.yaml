@@ -1,0 +1,269 @@
+key: MSGR-12.11-DESKTOP
+note: CANDIDATE EXPECTATION FIXTURE written by MSGR-7.5-IOS for its own gate evidence; not a stored, registered
+  or implemented MSGR-12.11-DESKTOP record.
+dependsOn:
+- name: msgr-linked-account-state-v1
+  requires:
+    fields:
+    - v
+    - sentSync.kind
+    - sentSync.destinationAci
+    - sentSync.timestamp
+    - sentSync.content
+    - sentSync.content.kind
+    - text.body
+    - text.timestamp
+    - reaction.timestamp
+    - reaction.targetTimestamp
+    - reaction.targetAuthorAci
+    - reaction.emoji
+    - reaction.remove
+    - edit.timestamp
+    - edit.targetTimestamp
+    - edit.body
+    - pin.timestamp
+    - pin.targetTimestamp
+    - pin.targetAuthorAci
+    - pin.unpin
+    - timerUpdate.timestamp
+    - timerUpdate.expireTimerSeconds
+    - readSync.kind
+    - readSync.timestamp
+    - readSync.type
+    - readSync.targetAuthorAci
+    - readSync.timestamps
+    - deleteSync.kind
+    - deleteSync.timestamp
+    - deleteSync.targetAuthorAci
+    - deleteSync.targetTimestamp
+    - blockSync.kind
+    - blockSync.timestamp
+    - blockSync.peerAci
+    - blockSync.blocked
+    - folderSync.kind
+    - folderSync.timestamp
+    - folderSync.folders
+    - folderSync.folders.id
+    - folderSync.folders.name
+    - folderSync.folders.memberAcis
+    - folderSync.folders.memberGroupIds
+    - privacySync.kind
+    - privacySync.timestamp
+    - privacySync.readReceipts
+    - privacySync.typingIndicators
+    - privacySync.linkPreviews
+    - privacySync.defaultTimerSeconds
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      sentSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - sentSync
+      sentSync.destinationAci:
+        name: destinationAci
+        nullable: false
+        optional: false
+      sentSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      sentSync.content:
+        name: content
+        nullable: false
+        optional: false
+      sentSync.content.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - text
+        - reaction
+        - edit
+        - pin
+        - timerUpdate
+      text.body:
+        name: body
+        nullable: false
+        optional: false
+      text.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      reaction.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      reaction.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      reaction.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      reaction.emoji:
+        name: emoji
+        nullable: false
+        optional: false
+      reaction.remove:
+        name: remove
+        nullable: false
+        optional: false
+      edit.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      edit.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      edit.body:
+        name: body
+        nullable: false
+        optional: false
+      pin.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      pin.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      pin.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      pin.unpin:
+        name: unpin
+        nullable: false
+        optional: false
+      timerUpdate.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      timerUpdate.expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: false
+      readSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - readSync
+      readSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      readSync.type:
+        name: type
+        nullable: false
+        optional: false
+        enum:
+        - delivery
+        - read
+      readSync.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      readSync.timestamps:
+        name: timestamps
+        nullable: false
+        optional: false
+      deleteSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - deleteSync
+      deleteSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      deleteSync.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      deleteSync.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      blockSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - blockSync
+      blockSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      blockSync.peerAci:
+        name: peerAci
+        nullable: false
+        optional: false
+      blockSync.blocked:
+        name: blocked
+        nullable: false
+        optional: false
+      folderSync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - folderSync
+      folderSync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      folderSync.folders:
+        name: folders
+        nullable: false
+        optional: false
+      folderSync.folders.id:
+        name: id
+        nullable: false
+        optional: false
+      folderSync.folders.name:
+        name: name
+        nullable: false
+        optional: false
+      folderSync.folders.memberAcis:
+        name: memberAcis
+        nullable: false
+        optional: false
+      folderSync.folders.memberGroupIds:
+        name: memberGroupIds
+        nullable: false
+        optional: false
+      privacySync.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - privacySync
+      privacySync.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      privacySync.readReceipts:
+        name: readReceipts
+        nullable: false
+        optional: false
+      privacySync.typingIndicators:
+        name: typingIndicators
+        nullable: false
+        optional: false
+      privacySync.linkPreviews:
+        name: linkPreviews
+        nullable: false
+        optional: false
+      privacySync.defaultTimerSeconds:
+        name: defaultTimerSeconds
+        nullable: false
+        optional: false
