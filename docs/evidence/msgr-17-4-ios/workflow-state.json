@@ -1,0 +1,11 @@
+{
+  "ticket": "MSGR-17.4-IOS",
+  "criterion": "AC2 local requirement: the default-branch schedule is configured and enabled.",
+  "status": "enabled state observed once before merge (read-only); the canary-time observation stays pending in docs/manual-tests.md (MSGR-17.4-IOS - AC2, step 7)",
+  "observedAt": "2026-10-29",
+  "command": "gh api repos/jonathan132c/msgr-ios/actions/workflows/testflight.yml --jq .state",
+  "wrapper": "python3 .claude/hooks/test_lifecycle.py run --mode read --phase targeted --resource device (kit root)",
+  "output": "active",
+  "configured": "proven separately by .github/testflight/test_schedule.py (cron '0 9 * * *' + workflow_dispatch on testflight.yml)",
+  "notClaimed": "This read shows the workflow enabled when it was made, not at the canary run; GitHub can disable a scheduled workflow later (by hand, or after 60 days without repository activity)."
+}

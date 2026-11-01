@@ -38,6 +38,8 @@ public extension MessageSender {
             remove: remove
         )
         try await submit(document, timestamp: timestamp, to: recipient)
+        // MSGR-7.5-IOS: the account's other devices apply it too (a `sentSync` of the reaction; never fails the send).
+        await syncSent(document, to: recipient, timestamp: timestamp)
     }
 
     /// Replaces the body of this device's own text `messageID` with `body` (within 24 h of it; else
@@ -50,6 +52,7 @@ public extension MessageSender {
         }
         let document = ContentDocument.edit(timestamp: timestamp, targetTimestamp: targetTimestamp, body: body)
         try await submit(document, timestamp: timestamp, to: recipient)
+        await syncSent(document, to: recipient, timestamp: timestamp)
     }
 
     /// Pins (at most 3 per chat: the oldest pin is released) or unpins `messageID` for both sides.
@@ -65,6 +68,7 @@ public extension MessageSender {
             unpin: unpin
         )
         try await submit(document, timestamp: timestamp, to: recipient)
+        await syncSent(document, to: recipient, timestamp: timestamp)
     }
 
     /// A typing indicator for `conversationID`'s peer: false without sending anything while the conversation is a
@@ -100,6 +104,10 @@ public extension MessageSender {
                 submitted += 1
             }
             try storage { try messages.markIncomingDelivered(messageIDs: rows.map(\.id)) }
+        }
+        // MSGR-7.5-IOS: the account's other devices learn these rows are delivered (a `readSync` of type delivery).
+        if !held.isEmpty {
+            await syncMessageState(.delivery, rows: held, at: nextTimestamp())
         }
         return submitted
     }

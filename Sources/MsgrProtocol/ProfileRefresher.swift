@@ -28,7 +28,10 @@ public enum ProfileRefreshOutcome: Equatable, Sendable {
 /// - A transient failure records a backoff (`UploadBackoff`'s 1 s, 2 s, 4 s … 60 s schedule, per peer) and keeps the
 ///   fetch owed, so a later `refreshPending` (after a drain, on foreground) retries it without the peer sharing the key
 ///   again. A 404 or an undecryptable answer completes the fetch without touching the stored name. A failed avatar
-///   download keeps the previous avatar.
+///   download or decryption keeps the previous avatar.
+/// - The avatar is downloaded again only when the response's opaque `updatedAt` token differs from the one stored with
+///   the current avatar (MSGR-2.15-IOS): an unchanged profile costs no object-store GET, a changed one always replaces
+///   the stored JPEG on this fetch, never cached forever.
 /// - `refreshPending` calls never overlap: a call made while one runs waits for it and then runs once more, so a key
 ///   learned meanwhile is not missed and no peer is fetched twice at once.
 /// - An actor; nothing here logs.
@@ -129,25 +132,45 @@ public actor ProfileRefresher {
         }
         let about = (try? ProfileCipher.openText(response.aboutCiphertext, field: .about, profileKey: key))
             .flatMap(ProfileAbout.init)
-        let avatar = await avatar(response.avatarUrl, key: key, previous: fetch.aci)
+        let stored = try? peers.profile(aci: fetch.aci)
+        let avatar = await avatar(response, key: key, stored: stored)
         let recorded = try? peers.recordFetch(
             aci: fetch.aci,
             key: key,
-            profile: FetchedProfile(name: ProfileName(rawName), about: about, avatar: avatar),
+            profile: FetchedProfile(
+                name: ProfileName(rawName),
+                about: about,
+                avatar: avatar.jpeg,
+                version: avatar.version
+            ),
             now: nowMilliseconds
         )
         return recorded == true ? .updated : .skipped
     }
 
-    /// The decrypted avatar at `url`; the previously stored one when the download or decryption fails; nil when the
-    /// profile has none.
-    private func avatar(_ url: String?, key: Data, previous aci: String) async -> Data? {
-        guard let url, let location = URL(string: url) else { return nil }
+    /// The avatar to store for `response`, and the version token to record with it.
+    ///
+    /// - No `avatarUrl`: the profile has no avatar (nil), recorded at the response's version.
+    /// - The response's `updatedAt` equals the stored `profile_version` and an avatar is stored: that avatar, with NO
+    ///   download (MSGR-2.15-IOS — the token is opaque, compared for equality only). A changed token always downloads.
+    /// - A download or decryption failure keeps the previously stored avatar AND its previous version, so the next
+    ///   fetch tries the download again instead of mistaking the old image for the new profile's.
+    private func avatar(
+        _ response: ProfileResponse,
+        key: Data,
+        stored: PeerProfile?
+    ) async -> (jpeg: Data?, version: String?) {
+        guard let url = response.avatarUrl, let location = URL(string: url) else {
+            return (nil, response.updatedAt)
+        }
+        if let previous = stored?.avatar, stored?.profileVersion == response.updatedAt {
+            return (previous, response.updatedAt)
+        }
         let sealed = try? await client.downloadAvatar(from: location)
         if let jpeg = sealed.flatMap({ try? ProfileCipher.openAvatar($0, profileKey: key) }) {
-            return jpeg
+            return (jpeg, response.updatedAt)
         }
-        return (try? peers.profile(aci: aci))?.avatar
+        return (stored?.avatar, stored?.profileVersion)
     }
 
     private func recordFailure(_ aci: String) {

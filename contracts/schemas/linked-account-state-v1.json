@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "msgr-linked-account-state-v1",
+  "title": "msgr linked-device account-state documents (MSGR-7.5-IOS)",
+  "description": "The closed event inventory of the bidirectional own-account sync: each document is canonical JSON (sorted keys, no whitespace, '/' unescaped), zero-padded to a 160-byte multiple and LibSignalClient-encrypted per device inside an own-account envelope of type 'sync'. Every field is required and none is nullable; acis are lowercase UUIDs. Ordering: last-writer-wins per state key on 'timestamp', ties broken by the value that sorts later by UTF-8 bytes; read/delivered move forward only; a delete removes once. A local-only conversation deletion and per-device appearance have no kind. Producer bytes: Tests/Fixtures/linked-account-state-vectors.json (AccountStateSyncVectorTests). See docs/linked-account-state.md.",
+  "$defs": {
+    "aci": { "type": "string" },
+    "timestamp": { "type": "integer" },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "body"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["text"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "body": { "type": "string" },
+        "expireTimerSeconds": { "type": "integer" },
+        "profileKey": { "type": "string" },
+        "linkPreview": { "$comment": "MSGR-5.13-IOS card, see docs/content-schema.md", "type": "object" },
+        "quote": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["timestamp", "authorAci", "text"],
+          "properties": {
+            "timestamp": { "$ref": "#/$defs/timestamp" },
+            "authorAci": { "$ref": "#/$defs/aci" },
+            "text": { "type": "string" }
+          }
+        }
+      }
+    },
+    "reaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "targetTimestamp", "targetAuthorAci", "emoji", "remove"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["reaction"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "targetTimestamp": { "$ref": "#/$defs/timestamp" },
+        "targetAuthorAci": { "$ref": "#/$defs/aci" },
+        "emoji": { "type": "string" },
+        "remove": { "type": "boolean" }
+      }
+    },
+    "edit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "targetTimestamp", "body"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["edit"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "targetTimestamp": { "$ref": "#/$defs/timestamp" },
+        "body": { "type": "string" }
+      }
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "targetTimestamp", "targetAuthorAci", "unpin"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["pin"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "targetTimestamp": { "$ref": "#/$defs/timestamp" },
+        "targetAuthorAci": { "$ref": "#/$defs/aci" },
+        "unpin": { "type": "boolean" }
+      }
+    },
+    "timerUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "expireTimerSeconds"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["timerUpdate"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "expireTimerSeconds": { "type": "integer" }
+      }
+    },
+    "sentSyncText": { "$comment": "MSGR-7.3-IOS, unchanged", "type": "object", "additionalProperties": false, "required": ["v", "kind", "destinationAci", "timestamp", "content"], "properties": { "v": { "type": "integer" }, "kind": { "type": "string", "enum": ["sentSync"] }, "destinationAci": { "$ref": "#/$defs/aci" }, "timestamp": { "$ref": "#/$defs/timestamp" }, "content": { "$ref": "#/$defs/text" } } },
+    "sentSyncReaction": { "type": "object", "additionalProperties": false, "required": ["v", "kind", "destinationAci", "timestamp", "content"], "properties": { "v": { "type": "integer" }, "kind": { "type": "string", "enum": ["sentSync"] }, "destinationAci": { "$ref": "#/$defs/aci" }, "timestamp": { "$ref": "#/$defs/timestamp" }, "content": { "$ref": "#/$defs/reaction" } } },
+    "sentSyncEdit": { "type": "object", "additionalProperties": false, "required": ["v", "kind", "destinationAci", "timestamp", "content"], "properties": { "v": { "type": "integer" }, "kind": { "type": "string", "enum": ["sentSync"] }, "destinationAci": { "$ref": "#/$defs/aci" }, "timestamp": { "$ref": "#/$defs/timestamp" }, "content": { "$ref": "#/$defs/edit" } } },
+    "sentSyncPin": { "type": "object", "additionalProperties": false, "required": ["v", "kind", "destinationAci", "timestamp", "content"], "properties": { "v": { "type": "integer" }, "kind": { "type": "string", "enum": ["sentSync"] }, "destinationAci": { "$ref": "#/$defs/aci" }, "timestamp": { "$ref": "#/$defs/timestamp" }, "content": { "$ref": "#/$defs/pin" } } },
+    "sentSyncTimerUpdate": { "type": "object", "additionalProperties": false, "required": ["v", "kind", "destinationAci", "timestamp", "content"], "properties": { "v": { "type": "integer" }, "kind": { "type": "string", "enum": ["sentSync"] }, "destinationAci": { "$ref": "#/$defs/aci" }, "timestamp": { "$ref": "#/$defs/timestamp" }, "content": { "$ref": "#/$defs/timerUpdate" } } },
+    "readSync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "type", "targetAuthorAci", "timestamps"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["readSync"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "type": { "type": "string", "enum": ["delivery", "read"] },
+        "targetAuthorAci": { "$ref": "#/$defs/aci" },
+        "timestamps": { "type": "array", "items": { "$ref": "#/$defs/timestamp" } }
+      }
+    },
+    "deleteSync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "targetAuthorAci", "targetTimestamp"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["deleteSync"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "targetAuthorAci": { "$ref": "#/$defs/aci" },
+        "targetTimestamp": { "$ref": "#/$defs/timestamp" }
+      }
+    },
+    "blockSync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "peerAci", "blocked"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["blockSync"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "peerAci": { "$ref": "#/$defs/aci" },
+        "blocked": { "type": "boolean" }
+      }
+    },
+    "folder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "memberAcis", "memberGroupIds"],
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "memberAcis": { "type": "array", "items": { "$ref": "#/$defs/aci" } },
+        "memberGroupIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "folderSync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "folders"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["folderSync"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "folders": { "type": "array", "items": { "$ref": "#/$defs/folder" } }
+      }
+    },
+    "privacySync": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["v", "kind", "timestamp", "readReceipts", "typingIndicators", "linkPreviews", "defaultTimerSeconds"],
+      "properties": {
+        "v": { "type": "integer" },
+        "kind": { "type": "string", "enum": ["privacySync"] },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "readReceipts": { "type": "boolean" },
+        "typingIndicators": { "type": "boolean" },
+        "linkPreviews": { "type": "boolean" },
+        "defaultTimerSeconds": { "type": "integer" }
+      }
+    }
+  }
+}

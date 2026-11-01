@@ -7,7 +7,8 @@ import MsgrCore
 extension MessageStore {
     /// Inserts `text` as an OUTGOING row, status `sent`, in the direct conversation with `destinationAci`. It carries
     /// the sending device's timer and, like any outgoing row, expires that long after it was sent. No unread bump and
-    /// no typing change: it is ours. A destination that is not a UUID records only the guid (`.ignored`).
+    /// no typing change: it is ours. A destination that is not a UUID records only the guid (`.ignored`), and so does
+    /// a copy of a text already held at that timestamp (MSGR-7.5-IOS: exactly once).
     static func applySentText(
         _ text: IncomingText,
         to destinationAci: String,
@@ -18,6 +19,17 @@ extension MessageStore {
             return .ignored
         }
         let conversationID = try sentConversation(db, with: destination)
+        // MSGR-7.5-IOS: a copy replayed under a new guid (an own device re-sending it) converges exactly once — the
+        // account's own text at that timestamp is already held, so only the guid is recorded.
+        let held = try Bool.fetchOne(
+            db,
+            sql: """
+            SELECT EXISTS (SELECT 1 FROM messages
+                WHERE conversation_id = ? AND direction = 'outgoing' AND kind = 'text' AND timestamp = ?)
+            """,
+            arguments: [conversationID, text.timestamp]
+        ) ?? false
+        guard !held else { return .ignored }
         let timer = DisappearingTimer.isOn(text.expireTimerSeconds)
             ? DisappearingTimer.normalized(text.expireTimerSeconds) : nil
         let id = UUID().uuidString.lowercased()

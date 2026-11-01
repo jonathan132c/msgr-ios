@@ -1,0 +1,60 @@
+{
+  "contract": "msgr-linked-account-state-v1",
+  "producer": "MSGR-7.5-IOS",
+  "consumer": "MSGR-12.11-DESKTOP",
+  "note": "Each json is the exact canonical plaintext (before 160-byte zero padding and LibSignalClient encryption) the phone's production encoder writes, pinned byte-for-byte by AccountStateSyncVectorTests; it travels only inside an own-account sync envelope.",
+  "ownAci": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  "peerAci": "6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f",
+  "vectors": [
+    {
+      "name": "sentSync text (MSGR-7.3-IOS, unchanged)",
+      "json": "{\"content\":{\"body\":\"hi\",\"kind\":\"text\",\"timestamp\":1800000000001,\"v\":1},\"destinationAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"kind\":\"sentSync\",\"timestamp\":1800000000001,\"v\":1}"
+    },
+    {
+      "name": "sentSync reaction",
+      "json": "{\"content\":{\"emoji\":\"👍\",\"kind\":\"reaction\",\"remove\":false,\"targetAuthorAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"targetTimestamp\":1800000000000,\"timestamp\":1800000000100,\"v\":1},\"destinationAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"kind\":\"sentSync\",\"timestamp\":1800000000100,\"v\":1}"
+    },
+    {
+      "name": "sentSync edit",
+      "json": "{\"content\":{\"body\":\"fixed\",\"kind\":\"edit\",\"targetTimestamp\":1800000000001,\"timestamp\":1800000000200,\"v\":1},\"destinationAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"kind\":\"sentSync\",\"timestamp\":1800000000200,\"v\":1}"
+    },
+    {
+      "name": "sentSync pin",
+      "json": "{\"content\":{\"kind\":\"pin\",\"targetAuthorAci\":\"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d\",\"targetTimestamp\":1800000000001,\"timestamp\":1800000000300,\"unpin\":false,\"v\":1},\"destinationAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"kind\":\"sentSync\",\"timestamp\":1800000000300,\"v\":1}"
+    },
+    {
+      "name": "sentSync timer stop",
+      "json": "{\"content\":{\"expireTimerSeconds\":0,\"kind\":\"timerUpdate\",\"timestamp\":1800000000400,\"v\":1},\"destinationAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"kind\":\"sentSync\",\"timestamp\":1800000000400,\"v\":1}"
+    },
+    {
+      "name": "readSync read",
+      "json": "{\"kind\":\"readSync\",\"targetAuthorAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"timestamp\":1800000000500,\"timestamps\":[1800000000000],\"type\":\"read\",\"v\":1}"
+    },
+    {
+      "name": "readSync delivery",
+      "json": "{\"kind\":\"readSync\",\"targetAuthorAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"timestamp\":1800000000510,\"timestamps\":[1800000000000],\"type\":\"delivery\",\"v\":1}"
+    },
+    {
+      "name": "deleteSync",
+      "json": "{\"kind\":\"deleteSync\",\"targetAuthorAci\":\"0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d\",\"targetTimestamp\":1800000000001,\"timestamp\":1800000000600,\"v\":1}"
+    },
+    {
+      "name": "blockSync",
+      "json": "{\"blocked\":true,\"kind\":\"blockSync\",\"peerAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"timestamp\":1800000000700,\"v\":1}"
+    },
+    {
+      "name": "folderSync",
+      "json": "{\"folders\":[{\"id\":\"11111111-2222-4333-8444-555555555555\",\"memberAcis\":[\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\"],\"memberGroupIds\":[\"grp-1\"],\"name\":\"Work\"}],\"kind\":\"folderSync\",\"timestamp\":1800000000800,\"v\":1}"
+    },
+    {
+      "name": "privacySync",
+      "json": "{\"defaultTimerSeconds\":3600,\"kind\":\"privacySync\",\"linkPreviews\":false,\"readReceipts\":false,\"timestamp\":1800000000900,\"typingIndicators\":true,\"v\":1}"
+    }
+  ],
+  "conflict": {
+    "rule": "per state key: the larger timestamp wins; on equal timestamps the value that sorts later by UTF-8 bytes wins (reaction value = emoji, empty when removed)",
+    "a": "{\"content\":{\"emoji\":\"🎉\",\"kind\":\"reaction\",\"remove\":false,\"targetAuthorAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"targetTimestamp\":1800000000000,\"timestamp\":1800000001000,\"v\":1},\"destinationAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"kind\":\"sentSync\",\"timestamp\":1800000001000,\"v\":1}",
+    "b": "{\"content\":{\"emoji\":\"👍\",\"kind\":\"reaction\",\"remove\":false,\"targetAuthorAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"targetTimestamp\":1800000000000,\"timestamp\":1800000001000,\"v\":1},\"destinationAci\":\"6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f\",\"kind\":\"sentSync\",\"timestamp\":1800000001000,\"v\":1}",
+    "winner": "b"
+  }
+}

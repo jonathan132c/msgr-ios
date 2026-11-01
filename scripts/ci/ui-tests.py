@@ -2,7 +2,7 @@
 """Canonical UI runner. Rollout copies this file; edit this source, never a copy.
 
 Focused = mandatory smoke + native contracts + changed tests + mapped features.
-Unknown impact, deleted/renamed paths and missing history run the full suite.
+Coverage gaps stay pending for nightly or explicitly requested full suites.
 The caller owns compilation, simulator/device admission, and the overall deadline.
 """
 import argparse
@@ -108,20 +108,30 @@ def select(root, policy, changed, mode):
     patterns = always + [v for feature in policy.get('features', []) for v in feature['tests']]
     recognized = {v for v in classes if v in full_only
                   or any(s == v or s.startswith(v + '/') for s in smoke)
-                  or any(fnmatch.fnmatchcase(v, p) or v.startswith(p + '/') for p in patterns)}
+                  or any(fnmatch.fnmatchcase(v, p) or v.startswith(p + '/') or p.startswith(v + '/') for p in patterns)}
     result = {'mode': mode, 'reason': 'explicit-full' if mode == 'full' else 'mapped-changes',
-              'selected': [], 'inventoryCount': len(known), 'changedPaths': changed}
-    if changed is None:
-        result.update(mode='full', reason='comparison-history-unavailable')
-    elif mode == 'focused' and any(v is None for v in test_paths.values()):
-        result.update(mode='full', reason='unsupported-test-declaration')
-    elif mode == 'focused' and (classes - recognized or set(full_only) - classes):
-        result.update(mode='full', reason='test-inventory-needs-policy-update')
-    elif mode != 'full':
-        for status, path in changed:
+              'selected': [], 'inventoryCount': len(known), 'changedPaths': changed,
+              'coverageGaps': [], 'fullSuitePending': mode == 'focused'}
+    gaps = result['coverageGaps']
+
+    def gap(reason, path=None):
+        gaps.append(dict(reason=reason, path=path))
+
+    if mode == 'focused':
+        if changed is None:
+            gap('comparison-history-unavailable')
+        for path, tests in test_paths.items():
+            if tests is None:
+                gap('unsupported-test-declaration', path)
+        if classes - recognized or set(full_only) - classes:
+            gap('test-inventory-needs-policy-update')
+        # Mandatory native contract targets are independent of UI feature selection.
+        ui_classes = {v for v in classes if not any(v == a or v.startswith(a + '/') for a in always)}
+        ui_methods = {v for v in known if any(v.startswith(c + '/') for c in ui_classes)}
+        for status, path in changed or []:
             if status not in ('M', 'A'):
-                result.update(mode='full', reason='deleted-or-renamed:' + path)
-                break
+                gap('deleted-or-renamed', path)
+                continue
             if path in test_paths and test_paths[path]:
                 selected.update(test_paths[path])
                 continue
@@ -129,14 +139,25 @@ def select(root, policy, changed, mode):
             for feature in policy.get('features', []):
                 if any(fnmatch.fnmatchcase(path, p) for p in feature['paths']):
                     tests = {v for v in known if any(fnmatch.fnmatchcase(v, p) for p in feature['tests'])}
-                    if not tests:
-                        raise ValueError('feature mapping selects no tests: ' + path)
-                    selected.update(tests)
                     matched = True
-                    break  # ordered policy: specific feature paths precede module fallbacks
+                    if not tests:
+                        gap('feature-mapping-selects-no-tests', path)
+                        continue
+                    else:
+                        covered = {v for v in ui_classes if any(v == t or v.startswith(t + '/') for t in tests)}
+                        broad_target = policy['kind'] == 'xcode' and any('/' not in t and t not in always for t in tests)
+                        all_methods = bool(ui_methods) and all(any(m == t or m.startswith(t + '/') for t in tests) for m in ui_methods)
+                        if broad_target or (len(ui_classes) > 1 and (covered == ui_classes or all_methods)):
+                            gap('whole-ui-suite-feature-mapping', path)
+                            continue
+                        else:
+                            selected.update(tests)
+                    break  # first usable ordered rule; deferred scopes cannot hide later coverage
             if not matched and not any(fnmatch.fnmatchcase(path, p) for p in policy.get('safePaths', [])):
-                result.update(mode='full', reason='unmapped-or-shared:' + path)
-                break
+                gap('unmapped-or-shared', path)
+        if gaps:
+            first = gaps[0]
+            result['reason'] = first['reason'] + (':' + first['path'] if first['path'] else '')
     # A whole target/class already covers its methods; avoid redundant Xcode selectors.
     selected = {v for v in selected if not any(v.startswith(other + '/') for other in selected if other != v)}
     result['selected'] = sorted(selected) if result['mode'] == 'focused' else []
@@ -250,13 +271,29 @@ def main():
         raise ValueError('an execution command is required')
     executing = time.monotonic()
     try:
-        result = subprocess.run(command, check=False)
-        plan.update(complete=result.returncode >= 0, exitCode=result.returncode,
-                    executionState='completed' if result.returncode >= 0 else 'interrupted')
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from native_fail_fast import producer, run
+        if producer(command):
+            plan['helperSha256'] = {name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+                                    for name in ('native_fail_fast.py', 'process_scope.py')}
+            atomic(args.receipt, plan)
+            def record_first(first):
+                plan.update(firstFailure=first, failureInventoryComplete=False)
+                atomic(args.receipt, plan)
+            result = run(command, root, record_first)
+            code = result.pop('exitCode')
+            plan.update(result)
+        else:
+            code = subprocess.run(command, check=False).returncode
+        plan.update(complete=code >= 0, exitCode=code,
+                    executionState='completed' if code >= 0 else 'interrupted')
         plan['timings']['execution'] = time.monotonic() - executing
-        return result.returncode if result.returncode >= 0 else 1
+        return code if code >= 0 else 1
     except OSError:
         plan['executionState'] = 'failed-to-start'
+        raise
+    except (RuntimeError, InterruptedError, subprocess.TimeoutExpired, ImportError):
+        plan.update(executionState='interrupted', complete=False, exitCode=125)
         raise
     except KeyboardInterrupt:
         plan['executionState'] = 'interrupted'
@@ -270,6 +307,6 @@ def main():
 if __name__ == '__main__':
     try:
         sys.exit(main())
-    except (ValueError, KeyError, OSError) as exc:
+    except (ValueError, KeyError, OSError, RuntimeError, InterruptedError, subprocess.TimeoutExpired, ImportError) as exc:
         print('UI regression runner refused: ' + str(exc), file=sys.stderr)
-        sys.exit(2)
+        sys.exit(125 if isinstance(exc, (RuntimeError, InterruptedError, subprocess.TimeoutExpired, ImportError)) else 2)

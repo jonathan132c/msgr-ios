@@ -1,0 +1,69 @@
+{
+  "name": "msgr-linked-history-transfer-v1",
+  "producer": "MSGR-7.6-IOS",
+  "consumers": ["MSGR-12.8-DESKTOP"],
+  "doc": "docs/history-transfer.md",
+  "version": 1,
+  "policy": {
+    "text": "every kind='text' message of every conversation (system rows are local notices and are not carried)",
+    "mediaWindowDays": 45,
+    "mediaCutoff": "linkSessionStart - 45 * 86400000 ms; a media file is carried when its MESSAGE timestamp >= mediaCutoff",
+    "eligibleMedia": "attachment rows with state 'stored', viewOnce false, role 'file'; older, pending, failed, consumed, view-once and link-preview files stay on the phone",
+    "expirySeconds": 86400,
+    "expiry": "expiresAt = createdAt + expirySeconds * 1000 (ms-epoch); the importer refuses a transfer decision at or after expiresAt before downloading or decrypting any part (reference reader: HistoryArchiveReader.index(_:archive:now:) -> expired)",
+    "maxUploadAttempts": 3,
+    "consumption": "the 32-byte one-time archive key is fresh per approved session, held in memory only, and consumed when the decision envelope carrying it is sealed; a second archive or envelope under it is refused",
+    "resume": "a part is written to <i>.sealing and renamed to <i>.part when complete; a resume keeps the manifest frozen in part 0, skips complete parts and never re-uploads a part this session uploaded",
+    "startFresh": "a decision envelope with decision 'startFresh' and no archive fields; no archive or key exists",
+    "cancel": "nothing is sent; the new device times out with no history",
+    "recoveryKey": "never involved"
+  },
+  "keyExchange": {
+    "relay": "PUT /provisioning/{address} at the link session's address; body {ephemeralPublicKey, nonce, ciphertext} (ProvisioningEnvelopeBody)",
+    "sealedTo": "the link-session public key the new device showed in its QR code (33 bytes, 0x05 type)",
+    "agreement": "libsignal X25519 keyAgreement(ephemeral private, link-session public)",
+    "kdf": "HKDF-SHA256, salt empty, info 'msgr-history-transfer', 32 bytes",
+    "aead": "AES-256-GCM, random 12-byte nonce, no AAD; ciphertext = ct || 16-byte tag",
+    "plaintextKeyOrder": ["v", "decision", "aci", "deviceId", "linkCode", "archiveId", "archiveKey", "indexAttachmentId", "indexDigest", "expiresAt"],
+    "decisionValues": ["transfer", "startFresh"],
+    "binding": "the importer accepts the decision only when aci, deviceId and linkCode equal its own"
+  },
+  "archive": {
+    "parts": "part 0 = manifest JSON; part n (1..) = n-th media plaintext; index part (key index 4294967295) = index JSON, uploaded last",
+    "partKey": "HKDF-SHA256(archiveKey, salt empty, info 'msgr-history-part' || part index as big-endian uint32), 32 bytes",
+    "partNonceHex": "000000000000000000000000",
+    "partCipher": "chunked-aead-v1 (1 MiB chunks, nonce = base XOR big-endian chunk index, AAD = index || final flag)",
+    "transport": "each part uploaded through POST /attachments/upload-url + presigned PUT; the index lists attachmentId, size and base64 SHA-256 of every part's ciphertext; the importer checks the digest BEFORE decrypting",
+    "encoding": "canonical JSON: sorted keys, no whitespace, '/' unescaped; an absent optional field is omitted, never null"
+  },
+  "vectors": {
+    "keyExchange": {
+      "newDevicePrivateHex": "1111111111111111111111111111111111111111111111111111111111111111",
+      "newDevicePublicHex": "057b4e909bbe7ffe44c465a220037d608ee35897d31ef972f07f74892cb0f73f13",
+      "ephemeralPrivateHex": "2222222222222222222222222222222222222222222222222222222222222222",
+      "ephemeralPublicHex": "050faa684ed28867b97f4a6a2dee5df8ce974e76b7018e3f22a1c4cf2678570f20",
+      "agreementHex": "9e004098efc091d4ec2663b4e9f5cfd4d7064571690b4bea97ab146ab9f35056",
+      "derivedKeyHex": "40e8c1ad195ed671dfe52766d2f45632c8f28ad57229b0ca1373e4d87198135e",
+      "nonceHex": "333333333333333333333333",
+      "transferPlaintext": "{\"v\":1,\"decision\":\"transfer\",\"aci\":\"00000000-0000-4000-8000-000000000001\",\"deviceId\":2,\"linkCode\":\"L\",\"archiveId\":\"00000000-0000-4000-8000-0000000000a1\",\"archiveKey\":\"REREREREREREREREREREREREREREREREREREREREREQ=\",\"indexAttachmentId\":\"00000000-0000-4000-8000-0000000000b1\",\"indexDigest\":\"VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=\",\"expiresAt\":1800086400000}",
+      "transferSealedBase64": "eMgUEWZS5C9sBjBWrlKpOElfDHOL4dprgSSTMyh3hv29UZuKTvl54NK6mJhFoUIhmalqNya/us/i3uSn906FexSBBvia46GMVRIqRKqboRDFksiiejNkC5MnLAfuGtZ7/1QfsQS2ls6VKxxuajGzCX9DIHy4CS2UlsB4df4+zoItVVdWTvmOBTFmZx/zA/mHH85CQOsgLlen3APPdxEixV+JmG63lRfxld2ExPxVEUbfsgNjKtEprXKHZeM/weiuR8pAp/nN33Qn56c/4UMO7vNRAsLxeNjlhCQDvC+fZzPUjP0Y24NBZbqwQndFU8faN9Xzyl7yAWFlJNGPtgMVItaK5vCE3Vb9G9Gl5Q4kWwSU5d+AMUqZglL677eiYoG5MEkm6ajfGc2mqs9MOVKRawcsSygrOTeODOweG9bfWDKOX68slqMmWifYcoam4exVOVwhrM9VFkdc/D7mMY7EpDDL+FztygLGiCpi4TQYArsvMoLl33lv",
+      "startFreshPlaintext": "{\"v\":1,\"decision\":\"startFresh\",\"aci\":\"00000000-0000-4000-8000-000000000001\",\"deviceId\":2,\"linkCode\":\"L\"}",
+      "startFreshSealedBase64": "eMgUEWZS5C9sBjBWrlKpOElfDHSN4cZsoTOEYmx3y7y1EMiKROt54NK6mJhYoV8hmbRuKiK/p8f/1uS691OFexSBBvia46GNRw8qDO2JrQXJuMnJJCNyG9NsLgXDHvFxuQsfxwTWltILEuB1Ytv6Ew6pke63CG0v"
+    },
+    "archive": {
+      "archiveKeyHex": "4444444444444444444444444444444444444444444444444444444444444444",
+      "part0KeyHex": "41f059c49cb7755de7cbf7bf999af83e547f99b5f75ba764d5f43298f31af2e0",
+      "part1KeyHex": "22432270aa873ef5b71e6fc45c3bd833616d77d1ec325cb5532c0d671c1e4b03",
+      "indexKeyHex": "72cca6a03a2e9414e9368dd26260fab7ecde12e5c4da4a7713e5f71158531417",
+      "manifest": "{\"aci\":\"00000000-0000-4000-8000-000000000001\",\"archiveId\":\"00000000-0000-4000-8000-0000000000a1\",\"conversations\":[{\"id\":\"c1\",\"kind\":\"direct\",\"peerAci\":\"00000000-0000-4000-8000-000000000002\",\"title\":\"Ana\"}],\"createdAt\":1800000000000,\"deviceId\":2,\"expiresAt\":1800086400000,\"media\":[{\"contentType\":\"image/jpeg\",\"messageId\":\"m2\",\"part\":1,\"position\":0,\"size\":3}],\"mediaCutoff\":1796112000000,\"messages\":[{\"body\":\"Hi\",\"conversationId\":\"c1\",\"direction\":\"incoming\",\"id\":\"m1\",\"senderAci\":\"00000000-0000-4000-8000-000000000002\",\"timestamp\":1799000000000},{\"conversationId\":\"c1\",\"direction\":\"outgoing\",\"id\":\"m2\",\"timestamp\":1799000001000}],\"v\":1}",
+      "part0Base64": "L9tZxRJCPlbdWsyh2BqcxSqbI4UojWXrAARgwd6gfOgyBn5bNDf8jdlbNrRE0LhHUnGhHvpE7oWpdKg3EFiU5s2a6tI3oTWzwHYS1pO2OIiAoa1f/VK/4HB5ztOEztszHnHDFDDOQ6Sk3O3OgQ+q3PPlr7r/iXpHBvYCle198qKRGl5390nXUaR/RDIjq0G/NvfpFNX76zz2x0y8GWMnI0cdZQso7NI0+SAeOO/LZnr71irsnrgIUA258tNdDKTTztnNedmPG9uExxjc5alj5LmCMYfsjzXK8D7GOpztnLH8qcMxX4qbve73r0p37+fTkbDC8fjTQjhjQi6WZnY/sKm+Ebgvsnq9UyGu5aptl0TEjgmZYln07yW61kk/gK+9oNM+oDkyRr3ctpwgPb0rV2oRSYjFjpDaNmcdX54NnmDunaBi4tqJyJgyqwvOT9G912jdlMCsFo7lTthH/re26vU2pBuTem3uiwh1mgDBtajz2gnRXTAuilKdwblxvbAueFVVWQKtFS6UKxZz5qDiKKX0Tz7D4jMlYP9OykKnvVOK3jc8x0YuvTpxt5EtnxCQDJeHb0akDHjJTpy/xdvHw3spyIwZANkx/WoauiRoyTxdqItzUG8y4RLc/57tCqac0jG48yp4plSJYQk1h9ACYF8eHcCAMdqefMlN7qeHNiUFOZtSCFzq2DvFkdqiCvVe4WiDxFiz3jpanzcPS0pOwZKkJDwW6aR2ospOTjh97LaZ6u3ftX5EFrbN+/ZP1v4NC36PH/SiuCXcixZGfoxjl8Q1mfIFsnX8CffnZAjSNZPyFocVcH21KhNq90afLiKtUDuR0QUpBgZ54PYFtaGsa6vwUb3YNf3B++E=",
+      "part0Sha256": "aa84cfec46cf759fce84eafd575da0c39ed72214ed9e2ff16eddf7251f50c3a1",
+      "part1PlaintextHex": "010203",
+      "part1Base64": "lxBzvG3oiZGLWUZuXYWicS5Bzw==",
+      "part1Sha256": "101ea65b6e0da37b71e0dc081db26635f213ee8a5e4b33e32c198f62a60bdb45",
+      "index": "{\"archiveId\":\"00000000-0000-4000-8000-0000000000a1\",\"parts\":[{\"attachmentId\":\"00000000-0000-4000-8000-0000000000c0\",\"digest\":\"qoTP7EbPdZ/OhOr9V12gw57XIhTtni/xbt33JR9Qw6E=\",\"index\":0,\"size\":650},{\"attachmentId\":\"00000000-0000-4000-8000-0000000000c1\",\"digest\":\"EB6mW24No3tx4NwIHbJmNfIT7opeSzPjLBmPYqYL20U=\",\"index\":1,\"size\":19}],\"v\":1}",
+      "indexBase64": "YajU980ojQY+llZoqA1TtqTgCg/55fIN7whpYvv85TP2MXOoxvqoETKpvGh1wVuAvnQDJA6StdpQw6RvMkF5dm6uBmE5etMV3J3SzjKnSYKhMcJF9noHBfz4Zx7vgQoMPmhGSaOseGbpjrvzOXO2wjoxVyMgqM6ckH/+mnqw41We+ZWoq78edoAYxyTcRMm49h34PATo9sekRPf2b5qymXBoTf6QYJZSN+j7UV4iLjzAE4B31bUIsJiNHSXwZT4zpuIEPuwctfR4G6YrwEUT+SMxtnaAixt4Cr7v9ChMQa1AFfMSQLDr95IfnsjCgUWKI5HsmSDXkwFNCZGmOQeklLASDI23aO2mcqURHyoc3rvY8ZfwYPOyueySfi+L27OqYHF4qCQzILSs76xbvPJ+yJ7zQmiZmn9Dur6zQuOTNEXc76tmGkhgMDnKJO/yOMrZDLDProqKrTOtpazWCQ==",
+      "indexSha256": "7bbe1a1959a9c2e053c2a214ef5b841ed86fa9a8df2b0f1d75fed6f1ac4064d9"
+    }
+  }
+}

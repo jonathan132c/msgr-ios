@@ -1,5 +1,5 @@
 import Foundation
-import MsgrConversationFeature
+@testable import MsgrConversationFeature
 import MsgrCore
 import MsgrSecurity
 import MsgrStorage
@@ -145,10 +145,10 @@ final class ConversationRelayoutModelTests: XCTestCase {
         let model = try await started()
         XCTAssertNil(model.typingText, "the history's attachments cleared the artboard's typing")
         let republished = ChangeFlag()
-        // Everything the message list's content reads: the rows, and in its closures the composer mode (each row's
-        // menu), the phase and the pinned banner.
+        // Everything the message list's content reads: the rows and their gaps (MSGR-11.47-IOS), and in its closures
+        // the composer mode (each row's menu), the phase and the pinned banner.
         withObservationTracking {
-            _ = (model.rows, model.composerMode, model.phase, model.pinnedBanner)
+            _ = (model.rows, model.rowTopGaps, model.composerMode, model.phase, model.pinnedBanner)
         } onChange: {
             republished.set()
         }
@@ -165,6 +165,32 @@ final class ConversationRelayoutModelTests: XCTestCase {
         await waitUntil("the typing row expires") { model.typingText == nil }
         XCTAssertFalse(republished.isSet, "the typing row's expiry re-published the unchanged list state")
         try assertEveryIDKept(model, "the typing row appearing and expiring")
+    }
+
+    // MARK: - Row gaps (MSGR-11.47-IOS)
+
+    /// The list reads each row's top gap from `ConversationModel.rowTopGaps`, derived once per snapshot instead of on
+    /// every body pass: it always equals `ConversationStyle.topGaps(rows:)` of the published rows, before and after an
+    /// in-place status change, so the 3 pt / 10 pt geometry MSGR-4.14-IOS pins is unchanged.
+    func testApplyingASnapshotPublishesTheRowGapsOnce() async throws {
+        let model = try await started()
+        let messages = try XCTUnwrap(messages)
+        let history = try XCTUnwrap(history)
+
+        XCTAssertEqual(model.rowTopGaps.count, model.rows.count, "a row has no published gap")
+        XCTAssertEqual(model.rowTopGaps, ConversationStyle.topGaps(rows: model.rows))
+        XCTAssertEqual(model.rowTopGaps[ConversationFixture.systemID], 0, "the first row gains no gap above it")
+        XCTAssertEqual(model.rowTopGaps[ConversationFixture.questionID], ConversationStyle.messageSpacing)
+
+        try messages.markSent(messageID: history.pendingOutgoingID)
+        await waitUntil("the status line reads Sent") {
+            model.rows.first { $0.id == history.pendingOutgoingID }?.caption.hasSuffix("Sent") == true
+        }
+        XCTAssertEqual(
+            model.rowTopGaps,
+            ConversationStyle.topGaps(rows: model.rows),
+            "the published gaps drifted from the rows after a status change"
+        )
     }
 
     // MARK: - Status and attachment changes

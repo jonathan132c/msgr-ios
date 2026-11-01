@@ -1,0 +1,145 @@
+key: MSGR-1.13-SERVER
+exposes:
+- name: msgr-server-profile-put-request-v1
+  type: mock
+  spec:
+    fields:
+    - nameCiphertext
+    - aboutCiphertext
+    - avatarKey
+    wire:
+      nameCiphertext:
+        name: nameCiphertext
+        nullable: false
+        optional: false
+      aboutCiphertext:
+        name: aboutCiphertext
+        nullable: false
+        optional: false
+      avatarKey:
+        name: avatarKey
+        nullable: false
+        optional: true
+- name: msgr-server-profile-get-response-v1
+  type: mock
+  spec:
+    fields:
+    - nameCiphertext
+    - aboutCiphertext
+    - identityKey
+    - updatedAt
+    - avatarUrl
+    wire:
+      nameCiphertext:
+        name: nameCiphertext
+        nullable: false
+        optional: false
+      aboutCiphertext:
+        name: aboutCiphertext
+        nullable: false
+        optional: false
+      identityKey:
+        name: identityKey
+        nullable: false
+        optional: false
+      updatedAt:
+        name: updatedAt
+        nullable: true
+        optional: false
+      avatarUrl:
+        name: avatarUrl
+        nullable: false
+        optional: true
+- name: msgr-server-avatar-upload-url-request-v1
+  type: mock
+  spec:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+- name: msgr-server-avatar-upload-url-response-v1
+  type: mock
+  spec:
+    fields:
+    - avatarKey
+    - uploadUrl
+    - uploadHeaders
+    wire:
+      avatarKey:
+        name: avatarKey
+        nullable: false
+        optional: false
+      uploadUrl:
+        name: uploadUrl
+        nullable: false
+        optional: false
+      uploadHeaders:
+        name: uploadHeaders
+        nullable: false
+        optional: false
+      uploadHeaders.content-length:
+        name: content-length
+        nullable: false
+        optional: false
+- name: msgr-server-avatar-blob-put-v1
+  type: mock
+  spec:
+    fields:
+    - content-length
+    wire:
+      content-length:
+        name: Content-Length
+        nullable: false
+        optional: false
+- name: msgr-server-discovery-pepper-response-v1
+  type: mock
+  spec:
+    fields:
+    - pepper
+    wire:
+      pepper:
+        name: pepper
+        nullable: false
+        optional: false
+- name: msgr-server-discovery-numbers-request-v1
+  type: mock
+  spec:
+    fields:
+    - hashes
+    wire:
+      hashes:
+        name: hashes
+        nullable: false
+        optional: false
+- name: msgr-server-discovery-numbers-response-v1
+  type: mock
+  spec:
+    fields:
+    - matches
+    wire:
+      matches:
+        name: matches
+        nullable: false
+        optional: false
+      matches.numberHash:
+        name: numberHash
+        nullable: false
+        optional: false
+      matches.aci:
+        name: aci
+        nullable: false
+        optional: false
+- name: msgr-server-discoverability-request-v1
+  type: mock
+  spec:
+    fields:
+    - byNumber
+    wire:
+      byNumber:
+        name: byNumber
+        nullable: false
+        optional: false
+dependsOn: []

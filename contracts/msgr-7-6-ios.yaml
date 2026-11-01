@@ -1,0 +1,80 @@
+# MSGR-7.6-IOS: phone-consented, end-to-end encrypted linked-device history transfer.
+#
+# EXPOSES the history decision the phone relays to a just-linked device (the decrypted plaintext of the
+# `msgr-history-transfer` envelope, Sources/MsgrProtocol/HistoryTransferEnvelope.swift `Plaintext.encoded()` /
+# `decode`) together with the archive it names (manifest, media parts and index: HistoryArchiveManifest.swift,
+# HistoryArchiver.swift). The machine-readable parameters and the retained encrypted producer vectors live in
+# schemas/linked-history-transfer-v1.json; Tests/MsgrProtocolTests/LinkedHistoryTransferVectorTests.swift reads that
+# file and reproduces every vector with the production codecs. Consumer: MSGR-12.8-DESKTOP (the importer).
+#
+# The `mock` checker compares field names and wire facts only. The schema file's nesting, byte lengths and the
+# cryptographic validity of the vectors are NOT checked by it: they are pinned by LinkedHistoryTransferVectorTests,
+# HistoryTransferEnvelopeTests and HistoryArchiverTests.
+#
+# Wire facts (from the production encoder): v, decision, aci, deviceId and linkCode are always present and never null;
+# the archive fields are present exactly on a `transfer` decision and OMITTED (never null) on `startFresh`.
+#
+# DEPENDS ON no new contract (blackboard assignment); the MSGR-7.3-IOS / MSGR-5.5-IOS prerequisites stay Jira Blocks
+# links and their published records are unchanged.
+key: MSGR-7.6-IOS
+exposes:
+- name: msgr-linked-history-transfer-v1
+  type: mock
+  spec:
+    path: schemas/linked-history-transfer-v1.json
+    fields:
+    - v
+    - decision
+    - aci
+    - deviceId
+    - linkCode
+    - archiveId
+    - archiveKey
+    - indexAttachmentId
+    - indexDigest
+    - expiresAt
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      decision:
+        name: decision
+        nullable: false
+        optional: false
+        enum:
+        - transfer
+        - startFresh
+      aci:
+        name: aci
+        nullable: false
+        optional: false
+      deviceId:
+        name: deviceId
+        nullable: false
+        optional: false
+      linkCode:
+        name: linkCode
+        nullable: false
+        optional: false
+      archiveId:
+        name: archiveId
+        nullable: false
+        optional: true
+      archiveKey:
+        name: archiveKey
+        nullable: false
+        optional: true
+      indexAttachmentId:
+        name: indexAttachmentId
+        nullable: false
+        optional: true
+      indexDigest:
+        name: indexDigest
+        nullable: false
+        optional: true
+      expiresAt:
+        name: expiresAt
+        nullable: false
+        optional: true
+dependsOn: []

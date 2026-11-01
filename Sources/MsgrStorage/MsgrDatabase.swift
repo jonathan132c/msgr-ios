@@ -30,6 +30,9 @@ public final class MsgrDatabase: Sendable {
     /// The migration identifiers this `open` newly applied, in order (empty when the schema was already current).
     let migrationsAppliedAtOpen: [String]
 
+    /// The peer profile pictures the live chat-list and conversation reads resolve (MSGR-2.15-IOS), owned per database.
+    let peerAvatars = PeerAvatarCache()
+
     private init(queue: DatabaseQueue, migrationsAppliedAtOpen: [String]) {
         self.queue = queue
         self.migrationsAppliedAtOpen = migrationsAppliedAtOpen

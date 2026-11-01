@@ -1,4 +1,4 @@
-.PHONY: build test lint lint-selftest format format-check xcodeproj plist-check uitest gate regressions unit-regressions \
+.PHONY: build test lint lint-selftest format format-check format-portability nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
 	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
@@ -48,11 +48,27 @@ lint:
 lint-selftest:
 	bash scripts/lint-selftest.sh
 
-format:
-	swiftformat .
+# Pinned SwiftFormat (scripts/ci/install-swiftformat.sh): the same checksum-verified binary locally and on CI.
+setup-swiftformat:
+	bash scripts/ci/install-swiftformat.sh
 
-format-check:
-	swiftformat --lint .
+format: setup-swiftformat
+	"$(CURDIR)/.build/tools/swiftformat" .
+
+format-check: setup-swiftformat
+	"$(CURDIR)/.build/tools/swiftformat" --lint .
+
+# MSGR-17.1-IOS: SwiftFormat versions (CI's image 0.63.1 vs a newer local one) indent a member chain wrapped inside a
+# guard/if/while condition differently, so `swiftformat --lint .` can pass locally and fail the nightly. This leg needs
+# no SwiftFormat: it refuses that shape on every machine, and its self-test proves it flags the pre-fix code.
+format-portability:
+	python3 scripts/ci/format-portability.py --self-test
+	python3 scripts/ci/format-portability.py
+
+# MSGR-17.1-IOS: the full UI nightly stays scheduled, dispatchable and wired to the whole gate in full UI mode with an
+# uploaded producer receipt (.github/testflight/test_ui_nightly.py; each assertion is proven able to go red).
+nightly-check:
+	python3 -m unittest discover -s .github/testflight -p test_ui_nightly.py
 
 # The app shell; the generated project is gitignored on purpose.
 xcodeproj:
@@ -84,7 +100,7 @@ uitest-build: uitest-prepare
 
 uitest-run:
 	python3 scripts/ci/ui-tests.py --mode $(UI_TEST_MODE) -- xcodebuild test-without-building $(XCODE_TEST_FLAGS) -resultBundlePath '$(UITEST_RESULT)' \
-		-parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 $(XCODE_PACKAGE_FLAGS) \
+		-parallel-testing-enabled YES -parallel-testing-worker-count 3 -maximum-concurrent-test-simulator-destinations 1 $(XCODE_PACKAGE_FLAGS) \
 		$(UITEST_ARGS)
 
 ui-full:
@@ -140,7 +156,9 @@ regressions: unit-regressions uitest-regressions
 gate-checks:
 	@if command -v swiftlint >/dev/null; then swiftlint lint --strict; else echo "skip: swiftlint not installed"; fi
 	@bash scripts/lint-selftest.sh
-	@if command -v swiftformat >/dev/null; then swiftformat --lint .; else echo "skip: swiftformat not installed"; fi
+	@$(MAKE) --no-print-directory format-check
+	@$(MAKE) --no-print-directory format-portability
+	@$(MAKE) --no-print-directory nightly-check
 	@$(MAKE) --no-print-directory plist-check
 
 gate: build test

@@ -1,0 +1,129 @@
+key: MSGR-2.15-IOS
+# MSGR-2.15-IOS exposes no new handoff. It consumes the MSGR-1.13-SERVER profile/avatar routes and the MSGR-2.9-IOS
+# profile cipher + content-document profile key. Every wire fact below is what the production iOS codec actually does:
+#   Sources/MsgrAPI/WireTypes+Profile.swift (ProfileWriteRequest / ProfileResponse / AvatarUploadURLRequest /
+#   AvatarUploadURLResponse, encoded/decoded by MsgrWire's JSONEncoder/JSONDecoder), Sources/MsgrAPI/MsgrClient+Profile.swift
+#   (the avatar blob PUT carries exactly the upload-url answer's headers, no Authorization), Sources/MsgrProtocol/ProfileCipher.swift
+#   (docs/profile-cipher.md, pinned by ProfileCipherVectorTests) and ContentDocument's optional text.profileKey
+#   (docs/content-schema.md, pinned by ContentDocumentVectorTests). Pinned by ProfileRoutesTests and ProfileRefresherTests.
+exposes: []
+dependsOn:
+- name: msgr-server-profile-put-request-v1
+  requires:
+    fields:
+    - nameCiphertext
+    - aboutCiphertext
+    - avatarKey
+    wire:
+      nameCiphertext:
+        name: nameCiphertext
+        nullable: false
+        optional: false
+      aboutCiphertext:
+        name: aboutCiphertext
+        nullable: false
+        optional: false
+      # Omitted (never null) when the profile has no avatar; a changed avatar re-uploads and sends the new key.
+      avatarKey:
+        name: avatarKey
+        nullable: false
+        optional: true
+- name: msgr-server-profile-get-response-v1
+  requires:
+    fields:
+    - nameCiphertext
+    - aboutCiphertext
+    - identityKey
+    - updatedAt
+    - avatarUrl
+    wire:
+      nameCiphertext:
+        name: nameCiphertext
+        nullable: false
+        optional: false
+      aboutCiphertext:
+        name: aboutCiphertext
+        nullable: false
+        optional: false
+      identityKey:
+        name: identityKey
+        nullable: false
+        optional: false
+      # Opaque version token (profiles.version), compared for equality only: an unchanged token keeps the cached avatar,
+      # a changed one re-downloads it. A body without it, or with null, does not decode (ProfileRoutesTests).
+      updatedAt:
+        name: updatedAt
+        nullable: false
+        optional: false
+      # Swift `String?`: absent (no avatar) or null both decode as no avatar.
+      avatarUrl:
+        name: avatarUrl
+        nullable: true
+        optional: true
+- name: msgr-server-avatar-upload-url-request-v1
+  requires:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+- name: msgr-server-avatar-upload-url-response-v1
+  requires:
+    fields:
+    - avatarKey
+    - uploadUrl
+    - uploadHeaders
+    wire:
+      avatarKey:
+        name: avatarKey
+        nullable: false
+        optional: false
+      uploadUrl:
+        name: uploadUrl
+        nullable: false
+        optional: false
+      uploadHeaders:
+        name: uploadHeaders
+        nullable: false
+        optional: false
+      # Re-sent unchanged on the blob PUT, which the presigned URL is signed for.
+      uploadHeaders.content-length:
+        name: content-length
+        nullable: false
+        optional: false
+- name: msgr-server-avatar-blob-put-v1
+  requires:
+    fields:
+    - content-length
+    wire:
+      content-length:
+        name: Content-Length
+        nullable: false
+        optional: false
+- name: profile-cipher-v1
+  requires:
+    # Field names only: the mock checker cannot validate the schema, KDF, sealed form or vectors — those are pinned by
+    # the production ProfileCipher and ProfileCipherVectorTests against contracts/schemas/profile-cipher-v1.json.
+    fields:
+    - profileKeyBytes
+    - kdf
+    - fieldInfo
+    - algorithm
+    - nonceBytes
+    - tagBytes
+    - sealedForm
+    - versionByte
+    - paddingBuckets
+    - vectors
+- name: content-profile-key
+  requires:
+    fields:
+    - profileKey
+    wire:
+      # Only texts carry it; a text without one (or with a malformed key) is still a text.
+      profileKey:
+        name: profileKey
+        nullable: false
+        optional: true

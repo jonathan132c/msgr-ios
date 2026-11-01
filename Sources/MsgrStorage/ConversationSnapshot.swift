@@ -167,6 +167,9 @@ public enum IncomingContent: Equatable, Sendable {
         expireTimerSeconds: Int?,
         linkPreview: NewLinkPreview? = nil
     )
+    /// An account-wide state change another device of this account made (MSGR-7.5-IOS, `AccountStateEvent`). Like
+    /// `sentText`, the caller builds this only for an own-account, own-identity `sync` envelope.
+    case accountState(AccountStateEvent)
 }
 
 /// What one `MessageStore.apply` did.
@@ -202,6 +205,9 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case senderKeyRecorded(groupID: String)
     /// A text sent from another of this account's devices was stored as outgoing message `messageID` (MSGR-7.3-IOS).
     case storedSentSync(messageID: String, conversationID: String)
+    /// An account-state change from another of this account's devices won and was applied (MSGR-7.5-IOS); a change
+    /// that lost to a newer one, or named nothing held here, is `.ignored` instead.
+    case accountStateApplied
     /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
     /// typing indicator, reaction or pin was only recorded; also an own-device `sync` envelope with nothing to apply.
     case ignored
@@ -326,6 +332,9 @@ public struct ConversationSnapshot: Equatable, Sendable {
     public let isBlocked: Bool
     /// Whether this is a group conversation (MSGR-6.3-IOS): the header opens Group info instead of Verify.
     public let isGroup: Bool
+    /// The peer's decrypted profile picture (MSGR-2.15-IOS), the same bytes the chat-list row shows; nil when the peer
+    /// has none or its key is not shared yet, and always nil for groups and note to self.
+    public let peerAvatar: Data?
 
     public init(
         id: String,
@@ -338,9 +347,11 @@ public struct ConversationSnapshot: Equatable, Sendable {
         pinnedMessageIDs: [String] = [],
         requestState: ConversationRequestState = .accepted,
         isBlocked: Bool = false,
-        isGroup: Bool = false
+        isGroup: Bool = false,
+        peerAvatar: Data? = nil
     ) {
         self.isGroup = isGroup
+        self.peerAvatar = peerAvatar
         self.id = id
         self.title = title
         self.isVerified = isVerified

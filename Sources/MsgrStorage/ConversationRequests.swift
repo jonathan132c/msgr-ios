@@ -129,7 +129,8 @@ public extension ConversationStore {
     /// The pending, unblocked message requests, newest first, read once.
     func pendingRequests() throws(MsgrStorageError) -> [ChatListEntry] {
         do {
-            return try database.queue.read { db in try Self.fetchRequests(db) }
+            let avatars = database.peerAvatars
+            return try database.queue.read { db in try Self.fetchRequests(db, avatars: avatars) }
         } catch {
             throw .readFailed
         }
@@ -138,8 +139,9 @@ public extension ConversationStore {
     /// The pending requests now and after every committed change (GRDB `ValueObservation`, duplicates removed). The
     /// stream ends with `.readFailed` if a read fails; cancelling the consuming task stops it.
     func requests() -> AsyncThrowingStream<[ChatListEntry], any Error> {
+        let avatars = database.peerAvatars
         let observation = ValueObservation
-            .tracking { db in try Self.fetchRequests(db) }
+            .tracking { db in try Self.fetchRequests(db, avatars: avatars) }
             .removeDuplicates()
         let queue = database.queue
         let scheduler = observationQueue
@@ -166,13 +168,28 @@ public extension ConversationStore {
     }
 
     /// Sets or clears the block flag of `conversationID`. Throws `.conversationNotFound` for an unknown id.
-    func setBlocked(_ blocked: Bool, conversationID: String) throws(MsgrStorageError) {
+    /// MSGR-7.5-IOS: the change is stamped at `timestamp` (ms-epoch; now when nil) for the peer's `block:` key, so an
+    /// older block change synced from another own device never undoes it.
+    func setBlocked(_ blocked: Bool, conversationID: String, at timestamp: Int64? = nil) throws(MsgrStorageError) {
+        let stamp = timestamp ?? Self.milliseconds(Date())
         try write { db in
             try db.execute(
                 sql: "UPDATE conversations SET blocked = ? WHERE id = ?",
                 arguments: [blocked, conversationID]
             )
             guard db.changesCount == 1 else { throw MsgrStorageError.conversationNotFound }
+            if let aci = try String.fetchOne(
+                db,
+                sql: "SELECT recipient_aci FROM conversations WHERE id = ? AND kind = 'direct'",
+                arguments: [conversationID]
+            ) {
+                try AccountStateVersions.accept(
+                    db,
+                    key: AccountStateVersions.blockKey(aci: aci),
+                    timestamp: stamp,
+                    value: blocked ? "1" : "0"
+                )
+            }
         }
     }
 

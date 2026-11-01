@@ -184,6 +184,10 @@ schemes:
     test:
       # Video capture activates the real device privacy shield and blocks UI interaction.
       preferredScreenCaptureFormat: screenshots
+      # The gate runs the suites on simulator clones (make uitest-run); every UI launch seeds its
+      # own in-app keychain and throwaway stores, so the targets share no simulator state.
       targets:
-        - MsgrAppTests
-        - MsgrUITests
+        - name: MsgrAppTests
+          parallelizable: true
+        - name: MsgrUITests
+          parallelizable: true

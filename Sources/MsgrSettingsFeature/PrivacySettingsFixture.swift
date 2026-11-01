@@ -81,13 +81,24 @@
             )
         }
 
-        /// The UI-test device service: serves `devices` minus what it unlinked; linking always reports the limit
-        /// (the account is full). Never reaches a server.
+        /// MSGR-7.6-IOS's history fixture: this phone and two linked devices (3 of 5), and "iPad" (device 4) as the
+        /// device a link adds, so a UI test can reach the history decision.
+        public static func historyDeviceService() -> DeviceService {
+            DeviceService(devices: Array(devices.prefix(3)), linkable: devices[3])
+        }
+
+        /// The UI-test device service: serves `devices` minus what it unlinked. A link adds `linkable` once while
+        /// under the limit; otherwise (the default full account) it reports the limit. Never reaches a server.
         public actor DeviceService: DeviceListing, DeviceLinking {
             private var current: [LinkedDeviceInfo]
+            private var linkable: LinkedDeviceInfo?
 
-            public init(devices: [LinkedDeviceInfo] = PrivacySettingsFixture.devices) {
+            public init(
+                devices: [LinkedDeviceInfo] = PrivacySettingsFixture.devices,
+                linkable: LinkedDeviceInfo? = nil
+            ) {
                 current = devices
+                self.linkable = linkable
             }
 
             public func devices() async throws -> [LinkedDeviceInfo] {
@@ -99,7 +110,9 @@
             }
 
             public func link(_: LinkingQRPayload) async throws(DeviceLinkError) {
-                throw .limitReached
+                guard let device = linkable, current.count < LinkedDevicesModel.limit else { throw .limitReached }
+                linkable = nil
+                current.append(device)
             }
         }
     }

@@ -61,6 +61,18 @@ and an `https://` `MSGR_BASE_URL`, plus the orientation list and build-number ke
 needs). Locally an absent tool is skipped, never failed — but a present tool's
 failure fails the gate. CI (`.github/workflows/claude-quality-gate.yml`, `macos-latest`) runs
 `swift build && swift test` and installs the tools so the lint, format and plist legs are required there.
+`brew install` keeps a tool the runner image already has, so CI's SwiftFormat is the image's version (0.63.1 when
+MSGR-17.1-IOS repaired the nightly), not the newest one. Versions disagree on how to indent a wrapped continuation
+line, so write code that reads the same to every version (bind a value, don't wrap a member chain inside a
+`guard`/`if` condition) rather than reformatting with whichever version is installed locally.
+`make format-portability` (`scripts/ci/format-portability.py`, part of `make gate-checks` and a required CI step) is
+that rule's regression assertion: it needs no SwiftFormat, flags a member chain wrapped inside a `guard` / `if` /
+`while` condition, and its `--self-test` proves it rejects the exact pre-fix code
+(`scripts/ci/fixtures/format-portability/`).
+`make nightly-check` (`.github/testflight/test_ui_nightly.py`, also part of `make gate-checks` and CI's
+`release-config` job) keeps `.github/workflows/ui-regression-nightly.yml` scheduled, dispatchable and calling this
+gate in full UI mode with an uploaded producer receipt; the canary at a published commit is the manual step
+"MSGR-17.1-IOS — AC2" in `docs/manual-tests.md`.
 `make uitest` runs the app-hosted and UI tests on an iOS 17 simulator (`SIMULATOR="iPhone 15" IOS_VERSION=17.5`
 by default; install the runtime with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or override both); it
 is the gate's last leg and is never skipped — the shell and screen criteria live only there. `make format` rewrites
@@ -150,24 +162,17 @@ non-`https` value is a fatal error at launch naming the key.
 
 Anything that weakens one of these is a security review, not a code review.
 
-## Notification delivery evidence (MSGR-2.9-IOS)
+## Notification delivery
 
-Visible delivery on a TestFlight iPhone through production APNs is a device-only result, so `swift test` and
-`make uitest` cannot prove it. The record is in `docs/manual-tests.md` ("TestFlight + production APNs, backgrounded
-past the socket grace"). It has one row each for device/build, authorization state, gateway environment, seconds
-backgrounded, banner shown, resolved title with a `New message` body, and opening the existing conversation exactly
-once. **No device run is recorded yet, so every row reads `UNVERIFIED`.** An APNs `200` is not counted as proof of a
-banner.
+The updated client opts into generic visible alerts from the matching server.
+These can display while the app is suspended or its protected keys are unavailable;
+the relay receives no message text or keys. See [push alert behavior and release
+checks](docs/push-alerts.md) for rollout order, duplicate handling and physical-device
+acceptance. Older app/server versions retain silent wakes and their limitations.
 
-The same file records **locked**, **terminated** and **force-quit** as three separate rows, each `UNVERIFIED`. Their
-expected behaviour, and the delivery limitations this ticket leaves in place, are spelled out there:
-
-- the Keychain stays `WhenUnlockedThisDeviceOnly`, so a locked phone shows no banner;
-- content-available pushes are throttled by iOS and never guaranteed;
-- a force-quit app receives none.
-
-Lifting any of these needs a follow-up: a Notification Service Extension with a visible-alert payload from
-msgr-server, which also needs a security review. This ticket does not implement it.
+Historical TestFlight trials remain in `docs/manual-tests.md` and
+`docs/msgr20-attended-proof.md`. They do not prove the new alert path. A production
+APNs acceptance response is not proof that iOS displayed a notification.
 
 No test passes by mocking the permission away. The Notifications screen and the first-foreground request both use
 `AppEnvironment.makeNotificationAuthorizer()`, which is the live `UNUserNotificationCenter` on iOS, even in a UI-test

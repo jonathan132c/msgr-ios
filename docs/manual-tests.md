@@ -566,6 +566,50 @@ This is a regression fix supported by the crash signature and replay, not proof 
 The corrected build-12 candidate subsequently passed the physical delivery check recorded in
 [the attended proof](msgr20-attended-proof.md).
 
+## MSGR-2.15-IOS — profile picture shared and changed across two devices
+
+The driven two-client proof of AC1 (A's picture shows in B's chat list AND conversation header) and AC2 (A's changed
+picture shows on B after B's next fetch), against a local msgr-server with the MSGR-1.13-SERVER profile routes
+(`GET /v1/profile/{aci}` answering the opaque `updatedAt` token). No unit or fixture result substitutes for it:
+`ProfileAvatarUITests` proves only the seeded rendering (AC3 and its inverse), and `ProfileRefresherAvatarTests` /
+`PeerProfileAvatarTests` prove fetch → store → snapshot over stubs and a real encrypted temp database.
+
+**Driven run:** `bash scripts/profile-avatar-evidence.sh` performs steps 2–6 end to end against a local relay: a
+throwaway Postgres, msgr-server from its own checkout (compiled into `.build/`, migrations applied, the log
+verification sender) and a TLS S3-compatible object store that verifies every SigV4 presigned signature and refuses an
+`Authorization` header. It verifies two registration sessions and runs `LiveProfileAvatarTwoClientTests`, whose two
+clients are composed like the app (`AppEnvironment`, `ProfileHub`, `LiveProfileEditor`, `LiveConversationMessaging`,
+`makeDeliveryParts`, `makeChatList`, `makeConversation`); B's chat row and conversation header are rendered by their
+own SwiftUI views and checked pixel by pixel (P1 pure green, P2 pure magenta). Its result, screenshots and object-store
+request counts land in `docs/evidence/msgr-2-15-ios/two-client/` (README.md carries the status of the last run). The
+simulator procedure below remains the by-hand version.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" on two simulators (A and B) and wait until
+   **Finishing setup…** disappears on both.
+2. On A: Settings → Profile → set a name and pick photo P1 (a distinct, recognisable image) → **Save**. In the server
+   log: `POST /v1/profile/avatar/upload-url`, the object `PUT`, then `PUT /v1/profile` with an `avatarKey`.
+3. On A: open a conversation with B (as in "MSGR-4.6-IOS — two-device text round trip") and send `hello` (the text
+   carries A's profile key).
+4. On B: wait for `hello`, then foreground the app (the drain's refresh fetches A's profile). Open Chats, then the
+   conversation with A. Capture a screenshot of each.
+5. On A: Settings → Profile → pick photo P2 (visibly different from P1) → **Save**.
+6. On B: background and foreground the app (or reopen the conversation after the stale window), so B's next fetch
+   runs. Capture the chat list and the header again.
+
+**Expected observation**
+
+- After step 4, B's row for A and B's conversation header both draw P1: the row is one VoiceOver stop whose label
+  ends ", profile picture" (its tile is hidden from VoiceOver), and the header tile is `conversation-avatar-image`
+  (VoiceOver: "<name>, profile picture"), never the `conversation-avatar-initials` placeholder.
+- After step 6 both surfaces draw P2, not P1; B's server log shows a second avatar object `GET` only for the changed
+  profile (an unchanged `updatedAt` costs no download).
+- The server log and the device log show no avatar bytes, no decrypted name and no presigned avatar URL.
+
+Record each step as PASS or UNVERIFIED with its screenshot under `docs/evidence/msgr-2-15-ios/two-client/`; a step not
+actually observed stays UNVERIFIED.
+
 ## MSGR-5.3-IOS — disappearing message across devices
 
 Live check of disappearing messages between two devices on a real msgr-server. `TimerUpdateTests` (the canonical
@@ -962,3 +1006,181 @@ adds what they cannot: the real server, the real Keychain, the real pasteboard, 
 - The recovery key appears nowhere in the Xcode console, the device log, the server log or the app's sandbox
   (`grep -r` for one of its groups over `xcrun simctl get_app_container booted com.jonathanecole.msgr data` finds
   nothing).
+
+## MSGR-17.4-IOS — AC1: TestFlight full gate at the repair commit
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> Given the failure evidence, when gh workflow run testflight.yml runs at the repair commit, then the full suite passes.
+
+Failure evidence: TestFlight run 32, <https://github.com/jonathan132c/msgr-ios/actions/runs/40298473262> (`schedule`,
+`main` @ `4caa715b564cb7bc782825a7605adad9f266418f`), failed jobs `regression / simulator` and its aggregator
+`regression / build`; incident `27df7693ad19eef53ac46f47`. The one failing test was
+`BackupSetupUITests/testARefusedRegistrationLeavesThePrivacyRowOff` (a lost tap on the acknowledgment; the same commit
+passed run 40179474526), recorded in `docs/evidence/msgr-17-4-ios/failure.json` and `ac3.json`. Verified locally
+before merge (automated, not this step): `BackupSetupUITests` on iPhone 17 (iOS 26.2) with the repaired helper, the
+repo gate (whose `scripts/ci/ui-tests.py --mode focused` escalates this diff to the full suite, reason
+`unmapped-or-shared:.github/testflight/test_schedule.py`; the runner itself is unchanged from `main`) and
+`python3 -m unittest discover -s .github/testflight -p 'test_*.py'` (CI's `release-config` job), and the FULL UI
+selection a TestFlight run uses (`scripts/ci/ui-tests.py --mode full -- xcodebuild test-without-building …`, iPhone 17 /
+iOS 26.2, local simulator): receipt `mode: full`, `complete: true`, `exitCode: 0`; 16 app-hosted tests and 114 UI tests,
+0 failures, 1 skipped (the env-gated `LiveMessagingUITests/testLiveDeviceConversation`, skipped on CI too), recorded in
+`docs/evidence/msgr-17-4-ios/ui-full-local.json`. That local run is not this step: it does not establish the live pass.
+What only GitHub can show is the full-mode hosted macos-26 / Xcode 26.6 / iPhone 17 (iOS 26.2) simulator job at the
+pushed repair commit, the self-hosted archive and the App Store Connect upload.
+
+**Required identity:** the repair commit `<sha>` = the MSGR-17.4-IOS commit as pushed (the PR head, and after merge
+the squash commit on `main`); record which one was run. A run at any other SHA does not count.
+
+**Actions**
+
+1. `REPO=jonathan132c/msgr-ios; SHA=<repair commit>; BRANCH=<branch whose head is SHA>`;
+   confirm `gh api repos/$REPO/commits/$BRANCH --jq .sha` prints `$SHA`.
+2. Dispatch: `gh workflow run testflight.yml --repo $REPO --ref $BRANCH` (no inputs: a new upload, so `regression`
+   runs).
+3. Find it: `gh run list --repo $REPO --workflow testflight.yml --branch $BRANCH --event workflow_dispatch
+   --json databaseId,headSha,status,conclusion,url --limit 5`; take the newest run whose `headSha` is `$SHA` as `RUN`.
+4. Wait for it: `gh run watch $RUN --repo $REPO --exit-status` (exit 0 only if it concluded `success`).
+5. Jobs: `gh run view $RUN --repo $REPO --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`.
+6. Results: `gh run download $RUN --repo $REPO --pattern 'simulator-results' --dir
+   docs/evidence/msgr-17-4-ios/testflight-$RUN`, then
+   `jq '{mode, head, workflowRun, complete, exitCode}' docs/evidence/msgr-17-4-ios/testflight-$RUN/*/ui-selection.json`
+   and `xcrun xcresulttool get test-results summary --path
+   docs/evidence/msgr-17-4-ios/testflight-$RUN/simulator-results/simulator.xcresult`.
+
+**Expected observation**
+
+- Step 4 exits 0; step 5 lists `version`, `regression / release-config`, `regression / package`,
+  `regression / simulator`, `regression / build`, `upload` and `distribute`, every one `success`.
+- Step 6 prints `"mode": "full"`, `"head": "<SHA>"`, `"workflowRun": "<RUN>"`, `"complete": true`, `"exitCode": 0`, and
+  the xcresult summary reports `"result": "Passed"` with 0 failed tests.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-17-4-ios/testflight-<RUN>/`; a blank field means not observed,
+never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Repair commit SHA run (PR head or `main` squash) | |
+| TestFlight run URL and id | |
+| Job conclusions (version, release-config, package, simulator, build, upload, distribute) | |
+| Receipt `mode` / `head` / `workflowRun` / `complete` / `exitCode` | |
+| xcresult result / failed-test count | |
+
+## MSGR-17.4-IOS — AC2: full-suite nightly canary at the repair commit
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> Given the nightly workflow, when a full-suite canary runs at the repair commit, then all required jobs pass and its
+> producer receipt identifies that commit; the default-branch schedule is configured and enabled.
+
+Already proven locally before merge (automated, not this step): `.github/testflight/test_schedule.py` (CI's
+`release-config` job) asserts `testflight.yml` carries `schedule: cron '0 9 * * *'` and `workflow_dispatch`, calls the
+reusable gate, and that a non-PR run selects `UI_TEST_MODE=full`; it goes red on a copy without the schedule. The
+producer receipt is `build/ui-selection.json`, uploaded by the gate's `simulator` job as `ui-regression-receipt-<attempt>`
+and written by `scripts/ci/ui-tests.py` with `head` and `workflowRun`. The full UI selection the canary runs passed
+locally (`ui-tests.py --mode full`, receipt `complete: true` / `exitCode: 0`, 114 UI + 16 app-hosted tests, 0 failures;
+`docs/evidence/msgr-17-4-ios/ui-full-local.json`). Not proven before merge, and pending here: the canary itself — a
+hosted full-suite run at the pushed repair commit in which every required job passes and whose receipt names that
+commit and run — and the workflow's ENABLED state on GitHub at the time of the canary; the repository can only carry
+the schedule's configuration. Observed once before merge (2026-10-29, read-only, not a substitute for step 7):
+`gh api repos/jonathan132c/msgr-ios/actions/workflows/testflight.yml --jq .state` printed `active`, recorded in
+`docs/evidence/msgr-17-4-ios/workflow-state.json`; step 7 re-observes it at the canary, because a workflow can be
+disabled (by hand, or by GitHub after 60 days without repository activity) after that read. What only GitHub can show
+is the run itself and the enabled state at that run.
+
+**Required identity:** the repair commit `<sha>` = the MSGR-17.4-IOS commit as pushed (the PR head, and after merge
+the squash commit on `main`); record which one was run. A run at any other SHA does not count.
+
+**Actions**
+
+1. `REPO=jonathan132c/msgr-ios; SHA=<repair commit>; BRANCH=<branch whose head is SHA>`;
+   confirm `gh api repos/$REPO/commits/$BRANCH --jq .sha` prints `$SHA`.
+2. Dispatch the canary: `gh workflow run ui-regression-nightly.yml --repo $REPO --ref $BRANCH` when that workflow
+   exists on `$BRANCH` (MSGR-17.1-IOS); otherwise the nightly is `testflight.yml` itself:
+   `gh workflow run testflight.yml --repo $REPO --ref $BRANCH`. Record which workflow was dispatched as `WF`.
+3. Find it: `gh run list --repo $REPO --workflow $WF --branch $BRANCH --event workflow_dispatch
+   --json databaseId,headSha,status,conclusion,url --limit 5`; take the newest run whose `headSha` is `$SHA` as `RUN`.
+4. Wait for it: `gh run watch $RUN --repo $REPO --exit-status`.
+5. Jobs: `gh run view $RUN --repo $REPO --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`.
+6. Receipt: `gh run download $RUN --repo $REPO --pattern 'ui-regression-receipt-*'
+   --dir docs/evidence/msgr-17-4-ios/canary-$RUN`, then
+   `jq '{mode, head, dirty, workflowRun, complete, exitCode}' docs/evidence/msgr-17-4-ios/canary-$RUN/*/ui-selection.json`.
+7. Default-branch schedule: `gh api "repos/$REPO/contents/.github/workflows/$WF?ref=main" --jq .content | base64 -d
+   | grep -A2 'schedule:'` and `gh api repos/$REPO/actions/workflows/$WF --jq '{state, path}'`.
+
+**Expected observation**
+
+- Step 4 exits 0; step 5 lists every job of `$WF` (for `testflight.yml`: `version`, the four `regression / …` jobs,
+  `upload`, `distribute`) `success`.
+- Step 6 prints `"mode": "full"`, `"head": "<SHA>"`, `"workflowRun": "<RUN>"`, `"complete": true`, `"exitCode": 0`
+  (record `dirty` as printed).
+- Step 7 shows a `cron:` line under `schedule:` on `main` and `"state": "active"`.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-17-4-ios/canary-<RUN>/`; a blank field means not observed, never
+passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Repair commit SHA run (PR head or `main` squash) | |
+| Workflow dispatched (`WF`), canary run URL and id | |
+| Job conclusions | |
+| Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
+| `main` cron line and workflow `state` | |
+
+## MSGR-17.1-IOS — AC2: full-suite nightly canary at the repair commit
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> Given the nightly workflow, when a full-suite canary runs at the repair commit, then all required jobs pass and its
+> producer receipt identifies that commit; the default-branch schedule is configured and enabled.
+
+Already proven locally before merge (automated, not this step): `make nightly-check`
+(`.github/testflight/test_ui_nightly.py`, part of `make gate-checks` and CI's `release-config` job) asserts the
+checked-in `ui-regression-nightly.yml` has a valid cron schedule and `workflow_dispatch`, calls the whole reusable
+gate exactly once and unconditionally, that a non-PR run selects `UI_TEST_MODE=full`, that the simulator leg writes
+`build/ui-selection.json` and always uploads it as `ui-regression-receipt-<attempt>`, and that the receipt records
+`head` and `workflowRun`. What only GitHub can show is the run itself and the workflow's enabled state.
+
+**Required identity:** the repair commit `<sha>` = the MSGR-17.1-IOS commit as pushed (the PR head, and after merge
+the squash commit on `main`); record which one was run. A run at any other SHA does not count.
+
+**Actions**
+
+1. `REPO=jonathan132c/msgr-ios; SHA=<repair commit>; BRANCH=<branch whose head is SHA>`;
+   confirm `gh api repos/$REPO/commits/$BRANCH --jq .sha` prints `$SHA`.
+2. Dispatch the canary: `gh workflow run ui-regression-nightly.yml --repo $REPO --ref $BRANCH`.
+3. Find it: `gh run list --repo $REPO --workflow ui-regression-nightly.yml --branch $BRANCH --event workflow_dispatch
+   --json databaseId,headSha,status,conclusion,url --limit 5`; take the newest run whose `headSha` is `$SHA` as `RUN`.
+4. Wait for it: `gh run watch $RUN --repo $REPO --exit-status` (exit 0 only if it concluded `success`).
+5. Jobs: `gh run view $RUN --repo $REPO --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`.
+6. Receipt: `gh run download $RUN --repo $REPO --pattern 'ui-regression-receipt-*'
+   --dir docs/evidence/msgr-17-1-ios/canary-$RUN`, then
+   `jq '{mode, head, dirty, workflowRun, complete, exitCode}' docs/evidence/msgr-17-1-ios/canary-$RUN/*/ui-selection.json`.
+7. Default-branch schedule: `gh api "repos/$REPO/contents/.github/workflows/ui-regression-nightly.yml?ref=main"
+   --jq .content | base64 -d | grep -A2 'schedule:'` and
+   `gh api repos/$REPO/actions/workflows/ui-regression-nightly.yml --jq '{state, path}'`.
+
+**Expected observation**
+
+- Step 4 exits 0; step 5 lists `full / release-config`, `full / package`, `full / simulator` and `full / build`, every
+  one `success`.
+- Step 6 prints `"mode": "full"`, `"head": "<SHA>"`, `"workflowRun": "<RUN>"`, `"complete": true`, `"exitCode": 0`
+  (record `dirty` as printed; on the runner it reflects only generated, untracked build inputs).
+- Step 7 shows a `cron:` line under `schedule:` on `main` and `"state": "active"`.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-17-1-ios/canary-<RUN>/`; a blank field means not observed, never
+passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Repair commit SHA run (PR head or `main` squash) | |
+| Canary run URL and id | |
+| Job conclusions (release-config, package, simulator, build) | |
+| Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
+| `main` cron line and workflow `state` | |

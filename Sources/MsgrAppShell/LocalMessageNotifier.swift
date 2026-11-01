@@ -6,7 +6,8 @@
     /// conversation's title, and as the body either the message's text — only when `DeliveryModel` passes a `preview`,
     /// which it does only while "Show message text" is on and the app lock does not require authentication
     /// (MSGR-4.10-IOS) — or the literal "New message". The text comes from the row this device already decrypted; the
-    /// server's push itself stays content-free (`content-available`). Banners are grouped by conversation
+    /// relay's alert carries only generic text. Alert-triggered drains suppress a duplicate local banner.
+    /// Silent wakes and background socket delivery still use this notifier. Banners are grouped by conversation
     /// (`threadIdentifier` is the same title the banner already shows, nothing more) and the tap routes by the opaque
     /// local message id alone. Asking for the permission is `LiveNotificationAuthorizer`'s (MSGR-2.9-IOS), which
     /// `DeliveryModel` and the Notifications screen share. Nothing here logs.

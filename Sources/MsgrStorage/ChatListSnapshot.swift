@@ -56,6 +56,9 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     /// `ConversationSnapshot.isVerified` — every stored device key of the peer is verified. Always false for groups
     /// and note to self.
     public let isVerified: Bool
+    /// The peer's decrypted profile picture (MSGR-2.15-IOS): the JPEG of the last successful profile fetch, for a
+    /// direct conversation only; nil when the peer has none, its key is not shared yet, or for groups and note to self.
+    public let avatar: Data?
 
     public init(
         id: String,
@@ -68,8 +71,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         latestBody: String?,
         draft: String?,
         latestAttachment: AttachmentSummary? = nil,
-        isVerified: Bool = false
+        isVerified: Bool = false,
+        avatar: Data? = nil
     ) {
+        self.avatar = avatar
         self.id = id
         self.kind = kind
         self.title = title

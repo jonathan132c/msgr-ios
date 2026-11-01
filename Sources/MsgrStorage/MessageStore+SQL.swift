@@ -40,7 +40,8 @@ extension MessageStore {
             try applyUnsupported(timestamp: timestamp, from: source, db: db)
         case let .undecryptable(timestamp):
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
-        case .reaction, .edit, .pin:
+        case .reaction, .edit, .pin, .accountState:
+            // MSGR-7.5-IOS: `MessageStore.apply` routes `.accountState` itself (with its file remover).
             try applyInteraction(content, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
@@ -299,13 +300,29 @@ extension MessageStore {
         AND NOT EXISTS (SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust != 1))
     """
 
+    /// SQL columns for "the token of conversation `c`'s peer's profile picture" (MSGR-2.15-IOS): the peer's aci, its
+    /// `profile_version` and the picture's byte length (NULL without a picture) for a direct conversation, NULL for
+    /// groups and note to self — never the BLOB itself, which `PeerAvatarCache.resolve` loads only when the token
+    /// changed. Shared by the conversation snapshot and the chat list, so the header and the row can never show
+    /// different pictures; reading `peer_profiles.avatar` (through `length`) here also makes both live observations
+    /// track it, so a fetched (or changed) picture redraws both without a relaunch.
+    static let peerAvatarTokenSQL = """
+    (SELECT p.aci FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci) AS peer_aci,
+        (SELECT p.profile_version FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
+            AS peer_profile_version,
+        (SELECT length(p.avatar) FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
+            AS peer_avatar_length
+    """
+
     /// The conversation's row, typing state and its newest `limit` messages, oldest first (timestamp, then insertion
     /// order). Each quote author is resolved here: `peer` when the quote names the conversation's peer, `me` only when
-    /// a local OUTGOING row of this conversation has the quoted timestamp, `unknown` otherwise.
+    /// a local OUTGOING row of this conversation has the quoted timestamp, `unknown` otherwise. The peer's picture
+    /// comes through `avatars` (a fresh, empty cache reads it directly).
     static func fetchSnapshot(
         _ db: Database,
         _ conversationID: String,
-        limit: Int = conversationWindow
+        limit: Int = conversationWindow,
+        avatars: PeerAvatarCache = PeerAvatarCache()
     ) throws -> ConversationSnapshot? {
         guard let conversation = try fetchConversationRow(db, conversationID) else { return nil }
         let typingSince = try Int64.fetchOne(
@@ -341,7 +358,8 @@ extension MessageStore {
             pinnedMessageIDs: fetchPinnedIDs(db, conversationID),
             requestState: requestState,
             isBlocked: conversation["blocked"],
-            isGroup: kind == ConversationKind.group.rawValue
+            isGroup: kind == ConversationKind.group.rawValue,
+            peerAvatar: avatars.resolve(db, conversation)
         )
     }
 
@@ -353,6 +371,7 @@ extension MessageStore {
             sql: """
             SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked,
                 \(verifiedSQL) AS is_verified,
+                \(peerAvatarTokenSQL),
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
                 ) AS safety_number_changed

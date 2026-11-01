@@ -300,12 +300,12 @@ public struct ConversationView: View {
 ///
 /// MSGR-4.14-IOS: the stack has no spacing of its own; each element carries the gap above it — `bubbleGap` (3 pt)
 /// between two bubbles, `messageSpacing` (10 pt) around system rows, the notices and the sentinel, whose gap sits
-/// outside its observed 1 pt frame, so the geometry MSGR-4.12/4.13-IOS read is unchanged.
+/// outside its observed 1 pt frame, so the geometry MSGR-4.12/4.13-IOS read is unchanged. The bubbles' gaps are
+/// published by the model once per snapshot (`ConversationModel.rowTopGaps`, MSGR-11.47-IOS), never rebuilt here.
 private extension ConversationView {
     var messageScrollView: some View {
         ScrollView {
             LazyVStack(spacing: 0) {
-                let gaps = ConversationStyle.topGaps(rows: model.rows)
                 ForEach(model.rows) { row in
                     MessageBubbleView(
                         row: row,
@@ -315,7 +315,7 @@ private extension ConversationView {
                         menu: menu(for: row)
                     )
                     .id(row.id)
-                    .padding(.top, gaps[row.id] ?? 0)
+                    .padding(.top, model.rowTopGaps[row.id] ?? 0)
                 }
                 ConversationListNotices(model: model)
                 Color.clear

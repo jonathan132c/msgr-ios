@@ -133,8 +133,8 @@ extension MessageSender {
         ownDevicesRead.joinObserver = observer
     }
 
-    /// Starts a session with each of `devices` (of `own`) that has no usable one.
-    private func ensureSessions(
+    /// Starts a session with each of `devices` (of `own`) that has no usable one (also MSGR-7.4-IOS's snapshot path).
+    func ensureSessions(
         _ own: String,
         devices: [Int],
         local: ProtocolAddress

@@ -160,6 +160,10 @@ public final class MessageStore: Sendable {
                     return .ignored
                 }
                 let source = EnvelopeSource(guid: guid, aci: aci, deviceId: sourceDeviceId, receivedAt: receivedAt)
+                if case let .accountState(event) = content {
+                    // MSGR-7.5-IOS: a synced deletion / edit removes files through this store's remover.
+                    return try Self.applyAccountState(event, from: source, db: db, files: attachmentFiles)
+                }
                 let outcome = try Self.apply(content, from: source, db: db)
                 if case let .editApplied(messageID) = outcome, case let .edit(_, body, _) = content {
                     try Self.invalidateLinkPreview(db, messageID: messageID, body: body, files: attachmentFiles)
@@ -279,7 +283,8 @@ public final class MessageStore: Sendable {
 
     /// The conversation screen's content, read once. Throws `.conversationNotFound` for an unknown id.
     public func snapshot(conversationID: String) throws(MsgrStorageError) -> ConversationSnapshot {
-        let snapshot = try read { db in try Self.fetchSnapshot(db, conversationID) }
+        let avatars = database.peerAvatars
+        let snapshot = try read { db in try Self.fetchSnapshot(db, conversationID, avatars: avatars) }
         guard let snapshot else { throw .conversationNotFound }
         return snapshot
     }
@@ -288,8 +293,9 @@ public final class MessageStore: Sendable {
     /// `ValueObservation`, duplicates removed), from any writer on any thread. The stream ends with `.readFailed` if a
     /// read fails and `.conversationNotFound` if the conversation is gone; cancelling the consuming task stops it.
     public func conversation(_ conversationID: String) -> AsyncThrowingStream<ConversationSnapshot, any Error> {
+        let avatars = database.peerAvatars
         let observation = ValueObservation
-            .tracking { db in try Self.fetchSnapshot(db, conversationID) }
+            .tracking { db in try Self.fetchSnapshot(db, conversationID, avatars: avatars) }
             .removeDuplicates()
         let queue = database.queue
         let scheduler = observationQueue

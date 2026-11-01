@@ -113,3 +113,31 @@ public struct CallContent: Equatable, Sendable, CustomStringConvertible, CustomD
 enum CallEndReasonWire: String, Sendable {
     case timeout
 }
+
+/// The call-signaling fields of `ContentDocument.Wire` (MSGR-8.3-IOS; moved here from ContentDocument.swift by
+/// MSGR-7.4-IOS for that file's length limit, unchanged).
+extension ContentDocument {
+    static func setCall(_ call: CallContent, on wire: inout Wire) {
+        wire.kind = "call"
+        wire.callId = call.callId
+        wire.type = call.type.rawValue
+        wire.sdp = call.sdp
+        wire.candidates = call.candidates
+        wire.video = call.video
+        wire.reason = call.reason
+    }
+
+    /// `wire`'s call when every field satisfies `CallContent`'s invariants (`video` is required).
+    static func call(in wire: Wire) -> CallContent? {
+        guard let callId = wire.callId, let type = wire.type.flatMap(CallContent.SignalType.init(rawValue:)),
+              let video = wire.video else { return nil }
+        return CallContent(
+            callId: callId,
+            type: type,
+            sdp: wire.sdp,
+            candidates: wire.candidates,
+            video: video,
+            reason: wire.reason
+        )
+    }
+}
