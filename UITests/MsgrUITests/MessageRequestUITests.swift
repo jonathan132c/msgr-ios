@@ -24,13 +24,16 @@ final class MessageRequestUITests: XCTestCase {
 
         requestRow.tap()
 
-        XCTAssertTrue(app.staticTexts["title-message-requests"].waitForExistence(timeout: 5), "no requests list")
+        XCTAssertTrue(
+            app.staticTexts["title-message-requests"].waitForExistence(timeout: UIWait.standard),
+            "no requests list"
+        )
         let request = app.buttons["chat-row-\(Self.requestID)"]
-        XCTAssertTrue(request.waitForExistence(timeout: 5), "the request is not in the requests list")
+        XCTAssertTrue(request.waitForExistence(timeout: UIWait.standard), "the request is not in the requests list")
         request.tap()
 
         let sheet = app.descendants(matching: .any).matching(identifier: "conversation-request-sheet").firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "no Accept / Block / Report")
+        XCTAssertTrue(sheet.waitForExistence(timeout: UIWait.standard), "no Accept / Block / Report")
         for identifier in ["conversation-request-accept", "conversation-request-block", "conversation-request-report"] {
             let button = app.buttons[identifier]
             XCTAssertTrue(button.exists, identifier)

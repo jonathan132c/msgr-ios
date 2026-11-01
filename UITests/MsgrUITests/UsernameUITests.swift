@@ -46,10 +46,10 @@ final class UsernameUITests: XCTestCase {
     func testTheWarningIsAbsentWhenTheNumberIsVisibleToEveryone() {
         let app = Self.openPrivacy()
         let visibility = Self.element("privacy-row-number-visibility", in: app)
-        XCTAssertTrue(visibility.waitForExistence(timeout: 5))
+        XCTAssertTrue(visibility.waitForExistence(timeout: UIWait.standard))
         visibility.tap()
         let everyone = app.buttons["Everyone"]
-        XCTAssertTrue(everyone.waitForExistence(timeout: 5), "the visibility picker never appeared")
+        XCTAssertTrue(everyone.waitForExistence(timeout: UIWait.standard), "the visibility picker never appeared")
         everyone.tap()
         XCTAssertTrue(
             Self.element("privacy-row-number-visibility", in: app).waitForValue("Everyone"),
@@ -81,7 +81,7 @@ final class UsernameUITests: XCTestCase {
             field.typeText(refused + "\n")
 
             let error = app.staticTexts["username-field-error"]
-            XCTAssertTrue(error.waitForExistence(timeout: 5), "\(refused) was not refused")
+            XCTAssertTrue(error.waitForExistence(timeout: UIWait.standard), "\(refused) was not refused")
             XCTAssertEqual(error.label, "Use 3 to 32 letters, numbers or _, not starting with a number.", refused)
             XCTAssertFalse(app.buttons["username-confirm"].exists, "\(refused) was reserved")
         }
@@ -96,10 +96,19 @@ final class UsernameUITests: XCTestCase {
         XCTAssertTrue(Self.scrollFullyOnScreen(delete, in: app), "Delete username never scrolled fully on screen")
         delete.tap()
 
-        XCTAssertTrue(app.staticTexts["Delete username?"].waitForExistence(timeout: 5), "no confirmation dialog")
+        XCTAssertTrue(
+            app.staticTexts["Delete username?"].waitForExistence(timeout: UIWait.standard),
+            "no confirmation dialog"
+        )
         app.cancelDialog()
-        XCTAssertTrue(app.staticTexts["Delete username?"].waitForNonExistence(timeout: 5), "the dialog stayed open")
-        XCTAssertTrue(app.staticTexts["username-link"].waitForExistence(timeout: 5), "Cancel deleted the username")
+        XCTAssertTrue(
+            app.staticTexts["Delete username?"].waitForNonExistence(timeout: UIWait.standard),
+            "the dialog stayed open"
+        )
+        XCTAssertTrue(
+            app.staticTexts["username-link"].waitForExistence(timeout: UIWait.standard),
+            "Cancel deleted the username"
+        )
     }
 
     @MainActor
@@ -111,7 +120,10 @@ final class UsernameUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(back.frame.height, 44)
         back.tap()
 
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Back did not pop Username")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Back did not pop Username"
+        )
     }
 
     // MARK: - New message lookup
@@ -124,7 +136,7 @@ final class UsernameUITests: XCTestCase {
         app.buttons["chats-new-message"].tap()
 
         let field = app.textFields["new-message-username"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "New message never opened")
+        XCTAssertTrue(field.waitForExistence(timeout: UIWait.standard), "New message never opened")
         let find = app.buttons["new-message-find"]
         XCTAssertFalse(find.isEnabled, "Find is enabled with an empty field")
         field.tap()
@@ -133,7 +145,7 @@ final class UsernameUITests: XCTestCase {
         find.tap()
 
         let error = app.staticTexts["new-message-lookup-error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 5), "the unknown username was not reported")
+        XCTAssertTrue(error.waitForExistence(timeout: UIWait.standard), "the unknown username was not reported")
         XCTAssertEqual(error.label, "No one has that username")
         XCTAssertTrue(field.exists, "the sheet closed on an unknown username")
     }
@@ -154,9 +166,12 @@ final class UsernameUITests: XCTestCase {
         let app = launch()
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]
-        XCTAssertTrue(privacy.waitForExistence(timeout: 5), "Privacy row never appeared")
+        XCTAssertTrue(privacy.waitForExistence(timeout: UIWait.standard), "Privacy row never appeared")
         privacy.tap()
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Privacy never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Privacy never opened"
+        )
         return app
     }
 
@@ -170,10 +185,13 @@ final class UsernameUITests: XCTestCase {
     @MainActor
     private static func tapUsernameRow(in app: XCUIApplication) {
         let row = app.buttons["privacy-row-username"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "the Username row never loaded")
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "the Username row never loaded")
         XCTAssertEqual(row.value as? String, "rowan.42")
         row.tap()
-        XCTAssertTrue(app.staticTexts["title-username"].waitForExistence(timeout: 5), "Username never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-username"].waitForExistence(timeout: UIWait.standard),
+            "Username never opened"
+        )
     }
 
     /// Swipes the Username scroll view up (at most four times) until `element`'s whole frame is inside the
@@ -204,7 +222,7 @@ final class UsernameUITests: XCTestCase {
 @MainActor
 private extension XCUIElement {
     /// Waits (bounded) until the element's accessibility value is `expected`, on the element's own value change.
-    func waitForValue(_ expected: String, timeout: TimeInterval = 5) -> Bool {
+    func waitForValue(_ expected: String, timeout: TimeInterval = UIWait.standard) -> Bool {
         let predicate = NSPredicate(format: "value == %@", expected)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: self)
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed

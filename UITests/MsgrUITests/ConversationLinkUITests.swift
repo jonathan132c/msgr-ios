@@ -73,7 +73,7 @@ final class ConversationLinkUITests: XCTestCase {
         for tap in taps {
             Self.tapLink(tap, in: app)
             XCTAssertTrue(
-                Self.wait(for: probe, notLabel: previous, timeout: 5),
+                Self.wait(for: probe, notLabel: previous, timeout: UIWait.standard),
                 "tapping \(tap.text) handed nothing to the browser"
             )
             XCTAssertTrue(tap.opens.contains(probe.label), "tapping \(tap.text) opened \(probe.label)")
@@ -94,22 +94,22 @@ final class ConversationLinkUITests: XCTestCase {
         while attempt < 3, !reply.exists {
             attempt += 1
             outgoingBody.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.08)).press(forDuration: 1.0)
-            _ = reply.waitForExistence(timeout: 5)
+            _ = reply.waitForExistence(timeout: UIWait.probe)
         }
         XCTAssertTrue(reply.exists, "no Reply in a linked message's menu after \(attempt) long press(es)")
         XCTAssertTrue(app.buttons["message-menu-copy"].exists, "no Copy in a linked message's menu")
         reply.tap()
         let draft = Self.element("conversation-quote-draft", in: app)
-        XCTAssertTrue(draft.waitForExistence(timeout: 5), "Reply on a linked message drew no reply bar")
+        XCTAssertTrue(draft.waitForExistence(timeout: UIWait.standard), "Reply on a linked message drew no reply bar")
         app.buttons["conversation-quote-clear"].tap()
-        XCTAssertTrue(draft.waitForNonExistence(timeout: 5), "the reply bar never cleared")
+        XCTAssertTrue(draft.waitForNonExistence(timeout: UIWait.standard), "the reply bar never cleared")
 
         // Swipe the received linked bubble right from its first line ("Agenda:").
         let incomingBody = Self.element("message-body-\(Self.incomingID)", in: app)
         let start = incomingBody.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.08))
         let end = start.withOffset(CGVector(dx: 140, dy: 0))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.1)
-        XCTAssertTrue(draft.waitForExistence(timeout: 5), "swiping a linked message did not quote it")
+        XCTAssertTrue(draft.waitForExistence(timeout: UIWait.standard), "swiping a linked message did not quote it")
         XCTAssertEqual(
             Self.element("ui-test-opened-url", in: app).label,
             Self.nothingOpened,
@@ -153,7 +153,7 @@ final class ConversationLinkUITests: XCTestCase {
             return
         }
         let body = element("message-body-\(tap.messageID)", in: app)
-        XCTAssertTrue(body.waitForExistence(timeout: 5), "no body for \(tap.messageID)")
+        XCTAssertTrue(body.waitForExistence(timeout: UIWait.standard), "no body for \(tap.messageID)")
         let lineHeight = body.frame.height / CGFloat(LinkTap.bodyLines)
         let point = CGVector(dx: 24, dy: lineHeight * (CGFloat(tap.line) + 0.5))
         body.coordinate(withNormalizedOffset: .zero).withOffset(point).tap()
@@ -206,11 +206,11 @@ extension ConversationLinkUITests {
         XCTAssertTrue(body.waitForExistence(timeout: 10))
         body.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.08)).press(forDuration: 1)
         let copy = app.buttons["message-menu-copy"]
-        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertTrue(copy.waitForExistence(timeout: UIWait.standard))
         copy.tap()
 
         let composer = Self.element("conversation-composer", in: app)
-        XCTAssertTrue(composer.waitForExistence(timeout: 5))
+        XCTAssertTrue(composer.waitForExistence(timeout: UIWait.standard))
         XCTAssertFalse(app.buttons["conversation-send"].exists)
         XCTAssertTrue(composer.value as? String == "" || composer.value as? String == "Message")
         composer.tap()
@@ -219,7 +219,10 @@ extension ConversationLinkUITests {
             app.menuItems["Paste"].exists || app.buttons["Paste"].exists
         }
         XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: pasteVisible, object: app)], timeout: 5),
+            XCTWaiter.wait(
+                for: [XCTNSPredicateExpectation(predicate: pasteVisible, object: app)],
+                timeout: UIWait.standard
+            ),
             .completed
         )
         let paste = app.menuItems["Paste"].exists ? app.menuItems["Paste"] : app.buttons["Paste"]
@@ -228,7 +231,7 @@ extension ConversationLinkUITests {
         let pasted = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "value == %@", expected), object: composer
         )
-        XCTAssertEqual(XCTWaiter.wait(for: [pasted], timeout: 5), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [pasted], timeout: UIWait.standard), .completed)
         XCTAssertEqual(composer.value as? String, expected)
         XCTAssertEqual(Self.element("ui-test-opened-url", in: app).label, Self.nothingOpened)
     }

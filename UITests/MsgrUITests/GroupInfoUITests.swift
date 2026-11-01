@@ -17,7 +17,7 @@ final class GroupInfoUITests: XCTestCase {
         let name = Self.element("group-name", in: app)
         XCTAssertEqual(name.label, "Tenants Union")
         let memberLine = Self.element("group-member-line", in: app)
-        XCTAssertTrue(memberLine.waitForExistence(timeout: 5), "no member line")
+        XCTAssertTrue(memberLine.waitForExistence(timeout: UIWait.standard), "no member line")
         XCTAssertEqual(memberLine.label, "248 members · Building updates and meeting notes")
 
         let permissions = [
@@ -29,7 +29,7 @@ final class GroupInfoUITests: XCTestCase {
         var previousY = -CGFloat.greatestFiniteMagnitude
         for (identifier, title, value) in permissions {
             let row = Self.element(identifier, in: app)
-            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(identifier) is missing")
+            XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "\(identifier) is missing")
             XCTAssertEqual(row.label, title)
             XCTAssertEqual(row.value as? String, value, identifier)
             XCTAssertGreaterThan(row.frame.minY, previousY, "\(identifier) is out of the artboard's order")
@@ -48,7 +48,7 @@ final class GroupInfoUITests: XCTestCase {
 
         for member in ["you", "ines-vidal"] {
             let badge = Self.element("group-member-admin-\(member)", in: app)
-            XCTAssertTrue(badge.waitForExistence(timeout: 5), "no Admin badge on \(member)")
+            XCTAssertTrue(badge.waitForExistence(timeout: UIWait.standard), "no Admin badge on \(member)")
             XCTAssertEqual(badge.label, "Admin")
         }
         XCTAssertEqual(Self.element("group-member-name-you", in: app).label, "You")
@@ -63,7 +63,7 @@ final class GroupInfoUITests: XCTestCase {
         if !leave.isHittable {
             app.swipeUp()
         }
-        XCTAssertTrue(leave.waitForExistence(timeout: 5), "no Leave group row")
+        XCTAssertTrue(leave.waitForExistence(timeout: UIWait.standard), "no Leave group row")
         XCTAssertEqual(leave.label, "Leave group")
         XCTAssertGreaterThanOrEqual(leave.frame.height, 44)
     }
@@ -80,7 +80,7 @@ final class GroupInfoUITests: XCTestCase {
         ]
         for (identifier, label, enabled) in expected {
             let button = app.buttons[identifier]
-            XCTAssertTrue(button.waitForExistence(timeout: 5), identifier)
+            XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard), identifier)
             XCTAssertEqual(button.label, label)
             XCTAssertEqual(button.isEnabled, enabled, "\(identifier) enabled state")
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, identifier)
@@ -91,7 +91,10 @@ final class GroupInfoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["group-edit"].exists, "an admin sees no Edit")
 
         back.tap()
-        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5), "Back did not return")
+        XCTAssertTrue(
+            Self.element("conversation-title", in: app).waitForExistence(timeout: UIWait.standard),
+            "Back did not return"
+        )
     }
 
     @MainActor

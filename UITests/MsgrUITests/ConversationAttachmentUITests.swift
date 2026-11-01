@@ -163,7 +163,7 @@ final class ConversationAttachmentUITests: XCTestCase {
         for expected in ["0:42 · 1.5x", "0:42 · 2x", "0:42 · 1x"] {
             chip.tap()
             let label = NSPredicate(format: "label == %@", expected)
-            wait(for: [expectation(for: label, evaluatedWith: chip)], timeout: 5)
+            wait(for: [expectation(for: label, evaluatedWith: chip)], timeout: UIWait.standard)
         }
     }
 
@@ -190,7 +190,10 @@ final class ConversationAttachmentUITests: XCTestCase {
         line: UInt = #line
     ) {
         let matches = NSPredicate(format: "value == %@", value)
-        let result = XCTWaiter.wait(for: [test.expectation(for: matches, evaluatedWith: element)], timeout: 5)
+        let result = XCTWaiter.wait(
+            for: [test.expectation(for: matches, evaluatedWith: element)],
+            timeout: UIWait.standard
+        )
         XCTAssertEqual(result, .completed, "expected \(value), read \(element.value ?? "nil")", file: file, line: line)
     }
 

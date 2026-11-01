@@ -15,7 +15,7 @@ final class LiveMessagingUITests: XCTestCase {
         newMessage.tap()
         let field = app.textFields["new-message-username"]
         XCTAssertTrue(
-            field.waitForExistence(timeout: 5),
+            field.waitForExistence(timeout: UIWait.standard),
             "New-message button frame: \(newMessage.frame); fields: "
                 + app.textFields.allElementsBoundByIndex.map(\.identifier).joined(separator: ",")
         )
