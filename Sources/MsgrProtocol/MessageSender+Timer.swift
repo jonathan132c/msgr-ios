@@ -24,6 +24,9 @@ public extension MessageSender {
         }
         let document = ContentDocument.timerUpdate(timestamp: timestamp, expireTimerSeconds: value)
         try await submit(document, timestamp: timestamp, to: recipient)
+        // MSGR-7.5-IOS: an EXPLICIT change (0 = stop) reaches the account's other devices as a `sentSync` of the
+        // `timerUpdate`; a message expiring never does (each device runs its own countdown).
+        await syncSent(document, to: recipient, timestamp: timestamp)
         return id
     }
 }

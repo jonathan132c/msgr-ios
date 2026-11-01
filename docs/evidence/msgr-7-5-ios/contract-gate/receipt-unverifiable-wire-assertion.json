@@ -1,0 +1,62 @@
+{
+  "ticket": "MSGR-7.5-IOS",
+  "contract": "msgr-linked-account-state-v1",
+  "run": "unverifiable-wire-assertion",
+  "mutation": "consumer asserts wire facts for privacySync.appearance (per-device, never synced), for which the producer publishes none",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-7.5-IOS",
+    "--worktree",
+    "<scratch worktree-unverifiable-wire-assertion>"
+  ],
+  "exit": 2,
+  "expectedExit": 2,
+  "verdict": {
+    "key": "MSGR-7.5-IOS",
+    "contracts": [
+      {
+        "name": "msgr-linked-account-state-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": false,
+    "breaking_consumers": [],
+    "details": [
+      "msgr-linked-account-state-v1: could not run \u2014 unverifiable wire assertion(s) \u2014 publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-12.11-DESKTOP: field 'privacySync.appearance': the consumer asserts wire facts the producer publishes none for"
+    ],
+    "severity": "unknown",
+    "error": true,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-7.5-IOS",
+    "producerSource": "this round's candidate proposal (worktree contracts/msgr-7-5-ios.yaml)",
+    "producerIsUnmutatedCandidate": true,
+    "producersOfNameInStore": [],
+    "consumersOfName": [
+      "MSGR-12.11-DESKTOP"
+    ],
+    "checkerSawPair": true,
+    "consumerNamedInVerdict": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-12.11-DESKTOP",
+      "label": "expectation-fixture",
+      "record": "consumer-unverifiable-wire-assertion.yaml",
+      "sha256": "67f132d3a5d59559c0a5f20689aa07a91034f8ec951257a65c1a175494d48e6a"
+    }
+  ],
+  "sha256": {
+    "candidateProducerYaml": "dbafecc33623f65eff8d7d1ad9d79eb2a34c44f99926102a52962d06d9da4555",
+    "producerYaml": "dbafecc33623f65eff8d7d1ad9d79eb2a34c44f99926102a52962d06d9da4555",
+    "consumerYaml": "67f132d3a5d59559c0a5f20689aa07a91034f8ec951257a65c1a175494d48e6a",
+    "schemaJson": "83b69e793ab193ec756450c0e46c0edc3891c56a32684cdfb9b8f614a372b338"
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}

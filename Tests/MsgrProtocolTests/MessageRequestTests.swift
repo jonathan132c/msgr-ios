@@ -221,7 +221,10 @@ final class MessageRequestTests: XCTestCase {
 
         try await request.actions.report(conversationID: request.bobConversation)
 
+        // MSGR-7.5-IOS: the block's own-device `blockSync` first reads this account's device list (`GET /devices`,
+        // no other device here, so no sync batch); nothing else, and nothing about the wiped messages, leaves.
         let sent = bob.server.requests.dropFirst(before).map(RouteStubURLProtocol.route(of:))
+            .filter { $0 != "GET /v1/devices" }
         XCTAssertEqual(sent, [blocksRoute("PUT", alice.aci)], "nothing but the block left the device")
         XCTAssertTrue(try bob.messages.isBlocked(aci: alice.aci))
         XCTAssertEqual(

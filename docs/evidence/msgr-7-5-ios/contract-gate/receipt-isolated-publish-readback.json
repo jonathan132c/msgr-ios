@@ -1,0 +1,62 @@
+{
+  "ticket": "MSGR-7.5-IOS",
+  "contract": "msgr-linked-account-state-v1",
+  "run": "isolated-publish-readback",
+  "scope": "ISOLATED store only (<worktree>/.build/contract-gate-msgr-7-5/MSGR); the real board store is published by the workflow's Contracts phase, never by the implementer",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-7.5-IOS",
+    "--worktree",
+    "<scratch worktree-publish>",
+    "--publish"
+  ],
+  "exit": 0,
+  "verdict": {
+    "key": "MSGR-7.5-IOS",
+    "contracts": [
+      {
+        "name": "msgr-linked-account-state-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": false,
+    "breaking_consumers": [],
+    "details": [
+      "published referenced file(s) to the store: schemas/linked-account-state-v1.json"
+    ],
+    "severity": "safe",
+    "error": false,
+    "published": true,
+    "reasons": [],
+    "copied_files": [
+      "schemas/linked-account-state-v1.json"
+    ]
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-12.11-DESKTOP",
+      "label": "expectation-fixture",
+      "record": "consumer-publish.yaml",
+      "sha256": "8008bfb2cb7e1c96cada27a4697fe474004f2f9a22275d90381a3965a4547485"
+    }
+  ],
+  "sha256": {
+    "candidateProducerYaml": "dbafecc33623f65eff8d7d1ad9d79eb2a34c44f99926102a52962d06d9da4555",
+    "schemaJson": "83b69e793ab193ec756450c0e46c0edc3891c56a32684cdfb9b8f614a372b338"
+  },
+  "readback": {
+    "storedRecordExists": true,
+    "storedRecordEqualsCandidate": true,
+    "storedRecordSha256": "c2a9d914431ca6db4d8eadcc983e10cf93dc43b54c709b1c69f79d653a3b4cbe",
+    "storedSchemaExists": true,
+    "storedSchemaSha256": "83b69e793ab193ec756450c0e46c0edc3891c56a32684cdfb9b8f614a372b338",
+    "storedSchemaEqualsCandidate": true,
+    "producersOfNameAfterPublish": [
+      "MSGR-7.5-IOS"
+    ],
+    "untouchedPublishedRecords": true
+  },
+  "passed": true
+}

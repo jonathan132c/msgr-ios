@@ -43,21 +43,34 @@ public struct ConversationRequestActions: Sendable {
         return try await sender.sendHeldDeliveryReceipts(conversationID: conversationID)
     }
 
-    /// Block: `PUT /accounts/blocks/{aci}`, then the local flag.
+    /// Block: `PUT /accounts/blocks/{aci}`, then the local flag, then (MSGR-7.5-IOS) a `blockSync` to this account's
+    /// other devices — only after the server's 2xx, and never failing the block.
     public func block(conversationID: String) async throws(MessageSendFailure) {
-        let aci = try storage { try messages.recipientAci(conversationID: conversationID) }
-        try await network { () async throws(MsgrAPIError) in try await client.block(aci: aci) }
-        try storage { try conversations.setBlocked(true, conversationID: conversationID) }
+        try await setBlocked(true, conversationID: conversationID)
     }
 
-    /// Unblock: `DELETE /accounts/blocks/{aci}`, then the local flag is cleared.
+    /// Unblock: `DELETE /accounts/blocks/{aci}`, then the local flag is cleared, then a `blockSync` (MSGR-7.5-IOS).
     public func unblock(conversationID: String) async throws(MessageSendFailure) {
+        try await setBlocked(false, conversationID: conversationID)
+    }
+
+    private func setBlocked(_ blocked: Bool, conversationID: String) async throws(MessageSendFailure) {
         let aci = try storage { try messages.recipientAci(conversationID: conversationID) }
-        try await network { () async throws(MsgrAPIError) in try await client.unblock(aci: aci) }
-        try storage { try conversations.setBlocked(false, conversationID: conversationID) }
+        try await network { () async throws(MsgrAPIError) in
+            if blocked {
+                try await client.block(aci: aci)
+            } else {
+                try await client.unblock(aci: aci)
+            }
+        }
+        let timestamp = await sender.accountStateTimestamp()
+        try storage { try conversations.setBlocked(blocked, conversationID: conversationID, at: timestamp) }
+        await sender.syncAccountState(.blockSync(timestamp: timestamp, peerAci: aci.lowercased(), blocked: blocked))
     }
 
     /// Report: the block `PUT`, then — locally only — block, delete the conversation's messages and record the report.
+    /// MSGR-7.5-IOS: the BLOCK is account-wide (the server holds it), so it is synced as a `blockSync`; the message
+    /// wipe and the report are a local-only conversation deletion and are never synced.
     public func report(conversationID: String) async throws(MessageSendFailure) {
         let aci = try storage { try messages.recipientAci(conversationID: conversationID) }
         try await network { () async throws(MsgrAPIError) in try await client.block(aci: aci) }
@@ -70,6 +83,9 @@ public struct ConversationRequestActions: Sendable {
                 attachmentFiles: messages.attachmentFiles
             )
         }
+        let timestamp = await sender.accountStateTimestamp()
+        try storage { try conversations.setBlocked(true, conversationID: conversationID, at: timestamp) }
+        await sender.syncAccountState(.blockSync(timestamp: timestamp, peerAci: aci.lowercased(), blocked: true))
     }
 
     /// The launch reconcile: `GET /accounts/blocks`, then the local flags are made to match it (server wins).
