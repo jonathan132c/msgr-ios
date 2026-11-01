@@ -140,11 +140,71 @@
       "tests": [
         "MsgrUITests/Call*"
       ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrCalls/**"
+      ],
+      "tests": [
+        "MsgrUITests/Call*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrRegistration/**"
+      ],
+      "tests": [
+        "MsgrUITests/Registration*",
+        "MsgrUITests/Username*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/**"
+      ],
+      "tests": [
+        "MsgrUITests/TabBar*",
+        "MsgrUITests/Chat*",
+        "MsgrUITests/Conversation*",
+        "MsgrUITests/Privacy*",
+        "MsgrUITests/Call*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrProtocol/**",
+        "Sources/MsgrStorage/**",
+        "Sources/MsgrCore/**",
+        "Sources/MsgrAPI/**",
+        "Sources/MsgrSecurity/**"
+      ],
+      "tests": [
+        "MsgrUITests/Conversation*",
+        "MsgrUITests/Chat*",
+        "MsgrUITests/MessageRequest*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrDesign/**"
+      ],
+      "tests": [
+        "MsgrUITests/Conversation*",
+        "MsgrUITests/Chat*",
+        "MsgrUITests/TabBar*"
+      ]
     }
   ],
   "safePaths": [
     "docs/**",
-    "README.md"
+    "README.md",
+    "*.md",
+    "Tests/**",
+    "contracts/**",
+    ".github/**",
+    "scripts/ci/fixtures/**",
+    "scripts/ci/format-portability.py",
+    ".gitignore"
   ],
   "fullOnly": [
     "MsgrUITests/LiveMessagingUITests",

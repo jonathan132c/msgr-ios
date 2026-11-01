@@ -28,6 +28,11 @@
             AppSwitcherShield.install()
             #if DEBUG
                 UITestSoftwareKeyboard.keepVisibleIfRequested()
+                // A UI-test launch runs with UIKit animations off: XCTest waits for every animation to settle before
+                // it acts, and no test asserts on motion. `ShellView` turns the SwiftUI half off the same way.
+                if UITestLaunchMode.isActive() {
+                    UIView.setAnimationsEnabled(false)
+                }
             #endif
             if DeliveryHub.resolve() != nil {
                 application.registerForRemoteNotifications()

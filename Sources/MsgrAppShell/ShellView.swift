@@ -191,6 +191,7 @@ public struct ShellView: View {
         .onOpenURL(perform: openInviteLink)
         .overlay(alignment: .bottomTrailing) { uiTestProbe }
         .overlay(alignment: .leading) { uiTestCallProbe }
+        .modifier(UITestAnimationsOff())
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
         .preferredColorScheme(.dark)
     }
