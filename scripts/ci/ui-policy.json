@@ -130,7 +130,8 @@
         "MsgrUITests/Username*",
         "MsgrUITests/BackupSetup*",
         "MsgrUITests/LinkedDevices*",
-        "MsgrUITests/HistoryTransfer*"
+        "MsgrUITests/HistoryTransfer*",
+        "MsgrUITests/ProfileAvatar*"
       ]
     },
     {
@@ -167,7 +168,8 @@
         "MsgrUITests/Chat*",
         "MsgrUITests/Conversation*",
         "MsgrUITests/Privacy*",
-        "MsgrUITests/Call*"
+        "MsgrUITests/Call*",
+        "MsgrUITests/ProfileAvatar*"
       ]
     },
     {
