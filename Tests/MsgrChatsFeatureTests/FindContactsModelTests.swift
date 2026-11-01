@@ -6,21 +6,49 @@ import XCTest
 /// only what limited access shares, and opens the chosen contact's conversation.
 @MainActor
 final class FindContactsModelTests: XCTestCase {
-    private static let mara = DiscoveredContact(aci: "8c4a2e6b-1f3d-4a5b-9c7d-0e1f2a3b4c5d", displayName: "Mara")
-    private static let ada = DiscoveredContact(aci: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", displayName: "ada")
+    private static let mara = DiscoveredContact(
+        aci: "8c4a2e6b-1f3d-4a5b-9c7d-0e1f2a3b4c5d",
+        displayName: "Mara",
+        contactName: "Mara"
+    )
+    private static let ada = DiscoveredContact(
+        aci: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+        displayName: "ada",
+        contactName: "ada"
+    )
 
     private var settingsOpened = 0
     private var opened: [String] = []
+    private var openedNames: [String?] = []
 
     private func makeModel(_ discovery: FakeContactDiscovery) -> FindContactsModel {
         FindContactsModel(
             discovering: discovery,
             openSettings: { [unowned self] in settingsOpened += 1 },
-            open: { [unowned self] aci in
+            open: { [unowned self] aci, contactName in
                 opened.append(aci)
+                openedNames.append(contactName)
                 return "conversation-\(aci)"
             }
         )
+    }
+
+    /// MSGR-2.12-IOS: choosing hands the store the contact's address-book name, and a nameless contact's picker
+    /// placeholder is never handed on as a name.
+    func testChoosingPassesTheContactNameButNeverThePlaceholder() async {
+        let nameless = DiscoveredContact(
+            aci: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+            displayName: "Contact on msgr",
+            contactName: nil
+        )
+        let model = makeModel(FakeContactDiscovery(.authorized, found: [Self.mara, nameless]))
+        await model.start()
+
+        XCTAssertEqual(model.choose(Self.mara), "conversation-\(Self.mara.aci)")
+        XCTAssertEqual(model.choose(nameless), "conversation-\(nameless.aci)")
+
+        XCTAssertEqual(opened, [Self.mara.aci, nameless.aci])
+        XCTAssertEqual(openedNames, ["Mara", nil])
     }
 
     func testNotDeterminedExplainsFirstAndPromptsOnlyOnContinue() async {

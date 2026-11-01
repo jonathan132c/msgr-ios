@@ -309,6 +309,9 @@ enum MsgrMigrations {
         // MSGR-7.5-IOS: the account-state sync tables, appended after every shipped migration (so after
         // v16_profile_versions).
         registerAccountState(&migrator)
+        // MSGR-2.12-IOS: the chosen contact's name as the display-name fallback, appended after every shipped
+        // migration (so after v16_account_state).
+        registerContactNames(&migrator)
         return migrator
     }
 }
@@ -341,5 +344,6 @@ extension MsgrMigrations {
         "v15_folder_index",
         "v16_profile_versions",
         "v16_account_state",
+        "v16_contact_names",
     ]
 }

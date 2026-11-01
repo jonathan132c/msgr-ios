@@ -38,6 +38,8 @@ private let shippedMigrationOrder = [
     "v16_profile_versions",
     // MSGR-7.5-IOS: the account-state sync tables, appended after every shipped migration.
     "v16_account_state",
+    // MSGR-2.12-IOS: the chosen contact's name, appended after every shipped migration (so after v16_account_state).
+    "v16_contact_names",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

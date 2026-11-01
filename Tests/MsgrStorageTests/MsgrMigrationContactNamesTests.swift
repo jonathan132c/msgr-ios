@@ -1,0 +1,70 @@
+import Foundation
+import GRDB
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-2.12-IOS: `v16_contact_names` adds the nullable `peer_profiles.contact_name` (the chosen contact's address-book
+/// name, the last display-name fallback). A fresh install and an upgraded v15 database both have it; an upgrade keeps
+/// every existing row, reads NULL for it and changes no title; it follows every shipped migration.
+final class MsgrMigrationContactNamesTests: XCTestCase {
+    private var directory: URL?
+
+    override func setUpWithError() throws {
+        directory = try Fixture.tempDirectory()
+    }
+
+    override func tearDownWithError() throws {
+        if let directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    private func openQueue() throws -> DatabaseQueue {
+        try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
+    }
+
+    func testAFreshInstallHasANullableContactNameColumn() throws {
+        let queue = try openQueue()
+        try MsgrMigrations.migrator.migrate(queue)
+
+        let column = try queue.read { db in try db.columns(in: "peer_profiles").first { $0.name == "contact_name" } }
+        let found = try XCTUnwrap(column, "no peer_profiles.contact_name")
+        XCTAssertFalse(found.isNotNull)
+        XCTAssertEqual(found.type.uppercased(), "TEXT")
+    }
+
+    func testAnUpgradeKeepsEveryPeerAndTitleAndReadsNoContactName() throws {
+        let queue = try openQueue()
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v15_folder_index")
+        try queue.write { db in
+            try db.execute(sql: """
+            INSERT INTO peer_profiles (aci, name, username) VALUES ('p1', 'Mara', 'mara.42'), ('p2', NULL, NULL);
+            INSERT INTO conversations (id, kind, recipient_aci, title) VALUES
+                ('c1', 'direct', 'p1', 'Mara'), ('c2', 'direct', 'p2', NULL);
+            """)
+        }
+
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.read { db in
+            let rows = try Row.fetchAll(
+                db,
+                sql: "SELECT aci, name, username, contact_name FROM peer_profiles ORDER BY aci"
+            )
+            XCTAssertEqual(rows.map { $0["aci"] as String }, ["p1", "p2"])
+            XCTAssertEqual(rows.map { $0["name"] as String? }, ["Mara", nil])
+            XCTAssertEqual(rows.map { $0["username"] as String? }, ["mara.42", nil])
+            XCTAssertEqual(rows.map { $0["contact_name"] as String? }, [nil, nil], "the upgrade invented a name")
+            let titles = try String?.fetchAll(db, sql: "SELECT title FROM conversations ORDER BY id")
+            XCTAssertEqual(titles, ["Mara", nil], "the upgrade changed a title")
+        }
+    }
+
+    func testItFollowsEveryShippedMigration() {
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v16_contact_names")
+        XCTAssertEqual(
+            Array(MsgrMigrations.identifiers.suffix(4)),
+            ["v15_folder_index", "v16_profile_versions", "v16_account_state", "v16_contact_names"]
+        )
+    }
+}
