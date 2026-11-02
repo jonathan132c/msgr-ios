@@ -96,8 +96,8 @@ final class RemoteAlertDeliveryTests: XCTestCase {
     }
 
     /// MSGR-4.20-IOS: with "Show message text" on, an alert push's drain posts the decrypted text as the banner body
-    /// (silently, beside the relay's generic alert), and turning the setting off is honoured by the very next push on the
-    /// same running model — no restart.
+    /// (silently, beside the relay's generic alert), and turning the setting off is honoured by the very next push on
+    /// the same running model — no restart.
     func testARemoteAlertDrainPostsThePreviewTextWhenShowMessageTextIsOn() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
