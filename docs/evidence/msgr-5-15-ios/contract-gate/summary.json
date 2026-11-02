@@ -1,0 +1,126 @@
+{
+  "ticket": "MSGR-5.15-IOS",
+  "candidateConsumerSha256": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e",
+  "runs": [
+    {
+      "run": "green-msgr-server-attachment-upload-url-request-v1",
+      "exit": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "run": "breaking-required-field-removed-msgr-server-attachment-upload-url-request-v1",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "green-msgr-server-attachment-upload-url-response-v1",
+      "exit": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "run": "breaking-required-field-removed-msgr-server-attachment-upload-url-response-v1",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "green-msgr-server-attachment-blob-put-v1",
+      "exit": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "run": "breaking-required-field-removed-msgr-server-attachment-blob-put-v1",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "green-msgr-server-attachment-download-url-response-v1",
+      "exit": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "run": "breaking-required-field-removed-msgr-server-attachment-download-url-response-v1",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "green-attachment-pointer",
+      "exit": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "run": "breaking-required-field-removed-attachment-pointer",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "green-content-document-attachment",
+      "exit": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "run": "breaking-required-field-removed-content-document-attachment",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "green-chunked-aead-v1",
+      "exit": 0,
+      "expected": 0,
+      "passed": true
+    },
+    {
+      "run": "breaking-required-field-removed-chunked-aead-v1",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "breaking-wire-name-mismatch-producer-attachment-pointer",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "breaking-wire-name-mismatch-consumer-download-url",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "boundary-nullable-required-key",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "boundary-nullable-tolerated-file-name",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "boundary-optional-upload-headers",
+      "exit": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "run": "unverifiable-wire-assertion-chunked-aead",
+      "exit": 2,
+      "expected": 2,
+      "passed": true
+    }
+  ]
+}

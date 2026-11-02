@@ -60,7 +60,10 @@
 
         private func pickLibrary(_ item: PhotosPickerItem) async {
             guard let data = try? await item.loadTransferable(type: Data.self) else { return }
-            let type = item.supportedContentTypes.first { $0.conforms(to: .image) }
+            // MSGR-5.15-IOS: an animated GIF is offered as image/gif when Photos has it, so it is sent as a GIF (the
+            // send path also recognises a GIF by its bytes, whatever the declared type).
+            let type = item.supportedContentTypes.first { $0.conforms(to: .gif) }
+                ?? item.supportedContentTypes.first { $0.conforms(to: .image) }
             model.pickAttachment(
                 AttachmentDraft(
                     content: .data(data),

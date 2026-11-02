@@ -118,7 +118,7 @@ key that opens them travels **only here**, inside the Signal-encrypted envelope;
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `attachmentId` | string | The server-minted id from `POST /v1/attachments/upload-url` (a lowercase UUID). The receiver fetches `GET /v1/attachments/{attachmentId}/download-url`. |
-| `contentType` | string | The MIME type. Images are always `image/jpeg` (re-encoded without metadata); a voice message is `audio/mp4` (AAC in `.m4a`). |
+| `contentType` | string | The MIME type. Images are always `image/jpeg` (re-encoded without metadata), except a GIF (recognised by its bytes), which is `image/gif`: re-encoded as a GIF keeping only its frames, delays and loop count (MSGR-5.15-IOS); a voice message is `audio/mp4` (AAC in `.m4a`). This field travels only inside the encrypted document — the relay and the object store never see a content type. |
 | `digest` | base64 | SHA-256 of the **ciphertext** (32 bytes). The receiver verifies it before decrypting anything. |
 | `duration` | integer, optional | A voice message's length in **milliseconds**. |
 | `fileName` | string, optional | The original name, for files (images carry `.jpg`). |

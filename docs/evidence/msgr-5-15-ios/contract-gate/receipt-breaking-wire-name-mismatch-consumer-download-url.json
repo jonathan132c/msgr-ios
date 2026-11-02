@@ -1,0 +1,86 @@
+{
+  "ticket": "MSGR-5.15-IOS",
+  "contract": "msgr-server-attachment-download-url-response-v1",
+  "run": "breaking-wire-name-mismatch-consumer-download-url",
+  "mutation": "the CONSUMER decodes downloadUrl as `downloadURL`; the producer serializes `downloadUrl`",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-1.15-SERVER"
+  ],
+  "exit": 1,
+  "expectedExit": 1,
+  "expectedCandidateBreaking": true,
+  "verdict": {
+    "key": "MSGR-1.15-SERVER",
+    "contracts": [
+      {
+        "name": "msgr-server-attachment-upload-url-request-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-attachment-upload-url-response-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-attachment-blob-put-v1",
+        "type": "mock"
+      },
+      {
+        "name": "msgr-server-attachment-download-url-response-v1",
+        "type": "mock"
+      }
+    ],
+    "breaking": true,
+    "breaking_consumers": [
+      "MSGR-5.15-IOS"
+    ],
+    "details": [
+      "MSGR-5.15-IOS: field 'downloadUrl': producer serializes it as 'downloadUrl' but the consumer decodes 'downloadURL'"
+    ],
+    "severity": "breaking",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-1.15-SERVER",
+    "producerSource": "published store record, unchanged",
+    "producersOfNameInStore": [
+      "MSGR-1.15-SERVER"
+    ],
+    "consumer": "MSGR-5.15-IOS",
+    "consumerSource": "this round's candidate proposal (worktree contracts/msgr-5-15-ios.yaml, deliberately mutated)",
+    "consumersOfName": [
+      "MSGR-5.14-ANDROID",
+      "MSGR-5.15-IOS"
+    ],
+    "checkerSawPair": true,
+    "candidateNamedBreaking": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-5.14-ANDROID",
+      "label": "registered-store",
+      "record": "contracts/msgr-5-14-android.yaml",
+      "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+    },
+    {
+      "consumer": "MSGR-5.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "contracts/msgr-5-15-ios.yaml",
+      "sha256": "30f21858a8455735dcf3528ca358f6064f3ae79f47ff7e3d2437fd100284b0e7"
+    }
+  ],
+  "sha256": {
+    "candidateConsumerYaml": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e",
+    "consumerYamlChecked": "30f21858a8455735dcf3528ca358f6064f3ae79f47ff7e3d2437fd100284b0e7",
+    "publishedProducerYaml": "6fedbea3332f8b2d82e5a087c843749a2cfccf71ae7fdf1cf4db1a25990ceff8",
+    "producerYamlChecked": "6fedbea3332f8b2d82e5a087c843749a2cfccf71ae7fdf1cf4db1a25990ceff8",
+    "schema": null
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}

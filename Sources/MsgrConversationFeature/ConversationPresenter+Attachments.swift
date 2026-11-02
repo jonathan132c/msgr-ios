@@ -8,6 +8,10 @@ public struct AttachmentRowContent: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         /// A stored photo: its decrypted thumbnail.
         case photo
+        /// A stored `image/gif` (MSGR-5.15-IOS): played by `AnimatedGIFView`, looping. `name` and `size` are the
+        /// generic file row it falls back to when its bytes do not decode as a GIF (`ConversationPresenter
+        /// .gifFallback`).
+        case gif(name: String, size: String)
         /// A view-once photo: the dashed 48 pt bubble; `openable` while an incoming one is stored and not yet opened.
         case viewOnce(openable: Bool)
         /// A voice message: play button, 24 bars, and the chip ("0:42 · 1x").
@@ -39,6 +43,10 @@ public struct AttachmentRowContent: Equatable, Sendable {
 public extension ConversationPresenter {
     /// A photo bubble's label.
     static let photoText = "Photo"
+    /// An animated GIF's label (MSGR-5.15-IOS).
+    static let gifText = "GIF"
+    /// The content type drawn by the animated GIF component.
+    static let gifContentType = "image/gif"
     /// An unopened view-once photo.
     static let viewOnceText = "View-once photo"
     /// The receiver's view-once photo after it was opened (and deleted).
@@ -124,6 +132,13 @@ public extension ConversationPresenter {
             break
         }
         switch descriptor.presentation {
+        case .image where Self.isGIF(descriptor):
+            // MSGR-5.15-IOS: the animated component, carrying the generic file row it falls back to.
+            return AttachmentRowContent(
+                position: position,
+                kind: .gif(name: Self.fileName(descriptor.fileName), size: fileSize(descriptor.size)),
+                label: Self.gifText
+            )
         case .image:
             return AttachmentRowContent(position: position, kind: .photo, label: Self.photoText)
         case .voice:
@@ -173,9 +188,27 @@ public extension ConversationPresenter {
         }
     }
 
-    /// "Photo", "Voice message" or the file's name.
+    /// Whether `descriptor` is an animated GIF by its declared type (decoding decides later whether it plays).
+    static func isGIF(_ descriptor: AttachmentDescriptor) -> Bool {
+        descriptor.contentType.lowercased() == gifContentType
+    }
+
+    /// The generic file row a `.gif` row degrades to when its bytes do not decode as a GIF (MSGR-5.15-IOS): the same
+    /// icon / name / size row as any other file, never the animated component and never a crash. Nil for any other
+    /// kind. Distinct from `.unavailable`, which is a download whose digest or tag did not verify.
+    static func gifFallback(_ content: AttachmentRowContent) -> AttachmentRowContent? {
+        guard case let .gif(name, size) = content.kind else { return nil }
+        return AttachmentRowContent(
+            position: content.position,
+            kind: .file(name: name, size: size),
+            label: "\(name), \(size)"
+        )
+    }
+
+    /// "Photo", "GIF", "Voice message" or the file's name.
     private func summary(_ descriptor: AttachmentDescriptor) -> String {
         switch descriptor.presentation {
+        case .image where Self.isGIF(descriptor): Self.gifText
         case .image: Self.photoText
         case .voice: Self.voiceText
         case .file: Self.fileName(descriptor.fileName)

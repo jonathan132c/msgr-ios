@@ -1,0 +1,57 @@
+key: MSGR-1.15-SERVER
+exposes:
+- name: msgr-server-attachment-upload-url-request-v1
+  type: mock
+  spec:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+- name: msgr-server-attachment-upload-url-response-v1
+  type: mock
+  spec:
+    fields:
+    - attachmentId
+    - uploadUrl
+    - uploadHeaders
+    wire:
+      attachmentId:
+        name: attachmentId
+        nullable: false
+        optional: false
+      uploadUrl:
+        name: uploadUrl
+        nullable: false
+        optional: false
+      uploadHeaders:
+        name: uploadHeaders
+        nullable: false
+        optional: true
+      uploadHeaders.content-length:
+        name: content-length
+        nullable: false
+        optional: false
+- name: msgr-server-attachment-blob-put-v1
+  type: mock
+  spec:
+    fields:
+    - content-length
+    wire:
+      content-length:
+        name: content-length
+        nullable: false
+        optional: false
+- name: msgr-server-attachment-download-url-response-v1
+  type: mock
+  spec:
+    fields:
+    - downloadUrl
+    wire:
+      downloadUrl:
+        name: downloadUrl
+        nullable: false
+        optional: false
+dependsOn: []
