@@ -1,0 +1,147 @@
+key: MSGR-5.4-ANDROID
+exposes:
+- name: upload-url-request
+  type: mock
+  spec:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+- name: upload-url-response
+  type: mock
+  spec:
+    fields:
+    - attachmentId
+    - uploadUrl
+    - uploadHeaders
+    wire:
+      attachmentId:
+        name: attachmentId
+        nullable: false
+        optional: false
+      uploadUrl:
+        name: uploadUrl
+        nullable: false
+        optional: false
+      uploadHeaders:
+        name: uploadHeaders
+        nullable: false
+        optional: false
+      uploadHeaders.content-length:
+        name: content-length
+        nullable: false
+        optional: false
+- name: blob-put
+  type: mock
+  spec:
+    fields:
+    - content-length
+    wire:
+      content-length:
+        name: Content-Length
+        nullable: false
+        optional: false
+- name: download-url-response
+  type: mock
+  spec:
+    fields:
+    - downloadUrl
+    wire:
+      downloadUrl:
+        name: downloadUrl
+        nullable: false
+        optional: false
+- name: attachment-pointer
+  type: mock
+  spec:
+    fields:
+    - attachmentId
+    - key
+    - nonce
+    - digest
+    - size
+    - contentType
+    - fileName
+    - duration
+    - viewOnce
+    - width
+    - height
+    wire:
+      attachmentId:
+        name: attachmentId
+        nullable: false
+        optional: false
+      key:
+        name: key
+        nullable: false
+        optional: false
+      nonce:
+        name: nonce
+        nullable: false
+        optional: false
+      digest:
+        name: sha256
+        nullable: false
+        optional: false
+      size:
+        name: size
+        nullable: false
+        optional: false
+      contentType:
+        name: contentType
+        nullable: false
+        optional: false
+      fileName:
+        name: fileName
+        nullable: false
+        optional: true
+      duration:
+        name: duration
+        nullable: false
+        optional: true
+      viewOnce:
+        name: viewOnce
+        nullable: false
+        optional: false
+      width:
+        name: width
+        nullable: false
+        optional: true
+      height:
+        name: height
+        nullable: false
+        optional: true
+- name: content-document-attachment
+  type: mock
+  spec:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - attachments
+    - expireTimerSeconds
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      attachments:
+        name: attachments
+        nullable: false
+        optional: false
+      expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: true
+dependsOn: []

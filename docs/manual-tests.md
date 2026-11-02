@@ -196,6 +196,32 @@ can produce it on a simulator.
   (`xattr -l` shows `com.apple.metadata:com_apple_backup_excludeItem`), and the view-once photo's file is gone.
 - Nothing about the attachments (keys, URLs, file names) appears in the Xcode console or the device log.
 
+## MSGR-5.15-IOS — two-device animated GIF round trip
+
+Optional live check, same setup as "MSGR-5.5-IOS — two-device photo, voice and view-once round trip".
+`AttachmentGIFSendTests` (ciphertext-only upload, `image/gif` only inside the envelope), `GIFSanitizerTests`,
+`GIFFrameDecoderTests`, `ConversationGIFRenderingTests` (the animated kind, the malformed-bytes file fallback) and
+`AttachmentExpiryTests` (the GIF's ciphertext removed at timer expiry) prove the logic in-process on every
+`swift test`. What they cannot show — and what this check is for — is the looping playback on a real screen and the
+type Photos hands over for an animated GIF.
+
+**Actions**
+
+1. Do steps 1–3 of "MSGR-4.6-IOS — two-device text round trip" (A and B registered, A's conversation with B open).
+2. On A: **Add attachment** → **Photo Library** → pick an animated GIF → **Send**. Repeat with **File** → a `.gif`
+   from Files.
+3. On the server, download the new objects (`aws s3 cp s3://<bucket>/<key> obj`) and run `head -c 6 obj | xxd`.
+4. Watch the message arrive on B; turn on Settings → Accessibility → Motion → Reduce Motion and look again.
+5. Send B a file named `broken.gif` whose bytes are `GIF89a` followed by garbage.
+
+**Expected**
+
+- Step 3: the object does not start with `GIF87a` / `GIF89a`, and no request to the relay names `image/gif`.
+- Step 4: the GIF plays inline on both devices, looping as the original does; with Reduce Motion on, only its first
+  frame shows. A tap opens the image viewer.
+- Step 5: the send path refuses bytes that do not decode as a GIF ("Message not sent"); a received undecodable GIF
+  (e.g. from another client) shows the file row with its name and size, and the conversation stays usable.
+
 ## MSGR-5.13-IOS — two-device link-preview round trip
 
 Optional live check against a local msgr-server with the attachment routes and an object store, plus a public https

@@ -1,0 +1,106 @@
+{
+  "ticket": "MSGR-5.15-IOS",
+  "contract": "attachment-pointer",
+  "run": "green-attachment-pointer",
+  "mutation": "the published producer record against the candidate consumer",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-5.4-ANDROID"
+  ],
+  "exit": 0,
+  "expectedExit": 0,
+  "expectedCandidateBreaking": false,
+  "verdict": {
+    "key": "MSGR-5.4-ANDROID",
+    "contracts": [
+      {
+        "name": "upload-url-request",
+        "type": "mock"
+      },
+      {
+        "name": "upload-url-response",
+        "type": "mock"
+      },
+      {
+        "name": "blob-put",
+        "type": "mock"
+      },
+      {
+        "name": "download-url-response",
+        "type": "mock"
+      },
+      {
+        "name": "attachment-pointer",
+        "type": "mock"
+      },
+      {
+        "name": "content-document-attachment",
+        "type": "mock"
+      }
+    ],
+    "breaking": false,
+    "breaking_consumers": [],
+    "details": [
+      "blob-put: no consumers in the store \u2014 nothing can break"
+    ],
+    "severity": "safe",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-5.4-ANDROID",
+    "producerSource": "published store record, unchanged",
+    "producersOfNameInStore": [
+      "MSGR-5.4-ANDROID"
+    ],
+    "consumer": "MSGR-5.15-IOS",
+    "consumerSource": "this round's candidate proposal (worktree contracts/msgr-5-15-ios.yaml, unchanged)",
+    "consumersOfName": [
+      "MSGR-5.13-IOS",
+      "MSGR-5.14-ANDROID",
+      "MSGR-5.15-IOS",
+      "MSGR-5.5-IOS"
+    ],
+    "checkerSawPair": true,
+    "candidateNamedBreaking": false,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-5.13-IOS",
+      "label": "registered-store",
+      "record": "contracts/msgr-5-13-ios.yaml",
+      "sha256": "af8f1ee0b2748e7fb2fdfb35914004428e1e49ce336b8a37ff46724a17c80c6b"
+    },
+    {
+      "consumer": "MSGR-5.14-ANDROID",
+      "label": "registered-store",
+      "record": "contracts/msgr-5-14-android.yaml",
+      "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+    },
+    {
+      "consumer": "MSGR-5.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "contracts/msgr-5-15-ios.yaml",
+      "sha256": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e"
+    },
+    {
+      "consumer": "MSGR-5.5-IOS",
+      "label": "registered-store",
+      "record": "contracts/msgr-5-5-ios.yaml",
+      "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+    }
+  ],
+  "sha256": {
+    "candidateConsumerYaml": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e",
+    "consumerYamlChecked": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e",
+    "publishedProducerYaml": "c7b55edf82850347452af6dc0faa1c41677c4c80545d319ce6db35a6cbae9738",
+    "producerYamlChecked": "c7b55edf82850347452af6dc0faa1c41677c4c80545d319ce6db35a6cbae9738",
+    "schema": null
+  },
+  "passed": true,
+  "countsAsCompatibility": true
+}

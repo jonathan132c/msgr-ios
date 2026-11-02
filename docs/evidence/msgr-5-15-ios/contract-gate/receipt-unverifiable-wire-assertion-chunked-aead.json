@@ -1,0 +1,87 @@
+{
+  "ticket": "MSGR-5.15-IOS",
+  "contract": "chunked-aead-v1",
+  "run": "unverifiable-wire-assertion-chunked-aead",
+  "mutation": "the CONSUMER asserts a wire fact for chunked-aead-v1.algorithm, for which the producer publishes no `wire:` block \u2014 unverifiable, exit 2, never a pass",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-5.5-IOS"
+  ],
+  "exit": 2,
+  "expectedExit": 2,
+  "expectedCandidateBreaking": false,
+  "verdict": {
+    "key": "MSGR-5.5-IOS",
+    "contracts": [
+      {
+        "name": "chunked-aead-v1",
+        "type": "mock"
+      },
+      {
+        "name": "upload-url-request",
+        "type": "mock"
+      }
+    ],
+    "breaking": false,
+    "breaking_consumers": [],
+    "details": [
+      "chunked-aead-v1: could not run \u2014 unverifiable wire assertion(s) \u2014 publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-5.15-IOS: field 'algorithm': the consumer asserts wire facts the producer publishes none for"
+    ],
+    "severity": "unknown",
+    "error": true,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-5.5-IOS",
+    "producerSource": "published store record, unchanged",
+    "producersOfNameInStore": [
+      "MSGR-5.5-IOS"
+    ],
+    "consumer": "MSGR-5.15-IOS",
+    "consumerSource": "this round's candidate proposal (worktree contracts/msgr-5-15-ios.yaml, deliberately mutated)",
+    "consumersOfName": [
+      "MSGR-14.10-DESKTOP",
+      "MSGR-5.14-ANDROID",
+      "MSGR-5.15-IOS"
+    ],
+    "checkerSawPair": true,
+    "candidateNamedBreaking": false,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-14.10-DESKTOP",
+      "label": "registered-store",
+      "record": "contracts/msgr-14-10-desktop.yaml",
+      "sha256": "7abb113177cee9b2ca57b6ccbb79838345385636537eb39ca51e326892ab79f2"
+    },
+    {
+      "consumer": "MSGR-5.14-ANDROID",
+      "label": "registered-store",
+      "record": "contracts/msgr-5-14-android.yaml",
+      "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+    },
+    {
+      "consumer": "MSGR-5.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "contracts/msgr-5-15-ios.yaml",
+      "sha256": "32cfcd6f06a3c088d172dd129d4dcd82b593c8abb70fba916d31e8a6846feb0a"
+    }
+  ],
+  "sha256": {
+    "candidateConsumerYaml": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e",
+    "consumerYamlChecked": "32cfcd6f06a3c088d172dd129d4dcd82b593c8abb70fba916d31e8a6846feb0a",
+    "publishedProducerYaml": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37",
+    "producerYamlChecked": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37",
+    "schema": {
+      "path": "schemas/chunked-aead-v1.json",
+      "storeSha256": "849787ba4fdfd939a9aeb5479dd35cfed444c464f2b68412b6da5aa79bc99136",
+      "worktreeSha256": "849787ba4fdfd939a9aeb5479dd35cfed444c464f2b68412b6da5aa79bc99136"
+    }
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}

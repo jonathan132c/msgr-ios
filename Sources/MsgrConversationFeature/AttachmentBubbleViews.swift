@@ -7,8 +7,9 @@ import SwiftUI
     import AppKit
 #endif
 
-/// One file inside a message bubble (MSGR-5.5-IOS), drawn from its `AttachmentRowContent`: a photo thumbnail, the voice
-/// note row, a file row, or the "downloading" / "Couldn't open attachment" line. The view-once photo is drawn by
+/// One file inside a message bubble (MSGR-5.5-IOS), drawn from its `AttachmentRowContent`: a photo thumbnail, an
+/// animated GIF (MSGR-5.15-IOS), the voice note row, a file row, or the "downloading" / "Couldn't open attachment"
+/// line. The view-once photo is drawn by
 /// `ViewOnceBubble` instead of a bubble. A photo thumbnail opens the full-screen `ImageViewer` (MSGR-5.9-IOS).
 struct AttachmentContentView: View {
     let messageID: String
@@ -31,6 +32,9 @@ struct AttachmentContentView: View {
             .accessibilityLabel(content.label)
             .accessibilityHint(ConversationPresenter.openPhotoHint)
             .accessibilityIdentifier("attachment-photo")
+        case .gif:
+            // MSGR-5.15-IOS: the animated GIF component (it falls back to the file row on undecodable bytes).
+            AnimatedGIFView(messageID: messageID, content: content, outgoing: outgoing, model: model)
         case let .voice(durationMs, _):
             VoiceMessageRow(
                 messageID: messageID,

@@ -106,6 +106,46 @@ final class ConversationPresenterAttachmentTests: XCTestCase {
         XCTAssertEqual(pending.label, "Photo")
     }
 
+    /// MSGR-5.15-IOS AC2: a stored image/gif is drawn by the animated GIF component — never the static photo
+    /// thumbnail, never the generic file row.
+    func testAStoredGIFIsTheAnimatedKindNotAPhotoOrAFile() {
+        let size = presenter.fileSize(1_234_567)
+        let gif = presenter.attachment(descriptor("image/gif", fileName: "party.gif"), outgoing: false)
+        XCTAssertNotEqual(gif.kind, .photo, "an image/gif was drawn as a static photo")
+        XCTAssertNotEqual(gif.kind, .file(name: "party.gif", size: size))
+        XCTAssertEqual(gif.kind, .gif(name: "party.gif", size: size))
+        XCTAssertEqual(gif.label, "GIF")
+        let upper = presenter.attachment(descriptor("IMAGE/GIF"), outgoing: true)
+        XCTAssertEqual(upper.kind, .gif(name: "File", size: size), "the type match is case-insensitive")
+        // Every other image is still the static photo.
+        XCTAssertEqual(presenter.attachment(descriptor("image/jpeg"), outgoing: false).kind, .photo)
+    }
+
+    /// The GIF's non-stored states keep their existing presentations: still downloading reads "GIF", a failed
+    /// download is "Couldn't open attachment" (NOT the decode fallback), a view-once GIF is a view-once bubble.
+    func testAGIFThatIsNotStoredKeepsTheExistingStates() {
+        let pending = presenter.attachment(descriptor("image/gif", state: .pending), outgoing: false)
+        XCTAssertEqual(pending.kind, .downloading)
+        XCTAssertEqual(pending.label, "GIF")
+        let failed = presenter.attachment(descriptor("image/gif", state: .failed), outgoing: false)
+        XCTAssertEqual(failed.kind, .unavailable)
+        XCTAssertEqual(failed.label, "Couldn't open attachment")
+        XCTAssertNil(ConversationPresenter.gifFallback(failed), "a failed download has no decode fallback")
+        let viewOnce = presenter.attachment(descriptor("image/gif", viewOnce: true), outgoing: false)
+        XCTAssertEqual(viewOnce.kind, .viewOnce(openable: true))
+    }
+
+    /// AC3's fallback row: the GIF's own name and size as the generic file row.
+    func testAGIFFallsBackToTheGenericFileRow() throws {
+        let size = presenter.fileSize(1_234_567)
+        let gif = presenter.attachment(descriptor("image/gif", fileName: "party.gif"), outgoing: false)
+        let fallback = try XCTUnwrap(ConversationPresenter.gifFallback(gif))
+        XCTAssertEqual(fallback.kind, .file(name: "party.gif", size: size))
+        XCTAssertEqual(fallback.label, "party.gif, \(size)")
+        XCTAssertEqual(fallback.position, gif.position)
+        XCTAssertNil(ConversationPresenter.gifFallback(presenter.attachment(descriptor("image/png"), outgoing: false)))
+    }
+
     func testRefusalLines() {
         XCTAssertEqual(ConversationPresenter.tooLargeText, "This file is too large")
         XCTAssertEqual(

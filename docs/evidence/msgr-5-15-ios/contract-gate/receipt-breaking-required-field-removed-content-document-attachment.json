@@ -1,0 +1,119 @@
+{
+  "ticket": "MSGR-5.15-IOS",
+  "contract": "content-document-attachment",
+  "run": "breaking-required-field-removed-content-document-attachment",
+  "mutation": "the PRODUCER drops `attachments`, which the candidate requires",
+  "command": [
+    "python3",
+    ".claude/skills/run-ticket-lane/engine/contract_gate.py",
+    "<isolated-instance>",
+    "MSGR-5.4-ANDROID",
+    "--worktree",
+    "<scratch worktree-breaking-required-field-removed-content-document-attachment>"
+  ],
+  "exit": 1,
+  "expectedExit": 1,
+  "expectedCandidateBreaking": true,
+  "verdict": {
+    "key": "MSGR-5.4-ANDROID",
+    "contracts": [
+      {
+        "name": "upload-url-request",
+        "type": "mock"
+      },
+      {
+        "name": "upload-url-response",
+        "type": "mock"
+      },
+      {
+        "name": "blob-put",
+        "type": "mock"
+      },
+      {
+        "name": "download-url-response",
+        "type": "mock"
+      },
+      {
+        "name": "attachment-pointer",
+        "type": "mock"
+      },
+      {
+        "name": "content-document-attachment",
+        "type": "mock"
+      }
+    ],
+    "breaking": true,
+    "breaking_consumers": [
+      "MSGR-5.14-ANDROID",
+      "MSGR-5.15-IOS",
+      "MSGR-5.5-IOS"
+    ],
+    "details": [
+      "content-document-attachment: the store's copy of this record publishes wire facts for ['attachments'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block \u2014 the gate never carries it forward for you)",
+      "blob-put: no consumers in the store \u2014 nothing can break",
+      "MSGR-5.14-ANDROID requires field(s) ['attachments'] absent from the proposed contract",
+      "MSGR-5.15-IOS requires field(s) ['attachments'] absent from the proposed contract",
+      "MSGR-5.5-IOS requires field(s) ['attachments'] absent from the proposed contract",
+      "MSGR-5.14-ANDROID: field 'attachments': the consumer asserts wire facts the producer publishes none for",
+      "MSGR-5.15-IOS: field 'attachments': the consumer asserts wire facts the producer publishes none for",
+      "MSGR-5.5-IOS: field 'attachments': the consumer asserts wire facts the producer publishes none for"
+    ],
+    "severity": "breaking",
+    "error": false,
+    "published": false,
+    "reasons": []
+  },
+  "resolved": {
+    "producer": "MSGR-5.4-ANDROID",
+    "producerSource": "published store record, deliberately mutated as a scratch --worktree proposal",
+    "producersOfNameInStore": [
+      "MSGR-5.4-ANDROID"
+    ],
+    "consumer": "MSGR-5.15-IOS",
+    "consumerSource": "this round's candidate proposal (worktree contracts/msgr-5-15-ios.yaml, unchanged)",
+    "consumersOfName": [
+      "MSGR-2.9-IOS",
+      "MSGR-5.14-ANDROID",
+      "MSGR-5.15-IOS",
+      "MSGR-5.5-IOS"
+    ],
+    "checkerSawPair": true,
+    "candidateNamedBreaking": true,
+    "rejectedAsNoOp": false
+  },
+  "coverage": [
+    {
+      "consumer": "MSGR-2.9-IOS",
+      "label": "registered-store",
+      "record": "contracts/msgr-2-9-ios.yaml",
+      "sha256": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4"
+    },
+    {
+      "consumer": "MSGR-5.14-ANDROID",
+      "label": "registered-store",
+      "record": "contracts/msgr-5-14-android.yaml",
+      "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+    },
+    {
+      "consumer": "MSGR-5.15-IOS",
+      "label": "implemented-candidate-proposal",
+      "record": "contracts/msgr-5-15-ios.yaml",
+      "sha256": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e"
+    },
+    {
+      "consumer": "MSGR-5.5-IOS",
+      "label": "registered-store",
+      "record": "contracts/msgr-5-5-ios.yaml",
+      "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+    }
+  ],
+  "sha256": {
+    "candidateConsumerYaml": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e",
+    "consumerYamlChecked": "fec32a0b1357fad88b70934435cb723139df0151bb8ce465cdf9de9696f1d97e",
+    "publishedProducerYaml": "c7b55edf82850347452af6dc0faa1c41677c4c80545d319ce6db35a6cbae9738",
+    "producerYamlChecked": "82d37a27c8b0c3564d80458db0e76008a697d5d4c673748fdd6ea4fa6f8ee3f0",
+    "schema": null
+  },
+  "passed": true,
+  "countsAsCompatibility": false
+}

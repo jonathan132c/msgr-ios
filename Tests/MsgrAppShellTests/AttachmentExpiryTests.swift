@@ -105,6 +105,58 @@ final class AttachmentExpiryTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: seeded.photoFile.path), "a live file was removed")
     }
 
+    /// MSGR-5.15-IOS AC4: a GIF sent into the 1-week disappearing chat is sealed at rest (no plaintext GIF magic on
+    /// disk), carries the production expiry (`insertOutgoingAttachment` → `ExpiryRule`, not a hand-set column) and,
+    /// once its TIMER passed, the expiry job's sweep removes its row AND its ciphertext exactly as for any other type —
+    /// while the unexpired photo's file stays. Pinning test: the deletion path never switched on content type.
+    func testTheExpiryJobsSweepRemovesAnExpiredGIFsCiphertext() async throws {
+        let seeded = try seeded(expiringAt: Int64.max)
+        let gifBytes = try Data(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Fixtures/animated.gif")
+        )
+        let sealed = try seeded.store.storeOutgoing(plaintext: gifBytes)
+        let gifFile = try XCTUnwrap(seeded.store.url(for: sealed.fileID))
+        let sentAt: Int64 = 1_000_000
+        let gifID = try MessageStore(database: seeded.database).insertOutgoingAttachment(
+            conversationID: ConversationFixture.conversationID,
+            body: nil,
+            attachments: [
+                NewAttachment(
+                    remoteID: UUID().uuidString.lowercased(),
+                    contentType: "image/gif",
+                    fileName: "party.gif",
+                    size: Int64(gifBytes.count),
+                    width: 1,
+                    height: 1,
+                    digest: Data(count: 32),
+                    localFile: sealed,
+                    state: .stored
+                ),
+            ],
+            timestamp: sentAt
+        )
+        let onDisk = try Data(contentsOf: gifFile)
+        XCTAssertNil(onDisk.range(of: Data("GIF8".utf8)), "the GIF is not encrypted at rest")
+        XCTAssertEqual(try seeded.store.read(sealed), gifBytes)
+        let expiresAt = sentAt + Int64(ConversationFixture.timerSeconds) * 1000
+        let database = seeded.database
+        let files = EncryptedAttachmentFileRemover(store: seeded.store)
+        let job = ExpiryJob(
+            makeStore: { MessageStore(database: database, attachmentFiles: files) },
+            now: { Date(timeIntervalSince1970: TimeInterval(expiresAt + 1000) / 1000) },
+            timers: ManualExpiryTimers()
+        )
+
+        await job.sweep().value
+
+        XCTAssertNil(try MessageStore(database: database).attachments(messageID: gifID).first, "the GIF row survived")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: gifFile.path), "the expired GIF's ciphertext is on disk")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: seeded.photoFile.path), "a live file was removed")
+    }
+
     /// MSGR-11.25-IOS: a file whose post-commit removal failed (no row names it any more) is retried by the orphan
     /// sweep; files rows still name, an unreferenced file younger than the grace (a write about to commit its row),
     /// and the outbox are kept.

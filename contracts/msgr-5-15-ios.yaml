@@ -1,0 +1,173 @@
+# MSGR-5.15-IOS: send and play GIF attachments (iOS). A GIF is one more attachment through the EXISTING encrypted
+# attachment pipeline: no new relay route, no new handoff, and no new relay-visible MIME type — `image/gif` travels
+# only as attachment-pointer.contentType inside the Signal-encrypted content document.
+#
+# EXPOSES nothing.
+#
+# DEPENDS ON, as a consumer, exactly the seven assigned names (the same set MSGR-5.14-ANDROID consumes):
+# - the four MSGR-1.15-SERVER attachment routes, as Sources/MsgrAPI/AttachmentWireTypes.swift encodes / decodes them
+#   (non-optional Codable properties: present and non-null; `uploadHeaders` is a required [String: String] whose
+#   `content-length` entry iOS forwards unchanged but does not itself require, and whose values cannot be null);
+# - attachment-pointer and content-document-attachment, as Sources/MsgrProtocol/ContentDocument+Attachment.swift and
+#   ContentDocument.swift decode them: required facts are `guard`-ed (absent or null drops the file), while
+#   fileName / duration / width / height / expireTimerSeconds are Swift Optionals decoded with decodeIfPresent, so
+#   they may be absent AND null (optional: true, nullable: true);
+# - chunked-aead-v1, field names only: its producer (MSGR-5.5-IOS) publishes no `wire:` block, and the cipher
+#   parameters / vector in schemas/chunked-aead-v1.json are proven by AttachmentCipherTests, not by this checker.
+# Every fact above is field/wire only (checker type `mock` on the producers); the ciphertext-only upload, the
+# encrypted-at-rest store, the malformed-GIF fallback and the expiry deletion are proven by AttachmentGIFSendTests,
+# GIFSanitizerTests, GIFFrameDecoderTests, ConversationGIFRenderingTests and AttachmentExpiryTests.
+key: MSGR-5.15-IOS
+exposes: []
+dependsOn:
+- name: msgr-server-attachment-upload-url-request-v1
+  requires:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+- name: msgr-server-attachment-upload-url-response-v1
+  requires:
+    fields:
+    - attachmentId
+    - uploadUrl
+    - uploadHeaders
+    wire:
+      attachmentId:
+        name: attachmentId
+        nullable: false
+        optional: false
+      uploadUrl:
+        name: uploadUrl
+        nullable: false
+        optional: false
+      uploadHeaders:
+        name: uploadHeaders
+        nullable: false
+        optional: false
+      uploadHeaders.content-length:
+        name: content-length
+        nullable: false
+        optional: true
+- name: msgr-server-attachment-blob-put-v1
+  requires:
+    fields:
+    - content-length
+    wire:
+      content-length:
+        name: content-length
+        nullable: false
+        optional: false
+- name: msgr-server-attachment-download-url-response-v1
+  requires:
+    fields:
+    - downloadUrl
+    wire:
+      downloadUrl:
+        name: downloadUrl
+        nullable: false
+        optional: false
+- name: attachment-pointer
+  requires:
+    fields:
+    - attachmentId
+    - key
+    - nonce
+    - digest
+    - size
+    - contentType
+    - fileName
+    - duration
+    - viewOnce
+    - width
+    - height
+    wire:
+      attachmentId:
+        name: attachmentId
+        nullable: false
+        optional: false
+      key:
+        name: key
+        nullable: false
+        optional: false
+      nonce:
+        name: nonce
+        nullable: false
+        optional: false
+      digest:
+        name: digest
+        nullable: false
+        optional: false
+      size:
+        name: size
+        nullable: false
+        optional: false
+      contentType:
+        name: contentType
+        nullable: false
+        optional: false
+      fileName:
+        name: fileName
+        nullable: true
+        optional: true
+      duration:
+        name: duration
+        nullable: true
+        optional: true
+      viewOnce:
+        name: viewOnce
+        nullable: false
+        optional: false
+      width:
+        name: width
+        nullable: true
+        optional: true
+      height:
+        name: height
+        nullable: true
+        optional: true
+- name: content-document-attachment
+  requires:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - attachments
+    - expireTimerSeconds
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      attachments:
+        name: attachments
+        nullable: false
+        optional: false
+      expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: true
+        optional: true
+- name: chunked-aead-v1
+  requires:
+    fields:
+    - algorithm
+    - keyBytes
+    - baseNonceBytes
+    - tagBytes
+    - chunkPlaintextBytes
+    - chunkNonce
+    - associatedData
+    - output
+    - vector
+    wire: {}

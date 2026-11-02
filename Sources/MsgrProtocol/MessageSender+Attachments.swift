@@ -29,7 +29,8 @@ public struct OutgoingAttachmentSource: Equatable, Sendable {
 
 /// The attachment upload path (MSGR-5.5-IOS), in order:
 /// 1. every `image/*` is re-encoded WITHOUT metadata and downscaled (`ImageMetadataStripper`) — the only way an image
-///    is sent, so no UI path can skip it;
+///    is sent, so no UI path can skip it; a GIF (by its bytes) is re-encoded as a GIF instead, keeping its animation
+///    (`GIFSanitizer`, MSGR-5.15-IOS);
 /// 2. the sealed size is checked against the server's cap (`AttachmentLimits`): over it is `.attachmentTooLarge`
 ///    BEFORE any request;
 /// 3. a fresh key and base nonce seal the bytes (`AttachmentCipher`) into a protected outbox file — only ciphertext
@@ -189,6 +190,19 @@ extension MessageSender {
             guard let data = try? Data(contentsOf: url) else { throw .attachmentUploadFailed }
             original = data
         }
+        if GIFSanitizer.isGIF(original) {
+            // MSGR-5.15-IOS: a GIF (by its bytes) keeps its frames, delays and loop count — re-encoded as a GIF with
+            // nothing else — and its type, which only the encrypted content document ever carries.
+            guard let gif = try? GIFSanitizer.sanitize(original) else { throw .attachmentUploadFailed }
+            return PreparedAttachment(
+                content: .data(gif.data),
+                size: Int64(gif.data.count),
+                contentType: GIFSanitizer.contentType,
+                fileName: source.fileName.map(Self.gifName),
+                width: gif.width,
+                height: gif.height
+            )
+        }
         guard let stripped = try? ImageMetadataStripper.strip(original) else { throw .attachmentUploadFailed }
         return PreparedAttachment(
             content: .data(stripped.data),
@@ -211,6 +225,12 @@ extension MessageSender {
     static func jpegName(_ name: String) -> String {
         let base = (name as NSString).deletingPathExtension
         return (base.isEmpty ? "photo" : base) + ".jpg"
+    }
+
+    /// `name` with its extension replaced by `gif` (a sanitized GIF is always a GIF, MSGR-5.15-IOS).
+    static func gifName(_ name: String) -> String {
+        let base = (name as NSString).deletingPathExtension
+        return (base.isEmpty ? "animation" : base) + ".gif"
     }
 
     /// What a failed `POST /attachments/upload-url` means for the user.
