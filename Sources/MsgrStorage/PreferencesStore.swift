@@ -25,6 +25,8 @@ import MsgrCore
 ///   `writeBackupSetup` (PreferencesStore+Backups), so `write` never touches it.
 /// - "Generate link previews" (`link_previews`, v14, MSGR-5.13-IOS) is a Privacy switch: `read` / `write` carry it as
 ///   `PrivacyPreferences.linkPreviews`; a missing or mistyped value is `.corruptRecord` (callers then fall back OFF).
+/// - Onboarding completion (`onboarding_complete`, v17, MSGR-4.19-IOS) is written only by `writeOnboardingComplete`
+///   (PreferencesStore+Onboarding), so `write` and `writeUsername` never touch it.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class PreferencesStore: Sendable {
     let database: MsgrDatabase

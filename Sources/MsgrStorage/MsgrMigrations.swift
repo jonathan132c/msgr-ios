@@ -312,6 +312,9 @@ enum MsgrMigrations {
         // MSGR-2.12-IOS: the chosen contact's name as the display-name fallback, appended after every shipped
         // migration (so after v16_account_state).
         registerContactNames(&migrator)
+        // MSGR-4.19-IOS: the onboarding-complete flag, appended after every shipped migration (so after
+        // v16_contact_names).
+        registerOnboarding(&migrator)
         return migrator
     }
 }
@@ -345,5 +348,6 @@ extension MsgrMigrations {
         "v16_profile_versions",
         "v16_account_state",
         "v16_contact_names",
+        "v17_onboarding",
     ]
 }

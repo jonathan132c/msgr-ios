@@ -40,6 +40,8 @@ private let shippedMigrationOrder = [
     "v16_account_state",
     // MSGR-2.12-IOS: the chosen contact's name, appended after every shipped migration (so after v16_account_state).
     "v16_contact_names",
+    // MSGR-4.19-IOS: the onboarding-complete flag, appended after every shipped migration.
+    "v17_onboarding",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

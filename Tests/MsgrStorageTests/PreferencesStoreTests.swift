@@ -239,4 +239,49 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertEqual(try store.readUsername()?.value, "mara.42")
         XCTAssertEqual(try store.read().findByNumber, .nobody)
     }
+
+    // MARK: - Onboarding completion (MSGR-4.19-IOS)
+
+    func testOnboardingCompletionStartsOffAndSurvivesReopening() throws {
+        let root = try XCTUnwrap(directory)
+        let keychain = Fixture.registeredKeychain()
+        let first = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: keychain)
+        let store = PreferencesStore(database: first)
+        XCTAssertFalse(try store.readOnboardingComplete(), "a fresh install is not onboarded")
+        try store.writeOnboardingComplete(true)
+        try first.close()
+
+        let reopened = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: keychain)
+        XCTAssertTrue(try PreferencesStore(database: reopened).readOnboardingComplete(), "completion was not persisted")
+    }
+
+    func testOnboardingCompletionIsItsOwnColumnFamily() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        let store = PreferencesStore(database: database)
+        try store.writeOnboardingComplete(true)
+        try store.writeUsername(Username("mara.42"))
+        try store.write(changed)
+        try store.writeMessagePreviews(false)
+        XCTAssertTrue(try store.readOnboardingComplete(), "another write clobbered the onboarding flag")
+
+        try store.writeOnboardingComplete(false)
+        XCTAssertEqual(try store.readUsername()?.value, "mara.42", "the flag write touched the username")
+        XCTAssertEqual(try store.read(), changed, "the flag write touched a Privacy preference")
+        XCTAssertFalse(try store.readMessagePreviews())
+    }
+
+    func testAMissingRowFailsTheOnboardingFlagLoudly() throws {
+        let root = try XCTUnwrap(directory)
+        let database = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: Fixture.registeredKeychain())
+        try database.queue.write { db in try db.execute(sql: "DELETE FROM preferences") }
+        let store = PreferencesStore(database: database)
+
+        XCTAssertThrowsError(try store.readOnboardingComplete()) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .corruptRecord)
+        }
+        XCTAssertThrowsError(try store.writeOnboardingComplete(true)) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .writeFailed)
+        }
+    }
 }

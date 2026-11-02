@@ -104,9 +104,15 @@
         }
 
         /// The UI-test username service (MSGR-4.9-IOS), no network: reserving `n` holds `n.42`, confirm and delete
-        /// succeed, and a lookup finds nobody, so New message shows "No one has that username".
+        /// succeed, and a lookup finds nobody, so New message shows "No one has that username". MSGR-4.19-IOS: the
+        /// reserved nickname `taken` has no free number (`.noFreeDiscriminator`), so onboarding's availability is
+        /// stubbed both ways.
         struct UsernameService: UsernameManaging {
+            /// The one nickname this stub reports unavailable.
+            static let unavailableNickname = "taken"
+
             func reserve(_ nickname: Nickname) async throws(UsernameFailure) -> UsernameReservation {
+                guard nickname.value != Self.unavailableNickname else { throw .noFreeDiscriminator }
                 guard let username = Username("\(nickname.value).42") else { throw .malformedResponse }
                 return UsernameReservation(username: username, reservationToken: "ui-test")
             }
@@ -232,6 +238,8 @@
             try UITestConversationMessaging.seed(database)
             // MSGR-8.8-IOS: `-msgr-ui-test-calls history` adds call history in Mara's conversation.
             try UITestCallHistoryFixture.seedIfRequested(into: database, arguments: arguments)
+            // MSGR-4.19-IOS: every seeded store is onboarded unless `-msgr-ui-test-onboarding` asks otherwise.
+            try seedOnboarding(into: database, arguments: arguments)
             return database
         }
 
