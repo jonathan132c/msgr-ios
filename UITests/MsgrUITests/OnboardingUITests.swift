@@ -99,6 +99,10 @@ final class OnboardingUITests: XCTestCase {
             "no find contacts step"
         )
         XCTAssertTrue(app.buttons["onboarding-skip"].exists, "find contacts has no Skip")
+        XCTAssertFalse(
+            app.buttons["onboarding-next"].exists,
+            "find contacts draws a primary Done beside its own Continue and Skip"
+        )
         app.buttons["onboarding-skip"].tap()
 
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), "skipping both did not land on the tabs")

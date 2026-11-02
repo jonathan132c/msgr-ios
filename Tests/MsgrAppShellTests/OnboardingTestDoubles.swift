@@ -1,5 +1,6 @@
 import Foundation
 import MsgrAPI
+@testable import MsgrAppShell
 import MsgrCore
 import MsgrSettingsFeature
 import MsgrStorage
@@ -93,6 +94,36 @@ final class ScriptedUsernameManager: UsernameManaging, @unchecked Sendable {
     }
 }
 
+/// An in-memory `OnboardingLaunchMemo` (never the app's defaults) that counts how often it was settled.
+final class InMemoryOnboardingMemo: OnboardingLaunchMemo, @unchecked Sendable {
+    private let lock = NSLock()
+    private var settled: Bool
+    private var marks = 0
+
+    init(settled: Bool = false) {
+        self.settled = settled
+    }
+
+    var isSettled: Bool {
+        lock.withLock { settled }
+    }
+
+    var markCount: Int {
+        lock.withLock { marks }
+    }
+
+    func markSettled() {
+        lock.withLock {
+            settled = true
+            marks += 1
+        }
+    }
+
+    func clear() {
+        lock.withLock { settled = false }
+    }
+}
+
 /// A `UsernameStoring` that records every save; the first `failures` saves throw.
 final class RecordingUsernameStore: UsernameStoring, @unchecked Sendable {
     private let lock = NSLock()
@@ -122,17 +153,30 @@ final class RecordingUsernameStore: UsernameStoring, @unchecked Sendable {
     }
 }
 
-/// A `ProfileEditing` that starts empty and records every save.
+/// A `ProfileEditing` that loads `stored` (empty by default), counts loads and records every save.
 final class RecordingProfileEditor: ProfileEditing, @unchecked Sendable {
     private let lock = NSLock()
+    private let stored: EditableProfile
     private var recorded: [EditableProfile] = []
+    private var loadCount = 0
+
+    init(stored: EditableProfile = .empty) {
+        self.stored = stored
+    }
 
     var saves: [EditableProfile] {
         lock.withLock { recorded }
     }
 
+    var loads: Int {
+        lock.withLock { loadCount }
+    }
+
     func load() async throws -> EditableProfile {
-        .empty
+        lock.withLock {
+            loadCount += 1
+            return stored
+        }
     }
 
     func save(_ profile: EditableProfile) async throws(ProfileEditFailure) -> ProfileSaveResult {

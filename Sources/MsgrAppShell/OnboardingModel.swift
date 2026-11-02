@@ -172,6 +172,13 @@ final class OnboardingModel {
         failure = nil
     }
 
+    /// Profile setup's load (the step's `.task`): reads the stored profile only the FIRST time the step appears, so
+    /// coming back to it (Skip, then Back) keeps what the user typed instead of reloading over it.
+    func loadProfile() async {
+        guard profile.phase == .loading else { return }
+        await profile.load()
+    }
+
     /// The field's debounced check: waits for typing to pause, then checks. A cancelled wait (the entry changed again)
     /// checks nothing.
     func checkAvailabilityAfterPause() async {
@@ -184,9 +191,11 @@ final class OnboardingModel {
     }
 
     /// Asks the server to reserve the entry. An empty entry checks nothing; one the server's rule refuses never leaves
-    /// the device.
+    /// the device. While a check is in flight (always for the current entry: an edit clears `isChecking`), a second
+    /// one — Return pressed inside the typing pause, then the debounce waking — sends nothing, so one entry is never
+    /// reserved twice.
     func checkAvailability() async {
-        guard step == .username, confirmed == nil, !nicknameEntry.isEmpty else { return }
+        guard step == .username, confirmed == nil, !isChecking, !nicknameEntry.isEmpty else { return }
         guard let nickname = Nickname(nicknameEntry) else {
             failure = .invalidNickname
             return

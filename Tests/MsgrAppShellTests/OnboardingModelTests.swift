@@ -41,32 +41,7 @@ final class OnboardingModelTests: XCTestCase {
         XCTAssertEqual(OnboardingStatus.read(from: fixture.launch), .notNeeded, "a finished onboarding skips it")
     }
 
-    func testTheGateOpensOnboardingThenTheTabsWhenItFinishes() async throws {
-        let log = CompletionLog()
-        let gate = OnboardingGate(readStatus: { .needed }, makeModel: { onFinished in
-            log.finish = onFinished
-            return Self.model().model
-        })
-        XCTAssertTrue(gate.blocksTabs, "the tabs showed before the stored row was read")
-
-        await gate.resolve()
-        guard case .onboarding = gate.phase else { return XCTFail("onboarding did not open") }
-        XCTAssertTrue(gate.blocksTabs)
-
-        try XCTUnwrap(log.finish)()
-        XCTAssertFalse(gate.blocksTabs, "finishing did not hand back to the tabs")
-    }
-
-    func testTheGateGoesStraightToTheTabsWhenNotNeededOrUnreadable() async {
-        for status in [OnboardingStatus.notNeeded, .unreadable] {
-            let gate = OnboardingGate(readStatus: { status }, makeModel: { _ in
-                XCTFail("built onboarding for \(status)")
-                return Self.model().model
-            })
-            await gate.resolve()
-            XCTAssertFalse(gate.blocksTabs, "\(status)")
-        }
-    }
+    // The gate's routing and launch memo: OnboardingGateTests.
 
     // MARK: - Username step
 
@@ -128,6 +103,23 @@ final class OnboardingModelTests: XCTestCase {
 
         XCTAssertNil(model.pending, "a late reservation was applied to a different entry")
         XCTAssertFalse(model.canAdvance)
+    }
+
+    /// Return pressed inside the typing pause: the debounced check that wakes while the first reserve is still in
+    /// flight sends no second reserve for the same entry, and the first answer is kept.
+    func testASecondCheckWhileTheFirstIsInFlightSendsNoSecondReserve() async {
+        let manager = ScriptedUsernameManager(gated: true)
+        let (model, _) = Self.model(manager: manager)
+        model.nicknameEntry = "mara"
+        let first = Task { await model.checkAvailability() }
+        await manager.waitForReserve()
+        manager.release()
+        await model.checkAvailability()
+        await first.value
+
+        XCTAssertEqual(manager.reserved, ["mara"], "one entry was reserved twice")
+        XCTAssertEqual(model.pending?.username.value, "mara.42", "the first reserve's answer was dropped")
+        XCTAssertTrue(model.canAdvance)
     }
 
     func testNextConfirmsAndStoresTheUsernameBeforeMovingOn() async {
@@ -227,6 +219,25 @@ final class OnboardingModelTests: XCTestCase {
         XCTAssertEqual(parts.completions.count, 1)
     }
 
+    /// Skip, then Back: profile setup appears again, and what was typed survives instead of being reloaded over.
+    func testProfileSetupLoadsOnceSoComingBackKeepsTheTypedText() async {
+        let editor = RecordingProfileEditor(stored: EditableProfile(name: "Stored", about: "", avatar: nil))
+        let (model, _) = Self.model(editor: editor)
+        model.nicknameEntry = "mara"
+        await model.checkAvailability()
+        await model.next()
+
+        await model.loadProfile()
+        XCTAssertEqual(model.profile.name, "Stored")
+        model.profile.name = "Mara"
+        model.skip()
+        model.back()
+        await model.loadProfile()
+
+        XCTAssertEqual(model.profile.name, "Mara", "returning to profile setup replaced the typed name")
+        XCTAssertEqual(editor.loads, 1, "profile setup reloaded on every appearance")
+    }
+
     func testAFailedCompletionWriteFailsLoudlyAndStays() async {
         let log = CompletionLog()
         let (model, _) = Self.model(completionFails: true, onFinished: { log.count += 1 })
@@ -261,11 +272,11 @@ final class OnboardingModelTests: XCTestCase {
     static func model(
         manager: ScriptedUsernameManager = ScriptedUsernameManager(),
         store: RecordingUsernameStore = RecordingUsernameStore(),
+        editor: RecordingProfileEditor = RecordingProfileEditor(),
         completionFails: Bool = false,
         onUsernameChanged: @escaping @MainActor (Username) -> Void = { _ in },
         onFinished: @escaping @MainActor () -> Void = {}
     ) -> (model: OnboardingModel, parts: Parts) {
-        let editor = RecordingProfileEditor()
         let completions = CompletionLog()
         let model = OnboardingModel(
             manager: manager,

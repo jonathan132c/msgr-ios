@@ -119,6 +119,8 @@ public struct ShellView: View {
             switch route {
             case .needsRegistration:
                 RegistrationRootView { credential in
+                    // A new account: its onboarding row is read again, never answered by the last one's memo.
+                    AppEnvironment.launch.forgetOnboardingSettled()
                     installRegistration(credential)
                 }
             case .unavailable:
@@ -227,6 +229,7 @@ public struct ShellView: View {
         delivery = nil
         foregroundStarted = false
         AppEnvironment.launch.credentialStore.clear()
+        AppEnvironment.launch.forgetOnboardingSettled()
         preKeySetup = nil
         chatList?.stop()
         chatList = nil

@@ -32,10 +32,39 @@ enum OnboardingStatus: Equatable, Sendable {
     }
 }
 
+/// This install's memo that onboarding is settled for the current registration (MSGR-4.19-IOS): set once the stored
+/// row said "not needed" or onboarding finished, both of which never revert for an account (the username upsert never
+/// clears it and `onboarding_complete` is never reset). With it set, a launch shows the tabs at once instead of
+/// waiting for the encrypted database's open (SQLCipher, the expiry purge and the orphan sweep) just to re-read the
+/// row. It holds one boolean and nothing about the account; a new registration clears it.
+protocol OnboardingLaunchMemo: Sendable {
+    var isSettled: Bool { get }
+    func markSettled()
+    func clear()
+}
+
+/// The production memo: one boolean in the app's standard defaults (deleted with the app, so a reinstall re-reads
+/// the row once).
+struct DefaultsOnboardingLaunchMemo: OnboardingLaunchMemo {
+    static let key = "msgr.onboarding.settled"
+
+    var isSettled: Bool {
+        UserDefaults.standard.bool(forKey: Self.key)
+    }
+
+    func markSettled() {
+        UserDefaults.standard.set(true, forKey: Self.key)
+    }
+
+    func clear() {
+        UserDefaults.standard.removeObject(forKey: Self.key)
+    }
+}
+
 /// The registered shell's onboarding gate (MSGR-4.19-IOS): while `blocksTabs` the shell shows onboarding (or, for
 /// the moment the stored row is read, an empty screen) INSTEAD of the tabs, so the tabs are never the first screen of
 /// an account without a username. Built with the rest of a registered device's services, in both of `ShellView`'s
-/// construction paths.
+/// construction paths. A settled `memo` opens the tabs at once, without reading the row.
 @MainActor
 @Observable
 final class OnboardingGate {
@@ -49,18 +78,24 @@ final class OnboardingGate {
 
     private(set) var phase: Phase = .checking
 
+    @ObservationIgnored private let memo: (any OnboardingLaunchMemo)?
     @ObservationIgnored private let readStatus: @Sendable () async -> OnboardingStatus
     @ObservationIgnored private let makeModel: @MainActor (_ onFinished: @escaping @MainActor () -> Void)
         -> OnboardingModel
 
-    /// `readStatus` reads the stored decision (off the main actor); `makeModel` builds the flow, whose finish calls
-    /// the closure it is handed.
+    /// `memo` remembers a settled decision across launches (nil: always read the row); `readStatus` reads the stored
+    /// decision (off the main actor); `makeModel` builds the flow, whose finish calls the closure it is handed.
     init(
+        memo: (any OnboardingLaunchMemo)? = nil,
         readStatus: @escaping @Sendable () async -> OnboardingStatus,
         makeModel: @escaping @MainActor (_ onFinished: @escaping @MainActor () -> Void) -> OnboardingModel
     ) {
+        self.memo = memo
         self.readStatus = readStatus
         self.makeModel = makeModel
+        if memo?.isSettled == true {
+            phase = .finished
+        }
     }
 
     /// Whether the tabs must stay hidden.
@@ -77,10 +112,18 @@ final class OnboardingGate {
         let status = await readStatus()
         guard case .checking = phase else { return }
         guard status == .needed else {
+            // An unreadable row settles nothing: the next launch reads it again.
+            if status == .notNeeded {
+                memo?.markSettled()
+            }
             phase = .finished
             return
         }
-        phase = .onboarding(makeModel { [weak self] in self?.phase = .finished })
+        let memo = memo
+        phase = .onboarding(makeModel { [weak self] in
+            memo?.markSettled()
+            self?.phase = .finished
+        })
     }
 }
 
@@ -94,6 +137,7 @@ extension AppEnvironment {
     func makeOnboarding(credential: DeviceCredential, privacy: PrivacySettingsModel?) -> OnboardingGate {
         let launchDatabase = database
         return OnboardingGate(
+            memo: onboardingLaunchMemo,
             readStatus: {
                 await Task.detached(priority: .userInitiated) { OnboardingStatus.read(from: launchDatabase) }.value
             },
@@ -111,6 +155,22 @@ extension AppEnvironment {
                 )
             }
         )
+    }
+
+    /// The launch memo, or nil in a DEBUG UI-test launch: each UI test's throwaway store decides its own route, so a
+    /// memo left by an earlier run never skips the onboarding a test seeded.
+    var onboardingLaunchMemo: (any OnboardingLaunchMemo)? {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return nil
+            }
+        #endif
+        return DefaultsOnboardingLaunchMemo()
+    }
+
+    /// Forgets the memo: a new registration (or a re-register) is a new account, whose row must be read again.
+    func forgetOnboardingSettled() {
+        onboardingLaunchMemo?.clear()
     }
 
     /// Find contacts for the onboarding step, or nil where this launch has no discovery. Choosing a contact opens

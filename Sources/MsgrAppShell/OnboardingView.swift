@@ -24,7 +24,8 @@ struct OnboardingRootView: View {
 }
 
 /// The onboarding flow (MSGR-4.19-IOS): a header (Back on steps 2 and 3, "Step n of 3" and the step's title), the
-/// step's content, then Next and — on profile setup and find contacts only — Skip. Every color, face and size comes
+/// step's content, then Next (username and profile setup; find contacts' own Continue is its primary action) and — on
+/// profile setup and find contacts only — Skip. Every color, face and size comes
 /// from `OnboardingStyle`; every control is at least 44 pt and carries an `onboarding-*` identifier.
 struct OnboardingView: View {
     @Bindable var model: OnboardingModel
@@ -46,6 +47,7 @@ struct OnboardingView: View {
                             usernameStep
                         case .profile:
                             OnboardingProfileStep(model: model.profile)
+                                .task { await model.loadProfile() }
                         case .findContacts, .done:
                             findContactsUnavailable
                         }
@@ -127,6 +129,7 @@ struct OnboardingView: View {
             )
             .accessibilityIdentifier("onboarding-username-intro")
             .padding(.bottom, OnboardingStyle.fieldLabelGap)
+            OnboardingFieldLabel(text: "Username", identifier: "onboarding-username-label")
             usernameField
             caption(
                 "The two digits are assigned for you so names can't be squatted or guessed.",
@@ -209,31 +212,21 @@ struct OnboardingView: View {
     // MARK: Buttons
 
     private var nextTitle: String {
-        switch model.step {
-        case .username: model.isWorking ? "Confirming…" : "Next"
-        case .profile: model.isWorking ? "Saving…" : "Next"
-        case .findContacts, .done: "Done"
-        }
+        model.isWorking ? (model.step == .username ? "Confirming…" : "Saving…") : "Next"
+    }
+
+    /// Whether the footer draws the primary button: username and profile setup only. On find contacts the embedded
+    /// screen's own Continue is the one primary action (the Contacts ask) and Skip finishes, so a primary "Done" that
+    /// did what Skip does would be a third, duplicate CTA.
+    private var showsPrimary: Bool {
+        model.step == .username || model.step == .profile
     }
 
     private var buttons: some View {
         VStack(spacing: OnboardingStyle.buttonGap) {
-            Button {
-                Task { await model.next() }
-            } label: {
-                Text(nextTitle)
-                    .font(OnboardingStyle.font(OnboardingStyle.buttonFace, OnboardingStyle.bodySize))
-                    .foregroundStyle(model.canAdvance ? OnboardingStyle.primaryText : OnboardingStyle.disabledText)
-                    .frame(maxWidth: .infinity, minHeight: OnboardingStyle.buttonHeight)
-                    .background(
-                        model.canAdvance ? OnboardingStyle.primaryFill : OnboardingStyle.disabledFill,
-                        in: RoundedRectangle(cornerRadius: OnboardingStyle.buttonCornerRadius, style: .continuous)
-                    )
-                    .contentShape(Rectangle())
+            if showsPrimary {
+                primaryButton
             }
-            .buttonStyle(.plain)
-            .disabled(!model.canAdvance)
-            .accessibilityIdentifier("onboarding-next")
             // The username step has no Skip at all (not a disabled one): a username is required.
             if model.step == .profile || model.step == .findContacts {
                 Button(action: model.skip) {
@@ -249,6 +242,25 @@ struct OnboardingView: View {
             }
         }
         .padding(OnboardingStyle.screenPadding)
+    }
+
+    private var primaryButton: some View {
+        Button {
+            Task { await model.next() }
+        } label: {
+            Text(nextTitle)
+                .font(OnboardingStyle.font(OnboardingStyle.buttonFace, OnboardingStyle.bodySize))
+                .foregroundStyle(model.canAdvance ? OnboardingStyle.primaryText : OnboardingStyle.disabledText)
+                .frame(maxWidth: .infinity, minHeight: OnboardingStyle.buttonHeight)
+                .background(
+                    model.canAdvance ? OnboardingStyle.primaryFill : OnboardingStyle.disabledFill,
+                    in: RoundedRectangle(cornerRadius: OnboardingStyle.buttonCornerRadius, style: .continuous)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!model.canAdvance)
+        .accessibilityIdentifier("onboarding-next")
     }
 
     private func caption(_ text: String, color: Color, size: CGFloat = OnboardingStyle.captionSize) -> some View {
@@ -285,10 +297,18 @@ private struct OnboardingProfileStep: View {
                     .accessibilityIdentifier("onboarding-profile-message")
             }
         }
-        .task { await model.load() }
     }
 
+    /// The design's labelled field: the uppercase muted label above it (OnboardProfile.dc.html), so the field's name
+    /// stays visible once the placeholder is typed over.
     private func field(_ placeholder: String, text: Binding<String>, identifier: String) -> some View {
+        VStack(alignment: .leading, spacing: OnboardingStyle.fieldLabelGap) {
+            OnboardingFieldLabel(text: placeholder, identifier: "\(identifier)-label")
+            input(placeholder, text: text, identifier: identifier)
+        }
+    }
+
+    private func input(_ placeholder: String, text: Binding<String>, identifier: String) -> some View {
         TextField(placeholder, text: text, prompt: Text(placeholder).foregroundStyle(OnboardingStyle.fieldPlaceholder))
             .autocorrectionDisabled()
             .font(OnboardingStyle.font(OnboardingStyle.textFace, OnboardingStyle.bodySize))
@@ -300,6 +320,23 @@ private struct OnboardingProfileStep: View {
                 in: RoundedRectangle(cornerRadius: OnboardingStyle.fieldCornerRadius, style: .continuous)
             )
             .accessibilityLabel(placeholder)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+/// A field's visible label (OnboardUsername / OnboardProfile.dc.html): uppercase, muted, the design's label face.
+/// Hidden from VoiceOver, which already reads the field's own label.
+struct OnboardingFieldLabel: View {
+    let text: String
+    let identifier: String
+
+    var body: some View {
+        Text(text)
+            .textCase(.uppercase)
+            .font(OnboardingStyle.font(OnboardingStyle.labelFace, OnboardingStyle.labelSize))
+            .tracking(OnboardingStyle.labelTracking)
+            .foregroundStyle(OnboardingStyle.labelForeground)
+            .accessibilityHidden(true)
             .accessibilityIdentifier(identifier)
     }
 }
