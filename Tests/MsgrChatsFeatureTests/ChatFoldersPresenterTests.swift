@@ -89,6 +89,23 @@ final class ChatFoldersPresenterTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ChatListStyle.foldersToastHeight, 44)
     }
 
+    // MARK: - The folder chip's options menu (MSGR-4.16-IOS)
+
+    func testTheChipMenuCopyIsTheArtboards() {
+        XCTAssertEqual(ChatFoldersPresenter.folderOptionsAction, "Folder options")
+        XCTAssertEqual(ChatFoldersPresenter.menuEdit, "Edit folder")
+        XCTAssertEqual(ChatFoldersPresenter.menuReorder, "Reorder folders")
+        XCTAssertEqual(ChatFoldersPresenter.menuDelete, "Delete folder")
+        XCTAssertEqual(ChatFoldersPresenter.menuClose, "Close folder options")
+        XCTAssertEqual(ChatFoldersPresenter.menuLabel("Work"), "Work folder options")
+        XCTAssertEqual(ChatFoldersPresenter.deletedToastKeptInAll("Work"), "Deleted \"Work\". Chats kept in All.")
+        XCTAssertNotEqual(
+            ChatFoldersPresenter.deletedToastKeptInAll("Work"),
+            ChatFoldersPresenter.deletedToast("Work"),
+            "the chip menu's toast must read differently from the Chat folders screen's"
+        )
+    }
+
     // MARK: - MSGR-11.50-IOS
 
     func testAFailedReorderHasItsOwnLine() {

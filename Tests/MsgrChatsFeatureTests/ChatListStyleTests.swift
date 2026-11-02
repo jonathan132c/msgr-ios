@@ -57,6 +57,41 @@ final class ChatListStyleTests: XCTestCase {
         XCTAssertEqual(ChatListStyle.verifiedIconSize, MsgrMetric.verifiedIconSize)
     }
 
+    /// MSGR-4.16-IOS: the folder chip menu's values (design/msgr/FolderMenu.dc.html) and the ticket's press timings.
+    func testTheFolderChipMenuMatchesTheArtboard() {
+        XCTAssertEqual(ChatListStyle.folderLongPressDuration, 0.5)
+        XCTAssertEqual(ChatListStyle.folderChipPressedScale, 0.94)
+        XCTAssertEqual(ChatListStyle.folderChipRingWidth, 4)
+        XCTAssertEqual(ChatListStyle.folderMenuWidth, 232)
+        XCTAssertEqual(ChatListStyle.folderMenuCornerRadius, 20)
+        XCTAssertEqual(ChatListStyle.folderMenuItemHeight, 48)
+        XCTAssertGreaterThanOrEqual(ChatListStyle.folderMenuItemHeight, ChatListStyle.minHitTarget)
+        XCTAssertEqual(ChatListStyle.folderMenuChipGap, 6)
+        XCTAssertEqual(ChatListStyle.folderMenuEdgeInset, ChatListStyle.screenPadding)
+        XCTAssertEqual(ChatListStyle.folderMenuHeaderTop, 12)
+        XCTAssertEqual(ChatListStyle.folderMenuHeaderBottom, 8)
+        XCTAssertEqual(ChatListStyle.folderMenuHorizontalPadding, 16)
+        XCTAssertEqual(ChatListStyle.folderMenuItemGap, 12)
+        XCTAssertEqual(ChatListStyle.folderMenuIconSize, 18)
+        XCTAssertEqual(ChatListStyle.folderMenuToastInset, 12)
+        assertColor(ChatListStyle.folderMenuBackground, 0x1F262A, "menu card")
+        assertColor(ChatListStyle.folderMenuSeparator, 0x2A3338, "menu separator")
+        assertColor(ChatListStyle.folderMenuTitle, 0xEEF1EC, "menu title")
+        assertColor(ChatListStyle.folderMenuMeta, 0x9BA7A6, "menu count")
+        assertColor(ChatListStyle.folderMenuItemText, 0xEEF1EC, "menu item")
+        assertColor(ChatListStyle.folderMenuDelete, 0xFFB199, "Delete folder")
+        assertColor(ChatListStyle.folderMenuScrim, 0x050708, "menu scrim")
+        assertOpacity(ChatListStyle.folderMenuScrim, 0.6, "menu scrim")
+        assertColor(ChatListStyle.folderChipRing, 0xC8F169, "chip ring")
+        assertOpacity(ChatListStyle.folderChipRing, 0.45, "chip ring")
+        assertColor(ChatListStyle.folderMenuShadow, 0x000000, "menu shadow")
+        assertOpacity(ChatListStyle.folderMenuShadow, 0.6, "menu shadow")
+    }
+
+    private func assertOpacity(_ color: Color, _ opacity: Float, _ role: String, line: UInt = #line) {
+        XCTAssertEqual(color.resolve(in: EnvironmentValues()).opacity, opacity, accuracy: 0.01, role, line: line)
+    }
+
     func testAvatarTintsAreTheArtboardPairs() {
         let tints = MsgrColor.avatarTints
         XCTAssertEqual(tints.count, 5)
