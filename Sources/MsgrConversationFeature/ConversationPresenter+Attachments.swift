@@ -65,6 +65,13 @@ public extension ConversationPresenter {
     /// An animated GIF's VoiceOver hint: a tap plays it again from the start (MSGR-5.15-IOS). It never opens the
     /// photo viewer, which would show one still frame.
     static let replayGIFHint = "Plays the GIF again"
+
+    /// The hint an animated GIF announces (MSGR-11.81-IOS): `replayGIFHint`, except under Reduce Motion, where only
+    /// the first frame shows and a tap restarts nothing visible — there it is empty, so no replay is announced.
+    static func gifHint(reduceMotion: Bool) -> String {
+        reduceMotion ? "" : replayGIFHint
+    }
+
     /// The image viewer (MSGR-5.9-IOS) while the photo decrypts (what VoiceOver reads for the spinner).
     static let imageLoadingText = "Loading photo"
     /// The image viewer when the decrypt failed but the file is still stored; Try again re-reads it.
