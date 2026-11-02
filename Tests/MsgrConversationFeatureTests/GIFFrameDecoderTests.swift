@@ -100,6 +100,16 @@ final class GIFFrameDecoderTests: XCTestCase {
         XCTAssertEqual(ConversationPresenter.replayGIFHint, "Plays the GIF again")
         XCTAssertNotEqual(ConversationPresenter.replayGIFHint, ConversationPresenter.openPhotoHint)
     }
+
+    /// MSGR-11.81-IOS: with Reduce Motion on only the first frame shows and a tap restarts nothing visible, so the
+    /// GIF announces no replay hint; with it off the hint is exactly the replay hint.
+    func testTheReplayHintIsNotAnnouncedUnderReduceMotion() {
+        XCTAssertTrue(
+            ConversationPresenter.gifHint(reduceMotion: true).isEmpty,
+            "a still GIF under Reduce Motion still announces a replay"
+        )
+        XCTAssertEqual(ConversationPresenter.gifHint(reduceMotion: false), ConversationPresenter.replayGIFHint)
+    }
 }
 
 /// GIFs built in memory with ImageIO for the decoder's size tests.

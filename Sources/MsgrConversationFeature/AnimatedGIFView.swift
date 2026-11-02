@@ -5,8 +5,9 @@ import SwiftUI
 /// (`ConversationModel.gifRendering`) and played frame by frame, looping as the GIF says. Bytes that do not decode
 /// draw the generic `FileAttachmentRow` instead. With Reduce Motion on, only the first frame is shown. The timeline
 /// redraws no faster than the GIF's shortest frame and stops once a finite GIF's every play finished
-/// (`GIFAnimation.playbackEnd`); a tap plays it again from the start — it never opens the still photo viewer. Every
-/// visual value comes from `ConversationStyle`.
+/// (`GIFAnimation.playbackEnd`); a tap plays it again from the start — it never opens the still photo viewer. Under
+/// Reduce Motion that replay changes nothing visible, so no replay hint is announced (MSGR-11.81-IOS,
+/// `ConversationPresenter.gifHint(reduceMotion:)`). Every visual value comes from `ConversationStyle`.
 struct AnimatedGIFView: View {
     let messageID: String
     let content: AttachmentRowContent
@@ -29,7 +30,7 @@ struct AnimatedGIFView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(content.label)
-                .accessibilityHint(ConversationPresenter.replayGIFHint)
+                .accessibilityHint(ConversationPresenter.gifHint(reduceMotion: reduceMotion))
                 .accessibilityIdentifier("attachment-gif")
             case let .fallback(file):
                 if case let .file(name, size) = file.kind {
