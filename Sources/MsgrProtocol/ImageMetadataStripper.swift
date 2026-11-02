@@ -22,6 +22,8 @@ public enum ImageStripError: Error, Equatable, Sendable {
     case undecodable
     /// The JPEG could not be written.
     case encodeFailed
+    /// An animated GIF has more frames or a larger canvas than may be decoded (`GIFDecodeBudget`, MSGR-5.15-IOS).
+    case tooLarge
 }
 
 /// Removes every piece of metadata from a photo before it is encrypted (MSGR-5.5-IOS): the send path calls it for

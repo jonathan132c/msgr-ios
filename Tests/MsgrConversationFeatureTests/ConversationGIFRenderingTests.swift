@@ -139,6 +139,20 @@ final class ConversationGIFRenderingTests: XCTestCase {
         }
     }
 
+    /// The row's task ending (scrolled away) cancels the decode: nothing is drawn, so the row decodes again when it
+    /// reappears — a cancellation is never mistaken for a malformed GIF.
+    func testACancelledRenderingYieldsNothingRatherThanTheFallback() async throws {
+        let bytes = try Data(contentsOf: GIFFrameDecoderTests.animatedGIF)
+        let seeded = try await started(serving: bytes)
+        let (model, stored) = (seeded.model, seeded.stored)
+        let task = Task { @MainActor in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await model.gifRendering(messageID: stored, position: 0)
+        }
+        let rendering = await task.value
+        XCTAssertNil(rendering, "a cancelled decode still produced \(String(describing: rendering))")
+    }
+
     func testAFailedGIFDownloadStaysUnavailableNotTheDecodeFallback() async throws {
         let seeded = try await started(serving: Data())
         let (model, failed) = (seeded.model, seeded.failed)

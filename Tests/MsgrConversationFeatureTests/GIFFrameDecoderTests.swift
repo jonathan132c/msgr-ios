@@ -1,6 +1,8 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 @testable import MsgrConversationFeature
+import UniformTypeIdentifiers
 import XCTest
 
 /// MSGR-5.15-IOS AC2 / AC3: the committed two-frame GIF (Tests/Fixtures/animated.gif: 10 / 20 cs, repeats 3 times)
@@ -57,5 +59,76 @@ final class GIFFrameDecoderTests: XCTestCase {
         XCTAssertEqual(forever.frameIndex(at: 0.3 * 100 + 0.05), 0, "a forever GIF stopped")
         let once = GIFAnimation(frames: animation.frames, loopCount: nil)
         XCTAssertEqual(once.frameIndex(at: 0.35), 1, "a GIF without a loop count played twice")
+    }
+
+    /// A peer's small GIF with a large canvas and many frames must not decode into a multi-hundred-MiB frame array:
+    /// what the decoder keeps stays within its decoded-byte budget, however many frames the canvas carries.
+    func testALargeCanvasWithManyFramesStaysWithinTheDecodedByteBudget() throws {
+        let gif = try GIFTestImages.solid(side: 1024, frames: 40)
+        let animation = try XCTUnwrap(GIFFrameDecoder.decode(gif), "a valid large GIF did not decode")
+        XCTAssertEqual(animation.frames.count, 40, "frames were dropped instead of downscaled")
+        let decoded = animation.frames.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
+        XCTAssertEqual(GIFFrameDecoder.maxDecodedBytes, 64 * 1_048_576)
+        XCTAssertLessThanOrEqual(
+            decoded,
+            GIFFrameDecoder.maxDecodedBytes,
+            "the decoded frames exceed the budget: \(decoded) bytes"
+        )
+        XCTAssertLessThan(animation.frames[0].image.width, 1024, "the frames were not downscaled to fit")
+    }
+
+    /// A decode whose task was cancelled (the row scrolled away) stops and yields nothing.
+    func testACancelledDecodeYieldsNothing() async throws {
+        let gif = try Data(contentsOf: Self.animatedGIF)
+        let task = Task.detached { () -> GIFAnimation? in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return GIFFrameDecoder.decode(gif)
+        }
+        let result = await task.value
+        XCTAssertNil(result, "a cancelled decode still produced frames")
+    }
+
+    /// A finite GIF stops needing redraws once every play finished; a forever GIF never does.
+    func testPlaybackEndsAfterEveryPlayOfAFiniteGIF() throws {
+        let animation = try XCTUnwrap(GIFFrameDecoder.decode(Data(contentsOf: Self.animatedGIF)))
+        XCTAssertEqual(try XCTUnwrap(animation.playbackEnd), 0.3 * 4, accuracy: 0.001)
+        XCTAssertEqual(animation.shortestDelay, 0.1, accuracy: 0.001)
+        XCTAssertNil(GIFAnimation(frames: animation.frames, loopCount: 0).playbackEnd, "a forever GIF ended")
+        XCTAssertEqual(GIFAnimation(frames: animation.frames, loopCount: nil).playbackEnd ?? -1, 0.3, accuracy: 0.001)
+        XCTAssertEqual(GIFAnimation(frames: [animation.frames[0]], loopCount: 0).playbackEnd, 0)
+        // A tap replays the GIF; it is never announced as opening the (still) photo viewer.
+        XCTAssertEqual(ConversationPresenter.replayGIFHint, "Plays the GIF again")
+        XCTAssertNotEqual(ConversationPresenter.replayGIFHint, ConversationPresenter.openPhotoHint)
+    }
+}
+
+/// GIFs built in memory with ImageIO for the decoder's size tests.
+enum GIFTestImages {
+    static func solid(side: Int, frames: Int) throws -> Data {
+        let context = try XCTUnwrap(CGContext(
+            data: nil,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        let image = try XCTUnwrap(context.makeImage())
+        let output = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(
+            output as CFMutableData,
+            UTType.gif.identifier as CFString,
+            frames,
+            nil
+        ))
+        let timing: [CFString: Any] = [kCGImagePropertyGIFDelayTime: 0.1]
+        for _ in 0 ..< frames {
+            CGImageDestinationAddImage(destination, image, [kCGImagePropertyGIFDictionary: timing] as CFDictionary)
+        }
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return output as Data
     }
 }

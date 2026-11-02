@@ -15,6 +15,10 @@ import UniformTypeIdentifiers
 ///   writes) and plain-text extensions, XMP and any other metadata of the original are never copied.
 /// - A frame that does not decode refuses the whole GIF (`.undecodable`): nothing half-decoded is ever sent.
 /// - The long edge is at most `maxPixel` (2048 px), like every other image; a smaller GIF keeps its size.
+/// - Memory is bounded before any frame is decoded: more than `GIFDecodeBudget.maxFrames` frames or a declared canvas
+///   edge above `GIFDecodeBudget.maxCanvasEdge` is refused (`.tooLarge`), the frames are decoded at the long edge
+///   `GIFDecodeBudget.longEdge` picks so all of them fit `maxDecodedBytes`, and each frame is streamed into the
+///   destination as it is decoded rather than collected first.
 /// - ImageIO only: builds and tests on macOS.
 public enum GIFSanitizer {
     /// The content type a sanitized GIF is sent as (inside the encrypted content document only).
@@ -29,7 +33,8 @@ public enum GIFSanitizer {
 
     public static func sanitize(
         _ data: Data,
-        maxPixel: Int = AttachmentLimits.maxImagePixel
+        maxPixel: Int = AttachmentLimits.maxImagePixel,
+        maxDecodedBytes: Int = GIFDecodeBudget.maxSendDecodedBytes
     ) throws(ImageStripError) -> StrippedImage {
         guard isGIF(data),
               let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -42,40 +47,47 @@ public enum GIFSanitizer {
               let height = first[kCGImagePropertyPixelHeight] as? Int,
               width > 0, height > 0
         else { throw .undecodable }
+        guard count <= GIFDecodeBudget.maxFrames,
+              let edge = GIFDecodeBudget.longEdge(
+                  width: width,
+                  height: height,
+                  frames: count,
+                  maxPixel: maxPixel,
+                  budget: maxDecodedBytes
+              )
+        else { throw .tooLarge }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), max(maxPixel, 1)),
+            kCGImageSourceThumbnailMaxPixelSize: edge,
         ]
-        var frames: [(image: CGImage, delay: Double)] = []
-        for index in 0 ..< count {
-            guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
-                throw .undecodable
-            }
-            frames.append((image, delay(source, at: index)))
-        }
 
         let output = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(
             output as CFMutableData,
             UTType.gif.identifier as CFString,
-            frames.count,
+            count,
             nil
         ) else { throw .encodeFailed }
         if let loopCount = loopCount(source) {
             let loop: [CFString: Any] = [kCGImagePropertyGIFLoopCount: loopCount]
             CGImageDestinationSetProperties(destination, [kCGImagePropertyGIFDictionary: loop] as CFDictionary)
         }
-        for frame in frames {
-            let timing: [CFString: Any] = [kCGImagePropertyGIFDelayTime: frame.delay]
-            CGImageDestinationAddImage(
-                destination,
-                frame.image,
-                [kCGImagePropertyGIFDictionary: timing] as CFDictionary
-            )
+        // Each frame goes straight into the destination as it is decoded: no array of decoded frames is ever held.
+        var size: (width: Int, height: Int)?
+        var decodedBytes = 0
+        for index in 0 ..< count {
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) else {
+                throw .undecodable
+            }
+            decodedBytes += image.bytesPerRow * image.height
+            guard decodedBytes <= maxDecodedBytes else { throw .tooLarge }
+            size = size ?? (image.width, image.height)
+            let timing: [CFString: Any] = [kCGImagePropertyGIFDelayTime: delay(source, at: index)]
+            CGImageDestinationAddImage(destination, image, [kCGImagePropertyGIFDictionary: timing] as CFDictionary)
         }
-        guard CGImageDestinationFinalize(destination), let image = frames.first?.image else { throw .encodeFailed }
-        return StrippedImage(data: output as Data, width: image.width, height: image.height)
+        guard CGImageDestinationFinalize(destination), let size else { throw .encodeFailed }
+        return StrippedImage(data: output as Data, width: size.width, height: size.height)
     }
 
     /// A frame's delay in seconds: the unclamped value when the GIF states one, else ImageIO's clamped one, else 0.

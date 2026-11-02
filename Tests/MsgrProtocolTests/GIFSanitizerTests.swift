@@ -1,5 +1,7 @@
+import CoreGraphics
 import Foundation
 import ImageIO
+import MsgrCore
 @testable import MsgrProtocol
 import UniformTypeIdentifiers
 import XCTest
@@ -42,6 +44,69 @@ final class GIFSanitizerTests: XCTestCase {
                 XCTAssertEqual(error as? ImageStripError, .undecodable)
             }
         }
+    }
+
+    /// A GIF with more frames than the screen ever keeps is refused before any frame is decoded.
+    func testAGIFWithTooManyFramesIsRefused() throws {
+        let gif = Self.handEncodedGIF(frames: GIFDecodeBudget.maxFrames + 1)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(gif as CFData, nil))
+        XCTAssertEqual(CGImageSourceGetCount(source), GIFDecodeBudget.maxFrames + 1, "the fixture lost frames")
+        XCTAssertThrowsError(try GIFSanitizer.sanitize(gif)) { error in
+            XCTAssertEqual(error as? ImageStripError, .tooLarge)
+        }
+    }
+
+    /// Large frames are downscaled so every decoded frame together fits the send budget; all frames are kept.
+    func testLargeFramesAreDownscaledToFitTheDecodedByteBudget() throws {
+        let gif = try Self.solidGIF(side: 512, frames: 8)
+        let budget = 8 * GIFDecodeBudget.frameBytes(width: 512, height: 512, longEdge: 200)
+        let sanitized = try GIFSanitizer.sanitize(gif, maxDecodedBytes: budget)
+        XCTAssertLessThanOrEqual(sanitized.width, 200, "the frames were not downscaled to the budget")
+        XCTAssertGreaterThan(sanitized.width, 100)
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(sanitized.data as CFData, nil))
+        XCTAssertEqual(CGImageSourceGetCount(source), 8, "a frame was dropped")
+    }
+
+    /// A 1x1 GIF89a of `frames` frames, written byte by byte (ImageIO's own writer will not produce this many).
+    private static func handEncodedGIF(frames: Int) -> Data {
+        var gif = Data("GIF89a".utf8)
+        gif += [0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00] // 1x1 screen, 2-color global table
+        gif += [0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF]
+        for _ in 0 ..< frames {
+            gif += [0x21, 0xF9, 0x04, 0x00, 0x0A, 0x00, 0x00, 0x00] // 10 cs delay
+            gif += [0x2C, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00]
+            gif += [0x02, 0x02, 0x44, 0x01, 0x00]
+        }
+        gif.append(0x3B)
+        return gif
+    }
+
+    private static func solidGIF(side: Int, frames: Int) throws -> Data {
+        let context = try XCTUnwrap(CGContext(
+            data: nil,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(CGColor(red: 0.6, green: 0.4, blue: 0.2, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        let image = try XCTUnwrap(context.makeImage())
+        let output = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(
+            output as CFMutableData,
+            UTType.gif.identifier as CFString,
+            frames,
+            nil
+        ))
+        let timing: [CFString: Any] = [kCGImagePropertyGIFDelayTime: 0.1]
+        for _ in 0 ..< frames {
+            CGImageDestinationAddImage(destination, image, [kCGImagePropertyGIFDictionary: timing] as CFDictionary)
+        }
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return output as Data
     }
 
     func testOnlyTheGIFSignatureSelectsTheGIFPath() throws {
