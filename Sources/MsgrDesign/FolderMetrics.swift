@@ -1,6 +1,7 @@
 import CoreGraphics
 
-/// The Chat folders screen's sizes (design/msgr/Folders.dc.html, MSGR-4.18-IOS). Its header reuses the pushed
+/// The Chat folders screen's sizes (design/msgr/Folders.dc.html, MSGR-4.18-IOS) and the folder chip options menu's
+/// (design/msgr/FolderMenu.dc.html, MSGR-4.16-IOS). Its header reuses the pushed
 /// screen header (`navHeaderHeight`, `navTitleSize`, …) and its colors stay in Tokens.swift with the rest of the
 /// palette; these live beside it only to keep that file within the length limit.
 public extension MsgrMetric {
@@ -55,4 +56,37 @@ public extension MsgrMetric {
     static let folderToastGap: CGFloat = 12
     /// Undo's horizontal padding (`padding: 0 14px`); its height is `minHitTarget`.
     static let folderUndoPadding: CGFloat = 14
+
+    // MARK: Folder chip options menu (design/msgr/FolderMenu.dc.html, MSGR-4.16-IOS)
+
+    /// How long a user folder chip must be held before its options menu opens (the artboard's 500 ms timer).
+    static let folderChipLongPress: Double = 0.5
+    /// The chip's scale while it is held (`transform: scale(0.94)`).
+    static let folderChipPressedScale: CGFloat = 0.94
+    /// The press scale's animation (`transition: transform 160ms ease-out`).
+    static let folderChipPressAnimation: Double = 0.16
+    /// Width of the highlight ring around the chip whose menu is open (`box-shadow: 0 0 0 4px`).
+    static let folderChipRingWidth: CGFloat = 4
+    /// Gap between the chip's capsule and the menu below it (the chip ends at 212 px, the menu starts at 218 px).
+    static let folderMenuChipGap: CGFloat = 6
+    /// Width of the menu card (`width: 232px`).
+    static let folderMenuWidth: CGFloat = 232
+    /// Corner radius of the menu card (`border-radius: 20px`).
+    static let folderMenuCornerRadius: CGFloat = 20
+    /// The card's shadow: blur 40 px (SwiftUI's radius is half the CSS blur), 16 px down.
+    static let folderMenuShadowRadius: CGFloat = 20
+    static let folderMenuShadowY: CGFloat = 16
+    /// The header's padding (`padding: 12px 16px 8px 16px`); the items share the 16 px sides.
+    static let folderMenuHeaderTop: CGFloat = 12
+    static let folderMenuHeaderBottom: CGFloat = 8
+    static let folderMenuHorizontalPadding: CGFloat = 16
+    /// Gap between the header's name and its chat count (`gap: 2px`).
+    static let folderMenuHeaderGap: CGFloat = 2
+    /// Height of a menu item (`height: 48px`; above `minHitTarget`).
+    static let folderMenuItemHeight: CGFloat = 48
+    /// Gap between an item's 18 px glyph and its label (`gap: 12px`).
+    static let folderMenuItemGap: CGFloat = 12
+    /// The chat list's Undo toast insets: 12 px from the sides and 12 px above the tab bar (`left: 12px; right: 12px;
+    /// bottom: 92px` over the 80 px tab bar).
+    static let folderMenuToastInset: CGFloat = 12
 }

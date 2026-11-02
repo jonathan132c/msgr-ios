@@ -180,6 +180,44 @@ enum ChatListStyle {
     static let foldersToastGap = MsgrMetric.folderToastGap
     static let foldersUndoPadding = MsgrMetric.folderUndoPadding
 
+    // MARK: Folder chip menu (design/msgr/FolderMenu.dc.html, MSGR-4.16-IOS)
+
+    /// A user folder chip: held for 0.5 s it opens its menu, scaling to 0.94 while held; while its menu is open it
+    /// keeps a 4 pt `accent` ring at 45 %.
+    static let folderLongPressDuration = MsgrMetric.folderChipLongPress
+    static let folderChipPressedScale = MsgrMetric.folderChipPressedScale
+    static let folderChipPressAnimation = MsgrMetric.folderChipPressAnimation
+    static let folderChipRing = MsgrColor.chipRing
+    static let folderChipRingWidth = MsgrMetric.folderChipRingWidth
+    /// The dim behind the menu (lighter than the Delete folder sheet's `scrim`).
+    static let folderMenuScrim = MsgrColor.menuScrim
+    /// The 232 pt `surface2` card, rounded 20 pt, 6 pt below the chip and kept `screenPadding` inside the edges.
+    static let folderMenuBackground = MsgrColor.surface2
+    static let folderMenuShadow = MsgrColor.menuShadow
+    static let folderMenuShadowRadius = MsgrMetric.folderMenuShadowRadius
+    static let folderMenuShadowY = MsgrMetric.folderMenuShadowY
+    static let folderMenuWidth = MsgrMetric.folderMenuWidth
+    static let folderMenuCornerRadius = MsgrMetric.folderMenuCornerRadius
+    static let folderMenuChipGap = MsgrMetric.folderMenuChipGap
+    static let folderMenuEdgeInset = MsgrMetric.screenPadding
+    /// The header: the folder's name (`text`, semibold) over its count (`muted`, caption), 1 px `border` below.
+    static let folderMenuTitle = MsgrColor.text
+    static let folderMenuMeta = MsgrColor.muted
+    static let folderMenuSeparator = MsgrColor.border
+    static let folderMenuHeaderTop = MsgrMetric.folderMenuHeaderTop
+    static let folderMenuHeaderBottom = MsgrMetric.folderMenuHeaderBottom
+    static let folderMenuHeaderGap = MsgrMetric.folderMenuHeaderGap
+    static let folderMenuHorizontalPadding = MsgrMetric.folderMenuHorizontalPadding
+    /// The items: 48 pt, an 18 pt glyph 12 pt before the label; Delete folder is `warn`, semibold, with a 1 px
+    /// `border` above it.
+    static let folderMenuItemText = MsgrColor.text
+    static let folderMenuDelete = MsgrColor.warn
+    static let folderMenuItemHeight = MsgrMetric.folderMenuItemHeight
+    static let folderMenuItemGap = MsgrMetric.folderMenuItemGap
+    static let folderMenuIconSize = MsgrMetric.smallIconSize
+    /// The chat list's Undo toast (the Folders toast's bar) sits 12 pt from the sides and above the tab bar.
+    static let folderMenuToastInset = MsgrMetric.folderMenuToastInset
+
     // MARK: Type
 
     static let titleSize = MsgrMetric.titleSize
