@@ -169,7 +169,7 @@ public final class GroupStore: Sendable {
     }
 
     /// The name this device knows for `aci` in `groupID` (its direct conversation title, else the roster's display
-    /// name), or nil. For system-row text only; never logged.
+    /// name, else the peer's `DisplayNameRule` name — an added contact's chosen name, MSGR-6.5-IOS), or nil.
     public func memberName(groupID: String, aci: String) throws(MsgrStorageError) -> String? {
         try read { db in
             try String.fetchOne(
@@ -182,7 +182,7 @@ public final class GroupStore: Sendable {
                 )
                 """,
                 arguments: [aci.lowercased(), groupID.lowercased()]
-            )
+            ) ?? PeerProfileStore.displayName(db, aci: aci.lowercased())
         }
     }
 
@@ -209,9 +209,9 @@ public final class GroupStore: Sendable {
             let members = try rows.map { row -> GroupMemberSnapshot in
                 guard let role = GroupRole(rawValue: row["role"]) else { throw MsgrStorageError.corruptRecord }
                 let aci: String = row["aci"]
-                return GroupMemberSnapshot(
+                return try GroupMemberSnapshot(
                     memberID: row["member_id"],
-                    name: row["name"],
+                    name: (row["name"] as String?) ?? PeerProfileStore.displayName(db, aci: aci), // as memberName
                     label: row["label"],
                     role: role,
                     isSelf: aci == own

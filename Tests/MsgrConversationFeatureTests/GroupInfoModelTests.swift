@@ -96,6 +96,48 @@ final class GroupInfoModelTests: XCTestCase {
         XCTAssertNil(model.failureText)
     }
 
+    /// MSGR-6.5-IOS AC1: Add members follows the `addMembers` permission and the caller's role, never a pending caller.
+    func testAddMembersFollowsThePermissionAndTheRole() async {
+        struct Case {
+            let access: GroupAccess
+            let admin: Bool
+            var pending = false
+            let allowed: Bool
+        }
+        let cases = [
+            Case(access: .members, admin: false, allowed: true),
+            Case(access: .members, admin: true, allowed: true),
+            Case(access: .admins, admin: true, allowed: true),
+            Case(access: .admins, admin: false, allowed: false),
+            Case(access: .members, admin: false, pending: true, allowed: false),
+            Case(access: .admins, admin: true, pending: true, allowed: false),
+        ]
+        for item in cases {
+            var info = GroupInfoFixture.info
+            info.permissions.addMembers = item.access
+            info.isAdmin = item.admin
+            info.isPending = item.pending
+            let label = "\(item.access) admin=\(item.admin) pending=\(item.pending)"
+            XCTAssertEqual(info.canAddMembers, item.allowed, label)
+            let model = GroupInfoModel(conversationID: "c", groups: RecordingGroups(info: info))
+            await model.load()
+            XCTAssertEqual(model.makeAddMembersModel() != nil, item.allowed, label)
+        }
+    }
+
+    func testAddMembersOpensOnTheGroupsNameCountAndClock() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let model = GroupInfoModel(
+            conversationID: "c",
+            groups: RecordingGroups(info: GroupInfoFixture.info),
+            now: { now }
+        )
+        await model.load()
+        let add = try XCTUnwrap(model.makeAddMembersModel())
+        XCTAssertEqual(add.subtitle, "Tenants Union · 248 members")
+        XCTAssertEqual(add.conversationID, "c")
+    }
+
     func testMentionsAndSearchFillTheList() async {
         let groups = RecordingGroups(info: GroupInfoFixture.info)
         groups.found = [GroupMessageMatch(id: "m", sender: "Ines Vidal", text: "@You meeting?")]
@@ -201,5 +243,24 @@ final class RecordingGroups: GroupManaging, @unchecked Sendable {
     func mentions(conversationID: String) async throws -> [GroupMessageMatch] {
         try record("mentions \(conversationID)")
         return found
+    }
+
+    func addMemberCandidates(conversationID: String) async throws -> AddMemberCandidates {
+        try record("candidates \(conversationID)")
+        return AddMemberCandidates(recents: [], contacts: .notDetermined)
+    }
+
+    func requestContactsAccess(conversationID: String) async -> AddMemberContacts {
+        try? record("contacts \(conversationID)")
+        return .denied
+    }
+
+    func openContactsSettings() async {
+        try? record("settings")
+    }
+
+    func addMembers(_ memberIDs: [String], conversationID: String) async throws -> [String] {
+        try record("add \(memberIDs.joined(separator: ",")) \(conversationID)")
+        return memberIDs
     }
 }

@@ -209,14 +209,18 @@ struct AppEnvironment: Sendable {
                     ? UITestConversationMessaging(database: launchDatabase, attachmentStore: attachmentStore)
                     : NoopConversationMessaging()
                 guard let fixture, Self.conversationFixtures.contains(fixture) else {
-                    // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group.
+                    // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group; with
+                    // `-msgr-ui-test-add-members` (MSGR-6.5-IOS) Add members is scripted too, on the fixture's clock.
+                    let clock = UITestLaunchMode.groupClock(fixture)
                     return ConversationModel(
                         conversationID: conversationID,
                         makeStore: makeStore,
                         messaging: fixtureMessaging,
                         attachments: attachments,
                         safetyNumbers: FixtureSafetyNumbers(),
-                        groups: fixture == .group ? FixtureGroupManaging() : NoopGroupManaging()
+                        groups: UITestLaunchMode.groupManaging(fixture, database: launchDatabase),
+                        now: clock.now,
+                        calendar: clock.calendar
                     )
                 }
                 let calendar = UITestLaunchMode.fixtureCalendar

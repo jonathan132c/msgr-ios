@@ -96,13 +96,31 @@ struct GroupMemberAvatar: View {
     }
 }
 
-/// The Members section: a 56 pt row per member (tile, name, role line, Admin badge), this account first.
+/// The Members section: a 56 pt row per member (tile, name, role line, Admin badge), this account first. Its header
+/// carries the at least 44 pt Add members button (MSGR-6.5-IOS) only when `onAddMembers` is set — the caller sets it
+/// only while `GroupInfo.canAddMembers`.
 struct GroupMembersSection: View {
     let members: [GroupInfoMember]
+    var onAddMembers: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupSectionHeader(title: GroupInfoPresenter.membersTitle, identifier: "group-members-title")
+            HStack(spacing: GroupInfoStyle.rowGap) {
+                GroupSectionHeader(title: GroupInfoPresenter.membersTitle, identifier: "group-members-title")
+                Spacer(minLength: 0)
+                if let onAddMembers {
+                    Button(action: onAddMembers) {
+                        Label(GroupInfoPresenter.addMembers, systemImage: "person.badge.plus")
+                            .font(GroupInfoStyle.strongFont)
+                            .foregroundStyle(GroupInfoStyle.editForeground)
+                            .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(GroupInfoPresenter.addMembers)
+                    .accessibilityIdentifier("group-add-members")
+                }
+            }
             ForEach(members) { member in
                 HStack(spacing: GroupInfoStyle.rowGap) {
                     GroupMemberAvatar(member: member)

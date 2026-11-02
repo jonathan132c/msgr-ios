@@ -13,9 +13,15 @@ public extension ConversationModel {
         isGroup ? GroupInfoPresenter.mentionCandidates(draft: draft, names: rosterNames) : []
     }
 
-    /// The Group info screen's model for this group conversation, on the same seam and avatar tint.
+    /// The Group info screen's model for this group conversation, on the same seam, avatar tint and clock.
     func makeGroupInfoModel() -> GroupInfoModel {
-        GroupInfoModel(conversationID: conversationID, groups: groups, tintIndex: header.tintIndex)
+        GroupInfoModel(
+            conversationID: conversationID,
+            groups: groups,
+            tintIndex: header.tintIndex,
+            now: now,
+            calendar: presenter.calendar
+        )
     }
 
     /// Completes the draft's trailing "@…" word with `name` (a mention candidate the composer offered).

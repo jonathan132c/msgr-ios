@@ -80,6 +80,12 @@ public struct GroupInfo: Equatable, Sendable {
         !isPending && (isAdmin || permissions.editInfo == .members)
     }
 
+    /// Whether this account may add people (MSGR-6.5-IOS): the `addMembers` permission is satisfied by its role —
+    /// anyone when it is "All members", only an admin when it is "Admins only" — and never while it is itself pending.
+    public var canAddMembers: Bool {
+        !isPending && (isAdmin || permissions.addMembers == .members)
+    }
+
     /// The access level of `kind`.
     public func access(_ kind: GroupPermissionKind) -> GroupAccess {
         switch kind {
@@ -109,7 +115,9 @@ public struct GroupMessageMatch: Equatable, Sendable, Identifiable {
 public enum GroupActionError: Error, Equatable, Sendable {
     /// The group changed on the server twice in a row (the one retry also hit a newer revision).
     case conflict
-    /// Anything else: offline, not allowed, storage.
+    /// The server refused the change for this account's role (a 403; MSGR-6.5-IOS: "Only admins can add members now").
+    case notAllowed
+    /// Anything else: offline, storage.
     case failed
 }
 
@@ -142,6 +150,18 @@ public protocol GroupManaging: Sendable {
     func search(conversationID: String, query: String) async throws -> [GroupMessageMatch]
     /// Messages mentioning this account (`@<your name>`), newest first.
     func mentions(conversationID: String) async throws -> [GroupMessageMatch]
+    /// Add members (MSGR-6.5-IOS): the people of this account's 1:1 chats, newest first, and its matched contacts (or
+    /// why there are none), each person under ONE opaque handle in both lists. Read locally; never asks for Contacts.
+    func addMemberCandidates(conversationID: String) async throws -> AddMemberCandidates
+    /// The Contacts lookup: Find contacts' Continue (the in-context prompt, only while not determined), its Try again,
+    /// and the search `addMemberCandidates` leaves `.searching` (access already granted, so nothing is prompted).
+    func requestContactsAccess(conversationID: String) async -> AddMemberContacts
+    /// Opens the system Settings app (Contacts denied, or limited with no matches).
+    func openContactsSettings() async
+    /// Adds the people behind `memberIDs` (handles from `addMemberCandidates`) as members in ONE change and returns
+    /// their names exactly as the group's "You added …" row names them, in `memberIDs` order. Throws
+    /// `GroupActionError.notAllowed` on a 403, `.conflict` after the one retry, `.failed` otherwise.
+    func addMembers(_ memberIDs: [String], conversationID: String) async throws -> [String]
 }
 
 /// Group management that does nothing: previews, direct conversations and a shell without a registered device.
@@ -178,5 +198,19 @@ public struct NoopGroupManaging: GroupManaging {
 
     public func mentions(conversationID _: String) async throws -> [GroupMessageMatch] {
         []
+    }
+
+    public func addMemberCandidates(conversationID _: String) async throws -> AddMemberCandidates {
+        throw GroupActionError.failed
+    }
+
+    public func requestContactsAccess(conversationID _: String) async -> AddMemberContacts {
+        .denied
+    }
+
+    public func openContactsSettings() async {}
+
+    public func addMembers(_: [String], conversationID _: String) async throws -> [String] {
+        throw GroupActionError.failed
     }
 }

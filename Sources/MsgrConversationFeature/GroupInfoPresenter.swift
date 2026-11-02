@@ -35,6 +35,8 @@ public enum GroupInfoPresenter {
     public static let edit = "Edit"
     public static let permissionsTitle = "Permissions"
     public static let membersTitle = "Members"
+    /// The Members header's button into Add members (MSGR-6.5-IOS).
+    public static let addMembers = "Add members"
     public static let requestsTitle = "Requests"
     public static let inviteLinkTitle = "Invite link"
     public static let disappearingTitle = TimerPresenter.title
