@@ -82,6 +82,9 @@ public struct ChatListView: View {
                 menuFolderID = nil
             }
         }
+        // The menu lives inside the Chats tab and TabView keeps this view's state across tab switches: close it when
+        // the tab's content goes away, so it is never still open (with its scrim) on return.
+        .onDisappear { menuFolderID = nil }
         .onChange(of: model?.folderStore.pendingDelete == nil) { _, closed in
             if closed {
                 deletingFromMenu = false

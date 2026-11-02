@@ -10,7 +10,11 @@ import SwiftUI
 /// - The card starts at the chip's leading edge and is moved back inside `screenPadding` when that would put it past
 ///   either edge (the artboard clamps Family's menu the same way).
 /// - A tap on the scrim, or VoiceOver's escape gesture, only calls `onClose`. The scrim is the artboard's
-///   "Close folder options" button; the whole overlay is modal, so VoiceOver stays inside it.
+///   "Close folder options" button. The overlay is modal within the Chats tab's content only: it is drawn inside
+///   the tab, so the system tab bar stays live outside it, and `ChatListView` closes the menu when the tab's
+///   content disappears (a tab switch), so it is never still open on return.
+/// - At accessibility text sizes the header and row labels wrap (`labelLineLimit`) instead of truncating in the
+///   fixed-width card.
 /// - It only calls back: `ChatListView` routes Edit / Reorder to the Chat folders screen and Delete folder to
 ///   `FolderStore` (the one owner of delete and undo).
 struct FolderChipMenu: View {
@@ -25,6 +29,12 @@ struct FolderChipMenu: View {
     let onClose: @MainActor () -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// The menu's label line limit: one line normally, unlimited at accessibility sizes, so the 232 pt card wraps
+    /// "Reorder folders" or a long folder name instead of cutting it off.
+    static func labelLineLimit(for size: DynamicTypeSize) -> Int? {
+        size.isAccessibilitySize ? nil : 1
+    }
 
     /// Where the card's leading edge goes: under the chip, kept `edgeInset` inside a `width`-wide container.
     static func cardMinX(chipMinX: CGFloat, containerWidth: CGFloat) -> CGFloat {
@@ -77,7 +87,8 @@ struct FolderChipMenu: View {
                     .foregroundStyle(ChatListStyle.folderMenuMeta)
                     .accessibilityIdentifier("folder-menu-count")
             }
-            .lineLimit(1)
+            .lineLimit(Self.labelLineLimit(for: dynamicTypeSize))
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.top, ChatListStyle.folderMenuHeaderTop)
             .padding(.bottom, ChatListStyle.folderMenuHeaderBottom)
             .padding(.horizontal, ChatListStyle.folderMenuHorizontalPadding)
@@ -142,6 +153,8 @@ private struct FolderMenuItem: View {
     let identifier: String
     let action: @MainActor () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: ChatListStyle.folderMenuItemGap) {
@@ -152,7 +165,8 @@ private struct FolderMenuItem: View {
                     .accessibilityHidden(true)
                 Text(title)
                     .font(font)
-                    .lineLimit(1)
+                    .lineLimit(FolderChipMenu.labelLineLimit(for: dynamicTypeSize))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(color)
             .padding(.horizontal, ChatListStyle.folderMenuHorizontalPadding)
@@ -171,8 +185,6 @@ struct FolderChipLabel: View {
     let title: String
     let isSelected: Bool
     var isRinged = false
-
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Text(title)

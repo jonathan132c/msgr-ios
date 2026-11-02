@@ -63,6 +63,16 @@ final class FolderChipMenuRenderTests: XCTestCase {
         XCTAssertEqual(FolderChipMenu.cardMinX(chipMinX: -40, containerWidth: width), ChatListStyle.folderMenuEdgeInset)
     }
 
+    func testTheMenuLabelsWrapAtAccessibilityTextSizes() {
+        XCTAssertEqual(FolderChipMenu.labelLineLimit(for: .large), 1)
+        XCTAssertEqual(FolderChipMenu.labelLineLimit(for: .xxxLarge), 1)
+        XCTAssertNil(
+            FolderChipMenu.labelLineLimit(for: .accessibility1),
+            "the fixed-width card truncates its labels at accessibility sizes"
+        )
+        XCTAssertNil(FolderChipMenu.labelLineLimit(for: .accessibility5))
+    }
+
     // MARK: - The chat list's delete surfaces (AC5)
 
     func testTheChatListDrawsTheToastOnlyForAChipMenuDeletion() async throws {
