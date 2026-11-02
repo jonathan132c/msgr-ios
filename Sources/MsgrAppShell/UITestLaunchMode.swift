@@ -228,6 +228,8 @@
                     conversations: ConversationStore(database: database),
                     now: ConversationFixture.artboardNow(calendar: fixtureCalendar)
                 )
+                // MSGR-6.5-IOS: `-msgr-ui-test-add-members` adds Add members' 1:1 chats.
+                try seedAddMembersPeople(into: database, arguments: arguments)
             }
             if let fixture {
                 try seedConversation(fixture, into: database)

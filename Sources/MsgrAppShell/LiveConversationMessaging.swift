@@ -1,5 +1,6 @@
 import Foundation
 import MsgrAPI
+import MsgrChatsFeature
 import MsgrConversationFeature
 import MsgrCore
 import MsgrProtocol
@@ -36,6 +37,10 @@ actor LiveConversationMessaging: ConversationMessaging {
         let groups: GroupStore
         let manager: GroupManager
         let downloader: AttachmentDownloader
+        /// Add members' Recent chats and blocked peers (MSGR-6.5-IOS).
+        let conversations: ConversationStore
+        /// Add members: where an added contact's chosen address-book name is kept (MSGR-2.12-IOS).
+        let peers: PeerProfileStore
     }
 
     private let database: LaunchDatabase
@@ -52,6 +57,12 @@ actor LiveConversationMessaging: ConversationMessaging {
     private let downloadClaims: AttachmentDownloadClaims
     private let session: URLSession
     private var parts: Parts?
+    /// Add members' Contacts permission flow and discovery (MSGR-2.9-IOS's seam); nil where there is no address book.
+    let contactDiscovery: (any ContactDiscovering)?
+    /// Opens the Settings app (Add members' Find contacts when Contacts is denied).
+    let openSettings: @MainActor @Sendable () -> Void
+    /// Add members' opaque handles, both ways (MSGR-6.5-IOS): the screen only ever sees the handle.
+    var memberHandles = AddMemberHandles()
 
     /// `profiles` (MSGR-2.9-IOS) supplies the profile key every outgoing text carries and refreshes a stale peer
     /// profile when the conversation opens; nil sends without a key.
@@ -66,8 +77,12 @@ actor LiveConversationMessaging: ConversationMessaging {
         transport: any AttachmentObjectTransport,
         attachmentStore: EncryptedAttachmentStore,
         downloadClaims: AttachmentDownloadClaims,
-        session: URLSession = .shared
+        session: URLSession = .shared,
+        contactDiscovery: (any ContactDiscovering)? = nil,
+        openSettings: @escaping @MainActor @Sendable () -> Void = {}
     ) {
+        self.contactDiscovery = contactDiscovery
+        self.openSettings = openSettings
         self.database = database
         self.keychain = keychain
         self.baseURL = baseURL
@@ -270,7 +285,9 @@ actor LiveConversationMessaging: ConversationMessaging {
                 transport: transport,
                 store: attachmentStore,
                 claims: downloadClaims
-            )
+            ),
+            conversations: ConversationStore(database: opened),
+            peers: PeerProfileStore(database: opened)
         )
         parts = built
         return built

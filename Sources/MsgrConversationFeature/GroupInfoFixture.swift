@@ -126,10 +126,17 @@
     /// DEBUG builds only: group management over the artboard's `GroupInfo`, in memory, for previews and the UI-test
     /// launch (which must never reach a server). Actions change the in-memory info the way the live seam would.
     public actor FixtureGroupManaging: GroupManaging {
-        private var info: GroupInfo
+        var info: GroupInfo
+        /// Add members' scripted people and outcome (MSGR-6.5-IOS, GroupInfoFixture+AddMembers.swift).
+        let addFixture: AddMembersFixture
+        /// Handles a successful scripted add put in the group.
+        var addedIDs: Set<String> = []
+        /// What Find contacts' Continue granted.
+        var grantedContacts: AddMemberContacts?
 
-        public init(info: GroupInfo = GroupInfoFixture.info) {
+        public init(info: GroupInfo = GroupInfoFixture.info, addMembers: AddMembersFixture = AddMembersFixture()) {
             self.info = info
+            addFixture = addMembers
         }
 
         public func groupInfo(conversationID _: String) async throws -> GroupInfo {

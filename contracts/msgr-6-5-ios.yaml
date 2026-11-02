@@ -1,0 +1,211 @@
+# MSGR-6.5-IOS: add people to a group from recent chats or contacts.
+#
+# Blackboard assignment: this ticket exposes NO new handoff (Add members is a client screen over existing routes and
+# content kinds) and consumes three published interfaces, the same ones MSGR-6.4-ANDROID consumes:
+#
+#   - msgr-server-patch-group-request-v1 (producer MSGR-1.14-SERVER). iOS ENCODES it: Sources/MsgrAPI/WireTypes+Groups.swift
+#     `GroupPatchRequest` (Codable, nil optionals omitted, never null), built by Sources/MsgrProtocol/GroupManager+Support.swift
+#     `plan(_:on:newKey:)`. An add is ONE PATCH carrying the expected `revision` and the full replacement `members`
+#     roster with every selected aci as `member`; `stateCiphertext` is sent only when the state changes or the key
+#     rotates, `permissions` / `inviteLinkApproval` only when changed. Exactly one retry after a 409 (the revision the
+#     409 names). Pinned by Tests/MsgrProtocolTests/GroupAddMembersTests.swift (one PATCH, revision, roles, 409 retry,
+#     403 -> `GroupFailure.forbidden`), GroupManagerTests and Tests/MsgrAPITests/GroupEndpointTests.swift.
+#
+#   - msgr-server-group-record-response-v1 (producer MSGR-1.14-SERVER). iOS DECODES it: `GroupResponse` in
+#     Sources/MsgrAPI/WireTypes+Groups.swift (every field required; `stateCiphertext` base64 Data), read by
+#     `GroupManager.refresh` (the 409 re-plan and the roster that marks "Already in this group"). A role outside
+#     admin/member/pending drops that roster row; a permission value outside admins/members keeps the stored
+#     permissions. Pinned by GroupManagerTests (testTheRetryReplansOnTheRefetchedRoster), GroupRosterRefreshTests and
+#     GroupEndpointTests.
+#
+#   - content-document-group-key (producer MSGR-6.2-ANDROID). iOS encodes AND decodes the 1:1 `groupKey` document:
+#     Sources/MsgrProtocol/ContentDocument.swift (`{"v":1,"kind":"groupKey","groupId":"…","key":"<base64, 32
+#     bytes>","revision":<n>}`, docs/content-schema.md). Each added member's device receives it after the PATCH
+#     (GroupManager.commit -> MessageSender.sendGroupKey). Pinned by GroupAddMembersTests (each new member's own
+#     EnvelopeProcessor applies it and holds the sender's key), ContentDocumentVectorTests (canonical bytes; a key that
+#     is not 32 bytes or a missing revision is Unsupported) and GroupKeyFanOutTests.
+#
+# The `mock` checker compares field names and wire facts only. Byte lengths (the 32-byte key), the AES-GCM state, the
+# LibSignalClient 1:1 encryption, the server's authorization (403 for a non-admin under "Admins only") and the
+# revision/concurrency behaviour are runtime properties carried by the production tests named above, not by this
+# record. Jira Blocks links (MSGR-1.14-SERVER, MSGR-6.3-IOS, MSGR-2.9-IOS) remain the merge-order prerequisite.
+#
+# Gate receipts: scripts/contract_receipts.py runs each producer's contract_gate.py against THIS record (labelled
+# implemented-candidate-proposal) on an isolated store copy, replays deliberate breaks on both sides (exit 1 naming
+# MSGR-6.5-IOS) and a --publish rehearsal read back, and writes docs/evidence/msgr-6-5-ios/contract-receipts.json,
+# pinned to this file's bytes by Tests/MsgrProtocolTests/GroupContractReceiptsTests.swift.
+key: MSGR-6.5-IOS
+exposes: []
+dependsOn:
+- name: msgr-server-patch-group-request-v1
+  requires:
+    fields:
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+    wire:
+      revision:
+        name: revision
+        nullable: false
+        optional: false
+      members:
+        name: members
+        nullable: false
+        optional: true
+      members.aci:
+        name: aci
+        nullable: false
+        optional: false
+      members.role:
+        name: role
+        nullable: false
+        optional: false
+        enum:
+        - admin
+        - member
+        - pending
+      permissions:
+        name: permissions
+        nullable: false
+        optional: true
+      permissions.addMembers:
+        name: addMembers
+        nullable: false
+        optional: false
+        enum:
+        - admins
+        - members
+      permissions.sendMessages:
+        name: sendMessages
+        nullable: false
+        optional: false
+        enum:
+        - admins
+        - members
+      permissions.editInfo:
+        name: editInfo
+        nullable: false
+        optional: false
+        enum:
+        - admins
+        - members
+      permissions.pinMessages:
+        name: pinMessages
+        nullable: false
+        optional: false
+        enum:
+        - admins
+        - members
+      stateCiphertext:
+        name: stateCiphertext
+        nullable: false
+        optional: true
+      inviteLinkApproval:
+        name: inviteLinkApproval
+        nullable: false
+        optional: true
+- name: msgr-server-group-record-response-v1
+  requires:
+    fields:
+    - id
+    - revision
+    - members
+    - permissions
+    - stateCiphertext
+    - inviteLinkApproval
+    wire:
+      id:
+        name: id
+        nullable: false
+        optional: false
+      revision:
+        name: revision
+        nullable: false
+        optional: false
+      members:
+        name: members
+        nullable: false
+        optional: false
+      members.aci:
+        name: aci
+        nullable: false
+        optional: false
+      members.role:
+        name: role
+        nullable: false
+        optional: false
+        enum:
+        - admin
+        - member
+        - pending
+      permissions:
+        name: permissions
+        nullable: false
+        optional: false
+      permissions.addMembers:
+        name: addMembers
+        nullable: false
+        optional: false
+        enum:
+        - admins
+        - members
+      permissions.sendMessages:
+        name: sendMessages
+        nullable: false
+        optional: false
+        enum:
+        - admins
+        - members
+      permissions.editInfo:
+        name: editInfo
+        nullable: false
+        optional: false
+        enum:
+        - admins
+        - members
+      permissions.pinMessages:
+        name: pinMessages
+        nullable: false
+        optional: false
+        enum:
+        - admins
+        - members
+      stateCiphertext:
+        name: stateCiphertext
+        nullable: false
+        optional: false
+      inviteLinkApproval:
+        name: inviteLinkApproval
+        nullable: false
+        optional: false
+- name: content-document-group-key
+  requires:
+    fields:
+    - v
+    - kind
+    - groupId
+    - key
+    - revision
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+      groupId:
+        name: groupId
+        nullable: false
+        optional: false
+      key:
+        name: key
+        nullable: false
+        optional: false
+      revision:
+        name: revision
+        nullable: false
+        optional: false

@@ -300,21 +300,27 @@ public final class PeerProfileStore: Sendable {
     /// contact name). With no trusted name known the title is left untouched; an unchanged title is not rewritten (no
     /// spurious observation emission).
     static func refreshTitle(_ db: Database, aci: String) throws {
-        guard let row = try Row.fetchOne(
-            db,
-            sql: "SELECT name, username, contact_name FROM peer_profiles WHERE aci = ?",
-            arguments: [aci]
-        ), let title = DisplayNameRule.resolve(
-            profileName: row["name"],
-            username: row["username"],
-            deviceContactName: row["contact_name"]
-        ) else { return }
+        guard let title = try displayName(db, aci: aci) else { return }
         try db.execute(
             sql: """
             UPDATE conversations SET title = ?
             WHERE kind = 'direct' AND recipient_aci = ? AND title IS NOT ?
             """,
             arguments: [title, aci, title]
+        )
+    }
+
+    /// `aci`'s `DisplayNameRule` name (profile name, username, chosen contact's name), or nil. `aci` is lowercased.
+    static func displayName(_ db: Database, aci: String) throws -> String? {
+        guard let row = try Row.fetchOne(
+            db,
+            sql: "SELECT name, username, contact_name FROM peer_profiles WHERE aci = ?",
+            arguments: [aci]
+        ) else { return nil }
+        return DisplayNameRule.resolve(
+            profileName: row["name"],
+            username: row["username"],
+            deviceContactName: row["contact_name"]
         )
     }
 
