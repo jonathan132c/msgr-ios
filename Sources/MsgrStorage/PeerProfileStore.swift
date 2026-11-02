@@ -43,6 +43,8 @@ public struct PeerProfile: Equatable, Sendable {
     public let avatar: Data?
     /// The validated username this device used to start the conversation.
     public let username: String?
+    /// The address-book name of the contact the user chose in Find contacts (MSGR-2.12-IOS, v16): the last fallback.
+    public let contactName: String?
     /// ms-epoch of the last completed fetch (a profile, a 404 or an undecryptable answer).
     public let fetchedAt: Int64?
     /// ms-epoch before which a failed fetch is not retried.
@@ -54,15 +56,16 @@ public struct PeerProfile: Equatable, Sendable {
     /// The opaque `updatedAt` token of the last successful fetch (v16, MSGR-2.15-IOS); nil before one carried it.
     public let profileVersion: String?
 
-    /// The name every screen shows (`DisplayNameRule`): the profile name, else the username, else nil.
+    /// The name every screen shows (`DisplayNameRule`): the profile name, else the username, else the device contact
+    /// name, else nil.
     public var displayName: String? {
-        DisplayNameRule.resolve(profileName: name, username: username)
+        DisplayNameRule.resolve(profileName: name, username: username, deviceContactName: contactName)
     }
 }
 
 /// Peer profiles over the encrypted database (MSGR-2.9-IOS): the profile keys peers share inside encrypted messages,
-/// the decrypted names, about texts and avatars fetched with them, the username a conversation was started with, and
-/// the fetch schedule.
+/// the decrypted names, about texts and avatars fetched with them, the username a conversation was started with, the
+/// address-book name of a contact the user chose in Find contacts (MSGR-2.12-IOS), and the fetch schedule.
 ///
 /// Invariants:
 /// - Every read and write goes through the one `MsgrDatabase.queue`; no GRDB type crosses this API. Acis are stored
@@ -71,8 +74,11 @@ public struct PeerProfile: Equatable, Sendable {
 ///   peer IN THE SAME TRANSACTION (`refreshTitle`), so the chat list, the conversation header, the avatar initials and
 ///   `MessageStore.notificationTitle` — which all read `conversations.title` through live observations — follow
 ///   without a relaunch and without any reader knowing about profiles. The title is `DisplayNameRule`'s: a nonblank
-///   decrypted name, else the known username. When neither is known the title is left as it is: nothing is invented
-///   and a title this store did not set is never cleared.
+///   decrypted name, else the known username, else the chosen contact's nonblank address-book name. When none is known
+///   the title is left as it is: nothing is invented and a title this store did not set is never cleared.
+/// - The contact name is written only for a contact the user chose (`rememberContactName`), stays in this encrypted
+///   database, is never uploaded or logged, and a blank one is never stored. (The picker's "Contact on msgr"
+///   placeholder never reaches here: a nameless contact carries no `DiscoveredContact.contactName`.)
 /// - `learnProfileKey` asks for a fetch (`needs_fetch` = 1) only when the key is new or changed, so a second message
 ///   carrying the same key never re-fetches. A fetch result is recorded only against the key it was fetched with, so a
 ///   key that changed meanwhile keeps its fetch owed.
@@ -102,6 +108,13 @@ public final class PeerProfileStore: Sendable {
     public func rememberUsername(aci: String, username: Username) throws(MsgrStorageError) {
         let aci = try Self.normalized(aci)
         try write { db in try Self.rememberUsername(db, aci: aci, username: username) }
+    }
+
+    /// Remembers the address-book name of the contact the user chose to reach `aci` (MSGR-2.12-IOS: the fallback after
+    /// the profile name and the username). A blank name is ignored: nothing is written.
+    public func rememberContactName(aci: String, name: String) throws(MsgrStorageError) {
+        let aci = try Self.normalized(aci)
+        try write { db in try Self.rememberContactName(db, aci: aci, name: name) }
     }
 
     /// Records a successful fetch made with `key`: the decrypted fields and the profile's version token replace the
@@ -209,6 +222,7 @@ public final class PeerProfileStore: Sendable {
                 about: row["about"],
                 avatar: row["avatar"],
                 username: row["username"],
+                contactName: row["contact_name"],
                 fetchedAt: row["fetched_at"],
                 nextFetchAt: row["next_fetch_at"],
                 fetchAttempts: row["fetch_attempts"],
@@ -267,14 +281,34 @@ public final class PeerProfileStore: Sendable {
         try refreshTitle(db, aci: aci)
     }
 
-    /// Sets the direct conversation with `aci` to the peer's display name (`DisplayNameRule`). With no trusted name
-    /// known the title is left untouched; an unchanged title is not rewritten (no spurious observation emission).
+    /// `rememberContactName` inside an open transaction; refreshes the title (which stays the profile name or username
+    /// when either is known). A blank `name` writes nothing. `aci` is already lowercased.
+    static func rememberContactName(_ db: Database, aci: String, name: String) throws {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        try db.execute(
+            sql: """
+            INSERT INTO peer_profiles (aci, contact_name) VALUES (?, ?)
+            ON CONFLICT (aci) DO UPDATE SET contact_name = excluded.contact_name
+            """,
+            arguments: [aci, trimmed]
+        )
+        try refreshTitle(db, aci: aci)
+    }
+
+    /// Sets the direct conversation with `aci` to the peer's display name (`DisplayNameRule`: profile name, username,
+    /// contact name). With no trusted name known the title is left untouched; an unchanged title is not rewritten (no
+    /// spurious observation emission).
     static func refreshTitle(_ db: Database, aci: String) throws {
         guard let row = try Row.fetchOne(
             db,
-            sql: "SELECT name, username FROM peer_profiles WHERE aci = ?",
+            sql: "SELECT name, username, contact_name FROM peer_profiles WHERE aci = ?",
             arguments: [aci]
-        ), let title = DisplayNameRule.resolve(profileName: row["name"], username: row["username"]) else { return }
+        ), let title = DisplayNameRule.resolve(
+            profileName: row["name"],
+            username: row["username"],
+            deviceContactName: row["contact_name"]
+        ) else { return }
         try db.execute(
             sql: """
             UPDATE conversations SET title = ?

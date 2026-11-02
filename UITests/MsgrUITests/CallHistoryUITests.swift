@@ -19,12 +19,15 @@ final class CallHistoryUITests: XCTestCase {
     func testMissedVoiceAndVideoRowsOnTheCallsTabWithTheTrustedName() {
         let app = Self.launch(history: true)
         app.tabBars.buttons["tab-calls"].tap()
-        XCTAssertTrue(app.staticTexts["title-calls"].waitForExistence(timeout: 5), "the Calls tab never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-calls"].waitForExistence(timeout: UIWait.standard),
+            "the Calls tab never opened"
+        )
 
         let voice = Self.element("call-row-fixture-call-missed-voice", in: app)
         let video = Self.element("call-row-fixture-call-missed-video", in: app)
         XCTAssertTrue(voice.waitForExistence(timeout: 10), "no missed voice call row")
-        XCTAssertTrue(video.waitForExistence(timeout: 5), "no missed video call row")
+        XCTAssertTrue(video.waitForExistence(timeout: UIWait.standard), "no missed video call row")
         XCTAssertTrue(voice.label.hasPrefix("Mara Okafor, Missed voice call"), voice.label)
         XCTAssertTrue(video.label.hasPrefix("Mara Okafor, Missed video call"), video.label)
         // Newest first: video (13:37) above voice (13:07).
@@ -64,7 +67,7 @@ final class CallHistoryUITests: XCTestCase {
         for text in ["Missed voice call from Mara Okafor", "Missed video call from Mara Okafor"] {
             let missed = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-            XCTAssertTrue(missed.waitForExistence(timeout: 5), "no conversation row \"\(text)\"")
+            XCTAssertTrue(missed.waitForExistence(timeout: UIWait.standard), "no conversation row \"\(text)\"")
         }
         Self.assertNoAci(in: app)
     }
@@ -83,7 +86,7 @@ final class CallHistoryUITests: XCTestCase {
         let end = app.buttons["call-end"]
         XCTAssertTrue(end.waitForExistence(timeout: 10), "the call screen never opened")
         end.tap()
-        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: UIWait.standard))
         Self.element("conversation-back", in: app).tap()
 
         app.tabBars.buttons["tab-calls"].tap()

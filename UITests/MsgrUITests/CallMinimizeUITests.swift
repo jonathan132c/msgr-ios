@@ -91,7 +91,7 @@ final class CallMinimizeUITests: XCTestCase {
         Self.assertBanner(app)
 
         let hangup = app.buttons["ui-test-remote-hangup"]
-        XCTAssertTrue(hangup.waitForExistence(timeout: 5), "no scripted remote hangup")
+        XCTAssertTrue(hangup.waitForExistence(timeout: UIWait.standard), "no scripted remote hangup")
         hangup.tap()
         Self.waitGone(Self.element("active-call-banner", in: app), "the peer's hangup left the banner up")
         XCTAssertFalse(Self.element("call-peer-name", in: app).exists, "the peer's hangup re-presented the call")
@@ -160,14 +160,14 @@ final class CallMinimizeUITests: XCTestCase {
     @MainActor
     private static func minimize(_ app: XCUIApplication) {
         let minimize = app.buttons["call-minimize"]
-        XCTAssertTrue(minimize.waitForExistence(timeout: 5), "no Minimize call on the call screen")
+        XCTAssertTrue(minimize.waitForExistence(timeout: UIWait.standard), "no Minimize call on the call screen")
         XCTAssertEqual(minimize.label, "Minimize call")
         XCTAssertGreaterThanOrEqual(minimize.frame.height, 44)
         XCTAssertGreaterThanOrEqual(minimize.frame.width, 44)
         minimize.tap()
         waitGone(element("call-peer-name", in: app), "Minimize did not close the call screen")
         let title = element("conversation-title", in: app)
-        XCTAssertTrue(title.waitForExistence(timeout: 5), "Minimize did not return to the chat")
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.standard), "Minimize did not return to the chat")
         XCTAssertTrue(title.isHittable, "the chat under the banner is not usable")
     }
 
@@ -175,9 +175,12 @@ final class CallMinimizeUITests: XCTestCase {
     @MainActor
     private static func restore(_ app: XCUIApplication) {
         let banner = element("active-call-banner", in: app)
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "no banner to return with")
+        XCTAssertTrue(banner.waitForExistence(timeout: UIWait.standard), "no banner to return with")
         banner.tap()
-        XCTAssertTrue(element("call-peer-name", in: app).waitForExistence(timeout: 5), "the banner did not return")
+        XCTAssertTrue(
+            element("call-peer-name", in: app).waitForExistence(timeout: UIWait.standard),
+            "the banner did not return"
+        )
         waitGone(banner, "the banner stayed up over the returned call")
     }
 
@@ -186,7 +189,12 @@ final class CallMinimizeUITests: XCTestCase {
     @MainActor
     private static func assertBanner(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let banner = element("active-call-banner", in: app)
-        XCTAssertTrue(banner.waitForExistence(timeout: 5), "no active-call banner", file: file, line: line)
+        XCTAssertTrue(
+            banner.waitForExistence(timeout: UIWait.standard),
+            "no active-call banner",
+            file: file,
+            line: line
+        )
         let frame = banner.frame
         let screen = app.windows.firstMatch.frame
         // Rounded to the pixel grid: the measured frame of a 44 pt bar reads 43.99999999999997.
@@ -209,16 +217,19 @@ final class CallMinimizeUITests: XCTestCase {
     private static func assertBannerOnEverySurface(_ app: XCUIApplication) {
         assertBanner(app)
         element("conversation-back", in: app).tap()
-        XCTAssertTrue(app.buttons["chat-row-mara-okafor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chat-row-mara-okafor"].waitForExistence(timeout: UIWait.standard))
         assertBanner(app)
         app.tabBars.buttons["tab-calls"].tap()
-        XCTAssertTrue(app.staticTexts["title-calls"].waitForExistence(timeout: 5), "the Calls tab never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-calls"].waitForExistence(timeout: UIWait.standard),
+            "the Calls tab never opened"
+        )
         assertBanner(app)
         app.tabBars.buttons["tab-chats"].tap()
         let row = app.buttons["chat-row-mara-okafor"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard))
         row.tap()
-        XCTAssertTrue(element("conversation-title", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(element("conversation-title", in: app).waitForExistence(timeout: UIWait.standard))
         assertBanner(app)
     }
 
@@ -232,10 +243,13 @@ final class CallMinimizeUITests: XCTestCase {
             back.tap()
         }
         app.tabBars.buttons["tab-chats"].tap()
-        XCTAssertTrue(app.buttons["chat-row-mara-okafor"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["chat-row-mara-okafor"].waitForExistence(timeout: UIWait.standard))
         XCTAssertFalse(banner.exists, "the banner is still on Chats")
         app.tabBars.buttons["tab-calls"].tap()
-        XCTAssertTrue(app.staticTexts["title-calls"].waitForExistence(timeout: 5), "the Calls tab never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-calls"].waitForExistence(timeout: UIWait.standard),
+            "the Calls tab never opened"
+        )
         XCTAssertFalse(banner.exists, "the banner is still on Calls")
     }
 
@@ -260,7 +274,7 @@ final class CallMinimizeUITests: XCTestCase {
     @MainActor
     private static func assertPeerConnections(_ app: XCUIApplication, _ count: Int) {
         let probe = element("ui-test-peer-connections", in: app)
-        XCTAssertTrue(probe.waitForExistence(timeout: 5), "no peer-connection probe")
+        XCTAssertTrue(probe.waitForExistence(timeout: UIWait.standard), "no peer-connection probe")
         wait(for: probe, label: String(count))
     }
 
@@ -270,30 +284,38 @@ final class CallMinimizeUITests: XCTestCase {
         let state = element("call-state", in: app)
         let predicate = NSPredicate(format: "label CONTAINS ':'")
         let connected = XCTNSPredicateExpectation(predicate: predicate, object: state)
-        XCTAssertEqual(XCTWaiter.wait(for: [connected], timeout: 5), .completed, "the call never showed a duration")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [connected], timeout: UIWait.standard),
+            .completed,
+            "the call never showed a duration"
+        )
         return state.label.split(separator: ":").compactMap { Int($0) }.reduce(0) { $0 * 60 + $1 }
     }
 
     // MARK: - Waits
 
+    /// Waits on the element's own disappearance. Bounded at 15 s, not 5: the gate runs three simulator clones
+    /// in parallel, and on a loaded host the full-screen cover's dismissal took longer than 5 s.
+    /// `testVideoCallMinimizesAndReturnsWithItsCameraStillOn` failed "Minimize did not close the call screen" on
+    /// Clone 3 and then passed on its own with the same build.
     @MainActor
     private static func waitGone(_ element: XCUIElement, _ message: String) {
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 5), .completed, message)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 15), .completed, message)
     }
 
     @MainActor
     private static func wait(for element: XCUIElement, label: String) {
         let predicate = NSPredicate(format: "label == %@", label)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "never read \(label)")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: UIWait.standard), .completed, "never read \(label)")
     }
 
     @MainActor
     private static func wait(for element: XCUIElement, value: String) {
         let predicate = NSPredicate(format: "value == %@", value)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 5), .completed, "never read \(value)")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: UIWait.standard), .completed, "never read \(value)")
     }
 
     @MainActor

@@ -75,7 +75,7 @@ final class BackupSetupUITests: XCTestCase {
         Self.type(["AAAS", "2diq", "depb", "zzzz"], in: app)
         app.buttons["backup-setup-confirm"].tap()
         XCTAssertTrue(
-            app.staticTexts["backup-setup-failure"].waitForExistence(timeout: 5),
+            app.staticTexts["backup-setup-failure"].waitForExistence(timeout: UIWait.standard),
             "a wrong group was not refused"
         )
         XCTAssertEqual(app.staticTexts["backup-setup-step"].label, "Secure backups · step 3 of 3")
@@ -83,10 +83,13 @@ final class BackupSetupUITests: XCTestCase {
         Self.clearAndType("kjth", into: app.textFields["backup-setup-confirm-field-3"])
         app.buttons["backup-setup-confirm"].tap()
         let done = app.buttons["backup-setup-done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5), "the four asked groups did not finish setup")
+        XCTAssertTrue(done.waitForExistence(timeout: UIWait.standard), "the four asked groups did not finish setup")
         done.tap()
 
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Done did not return to Privacy")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Done did not return to Privacy"
+        )
         let row = Self.element("privacy-row-secure-backups", in: app)
         XCTAssertTrue(Self.wait(row, "value == 'Pending first backup'"), "the row did not read Pending first backup")
     }
@@ -98,12 +101,18 @@ final class BackupSetupUITests: XCTestCase {
         Self.continueToConfirmation(in: app)
         Self.type(["aaas", "2diq", "depb", "kjth"], in: app)
         app.buttons["backup-setup-confirm"].tap()
-        XCTAssertTrue(app.staticTexts["backup-setup-failure"].waitForExistence(timeout: 5), "no failure shown")
+        XCTAssertTrue(
+            app.staticTexts["backup-setup-failure"].waitForExistence(timeout: UIWait.standard),
+            "no failure shown"
+        )
         XCTAssertFalse(app.buttons["backup-setup-done"].exists)
 
         app.buttons["backup-setup-back"].tap()
         app.buttons["backup-setup-back"].tap()
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Back did not return to Privacy")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Back did not return to Privacy"
+        )
         XCTAssertTrue(Self.wait(Self.element("privacy-row-secure-backups", in: app), "value == 'Off'"))
     }
 
@@ -137,9 +146,12 @@ final class BackupSetupUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]
-        XCTAssertTrue(privacy.waitForExistence(timeout: 5), "Privacy row never appeared")
+        XCTAssertTrue(privacy.waitForExistence(timeout: UIWait.standard), "Privacy row never appeared")
         privacy.tap()
-        XCTAssertTrue(app.staticTexts["title-privacy"].waitForExistence(timeout: 5), "Privacy never opened")
+        XCTAssertTrue(
+            app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
+            "Privacy never opened"
+        )
         let row = element("privacy-row-secure-backups", in: app)
         XCTAssertTrue(wait(row, "value == 'Off'"), "Secure backups did not start Off")
         // Secure backups is Privacy's last row: unscrolled on an iPhone 15 it sits under the home indicator, where a
@@ -148,10 +160,13 @@ final class BackupSetupUITests: XCTestCase {
         app.swipeUp()
         row.tap()
         let next = app.buttons["backup-setup-continue"]
-        XCTAssertTrue(next.waitForExistence(timeout: 5), "setup never opened")
+        XCTAssertTrue(next.waitForExistence(timeout: UIWait.standard), "setup never opened")
         XCTAssertEqual(app.staticTexts["backup-setup-step"].label, "Secure backups · step 1 of 3")
         next.tap()
-        XCTAssertTrue(app.staticTexts["recovery-key-group-0"].waitForExistence(timeout: 5), "the key never showed")
+        XCTAssertTrue(
+            app.staticTexts["recovery-key-group-0"].waitForExistence(timeout: UIWait.standard),
+            "the key never showed"
+        )
         return app
     }
 
@@ -166,7 +181,7 @@ final class BackupSetupUITests: XCTestCase {
         XCTAssertTrue(wait(turnOn, "isEnabled == true"), "Turn on backups never enabled")
         turnOn.tap()
         XCTAssertTrue(
-            app.textFields["backup-setup-confirm-field-0"].waitForExistence(timeout: 5),
+            app.textFields["backup-setup-confirm-field-0"].waitForExistence(timeout: UIWait.standard),
             "step 3 never opened"
         )
     }
@@ -207,12 +222,14 @@ final class BackupSetupUITests: XCTestCase {
         field.typeText(value + "\n")
     }
 
-    /// Waits (bounded, on the element's own state) until `format` holds for `element`.
+    /// Waits (bounded, on the element's own state) until `format` holds for `element`. Bounded at 15 s, not 5: the gate
+    /// runs three simulator clones in parallel, and on a loaded host "Turn on backups never enabled" fired at 5 s. The
+    /// same build then passed on its own.
     @MainActor
     private static func wait(_ element: XCUIElement, _ format: String) -> Bool {
         XCTWaiter().wait(
             for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: element)],
-            timeout: 5
+            timeout: 15
         ) == .completed
     }
 
@@ -220,7 +237,7 @@ final class BackupSetupUITests: XCTestCase {
     @MainActor
     private static func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-        guard element.waitForExistence(timeout: 5) else { return element }
+        guard element.waitForExistence(timeout: UIWait.standard) else { return element }
         var swipes = 0
         while !element.isHittable, swipes < 3 {
             app.swipeUp()

@@ -126,13 +126,16 @@ public final class LinkedStateInventoryStore: Sendable {
         return try ids.compactMap { id in try GroupStore.fetch(db, sql: "g.id = ?", argument: id) }
     }
 
+    /// A direct conversation's title goes through `ExportableTitle`, the one rule every exporter shares: an
+    /// address-book-only title (MSGR-2.12-IOS) is exported as nil.
     private static func conversations(_ db: Database) throws -> [LinkedStateInventory.Conversation] {
         try Row.fetchAll(
             db,
             sql: """
             SELECT c.id, c.kind, c.recipient_aci, c.title, c.timer_seconds, c.pinned, c.blocked, c.request_state,
-                g.id AS group_id
+                g.id AS group_id, \(ExportableTitle.peerColumns)
             FROM conversations c LEFT JOIN groups g ON g.conversation_id = c.id
+                \(ExportableTitle.peerJoin)
             ORDER BY c.id
             """
         ).map { row in
@@ -145,7 +148,7 @@ public final class LinkedStateInventoryStore: Sendable {
                 kind: kind,
                 recipientAci: kind == .direct ? row["recipient_aci"] : nil,
                 groupId: kind == .group ? row["group_id"] : nil,
-                title: row["title"],
+                title: ExportableTitle.resolve(row),
                 timerSeconds: timer ?? 0,
                 pinned: row["pinned"],
                 blocked: row["blocked"],

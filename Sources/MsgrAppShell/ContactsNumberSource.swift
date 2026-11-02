@@ -1,8 +1,9 @@
 import Foundation
 import MsgrChatsFeature
 
-/// One address-book entry as discovery needs it: the name to show in the picker (in memory only) and its phone
-/// numbers as the address book spells them.
+/// One address-book entry as discovery needs it: the name to show in the picker (in memory; only a contact the user
+/// then chooses has it kept, locally, as the conversation's fallback name — MSGR-2.12-IOS) and its phone numbers as
+/// the address book spells them.
 struct AddressBookContact: Equatable, Sendable {
     let displayName: String
     let numbers: [String]
@@ -22,7 +23,8 @@ protocol ContactNumberSource: Sendable {
 
     /// The address book through `CNContactStore` (MSGR-2.9-IOS). It fetches ONLY the given name, family name,
     /// organization and phone numbers — no addresses, emails, notes or photos — and keeps nothing: the names stay in
-    /// memory for the picker and are never stored or uploaded; the numbers are only ever hashed. Under iOS 18's
+    /// memory for the picker and are never uploaded (only a CHOSEN contact's name is later kept in the encrypted
+    /// database as its conversation's fallback name, MSGR-2.12-IOS); the numbers are only ever hashed. Under iOS 18's
     /// limited access `CNContactStore` itself returns only the contacts the user shared. Access is requested only by
     /// `requestAccess()`, which Find contacts calls on the user's Continue — never at launch. Nothing here logs.
     struct LiveContactsNumberSource: ContactNumberSource {

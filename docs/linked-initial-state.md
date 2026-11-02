@@ -76,7 +76,9 @@ recovery key or any backup state, the identity key or any credential, the accoun
 already carries it), per-device settings and appearance (app lock, screenshot blocking, call relaying, notification
 previews, registration-lock state, theme), unread counts, drafts, folders, local-only display names and role labels,
 peer profile names / avatars (the consumer fetches them with `profileKey`), and any address-book data. Desktop
-address-book discovery stays MSGR-12.7-DESKTOP's own.
+address-book discovery stays MSGR-12.7-DESKTOP's own. A direct conversation whose title exists only as the address-book
+name of the contact the user picked in Find contacts (MSGR-2.12-IOS, `peer_profiles.contact_name`) is exported with the
+title ABSENT (`LinkedStateInventoryStore`); a title the profile name or username resolves to is exported unchanged.
 
 ## Chunks, ordering, completion, retry and replay
 

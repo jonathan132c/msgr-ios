@@ -7,9 +7,14 @@ import MsgrStorage
 /// Find contacts' live seam (MSGR-2.9-IOS): the address book (`ContactNumberSource`), each number normalised to E.164
 /// with the device region's calling code (`E164(addressBook:defaultCallingCode:)`; a number that does not normalise is
 /// skipped, never guessed), MsgrAPI's `DiscoveryManager` (only HMAC hashes leave), and the matches stored as hashes
-/// and acis in `DiscoveredContactStore`. Contact names are joined back to the matches in memory, for the picker only.
-/// A contact with no name shows as "Contact on msgr", never as its number.
+/// and acis in `DiscoveredContactStore`. Contact names are joined back to the matches in memory, for the picker; none
+/// is uploaded. Only the contact the user then CHOOSES has its name remembered, locally in the encrypted database, as
+/// the conversation's last fallback name (MSGR-2.12-IOS). A contact with no name shows as "Contact on msgr", never as
+/// its number, and carries no `contactName`, so that placeholder is never stored as a name.
 struct LiveContactDiscovery: ContactDiscovering {
+    /// The picker's label for a match the address book has no name for (never stored as a name).
+    static let unnamedContact = "Contact on msgr"
+
     let source: any ContactNumberSource
     let manager: DiscoveryManager
     let store: @Sendable () throws -> DiscoveredContactStore
@@ -57,7 +62,11 @@ struct LiveContactDiscovery: ContactDiscovering {
         return outcome.matches.compactMap { match in
             guard seen.insert(match.aci).inserted else { return nil }
             let name = names[match.number]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return DiscoveredContact(aci: match.aci, displayName: name.isEmpty ? "Contact on msgr" : name)
+            return DiscoveredContact(
+                aci: match.aci,
+                displayName: name.isEmpty ? Self.unnamedContact : name,
+                contactName: name.isEmpty ? nil : name
+            )
         }
     }
 

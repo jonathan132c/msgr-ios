@@ -9,7 +9,9 @@ import Observation
 /// - Denied or restricted access offers Open Settings with copy that never claims a prompt will appear, performs no
 ///   discovery and no network request; messaging stays usable.
 /// - Limited access discovers only the contacts the user shared (the seam reads only those) and says so.
-/// - Choosing a match opens (creating when needed) the direct conversation through the injected `open`.
+/// - Choosing a match opens (creating when needed) the direct conversation through the injected `open`, handing it the
+///   contact's address-book name (`DiscoveredContact.contactName`, never the picker placeholder) so the conversation is
+///   named by it when no profile name or username is known (MSGR-2.12-IOS).
 @MainActor
 @Observable
 public final class FindContactsModel {
@@ -32,13 +34,14 @@ public final class FindContactsModel {
 
     @ObservationIgnored private let discovering: any ContactDiscovering
     @ObservationIgnored private let openSettingsApp: @MainActor () -> Void
-    @ObservationIgnored private let open: @MainActor (String) -> String?
+    @ObservationIgnored private let open: @MainActor (String, String?) -> String?
 
-    /// `open` opens the direct conversation for an aci and returns its id (nil on failure).
+    /// `open` opens the direct conversation for an aci, remembering the contact's name (nil when it has none) as the
+    /// fallback name, and returns its id (nil on failure).
     public init(
         discovering: any ContactDiscovering,
         openSettings: @escaping @MainActor () -> Void,
-        open: @escaping @MainActor (String) -> String?
+        open: @escaping @MainActor (_ aci: String, _ contactName: String?) -> String?
     ) {
         self.discovering = discovering
         openSettingsApp = openSettings
@@ -95,9 +98,10 @@ public final class FindContactsModel {
         openSettingsApp()
     }
 
-    /// Opens the conversation with `contact`; its id, or nil.
+    /// Opens the conversation with `contact`, passing its address-book name (never the picker placeholder); its id,
+    /// or nil.
     public func choose(_ contact: DiscoveredContact) -> String? {
-        open(contact.aci)
+        open(contact.aci, contact.contactName)
     }
 
     private func proceed(with access: ContactsAccess) async {
