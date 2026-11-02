@@ -80,10 +80,10 @@ final class LinkPreviewStorageTests: XCTestCase {
         }
         // It followed every migration shipped before it; MSGR-8.8-IOS's v13_call_history, then MSGR-11.50-IOS's
         // v15_folder_index, MSGR-2.15-IOS's v16_profile_versions, MSGR-7.5-IOS's v16_account_state and
-        // MSGR-2.12-IOS's v16_contact_names, are appended after it.
+        // MSGR-2.12-IOS's v16_contact_names, then MSGR-4.19-IOS's v17_onboarding, are appended after it.
         let expected = ["v14_link_previews", "v13_call_history", "v15_folder_index", "v16_profile_versions"]
-            + ["v16_account_state", "v16_contact_names"]
-        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(6)), expected, "it must follow every shipped one")
+            + ["v16_account_state", "v16_contact_names", "v17_onboarding"]
+        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(7)), expected, "it must follow every shipped one")
     }
 
     func testV14PreservesAlreadyConfiguredBackups() throws {

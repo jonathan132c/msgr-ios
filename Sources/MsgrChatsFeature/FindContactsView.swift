@@ -4,14 +4,21 @@ import SwiftUI
 
 /// Find contacts (MSGR-2.9-IOS), pushed from New message: explains what happens before the Contacts prompt, asks only
 /// on Continue, offers Open Settings when iOS will not ask again (or to share more under limited access), and lists
-/// the contacts on msgr; choosing one opens the conversation. Every visual value comes from `ChatListStyle`.
-struct FindContactsView: View {
+/// the contacts on msgr; choosing one opens the conversation. Every visual value comes from `ChatListStyle`. Public so
+/// the shell's onboarding (MSGR-4.19-IOS) shows the same screen as its find contacts step.
+public struct FindContactsView: View {
     @Bindable var model: FindContactsModel
     let onOpened: @MainActor (String) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    var body: some View {
+    /// `onOpened` receives the id of the conversation a chosen contact opened.
+    public init(model: FindContactsModel, onOpened: @escaping @MainActor (String) -> Void) {
+        self.model = model
+        self.onOpened = onOpened
+    }
+
+    public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: ChatListStyle.sectionSpacing) {
                 Text(model.explanation)

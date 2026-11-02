@@ -118,7 +118,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
             "v9_disappearing", "v9_attachments", "v10_groups", "v11_group_confirmation",
             "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
             "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
-            "v16_profile_versions", "v16_account_state", "v16_contact_names",
+            "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
         ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
@@ -199,12 +199,13 @@ final class MsgrMigrationV9Tests: XCTestCase {
             // MSGR-5.7-IOS's v10_interactions_requests, then MSGR-4.10-IOS's v12_message_previews, then MSGR-9.3-IOS's
             // v13_backups, MSGR-5.13-IOS's v14_link_previews, MSGR-8.8-IOS's v13_call_history, MSGR-11.50-IOS's
             // v15_folder_index, MSGR-2.15-IOS's v16_profile_versions, MSGR-7.5-IOS's v16_account_state and
-            // MSGR-2.12-IOS's v16_contact_names are appended after every shipped migration.
-            MsgrMigrations.identifiers.suffix(12),
+            // MSGR-2.12-IOS's v16_contact_names, then MSGR-4.19-IOS's v17_onboarding, are appended after every
+            // shipped migration.
+            MsgrMigrations.identifiers.suffix(13),
             [
                 "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
                 "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
-                "v16_profile_versions", "v16_account_state", "v16_contact_names",
+                "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
             ]
         )
     }
@@ -281,10 +282,10 @@ final class MsgrMigrationV9DisappearingTests: XCTestCase {
         let preferenceColumns = try queue.read { db in try db.columns(in: "preferences") }
         // v9_disappearing's column directly follows v8's `username`; MSGR-2.9-IOS's find_by_number /
         // discoverability_synced and v10 discoverability_chosen follow it, then MSGR-4.10-IOS's v12 message_previews,
-        // then MSGR-9.3-IOS's v13 backup_tier_intent / backup_state, then v14 link_previews, so the table has 17
-        // columns.
+        // then MSGR-9.3-IOS's v13 backup_tier_intent / backup_state, then v14 link_previews, then MSGR-4.19-IOS's
+        // v17 onboarding_complete, so the table has 18 columns.
         XCTAssertEqual(preferenceColumns.map(\.name).firstIndex(of: "default_timer_seconds"), 9)
-        XCTAssertEqual(preferenceColumns.count, 17)
+        XCTAssertEqual(preferenceColumns.count, 18)
         XCTAssertTrue(try XCTUnwrap(preferenceColumns.first { $0.name == "default_timer_seconds" }).isNotNull)
     }
 

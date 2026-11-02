@@ -55,6 +55,11 @@ import SwiftUI
 /// (the same one live delivery hands incoming call steps to); its active call is presented full screen over the tabs.
 /// MSGR-8.8-IOS: it also owns the Calls tab's `CallHistoryModel`, reading what the stack's `CallHistoryRecorder` wrote.
 /// MSGR-8.6-IOS: a minimized call shows the green `ActiveCallBanner` above the tabs until it is restored or ends.
+///
+/// Onboarding (MSGR-4.19-IOS): a registered account with no username that has not finished onboarding sees the
+/// onboarding flow (username, then the skippable profile and find contacts steps) INSTEAD of the tabs — after the
+/// Re-register screen and the app lock, before anything else (`OnboardingGate`, built in both construction paths).
+/// A username already set, or a completed onboarding, goes straight to the tabs.
 public struct ShellView: View {
     @State private var route: LaunchState
     @State private var preKeySetup: PreKeySetupModel?
@@ -70,6 +75,8 @@ public struct ShellView: View {
     @State private var calls: CallPresentation?
     /// The Calls tab's call history (MSGR-8.8-IOS).
     @State private var callHistory: CallHistoryModel?
+    /// The onboarding gate (MSGR-4.19-IOS): while it blocks, onboarding shows instead of the tabs.
+    @State private var onboarding: OnboardingGate?
     @Environment(\.scenePhase) private var scenePhase
 
     /// `callMedia` is the app target's WebRTC peer-connection factory (MsgrCalls, iOS only, MSGR-8.3-IOS); without one
@@ -95,7 +102,9 @@ public struct ShellView: View {
             let lock = environment.makeAppLock()
             live?.appLock = lock
             _appLock = State(initialValue: lock)
-            _privacy = State(initialValue: environment.makePrivacySettings(credential: credential, appLock: lock))
+            let privacy = environment.makePrivacySettings(credential: credential, appLock: lock)
+            _privacy = State(initialValue: privacy)
+            _onboarding = State(initialValue: environment.makeOnboarding(credential: credential, privacy: privacy))
             environment.reconcileBlocks(credential: credential)
             let expiry = environment.makeExpiryJob()
             live?.expiryJob = expiry
@@ -110,6 +119,8 @@ public struct ShellView: View {
             switch route {
             case .needsRegistration:
                 RegistrationRootView { credential in
+                    // A new account: its onboarding row is read again, never answered by the last one's memo.
+                    AppEnvironment.launch.forgetOnboardingSettled()
                     installRegistration(credential)
                 }
             case .unavailable:
@@ -131,6 +142,8 @@ public struct ShellView: View {
                     }
                 } else if let appLock, appLock.isLocked {
                     AppLockView(controller: appLock)
+                } else if let onboarding, onboarding.blocksTabs {
+                    OnboardingRootView(gate: onboarding)
                 } else {
                     // MSGR-8.6-IOS: a minimized call's green banner sits ABOVE the tabs (not over them), so it is on
                     // every tab and the pushed conversation without covering their headers; the tabs keep their
@@ -216,6 +229,7 @@ public struct ShellView: View {
         delivery = nil
         foregroundStarted = false
         AppEnvironment.launch.credentialStore.clear()
+        AppEnvironment.launch.forgetOnboardingSettled()
         preKeySetup = nil
         chatList?.stop()
         chatList = nil
@@ -226,6 +240,7 @@ public struct ShellView: View {
         calls = nil
         callHistory?.stop()
         callHistory = nil
+        onboarding = nil
         CallPresentation.current = nil
         route = .needsRegistration
     }
@@ -241,7 +256,9 @@ public struct ShellView: View {
         let lock = environment.makeAppLock()
         live?.appLock = lock
         appLock = lock
-        privacy = environment.makePrivacySettings(credential: credential, appLock: lock)
+        let settings = environment.makePrivacySettings(credential: credential, appLock: lock)
+        privacy = settings
+        onboarding = environment.makeOnboarding(credential: credential, privacy: settings)
         environment.reconcileBlocks(credential: credential)
         let expiry = environment.makeExpiryJob()
         live?.expiryJob = expiry
@@ -298,7 +315,10 @@ public struct ShellView: View {
             }
         #endif
     }
+}
 
+/// The registered screens' factories, kept outside the struct body so it stays within SwiftLint's type_body_length.
+extension ShellView {
     /// The Username screen (MSGR-4.9-IOS) for the registered credential, tied to the Privacy screen's model so its
     /// Username row follows; nil before registration.
     private var usernameFactory: UsernameFactory? {
