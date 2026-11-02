@@ -11,8 +11,9 @@ import Observation
 /// none. Implementations receive a display title, the text only when `DeliveryModel` allowed a preview (MSGR-4.10-IOS;
 /// no default, so each must decide) and an opaque local message id — never an aci or a number.
 protocol NewMessageNotifying: Sendable {
-    /// Shows `preview` — or "New message" when it is nil — under `title`, routing a tap by `messageID`.
-    func notify(title: String, preview: String?, messageID: String) async
+    /// Shows `preview` — or "New message" when it is nil — under `title`, routing a tap by `messageID`. `silent`
+    /// posts it without a sound: during an alert push's drain the relay's alert already sounded (MSGR-4.20-IOS).
+    func notify(title: String, preview: String?, messageID: String, silent: Bool) async
 }
 
 /// Live delivery from the shell (MSGR-4.7-IOS): owns the registered device's `DeliveryCoordinator` — the websocket
@@ -30,6 +31,10 @@ protocol NewMessageNotifying: Sendable {
 ///   is notified at most once (`NewMessageCoalescer`), so a backlog drain does not post one banner per stored text.
 /// - MSGR-4.10-IOS: the body is the locally decrypted text ONLY while "Show message text" is on and the app lock does
 ///   not require authentication, decided at post time and failing CLOSED (DeliveryModel+Preview.swift).
+/// - MSGR-4.20-IOS: an alert push's drain (`handlePush(presentedRemotely: true)`) applies the same decision: an
+///   allowed preview posts the text banner, silently, beside the relay's generic alert; otherwise the generic alert
+///   (no message content) stands alone. The generic alert is never removed: it stands for every message its push
+///   brought, including ones this drain never notifies (not yet fetched, undecryptable, a locked first contact).
 /// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopPushDrain` (background-task expiry) ends it
 ///   early; either way what was stored is reported and the rest stays queued for the next drain.
 /// - An incoming attachment message is a new message like a text ("New message" only); its files are downloaded by
@@ -96,7 +101,8 @@ final class DeliveryModel {
     @ObservationIgnored private var foregroundRevision: UInt64 = 0
     @ObservationIgnored private var askedForNotifications = false
     @ObservationIgnored private var coalescer = NewMessageCoalescer()
-    /// The OS already displays an alert for these drains, including when protected storage is unavailable.
+    /// The OS already displays an alert for these drains, including when protected storage is unavailable; a local
+    /// banner joins it, silently, only when a preview is allowed, and never removes it (MSGR-4.20-IOS).
     @ObservationIgnored private var remoteAlertDrains = 0
     /// The latest APNs token and whether the server confirmed it (re-sent on foreground until it has).
     @ObservationIgnored private var pushToken: Data?
@@ -346,8 +352,10 @@ final class DeliveryModel {
 
     /// A text was stored (the coordinator's `onNewText`): post its local notification when the app is not active —
     /// with the message's text as its body only when `previewAllowed` says so at post time (MSGR-4.10-IOS).
+    /// MSGR-4.20-IOS: during an alert push's drain the OS already shows the relay's generic alert, so a banner is
+    /// posted only when a preview is allowed, silently, and the generic alert is never removed.
     func newText(messageID: String) async {
-        guard !isAppActive, remoteAlertDrains == 0, let notifier, let parts else { return }
+        guard !isAppActive, let notifier, let parts else { return }
         let revision = foregroundRevision
         let messages = parts.messages
         let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
@@ -364,10 +372,15 @@ final class DeliveryModel {
             lookup: { try? messages.notificationPreview(messageID: $0) }
         )
         // The lookups suspended: the app may have become active meanwhile.
-        guard !isAppActive, remoteAlertDrains == 0, coalescer.admits(title) else { return }
+        guard !isAppActive else { return }
         // A foreground visit may have disabled previews since the off-main snapshot was read.
         // Keep the notification and its route, but never publish text from that stale snapshot.
         let preview = revision == foregroundRevision && previewAllowed(candidate) ? candidate.text : nil
-        await notifier.notify(title: title, preview: preview, messageID: messageID)
+        // An alert drain: the relay's generic alert is already on screen and stands for every message its push
+        // brought — never removed, since only it announces those this drain cannot. A banner joins it only with an
+        // allowed preview (fails closed), silently.
+        let alertDrain = remoteAlertDrains > 0
+        guard preview != nil || !alertDrain, coalescer.admits(title) else { return }
+        await notifier.notify(title: title, preview: preview, messageID: messageID, silent: alertDrain)
     }
 }

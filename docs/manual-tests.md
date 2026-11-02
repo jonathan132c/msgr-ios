@@ -709,6 +709,51 @@ Step 4 exercises a locked background app. User force-quit suppresses background 
 the app is relaunched ([Apple's remote notification guide](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/RemoteNotificationsPG/HandlingRemoteNotifications.html)).
 The cold-launch preview policy is covered separately by `DeliveryModelPreviewTests` with no live app-lock controller.
 
+## MSGR-4.20-IOS — notification preview over an alert push
+
+The relay now registers alert-capable APNs tokens (`alertNotifications: true`), so a new message arrives as an alert
+push carrying `msgr.remote-alert` and a generic "New message" alert. Before MSGR-4.20-IOS the drain of such a push
+posted no local banner at all, so "Show message text" never showed the text. Now, while a preview is allowed, the drain
+posts the decrypted text banner, without a sound, beside the relay's generic alert; otherwise no local banner is posted
+and the generic alert stands alone. The generic alert is never removed: it stands for every message its push brought,
+including ones the drain cannot announce (not yet fetched, undecryptable, a locked first contact, a drain cut short).
+`RemoteAlertDeliveryTests` (the production
+`handlePush(presentedRemotely: true)` → drain → `newText` path over real sealed envelopes: on, off, toggled between two
+pushes on the same model, App lock on) prove the decision on every `swift test`, and `RemoteAlertLockedDeviceTests`
+covers the locked phone below; this is the device half and is not executed by the delivery lane.
+
+**Actions**
+
+1. Set up the phone and the second account as steps 1–2 of "MSGR-4.7-IOS — APNs sandbox wake", with the server's
+   alert-push sender enabled (the phone's token registered with `alertNotifications: true`).
+2. On the phone: confirm **Settings** → **Notifications** → **Show message text** is on and App lock is off. Background
+   the app, wait at least 10 s, and send `alert preview on`.
+3. Lock the phone with the side button (the app process stays alive), wait 10 s, and send `alert preview locked`.
+   Unlock and open the app.
+4. Turn **Show message text** off (no relaunch), background it, wait 10 s, and send `alert preview off`.
+
+**Expected observation**
+
+- Steps 2 and 3: a banner titled with the sender's name whose text is the message (`alert preview on` / `alert
+  preview locked` on the lock screen), beside the relay's generic "New message" alert; one sound per message.
+- Step 4: one banner reading "New message" (the relay's generic alert); `alert preview off` appears nowhere.
+
+**Locked phone, executed on every `swift test`** (`RemoteAlertLockedDeviceTests`, a Keychain double that refuses every
+read and write with `errSecInteractionNotAllowed`, as `WhenUnlockedThisDeviceOnly` does while locked):
+
+- App process running, session with the sender already set up (step 3): the alert drain decrypts from the open
+  database (`completeUntilFirstUserAuthentication`) and the stored session WITHOUT reading the Keychain, posts the text
+  banner silently beside the generic alert and acks the envelope.
+- First message from a peer while locked (building the session needs the identity key from the Keychain): the drain
+  fails CLOSED — no local banner, the generic alert stands, nothing acked, no Undecryptable row — and the first drain
+  after unlock posts the text and acks it.
+
+**Generic by design — app process not running while locked.** A cold background launch on a locked phone cannot read
+the Keychain, so `DeliveryHub.resolve()` builds no model and only the relay's generic alert shows (`MsgrAppDelegate`).
+The owner decided on 2026-11-01 that this case stays generic (the board's decision record for MSGR-4.20-IOS):
+showing text there would need a Notification Service Extension with a shared keychain / App Group and a weaker
+Keychain class — a security-posture change with its own security review, not part of this bug fix.
+
 ## MSGR-7.3-IOS — link via the desktop-link mock
 
 Live check of Link new device against a real msgr-server (MSGR-7.1-SERVER), with `scripts/provisioning-peer.sh`
