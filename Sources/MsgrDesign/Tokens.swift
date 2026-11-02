@@ -44,6 +44,13 @@ public enum MsgrColor {
     public static let reorderHandle = Color(hex: 0x4A565B)
     /// The dimmed backdrop behind a bottom sheet: Delete folder's (design/msgr/Folders.dc.html, `rgba(5,7,8,0.7)`).
     public static let scrim = Color(hex: 0x050708).opacity(0.7)
+    /// The lighter dim behind the folder chip's options menu (design/msgr/FolderMenu.dc.html, `rgba(5,7,8,0.6)`).
+    public static let menuScrim = Color(hex: 0x050708).opacity(0.6)
+    /// The menu card's drop shadow (FolderMenu.dc.html, `box-shadow: 0 16px 40px rgba(0,0,0,0.6)`).
+    public static let menuShadow = Color(hex: 0x000000).opacity(0.6)
+    /// The highlight ring around a folder chip while its menu is open: `accent` at 45 % (FolderMenu.dc.html,
+    /// `box-shadow: 0 0 0 4px rgba(200,241,105,0.45)`).
+    public static let chipRing = Color(hex: 0xC8F169).opacity(0.45)
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation

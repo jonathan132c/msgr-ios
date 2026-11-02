@@ -17,15 +17,27 @@ import SwiftUI
 /// Seams for later tickets: `onOpen` (a row tap; the conversation screen is MSGR-4.6-IOS), `onOpenRequests` (the
 /// requests screen), `onEditFolders` (the chip row's Edit folders button, which pushes the Chat folders screen,
 /// MSGR-4.18-IOS) and `onCamera` (no behavior is specified yet) default to no-ops.
+///
+/// MSGR-4.16-IOS (design/msgr/FolderMenu.dc.html): holding a USER folder chip for 0.5 s — or VoiceOver's
+/// "Folder options" action on it — opens `FolderChipMenu` below it; All and Unread have neither. The held chip
+/// scales to 0.94, an impact haptic fires as the menu opens, and the press that opened it never also selects the chip
+/// (a chip's tap does nothing while a menu is open). Edit folder and Reorder folders call `onEditFolders`; Delete
+/// folder raises the same `DeleteFolderSheet` through `FolderStore`, whose confirmation deletes with the toast
+/// `Deleted "<name>". Chats kept in All.` shown here with Undo for the store's undo window.
 public struct ChatListView: View {
-    private let model: ChatListModel?
+    // `model`, `onEditFolders` and the menu state are internal for the chip menu extension (ChatListView+FolderMenu).
+    let model: ChatListModel?
     private let onOpen: @MainActor (String) -> Void
     private let onOpenRequests: @MainActor () -> Void
-    private let onEditFolders: @MainActor () -> Void
+    let onEditFolders: @MainActor () -> Void
     private let onCamera: @MainActor () -> Void
 
     @State private var showsNewMessage = false
     @State private var showsNewFolder = false
+    /// The user folder whose options menu is open (MSGR-4.16-IOS), or nil.
+    @State var menuFolderID: String?
+    /// Whether the pending delete was raised from the chip menu, so only that one shows its sheet here.
+    @State var deletingFromMenu = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(
@@ -60,6 +72,24 @@ public struct ChatListView: View {
                 .padding(.bottom, ChatListStyle.fabBottomInset)
         }
         .background(ChatListStyle.screenBackground.ignoresSafeArea())
+        // MSGR-4.16-IOS, inside the sensitive container (they name folders): the toast, the menu, the sheet.
+        .overlay(alignment: .bottom) { undoToast }
+        .overlayPreferenceValue(FolderChipAnchors.self) { anchors in folderMenu(anchors) }
+        .overlay { deleteSheet }
+        .sensoryFeedback(.impact, trigger: menuFolderID) { _, opened in opened != nil }
+        .onChange(of: model?.folders) { _, folders in
+            if let id = menuFolderID, folders?.contains(where: { $0.id == id }) != true {
+                menuFolderID = nil
+            }
+        }
+        // The menu lives inside the Chats tab and TabView keeps this view's state across tab switches: close it when
+        // the tab's content goes away, so it is never still open (with its scrim) on return.
+        .onDisappear { menuFolderID = nil }
+        .onChange(of: model?.folderStore.pendingDelete == nil) { _, closed in
+            if closed {
+                deletingFromMenu = false
+            }
+        }
         .msgrSensitiveScreen(.chatList)
         .sheet(isPresented: $showsNewMessage) {
             NewMessageSheet(model: model, onOpened: onOpen)
@@ -143,8 +173,13 @@ public struct ChatListView: View {
                     FilterChip(
                         title: folder.name,
                         identifier: "chip-folder-\(folder.name)",
-                        isSelected: filter == .folder(folder.id)
+                        isSelected: filter == .folder(folder.id),
+                        options: FilterChip.Options(folderID: folder.id, isOpen: menuFolderID == folder.id) {
+                            openMenu(folder)
+                        }
                     ) {
+                        // The release of the press that opened the menu lands here too: it must not select.
+                        guard menuFolderID == nil else { return }
                         model?.select(.folder(folder.id))
                     }
                 }
@@ -256,37 +291,6 @@ private struct HeaderIcon: View {
                 in: RoundedRectangle(cornerRadius: ChatListStyle.headerButtonCornerRadius, style: .continuous)
             )
             .contentShape(Rectangle())
-    }
-}
-
-/// One folder chip: 36 pt tall to the eye, 44 pt to the finger. The selected chip is filled `accent` with `onAccent`
-/// text and carries the `.isSelected` trait; the others are outlined.
-private struct FilterChip: View {
-    let title: String
-    let identifier: String
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(isSelected ? ChatListStyle.bodySemiBoldFont : ChatListStyle.bodyFont)
-                .foregroundStyle(isSelected ? ChatListStyle.selectedChipText : ChatListStyle.chipText)
-                .lineLimit(1)
-                .padding(.horizontal, ChatListStyle.chipHorizontalPadding)
-                .frame(minHeight: ChatListStyle.chipHeight)
-                .background(isSelected ? ChatListStyle.selectedChipFill : Color.clear, in: Capsule())
-                .overlay {
-                    if !isSelected {
-                        Capsule().strokeBorder(ChatListStyle.chipBorder, lineWidth: ChatListStyle.hairline)
-                    }
-                }
-                .frame(minHeight: ChatListStyle.minHitTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
