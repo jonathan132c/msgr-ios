@@ -208,15 +208,26 @@ struct ConversationRelayoutScreen {
     }
 
     /// Sends `event` through the composer (`UITestConversationMessaging.Event`: applied in place, nothing is sent and
-    /// no message is added), then takes the keyboard down with an interactive dismissal.
-    func perform(event: String, file: StaticString = #filePath, line: UInt = #line) {
-        scrolling.showKeyboard(file: file, line: line)
-        scrolling.composer.typeText(event)
-        app.buttons["conversation-send"].tap()
+    /// no message is added), then takes the keyboard down with an interactive dismissal. Returns when Send was tapped.
+    @discardableResult
+    func perform(event: String, file: StaticString = #filePath, line: UInt = #line) -> Date {
+        let sent = send(event: event, file: file, line: line)
         let shown = scrolling.settled("sending \(event)", file: file, line: line)
         scrolling.dismissKeyboardByDragging(from: scrolling.dragStartY(shown), in: shown)
         let hidden = scrolling.waitForKeyboardHidden()
         XCTAssertTrue(hidden, "the keyboard stayed up after \(event)", file: file, line: line)
+        return sent
+    }
+
+    /// Types `event` into the composer and taps Send, leaving the keyboard up. Returns the moment just before the tap
+    /// (never later than the app applies the event).
+    @discardableResult
+    func send(event: String, file: StaticString = #filePath, line: UInt = #line) -> Date {
+        scrolling.showKeyboard(file: file, line: line)
+        scrolling.composer.typeText(event)
+        let sent = Date()
+        app.buttons["conversation-send"].tap()
+        return sent
     }
 
     // MARK: Assertions

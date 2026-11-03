@@ -66,7 +66,8 @@ final class ConversationTypingIndicatorUITests: XCTestCase {
         let reference = first.pngRepresentation
         let watchStart = Date()
         var samples = 1
-        while Date().timeIntervalSince(watchStart) < Self.stillWindow {
+        // At least three screenshots AND the whole window: one screenshot can take over 0.75 s on a hosted simulator.
+        while Date().timeIntervalSince(watchStart) < Self.stillWindow || samples < 3 {
             XCTAssertTrue(typing.exists, "the typing row went away while it was being watched")
             XCTAssertEqual(
                 typing.screenshot().pngRepresentation,
@@ -75,7 +76,6 @@ final class ConversationTypingIndicatorUITests: XCTestCase {
             )
             samples += 1
         }
-        XCTAssertGreaterThanOrEqual(samples, 3, "too few screenshots in the watch window to call the row static")
     }
 
     @MainActor
@@ -99,8 +99,9 @@ final class ConversationTypingIndicatorUITests: XCTestCase {
     @MainActor
     func testATypingStopEventRemovesTheRowBeforeTheTimerCould() {
         let screen = ConversationRelayoutScreen.open()
-        let sent = Date()
-        screen.perform(event: "ui-test-event typing")
+        // The clock runs from the typing event's Send tap to the row's absence, seen before the keyboard is dismissed:
+        // on a slow hosted simulator the keyboard round trips alone took ~9 s of a 15 s budget.
+        let sent = screen.perform(event: "ui-test-event typing")
         let typing = screen.app.descendants(matching: .any).matching(identifier: Self.typingID).firstMatch
         if !typing.waitForExistence(timeout: UIWait.probe) {
             var seen = Set<Int>()
@@ -108,7 +109,7 @@ final class ConversationTypingIndicatorUITests: XCTestCase {
         }
         XCTAssertTrue(typing.waitForExistence(timeout: UIWait.probe), "the typing row never appeared")
 
-        screen.perform(event: "ui-test-event typing-stop")
+        screen.send(event: "ui-test-event typing-stop")
         XCTAssertTrue(
             screen.app.staticTexts["message-body-mixed-history-\(ConversationRelayoutScreen.newest)"].exists,
             "the newest message is not built, so the typing row's absence would prove nothing"
