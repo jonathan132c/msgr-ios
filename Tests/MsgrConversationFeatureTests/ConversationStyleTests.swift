@@ -42,6 +42,27 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(ConversationStyle.systemSize, 13)
     }
 
+    /// MSGR-4.17-IOS: the animated typing row's values (Conversation.dc.html `.typing-text` / `.typing-dot`): a
+    /// `text` highlight band (35 % → 50 % → 65 %) sweeping over the muted 13 pt text, and three muted 4 pt dots 3 pt
+    /// apart that rise 4 pt.
+    func testTheTypingRowShimmerAndDotsMatchTheArtboard() {
+        assertColor(ConversationStyle.typingHighlight, 0xEEF1EC, "typingHighlight")
+        assertColor(ConversationStyle.typingDot, 0x9BA7A6, "typingDot")
+        XCTAssertEqual(ConversationStyle.typingHighlightStart, 0.35)
+        XCTAssertEqual(ConversationStyle.typingHighlightPeak, 0.5)
+        XCTAssertEqual(ConversationStyle.typingHighlightEnd, 0.65)
+        XCTAssertEqual(
+            ConversationStyle.typingHighlightEnd - ConversationStyle.typingHighlightStart,
+            0.3,
+            accuracy: 1e-9,
+            "the highlight band is about 30 % of the gradient"
+        )
+        XCTAssertEqual(ConversationStyle.typingDotSize, 4)
+        XCTAssertEqual(ConversationStyle.typingDotGap, 3)
+        XCTAssertEqual(ConversationStyle.typingDotLeadingInset, 1)
+        XCTAssertEqual(ConversationStyle.typingDotRise, 4)
+    }
+
     func testEveryControlIsAtLeast44PointsAndTheSendButtonIs44() {
         XCTAssertEqual(ConversationStyle.sendButtonSize, 44)
         XCTAssertGreaterThanOrEqual(ConversationStyle.minHitTarget, 44)

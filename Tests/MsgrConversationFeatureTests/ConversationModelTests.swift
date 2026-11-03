@@ -312,6 +312,41 @@ final class ConversationModelTests: XCTestCase {
     }
 }
 
+/// The typing row's explicit stop (MSGR-4.17-IOS), in an extension for the class body's length limit.
+extension ConversationModelTests {
+    /// MSGR-4.17-IOS AC5 (XCTest half): a peer's explicit stop — applied through the real store, with the fixture clock
+    /// NOT advanced, so this is not the 15 s expiry above — removes the typing row and cancels its expiry timeline
+    /// rather than leaving it to fire; no new expiry is armed while the row is hidden, so nothing keeps updating.
+    func testAPeerStopRemovesTheTypingRowAndStopsItsTimeline() async throws {
+        let parked = expectation(description: "the 15 s typing expiry")
+        sleeper.fulfill(parked, whenParked: .milliseconds(15000))
+        let model = try await started()
+        XCTAssertEqual(model.typingText, "Mara is typing")
+        await fulfillment(of: [parked], timeout: 1)
+        let cancelled = expectation(description: "the typing expiry is cancelled")
+        sleeper.fulfill(cancelled, whenCancelled: .milliseconds(15000))
+
+        let messages = try XCTUnwrap(messages)
+        try messages.apply(
+            .typing(started: false),
+            guid: "peer-typing-stop",
+            sourceAci: ConversationFixture.peerAci,
+            sourceDeviceId: 1,
+            receivedAt: Int64((clock.now.timeIntervalSince1970 * 1000).rounded())
+        )
+
+        await waitUntil("the stop removes the typing row") { model.typingText == nil }
+        await fulfillment(of: [cancelled], timeout: 1)
+        XCTAssertEqual(sleeper.parkedCount(.milliseconds(15000)), 1, "a new typing expiry was armed after the stop")
+
+        // The cancelled expiry's time passing changes nothing: the row stays gone, and nothing re-arms.
+        clock.advance(seconds: 15)
+        sleeper.release(.milliseconds(15000))
+        XCTAssertNil(model.typingText)
+        XCTAssertEqual(sleeper.parkedCount(.milliseconds(15000)), 0, "the typing timeline kept rescheduling")
+    }
+}
+
 /// Records `model.rows.last?.id` on every observed change of the rows (the input of the screen's new-last-message
 /// follow), re-arming after each change.
 @MainActor

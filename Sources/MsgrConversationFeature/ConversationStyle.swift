@@ -25,7 +25,10 @@ import SwiftUI
 ///   incoming bubble and `onAccent` in an outgoing one;
 /// - MSGR-4.14-IOS: two adjacent bubbles sit `bubbleGap` (3 pt) apart, whatever their content (text, photo, file,
 ///   voice, view-once), instead of the artboard's 10 pt; system rows, the one-line notices, the typing line and the
-///   bottom sentinel keep `messageSpacing` (10 pt) from what precedes them (`topGaps(rows:)`, `trailingGaps`).
+///   bottom sentinel keep `messageSpacing` (10 pt) from what precedes them (`topGaps(rows:)`, `trailingGaps`);
+/// - MSGR-4.17-IOS: the typing row's dots sit on the text's last baseline (SwiftUI's real baseline alignment), where
+///   the artboard approximates it with a 4 px bottom padding; its fixed 18 px row height is not copied, so Dynamic
+///   Type can grow the row.
 enum ConversationStyle {
     // MARK: Screen
 
@@ -104,6 +107,19 @@ enum ConversationStyle {
     static let systemIconSize = MsgrMetric.subtitleIconSize
     static let systemIconGap = MsgrMetric.systemRowIconGap
     static let typingText = MsgrColor.muted
+    /// MSGR-4.17-IOS: the shimmer's highlight sweeping across the muted typing text (`.typing-text`'s `#EEF1EC` stop).
+    static let typingHighlight = MsgrColor.text
+    /// The shimmer gradient's stops, as shares of its width (`#9BA7A6 35%, #EEF1EC 50%, #9BA7A6 65%`): a highlight
+    /// band 30 % of the gradient wide. Unitless, like `imageMinZoom`, so no MsgrDesign token.
+    static let typingHighlightStart: CGFloat = 0.35
+    static let typingHighlightPeak: CGFloat = 0.5
+    static let typingHighlightEnd: CGFloat = 0.65
+    /// The three dots: `typingText`'s muted colour, 4 pt, 3 pt apart, rising 4 pt (`.typing-dot`).
+    static let typingDot = MsgrColor.muted
+    static let typingDotSize = MsgrMetric.typingDotSize
+    static let typingDotGap = MsgrMetric.typingDotGap
+    static let typingDotLeadingInset = MsgrMetric.typingDotLeadingInset
+    static let typingDotRise = MsgrMetric.typingDotRise
     // The Reset secure session button an Undecryptable system row offers: accent text, at least 44 pt tall.
     static let systemActionText = MsgrColor.accent
     static let systemActionHeight = MsgrMetric.minHitTarget

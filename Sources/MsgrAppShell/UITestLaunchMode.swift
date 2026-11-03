@@ -18,7 +18,8 @@
     /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store); `-msgr-ui-test-scroll`
     /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`), and
     /// `-msgr-ui-test-scroll mixed` the relayout regressions' 84 mixed-content rows instead (MSGR-4.13-IOS,
-    /// `ConversationFixture.seedMixedHistory`). The whole file is compiled out of Release, so no
+    /// `ConversationFixture.seedMixedHistory`); `-msgr-ui-test-reduce-motion` draws the typing row as Reduce Motion
+    /// would (MSGR-4.17-IOS). The whole file is compiled out of Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
         static let argument = "-msgr-ui-test-keychain"
@@ -50,6 +51,22 @@
                   let seconds = Int(arguments[index + 1]), seconds > 0
             else { return nil }
             return .seconds(seconds)
+        }
+
+        /// `-msgr-ui-test-reduce-motion` (MSGR-4.17-IOS): draw the typing row as Reduce Motion would, because XCUITest
+        /// cannot turn the system setting on. Only ever read in a UI-test launch.
+        static let reduceMotionArgument = "-msgr-ui-test-reduce-motion"
+
+        /// Whether a UI-test launch asks for reduced motion.
+        static func forcesReduceMotion(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            isActive(arguments: arguments) && arguments.contains(reduceMotionArgument)
+        }
+
+        /// Installs the typing row's reduced-motion override when the launch asks for it
+        /// (`TypingIndicatorMotion.uiTestReducesMotion`); every other launch leaves it off.
+        @MainActor
+        static func installReduceMotionOverride(arguments: [String] = ProcessInfo.processInfo.arguments) {
+            TypingIndicatorMotion.uiTestReducesMotion = forcesReduceMotion(arguments: arguments)
         }
 
         private static func appLockValue(arguments: [String]) -> String? {
