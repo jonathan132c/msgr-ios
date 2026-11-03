@@ -88,9 +88,12 @@ jobs:
       - name: Generate project
         run: xcodegen generate --quiet
       - name: Simulator suites (required)
+        # Serial on purpose: the scheme's parallelizable targets (#79) are for the local gate's 3 clones
+        # (make uitest-run). Clones on this 3-vCPU hosted VM starved the UI waits and failed a different
+        # timing test every night from 11-02.
         run: |
           mkdir -p build
-          python3 scripts/ci/ui-tests.py --mode "$UI_TEST_MODE" --receipt build/ui-selection.json -- xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2'             -skipPackagePluginValidation -skipMacroValidation             -derivedDataPath build/SimulatorDerivedData -resultBundlePath build/simulator.xcresult CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
+          python3 scripts/ci/ui-tests.py --mode "$UI_TEST_MODE" --receipt build/ui-selection.json -- xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' -parallel-testing-enabled NO             -skipPackagePluginValidation -skipMacroValidation             -derivedDataPath build/SimulatorDerivedData -resultBundlePath build/simulator.xcresult CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
       - name: Verify required call frameworks in the simulator app
         run: python3 .github/testflight/check_call_frameworks.py build/SimulatorDerivedData/Build/Products/Debug-iphonesimulator/Msgr.app
       - name: Verify the Notification Service Extension is embedded in the simulator app (MSGR-4.21-IOS)
