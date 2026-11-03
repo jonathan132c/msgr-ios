@@ -28,7 +28,8 @@ public struct NotificationRewrite: Equatable, Sendable {
 /// - Every envelope is processed under the App Group's `CrossProcessLock`, shared with the app's coordinator.
 /// - Only `prekey` / `ciphertext` envelopes are processed: the drain stops before a call or own-device sync envelope,
 ///   which only the app can act on (a call must ring through CallKit).
-/// - Each message it stored is marked extension-notified in the store, so the app posts no second banner for it.
+/// - Only the message the rewrite announces is marked extension-notified in the store, so the app posts no second
+///   banner for it; a message stored but not named (an older one, another conversation's) is never marked as shown.
 /// - The preview is the shared fail-closed gate over the STORED settings: "Show message text" and the App lock flag (an
 ///   extension has no `AppLockController`, so an enabled lock counts as requiring authentication, as at a cold launch).
 /// - Nothing here logs.
@@ -68,12 +69,13 @@ public actor ExtensionDelivery {
         self.coordinator = coordinator
         guard !stopped,
               let drained = try? await coordinator.drain(budget: environment.drainBudget),
-              !stopped,
-              !drained.newTexts.isEmpty,
-              (try? messages.markExtensionNotified(messageIDs: drained.newTexts)) != nil
+              !stopped
         else { return nil }
         let preferences = PreferencesStore(database: database)
-        return Self.rewrite(for: drained.newTexts, messages: messages, preferences: preferences)
+        guard let rewrite = Self.rewrite(for: drained.newTexts, messages: messages, preferences: preferences),
+              (try? messages.markExtensionNotified(messageIDs: [rewrite.messageID])) != nil
+        else { return nil }
+        return rewrite
     }
 
     private func makeCoordinator(
@@ -101,7 +103,9 @@ public actor ExtensionDelivery {
         )
     }
 
-    /// The newest stored message decides the notification; while previews are allowed, the newest one WITH text.
+    /// The newest stored message decides the notification. Only when the gate could show text at all ("Show message
+    /// text" on AND App lock off) does the newest one WITH text decide instead — a hidden text never moves the title
+    /// and tap route to an older message.
     static func rewrite(
         for stored: [String],
         messages: MessageStore,
@@ -112,7 +116,7 @@ public actor ExtensionDelivery {
         let requiresAuthentication = (try? preferences.read())?.appLock
         var chosen = newest
         var text: String?
-        if previewsOn == true {
+        if previewsOn == true, requiresAuthentication == false {
             for id in stored.reversed() {
                 if let candidate = try? messages.notificationPreview(messageID: id) {
                     chosen = id

@@ -56,9 +56,11 @@ targets:
     # Invite links (MSGR-6.3-IOS): Associated Domains registers applinks for the server host, so <base>/g/<linkId>
     # opens the app (ShellView.onOpenURL -> POST /groups/join/{linkId}); the App ID needs the capability too.
     # MSGR-4.21-IOS: the App Group (the encrypted store, attachments and delivery lock live in its container) and the
-    # keychain access group the app SHARES with the extension (the dbKey and identity material it decrypts with). Both
-    # App IDs (com.jonathanecole.msgr, com.jonathanecole.msgr.NotificationService) have App Groups enabled with this
-    # group on team C7NXXNYHK8; scripts/check_extension_plist.sh asserts both entitlements on both targets.
+    # keychain access group the app SHARES with the extension, `.shared` (the dbKey and identity material it decrypts
+    # with). The app's own group comes FIRST, so it stays the app's default: the secure-backup keys (and any item that
+    # names no group) live there, out of the extension's reach. Both App IDs (com.jonathanecole.msgr,
+    # com.jonathanecole.msgr.NotificationService) have App Groups enabled with this group on team C7NXXNYHK8;
+    # scripts/check_extension_plist.sh asserts the entitlements on both targets.
     entitlements:
       path: App/Msgr.entitlements
       properties:
@@ -69,6 +71,7 @@ targets:
           - group.com.jonathanecole.msgr
         keychain-access-groups:
           - $(AppIdentifierPrefix)com.jonathanecole.msgr
+          - $(AppIdentifierPrefix)com.jonathanecole.msgr.shared
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -169,8 +172,9 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.jonathanecole.msgr
+        # Only the shared group: never the app's own, so the extension cannot read the secure-backup keys.
         keychain-access-groups:
-          - $(AppIdentifierPrefix)com.jonathanecole.msgr
+          - $(AppIdentifierPrefix)com.jonathanecole.msgr.shared
     info:
       path: NotificationServiceExtension/Info.plist
       properties:

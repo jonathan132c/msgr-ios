@@ -28,8 +28,14 @@ package library). The extension:
    requiring authentication), else "New message"; `threadIdentifier` = the
    title; `userInfo` = the stored message's random local id ONLY, so a tap opens
    that conversation through `NotificationRoute` (after unlock under App lock);
-5. marks each message it stored as extension-notified, so the app never posts a
-   second banner for it.
+5. marks the message it announced as extension-notified, so the app never posts
+   a second banner for it (a stored message it did not name is never marked).
+
+The lock covers only the duplicate check, decrypt and commit: it is released
+before the delivery receipt goes over the network. With the text hidden (App
+lock on, or "Show message text" off), the newest stored message names the
+notification; the title is still the conversation's — App lock hides the text,
+not the sender (docs/notification-extension.md).
 
 Expiry (`serviceExtensionTimeWillExpire`) and every failure — no container, no
 registration or key readable, no database, the app holding the lock past the

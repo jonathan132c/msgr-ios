@@ -1,6 +1,6 @@
 import Foundation
 @testable import MsgrAppShell
-import MsgrNotificationService
+@testable import MsgrNotificationService
 @testable import MsgrStorage
 import UserNotifications
 import XCTest
@@ -68,6 +68,39 @@ final class ExtensionPreviewGateTests: XCTestCase {
         defer { fixture.bob.remove() }
 
         assertGenericAndRouted(delivered)
+    }
+
+    /// With the text hidden (App lock on), the newest stored message names the notification and its tap route — never
+    /// an older message picked only because it has text the notification will not show.
+    func testWithTheTextHiddenTheNewestMessageDecidesTitleAndRoute() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: true)
+        let mara = try harness.titleConversation("Mara")
+        let conversations = ConversationStore(database: fixture.bob.database)
+        let jonas = try conversations.openOrCreateDirectConversation(aci: "5d6c7b8a-9e0f-4a1b-8c2d-3e4f5a6b7c8d")
+        try await fixture.bob.database.queue.write { db in
+            try db.execute(sql: "UPDATE conversations SET title = ? WHERE id = ?", arguments: ["Jonas", jonas])
+        }
+        let olderText = UUID().uuidString.lowercased()
+        let newestWithoutText = UUID().uuidString.lowercased()
+        try conversations.insertMessage(NewMessage(
+            id: olderText, conversationID: mara, timestamp: 1000, body: secret, direction: .incoming
+        ))
+        try conversations.insertMessage(NewMessage(
+            id: newestWithoutText, conversationID: jonas, timestamp: 2000, body: nil, direction: .incoming
+        ))
+
+        let rewrite = try XCTUnwrap(ExtensionDelivery.rewrite(
+            for: [olderText, newestWithoutText],
+            messages: fixture.messages,
+            preferences: PreferencesStore(database: fixture.bob.database)
+        ))
+
+        XCTAssertEqual(rewrite.messageID, newestWithoutText)
+        XCTAssertEqual(rewrite.title, "Jonas")
+        XCTAssertNil(rewrite.preview)
     }
 
     /// The shared gate itself: every input must be known-good for text to show.

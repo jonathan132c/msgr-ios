@@ -92,11 +92,14 @@ non-`https` value is a fatal error at launch naming the key.
   sees ciphertext and routing metadata.
 - Device credentials (identity keys, registration, auth tokens) live only in the Keychain with the
   `ThisDeviceOnly` accessibility class — never in UserDefaults, never in iCloud backups.
-- Every Keychain item is written with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (MSGR-4.21-IOS, so the
-  Notification Service Extension can decrypt a pushed message on a phone locked after its first unlock — the tradeoff
-  is recorded in `docs/notification-extension.md`), `kSecAttrSynchronizable = false`, the data-protection keychain
-  and the app + extension's shared access group, re-asserted on every write (delete then add); items an earlier build
-  wrote `WhenUnlockedThisDeviceOnly` are moved in place at launch (`KeychainAccessibilityMigration`).
+- The Keychain items the Notification Service Extension decrypts with (device credential, identity key pair,
+  registration id, `dbKey`) are written with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (MSGR-4.21-IOS, so it
+  can decrypt a pushed message on a phone locked after its first unlock — the tradeoff is recorded in
+  `docs/notification-extension.md`) into the app + extension's shared access group; the secure-backup keys stay
+  `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` in the app's own group, out of the extension's reach. Every item is
+  `kSecAttrSynchronizable = false`, in the data-protection keychain, re-asserted on every write (delete then add);
+  shared items an earlier build wrote `WhenUnlockedThisDeviceOnly` are moved in place at launch
+  (`KeychainAccessibilityMigration`).
 - MSGR-4.21-IOS: the encrypted database and the attachment store live in the App Group container
   `group.com.jonathanecole.msgr`, shared with the extension (WAL mode, one envelope at a time across both processes
   under `CrossProcessLock`), moved there once from Application Support (`SharedContainerMigrator`, safe to re-run).

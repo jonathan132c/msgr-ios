@@ -50,7 +50,9 @@ public struct DrainResult: Equatable, Sendable {
 ///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
 /// - MSGR-4.21-IOS: the app and its Notification Service Extension drain the same mailbox into the same database. With
 ///   an `envelopeLock` (the App Group's `CrossProcessLock`) every envelope is processed — duplicate check, decrypt,
-///   commit — while holding it, so the two processes never decrypt the same envelope; a lock not acquired within
+///   commit — while holding it, so the two processes never decrypt the same envelope; it is released as soon as the
+///   transaction committed (`EnvelopeProcessor.process(_:committed:)`), so the delivery receipt's network send and a
+///   call hand-off run OUTSIDE it and never keep the other process waiting; a lock not acquired within
 ///   `lockTimeout` is a transient failure (`.retryLater`, never acked). `deferEnvelope` names envelopes this
 ///   coordinator must leave to another process (the extension leaves calls and own-device syncs to the app): the
 ///   drain stops BEFORE such an envelope, unprocessed and unacked, like a spent budget.
@@ -315,6 +317,9 @@ public actor DeliveryCoordinator {
             releaseGate()
             return Handled(decision: .retryLater)
         }
+        // The lock covers the duplicate check, decrypt and commit only: `apply` releases it once the transaction
+        // committed, before the delivery receipt goes over the network. Releasing again here is a no-op after that;
+        // it frees the lock after a transaction that threw, or after poison was recorded under it.
         let outcome = await apply(envelope)
         envelopeLock?.release()
         releaseGate()
@@ -333,7 +338,7 @@ public actor DeliveryCoordinator {
 
     private func apply(_ envelope: IncomingEnvelope) async -> Handled {
         do throws(EnvelopeFailure) {
-            let outcome = try await processor.process(envelope)
+            let outcome = try await processor.process(envelope) { [envelopeLock] in envelopeLock?.release() }
             switch outcome {
             case let .storedText(messageID, _):
                 return Handled(decision: .ack, newText: messageID)

@@ -1,6 +1,6 @@
 .PHONY: build test lint lint-selftest format format-check format-portability nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
 	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check \
-	extension-check archive-check
+	extension-check archive-check archive-run
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -120,11 +120,20 @@ extension-check:
 # App Store Connect credentials — signing off, because the gate holds no key — then the SAME embedding check the
 # workflow runs on Products/Applications/Msgr.app. Signing never decides what the archive embeds, so a green run here
 # is the archive the nightly signs. Pinned by .github/testflight/test_extension_embedding.py.
+# It is its own gate leg (`make gate` and the gate plan's `archive-check` phase), never part of the cheap
+# `gate-checks` slot; its Release products go to their own DerivedData, never the simulator build's `$(DERIVED_DATA)`;
+# and like every tool-backed leg it is skipped, never failed, on a machine without xcodegen / xcodebuild.
 ARCHIVE_PATH ?= .build/gate-archive/app.xcarchive
-archive-check: xcodeproj
+ARCHIVE_DERIVED_DATA ?= .build/ArchiveDerivedData
+archive-check:
+	@if command -v xcodegen >/dev/null && command -v xcodebuild >/dev/null; then \
+		$(MAKE) --no-print-directory archive-run; \
+	else echo "skip: xcodegen or xcodebuild not installed"; fi
+
+archive-run: xcodeproj
 	rm -rf '$(ARCHIVE_PATH)'
 	xcodebuild archive -quiet -workspace xcode/Msgr.xcworkspace -scheme Msgr -configuration Release \
-		-destination 'generic/platform=iOS' -archivePath '$(ARCHIVE_PATH)' -derivedDataPath '$(DERIVED_DATA)' \
+		-destination 'generic/platform=iOS' -archivePath '$(ARCHIVE_PATH)' -derivedDataPath '$(ARCHIVE_DERIVED_DATA)' \
 		-skipPackagePluginValidation -skipMacroValidation $(XCODE_PACKAGE_FLAGS) \
 		CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=''
 	sh scripts/check_extension_embedded.sh '$(ARCHIVE_PATH)/Products/Applications/Msgr.app'
@@ -181,8 +190,8 @@ gate-checks:
 	@$(MAKE) --no-print-directory format-portability
 	@$(MAKE) --no-print-directory nightly-check
 	@$(MAKE) --no-print-directory plist-check
-	@$(MAKE) --no-print-directory archive-check
 
 gate: build test
 	@$(MAKE) --no-print-directory gate-checks
+	@$(MAKE) --no-print-directory archive-check
 	@$(MAKE) --no-print-directory uitest

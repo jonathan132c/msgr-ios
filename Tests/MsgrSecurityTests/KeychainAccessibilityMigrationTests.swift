@@ -20,7 +20,9 @@ final class KeychainAccessibilityMigrationTests: XCTestCase {
         XCTAssertEqual(report.migrated, [.identityKeyPair, .dbKey])
         XCTAssertEqual(report.deferred, [])
         for item in [KeychainItem.identityKeyPair, .dbKey] {
-            XCTAssertEqual(keychain.accessibility(account: item.rawValue), MsgrKeychain.accessibility, item.rawValue)
+            XCTAssertEqual(
+                keychain.accessibility(account: item.rawValue), MsgrKeychain.sharedAccessibility, item.rawValue
+            )
         }
         XCTAssertEqual(try keychain.get(.identityKeyPair), identity)
         XCTAssertEqual(try keychain.get(.dbKey), dbKey)
@@ -68,9 +70,21 @@ final class KeychainAccessibilityMigrationTests: XCTestCase {
             attributes[kSecAttrAccessible as String] as? String,
             kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
         )
-        XCTAssertEqual(attributes[kSecAttrAccessGroup as String] as? String, "C7NXXNYHK8.com.jonathanecole.msgr")
+        XCTAssertEqual(
+            attributes[kSecAttrAccessGroup as String] as? String, "C7NXXNYHK8.com.jonathanecole.msgr.shared"
+        )
         XCTAssertNil(attributes[kSecValueData as String], "the migration never rewrites an item's bytes")
         XCTAssertEqual(attributes.count, 2)
+    }
+
+    /// Exactly the items the extension reads are migrated; the secure-backup keys never are.
+    func testTheMigratedItemsAreExactlyTheOnesTheExtensionReads() {
+        XCTAssertEqual(
+            KeychainAccessibilityMigration.items,
+            [.deviceCredential, .identityKeyPair, .registrationId, .dbKey]
+        )
+        XCTAssertFalse(MsgrKeychain.isShared(account: KeychainItem.backupAuthKey.rawValue))
+        XCTAssertFalse(MsgrKeychain.isShared(account: "not-an-item"), "an unknown account is never shared")
     }
 }
 

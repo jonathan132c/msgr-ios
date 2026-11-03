@@ -3,15 +3,18 @@ import Foundation
 /// A keychain that can move an item written by an earlier build to the current accessibility class in place.
 ///
 /// Invariant every conformer holds: `migrateAccessibility` never changes an item's bytes and never deletes it; it
-/// answers false for an absent item or one that is already current, so running it again is a no-op.
+/// answers false for an absent item, one that is already current or one that is not shared with the extension, so
+/// running it again is a no-op.
 public protocol KeychainAccessibilityMigrating: Sendable {
-    /// True when `account`'s item was moved to the current class; false when absent or already current.
+    /// True when `account`'s item was moved to the current class; false when absent, current or app-only.
     func migrateAccessibility(account: String) throws(KeychainError) -> Bool
 }
 
-/// MSGR-4.21-IOS: the one-time upgrade of every `KeychainItem` from `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` to
-/// `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` (and into the shared access group), so the Notification Service
-/// Extension can read the database key and the identity material while the phone is locked after its first unlock.
+/// MSGR-4.21-IOS: the one-time upgrade of the items the Notification Service Extension needs
+/// (`KeychainItem.isSharedWithExtension`: the database key, identity and registration material) from
+/// `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` to `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and into the
+/// shared access group, so the extension can read them while the phone is locked after its first unlock. Every other
+/// item (the secure-backup keys) is left exactly as it is.
 ///
 /// Run at every app launch: an item that cannot be read yet (a locked device still holds WhenUnlocked items) is left
 /// as it is and retried at the next launch; an item already current is untouched, so the run is idempotent. Nothing
@@ -25,12 +28,15 @@ public enum KeychainAccessibilityMigration {
         public let deferred: [KeychainItem]
     }
 
-    /// Migrates every `KeychainItem` that `keychain` holds; never throws (a failure defers that item).
+    /// The items the migration moves: exactly those the extension reads.
+    public static let items = KeychainItem.allCases.filter(\.isSharedWithExtension)
+
+    /// Migrates every shared `KeychainItem` that `keychain` holds; never throws (a failure defers that item).
     @discardableResult
     public static func run(on keychain: any KeychainAccessibilityMigrating) -> Report {
         var migrated: [KeychainItem] = []
         var deferred: [KeychainItem] = []
-        for item in KeychainItem.allCases {
+        for item in items {
             do {
                 if try keychain.migrateAccessibility(account: item.rawValue) {
                     migrated.append(item)

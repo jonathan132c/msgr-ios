@@ -49,6 +49,15 @@
       "cwd": "."
     },
     {
+      "name": "archive-check",
+      "kind": "check",
+      "argv": [
+        "make",
+        "archive-check"
+      ],
+      "cwd": "."
+    },
+    {
       "name": "test",
       "kind": "test",
       "argv": [

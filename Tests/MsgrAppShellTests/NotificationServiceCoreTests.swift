@@ -79,6 +79,31 @@ final class NotificationServiceCoreTests: XCTestCase {
         XCTAssertEqual(delivered.threadIdentifier, "Mara")
     }
 
+    /// Only the message the rewrite announces is marked extension-notified: a message it stored but did not name
+    /// (another conversation's, an older one) is never suppressed as "already shown".
+    func testOnlyTheAnnouncedMessageIsMarkedExtensionNotified() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        let conversation = try harness.titleConversation("Mara")
+        let first = try await fixture.sealedText("Earlier")
+        let second = try await fixture.sealedText("Newest")
+        try fixture.serve([first, second])
+
+        let delivered = try await harness.deliverContent()
+
+        let stored = try fixture.messages.snapshot(conversationID: conversation).messages
+        let earlier = try XCTUnwrap(stored.first { $0.body == "Earlier" }?.id)
+        let newest = try XCTUnwrap(stored.first { $0.body == "Newest" }?.id)
+        XCTAssertEqual(delivered.userInfo[NotificationPayload.localMessageIDKey] as? String, newest)
+        XCTAssertTrue(try fixture.messages.wasExtensionNotified(messageID: newest))
+        XCTAssertFalse(
+            try fixture.messages.wasExtensionNotified(messageID: earlier),
+            "a stored message the notification did not announce must not be marked as shown"
+        )
+    }
+
     func testAPushWithoutTheRelayMarkerIsHandedBackUntouched() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }

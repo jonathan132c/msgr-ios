@@ -35,11 +35,28 @@ class ExtensionEmbedding(unittest.TestCase):
         self.assertLess(ci.index("xcodebuild archive"), ci.index(command))
         self.assertLess(ci.index(command), ci.index("xcodebuild -exportArchive"))
 
+    def test_the_archive_is_its_own_gate_leg_not_the_cheap_checks(self):
+        # `make gate` runs archive-check as its own leg (and the gate plan declares it as its own phase), never inside
+        # gate-checks; archive-check skips (never fails) without xcodegen / xcodebuild, like every tool-backed leg.
+        makefile = (ROOT / "Makefile").read_text()
+        gate = makefile.split("\ngate: ", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("$(MAKE) --no-print-directory archive-check", gate)
+        checks = makefile.split("\ngate-checks:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("archive", checks)
+        guard = makefile.split("\narchive-check:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("command -v xcodegen", guard)
+        self.assertIn("command -v xcodebuild", guard)
+        self.assertIn("$(MAKE) --no-print-directory archive-run", guard)
+        self.assertIn('echo "skip:', guard)
+        plan = (ROOT / ".claude/gate-plan.json").read_text()
+        self.assertIn('"name": "archive-check"', plan)
+
     def test_the_gate_archives_like_testflight_and_checks_the_archived_app(self):
-        # AC7: `make gate` (its gate-checks leg) runs the TestFlight archive itself — same workspace, scheme,
-        # configuration and destination, signing off — then the same embedding check on the archived app.
+        # AC7: the gate's archive-check leg runs the TestFlight archive itself — same workspace, scheme,
+        # configuration and destination, signing off, in its own DerivedData — then the same embedding check on the
+        # archived app.
         recipe = subprocess.check_output(
-            ["make", "--no-print-directory", "-n", "gate-checks", "ARCHIVE_PATH=.build/archive-signal/app.xcarchive"],
+            ["make", "--no-print-directory", "-n", "archive-run", "ARCHIVE_PATH=.build/archive-signal/app.xcarchive"],
             cwd=ROOT, text=True).replace("\\\n", " ")
         archive = next(line for line in recipe.splitlines() if "xcodebuild archive" in line)
         ci = (ROOT / ".github/workflows/testflight.yml").read_text()
@@ -48,6 +65,7 @@ class ExtensionEmbedding(unittest.TestCase):
             self.assertIn(flag, archive)
             self.assertIn(flag, ci)
         self.assertIn("-archivePath '.build/archive-signal/app.xcarchive'", archive)
+        self.assertIn("-derivedDataPath '.build/ArchiveDerivedData'", archive)
         self.assertIn("CODE_SIGNING_ALLOWED=NO", archive)
         command = f"{CHECK} '.build/archive-signal/app.xcarchive/Products/Applications/Msgr.app'"
         self.assertIn(command, recipe)
@@ -67,7 +85,14 @@ class ExtensionEmbedding(unittest.TestCase):
         for target, end in (("Msgr", "MsgrCalls"), ("NotificationService", "MsgrAppTests")):
             body = spec.split(f"\n  {target}:\n", 1)[1].split(f"\n  {end}:\n", 1)[0]
             self.assertIn("- group.com.jonathanecole.msgr", body, target)
-            self.assertIn("- $(AppIdentifierPrefix)com.jonathanecole.msgr", body, target)
+            self.assertIn("- $(AppIdentifierPrefix)com.jonathanecole.msgr.shared\n", body, target)
+        # The app's own keychain group (the secure-backup keys) is app-only: listed first by the app, never by the
+        # extension.
+        app = spec.split("\n  Msgr:\n", 1)[1].split("\n  MsgrCalls:\n", 1)[0]
+        groups = app.split("keychain-access-groups:\n", 1)[1]
+        self.assertTrue(groups.lstrip().startswith("- $(AppIdentifierPrefix)com.jonathanecole.msgr\n"), groups)
+        extension = spec.split("\n  NotificationService:\n", 1)[1].split("\n  MsgrAppTests:\n", 1)[0]
+        self.assertNotIn("- $(AppIdentifierPrefix)com.jonathanecole.msgr\n", extension)
 
     def test_plist_check_covers_the_extension(self):
         recipe = subprocess.check_output(["make", "--no-print-directory", "-n", "plist-check"], cwd=ROOT, text=True)

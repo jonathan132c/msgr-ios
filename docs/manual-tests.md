@@ -792,8 +792,12 @@ newest text, the tap's metadata and route, no duplicate app banner), `ExtensionP
 on, unreadable settings: "New message", the text nowhere) and `ExtensionFailurePathTests` (expiry, no key, no
 registration, no container, database busy, network error, undecryptable envelope, a call left to the app: the original
 alert unchanged). The migration of an existing install is `SharedContainerMigrationTests` +
-`KeychainAccessibilityMigrationTests` (and the app-hosted `KeychainAttributeTests` on the real Keychain). This section is
-the device half; the delivery lane does not execute it.
+`KeychainAccessibilityMigrationTests` (and the app-hosted `KeychainAttributeTests` on the real Keychain). The tap itself
+is driven in the simulator by `NotificationTapUITests`: the extension's rewritten metadata, built by the same
+`MessageNotificationContent` builder, handed to the app delegate's own tap handler from a cold launch and from a
+suspended app, with and without the app lock — it opens that message's conversation (after Unlock when locked). A
+simulator cannot receive the APNs push or show the system banner, so this section is the device half; the delivery lane
+does not execute it.
 
 **Preconditions**
 
@@ -820,8 +824,9 @@ the device half; the delivery lane does not execute it.
 
 - Step 3/4: one notification titled with the sender's name whose text is `nse locked preview` on the locked screen
   (one sound); the tap opens that conversation directly after unlock — from a cold launch.
-- Step 5 and 6: one notification reading "New message"; `nse locked hidden` / `nse previews off` appear nowhere in it;
-  the tap still opens that conversation (after unlock, behind the app lock in step 5).
+- Step 5 and 6: one notification titled with the sender's conversation name whose body reads "New message" (App lock
+  hides the text, not who sent it — docs/notification-extension.md); `nse locked hidden` / `nse previews off` appear
+  nowhere in it; the tap still opens that conversation (after unlock, behind the app lock in step 5).
 - Step 7: each of the three messages shows exactly once, with no second banner posted by the app for any of them.
 
 **Evidence:** UNVERIFIED — no physical-device run was possible from the delivery lane (it has no iPhone, TestFlight

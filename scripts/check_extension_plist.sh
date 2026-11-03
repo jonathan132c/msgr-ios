@@ -8,8 +8,9 @@
 # an NSExtensionPrincipalClass naming NotificationService (iOS would never run it), when its CFBundleVersion /
 # CFBundleShortVersionString are not the app's build settings (App Store Connect rejects an extension whose version
 # differs from its app's), when it has no MSGR_BASE_URL or any ATS exception, or when either entitlements file lacks the
-# App Group group.com.jonathanecole.msgr or the shared keychain access group (the extension could not open the store
-# or read the dbKey).
+# App Group group.com.jonathanecole.msgr or the shared keychain access group com.jonathanecole.msgr.shared (the
+# extension could not open the store or read the dbKey), when the app's first keychain group is not its own
+# com.jonathanecole.msgr, or when the extension names that app-only group (it could read the secure-backup keys).
 set -eu
 
 plist=${1:-NotificationServiceExtension/Info.plist}
@@ -53,10 +54,25 @@ for file in "$extension_entitlements" "$app_entitlements"; do
     *) fail "$file lacks the App Group group.com.jonathanecole.msgr" ;;
     esac
     case $entitlements in
-    *"<key>keychain-access-groups</key>"*"com.jonathanecole.msgr</string>"*) ;;
+    *"<key>keychain-access-groups</key>"*"com.jonathanecole.msgr.shared</string>"*) ;;
     *) fail "$file lacks the shared keychain access group" ;;
     esac
 done
 
+# The app's own keychain group (where the secure-backup keys live) comes FIRST in the app's list, so it stays the app's
+# default group, and never appears in the extension's.
+app_groups=$(plutil -extract keychain-access-groups xml1 -o - "$app_entitlements") ||
+    fail "$app_entitlements has no keychain-access-groups"
+first=$(printf '%s\n' "$app_groups" | sed -n 's:.*<string>\(.*\)</string>.*:\1:p' | head -n 1)
+case $first in
+*com.jonathanecole.msgr) ;;
+*) fail "the app's first keychain access group must be its own com.jonathanecole.msgr (got '$first')" ;;
+esac
+extension_groups=$(plutil -extract keychain-access-groups xml1 -o - "$extension_entitlements") ||
+    fail "$extension_entitlements has no keychain-access-groups"
+case $extension_groups in
+*"com.jonathanecole.msgr</string>"*) fail "$extension_entitlements must not name the app's own keychain group" ;;
+esac
+
 echo "extension-plist-check: ok (usernotifications.service extension, versions from the build settings," \
-    "App Group and shared keychain group on both targets)"
+    "App Group and shared keychain group on both targets, the app's own keychain group app-only)"

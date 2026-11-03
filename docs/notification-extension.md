@@ -4,8 +4,9 @@
 
 | | Before | Now |
 |---|---|---|
-| Keychain accessibility | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` |
-| Keychain access group | the app's default (its application identifier) | `C7NXXNYHK8.com.jonathanecole.msgr`, shared by app + extension |
+| Keychain accessibility (dbKey, identityKeyPair, registrationId, deviceCredential) | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` |
+| Keychain access group (the same four items) | the app's default (its application identifier) | `C7NXXNYHK8.com.jonathanecole.msgr.shared`, shared by app + extension |
+| Secure-backup items (backupId, backupAuthKey, backupArchiveKey, backupEnrollmentPending) | WhenUnlockedThisDeviceOnly, app's default group | unchanged: WhenUnlockedThisDeviceOnly, app's default group, never migrated, unreadable by the extension |
 | Database, attachments | Application Support | App Group `group.com.jonathanecole.msgr` container |
 | SQLite journal | rollback journal, one process | WAL + `busy_timeout`, two processes |
 
@@ -28,24 +29,41 @@ process, read those keys while the screen is locked. A phone powered off or rebo
 unreadable, as before; the keys still never leave the device or reach a backup. The database file was already readable
 in that state (`completeUntilFirstUserAuthentication`), so the change widens the key's window to match the file's.
 
+The change is scoped to what the extension needs (`KeychainItem.isSharedWithExtension`). The secure-backup auth and
+archive keys (MSGR-9.3-IOS) and the backup id are NOT lowered: they stay `WhenUnlockedThisDeviceOnly` in the app's own
+keychain group, the migration never touches them, and the extension's entitlement does not name that group, so neither
+a locked phone nor the extension process can read them.
+
 Mitigations kept: the preview is shown only while "Show message text" is on AND App lock is off (an extension has no
 lock controller, so an enabled App lock always counts as locked); the notification's metadata is the random local
 message id only; nothing in the extension logs; the extension links no UI code.
 
+**App lock hides the text, not the sender.** The rewritten notification's title is always the conversation title (the
+ticket's title rule, and the same title the app's own local banners have carried since MSGR-4.7-IOS), so with App lock
+on an alert push now shows WHO is messaging on the lock screen where before only the relay's sender-free generic alert
+showed. App lock gates only the body. This was decided deliberately: a user who must hide senders too turns
+notifications off for msgr (or hides previews in iOS Settings), as with Signal's own name-only setting; a per-app
+"hide sender" option is a separate ticket.
+
 ## Keychain access group
 
-The app and the extension carry `keychain-access-groups = $(AppIdentifierPrefix)com.jonathanecole.msgr`. That group is
-also the app's former default group, so items written before the entitlement are already in it.
-`MsgrKeychain(accessGroup: MsgrKeychain.sharedAccessGroup)` names it on every add; lookups name no group, so they find
-an item in any group the process may read.
+The app carries `keychain-access-groups = [$(AppIdentifierPrefix)com.jonathanecole.msgr,
+$(AppIdentifierPrefix)com.jonathanecole.msgr.shared]` — its own group FIRST, so it stays the app's default group — and
+the extension carries only `$(AppIdentifierPrefix)com.jonathanecole.msgr.shared`.
+`MsgrKeychain(accessGroup: MsgrKeychain.sharedAccessGroup)` names the shared group on every add of a shared item and on
+the migration's update; an app-only item names no group, so it lands in the app's default group. Lookups name no group,
+so they find an item in any group the process may read. An upgraded install's shared items sit in the app's own group
+until the app's first launch of this build moves them; a push before that shows the generic alert (as a `WhenUnlocked`
+item on a locked phone did anyway).
 
 ## Upgrade migration
 
 At every app launch, until done:
 
-- `KeychainAccessibilityMigration` moves each `KeychainItem` to the new class (and group) **in place** with
-  `SecItemUpdate` — never delete-then-add, so a crash cannot lose an identity key. An item still unreadable (a locked
-  launch) is retried at the next launch; an item already current is untouched.
+- `KeychainAccessibilityMigration` moves each SHARED `KeychainItem` (dbKey, identityKeyPair, registrationId,
+  deviceCredential) to the new class and the shared group **in place** with `SecItemUpdate` — never delete-then-add, so
+  a crash cannot lose an identity key. An item still unreadable (a locked launch) is retried at the next launch; an item
+  already current is untouched; the secure-backup items are never touched.
 - `SharedContainerMigrator` moves `msgr.sqlite` (+ `-journal`, `-wal`, `-shm`) and `attachments/` from Application
   Support into the container: rename when absent (atomic on one volume; across volumes copy to a `.migrating` name, then
   rename, then delete the source), destination wins when both exist, directories merged entry by entry, a half-written
@@ -62,6 +80,9 @@ generic alert; it never creates one (an empty database there would hide the real
   other process's transaction instead of failing.
 - `CrossProcessLock` (`flock` on `msgr.delivery.lock` in the container) is held while ONE envelope is processed — the
   duplicate check, the decrypt and the commit — by whichever process has it; the other then sees the guid as a duplicate.
+  It is released as soon as the transaction commits (`EnvelopeProcessor.process(_:committed:)`): the delivery receipt's
+  network send runs outside it, so a slow network never makes the other process time out (pinned by
+  `ExtensionDeliveryLockTests`).
   The extension waits at most 3 s, then shows the original alert; the app waits at most 5 s, then leaves the envelope
   queued (never acked).
 - GRDB observes only its own connection's writes: the app re-fetches every live observation on foreground
@@ -84,8 +105,9 @@ on team C7NXXNYHK8 with App Groups enabled (2026-11-03); the TestFlight archive'
 (`-allowProvisioningUpdates`) mints the extension's profile. If the archive reports a missing capability for
 `keychain-access-groups` or the App Group on either App ID, enabling it in the Apple Developer portal is a human step.
 
-`make gate` (its `gate-checks` leg, `make archive-check`) runs the TestFlight workflow's archive itself — the same
-`xcodebuild archive` of the Msgr scheme, Release, `generic/platform=iOS`, with signing off because the gate holds no
-App Store Connect key — and then the workflow's own `scripts/check_extension_embedded.sh` on the archived
-`Products/Applications/Msgr.app`. Signing never changes what an archive embeds, so only the profile minting above is
+`make gate` (its own `make archive-check` leg, and the gate plan's `archive-check` phase — never the cheap
+`gate-checks` slot) runs the TestFlight workflow's archive itself — the same `xcodebuild archive` of the Msgr scheme,
+Release, `generic/platform=iOS`, with signing off because the gate holds no App Store Connect key, into its own
+`.build/ArchiveDerivedData` — and then the workflow's own `scripts/check_extension_embedded.sh` on the archived
+`Products/Applications/Msgr.app`. Without xcodegen or xcodebuild the leg is skipped, never failed. Signing never changes what an archive embeds, so only the profile minting above is
 left to the nightly.

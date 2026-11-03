@@ -42,11 +42,27 @@
             _: UNUserNotificationCenter,
             didReceive response: UNNotificationResponse
         ) async {
-            let userInfo = response.notification.request.content.userInfo
-            guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-                  let tap = MessageNotificationTap(userInfo: userInfo)
-            else { return }
-            await MainActor.run { NotificationRoute.shared.receive(tap) }
+            guard let tap = Self.tap(
+                userInfo: response.notification.request.content.userInfo,
+                actionIdentifier: response.actionIdentifier
+            ) else { return }
+            await MainActor.run { Self.open(tap) }
+        }
+
+        /// What a notification tap asks for: a default-action tap on a banner or a rewritten alert carrying a local
+        /// message id (`MessageNotificationTap`), or nil (another action, or a payload that names nothing). Shared by
+        /// the system callback above and the DEBUG UI-test tap (`UITestNotificationTap`, MSGR-4.21-IOS).
+        nonisolated static func tap(
+            userInfo: [AnyHashable: Any],
+            actionIdentifier: String
+        ) -> MessageNotificationTap? {
+            guard actionIdentifier == UNNotificationDefaultActionIdentifier else { return nil }
+            return MessageNotificationTap(userInfo: userInfo)
+        }
+
+        /// Hands a tap to `NotificationRoute`, which holds it until the unlocked tabs open its conversation.
+        @MainActor static func open(_ tap: MessageNotificationTap) {
+            NotificationRoute.shared.receive(tap)
         }
 
         public func application(

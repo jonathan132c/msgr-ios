@@ -1,11 +1,13 @@
 /// The Keychain accounts msgr stores, and the byte format of each. The raw value is the `kSecAttrAccount`.
 ///
-/// Invariant: these are the only items; each is written with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`
-/// (MSGR-4.21-IOS, migrated from WhenUnlockedThisDeviceOnly by `KeychainAccessibilityMigration`) and never
-/// synchronized (see `MsgrKeychain`). The registration-lock PIN is deliberately NOT an item: it lives in memory
-/// for one `POST /registration` call and is never persisted anywhere. Neither is the secure-backup recovery key
-/// (MSGR-9.3-IOS): only the three values it derives are items (so daily backups run without it); the recovery key
-/// itself exists only in memory on the setup screen.
+/// Invariant: these are the only items, each ThisDeviceOnly and never synchronized (see `MsgrKeychain`).
+/// MSGR-4.21-IOS: only the items the Notification Service Extension decrypts with (`isSharedWithExtension`)
+/// are written `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` into the access group it shares (migrated
+/// from WhenUnlockedThisDeviceOnly by `KeychainAccessibilityMigration`); every other item stays
+/// WhenUnlockedThisDeviceOnly in the app's own group. The registration-lock PIN is deliberately NOT an item:
+/// it lives in memory for one `POST /registration` call and is never persisted anywhere. Neither is the
+/// secure-backup recovery key (MSGR-9.3-IOS): only the three values it derives are items (so daily backups run
+/// without it); the recovery key itself exists only in memory on the setup screen.
 public enum KeychainItem: String, CaseIterable, Sendable {
     /// UTF-8 JSON `{"aci": String, "deviceId": Int, "password": String}`: the device's HTTP Basic credential.
     /// Written LAST at registration, so its presence marks a complete registration.
@@ -34,4 +36,16 @@ public enum KeychainItem: String, CaseIterable, Sendable {
     /// only after keys and preferences commit. It contains no key material; a retry may clean only these
     /// marked, uncommitted items. A committed backup never carries this marker.
     case backupEnrollmentPending
+
+    /// MSGR-4.21-IOS: whether the Notification Service Extension reads this item to pull and decrypt a pushed message
+    /// — the registration (credential, identity, registration id) and the database key. The secure-backup items are
+    /// app-only: the extension never needs them, so they keep WhenUnlockedThisDeviceOnly outside the shared group.
+    public var isSharedWithExtension: Bool {
+        switch self {
+        case .deviceCredential, .identityKeyPair, .registrationId, .dbKey:
+            true
+        case .backupId, .backupAuthKey, .backupArchiveKey, .backupEnrollmentPending:
+            false
+        }
+    }
 }

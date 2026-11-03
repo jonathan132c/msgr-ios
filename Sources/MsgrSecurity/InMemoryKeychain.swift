@@ -5,8 +5,9 @@ import Foundation
 /// on set, nil when absent, idempotent delete — and never fails. Never used for a real credential in a release build.
 ///
 /// MSGR-4.21-IOS: it also models each item's accessibility class, so the keychain migration is testable without a
-/// device: `set` writes the current class (`MsgrKeychain.accessibility`), `seedLegacy` plants an item as an earlier
-/// build wrote it, and `migrateAccessibility` moves a legacy item to the current class without touching its bytes.
+/// device: `set` writes the item's class (`MsgrKeychain.accessibility(account:)`), `seedLegacy` plants an item as an
+/// earlier build wrote it, and `migrateAccessibility` moves a legacy SHARED item to the shared class without touching
+/// its bytes (an app-only item is never moved, as in `MsgrKeychain`).
 public final class InMemoryKeychain: KeychainStoring, KeychainAccessibilityMigrating, @unchecked Sendable {
     /// The class an item seeded by `seedLegacy` reads back as (the pre-MSGR-4.21-IOS WhenUnlockedThisDeviceOnly).
     public static let legacyAccessibility = "legacy-when-unlocked-this-device-only"
@@ -18,13 +19,13 @@ public final class InMemoryKeychain: KeychainStoring, KeychainAccessibilityMigra
     /// `seed` maps account names to their initial bytes, written with the current class.
     public init(seed: [String: Data] = [:]) {
         items = seed
-        classes = seed.mapValues { _ in MsgrKeychain.accessibility }
+        classes = Dictionary(uniqueKeysWithValues: seed.keys.map { ($0, MsgrKeychain.accessibility(account: $0)) })
     }
 
     public func set(_ data: Data, account: String) throws(KeychainError) {
         lock.withLock {
             items[account] = data
-            classes[account] = MsgrKeychain.accessibility
+            classes[account] = MsgrKeychain.accessibility(account: account)
         }
     }
 
@@ -58,9 +59,10 @@ public final class InMemoryKeychain: KeychainStoring, KeychainAccessibilityMigra
     }
 
     public func migrateAccessibility(account: String) throws(KeychainError) -> Bool {
-        lock.withLock {
-            guard items[account] != nil, classes[account] != MsgrKeychain.accessibility else { return false }
-            classes[account] = MsgrKeychain.accessibility
+        guard MsgrKeychain.isShared(account: account) else { return false }
+        return lock.withLock {
+            guard items[account] != nil, classes[account] != MsgrKeychain.sharedAccessibility else { return false }
+            classes[account] = MsgrKeychain.sharedAccessibility
             return true
         }
     }

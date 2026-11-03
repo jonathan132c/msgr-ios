@@ -8,22 +8,39 @@ import XCTest
 final class MsgrKeychainQueryTests: XCTestCase {
     private let data = Data([1, 2, 3])
 
-    func testAddIsAfterFirstUnlockThisDeviceOnly() {
-        let attributes = MsgrKeychain.addAttributes(service: "svc", account: "acct", data: data)
-        XCTAssertEqual(
-            attributes[kSecAttrAccessible as String] as? String,
-            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
-        )
+    /// MSGR-4.21-IOS: the items the Notification Service Extension reads are AfterFirstUnlockThisDeviceOnly.
+    func testSharedItemsAreAfterFirstUnlockThisDeviceOnly() {
+        for item in KeychainItem.allCases where item.isSharedWithExtension {
+            let attributes = MsgrKeychain.addAttributes(service: "svc", account: item.rawValue, data: data)
+            XCTAssertEqual(
+                attributes[kSecAttrAccessible as String] as? String,
+                kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
+                item.rawValue
+            )
+        }
     }
 
-    /// MSGR-4.21-IOS: the app and its Notification Service Extension read the same items through one access group;
-    /// the query that finds an item names none, so items an earlier build wrote are still found.
-    func testAddNamesTheSharedAccessGroupWhenConfiguredAndTheQueryNamesNone() {
-        let shared = MsgrKeychain.addAttributes(
+    /// Every other account (the backup keys, an unknown one) keeps WhenUnlockedThisDeviceOnly and names no group.
+    func testAppOnlyAccountsStayWhenUnlockedThisDeviceOnlyOutsideTheSharedGroup() {
+        let attributes = MsgrKeychain.addAttributes(
             service: "svc", account: "acct", data: data, accessGroup: MsgrKeychain.sharedAccessGroup
         )
-        XCTAssertEqual(shared[kSecAttrAccessGroup as String] as? String, "C7NXXNYHK8.com.jonathanecole.msgr")
-        let local = MsgrKeychain.addAttributes(service: "svc", account: "acct", data: data)
+        XCTAssertEqual(
+            attributes[kSecAttrAccessible as String] as? String,
+            kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
+        )
+        XCTAssertNil(attributes[kSecAttrAccessGroup as String])
+    }
+
+    /// MSGR-4.21-IOS: the app and its Notification Service Extension read the shared items through one access group;
+    /// the query that finds an item names none, so items an earlier build wrote are still found.
+    func testAddNamesTheSharedAccessGroupWhenConfiguredAndTheQueryNamesNone() {
+        let account = KeychainItem.dbKey.rawValue
+        let shared = MsgrKeychain.addAttributes(
+            service: "svc", account: account, data: data, accessGroup: MsgrKeychain.sharedAccessGroup
+        )
+        XCTAssertEqual(shared[kSecAttrAccessGroup as String] as? String, "C7NXXNYHK8.com.jonathanecole.msgr.shared")
+        let local = MsgrKeychain.addAttributes(service: "svc", account: account, data: data)
         XCTAssertNil(local[kSecAttrAccessGroup as String])
         XCTAssertNil(MsgrKeychain.baseQuery(service: "svc", account: "acct")[kSecAttrAccessGroup as String])
         XCTAssertNil(MsgrKeychain().accessGroup, "the default (tests, an unentitled host) uses the process's group")
