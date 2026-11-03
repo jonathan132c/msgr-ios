@@ -6,7 +6,8 @@ import XCTest
 
 /// MSGR-4.18-IOS: the Chat folders screen's model path — `ChatListModel` over a real encrypted database seeded with
 /// the Chat folders artboard (`ChatListFixture.seedFolders`: Work 6, Family 3). Every wait is on the model's own
-/// observed change, bounded at 1 s; persistence is read back from the store, never from the model.
+/// observed change, bounded at 1 s (10 s for the first, store-opening load); persistence is read back from the store,
+/// never from the model.
 @MainActor
 final class ChatFoldersModelTests: XCTestCase {
     private var directory: URL?
@@ -41,7 +42,10 @@ final class ChatFoldersModelTests: XCTestCase {
     private func started() async throws -> ChatListModel {
         let model = try XCTUnwrap(model)
         model.start()
-        await waitUntil("the folders load") { model.phase == .ready && model.folders.count == 2 }
+        // The first load opens the encrypted store off the main actor (SQLCipher keying), which a loaded host can
+        // starve well past 1 s; the wait still returns on the model's own change, so the wider bound costs nothing
+        // when it holds (as FolderChipActionTests / FolderChipMenuRenderTests already do for the same load).
+        await waitUntil("the folders load", timeout: 10) { model.phase == .ready && model.folders.count == 2 }
         return model
     }
 

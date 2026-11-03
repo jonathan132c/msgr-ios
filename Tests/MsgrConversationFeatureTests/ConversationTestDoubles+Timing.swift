@@ -4,24 +4,61 @@ import XCTest
 
 /// A sleeper whose sleeps last until the test releases them: each request is recorded (and signalled) and parked.
 /// `cancelAll()` (tearDown) ends every parked sleep with `CancellationError`. (Moved out of
-/// ConversationTestDoubles.swift by MSGR-5.13-IOS, for its length limit.)
+/// ConversationTestDoubles.swift by MSGR-5.13-IOS, for its length limit.) MSGR-4.17-IOS: a sleeping task's
+/// cancellation is recorded and signalled too (`fulfill(_:whenCancelled:)`); the cancelled sleep stays parked, as
+/// before.
 final class ManualSleeper: @unchecked Sendable {
     private let lock = NSLock()
     private var parked: [(duration: Duration, continuation: CheckedContinuation<Void, any Error>)] = []
     private var waiters: [(duration: Duration, expectation: XCTestExpectation)] = []
+    private var cancelled: [Duration] = []
+    private var cancelWaiters: [(duration: Duration, expectation: XCTestExpectation)] = []
 
     var sleeper: @Sendable (Duration) async throws -> Void {
         { [self] duration in
-            try await withCheckedThrowingContinuation { continuation in
-                let ready = lock.withLock {
-                    parked.append((duration, continuation))
-                    let ready = waiters.filter { $0.duration == duration }.map(\.expectation)
-                    waiters.removeAll { $0.duration == duration }
-                    return ready
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    let ready = lock.withLock {
+                        parked.append((duration, continuation))
+                        let ready = waiters.filter { $0.duration == duration }.map(\.expectation)
+                        waiters.removeAll { $0.duration == duration }
+                        return ready
+                    }
+                    ready.forEach { $0.fulfill() }
                 }
-                ready.forEach { $0.fulfill() }
+            } onCancel: {
+                noteCancelled(duration)
             }
         }
+    }
+
+    /// How many sleeps of exactly `duration` are parked now (cancelled ones included, until released).
+    func parkedCount(_ duration: Duration) -> Int {
+        lock.withLock { parked.filter { $0.duration == duration }.count }
+    }
+
+    /// Fulfils `expectation` once the task sleeping for exactly `duration` is cancelled.
+    func fulfill(_ expectation: XCTestExpectation, whenCancelled duration: Duration) {
+        let cancelledAlready = lock.withLock {
+            if cancelled.contains(duration) {
+                return true
+            }
+            cancelWaiters.append((duration, expectation))
+            return false
+        }
+        if cancelledAlready {
+            expectation.fulfill()
+        }
+    }
+
+    private func noteCancelled(_ duration: Duration) {
+        let ready = lock.withLock {
+            cancelled.append(duration)
+            let ready = cancelWaiters.filter { $0.duration == duration }.map(\.expectation)
+            cancelWaiters.removeAll { $0.duration == duration }
+            return ready
+        }
+        ready.forEach { $0.fulfill() }
     }
 
     /// Fulfils `expectation` once a sleep of exactly `duration` is parked.

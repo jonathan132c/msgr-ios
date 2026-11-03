@@ -89,6 +89,7 @@ public struct ShellView: View {
         TabBarStyle.install()
         #if DEBUG
             UITestOpenURLProbe.installIfUITestLaunch()
+            UITestLaunchMode.installReduceMotionOverride()
         #endif
         let route = environment.launchState()
         _route = State(initialValue: route)

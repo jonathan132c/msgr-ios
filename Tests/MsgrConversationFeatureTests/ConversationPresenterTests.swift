@@ -220,6 +220,17 @@ final class ConversationPresenterTests: XCTestCase {
         XCTAssertEqual(ConversationPresenter.typingText(name: "Dad"), "Dad is typing")
     }
 
+    /// MSGR-4.17-IOS: the typing row is announced once, as it appears — never on a refresh or as it goes.
+    func testTheTypingRowIsAnnouncedOnlyWhenItAppears() {
+        XCTAssertEqual(
+            ConversationPresenter.typingAnnouncement(previous: nil, current: "Mara is typing"),
+            "Mara is typing"
+        )
+        XCTAssertNil(ConversationPresenter.typingAnnouncement(previous: "Mara is typing", current: "Mara is typing"))
+        XCTAssertNil(ConversationPresenter.typingAnnouncement(previous: "Mara is typing", current: nil))
+        XCTAssertNil(ConversationPresenter.typingAnnouncement(previous: nil, current: nil))
+    }
+
     func testTheHeaderMatchesTheChatRow() {
         let header = presenter.header(for: ConversationSnapshot(
             id: "mara-okafor",

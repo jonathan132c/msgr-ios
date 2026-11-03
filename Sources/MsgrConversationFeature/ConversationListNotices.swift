@@ -29,11 +29,9 @@ struct ConversationListNotices: View {
                 .padding(.top, ConversationListSlot.interactionFailed.gap(in: model))
         }
         if let typing = model.typingText {
-            Text(typing)
-                .font(ConversationStyle.captionFont)
-                .foregroundStyle(ConversationStyle.typingText)
+            // MSGR-4.17-IOS: the animated row; it leaves the hierarchy (and its timeline stops) with `typingText`.
+            TypingIndicatorView(text: typing)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("conversation-typing")
                 .padding(.top, ConversationListSlot.typing.gap(in: model))
         }
         if let notice = model.attachmentNotice {

@@ -1,0 +1,232 @@
+import UIKit
+import XCTest
+
+/// MSGR-4.17-IOS: the animated typing row (design/msgr/Conversation.dc.html's `role="status"` line) on the real
+/// conversation screen. One accessibility element labelled exactly "Mara is typing" with no dot elements; its pixels
+/// MOVE in an ordinary launch and stay still under the DEBUG `-msgr-ui-test-reduce-motion` override (XCUITest cannot
+/// turn the system's Reduce Motion on); and a peer's explicit stop removes it before the 15 s timer could.
+///
+/// The pixel tests read screenshots cropped to the row's own frame, so they first turn Block screenshots off in Privacy
+/// (the conversation is a sensitive screen, black in a screenshot while it is on), then raise the row on demand with
+/// the mixed-history launch's `ui-test-event typing`. Every wait is on the row's own signal (existence, a changed
+/// screenshot), bounded; the reduced test's only interval is the measurement window itself.
+final class ConversationTypingIndicatorUITests: XCTestCase {
+    static let typingID = "conversation-typing"
+    static let label = "Mara is typing"
+    /// The production typing expiry (`TypingThrottle.incomingDisplay`): a row gone sooner was removed by the stop.
+    static let expiry: TimeInterval = 15
+    /// How long the reduced row is watched: more than one dot period (1.2 s) and over half a shimmer sweep (1.8 s).
+    static let stillWindow: TimeInterval = 1.5
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    // MARK: AC1 — one element, exact label, the dots not separate elements
+
+    @MainActor
+    func testTheTypingRowIsOneElementLabelledExactlyWithNoDotElements() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation"]
+        app.launch()
+        let row = app.buttons["chat-row-mara-okafor"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
+        row.tap()
+
+        // The artboard's typing row is visible for about 15 s after launch: every assertion runs inside that window.
+        let typing = app.descendants(matching: .any).matching(identifier: Self.typingID).firstMatch
+        XCTAssertTrue(typing.waitForExistence(timeout: UIWait.standard), "no typing row")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: Self.typingID).count, 1)
+        XCTAssertEqual(typing.label, Self.label, "the row's label is not exactly the copy")
+        let snapshot = try app.snapshot()
+        let labelled = Self.paths(in: snapshot).filter { $0.last?.label == Self.label }
+        XCTAssertEqual(
+            labelled.count,
+            1,
+            "the copy is exposed by more than the one row element: "
+                + labelled.map { $0.suffix(2).map(Self.describe).joined(separator: " > ") }.joined(separator: " | ")
+        )
+        XCTAssertEqual(typing.descendants(matching: .any).count, 0, "the row exposes child elements (the dots?)")
+
+        // Nothing else may sit inside the row's frame as its own element: the text and the dots are hidden in it.
+        let frame = typing.frame
+        let inside = Self.elements(in: snapshot).filter { element in
+            element.identifier != Self.typingID && !element.frame.isEmpty && frame.contains(element.frame)
+        }
+        XCTAssertEqual(inside.map { "\($0.elementType.rawValue) '\($0.label)'" }, [], "separate elements in the row")
+    }
+
+    // MARK: AC4 — Reduce Motion: text and dots static (with the animated companion that proves the measurement)
+
+    @MainActor
+    func testUnderReduceMotionTheTypingRowsPixelsStayStill() {
+        let (_, typing) = Self.raiseTypingRow(extraArguments: ["-msgr-ui-test-reduce-motion"])
+        let first = typing.screenshot()
+        XCTAssertTrue(Self.hasVisibleContent(first.image), "the row screenshot is blank: still blocked?")
+        let reference = first.pngRepresentation
+        let watchStart = Date()
+        var samples = 1
+        while Date().timeIntervalSince(watchStart) < Self.stillWindow {
+            XCTAssertTrue(typing.exists, "the typing row went away while it was being watched")
+            XCTAssertEqual(
+                typing.screenshot().pngRepresentation,
+                reference,
+                "the reduced typing row changed after \(Date().timeIntervalSince(watchStart)) s"
+            )
+            samples += 1
+        }
+        XCTAssertGreaterThanOrEqual(samples, 3, "too few screenshots in the watch window to call the row static")
+    }
+
+    @MainActor
+    func testWithoutReduceMotionTheTypingRowsPixelsMove() {
+        let (_, typing) = Self.raiseTypingRow(extraArguments: [])
+        let first = typing.screenshot()
+        XCTAssertTrue(Self.hasVisibleContent(first.image), "the row screenshot is blank: still blocked?")
+        let reference = first.pngRepresentation
+        let moved = NSPredicate { _, _ in
+            typing.exists && typing.screenshot().pngRepresentation != reference
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: UIWait.probe),
+            .completed,
+            "the typing row's shimmer and dots never changed a pixel"
+        )
+    }
+
+    // MARK: AC5 — the stop event removes the row (not the timer)
+
+    @MainActor
+    func testATypingStopEventRemovesTheRowBeforeTheTimerCould() {
+        let screen = ConversationRelayoutScreen.open()
+        let sent = Date()
+        screen.perform(event: "ui-test-event typing")
+        let typing = screen.app.descendants(matching: .any).matching(identifier: Self.typingID).firstMatch
+        if !typing.waitForExistence(timeout: UIWait.probe) {
+            var seen = Set<Int>()
+            screen.reach(ConversationRelayoutScreen.newest, seen: &seen)
+        }
+        XCTAssertTrue(typing.waitForExistence(timeout: UIWait.probe), "the typing row never appeared")
+
+        screen.perform(event: "ui-test-event typing-stop")
+        XCTAssertTrue(
+            screen.app.staticTexts["message-body-mixed-history-\(ConversationRelayoutScreen.newest)"].exists,
+            "the newest message is not built, so the typing row's absence would prove nothing"
+        )
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: typing)], timeout: UIWait.probe),
+            .completed,
+            "the typing row stayed after the stop event"
+        )
+        XCTAssertLessThan(
+            Date().timeIntervalSince(sent),
+            Self.expiry,
+            "the row may have gone through the 15 s timer, not the stop event"
+        )
+    }
+}
+
+// MARK: - Helpers
+
+@MainActor
+private extension ConversationTypingIndicatorUITests {
+    /// Launches the mixed history (plus `extraArguments`), turns Block screenshots off, opens Mara's chat, raises the
+    /// typing row with `ui-test-event typing` and brings it on screen.
+    static func raiseTypingRow(extraArguments: [String]) -> (ConversationRelayoutScreen, XCUIElement) {
+        let app = XCUIApplication()
+        app.launchArguments += [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
+            "-msgr-ui-test-scroll", "mixed",
+        ] + extraArguments
+        app.launch()
+        turnOffBlockScreenshots(in: app)
+        let screen = ConversationRelayoutScreen(app: app, scrolling: ConversationScrollingScreen(app: app))
+        screen.enterConversation()
+        screen.perform(event: "ui-test-event typing")
+        let typing = app.descendants(matching: .any).matching(identifier: typingID).firstMatch
+        var seen = Set<Int>()
+        screen.reach(ConversationRelayoutScreen.newest, seen: &seen)
+        screen.bounce(atTop: false)
+        _ = screen.settled("the typing row on screen")
+        XCTAssertTrue(typing.waitForExistence(timeout: UIWait.probe), "the typing row never appeared")
+        XCTAssertTrue(typing.isHittable, "the typing row is not on screen")
+        return (screen, typing)
+    }
+
+    /// Settings > Privacy > Block screenshots off, then back to the Chats tab (each step waits on its own element).
+    static func turnOffBlockScreenshots(in app: XCUIApplication) {
+        let settings = app.tabBars.buttons["tab-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: UIWait.standard), "no Settings tab")
+        settings.tap()
+        let privacy = app.buttons["settings-row-privacy"]
+        XCTAssertTrue(privacy.waitForExistence(timeout: UIWait.standard), "Privacy row never appeared")
+        privacy.tap()
+        let toggle = app.descendants(matching: .any).matching(identifier: "privacy-row-block-screenshots").firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: UIWait.standard), "Block screenshots row never appeared")
+        if !toggle.isHittable {
+            app.swipeUp()
+        }
+        if toggle.value as? String == "1" {
+            toggle.tap()
+        }
+        let off = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '0'"), object: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [off], timeout: UIWait.standard), .completed, "Block screenshots stayed on")
+        app.buttons["privacy-back"].tap()
+        let chats = app.tabBars.buttons["tab-chats"]
+        XCTAssertTrue(chats.waitForExistence(timeout: UIWait.standard), "Back did not pop Privacy")
+        chats.tap()
+    }
+
+    /// Every element of an accessibility snapshot, depth first.
+    static func elements(in snapshot: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
+        var all: [any XCUIElementSnapshot] = []
+        var stack: [any XCUIElementSnapshot] = [snapshot]
+        while let node = stack.popLast() {
+            all.append(node)
+            stack.append(contentsOf: node.children)
+        }
+        return all
+    }
+
+    /// Every element of an accessibility snapshot with its ancestors (root first), depth first.
+    static func paths(in snapshot: any XCUIElementSnapshot) -> [[any XCUIElementSnapshot]] {
+        var all: [[any XCUIElementSnapshot]] = []
+        var stack: [[any XCUIElementSnapshot]] = [[snapshot]]
+        while let path = stack.popLast(), let node = path.last {
+            all.append(path)
+            stack.append(contentsOf: node.children.map { path + [$0] })
+        }
+        return all
+    }
+
+    /// One element for a failure message: type, identifier and frame.
+    static func describe(_ element: any XCUIElementSnapshot) -> String {
+        "\(element.elementType.rawValue)#\(element.identifier)@\(element.frame.integral)"
+    }
+
+    /// Whether `image` has any pixel brighter than near-black: a secured (blocked) capture is uniformly black.
+    static func hasVisibleContent(_ image: UIImage) -> Bool {
+        guard let cgImage = image.cgImage else { return false }
+        let width = cgImage.width
+        let height = cgImage.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return false }
+            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return false }
+        return stride(from: 0, to: pixels.count, by: 4).contains { index in
+            pixels[index] > 0x30 || pixels[index + 1] > 0x30 || pixels[index + 2] > 0x30
+        }
+    }
+}

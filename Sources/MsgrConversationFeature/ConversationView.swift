@@ -353,6 +353,12 @@ private extension ConversationView {
                 AccessibilityNotification.Announcement(announcement).post()
             }
         }
+        // MSGR-4.17-IOS: the typing row announces itself once, when it appears.
+        .onChange(of: model.typingText) { previous, current in
+            if let announcement = ConversationPresenter.typingAnnouncement(previous: previous, current: current) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
     }
 }
 
