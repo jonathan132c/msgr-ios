@@ -60,10 +60,12 @@ item on a locked phone did anyway).
 
 At every app launch, until done:
 
-- `KeychainAccessibilityMigration` moves each SHARED `KeychainItem` (dbKey, identityKeyPair, registrationId,
+- `KeychainAccessibilityMigration` moves each SHARED `KeychainItem` (identityKeyPair, registrationId, dbKey, then
   deviceCredential) to the new class and the shared group **in place** with `SecItemUpdate` — never delete-then-add, so
   a crash cannot lose an identity key. An item still unreadable (a locked launch) is retried at the next launch; an item
-  already current is untouched; the secure-backup items are never touched.
+  already current is untouched; the secure-backup items are never touched. deviceCredential, the commit marker, moves
+  LAST and only once every other shared item has (a deferred key defers it too): the extension sees only the shared
+  group, and a credential there without its keys would read as corrupt and be deleted.
 - `SharedContainerMigrator` moves `msgr.sqlite` (+ `-journal`, `-wal`, `-shm`) and `attachments/` from Application
   Support into the container: rename when absent (atomic on one volume; across volumes copy to a `.migrating` name, then
   rename, then delete the source), destination wins when both exist, directories merged entry by entry, a half-written

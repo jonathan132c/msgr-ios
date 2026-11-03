@@ -56,7 +56,7 @@ final class KeychainAccessibilityMigrationTests: XCTestCase {
         let report = KeychainAccessibilityMigration.run(on: keychain)
 
         XCTAssertEqual(report.migrated, [.dbKey])
-        XCTAssertEqual(report.deferred, [.identityKeyPair])
+        XCTAssertEqual(report.deferred, [.identityKeyPair, .deviceCredential], "a deferred key holds the credential")
         XCTAssertEqual(
             keychain.inner.accessibility(account: KeychainItem.identityKeyPair.rawValue),
             InMemoryKeychain.legacyAccessibility
@@ -81,10 +81,53 @@ final class KeychainAccessibilityMigrationTests: XCTestCase {
     func testTheMigratedItemsAreExactlyTheOnesTheExtensionReads() {
         XCTAssertEqual(
             KeychainAccessibilityMigration.items,
-            [.deviceCredential, .identityKeyPair, .registrationId, .dbKey]
+            [.identityKeyPair, .registrationId, .dbKey, .deviceCredential]
         )
         XCTAssertFalse(MsgrKeychain.isShared(account: KeychainItem.backupAuthKey.rawValue))
         XCTAssertFalse(MsgrKeychain.isShared(account: "not-an-item"), "an unknown account is never shared")
+    }
+
+    /// deviceCredential is the commit marker: the extension must never see it in the shared group without its keys,
+    /// so it moves last, after every other shared item.
+    func testTheDeviceCredentialIsMigratedLast() {
+        let keychain = RecordingMigrations()
+        for item in KeychainAccessibilityMigration.items {
+            keychain.inner.seedLegacy(Data([1]), account: item.rawValue)
+        }
+
+        let report = KeychainAccessibilityMigration.run(on: keychain)
+
+        XCTAssertEqual(keychain.calls.last, KeychainItem.deviceCredential.rawValue)
+        XCTAssertEqual(report.migrated.last, .deviceCredential)
+    }
+
+    /// A deferred key keeps the credential where it is, so the extension never finds a credential without its keys
+    /// (and deletes it as corrupt); it moves at a later launch once the keys have.
+    func testADeferredKeyHoldsTheDeviceCredentialBack() {
+        let keychain = LockedForOneItem(locked: KeychainItem.identityKeyPair.rawValue)
+        for item in KeychainAccessibilityMigration.items {
+            keychain.inner.seedLegacy(Data([1]), account: item.rawValue)
+        }
+
+        let report = KeychainAccessibilityMigration.run(on: keychain)
+
+        XCTAssertEqual(report.migrated, [.registrationId, .dbKey])
+        XCTAssertEqual(report.deferred, [.identityKeyPair, .deviceCredential])
+        XCTAssertEqual(
+            keychain.inner.accessibility(account: KeychainItem.deviceCredential.rawValue),
+            InMemoryKeychain.legacyAccessibility
+        )
+    }
+}
+
+/// An in-memory keychain that records the order of the migration's calls.
+private final class RecordingMigrations: KeychainAccessibilityMigrating, @unchecked Sendable {
+    let inner = InMemoryKeychain()
+    private(set) var calls: [String] = []
+
+    func migrateAccessibility(account: String) throws(KeychainError) -> Bool {
+        calls.append(account)
+        return try inner.migrateAccessibility(account: account)
     }
 }
 

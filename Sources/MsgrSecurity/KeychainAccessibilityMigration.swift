@@ -28,15 +28,24 @@ public enum KeychainAccessibilityMigration {
         public let deferred: [KeychainItem]
     }
 
-    /// The items the migration moves: exactly those the extension reads.
-    public static let items = KeychainItem.allCases.filter(\.isSharedWithExtension)
+    /// The items the migration moves: exactly those the extension reads, with `deviceCredential` LAST. It is the
+    /// commit marker (`CredentialStore` writes it last too): the extension, which sees only the shared group, must
+    /// never find the credential there without its keys, or it reads the account as corrupt and deletes it.
+    public static let items = KeychainItem.allCases.filter { $0.isSharedWithExtension && $0 != .deviceCredential }
+        + [.deviceCredential]
 
     /// Migrates every shared `KeychainItem` that `keychain` holds; never throws (a failure defers that item).
+    /// `deviceCredential` moves only once every other shared item has: while any of them is deferred, it is deferred
+    /// too, untouched, and retried at the next launch.
     @discardableResult
     public static func run(on keychain: any KeychainAccessibilityMigrating) -> Report {
         var migrated: [KeychainItem] = []
         var deferred: [KeychainItem] = []
         for item in items {
+            if item == .deviceCredential, !deferred.isEmpty {
+                deferred.append(item)
+                continue
+            }
             do {
                 if try keychain.migrateAccessibility(account: item.rawValue) {
                     migrated.append(item)
