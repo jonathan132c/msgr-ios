@@ -60,7 +60,10 @@ extension AppEnvironment {
             profiles: profiles,
             transport: attachmentTransport,
             attachmentStore: attachmentStore,
-            downloadClaims: attachmentDownloads
+            downloadClaims: attachmentDownloads,
+            // MSGR-6.5-IOS: Add members' Contacts tab runs New message's Find contacts permission flow.
+            contactDiscovery: makeContactDiscovery(credential: credential),
+            openSettings: { Self.openSystemSettings() }
         )
     }
 

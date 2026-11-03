@@ -141,8 +141,14 @@ extension LiveConversationMessaging: GroupManaging {
         }
     }
 
+    /// The screen's payload-free failure: a second 409 is `.conflict`, a 403 `.notAllowed` (MSGR-6.5-IOS: "Only admins
+    /// can add members now"), anything else `.failed`.
     static func actionError(_ error: any Error) -> GroupActionError {
-        (error as? GroupFailure) == .revisionConflict ? .conflict : .failed
+        switch error as? GroupFailure {
+        case .revisionConflict: .conflict
+        case .forbidden: .notAllowed
+        default: .failed
+        }
     }
 
     /// The screen's `GroupInfo` for a stored snapshot: "You" for this account, "Unknown" for an unnamed member, the

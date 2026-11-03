@@ -118,10 +118,18 @@ extension GroupManager {
         if next.timerSeconds != previous.timerSeconds {
             try systemRow(next.id, DisappearingTimer.localChangeText(seconds: next.timerSeconds))
         }
+        var added: [String?] = []
         for aci in gained {
             let name = try storage { try groups.memberName(groupID: next.id, aci: aci) }
-            let approved = previous.role(of: aci) == .pending
-            try systemRow(next.id, GroupPresenterText.member(approved ? .approved : .added, name: name))
+            if previous.role(of: aci) == .pending {
+                try systemRow(next.id, GroupPresenterText.member(.approved, name: name))
+            } else {
+                added.append(name)
+            }
+        }
+        if !added.isEmpty {
+            // MSGR-6.5-IOS: one "You added Mara and Jonas" row for the whole add, as the design shows it.
+            try systemRow(next.id, GroupPresenterText.added(names: added))
         }
         for aci in change.removeMembers where previous.role(of: aci).map({ $0 != .pending }) ?? false {
             let name = try storage { try groups.memberName(groupID: next.id, aci: aci) }

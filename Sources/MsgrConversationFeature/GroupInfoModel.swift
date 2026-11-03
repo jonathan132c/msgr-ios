@@ -50,11 +50,22 @@ public final class GroupInfoModel {
     public private(set) var didLeave = false
 
     @ObservationIgnored private let groups: any GroupManaging
+    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let calendar: Calendar
 
-    public init(conversationID: String, groups: any GroupManaging, tintIndex: Int = 0) {
+    /// `now` and `calendar` judge Add members' "Messaged today / yesterday" lines (MSGR-6.5-IOS).
+    public init(
+        conversationID: String,
+        groups: any GroupManaging,
+        tintIndex: Int = 0,
+        now: @escaping @Sendable () -> Date = { Date() },
+        calendar: Calendar = .autoupdatingCurrent
+    ) {
         self.conversationID = conversationID
         self.groups = groups
         self.tintIndex = tintIndex
+        self.now = now
+        self.calendar = calendar
     }
 
     // MARK: - Derived
@@ -160,6 +171,19 @@ public final class GroupInfoModel {
             try await groups.setTimer(seconds: seconds, conversationID: id)
             await self?.load()
         }
+    }
+
+    /// Add members (MSGR-6.5-IOS) for this group, or nil while this account may not add people (`canAddMembers`).
+    public func makeAddMembersModel() -> AddMembersModel? {
+        guard let info, info.canAddMembers else { return nil }
+        return AddMembersModel(
+            conversationID: conversationID,
+            groupName: name,
+            memberCount: info.memberCount,
+            groups: groups,
+            now: now,
+            calendar: calendar
+        )
     }
 
     /// Mentions: the messages mentioning this account.

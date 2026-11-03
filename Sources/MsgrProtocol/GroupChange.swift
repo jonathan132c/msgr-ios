@@ -65,6 +65,24 @@ public enum GroupPresenterText {
         case removed
     }
 
+    /// ONE row for everyone a change added (MSGR-6.5-IOS, design/msgr/AddMembers.dc.html): first names joined the way
+    /// the design joins them — "You added Mara", "You added Mara and Jonas", "You added Mara, Jonas and Dad". A missing
+    /// or blank name reads "Unknown", never an aci.
+    public static func added(names: [String?]) -> String {
+        let firsts = names.map { name -> String in
+            let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.split(separator: " ").first.map(String.init) ?? "Unknown"
+        }
+        return "You added \(joined(firsts))"
+    }
+
+    /// "A", "A and B", "A, B and C".
+    public static func joined(_ names: [String]) -> String {
+        guard let last = names.last else { return "" }
+        guard names.count > 1 else { return last }
+        return names.dropLast().joined(separator: ", ") + " and " + last
+    }
+
     /// "You added Priya", "You approved Priya", "You removed Priya".
     public static func member(_ event: MemberEvent, name: String?) -> String {
         let who = name ?? "Unknown"

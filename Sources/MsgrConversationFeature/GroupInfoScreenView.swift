@@ -15,6 +15,7 @@ public struct GroupInfoScreenView: View {
     @Bindable private var model: GroupInfoModel
     private let onBack: @MainActor () -> Void
     @State private var timer: TimerModel?
+    @State private var addMembers: AddMembersModel?
     @State private var permissionPicker: GroupPermissionRow?
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
@@ -81,6 +82,30 @@ public struct GroupInfoScreenView: View {
                     .navigationBarBackButtonHidden(true)
             }
         }
+        .navigationDestination(isPresented: isShowingAddMembers) {
+            if let addMembers {
+                AddMembersView(model: addMembers) { self.addMembers = nil }
+                #if os(iOS)
+                    .toolbar(.hidden, for: .navigationBar)
+                    .toolbar(.hidden, for: .tabBar)
+                #endif
+                    .navigationBarBackButtonHidden(true)
+            }
+        }
+        .onChange(of: addMembers == nil) { _, closed in
+            // MSGR-6.5-IOS: back from Add members, the roster and count are re-read.
+            if closed {
+                Task { await model.load() }
+            }
+        }
+    }
+
+    private var isShowingAddMembers: Binding<Bool> {
+        Binding(get: { addMembers != nil }, set: {
+            if !$0 {
+                addMembers = nil
+            }
+        })
     }
 
     private var isPickingPermission: Binding<Bool> {
@@ -118,7 +143,10 @@ public struct GroupInfoScreenView: View {
             if info.isAdmin, !info.requests.isEmpty {
                 GroupRequestsSection(model: model, requests: info.requests)
             }
-            GroupMembersSection(members: info.members)
+            GroupMembersSection(
+                members: info.members,
+                onAddMembers: info.canAddMembers ? { addMembers = model.makeAddMembersModel() } : nil
+            )
         }
         if let failure = model.failureText {
             Text(failure)
