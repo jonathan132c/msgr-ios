@@ -126,7 +126,7 @@ final class ExtensionFailurePathTests: XCTestCase {
         XCTAssertEqual(try fixture.undecryptableRows(), 1)
     }
 
-    /// A call offer must ring through CallKit, which only the app can do: the extension stops before it, unacked.
+    /// A call offer must ring through CallKit, which only the app can do: the extension skips it, unacked.
     func testACallEnvelopeIsLeftToTheAppAndTheOriginalAlertShows() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }

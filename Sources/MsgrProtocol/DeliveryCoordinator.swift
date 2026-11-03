@@ -55,7 +55,9 @@ public struct DrainResult: Equatable, Sendable {
 ///   call hand-off run OUTSIDE it and never keep the other process waiting; a lock not acquired within
 ///   `lockTimeout` is a transient failure (`.retryLater`, never acked). `deferEnvelope` names envelopes this
 ///   coordinator must leave to another process (the extension leaves calls and own-device syncs to the app): the
-///   drain stops BEFORE such an envelope, unprocessed and unacked, like a spent budget.
+///   drain SKIPS such an envelope, unprocessed and unacked, and continues with the later envelopes; a page with
+///   nothing but skipped envelopes ends the paging (the relay would serve it again), and a drain that skipped one
+///   skips `afterDrain`, like a spent budget.
 /// - Nothing here logs; failures are payload-free.
 public actor DeliveryCoordinator {
     /// Builds the socket with the coordinator's event handler; nil runs the pull path only.
@@ -80,7 +82,7 @@ public actor DeliveryCoordinator {
     /// The cross-process lock every envelope is processed under (MSGR-4.21-IOS); nil processes without one.
     private let envelopeLock: (any DeliveryLocking)?
     private let lockTimeout: Duration
-    private let deferEnvelope: @Sendable (IncomingEnvelope) -> Bool
+    let deferEnvelope: @Sendable (IncomingEnvelope) -> Bool
     /// Socket guids whose envelope stored an attachment message, until their ack frame was sent.
     private var attachmentsAwaitingAck: Set<String> = []
 
@@ -242,39 +244,37 @@ public actor DeliveryCoordinator {
         drainDeadline = .distantPast
     }
 
-    private var isPastDeadline: Bool {
+    var isPastDeadline: Bool {
         drainDeadline.map { clock.now() >= $0 } ?? false
     }
 
     private func runDrain() async -> Result<DrainResult, DeliveryFailure> {
         var newTexts: [String] = []
+        var deferredAny = false
         while true {
             // Out of time: return what was stored; skip afterDrain, the next full drain runs it.
             guard !isPastDeadline else { return .success(DrainResult(newTexts: newTexts)) }
             let page: IncomingEnvelopeList
+            let pass: PagePass
             do {
                 page = try await client.fetchMessages()
             } catch {
                 return .failure(.network)
             }
-            for envelope in Self.timestampOrdered(page.messages) {
-                // Out of time, or an envelope left to another process: stop before it (unprocessed, unacked).
-                guard !isPastDeadline, !deferEnvelope(envelope) else {
-                    return .success(DrainResult(newTexts: newTexts))
-                }
-                let handled = await process(envelope)
-                guard handled.decision == .ack else { return .failure(.storage) }
-                do {
-                    try await client.acknowledgeMessage(guid: envelope.guid)
-                } catch {
-                    return .failure(.network)
-                }
-                if let text = handled.newText {
-                    newTexts.append(text)
-                }
+            do {
+                pass = try await drainPage(page.messages).get()
+            } catch {
+                return .failure(error)
             }
-            guard page.more, !page.messages.isEmpty else { break }
+            newTexts += pass.newTexts
+            deferredAny = deferredAny || pass.deferred
+            guard !pass.outOfTime else { return .success(DrainResult(newTexts: newTexts)) }
+            // The relay has no cursor: a page whose every envelope was skipped would come back unchanged forever.
+            guard page.more, !page.messages.isEmpty, pass.progressed else { break }
         }
+        // An envelope was left for another process: the drain is not complete, so it skips afterDrain like a spent
+        // budget (the deferring process — the extension — has none; the app, which runs it, never defers).
+        guard !deferredAny else { return .success(DrainResult(newTexts: newTexts)) }
         await afterDrain()
         refreshProfiles()
         return .success(DrainResult(newTexts: newTexts))
@@ -303,13 +303,13 @@ public actor DeliveryCoordinator {
     }
 
     /// What one envelope's processing decided: the ack, the stored message to notify, and whether it carries files.
-    private struct Handled {
+    struct Handled {
         let decision: SocketAckDecision
         var newText: String?
         var attachment = false
     }
 
-    private func process(_ envelope: IncomingEnvelope) async -> Handled {
+    func process(_ envelope: IncomingEnvelope) async -> Handled {
         await acquireGate()
         // MSGR-4.21-IOS: the other process may be processing this very envelope; wait for it (bounded) so the guid is
         // a duplicate here instead of a second decrypt.
@@ -363,7 +363,7 @@ public actor DeliveryCoordinator {
     }
 }
 
-/// The FIFO gate and the drain's pure helpers, kept outside the actor body for SwiftLint's type_body_length.
+/// The FIFO gate and the drain's time helper, kept outside the actor body for SwiftLint's type_body_length.
 extension DeliveryCoordinator {
     private func acquireGate() async {
         guard gateBusy else {
@@ -380,13 +380,6 @@ extension DeliveryCoordinator {
         } else {
             gateWaiters.removeFirst().resume()
         }
-    }
-
-    /// The page sorted by server timestamp; envelopes with equal timestamps keep their page order.
-    static func timestampOrdered(_ envelopes: [IncomingEnvelope]) -> [IncomingEnvelope] {
-        envelopes.enumerated()
-            .sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
-            .map(\.element)
     }
 
     private static func timeInterval(_ duration: Duration) -> TimeInterval {

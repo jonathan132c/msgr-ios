@@ -19,8 +19,9 @@ package library). The extension:
    `EnvelopeProcessor` — decrypt, one transaction, ack only after commit —
    processing each envelope under the App Group's `CrossProcessLock`, which the
    app's delivery takes too, so the two processes never decrypt the same
-   envelope; it stops before a call or own-device sync envelope (only the app
-   can act on those) and downloads no attachment;
+   envelope; it skips a call or own-device sync envelope, unacked (only the
+   app can act on those), goes on with the later envelopes, and downloads no
+   attachment;
 4. rewrites the alert: title = the conversation's title, body = the newest
    decrypted text ONLY when "Show message text" is stored on and the stored App
    lock flag is off (the same fail-closed `NotificationPreviewGate` the app
