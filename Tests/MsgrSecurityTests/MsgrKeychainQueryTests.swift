@@ -8,12 +8,25 @@ import XCTest
 final class MsgrKeychainQueryTests: XCTestCase {
     private let data = Data([1, 2, 3])
 
-    func testAddIsWhenUnlockedThisDeviceOnly() {
+    func testAddIsAfterFirstUnlockThisDeviceOnly() {
         let attributes = MsgrKeychain.addAttributes(service: "svc", account: "acct", data: data)
         XCTAssertEqual(
             attributes[kSecAttrAccessible as String] as? String,
-            kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
         )
+    }
+
+    /// MSGR-4.21-IOS: the app and its Notification Service Extension read the same items through one access group;
+    /// the query that finds an item names none, so items an earlier build wrote are still found.
+    func testAddNamesTheSharedAccessGroupWhenConfiguredAndTheQueryNamesNone() {
+        let shared = MsgrKeychain.addAttributes(
+            service: "svc", account: "acct", data: data, accessGroup: MsgrKeychain.sharedAccessGroup
+        )
+        XCTAssertEqual(shared[kSecAttrAccessGroup as String] as? String, "C7NXXNYHK8.com.jonathanecole.msgr")
+        let local = MsgrKeychain.addAttributes(service: "svc", account: "acct", data: data)
+        XCTAssertNil(local[kSecAttrAccessGroup as String])
+        XCTAssertNil(MsgrKeychain.baseQuery(service: "svc", account: "acct")[kSecAttrAccessGroup as String])
+        XCTAssertNil(MsgrKeychain().accessGroup, "the default (tests, an unentitled host) uses the process's group")
     }
 
     func testAddIsNeverSynchronizable() {

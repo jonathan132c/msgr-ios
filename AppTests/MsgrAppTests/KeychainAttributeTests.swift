@@ -3,9 +3,11 @@ import MsgrSecurity
 import Security
 import XCTest
 
-/// AC3, against the simulator's real Keychain (app-hosted, so the data-protection keychain is available): a written
-/// `deviceCredential` reads back as WhenUnlockedThisDeviceOnly and not synchronizable. Each test uses its own service
-/// so a leftover item from an earlier run can never answer for this one; tearDown deletes it.
+/// AC3 (MSGR-4.21-IOS: AfterFirstUnlockThisDeviceOnly), against the simulator's real Keychain (app-hosted, so the
+/// data-protection keychain is available): a written `deviceCredential` reads back as AfterFirstUnlockThisDeviceOnly
+/// and not synchronizable, and an item an earlier build wrote WhenUnlockedThisDeviceOnly is moved to the new class in
+/// place by the migration — bytes intact, a second run a no-op. Each test uses its own service so a leftover item from
+/// an earlier run can never answer for this one; tearDown deletes it.
 final class KeychainAttributeTests: XCTestCase {
     private var service = ""
 
@@ -15,9 +17,10 @@ final class KeychainAttributeTests: XCTestCase {
 
     override func tearDown() {
         try? MsgrKeychain(service: service).delete(.deviceCredential)
+        try? MsgrKeychain(service: service).delete(.dbKey)
     }
 
-    func testDeviceCredentialIsWhenUnlockedThisDeviceOnlyAndNotSynchronizable() throws {
+    func testDeviceCredentialIsAfterFirstUnlockThisDeviceOnlyAndNotSynchronizable() throws {
         let keychain = MsgrKeychain(service: service)
         try keychain.set(Data(#"{"aci":"a","deviceId":1,"password":"p"}"#.utf8), for: .deviceCredential)
 
@@ -25,7 +28,7 @@ final class KeychainAttributeTests: XCTestCase {
 
         XCTAssertEqual(
             attributes[kSecAttrAccessible as String] as? String,
-            kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
         )
         let synchronizable = attributes[kSecAttrSynchronizable as String]
         XCTAssertTrue(
@@ -42,6 +45,27 @@ final class KeychainAttributeTests: XCTestCase {
         try keychain.delete(.deviceCredential)
         XCTAssertNil(try keychain.get(.deviceCredential))
         XCTAssertNoThrow(try keychain.delete(.deviceCredential))
+    }
+
+    /// MSGR-4.21-IOS AC6: a WhenUnlockedThisDeviceOnly item (as builds before it wrote) moves in place.
+    func testALegacyItemMovesToAfterFirstUnlockInPlaceAndASecondRunIsANoOp() throws {
+        let key = Data(repeating: 5, count: 32)
+        var legacy = MsgrKeychain.baseQuery(service: service, account: KeychainItem.dbKey.rawValue)
+        legacy[kSecValueData as String] = key
+        legacy[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        legacy[kSecAttrSynchronizable as String] = false
+        XCTAssertEqual(SecItemAdd(legacy as CFDictionary, nil), errSecSuccess)
+        let keychain = MsgrKeychain(service: service)
+
+        XCTAssertTrue(try keychain.migrateAccessibility(account: KeychainItem.dbKey.rawValue))
+
+        let attributes = try readAttributes(account: KeychainItem.dbKey.rawValue)
+        XCTAssertEqual(
+            attributes[kSecAttrAccessible as String] as? String,
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
+        )
+        XCTAssertEqual(try keychain.get(.dbKey), key, "the migration never changes an item's bytes")
+        XCTAssertFalse(try keychain.migrateAccessibility(account: KeychainItem.dbKey.rawValue), "a re-run is a no-op")
     }
 
     private func readAttributes(account: String) throws -> [String: Any] {

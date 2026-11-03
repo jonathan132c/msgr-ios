@@ -101,6 +101,10 @@ jobs:
             --app-version "$APP_VERSION" --build-number "$BUILD_NUMBER"
       - name: Verify required call frameworks in the archived app
         run: python3 .github/testflight/check_call_frameworks.py "$RUNNER_TEMP/app.xcarchive/Products/Applications/Msgr.app"
+      # MSGR-4.21-IOS: the archive must carry the Notification Service Extension (automatic signing mints its profile
+      # for com.jonathanecole.msgr.NotificationService through -allowProvisioningUpdates; ExportOptions needs no entry).
+      - name: Verify the Notification Service Extension is embedded in the archived app
+        run: sh scripts/check_extension_embedded.sh "$RUNNER_TEMP/app.xcarchive/Products/Applications/Msgr.app"
       - name: Upload to TestFlight
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \

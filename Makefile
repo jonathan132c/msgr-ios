@@ -1,5 +1,6 @@
 .PHONY: build test lint lint-selftest format format-check format-portability nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
-	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check
+	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check \
+	extension-check archive-check
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -23,7 +24,7 @@ XCODE_PACKAGE_FLAGS = -disableAutomaticPackageResolution -onlyUsePackageVersions
 # MsgrDesign.swiftmodule built hours before they landed. `uitest` removes them first; the build re-emits whichever
 # this configuration really produces there.
 PACKAGE_MODULES := MsgrCore MsgrDesign MsgrAPI MsgrSecurity MsgrRegistration MsgrStorage MsgrProtocol \
-	MsgrChatsFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrAppShell
+	MsgrChatsFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrNotificationService MsgrAppShell
 SIM_PRODUCTS = $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator
 # Extra `xcodebuild test-without-building` arguments for `make uitest-run`, e.g. an -only-testing selection
 # (scripts/call-history-evidence.sh). Empty for the gate: every test runs. The result bundle is UITEST_RESULT
@@ -79,7 +80,8 @@ xcodeproj:
 # without xcodegen).
 plist-check:
 	@if command -v xcodegen >/dev/null; then \
-		xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist; \
+		xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist && \
+		sh scripts/check_extension_plist.sh; \
 	else echo "skip: xcodegen not installed"; fi
 
 # App-hosted font tests + UI tests on a simulator — the gate's last leg: the shell/screen criteria live here and
@@ -89,7 +91,7 @@ plist-check:
 # stays beside the fresh one with the SAME bundle id, and the simulator refuses to install the app. Start each run
 # from a fresh app bundle; the compiled modules in DerivedData stay incremental.
 uitest-prepare: xcodeproj
-	rm -rf '$(SIM_PRODUCTS)/Msgr.app'
+	rm -rf '$(SIM_PRODUCTS)/Msgr.app' '$(SIM_PRODUCTS)/NotificationService.appex'
 	rm -rf $(foreach module,$(PACKAGE_MODULES),'$(SIM_PRODUCTS)/$(module).swiftmodule' '$(SIM_PRODUCTS)/$(module).o')
 	rm -rf '$(UITEST_RESULT)'
 
@@ -109,9 +111,28 @@ ui-full:
 framework-check:
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
 
+# MSGR-4.21-IOS: the built app embeds the Notification Service Extension (PlugIns/NotificationService.appex).
+extension-check:
+	sh scripts/check_extension_embedded.sh '$(SIM_PRODUCTS)/Msgr.app'
+
+# MSGR-4.21-IOS AC7: the TestFlight workflow's archive, run by the gate. The same `xcodebuild archive` invocation as
+# .github/workflows/testflight.yml (workspace, scheme, Release, generic iOS device, package/macro flags) minus the
+# App Store Connect credentials — signing off, because the gate holds no key — then the SAME embedding check the
+# workflow runs on Products/Applications/Msgr.app. Signing never decides what the archive embeds, so a green run here
+# is the archive the nightly signs. Pinned by .github/testflight/test_extension_embedding.py.
+ARCHIVE_PATH ?= .build/gate-archive/app.xcarchive
+archive-check: xcodeproj
+	rm -rf '$(ARCHIVE_PATH)'
+	xcodebuild archive -quiet -workspace xcode/Msgr.xcworkspace -scheme Msgr -configuration Release \
+		-destination 'generic/platform=iOS' -archivePath '$(ARCHIVE_PATH)' -derivedDataPath '$(DERIVED_DATA)' \
+		-skipPackagePluginValidation -skipMacroValidation $(XCODE_PACKAGE_FLAGS) \
+		CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=''
+	sh scripts/check_extension_embedded.sh '$(ARCHIVE_PATH)/Products/Applications/Msgr.app'
+
 uitest: uitest-build
 	@$(MAKE) --no-print-directory uitest-run
 	@$(MAKE) --no-print-directory framework-check
+	@$(MAKE) --no-print-directory extension-check
 
 # MSGR-4.13-IOS AC4: the existing expiry, view-once, send/receive and protected-screen regressions, named suite by
 # suite, beside the relayout ones. The UI half runs on an iOS 18+ simulator by default: the relayout fix changed the
@@ -160,6 +181,7 @@ gate-checks:
 	@$(MAKE) --no-print-directory format-portability
 	@$(MAKE) --no-print-directory nightly-check
 	@$(MAKE) --no-print-directory plist-check
+	@$(MAKE) --no-print-directory archive-check
 
 gate: build test
 	@$(MAKE) --no-print-directory gate-checks

@@ -1,0 +1,145 @@
+import Foundation
+import MsgrAPI
+@testable import MsgrAppShell
+import MsgrConversationFeature
+import MsgrNotificationService
+import MsgrProtocol
+@testable import MsgrStorage
+import UserNotifications
+import XCTest
+
+/// MSGR-4.21-IOS AC1 / AC3 / AC5 through the PRODUCTION entry point, `NotificationServiceCore.didReceive`: a real
+/// envelope Alice sealed is pulled from Bob's relay stub, decrypted, stored and acked by the app's own pull path in the
+/// extension's own connection, and the relay's generic alert is rewritten.
+@MainActor
+final class NotificationServiceCoreTests: XCTestCase {
+    /// AC1: previews on, no app lock — the body is the decrypted text, the title the conversation's title.
+    func testDidReceiveRewritesBodyAndTitle() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        let conversation = try harness.titleConversation("Mara")
+        let envelope = try await fixture.sealedText("See you at eight")
+        try fixture.serve([envelope])
+
+        let delivered = try await harness.deliverContent()
+
+        XCTAssertEqual(delivered.body, "See you at eight")
+        XCTAssertEqual(delivered.title, "Mara")
+        XCTAssertEqual(delivered.threadIdentifier, "Mara", "grouped by conversation")
+        XCTAssertNotNil(delivered.sound, "the relay's sound is kept")
+        XCTAssertEqual(
+            fixture.bob.server.requests("DELETE /v1/messages/\(envelope.guid)").count, 1,
+            "acked once, after the extension's commit"
+        )
+        let stored = try fixture.messages.snapshot(conversationID: conversation).messages
+        XCTAssertEqual(stored.compactMap(\.body), ["See you at eight"], "stored exactly once")
+    }
+
+    /// AC3 (metadata + route): the rewrite's metadata is the stored row's local id ONLY, and the app's own tap parser
+    /// and route open that message's conversation from it.
+    func testMetadataCarriesOnlyTheLocalMessageIDAndTheTapOpensThatConversation() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: false, appLock: false)
+        let conversation = try harness.titleConversation("Mara")
+        try await fixture.serve([fixture.sealedText("Private words")])
+
+        let delivered = try await harness.deliverContent()
+
+        let storedID = try XCTUnwrap(fixture.messages.snapshot(conversationID: conversation).messages.last?.id)
+        XCTAssertEqual(delivered.userInfo.count, 1, "the metadata carries nothing but the local message id")
+        XCTAssertEqual(delivered.userInfo[NotificationPayload.localMessageIDKey] as? String, storedID)
+        guard case let .message(tapped) = MessageNotificationTap(userInfo: delivered.userInfo) else {
+            return XCTFail("the rewritten notification's tap must name its message, not the inbox")
+        }
+        let route = NotificationRoute()
+        route.receive(.message(tapped))
+        let messages = fixture.messages
+        let opened = await route.resolve { try messages.notificationConversation(messageID: $0) }
+        XCTAssertEqual(opened, conversation, "the tap opens that message's conversation")
+    }
+
+    /// Several messages in one push: the newest text is shown, grouped by its conversation.
+    func testSeveralMessagesShowTheNewestText() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        _ = try harness.titleConversation("Mara")
+        let first = try await fixture.sealedText("First")
+        let second = try await fixture.sealedText("Second")
+        try fixture.serve([first, second])
+
+        let delivered = try await harness.deliverContent()
+
+        XCTAssertEqual(delivered.body, "Second")
+        XCTAssertEqual(delivered.threadIdentifier, "Mara")
+    }
+
+    func testAPushWithoutTheRelayMarkerIsHandedBackUntouched() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        let request = NotificationServiceHarness.request(userInfo: ["aps": ["alert": "Hello"]])
+
+        let delivered = try await harness.deliverContent(request)
+
+        XCTAssertEqual(delivered.title, "msgr")
+        XCTAssertTrue(fixture.bob.server.requests(VoIPPushFixture.getMessages).isEmpty, "nothing was pulled")
+    }
+
+    /// AC5: what the extension showed is marked in the shared store, so the app — which never sees those envelopes
+    /// again — posts no second banner for them, while a message the extension did not show still gets the app's.
+    func testTheAppPostsNoDuplicateBannerForAMessageTheExtensionShowed() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        let conversation = try harness.titleConversation("Mara")
+        // The relay's next two pages: the extension's drain takes the first, the app's the second.
+        let first = try await fixture.sealedText("Shown by the extension")
+        let later = try await fixture.sealedText("Only the app saw this")
+        try fixture.serve([first])
+        try fixture.serve([later])
+        _ = await harness.deliver()
+        let shown = try XCTUnwrap(fixture.messages.snapshot(conversationID: conversation).messages.last?.id)
+        XCTAssertTrue(try fixture.messages.wasExtensionNotified(messageID: shown))
+
+        let notifier = RecordingNotifier()
+        let bob = fixture.bob
+        let delivery = DeliveryModel(
+            client: bob.server.client,
+            makeParts: { hooks in
+                let store = MsgrSignalProtocolStore(database: bob.database, keychain: bob.keychain)
+                let messages = MessageStore(database: bob.database)
+                let processor = EnvelopeProcessor(
+                    store: store, messages: messages,
+                    sender: MessageSender(store: store, messages: messages, client: bob.server.client),
+                    localAci: bob.credential.aci, localDeviceId: bob.credential.deviceId
+                )
+                return DeliveryModel.Parts(coordinator: DeliveryCoordinator(
+                    processor: processor, messages: messages, client: bob.server.client,
+                    afterDrain: hooks.afterDrain, onNewText: hooks.onNewText
+                ), messages: messages)
+            },
+            notifier: notifier,
+            sleep: { _ in },
+            messagePreviews: { true },
+            storedAppLock: { false }
+        )
+        _ = try await delivery.handlePush()
+        await delivery.newText(messageID: shown)
+
+        XCTAssertEqual(notifier.previews, ["Only the app saw this"], "one banner, never the extension's message")
+        XCTAssertFalse(notifier.messageIDs.contains(shown))
+    }
+
+    /// The extension's untitled fallback is the app's own.
+    func testTheUntitledFallbackIsTheAppsConversationName() {
+        XCTAssertEqual(NotificationPayload.untitled, ConversationPresenter.name(nil))
+        XCTAssertEqual(NotificationPayload.genericBody, LocalMessageNotifier.body)
+    }
+}

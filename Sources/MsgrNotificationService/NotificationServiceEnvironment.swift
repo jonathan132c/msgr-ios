@@ -1,0 +1,50 @@
+import Foundation
+import MsgrAPI
+import MsgrSecurity
+import MsgrStorage
+
+/// What the Notification Service Extension runs against (MSGR-4.21-IOS). Production resolves the App Group container,
+/// the shared-access-group Keychain and the relay from the extension's Info.plist; tests inject a temporary container,
+/// an in-memory Keychain and a stub `URLProtocol` client through the SAME entry point (`NotificationServiceCore`).
+public struct NotificationServiceEnvironment: Sendable {
+    /// The App Group container root (`.sharedContainerUnavailable` without the entitlement).
+    public var containerRoot: @Sendable () throws -> URL
+    /// The Keychain holding `dbKey` and the registration (AfterFirstUnlockThisDeviceOnly, the shared access group).
+    public var keychain: any KeychainStoring
+    /// The relay client for the registered credential; nil when the relay's URL is unusable (the original alert shows).
+    public var makeClient: @Sendable (DeviceCredential) -> MsgrClient?
+    /// How long the drain may run: well inside the ~30 s iOS gives the extension, leaving room to rewrite.
+    public var drainBudget: Duration
+    /// How long to wait for the app's envelope in progress before giving up (the original alert shows).
+    public var lockTimeout: Duration
+
+    public init(
+        containerRoot: @escaping @Sendable () throws -> URL,
+        keychain: any KeychainStoring,
+        makeClient: @escaping @Sendable (DeviceCredential) -> MsgrClient?,
+        drainBudget: Duration = NotificationServiceEnvironment.defaultDrainBudget,
+        lockTimeout: Duration = NotificationServiceEnvironment.defaultLockTimeout
+    ) {
+        self.containerRoot = containerRoot
+        self.keychain = keychain
+        self.makeClient = makeClient
+        self.drainBudget = drainBudget
+        self.lockTimeout = lockTimeout
+    }
+
+    /// The drain budget: 20 s of the extension's ~30 s.
+    public static let defaultDrainBudget: Duration = .seconds(20)
+    /// The lock wait: a few seconds, so an app holding the lock never runs the extension into its expiry.
+    public static let defaultLockTimeout: Duration = .seconds(3)
+
+    /// The real extension's environment: the App Group, `MsgrKeychain` in the shared access group, and the relay at the
+    /// extension's own `MSGR_BASE_URL` (refused unless https, without the app's fatal error: the original alert shows).
+    public static func production(bundle: Bundle = .main) -> NotificationServiceEnvironment {
+        let baseURL = try? MsgrBaseURL.validate(bundle.object(forInfoDictionaryKey: MsgrBaseURL.infoPlistKey)).get()
+        return NotificationServiceEnvironment(
+            containerRoot: { try SharedContainer.url() },
+            keychain: MsgrKeychain(accessGroup: MsgrKeychain.sharedAccessGroup),
+            makeClient: { credential in baseURL.map { MsgrClient(baseURL: $0, credential: credential) } }
+        )
+    }
+}

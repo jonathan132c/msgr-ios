@@ -1,0 +1,90 @@
+import Foundation
+import MsgrSecurity
+import Security
+import XCTest
+
+/// MSGR-4.21-IOS AC6 (Keychain half): an upgraded install's items move from WhenUnlockedThisDeviceOnly to
+/// AfterFirstUnlockThisDeviceOnly with their bytes intact, and a second run is a no-op. The real SecItem behaviour is
+/// pinned app-hosted by `KeychainAttributeTests`; this pins the run's logic over the in-memory model.
+final class KeychainAccessibilityMigrationTests: XCTestCase {
+    private let identity = Data(repeating: 7, count: 33)
+    private let dbKey = Data(repeating: 9, count: 32)
+
+    func testLegacyItemsMoveToTheNewClassWithTheirBytesIntact() throws {
+        let keychain = InMemoryKeychain()
+        keychain.seedLegacy(identity, account: KeychainItem.identityKeyPair.rawValue)
+        keychain.seedLegacy(dbKey, account: KeychainItem.dbKey.rawValue)
+
+        let report = KeychainAccessibilityMigration.run(on: keychain)
+
+        XCTAssertEqual(report.migrated, [.identityKeyPair, .dbKey])
+        XCTAssertEqual(report.deferred, [])
+        for item in [KeychainItem.identityKeyPair, .dbKey] {
+            XCTAssertEqual(keychain.accessibility(account: item.rawValue), MsgrKeychain.accessibility, item.rawValue)
+        }
+        XCTAssertEqual(try keychain.get(.identityKeyPair), identity)
+        XCTAssertEqual(try keychain.get(.dbKey), dbKey)
+    }
+
+    func testASecondRunIsANoOp() throws {
+        let keychain = InMemoryKeychain()
+        keychain.seedLegacy(dbKey, account: KeychainItem.dbKey.rawValue)
+        KeychainAccessibilityMigration.run(on: keychain)
+
+        let again = KeychainAccessibilityMigration.run(on: keychain)
+
+        XCTAssertEqual(again.migrated, [], "re-running the migration must change nothing")
+        XCTAssertEqual(try keychain.get(.dbKey), dbKey)
+        XCTAssertEqual(keychain.accounts, [KeychainItem.dbKey.rawValue], "no item may be added or removed")
+    }
+
+    func testItemsWrittenByThisBuildAreAlreadyCurrent() throws {
+        let keychain = InMemoryKeychain()
+        try keychain.set(dbKey, for: .dbKey)
+
+        XCTAssertEqual(KeychainAccessibilityMigration.run(on: keychain).migrated, [])
+    }
+
+    /// A locked phone cannot read a WhenUnlocked item: that item is deferred (left as it is), the rest still move.
+    func testAnUnreadableItemIsDeferredAndTheOthersStillMove() {
+        let keychain = LockedForOneItem(locked: KeychainItem.identityKeyPair.rawValue)
+        keychain.inner.seedLegacy(dbKey, account: KeychainItem.dbKey.rawValue)
+        keychain.inner.seedLegacy(identity, account: KeychainItem.identityKeyPair.rawValue)
+
+        let report = KeychainAccessibilityMigration.run(on: keychain)
+
+        XCTAssertEqual(report.migrated, [.dbKey])
+        XCTAssertEqual(report.deferred, [.identityKeyPair])
+        XCTAssertEqual(
+            keychain.inner.accessibility(account: KeychainItem.identityKeyPair.rawValue),
+            InMemoryKeychain.legacyAccessibility
+        )
+    }
+
+    func testTheUpdateWritesTheNewClassAndTheSharedGroupOnly() {
+        let attributes = MsgrKeychain.migrationAttributes(accessGroup: MsgrKeychain.sharedAccessGroup)
+
+        XCTAssertEqual(
+            attributes[kSecAttrAccessible as String] as? String,
+            kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
+        )
+        XCTAssertEqual(attributes[kSecAttrAccessGroup as String] as? String, "C7NXXNYHK8.com.jonathanecole.msgr")
+        XCTAssertNil(attributes[kSecValueData as String], "the migration never rewrites an item's bytes")
+        XCTAssertEqual(attributes.count, 2)
+    }
+}
+
+/// An in-memory keychain whose one item cannot be read (the device is locked and it is still WhenUnlocked).
+private final class LockedForOneItem: KeychainAccessibilityMigrating, @unchecked Sendable {
+    let inner = InMemoryKeychain()
+    private let locked: String
+
+    init(locked: String) {
+        self.locked = locked
+    }
+
+    func migrateAccessibility(account: String) throws(KeychainError) -> Bool {
+        guard account != locked else { throw .unexpectedStatus(errSecInteractionNotAllowed) }
+        return try inner.migrateAccessibility(account: account)
+    }
+}

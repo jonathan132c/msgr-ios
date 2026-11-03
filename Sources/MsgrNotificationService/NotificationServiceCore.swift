@@ -1,0 +1,124 @@
+#if canImport(UserNotifications)
+    import Foundation
+    import UserNotifications
+
+    /// The Notification Service Extension's production entry point (MSGR-4.21-IOS). The extension target's principal
+    /// class is a thin subclass of this one (NotificationServiceExtension/NotificationService.swift); everything it
+    /// does lives here, in the package, so `swift test` drives the real `didReceive(_:withContentHandler:)`.
+    ///
+    /// Invariants:
+    /// - A push without the relay's alert marker (`NotificationPayload.isRemoteAlert`) is handed back untouched.
+    /// - The relay's alert is rewritten from what `ExtensionDelivery` stored: the conversation's title, the decrypted
+    ///   text only when the shared preview gate allows it (else "New message"), `threadIdentifier` = the title, and
+    ///   `userInfo` = the local message id ONLY (the tap opens that conversation through `NotificationRoute`), whether
+    ///   or not the text is shown. The original's sound and badge are kept.
+    /// - Any failure, and `serviceExtensionTimeWillExpire`, hand back the ORIGINAL content unchanged (the generic
+    ///   alert, whose tap opens Chats). The content handler is called exactly once.
+    /// - Nothing here logs (SwiftLint `no_logging_in_notification_service`).
+    open class NotificationServiceCore: UNNotificationServiceExtension, @unchecked Sendable {
+        private let environment: NotificationServiceEnvironment
+        private let pending = PendingNotification()
+
+        /// The real extension: the production environment (App Group, shared Keychain, the bundle's relay URL).
+        override public init() {
+            environment = .production()
+            super.init()
+        }
+
+        /// The same entry point over an injected environment (tests).
+        public init(environment: NotificationServiceEnvironment) {
+            self.environment = environment
+            super.init()
+        }
+
+        override open func didReceive(
+            _ request: UNNotificationRequest,
+            withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void
+        ) {
+            let original = request.content
+            let delivery = OneShotDelivery(original: original, handler: contentHandler)
+            guard NotificationPayload.isRemoteAlert(original.userInfo) else {
+                delivery.deliverOriginal()
+                return
+            }
+            let run = ExtensionDelivery(environment: environment)
+            pending.begin(delivery: delivery, run: run)
+            Task {
+                if let rewrite = await run.run() {
+                    delivery.deliver(rewrite)
+                } else {
+                    delivery.deliverOriginal()
+                }
+            }
+        }
+
+        override open func serviceExtensionTimeWillExpire() {
+            let (delivery, run) = pending.take()
+            delivery?.deliverOriginal()
+            if let run {
+                Task { await run.stop() }
+            }
+        }
+    }
+
+    /// The request in flight, for `serviceExtensionTimeWillExpire`.
+    private final class PendingNotification: @unchecked Sendable {
+        private let lock = NSLock()
+        private var delivery: OneShotDelivery?
+        private var run: ExtensionDelivery?
+
+        func begin(delivery: OneShotDelivery, run: ExtensionDelivery) {
+            lock.withLock {
+                self.delivery = delivery
+                self.run = run
+            }
+        }
+
+        func take() -> (OneShotDelivery?, ExtensionDelivery?) {
+            lock.withLock {
+                defer {
+                    delivery = nil
+                    run = nil
+                }
+                return (delivery, run)
+            }
+        }
+    }
+
+    /// Calls the content handler exactly once: with the rewrite, or with the original content unchanged.
+    private final class OneShotDelivery: @unchecked Sendable {
+        private let lock = NSLock()
+        private let original: UNNotificationContent
+        private var handler: ((UNNotificationContent) -> Void)?
+
+        init(original: UNNotificationContent, handler: @escaping (UNNotificationContent) -> Void) {
+            self.original = original
+            self.handler = handler
+        }
+
+        func deliverOriginal() {
+            take()?(original)
+        }
+
+        func deliver(_ rewrite: NotificationRewrite) {
+            guard let content = original.mutableCopy() as? UNMutableNotificationContent else {
+                deliverOriginal()
+                return
+            }
+            MessageNotificationContent.apply(
+                to: content,
+                title: rewrite.title,
+                preview: rewrite.preview,
+                messageID: rewrite.messageID
+            )
+            take()?(content)
+        }
+
+        private func take() -> ((UNNotificationContent) -> Void)? {
+            lock.withLock {
+                defer { handler = nil }
+                return handler
+            }
+        }
+    }
+#endif

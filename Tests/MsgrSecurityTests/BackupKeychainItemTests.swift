@@ -4,7 +4,7 @@ import Security
 import XCTest
 
 /// MSGR-9.3-IOS: the three secure-backup items are Keychain items like every other — written by `MsgrKeychain`
-/// WhenUnlockedThisDeviceOnly and never synchronized — and the recovery key itself is not an item.
+/// AfterFirstUnlockThisDeviceOnly (MSGR-4.21-IOS) and never synchronized — and the recovery key itself is not an item.
 final class BackupKeychainItemTests: XCTestCase {
     func testTheBackupItemsAreTheOnlyNewAccounts() {
         XCTAssertEqual(
@@ -26,7 +26,7 @@ final class BackupKeychainItemTests: XCTestCase {
             )
             XCTAssertEqual(
                 query[kSecAttrAccessible as String] as? String,
-                kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String,
+                kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String,
                 item.rawValue
             )
             XCTAssertEqual(query[kSecAttrSynchronizable as String] as? Bool, false, item.rawValue)

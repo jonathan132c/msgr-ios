@@ -18,7 +18,8 @@ public enum BackupEnrollmentFailure: Error, Equatable, Sendable {
 
 /// The one transaction of secure-backup setup (MSGR-9.3-IOS): derive `BackupKeys` from the recovery key, register the
 /// auth public key with `PUT /backups/auth`, and ONLY after a 2xx write `backupId`, `backupAuthKey` and
-/// `backupArchiveKey` to the Keychain (`MsgrKeychain`: WhenUnlockedThisDeviceOnly, non-synchronizable).
+/// `backupArchiveKey` to the Keychain (`MsgrKeychain`: AfterFirstUnlockThisDeviceOnly since MSGR-4.21-IOS,
+/// non-synchronizable).
 ///
 /// Invariants:
 /// - A failed derivation or registration writes nothing; a failed Keychain write deletes all three items (all or

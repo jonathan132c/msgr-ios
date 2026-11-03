@@ -42,6 +42,8 @@ private let shippedMigrationOrder = [
     "v16_contact_names",
     // MSGR-4.19-IOS: the onboarding-complete flag, appended after every shipped migration.
     "v17_onboarding",
+    // MSGR-4.21-IOS: the extension-notified message ids, appended after every shipped migration.
+    "v18_extension_notified",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

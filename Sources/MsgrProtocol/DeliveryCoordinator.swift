@@ -48,6 +48,12 @@ public struct DrainResult: Equatable, Sendable {
 ///   DELETEs. `onNewText` (the notification) never starts one, and a text never asks for one (MSGR-5.5-IOS).
 /// - Foreground connects; background disconnects after a 10 s grace (cancelled by a return to the foreground). Close
 ///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
+/// - MSGR-4.21-IOS: the app and its Notification Service Extension drain the same mailbox into the same database. With
+///   an `envelopeLock` (the App Group's `CrossProcessLock`) every envelope is processed — duplicate check, decrypt,
+///   commit — while holding it, so the two processes never decrypt the same envelope; a lock not acquired within
+///   `lockTimeout` is a transient failure (`.retryLater`, never acked). `deferEnvelope` names envelopes this
+///   coordinator must leave to another process (the extension leaves calls and own-device syncs to the app): the
+///   drain stops BEFORE such an envelope, unprocessed and unacked, like a spent budget.
 /// - Nothing here logs; failures are payload-free.
 public actor DeliveryCoordinator {
     /// Builds the socket with the coordinator's event handler; nil runs the pull path only.
@@ -69,6 +75,10 @@ public actor DeliveryCoordinator {
     private let onReplaced: @Sendable () async -> Void
     private let profiles: ProfileRefresher?
     private let onAttachmentAcked: @Sendable () async -> Void
+    /// The cross-process lock every envelope is processed under (MSGR-4.21-IOS); nil processes without one.
+    private let envelopeLock: (any DeliveryLocking)?
+    private let lockTimeout: Duration
+    private let deferEnvelope: @Sendable (IncomingEnvelope) -> Bool
     /// Socket guids whose envelope stored an attachment message, until their ack frame was sent.
     private var attachmentsAwaitingAck: Set<String> = []
 
@@ -95,8 +105,14 @@ public actor DeliveryCoordinator {
         onNewText: @escaping @Sendable (String) async -> Void = { _ in },
         onReplaced: @escaping @Sendable () async -> Void = {},
         profiles: ProfileRefresher? = nil,
-        onAttachmentAcked: @escaping @Sendable () async -> Void = {}
+        onAttachmentAcked: @escaping @Sendable () async -> Void = {},
+        envelopeLock: (any DeliveryLocking)? = nil,
+        lockTimeout: Duration = .seconds(5),
+        deferEnvelope: @escaping @Sendable (IncomingEnvelope) -> Bool = { _ in false }
     ) {
+        self.envelopeLock = envelopeLock
+        self.lockTimeout = lockTimeout
+        self.deferEnvelope = deferEnvelope
         self.processor = processor
         self.messages = messages
         self.client = client
@@ -228,11 +244,6 @@ public actor DeliveryCoordinator {
         drainDeadline.map { clock.now() >= $0 } ?? false
     }
 
-    private static func timeInterval(_ duration: Duration) -> TimeInterval {
-        let parts = duration.components
-        return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
-    }
-
     private func runDrain() async -> Result<DrainResult, DeliveryFailure> {
         var newTexts: [String] = []
         while true {
@@ -245,7 +256,10 @@ public actor DeliveryCoordinator {
                 return .failure(.network)
             }
             for envelope in Self.timestampOrdered(page.messages) {
-                guard !isPastDeadline else { return .success(DrainResult(newTexts: newTexts)) }
+                // Out of time, or an envelope left to another process: stop before it (unprocessed, unacked).
+                guard !isPastDeadline, !deferEnvelope(envelope) else {
+                    return .success(DrainResult(newTexts: newTexts))
+                }
                 let handled = await process(envelope)
                 guard handled.decision == .ack else { return .failure(.storage) }
                 do {
@@ -262,13 +276,6 @@ public actor DeliveryCoordinator {
         await afterDrain()
         refreshProfiles()
         return .success(DrainResult(newTexts: newTexts))
-    }
-
-    /// The page sorted by server timestamp; envelopes with equal timestamps keep their page order.
-    static func timestampOrdered(_ envelopes: [IncomingEnvelope]) -> [IncomingEnvelope] {
-        envelopes.enumerated()
-            .sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
-            .map(\.element)
     }
 
     // MARK: - One envelope
@@ -302,7 +309,14 @@ public actor DeliveryCoordinator {
 
     private func process(_ envelope: IncomingEnvelope) async -> Handled {
         await acquireGate()
+        // MSGR-4.21-IOS: the other process may be processing this very envelope; wait for it (bounded) so the guid is
+        // a duplicate here instead of a second decrypt.
+        if let envelopeLock, await !envelopeLock.acquire(timeout: lockTimeout) {
+            releaseGate()
+            return Handled(decision: .retryLater)
+        }
         let outcome = await apply(envelope)
+        envelopeLock?.release()
         releaseGate()
         if let text = outcome.newText {
             refreshProfiles()
@@ -342,7 +356,10 @@ public actor DeliveryCoordinator {
             return Handled(decision: .retryLater)
         }
     }
+}
 
+/// The FIFO gate and the drain's pure helpers, kept outside the actor body for SwiftLint's type_body_length.
+extension DeliveryCoordinator {
     private func acquireGate() async {
         guard gateBusy else {
             gateBusy = true
@@ -358,5 +375,17 @@ public actor DeliveryCoordinator {
         } else {
             gateWaiters.removeFirst().resume()
         }
+    }
+
+    /// The page sorted by server timestamp; envelopes with equal timestamps keep their page order.
+    static func timestampOrdered(_ envelopes: [IncomingEnvelope]) -> [IncomingEnvelope] {
+        envelopes.enumerated()
+            .sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
+            .map(\.element)
+    }
+
+    private static func timeInterval(_ duration: Duration) -> TimeInterval {
+        let parts = duration.components
+        return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
     }
 }

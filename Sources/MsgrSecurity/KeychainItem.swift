@@ -1,7 +1,8 @@
 /// The Keychain accounts msgr stores, and the byte format of each. The raw value is the `kSecAttrAccount`.
 ///
-/// Invariant: these are the only items; each is written with `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` and
-/// never synchronized (see `MsgrKeychain`). The registration-lock PIN is deliberately NOT an item: it lives in memory
+/// Invariant: these are the only items; each is written with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`
+/// (MSGR-4.21-IOS, migrated from WhenUnlockedThisDeviceOnly by `KeychainAccessibilityMigration`) and never
+/// synchronized (see `MsgrKeychain`). The registration-lock PIN is deliberately NOT an item: it lives in memory
 /// for one `POST /registration` call and is never persisted anywhere. Neither is the secure-backup recovery key
 /// (MSGR-9.3-IOS): only the three values it derives are items (so daily backups run without it); the recovery key
 /// itself exists only in memory on the setup screen.

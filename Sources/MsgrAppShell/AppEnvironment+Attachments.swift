@@ -6,9 +6,9 @@ import MsgrProtocol
 /// The attachment parts of the composition root (MSGR-5.5-IOS): ONE encrypted attachment store, ONE object transport
 /// and, on iOS, the live voice recorder.
 extension AppEnvironment {
-    /// `Application Support/attachments`, or a fresh temporary directory in a DEBUG UI-test launch. Built once per
-    /// process (`launch`), before any viewer or composer exists, so this is where the plaintext a dead process left
-    /// behind is purged.
+    /// The App Group container's `attachments` (MSGR-4.21-IOS), or a fresh temporary directory in a DEBUG UI-test
+    /// launch. Built once per process (`launch`), before any viewer or composer exists, so this is where the plaintext
+    /// a dead process left behind is purged.
     static func makeAttachmentStore() -> EncryptedAttachmentStore {
         #if DEBUG
             if UITestLaunchMode.isActive() {
@@ -21,7 +21,7 @@ extension AppEnvironment {
     }
 
     /// Deletes every plaintext copy a previous process could have left by dying mid-view or mid-send: the store's
-    /// decrypted temp files (`Application Support/attachments/tmp`, never purged by iOS) and the conversation screen's
+    /// decrypted temp files (the container's `attachments/tmp`, never purged by iOS) and the conversation screen's
     /// scratch directories under `systemTemporary`. Call only at cold launch, when nothing can be using them.
     static func purgeLeftoverPlaintext(
         store: EncryptedAttachmentStore,

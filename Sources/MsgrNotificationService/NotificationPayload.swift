@@ -1,0 +1,42 @@
+import Foundation
+
+/// The notification vocabulary the app and its Notification Service Extension share (MSGR-4.21-IOS): ONE copy of the
+/// relay's alert marker, the tap route's key and the generic copy, so the extension's rewrite and the app's own banner
+/// and tap parser can never drift apart.
+///
+/// Invariants: the relay's alert carries no sender, message id, plaintext or key material; a rewritten notification's
+/// `userInfo` holds ONLY `localMessageIDKey` (the stored message's random local id) — never content, an aci or a
+/// number.
+public enum NotificationPayload {
+    /// The versioned marker the relay (MSGR-1.16-SERVER) sets on a mutable alert push.
+    public static let remoteAlertMarker = "msgr.remote-alert"
+    /// The key of the random local message id a tap routes by (`MessageNotificationTap`, `NotificationRoute`).
+    public static let localMessageIDKey = "msgr.local-message-id"
+    /// The generic body every notification shows unless a preview is allowed.
+    public static let genericBody = "New message"
+    /// The title of a conversation without one (the app's `ConversationPresenter.name(nil)`; pinned equal by tests).
+    public static let untitled = "Unknown"
+
+    /// True for the relay's alert push: the versioned marker AND an OS alert. A silent or control push is not one.
+    public static func isRemoteAlert(_ userInfo: [AnyHashable: Any]) -> Bool {
+        guard userInfo[remoteAlertMarker] as? Bool == true,
+              let aps = userInfo["aps"] as? [String: Any]
+        else { return false }
+        return aps["alert"] != nil
+    }
+
+    /// The rewritten notification's metadata: the local message id and nothing else.
+    public static func userInfo(messageID: String) -> [AnyHashable: Any] {
+        [localMessageIDKey: messageID]
+    }
+}
+
+/// The fail-closed preview decision of MSGR-4.10-IOS, shared by the app (`DeliveryModel+Preview.swift`) and the
+/// extension: the body may be the decrypted text ONLY while "Show message text" is stored ON, there is text, and the
+/// app lock is known NOT to require authentication. An unreadable setting (nil) is off; an unknown lock state (nil)
+/// counts as locked.
+public enum NotificationPreviewGate {
+    public static func allows(previewsOn: Bool?, text: String?, requiresAuthentication: Bool?) -> Bool {
+        previewsOn == true && text != nil && requiresAuthentication == false
+    }
+}
