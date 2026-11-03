@@ -14,8 +14,13 @@ final class TabBarUITests: XCTestCase {
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "tab bar never appeared")
+        // The identifiers are stamped after the bar appears, and again on a later main-actor turn when SwiftUI resets
+        // them (TabBarIdentifiers): wait for that signal, so a slow simulator does not read the bar mid-stamp.
+        let identifiers = ["tab-chats", "tab-calls", "tab-stories", "tab-settings"]
+        let stamped = NSPredicate { _, _ in tabBar.buttons.allElementsBoundByIndex.map(\.identifier) == identifiers }
+        _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: stamped, object: nil)], timeout: UIWait.standard)
         let buttons = tabBar.buttons.allElementsBoundByIndex
-        XCTAssertEqual(buttons.map(\.identifier), ["tab-chats", "tab-calls", "tab-stories", "tab-settings"])
+        XCTAssertEqual(buttons.map(\.identifier), identifiers)
         XCTAssertEqual(buttons.map(\.label), ["Chats", "Calls", "Stories", "Settings"])
         for button in buttons {
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, button.identifier)
