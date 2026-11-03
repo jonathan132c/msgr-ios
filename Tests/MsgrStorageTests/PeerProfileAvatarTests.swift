@@ -268,8 +268,11 @@ final class MsgrMigrationV16Tests: XCTestCase {
         // MSGR-7.5-IOS's v16_account_state, then MSGR-2.12-IOS's v16_contact_names, then MSGR-4.19-IOS's
         // v17_onboarding, are appended after it.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(5)),
-            ["v15_folder_index", "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding"]
+            Array(MsgrMigrations.identifiers.suffix(6)),
+            [
+                "v15_folder_index", "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
+                "v18_extension_notified",
+            ]
         )
     }
 }

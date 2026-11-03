@@ -3,7 +3,8 @@
 //
 // One library per responsibility, a dependency graph that only points DOWN
 // (Core ← {Design, API, Security} ← {Registration, Storage} ← {Protocol, ChatsFeature, ConversationFeature} ←
-// AppShell, and {Core, Design, API, Security} ← SettingsFeature ← AppShell),
+// AppShell, {Core, Design, API, Security} ← SettingsFeature ← AppShell, and {Core, API, Security, Registration,
+// Storage, Protocol} ← NotificationService ← AppShell — NotificationService is also the extension's whole library),
 // and no third-party UI frameworks.
 // Every package also builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI
 // runner) without a simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
@@ -43,6 +44,7 @@ let package = Package(
         .library(name: "MsgrConversationFeature", targets: ["MsgrConversationFeature"]),
         .library(name: "MsgrSettingsFeature", targets: ["MsgrSettingsFeature"]),
         .library(name: "MsgrCallFeature", targets: ["MsgrCallFeature"]),
+        .library(name: "MsgrNotificationService", targets: ["MsgrNotificationService"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
     ],
     dependencies: [
@@ -87,8 +89,10 @@ let package = Package(
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
         .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI", "MsgrCore"]),
 
-        // The Keychain: MsgrKeychain (SecItem generic passwords, WhenUnlockedThisDeviceOnly, never synchronized),
-        // the KeychainStoring protocol it shares with InMemoryKeychain, and the KeychainItem account names.
+        // The Keychain: MsgrKeychain (SecItem generic passwords, AfterFirstUnlockThisDeviceOnly since MSGR-4.21-IOS so
+        // the Notification Service Extension can decrypt on a locked phone, in the app + extension's shared access
+        // group, never synchronized; KeychainAccessibilityMigration moves older items in place), the KeychainStoring
+        // protocol it shares with InMemoryKeychain, and the KeychainItem account names.
         // MSGR-4.8-IOS adds the app lock (AppLockController, 30 s grace, over DeviceOwnerAuthenticating /
         // LAContextAuthenticator) and the app-switcher shield's sequencing (AppSwitcherShieldController over
         // ShieldHosting). Foundation + Security + Observation (+ LocalAuthentication where available) — no package
@@ -119,7 +123,10 @@ let package = Package(
             ]
         ),
 
-        // Encrypted local storage: MsgrDatabase opens Application Support/msgr.sqlite under SQLCipher keyed from the
+        // MSGR-4.21-IOS: the store lives in the App Group container (SharedContainer; SharedContainerMigrator moves an
+        // older install's files out of Application Support), in WAL mode, shared with the Notification Service
+        // Extension under CrossProcessLock.
+        // Encrypted local storage: MsgrDatabase opens <container>/msgr.sqlite under SQLCipher keyed from the
         // Keychain dbKey (created once, never re-created while the file exists), forward-only GRDB migrations, and
         // MsgrSignalProtocolStore — LibSignalClient's six protocol stores over those tables, records kept as
         // serialize() bytes. MSGR-4.8-IOS adds PreferencesStore (the v7 one-row `preferences` table, read as MsgrCore's
@@ -305,6 +312,29 @@ let package = Package(
             ]
         ),
 
+        // The Notification Service Extension's whole behaviour (MSGR-4.21-IOS): NotificationServiceCore, the
+        // production UNNotificationServiceExtension the extension target's principal class subclasses, which drains
+        // the mailbox through the app's own DeliveryCoordinator / EnvelopeProcessor over the App Group's shared
+        // database (ExtensionDelivery, under the cross-process lock) and rewrites the relay's generic alert with the
+        // conversation title and — only when the shared fail-closed gate allows it — the decrypted text; plus the
+        // notification vocabulary (NotificationPayload, NotificationPreviewGate, MessageNotificationContent) the app
+        // shell reuses so both processes build ONE content. It depends only DOWNWARD (no MsgrAppShell: no SwiftUI,
+        // UIKit screens or WebRTC in the extension, which has ~24 MB) and links LibSignalClient only through
+        // MsgrRegistration / MsgrStorage / MsgrProtocol. UserNotifications is a system framework that also exists on
+        // macOS, so `swift test` drives the real entry point. No logging (SwiftLint
+        // no_logging_in_notification_service).
+        .target(
+            name: "MsgrNotificationService",
+            dependencies: [
+                "MsgrCore",
+                "MsgrAPI",
+                "MsgrSecurity",
+                "MsgrRegistration",
+                "MsgrStorage",
+                "MsgrProtocol",
+            ]
+        ),
+
         // The app shell: ShellView (launch router between registration and the four-tab navigation), the
         // registration screens, the prekey setup banner, live delivery (DeliveryModel, the APNs app delegate, the local
         // notifier, all iOS-only pieces behind #if), the app lock screen and the app-switcher shield (MSGR-4.8-IOS),
@@ -324,14 +354,18 @@ let package = Package(
                 "MsgrConversationFeature",
                 "MsgrSettingsFeature",
                 "MsgrCallFeature",
+                // MSGR-4.21-IOS: the notification vocabulary shared with the extension (one content builder, one gate).
+                "MsgrNotificationService",
             ]
         ),
-        // Simulator-free setup, profile, permission and attachment lifecycle tests.
+        // Simulator-free setup, profile, permission and attachment lifecycle tests. MSGR-4.21-IOS: the Notification
+        // Service Extension's entry-point suites live here too, over the same two-identity delivery fixtures.
         .testTarget(
             name: "MsgrAppShellTests",
             dependencies: [
                 "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI", "MsgrConversationFeature",
-                "MsgrCore", "MsgrChatsFeature", "MsgrSettingsFeature", "MsgrCallFeature",
+                "MsgrCore", "MsgrChatsFeature", "MsgrSettingsFeature", "MsgrCallFeature", "MsgrNotificationService",
+                "MsgrRegistration",
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]
         ),

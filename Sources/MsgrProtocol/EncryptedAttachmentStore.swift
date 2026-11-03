@@ -13,10 +13,10 @@ public enum AttachmentStoreError: Error, Equatable, Sendable {
     case io
 }
 
-/// The encrypted attachment store (MSGR-5.5-IOS): `Application Support/attachments/<uuid>` files, each sealed with
-/// `AttachmentCipher` under its OWN random key and base nonce, which live only in the `attachments` row of the
-/// SQLCipher
-/// database (`AttachmentLocalFile`) — never next to the file, never in the Keychain or a backup.
+/// The encrypted attachment store (MSGR-5.5-IOS): `attachments/<uuid>` files in the App Group container
+/// (MSGR-4.21-IOS), each sealed with `AttachmentCipher` under its OWN random key and base nonce, which live only in the
+/// `attachments` row of the SQLCipher database (`AttachmentLocalFile`) — never next to the file, never in the Keychain
+/// or a backup.
 ///
 /// Invariants:
 /// - Every file and directory it creates gets `FileProtectionType.complete` (iOS) and `isExcludedFromBackup`, before
@@ -39,7 +39,8 @@ public final class EncryptedAttachmentStore: Sendable {
 
     private let applyProtection: ApplyProtection
 
-    /// `root` defaults to `Application Support/attachments` (tests and the UI-test launch inject a temporary one).
+    /// `root` defaults to `defaultRoot`, the App Group container's `attachments` (tests and the UI-test launch inject a
+    /// temporary one).
     public init(
         root: URL = EncryptedAttachmentStore.defaultRoot,
         applyProtection: @escaping ApplyProtection = EncryptedAttachmentStore.systemProtection
@@ -55,11 +56,13 @@ public final class EncryptedAttachmentStore: Sendable {
         #endif
     }
 
-    /// `Application Support/attachments`.
+    /// MSGR-4.21-IOS: `attachments` in the App Group container (`SharedContainer`), where the first launch after the
+    /// upgrade moved the Application Support store (`SharedContainerMigrator`). Without the container — an unentitled
+    /// build, which also cannot open the database (`.sharedContainerUnavailable`) — a throwaway temporary directory,
+    /// never Application Support, so nothing is ever written where the extension and the migration cannot see it.
     public static var defaultRoot: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory
-        return support.appendingPathComponent("attachments", isDirectory: true)
+        let root = (try? SharedContainer.url()) ?? FileManager.default.temporaryDirectory
+        return SharedContainer.attachmentsURL(in: root)
     }
 
     /// Where outgoing ciphertext waits for its upload (deleted once sent).
@@ -181,7 +184,7 @@ public final class EncryptedAttachmentStore: Sendable {
     }
 
     /// Deletes every decrypted temp file under `tmp/`, including those a crash, kill or jetsam left behind while a
-    /// viewer was open (only `closeTemp` deletes one otherwise, and iOS never purges Application Support). The shell
+    /// viewer was open (only `closeTemp` deletes one otherwise, and iOS never purges the container). The shell
     /// calls it once at cold launch, before any viewer exists; the next `exportProtectedTemp` recreates the directory.
     /// Sealed files are untouched.
     public func purgeTemporary() {

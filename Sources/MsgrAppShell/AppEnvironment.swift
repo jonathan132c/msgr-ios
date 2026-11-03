@@ -32,14 +32,15 @@ import MsgrStorage
 /// Private profiles (MSGR-2.9-IOS) go through ONE `ProfileHub` (`profiles`, ProfileWiring.swift) over the same
 /// database: delivery's `MessageSender`, the conversation screens' sender and the Settings screens share its key,
 /// refresher and uploader; Find contacts (`makeContactDiscovery`, DiscoveryWiring.swift) is New message's.
-/// Attachments (MSGR-5.5-IOS): ONE `EncryptedAttachmentStore` (`Application Support/attachments`) and ONE object
+/// Attachments (MSGR-5.5-IOS): ONE `EncryptedAttachmentStore` (the App Group container's `attachments`) and ONE object
 /// transport (the background session on iOS) per process, shared by the conversation screens' sending and local file
 /// access and by delivery's downloads. A DEBUG UI-test launch's store lives in a fresh temporary directory.
 ///
 /// The encrypted database is opened ONCE per process (`LaunchDatabase`) and shared, keeping the one-`DatabaseQueue`
-/// invariant. In a DEBUG UI-test launch it is a throwaway SQLCipher file in a fresh temporary directory, keyed through
-/// the in-memory keychain and optionally seeded (`-msgr-ui-test-chats`), so a UI test never touches the real
-/// `msgr.sqlite` or the real Keychain.
+/// invariant. MSGR-4.21-IOS: it lives in the App Group container, shared with the Notification Service Extension (a
+/// second process, AppEnvironment+SharedContainer.swift). In a DEBUG UI-test launch it is a throwaway SQLCipher file
+/// in a fresh temporary directory, keyed through the in-memory keychain and optionally seeded (`-msgr-ui-test-chats`),
+/// so a UI test never touches the real `msgr.sqlite` or the real Keychain.
 struct AppEnvironment: Sendable {
     let baseURL: URL
     let keychain: any KeychainStoring
@@ -55,6 +56,8 @@ struct AppEnvironment: Sendable {
     /// The one in-flight set every `AttachmentDownloader` shares (delivery's and each conversation screen's), so
     /// overlapping download passes fetch each file once.
     let attachmentDownloads = AttachmentDownloadClaims()
+    /// The cross-process lock live delivery processes every envelope under (MSGR-4.21-IOS); nil without the container.
+    var deliveryLock: CrossProcessLock? = AppEnvironment.makeDeliveryLock()
 
     /// Removes expired disappearing messages' files from `attachmentStore` (every store that runs `deleteExpired`).
     var attachmentFiles: any AttachmentFileRemoving {
@@ -351,21 +354,31 @@ extension AppEnvironment {
         // MSGR-5.3-IOS: what expired while the app was closed is deleted inside the one open, before any consumer
         // (the chat list first) can read it. MSGR-11.25-IOS: then the files no row names any more (an earlier removal
         // that failed after its commit) — inside the open, before anything in this process can be writing a new one.
+        // MSGR-4.21-IOS: the store lives in the App Group container; an older install's Application Support files are
+        // moved there first (idempotent, re-run until it succeeds), and no container is a loud failure, never a
+        // fallback.
         return LaunchDatabase { () throws(MsgrStorageError) in
-            let database = try MsgrDatabase.open(at: MsgrDatabase.defaultURL(), keychain: keychain)
+            let root = try SharedContainer.url()
+            try migrateLegacyStore(into: root)
+            let database = try MsgrDatabase.open(at: SharedContainer.databaseURL(in: root), keychain: keychain)
             ExpiryJob.purge(database, attachmentFiles: files, now: Date())
             files.removeOrphans(in: database, now: Date())
             return database
         }
     }
 
+    /// The real Keychain in the app + extension's shared access group (MSGR-4.21-IOS), its older items moved to
+    /// AfterFirstUnlockThisDeviceOnly at every launch until all are (`KeychainAccessibilityMigration`: in place,
+    /// idempotent; an item still unreadable on a locked phone is retried at the next launch).
     private static func makeKeychain() -> any KeychainStoring {
         #if DEBUG
             if let keychain = UITestLaunchMode.keychain() {
                 return keychain
             }
         #endif
-        return MsgrKeychain()
+        let keychain = MsgrKeychain(accessGroup: MsgrKeychain.sharedAccessGroup)
+        KeychainAccessibilityMigration.run(on: keychain)
+        return keychain
     }
 }
 

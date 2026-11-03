@@ -24,4 +24,24 @@ final class InfoPlistTests: XCTestCase {
             XCTAssertFalse(usage.contains("Signal"), "msgr must not use the Signal name")
         }
     }
+
+    /// MSGR-4.21-IOS: the app that ships embeds the Notification Service Extension, built as one, with the app's
+    /// build number (App Store Connect rejects an extension whose version differs from its app's).
+    func testTheAppEmbedsTheNotificationServiceExtension() throws {
+        let plugIns = try XCTUnwrap(Bundle.main.builtInPlugInsURL, "Msgr.app has no PlugIns directory")
+        let appex = try XCTUnwrap(
+            Bundle(url: plugIns.appendingPathComponent("NotificationService.appex")),
+            "Msgr.app does not embed NotificationService.appex"
+        )
+        let extensionInfo = try XCTUnwrap(appex.object(forInfoDictionaryKey: "NSExtension") as? [String: Any])
+        XCTAssertEqual(
+            extensionInfo["NSExtensionPointIdentifier"] as? String,
+            "com.apple.usernotifications.service"
+        )
+        XCTAssertEqual(appex.bundleIdentifier, "com.jonathanecole.msgr.NotificationService")
+        XCTAssertEqual(
+            appex.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
+            Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        )
+    }
 }

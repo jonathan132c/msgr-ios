@@ -1,34 +1,71 @@
-# Generic remote message alerts
+# Remote message alerts
 
 The upgraded app registers `alertNotifications: true` with its ordinary APNs
-token. The matching relay can then send a visible generic `msgr` / `New message`
-alert. iOS displays it without running the main app, opening the encrypted
-database, or reading protected keys. Keys remain `WhenUnlockedThisDeviceOnly`.
-No App Group, shared keychain or notification extension is needed for this
-generic alert. Rich previews in a separate extension are outside this change.
+token. The matching relay then sends a visible, mutable `msgr` / `New message`
+alert carrying `msgr.remote-alert: true` and no message content.
 
-The alert carries `msgr.remote-alert: true`. The app delegate passes that signal
-to the production drain, which still decrypts, stores and acknowledges messages
-but suppresses a second local banner for the duration of the drain. Silent
-pushes and background socket delivery retain their local notification path.
-Generic-alert taps open Chats once the authenticated tabs are available; local
-notification taps still resolve the existing message's conversation.
+## Notification Service Extension (MSGR-4.21-IOS)
+
+Before iOS shows that alert it runs the app's Notification Service Extension
+(`NotificationService.appex`, all of it in the `MsgrNotificationService`
+package library). The extension:
+
+1. hands any push without the marker back untouched;
+2. reads the registration and `dbKey` from the shared keychain access group
+   (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so this works while the
+   phone is locked after its first unlock) and opens the App Group's existing
+   `msgr.sqlite` with its own connection (WAL mode; it never creates the file);
+3. drains `GET /messages` through the app's own `DeliveryCoordinator` and
+   `EnvelopeProcessor` — decrypt, one transaction, ack only after commit —
+   processing each envelope under the App Group's `CrossProcessLock`, which the
+   app's delivery takes too, so the two processes never decrypt the same
+   envelope; it skips a call or own-device sync envelope, unacked (only the
+   app can act on those), goes on with the later envelopes, and downloads no
+   attachment;
+4. rewrites the alert: title = the conversation's title, body = the newest
+   decrypted text ONLY when "Show message text" is stored on and the stored App
+   lock flag is off (the same fail-closed `NotificationPreviewGate` the app
+   uses; an extension has no lock controller, so an enabled lock counts as
+   requiring authentication), else "New message"; `threadIdentifier` = the
+   title; `userInfo` = the stored message's random local id ONLY, so a tap opens
+   that conversation through `NotificationRoute` (after unlock under App lock);
+5. marks the message it announced as extension-notified, so the app never posts
+   a second banner for it (a stored message it did not name is never marked).
+
+The lock covers only the duplicate check, decrypt and commit: it is released
+before the delivery receipt goes over the network. With the text hidden (App
+lock on, or "Show message text" off), the newest stored message names the
+notification; the title is still the conversation's — App lock hides the text,
+not the sender (docs/notification-extension.md).
+
+Expiry (`serviceExtensionTimeWillExpire`) and every failure — no container, no
+registration or key readable, no database, the app holding the lock past the
+3 s wait, a network or storage failure, an undecryptable envelope, nothing
+stored — hand back the ORIGINAL generic alert unchanged; its tap opens Chats.
+Nothing is dropped (what was not acked stays queued for the app) and nothing in
+the extension logs (SwiftLint `no_logging_in_notification_service`).
+
+## The app's own banner
+
+The app delegate still passes the alert signal to the production drain when the
+app runs. If the app drained an alert push's message first, it posts the text
+banner silently beside the generic alert while a preview is allowed (MSGR-4.20-IOS);
+the extension then finds nothing and shows the original alert. Silent pushes and
+background socket delivery keep their local notification path. The app
+re-fetches its live lists on every foreground (`MsgrDatabase.notifyExternalChanges`),
+so what the extension stored shows at once, exactly once.
 
 The token request falls back to the legacy body if an older server rejects the
 new capability. Deploy the server before distributing the new TestFlight build.
-Until a phone installs and opens that build, it retains silent-only delivery.
+Until a phone installs and opens that build, it retains silent-only delivery
+(and its store has not moved to the App Group yet, so the extension shows the
+generic alert).
 
-Automated checks exercise real encrypted messages through the production drain,
-the actual token-upload wire body, legacy fallback, duplicate suppression and
-tap routing. These do not establish production APNs display on a physical phone.
-Before declaring the release fixed, check the actual TestFlight build on a phone:
-
-1. Grant notification permission and open msgr once to register its token.
-2. Background it beyond the socket grace, lock the phone, then send a message
-   from an authorized test account. Verify one generic alert appears.
-3. Tap it, unlock and verify Chats opens and the message decrypts exactly once.
-4. Repeat while unlocked on the Home Screen and after a user force-quit.
-5. Verify receipt/typing traffic creates no visible message alert.
+Automated checks exercise real encrypted messages through the extension's
+production entry point and the app's drain, the token-upload wire body, legacy
+fallback, duplicate suppression and tap routing. They do not establish APNs
+display on a physical phone: see "MSGR-4.21-IOS — locked-device preview" in
+docs/manual-tests.md. Security tradeoff: docs/notification-extension.md.
 
 OS notification permission, Focus and system delivery policy still apply. Apple
 does not guarantee delivery of silent background notifications:

@@ -1,4 +1,5 @@
 import Foundation
+import MsgrNotificationService
 import Observation
 
 /// Holds a notification tap until the authenticated, unlocked tabs can resolve it in the encrypted store.
@@ -7,7 +8,8 @@ import Observation
 @MainActor
 final class NotificationRoute {
     static let shared = NotificationRoute()
-    nonisolated static let messageKey = "msgr.local-message-id"
+    /// The key the app's banners and the Notification Service Extension's rewrites both carry (MSGR-4.21-IOS).
+    nonisolated static let messageKey = NotificationPayload.localMessageIDKey
 
     private(set) var pendingMessageID: String?
     private(set) var pendingInboxRequest: UUID?

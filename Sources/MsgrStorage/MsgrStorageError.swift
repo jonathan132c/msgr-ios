@@ -48,4 +48,14 @@ public enum MsgrStorageError: Error, Equatable, Sendable {
     case invalidReaction
     /// Reading the chat list failed in the database (the observation stops; the caller may restart it).
     case readFailed
+    /// MSGR-4.21-IOS: the App Group container (`group.com.jonathanecole.msgr`) could not be resolved — an unentitled or
+    /// mis-signed build. Thrown LOUDLY instead of falling back to Application Support, where the Notification Service
+    /// Extension could never read the store. Nothing was opened, moved or created.
+    case sharedContainerUnavailable
+    /// MSGR-4.21-IOS: `msgr.sqlite` does not exist and the caller may not create it (the Notification Service
+    /// Extension: an empty database it made would hide the app's real one from its first-launch migration).
+    case databaseMissing
+    /// MSGR-4.21-IOS: a file of the one-time Application Support → App Group move could not be moved. The source is
+    /// left in place, so the next launch re-runs the move; nothing is deleted before its copy is complete.
+    case couldNotMigrateFiles
 }

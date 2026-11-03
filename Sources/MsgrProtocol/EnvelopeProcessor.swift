@@ -112,13 +112,22 @@ public actor EnvelopeProcessor {
     /// other content, or a sync that does not decrypt, is only recorded as processed (`.applied(.ignored)`). A
     /// `sentSync` in any other envelope type (so from any other aci) is never applied as ours: it becomes an
     /// Unsupported row like any unknown kind.
-    public func process(_ envelope: IncomingEnvelope) async throws(EnvelopeFailure) -> EnvelopeOutcome {
+    ///
+    /// `committed` (MSGR-4.21-IOS) runs once the envelope's one transaction committed (or found it a duplicate) and
+    /// BEFORE any network or hand-off work after it — the delivery receipt, a call step — so a caller holding a
+    /// cross-process lock for the decrypt and commit can release it there. It does not run when the transaction threw.
+    public func process(
+        _ envelope: IncomingEnvelope,
+        committed: @Sendable () -> Void = {}
+    ) async throws(EnvelopeFailure) -> EnvelopeOutcome {
         if envelope.type == Self.syncType, !isOwnAccount(envelope) {
             throw .unsupportedEnvelopeType
         }
         let applied: IncomingApplyOutcome
         let timestamp: Int64?
-        switch try applyAtomically(envelope) {
+        let atomic = try applyAtomically(envelope)
+        committed()
+        switch atomic {
         case .droppedFromBlocked:
             return .droppedFromBlocked
         case let .handOff(handOff):
@@ -325,73 +334,6 @@ public actor EnvelopeProcessor {
         do {
             return try body()
         } catch {
-            throw .storage
-        }
-    }
-}
-
-// MARK: - Decryption
-
-extension EnvelopeProcessor {
-    private func decrypt(
-        _ envelope: IncomingEnvelope,
-        from source: ProtocolAddress,
-        to local: ProtocolAddress,
-        context: StoreContext
-    ) throws(EnvelopeFailure) -> Data {
-        do {
-            var type = envelope.type
-            // Only an own-device sync is bound to this device's identity key; nil for any other type.
-            var ownIdentity: Data?
-            if type == Self.syncType {
-                let sync = try syncCiphertext(envelope, context: context)
-                type = sync.type
-                ownIdentity = sync.ownIdentity
-            } else if type == CallEnvelope.type {
-                // MSGR-8.3-IOS: like `sync`, the type does not say which ciphertext it carries.
-                type = (try? PreKeySignalMessage(bytes: envelope.content)) == nil ? "ciphertext" : "prekey"
-            }
-            let plaintext: Data
-            switch type {
-            case "prekey":
-                plaintext = try signalDecryptPreKey(
-                    message: PreKeySignalMessage(bytes: envelope.content),
-                    from: source,
-                    localAddress: local,
-                    sessionStore: store,
-                    identityStore: store,
-                    preKeyStore: store,
-                    signedPreKeyStore: store,
-                    kyberPreKeyStore: store,
-                    context: context
-                )
-            case "ciphertext":
-                plaintext = try signalDecrypt(
-                    message: SignalMessage(bytes: envelope.content),
-                    from: source,
-                    to: local,
-                    sessionStore: store,
-                    identityStore: store,
-                    context: context
-                )
-            default:
-                throw EnvelopeFailure.unsupportedEnvelopeType
-            }
-            // A SignalMessage carries no identity key: the session's stored one must be this device's too. Throwing
-            // here, inside the envelope's transaction, rolls the ratchet advance back.
-            if let ownIdentity, try store.identity(for: source, context: context)?.serialize() != ownIdentity {
-                throw EnvelopeFailure.decryptionFailed
-            }
-            return plaintext
-        } catch let failure as EnvelopeFailure {
-            throw failure
-        } catch is SignalError {
-            // LibSignalClient refused the ciphertext itself (bad MAC, unknown prekey, replayed counter): poison.
-            throw .decryptionFailed
-        } catch {
-            // LibSignalClient rethrows a store callback's own error unchanged, so anything that is not a SignalError
-            // came from the stores (a Keychain read while the device is locked, a database failure). That is
-            // transient: the envelope must stay unrecorded and unacked so it still decrypts once the store recovers.
             throw .storage
         }
     }

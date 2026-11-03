@@ -24,6 +24,13 @@ settings:
     # MSGR-6.3-IOS: the host of MSGR_BASE_URL, for the invite links' universal-link entitlement (<base>/g/<linkId>).
     # Keep it equal to MSGR_BASE_URL's host; the server must serve the matching apple-app-site-association file.
     MSGR_APPLINKS_HOST: chat.3-135-66-6.sslip.io
+    # The build number TestFlight requires to rise on every upload: testflight.yml passes
+    # CURRENT_PROJECT_VERSION=<run number>.<run attempt>; the plists read it. Project-level (MSGR-4.21-IOS) so the app
+    # and its Notification Service Extension always carry the SAME build and version, as App Store Connect requires.
+    CURRENT_PROJECT_VERSION: "1"
+    # Local development version. TestFlight CI overrides this with <major>.<run>.<attempt>;
+    # BuildInfo reads the installed plist so the app reports that same release version.
+    MARKETING_VERSION: "0.1.0"
 targets:
   Msgr:
     type: application
@@ -35,23 +42,36 @@ targets:
     dependencies:
       - package: Msgr
         products:
-          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrConversationFeature, MsgrCallFeature, MsgrAppShell]
+          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrConversationFeature, MsgrCallFeature, MsgrNotificationService, MsgrAppShell]
       # MSGR-8.3-IOS: the WebRTC peer connections the shell's call coordinator drives (ShellView(callMedia:)).
       - target: MsgrCalls
       # MsgrCalls loads this dynamic runtime; the application must embed and sign it itself.
       - package: WebRTC
         product: WebRTC
-    # No keychain-access-groups entitlement: generic-password items in the app's default access group need none.
+      # MSGR-4.21-IOS: the Notification Service Extension, built and embedded in Msgr.app/PlugIns (an app-extension
+      # dependency embeds by default), so `make gate`'s build-for-testing and the TestFlight archive both carry it.
+      - target: NotificationService
     # Push Notifications (MSGR-4.7-IOS): xcodegen generates App/Msgr.entitlements (gitignored, like Info.plist) with
     # the APNs environment. The App ID must have the Push Notifications capability enabled for signing to succeed.
     # Invite links (MSGR-6.3-IOS): Associated Domains registers applinks for the server host, so <base>/g/<linkId>
     # opens the app (ShellView.onOpenURL -> POST /groups/join/{linkId}); the App ID needs the capability too.
+    # MSGR-4.21-IOS: the App Group (the encrypted store, attachments and delivery lock live in its container) and the
+    # keychain access group the app SHARES with the extension, `.shared` (the dbKey and identity material it decrypts
+    # with). The app's own group comes FIRST, so it stays the app's default: the secure-backup keys (and any item that
+    # names no group) live there, out of the extension's reach. Both App IDs (com.jonathanecole.msgr,
+    # com.jonathanecole.msgr.NotificationService) have App Groups enabled with this group on team C7NXXNYHK8;
+    # scripts/check_extension_plist.sh asserts the entitlements on both targets.
     entitlements:
       path: App/Msgr.entitlements
       properties:
         aps-environment: development
         com.apple.developer.associated-domains:
           - applinks:$(MSGR_APPLINKS_HOST)
+        com.apple.security.application-groups:
+          - group.com.jonathanecole.msgr
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.jonathanecole.msgr
+          - $(AppIdentifierPrefix)com.jonathanecole.msgr.shared
     settings:
       base:
         SWIFT_VERSION: "6.0"
@@ -62,12 +82,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         # App/Assets.xcassets/AppIcon.appiconset; actool writes CFBundleIconName into the built Info.plist.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        # The build number TestFlight requires to rise on every upload: testflight.yml passes
-        # CURRENT_PROJECT_VERSION=<run number>.<run attempt>; the plist below reads it.
-        CURRENT_PROJECT_VERSION: "1"
-        # Local development version. TestFlight CI overrides this with <major>.<run>.<attempt>;
-        # BuildInfo reads the installed plist so the app reports that same release version.
-        MARKETING_VERSION: "0.1.0"
+        # CURRENT_PROJECT_VERSION / MARKETING_VERSION: project-level settings (above), shared with the extension.
     info:
       path: App/Info.plist
       properties:
@@ -137,6 +152,49 @@ targets:
         SWIFT_STRICT_CONCURRENCY: complete
         PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.calls
         GENERATE_INFOPLIST_FILE: YES
+  # MSGR-4.21-IOS: the Notification Service Extension. It receives the relay's mutable alert push (msgr.remote-alert),
+  # drains the mailbox through the app's own DeliveryCoordinator into the App Group's shared database and rewrites the
+  # alert with the conversation title and — only when "Show message text" is on and App lock is off — the decrypted
+  # text. Its only source is the thin principal-class shim in NotificationServiceExtension/; every behaviour is the
+  # MsgrNotificationService package library (swift test-covered). It links no MsgrAppShell (no SwiftUI screens, no
+  # WebRTC: the extension has ~24 MB). Signed by the same automatic ASC signing as the app (the TestFlight archive's
+  # -allowProvisioningUpdates mints its profile). Its Info.plist and entitlements are generated and gitignored.
+  NotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NotificationServiceExtension
+    dependencies:
+      - package: Msgr
+        products: [MsgrNotificationService]
+    entitlements:
+      path: NotificationServiceExtension/NotificationService.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.jonathanecole.msgr
+        # Only the shared group: never the app's own, so the extension cannot read the secure-backup keys.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.jonathanecole.msgr.shared
+    info:
+      path: NotificationServiceExtension/Info.plist
+      properties:
+        CFBundleDisplayName: msgr
+        # Must equal the app's: App Store Connect rejects an extension whose build or version differs from its app.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        # The relay the extension pulls from (refused unless https, like the app's).
+        MSGR_BASE_URL: $(MSGR_BASE_URL)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.NotificationService
+        TARGETED_DEVICE_FAMILY: "1"
+        # CURRENT_PROJECT_VERSION / MARKETING_VERSION come from the project-level settings (one declaration each, shared
+        # with the app; the TestFlight archive overrides both for every target), so the extension always matches.
   # App-hosted unit tests: run inside Msgr.app so the bundled fonts are registered and the real (data-protection)
   # Keychain is reachable — KeychainAttributeTests reads back what MsgrKeychain wrote. Kept out of Package.swift
   # so `swift test` stays simulator-free.

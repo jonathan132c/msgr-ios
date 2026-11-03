@@ -110,7 +110,9 @@ extension AppEnvironment {
             onNewText: hooks.onNewText,
             onReplaced: hooks.onReplaced,
             profiles: profileParts?.refresher,
-            onAttachmentAcked: hooks.onAttachmentAcked
+            // MSGR-4.21-IOS: the Notification Service Extension drains the same mailbox; one envelope at a time across
+            // both processes (`envelopeLock`), so neither decrypts what the other is processing.
+            onAttachmentAcked: hooks.onAttachmentAcked, envelopeLock: deliveryLock
         )
         return DeliveryModel.Parts(
             coordinator: coordinator,

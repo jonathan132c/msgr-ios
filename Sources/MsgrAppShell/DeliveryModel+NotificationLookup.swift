@@ -36,6 +36,15 @@ extension DeliveryModel {
     ) async -> String {
         await Task.detached { ConversationPresenter.name(lookup(messageID)) }.value
     }
+
+    /// MSGR-4.21-IOS: whether the Notification Service Extension already announced `messageID`, read OFF the main
+    /// actor; an unreadable answer (nil) is "not announced", so a message is never left without any notification.
+    nonisolated static func extensionNotified(
+        messageID: String,
+        lookup: @escaping @Sendable (String) -> Bool?
+    ) async -> Bool {
+        await Task.detached { lookup(messageID) == true }.value
+    }
 }
 
 /// Resumes one continuation exactly once, for whichever of several racers finishes first.

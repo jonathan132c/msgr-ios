@@ -11,7 +11,12 @@ import Security
 ///   anything is created, opened or written; a Keychain READ error is `.keychainUnavailable`, never "no key".
 /// - Every connection sets the key first, then `PRAGMA cipher_memory_security = ON`, and the key is verified by a read
 ///   before the database is handed out, so a wrong key fails at open, not at first use.
-/// - One serialized `DatabaseQueue` (no pool, no WAL sidecars): every read and write goes through one queue.
+/// - One serialized `DatabaseQueue` per process (no pool): every read and write of that process goes through it.
+/// - MSGR-4.21-IOS: the file lives in the App Group container (`SharedContainer`) and is shared by TWO processes, the
+///   app and its Notification Service Extension. It is in WAL mode (`msgr.sqlite-wal` / `-shm` sidecars: a reader
+///   never blocks the other process's writer) and every connection sets `busy_timeout` (`busyTimeoutMilliseconds`), so
+///   a write waits for the other process's transaction instead of failing at once. Which process decrypts an envelope
+///   is decided by `CrossProcessLock`, not by the database. `openExisting` never creates the file (the extension).
 /// - Migrations are forward-only (`MsgrMigrations`) and run at open.
 /// - On iOS the file carries `FileProtectionType.completeUntilFirstUserAuthentication`, set after migrations at every
 ///   open; if it cannot be set, open throws `.couldNotProtectFile` and no database is handed out.
@@ -20,8 +25,11 @@ public final class MsgrDatabase: Sendable {
     /// The required `dbKey` length in bytes.
     public static let keyLength = 32
 
-    /// The file name under Application Support.
+    /// The file name under the App Group container (under Application Support before MSGR-4.21-IOS).
     public static let fileName = "msgr.sqlite"
+
+    /// How long a connection waits for the other process's write before failing with SQLITE_BUSY.
+    public static let busyTimeoutMilliseconds = 5000
 
     /// The serialized connection. LibSignal inside a transaction must use protocolTransaction and its scoped context,
     /// so every callback reuses this connection instead of re-entering the queue.
@@ -38,19 +46,10 @@ public final class MsgrDatabase: Sendable {
         self.migrationsAppliedAtOpen = migrationsAppliedAtOpen
     }
 
-    /// `Application Support/msgr.sqlite`, creating the Application Support directory when absent.
+    /// `msgr.sqlite` in the App Group container (MSGR-4.21-IOS); `.sharedContainerUnavailable` without the
+    /// entitlement — never a fallback to Application Support.
     public static func defaultURL() throws(MsgrStorageError) -> URL {
-        do {
-            let directory = try FileManager.default.url(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask,
-                appropriateFor: nil,
-                create: true
-            )
-            return directory.appendingPathComponent(fileName, isDirectory: false)
-        } catch {
-            throw .couldNotOpenDatabase
-        }
+        try SharedContainer.databaseURL(in: SharedContainer.url())
     }
 
     /// Opens (creating when new) the encrypted database at `url`, keyed from `keychain`'s `dbKey`; see the type's
@@ -58,6 +57,29 @@ public final class MsgrDatabase: Sendable {
     /// throws `.couldNotProtectFile` instead of handing out an unprotected database.
     public static func open(at url: URL, keychain: any KeychainStoring) throws(MsgrStorageError) -> MsgrDatabase {
         try open(at: url, keychain: keychain, protectFile: protectFile(at:))
+    }
+
+    /// MSGR-4.21-IOS: opens the database at `url` only when the file already exists (`.databaseMissing` otherwise,
+    /// before the Keychain is read or anything is created) — the Notification Service Extension's open: an empty
+    /// database it made would sit where the app's first launch after the upgrade moves the real one.
+    public static func openExisting(
+        at url: URL,
+        keychain: any KeychainStoring
+    ) throws(MsgrStorageError) -> MsgrDatabase {
+        guard FileManager.default.fileExists(atPath: url.path) else { throw .databaseMissing }
+        return try open(at: url, keychain: keychain)
+    }
+
+    /// MSGR-4.21-IOS: another process (the Notification Service Extension) may have committed to this file. GRDB
+    /// observes only its own connection's writes, so this tells every live observation over this database to fetch
+    /// again (the chat list and an open conversation show what the extension stored). Call when the app comes to the
+    /// foreground.
+    public func notifyExternalChanges() throws(MsgrStorageError) {
+        do {
+            try queue.write { db in try db.notifyChanges(in: .fullDatabase) }
+        } catch {
+            throw .readFailed
+        }
     }
 
     /// `open(at:keychain:)` with the file-protection step injected, so tests can drive its failure on macOS, where
@@ -72,9 +94,14 @@ public final class MsgrDatabase: Sendable {
         let key = try databaseKey(keychain: keychain, fileExists: fileExisted)
 
         var configuration = Configuration()
+        configuration.busyMode = .timeout(TimeInterval(busyTimeoutMilliseconds) / 1000)
         configuration.prepareDatabase { db in
             try db.usePassphrase(key)
             try db.execute(sql: "PRAGMA cipher_memory_security = ON")
+            // MSGR-4.21-IOS: two processes share the file (see the invariants). The key comes first: SQLCipher reads
+            // nothing before it, and the journal mode is stored in the (encrypted) file itself.
+            try db.execute(sql: "PRAGMA busy_timeout = \(busyTimeoutMilliseconds)")
+            try db.execute(sql: "PRAGMA journal_mode = WAL")
         }
 
         let queue: DatabaseQueue
@@ -103,13 +130,17 @@ public final class MsgrDatabase: Sendable {
         return MsgrDatabase(queue: queue, migrationsAppliedAtOpen: applied)
     }
 
-    /// Gives the file at `url` `FileProtectionType.completeUntilFirstUserAuthentication` on iOS; a no-op elsewhere.
+    /// Gives the file at `url` — and its WAL sidecars when present (MSGR-4.21-IOS) —
+    /// `FileProtectionType.completeUntilFirstUserAuthentication` on iOS; a no-op elsewhere.
     static func protectFile(at url: URL) throws {
         #if os(iOS)
-            try FileManager.default.setAttributes(
-                [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
-                ofItemAtPath: url.path
-            )
+            let sidecars = [url.path + "-wal", url.path + "-shm"].filter { FileManager.default.fileExists(atPath: $0) }
+            for path in [url.path] + sidecars {
+                try FileManager.default.setAttributes(
+                    [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication],
+                    ofItemAtPath: path
+                )
+            }
         #endif
     }
 

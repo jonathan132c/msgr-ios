@@ -778,7 +778,60 @@ read and write with `errSecInteractionNotAllowed`, as `WhenUnlockedThisDeviceOnl
 the Keychain, so `DeliveryHub.resolve()` builds no model and only the relay's generic alert shows (`MsgrAppDelegate`).
 The owner decided on 2026-11-01 that this case stays generic (the board's decision record for MSGR-4.20-IOS):
 showing text there would need a Notification Service Extension with a shared keychain / App Group and a weaker
-Keychain class — a security-posture change with its own security review, not part of this bug fix.
+Keychain class — a security-posture change with its own security review, not part of this bug fix. MSGR-4.21-IOS is
+that change (below; docs/notification-extension.md records the security tradeoff).
+
+## MSGR-4.21-IOS — locked-device preview
+
+The Notification Service Extension (`NotificationService.appex`, MsgrNotificationService's `NotificationServiceCore`)
+receives the relay's mutable alert push (`msgr.remote-alert`, MSGR-1.16-SERVER), drains the mailbox through the app's own
+`DeliveryCoordinator` into the App Group's shared database, and rewrites the alert before iOS shows it — so the text
+shows even with the app swiped away and the phone locked after its first unlock. On every `swift test`, through the
+production `didReceive(_:withContentHandler:)` over real sealed envelopes: `NotificationServiceCoreTests` (text + title,
+newest text, the tap's metadata and route, no duplicate app banner), `ExtensionPreviewGateTests` (previews off, App lock
+on, unreadable settings: "New message", the text nowhere) and `ExtensionFailurePathTests` (expiry, no key, no
+registration, no container, database busy, network error, undecryptable envelope, a call left to the app: the original
+alert unchanged). The migration of an existing install is `SharedContainerMigrationTests` +
+`KeychainAccessibilityMigrationTests` (and the app-hosted `KeychainAttributeTests` on the real Keychain). The tap itself
+is driven in the simulator by `NotificationTapUITests`: the extension's rewritten metadata, built by the same
+`MessageNotificationContent` builder, handed to the app delegate's own tap handler from a cold launch and from a
+suspended app, with and without the app lock — it opens that message's conversation (after Unlock when locked). A
+simulator cannot receive the APNs push or show the system banner, so this section is the device half; the delivery lane
+does not execute it.
+
+**Preconditions**
+
+- A TestFlight build of this change installed over the previous build (so the upgrade migration runs), opened once and
+  unlocked, notification permission granted, "Show message text" on, App lock off.
+- The server's alert-push sender enabled with `mutable-content: 1` (MSGR-1.16-SERVER), the phone's token registered with
+  `alertNotifications: true`, and a second registered account (another phone, or the simulator) that has an accepted
+  conversation with the phone.
+
+**Actions**
+
+1. Open the app on the phone once after installing the build; check every existing conversation and photo still opens
+   (the database, attachments and Keychain items moved to the App Group / new class).
+2. Swipe the app away in the app switcher. Lock the phone with the side button and leave it locked (after the first
+   unlock since boot).
+3. From the second account send `nse locked preview`.
+4. Without unlocking, look at the lock screen. Then tap the notification, unlock, and observe which screen opens.
+5. Swipe the app away again, turn the phone's App lock ON in msgr first (then swipe away and lock), and send
+   `nse locked hidden`.
+6. Turn App lock off and **Show message text** off, swipe away, lock, and send `nse previews off`; tap it after unlock.
+7. Open the app and look at the conversation and the chat list.
+
+**Expected observation**
+
+- Step 3/4: one notification titled with the sender's name whose text is `nse locked preview` on the locked screen
+  (one sound); the tap opens that conversation directly after unlock — from a cold launch.
+- Step 5 and 6: one notification titled with the sender's conversation name whose body reads "New message" (App lock
+  hides the text, not who sent it — docs/notification-extension.md); `nse locked hidden` / `nse previews off` appear
+  nowhere in it; the tap still opens that conversation (after unlock, behind the app lock in step 5).
+- Step 7: each of the three messages shows exactly once, with no second banner posted by the app for any of them.
+
+**Evidence:** UNVERIFIED — no physical-device run was possible from the delivery lane (it has no iPhone, TestFlight
+build, APNs or second account). Record here the TestFlight build number, the date, the iOS version and the observed
+result of steps 1–7 once the device run is done; until then this criterion stays pending.
 
 ## MSGR-7.3-IOS — link via the desktop-link mock
 

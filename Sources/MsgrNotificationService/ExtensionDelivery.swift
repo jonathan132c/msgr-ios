@@ -1,0 +1,138 @@
+import Foundation
+import MsgrAPI
+import MsgrProtocol
+import MsgrRegistration
+import MsgrSecurity
+import MsgrStorage
+
+/// What the extension shows instead of the relay's generic alert: already gated (MSGR-4.21-IOS).
+public struct NotificationRewrite: Equatable, Sendable {
+    /// The conversation's title ("Unknown" when untitled).
+    public let title: String
+    /// The decrypted text, ONLY when the preview gate allowed it; nil keeps "New message".
+    public let preview: String?
+    /// The stored message's random local id — the tap route, whether or not the text is shown.
+    public let messageID: String
+}
+
+/// One run of the extension's delivery (MSGR-4.21-IOS): the app's OWN pull path — `DeliveryCoordinator` →
+/// `EnvelopeProcessor` → `MessageStore`, `GET /messages`, decrypt, one transaction, ack only after commit — over the
+/// shared database, built lean: no socket, no call coordinator, no attachment download, no profile fetch, so it fits
+/// the extension's ~24 MB.
+///
+/// Invariants:
+/// - Answers nil — the caller shows the ORIGINAL alert — whenever anything is missing or fails: no container, no
+///   registration or key readable yet, no database (never created here: `openExisting`), the lock held by the app past
+///   the timeout, a network or storage failure, a run stopped by expiry, or nothing stored (an undecryptable envelope,
+///   a duplicate). Nothing is dropped: what was not acked stays queued for the app.
+/// - Every envelope is processed under the App Group's `CrossProcessLock`, shared with the app's coordinator.
+/// - Only `prekey` / `ciphertext` envelopes are processed: the drain skips a call or own-device sync envelope, which
+///   only the app can act on (a call must ring through CallKit), leaving it unacked, and goes on with later envelopes.
+/// - Only the message the rewrite announces is marked extension-notified in the store, so the app posts no second
+///   banner for it; a message stored but not named (an older one, another conversation's) is never marked as shown.
+/// - The preview is the shared fail-closed gate over the STORED settings: "Show message text" and the App lock flag (an
+///   extension has no `AppLockController`, so an enabled lock counts as requiring authentication, as at a cold launch).
+/// - Nothing here logs.
+public actor ExtensionDelivery {
+    /// The envelope types the extension processes; anything else is left to the app.
+    public static let processedTypes: Set<String> = ["prekey", "ciphertext"]
+
+    private let environment: NotificationServiceEnvironment
+    private var coordinator: DeliveryCoordinator?
+    private var stopped = false
+
+    public init(environment: NotificationServiceEnvironment) {
+        self.environment = environment
+    }
+
+    /// Stops the run at its next envelope boundary (the extension's time is about to expire); `run` then answers nil.
+    public func stop() async {
+        stopped = true
+        await coordinator?.stopDrain()
+    }
+
+    /// Drains, stores and decides the rewrite; nil means "show the original alert".
+    public func run() async -> NotificationRewrite? {
+        guard !stopped,
+              let root = try? environment.containerRoot(),
+              case let .registered(credential) = CredentialStore(keychain: environment.keychain).launchState(),
+              let client = environment.makeClient(credential),
+              let database = try? MsgrDatabase.openExisting(
+                  at: SharedContainer.databaseURL(in: root),
+                  keychain: environment.keychain
+              )
+        else { return nil }
+        let messages = MessageStore(database: database)
+        let coordinator = makeCoordinator(
+            database: database, messages: messages, client: client, credential: credential, root: root
+        )
+        self.coordinator = coordinator
+        guard !stopped,
+              let drained = try? await coordinator.drain(budget: environment.drainBudget),
+              !stopped
+        else { return nil }
+        let preferences = PreferencesStore(database: database)
+        guard let rewrite = Self.rewrite(for: drained.newTexts, messages: messages, preferences: preferences),
+              (try? messages.markExtensionNotified(messageIDs: [rewrite.messageID])) != nil
+        else { return nil }
+        return rewrite
+    }
+
+    private func makeCoordinator(
+        database: MsgrDatabase,
+        messages: MessageStore,
+        client: MsgrClient,
+        credential: DeviceCredential,
+        root: URL
+    ) -> DeliveryCoordinator {
+        let store = MsgrSignalProtocolStore(database: database, keychain: environment.keychain)
+        let processor = EnvelopeProcessor(
+            store: store,
+            messages: messages,
+            sender: MessageSender(store: store, messages: messages, client: client),
+            localAci: credential.aci,
+            localDeviceId: credential.deviceId
+        )
+        return DeliveryCoordinator(
+            processor: processor,
+            messages: messages,
+            client: client,
+            envelopeLock: CrossProcessLock(url: SharedContainer.deliveryLockURL(in: root)),
+            lockTimeout: environment.lockTimeout,
+            deferEnvelope: { !Self.processedTypes.contains($0.type) }
+        )
+    }
+
+    /// The newest stored message decides the notification. Only when the gate could show text at all ("Show message
+    /// text" on AND App lock off) does the newest one WITH text decide instead — a hidden text never moves the title
+    /// and tap route to an older message.
+    static func rewrite(
+        for stored: [String],
+        messages: MessageStore,
+        preferences: PreferencesStore
+    ) -> NotificationRewrite? {
+        guard let newest = stored.last else { return nil }
+        let previewsOn = try? preferences.readMessagePreviews()
+        let requiresAuthentication = (try? preferences.read())?.appLock
+        var chosen = newest
+        var text: String?
+        if previewsOn == true, requiresAuthentication == false {
+            for id in stored.reversed() {
+                if let candidate = try? messages.notificationPreview(messageID: id) {
+                    chosen = id
+                    text = candidate
+                    break
+                }
+            }
+        }
+        let allowed = NotificationPreviewGate.allows(
+            previewsOn: previewsOn, text: text, requiresAuthentication: requiresAuthentication
+        )
+        let title = try? messages.notificationTitle(messageID: chosen)
+        return NotificationRewrite(
+            title: title ?? NotificationPayload.untitled,
+            preview: allowed ? text : nil,
+            messageID: chosen
+        )
+    }
+}

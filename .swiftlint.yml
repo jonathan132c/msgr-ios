@@ -2,6 +2,7 @@ included:
   - Sources
   - Tests
   - App
+  - NotificationServiceExtension
   - AppTests
   - UITests
 excluded:
@@ -144,4 +145,19 @@ custom_rules:
       - doccomment
       - string
     message: "No logging in the recovery-key setup: the recovery key is shown once and never reaches a log."
+    severity: error
+  # MSGR-4.21-IOS: the Notification Service Extension decrypts message text, reads the dbKey and identity material and
+  # handles the local message id; neither its library nor its principal-class shim has a logging call at all.
+  # scripts/lint-selftest.sh proves it goes red.
+  no_logging_in_notification_service:
+    name: "No logging in the Notification Service Extension"
+    included:
+      - "Sources/MsgrNotificationService/.*\\.swift"
+      - "NotificationServiceExtension/.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in the Notification Service Extension: decrypted text, keys and message ids never reach a log."
     severity: error

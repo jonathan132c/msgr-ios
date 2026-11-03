@@ -68,6 +68,8 @@ jobs:
         run: make format-portability
       - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)
         run: xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist
+      - name: Notification Service Extension plist + App Group / keychain-group entitlements (MSGR-4.21-IOS)
+        run: sh scripts/check_extension_plist.sh
 
   simulator:
     env:
@@ -94,6 +96,8 @@ jobs:
           python3 scripts/ci/ui-tests.py --mode "$UI_TEST_MODE" --receipt build/ui-selection.json -- xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' -parallel-testing-enabled NO             -skipPackagePluginValidation -skipMacroValidation             -derivedDataPath build/SimulatorDerivedData -resultBundlePath build/simulator.xcresult CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
       - name: Verify required call frameworks in the simulator app
         run: python3 .github/testflight/check_call_frameworks.py build/SimulatorDerivedData/Build/Products/Debug-iphonesimulator/Msgr.app
+      - name: Verify the Notification Service Extension is embedded in the simulator app (MSGR-4.21-IOS)
+        run: sh scripts/check_extension_embedded.sh build/SimulatorDerivedData/Build/Products/Debug-iphonesimulator/Msgr.app
       - name: Simulator results
         if: always()
         uses: actions/upload-artifact@v4

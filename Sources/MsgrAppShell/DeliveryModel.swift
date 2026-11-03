@@ -35,6 +35,8 @@ protocol NewMessageNotifying: Sendable {
 ///   allowed preview posts the text banner, silently, beside the relay's generic alert; otherwise the generic alert
 ///   (no message content) stands alone. The generic alert is never removed: it stands for every message its push
 ///   brought, including ones this drain never notifies (not yet fetched, undecryptable, a locked first contact).
+/// - MSGR-4.21-IOS: a message the Notification Service Extension already announced (`extension_notified`) gets no
+///   banner here; each foreground re-fetches every live observation, since the extension writes from another process.
 /// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopPushDrain` (background-task expiry) ends it
 ///   early; either way what was stored is reported and the rest stays queued for the next drain.
 /// - An incoming attachment message is a new message like a text ("New message" only); its files are downloaded by
@@ -116,6 +118,8 @@ final class DeliveryModel {
     @ObservationIgnored private var profileLifecycle: Task<Void, Never>?
     /// The first foreground's permission check, for callers that must wait for it.
     @ObservationIgnored private(set) var permissionCheck: Task<Void, Never>?
+    /// The last foreground's re-read of what another process stored (MSGR-4.21-IOS), for callers that must wait for it.
+    @ObservationIgnored private(set) var externalRefresh: Task<Void, Never>?
 
     /// How long a push wake's drain may run: headroom inside the ~30 s iOS gives a content-available wake.
     static let pushDrainBudget: Duration = .seconds(20)
@@ -169,6 +173,10 @@ final class DeliveryModel {
         resendUnconfirmedVoIPToken()
         guard state == .live, let parts = resolve() else { return }
         let coordinator = parts.coordinator
+        // MSGR-4.21-IOS: the extension may have stored messages while the app was away; GRDB sees only this process's
+        // writes, so every live observation (the chat list, an open conversation) is told to fetch again.
+        let messages = parts.messages
+        externalRefresh = Task.detached { try? messages.notifyExternalChanges() }
         Task { await coordinator.enterForeground() }
         if let profiles = parts.profiles {
             profileLifecycle = Task { await Self.runProfileLifecycle(profiles) }
@@ -358,6 +366,12 @@ final class DeliveryModel {
         guard !isAppActive, let notifier, let parts else { return }
         let revision = foregroundRevision
         let messages = parts.messages
+        // MSGR-4.21-IOS: the Notification Service Extension already showed this message; a banner is a duplicate.
+        let shownByExtension = await Self.extensionNotified(
+            messageID: messageID,
+            lookup: { try? messages.wasExtensionNotified(messageID: $0) }
+        )
+        guard !shownByExtension else { return }
         let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
         var title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
         if title == ConversationPresenter.name(nil), let refresher = parts.profiles?.refresher {
