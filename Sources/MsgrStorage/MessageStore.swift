@@ -342,17 +342,18 @@ public final class MessageStore: Sendable {
 
 public extension MessageStore {
     /// `insertOutgoing`, also returning the timer the row was stored with (MSGR-11.25-IOS): read in the inserting
-    /// transaction, so a sender that builds its content document's `expireTimerSeconds` from it always sends exactly
-    /// the timer the row's expiry and `exclude_from_backup` were derived from — no second read, no window in which the
-    /// conversation's timer can change between the row and the document. MSGR-5.13-IOS: `linkPreview` (the caller
-    /// checked its url against `body`) is written with the row, in the same transaction.
+    /// transaction, so a sender building its document's `expireTimerSeconds` from it sends exactly the timer the row's
+    /// expiry and `exclude_from_backup` came from — no second read, no window for the timer to change. MSGR-5.13-IOS:
+    /// `linkPreview` (url already checked against `body`) is written in the same transaction. MSGR-4.23-IOS: `status`
+    /// is the initial status (nil = pending); Note to Self passes `.sent`, so its row is never committed pending.
     @discardableResult
     func insertOutgoingText(
         conversationID: String,
         body: String,
         quote: QuoteReference?,
         timestamp: Int64,
-        linkPreview: NewLinkPreview? = nil
+        linkPreview: NewLinkPreview? = nil,
+        status: MessageStatus? = nil
     ) throws(MsgrStorageError) -> OutgoingInsert {
         let id = UUID().uuidString.lowercased()
         let timer: Int? = try write { db in
@@ -366,6 +367,7 @@ public extension MessageStore {
                     timestamp: timestamp,
                     body: body,
                     direction: .outgoing,
+                    status: status,
                     quoteTimestamp: quote?.timestamp,
                     quoteAuthorAci: quote?.authorAci?.lowercased(),
                     quoteText: quote?.text,

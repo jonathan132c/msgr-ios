@@ -1,4 +1,5 @@
 import Foundation
+import GRDB
 import MsgrAPI
 import MsgrCore
 @testable import MsgrProtocol
@@ -58,6 +59,49 @@ final class MessageSenderNoteToSelfTests: XCTestCase {
         XCTAssertEqual(alice.server.requests.count, 0)
     }
 
+    /// A card with a thumbnail keeps only the local re-sealed copy: nobody will ever fetch an uploaded one, so no
+    /// upload-url request and no object-store PUT are made, and the thumbnail is stored even with no server scripted.
+    func testANoteToSelfCardKeepsItsThumbnailLocallyWithoutUploadingIt() async throws {
+        let root = try XCTUnwrap(directory)
+        let alice = try MessagingFixture.party("alice", in: root)
+        try alice.conversations.ensureNoteToSelf()
+        let url = "https://news.example/agreements/okafor"
+
+        let id = try await AttachmentFixture.sender(for: alice, root: root).sendText(
+            conversationID: ConversationStore.noteToSelfID,
+            body: "Read later: \(url)",
+            linkPreview: OutgoingLinkPreview(
+                url: url,
+                title: "Okafor & Co",
+                description: nil,
+                image: AttachmentFixture.photo(side: 300)
+            )
+        )
+
+        let card = try XCTUnwrap(alice.messages.linkPreview(messageID: id))
+        XCTAssertEqual(card.url, url)
+        XCTAssertEqual(card.thumbnail?.state, .stored, "the Note to Self thumbnail was not kept locally")
+        XCTAssertEqual(
+            alice.server.requests.map(RouteStubURLProtocol.route(of:)),
+            [],
+            "a Note to Self card reached the relay or the object store"
+        )
+    }
+
+    /// The row is written as `sent` in its insert's own transaction: exactly one commit touches `messages`, so the
+    /// conversation and chat-list observations fire once and never see it pending.
+    func testANoteToSelfTextIsWrittenSentInOneCommit() async throws {
+        let alice = try MessagingFixture.party("alice", in: XCTUnwrap(directory))
+        try alice.conversations.ensureNoteToSelf()
+        let observer = MessageCommitCounter()
+        alice.database.queue.add(transactionObserver: observer)
+
+        let id = try await alice.sender.sendText(conversationID: ConversationStore.noteToSelfID, body: "one write")
+
+        XCTAssertEqual(observer.commits, 1, "a Note to Self send committed `messages` more than once")
+        XCTAssertEqual(try MessagingFixture.column(alice.database, "status", messageID: id) as String?, "sent")
+    }
+
     func testAMissingConversationIsStillConversationNotFound() async throws {
         let alice = try MessagingFixture.party("alice", in: XCTUnwrap(directory))
         do {
@@ -66,5 +110,37 @@ final class MessageSenderNoteToSelfTests: XCTestCase {
         } catch {
             XCTAssertEqual(error, .conversationNotFound)
         }
+    }
+}
+
+/// Counts the committed transactions that changed the `messages` table.
+private final class MessageCommitCounter: TransactionObserver, @unchecked Sendable {
+    private let lock = NSLock()
+    private var changed = false
+    private var count = 0
+
+    var commits: Int {
+        lock.withLock { count }
+    }
+
+    func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool {
+        eventKind.tableName == "messages"
+    }
+
+    func databaseDidChange(with _: DatabaseEvent) {
+        lock.withLock { changed = true }
+    }
+
+    func databaseDidCommit(_: Database) {
+        lock.withLock {
+            if changed {
+                count += 1
+            }
+            changed = false
+        }
+    }
+
+    func databaseDidRollback(_: Database) {
+        lock.withLock { changed = false }
     }
 }

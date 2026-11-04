@@ -9,8 +9,11 @@ import MsgrStorage
 ///   asks `MessageStore.isNoteToSelf` BEFORE resolving a peer and comes here instead: there is nobody to encrypt for,
 ///   so nothing is submitted to the relay — no `GET /keys`, no `PUT /messages`.
 /// - The row is the same one the direct path writes (`insertOutgoingText`: the timer, the quote and the card in one
-///   transaction, with a timestamp reserved through `nextTimestamp()` so it orders with every other send), then lifted
-///   to `sent` at once: its "server accepted" moment is the local commit.
+///   transaction, with a timestamp reserved through `nextTimestamp()` so it orders with every other send), but written
+///   `sent` in that same transaction: its "server accepted" moment is the local commit, so it is never committed
+///   pending and the commit-driven observations fire once.
+/// - A link-preview card keeps its thumbnail only as the local re-sealed copy (`localLinkPreview`): nobody will ever
+///   fetch an uploaded one, so it is never uploaded and the send never waits on the network.
 /// - No own-device `sentSync` fan-out (MSGR-7.3-IOS): `MessageStore.applySentText` files a copy under the DIRECT
 ///   conversation with its `destinationAci`, so a copy naming this account's own aci would create a bogus self-direct
 ///   chat on every linked device. Syncing Note to Self to linked devices needs a destination the receiving side maps
@@ -18,7 +21,7 @@ import MsgrStorage
 /// - Nothing logs.
 extension MessageSender {
     /// Stores `body` in the note-to-self conversation `conversationID` as an outgoing `sent` row and returns its id.
-    /// A link-preview card is prepared exactly as on the direct path, so the sender sees the same card.
+    /// A link-preview card is bounded and checked exactly as on the direct path, so the sender sees the same card.
     func sendNoteToSelf(
         _ conversationID: String,
         _ body: String,
@@ -37,15 +40,13 @@ extension MessageSender {
             )
         }
         let timestamp = nextTimestamp()
-        let card = await preparedLinkPreview(linkPreview, body: body)
-        let inserted = try insertOutgoingText(
+        return try insertOutgoingText(
             conversationID: conversationID,
             body: body,
             quote: quote,
             timestamp: timestamp,
-            card: card
-        )
-        try storage { try messages.markSent(messageID: inserted.id) }
-        return inserted.id
+            card: localLinkPreview(linkPreview, body: body),
+            status: .sent
+        ).id
     }
 }
