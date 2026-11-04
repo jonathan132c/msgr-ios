@@ -70,7 +70,11 @@ repeats case-insensitively. Anything else malformed decodes to Unsupported.
   canonical JSON of the list / set (folder members sorted). Local changes stamp the same store
   (`account_state_versions`, v16), so an older synced change never undoes a newer local one.
 - **Edits** apply only when newer than the message's last edit; **read / delivered** only move a row forward;
-  a **delete** removes once.
+  a **delete** removes once. A deleted message takes its `reaction:` / `pin:` versions with it (pruned in the
+  deleting transaction; a later replay naming it finds no message and is only recorded).
+- **Ambiguous own target**: `deleteSync` names this account's own message by `targetTimestamp` alone; when the
+  receiver holds two or more own texts at that millisecond (different chats) it cannot tell which one was meant, so it
+  deletes none and only records the change — the missing-target rule below.
 - **Idempotence**: the envelope guid (`processed_envelopes`, in the apply's one transaction) makes a redelivery a
   no-op; a replayed document under a new guid is a no-op by the rules above (a sent-message copy already held at its
   timestamp is only recorded).

@@ -10,6 +10,7 @@ import XCTest
 class AccountStateStorageTestCase: XCTestCase {
     static let own = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
     static let peer = "6f1c2b9e-8d3a-4c57-9e21-0a4b5c6d7e8f"
+    static let otherPeer = "3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a9f"
     static let folderID = "11111111-2222-4333-8444-555555555555"
 
     private var directory: URL?

@@ -128,6 +128,39 @@ enum AccountStateVersions {
         try String.fetchOne(db, sql: "SELECT value FROM account_state_versions WHERE key = ?", arguments: [key])
     }
 
+    /// MSGR-11.73-IOS: drops the per-message versions (`reaction:<id>`, `pin:<id>`) of `messageIDs`, run in the SAME
+    /// transaction that deletes those messages, so a deleted message leaves no version row behind. Two statements of
+    /// `messageIDs.count` bound arguments each — never more than the message delete beside it binds.
+    ///
+    /// Last-writer-wins after a prune: an older replay for a pruned key is accepted into the store again, but its
+    /// apply finds no message (the target is gone) and is only recorded, so nothing is invented.
+    static func prune(_ db: Database, messageIDs: [String]) throws {
+        guard !messageIDs.isEmpty else { return }
+        let marks = Array(repeating: "?", count: messageIDs.count).joined(separator: ", ")
+        for key in [reactionKey(messageID:), pinKey(messageID:)] {
+            try db.execute(
+                sql: "DELETE FROM account_state_versions WHERE key IN (\(marks))",
+                arguments: StatementArguments(messageIDs.map(key))
+            )
+        }
+    }
+
+    /// MSGR-11.73-IOS: `prune(_:messageIDs:)` for every message of `conversationID`, as one conversation-scoped
+    /// subquery with a single bound argument (MSGR-11.32-IOS: a per-id list over a whole chat could pass SQLite's
+    /// bound-variable limit). Run BEFORE the messages are deleted, in the same transaction. The conversation's own
+    /// `timer:<conversation id>` version stays: the conversation row is never deleted.
+    static func prune(_ db: Database, conversationID: String) throws {
+        try db.execute(
+            sql: """
+            DELETE FROM account_state_versions WHERE key IN (
+                SELECT 'reaction:' || id FROM messages WHERE conversation_id = ?1
+                UNION ALL SELECT 'pin:' || id FROM messages WHERE conversation_id = ?1
+            )
+            """,
+            arguments: [conversationID]
+        )
+    }
+
     /// Canonical JSON (sorted keys, no whitespace, `/` unescaped), the value folders / privacy versions compare.
     static func canonical(_ value: some Encodable) -> String {
         let encoder = JSONEncoder()
