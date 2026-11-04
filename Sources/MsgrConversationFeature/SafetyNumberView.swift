@@ -3,7 +3,8 @@ import MsgrDesign
 import MsgrStorage
 import SwiftUI
 
-/// The Verify safety number screen (MSGR-2.7-IOS), pushed from the conversation header: a back chevron and the title,
+/// The Verify safety number screen (MSGR-2.7-IOS), pushed from the contact profile (MSGR-18.2-IOS): a back chevron
+/// (labelled with the screen it returns to) and the title,
 /// the 60 digits as 12 groups of 5 in JetBrains Mono (4 groups per line, or 3/2/1 when 4 do not fit at large Dynamic
 /// Type), the QR code of our scannable fingerprint, Scan code (the camera, iOS only), the match / mismatch banner and
 /// the Mark as verified toggle. Every value comes from `SafetyNumberStyle` and `SafetyNumberPresenter`. A scan's match
@@ -12,13 +13,21 @@ import SwiftUI
 public struct SafetyNumberView: View {
     @Bindable private var model: SafetyNumberModel
     private let onBack: @MainActor () -> Void
+    /// The Back control's label: the screen its Back returns to ("Back to conversation", or "Back to contact profile"
+    /// when the contact profile pushed it).
+    private let backLabel: String
     @State private var isScanning = false
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: SafetyNumberModel, onBack: @escaping @MainActor () -> Void) {
+    public init(
+        model: SafetyNumberModel,
+        backLabel: String = TimerPresenter.backToConversation,
+        onBack: @escaping @MainActor () -> Void
+    ) {
         self.model = model
+        self.backLabel = backLabel
         self.onBack = onBack
     }
 
@@ -67,7 +76,7 @@ public struct SafetyNumberView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Back to conversation")
+            .accessibilityLabel(backLabel)
             .accessibilityIdentifier("safety-number-back")
             Text(SafetyNumberPresenter.title)
                 .font(SafetyNumberStyle.titleFont)

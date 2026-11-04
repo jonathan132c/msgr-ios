@@ -142,6 +142,15 @@ final class ContactProfileModelTests: XCTestCase {
         await waitUntil("the row reads Off") { profile.timerValue == "Off" }
     }
 
+    /// The Timer screen pushed from the profile goes Back to the profile, so its Back says so to VoiceOver (the
+    /// conversation's own Timer keeps "Back to conversation").
+    func testTheTimerScreenItPushesSaysBackToContactProfile() async throws {
+        let profile = try await openProfile()
+
+        XCTAssertEqual(profile.makeTimerModel().backLabel, "Back to contact profile")
+        XCTAssertEqual(try XCTUnwrap(conversation).makeTimerModel().backLabel, "Back to conversation")
+    }
+
     /// Pushing the profile fires the conversation screen's `onDisappear` (which stops its observation); the profile's
     /// own appearance restarts it, so a store write still redraws the rows. Leaving for a screen it pushes stops it
     /// again, and coming back restarts it.

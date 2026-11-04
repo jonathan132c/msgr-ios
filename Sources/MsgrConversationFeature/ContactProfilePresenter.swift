@@ -49,6 +49,9 @@ public struct ContactProfileDetails: Equatable, Sendable {
 public enum ContactProfilePresenter {
     /// The back control's label.
     public static let backLabel = TimerPresenter.backToConversation
+    /// The Back label of the screens the profile pushes (Verify safety number, Disappearing messages): their Back
+    /// returns to the profile, not the conversation.
+    public static let pushedScreenBackLabel = TimerPresenter.backToContactProfile
     /// The conversation header's accessibility hint for the name block of a direct conversation.
     public static let openContactProfile = "Open contact profile"
     /// The three action buttons, in the artboard's order.
@@ -88,6 +91,14 @@ public enum ContactProfilePresenter {
     /// The Mute notifications row's value.
     public static func muteValue(isMuted: Bool) -> String {
         isMuted ? on : off
+    }
+
+    /// The note under the settings card while Mute notifications is On. The flag is only stored (nothing in the
+    /// notification path reads it yet), so the row must not promise silence: "Notifications from Mara still arrive
+    /// for now." Nil while unmuted.
+    public static func muteNote(name: String, isMuted: Bool) -> String? {
+        guard isMuted else { return nil }
+        return "Notifications from \(AddMembersPresenter.firstName(name)) still arrive for now."
     }
 
     /// The destructive button: "Block Mara", or "Unblock Mara" while blocked.

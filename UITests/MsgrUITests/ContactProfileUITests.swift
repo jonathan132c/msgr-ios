@@ -90,7 +90,9 @@ final class ContactProfileUITests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: UIWait.standard), "no Mark as verified")
         XCTAssertEqual(toggle.value as? String, "0")
         Self.turnOn(toggle)
-        app.buttons["safety-number-back"].tap()
+        let back = app.buttons["safety-number-back"]
+        XCTAssertEqual(back.label, "Back to contact profile", "Verify's Back names the wrong destination")
+        back.tap()
 
         Self.wait(for: verify, value: "Verified", "the Verify row never read Verified")
         XCTAssertTrue(
@@ -108,6 +110,10 @@ final class ContactProfileUITests: XCTestCase {
         XCTAssertEqual(mute.value as? String, "Off")
         mute.tap()
         Self.wait(for: mute, value: "On", "Mute never read On")
+        XCTAssertTrue(
+            Self.element("contact-profile-mute-note", in: app).waitForExistence(timeout: UIWait.standard),
+            "a muted contact's profile does not say notifications still arrive"
+        )
         mute.tap()
         Self.wait(for: mute, value: "Off", "Mute never read Off again")
 
@@ -145,6 +151,11 @@ final class ContactProfileUITests: XCTestCase {
         let unblock = NSPredicate(format: "label == 'Unblock Mara'")
         let relabelled = XCTNSPredicateExpectation(predicate: unblock, object: block)
         XCTAssertEqual(XCTWaiter.wait(for: [relabelled], timeout: UIWait.standard), .completed, block.label)
+
+        // A blocked chat's timer cannot change: the row is a disabled control, not a tappable-looking static text.
+        let timer = Self.element("contact-profile-timer", in: app)
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: timer)
+        XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: UIWait.standard), .completed, "timer row enabled")
     }
 
     /// AC5's guard: a group's header still opens Group info, never the contact profile.
@@ -196,7 +207,9 @@ final class ContactProfileUITests: XCTestCase {
         button.tap()
         let selected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: button)
         XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: UIWait.standard), .completed, option)
-        app.buttons["timer-back"].tap()
+        let back = app.buttons["timer-back"]
+        XCTAssertEqual(back.label, "Back to contact profile", "the Timer's Back names the wrong destination")
+        back.tap()
         XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "Back did not return to the profile")
     }
 

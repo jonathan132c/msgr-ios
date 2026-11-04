@@ -4,8 +4,9 @@ import CoreGraphics
 /// https://claude.ai/artifact/JFYEPyG36XYffcSr2oavRU). Only the values no existing token covers live here: the screen
 /// otherwise reuses the Group info and settings tokens (cards, rows, action tiles, the destructive button). The lane
 /// could not render the artboard, so these follow the ticket's text ("a large rounded-square avatar") on the existing
-/// avatar proportions (the conversation header's 36 / 13 and Group info's 72 / 22 tiles); design review checks them
-/// against the artboard. Colors stay in Tokens.swift.
+/// avatar proportions (the conversation header's 36 / 13 and Group info's 72 / 22 tiles). They are UNVERIFIED against
+/// the artboard (this ticket's design review was skipped: the reference has no fetch / verify path) and need a human
+/// design pass. Colors stay in Tokens.swift.
 public extension MsgrMetric {
     /// Side of the contact's large rounded-square avatar.
     static let contactProfileAvatarSize: CGFloat = 96

@@ -66,6 +66,11 @@ public final class ContactProfileModel {
         ContactProfilePresenter.muteValue(isMuted: details.isMuted)
     }
 
+    /// Shown under the settings card while muted: the flag is stored, but notifications are not silenced yet.
+    public var muteNote: String? {
+        ContactProfilePresenter.muteNote(name: name, isMuted: details.isMuted)
+    }
+
     public var blockButtonTitle: String {
         ContactProfilePresenter.blockButtonTitle(name: name, isBlocked: details.isBlocked)
     }
@@ -161,8 +166,9 @@ public final class ContactProfileModel {
         conversation.makeSafetyNumberModel()
     }
 
-    /// The Disappearing messages screen's model (the existing screen, MSGR-5.3-IOS).
+    /// The Disappearing messages screen's model (the existing screen, MSGR-5.3-IOS); its Back returns to the profile,
+    /// so it is labelled "Back to contact profile".
     public func makeTimerModel() -> TimerModel {
-        conversation.makeTimerModel()
+        conversation.makeTimerModel(backLabel: ContactProfilePresenter.pushedScreenBackLabel)
     }
 }

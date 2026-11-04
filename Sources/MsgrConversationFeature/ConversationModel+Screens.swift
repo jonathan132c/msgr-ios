@@ -25,11 +25,11 @@ public extension ConversationModel {
     /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
     /// through the messaging seam (stores it, inserts the system row, tells the peer). While the screen is open, every
     /// observed snapshot hands it the stored timer (`TimerModel.timerChanged`, MSGR-11.25-IOS), so a peer's change
-    /// never leaves it showing a stale selection.
-    func makeTimerModel() -> TimerModel {
+    /// never leaves it showing a stale selection. `backLabel` names the screen its Back returns to.
+    func makeTimerModel(backLabel: String = TimerPresenter.backToConversation) -> TimerModel {
         let messaging = messaging
         let conversationID = conversationID
-        let model = TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
+        let model = TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: backLabel) {
             try await messaging.setTimer(conversationID: conversationID, seconds: $0)
         }
         timerModel = model

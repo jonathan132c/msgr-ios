@@ -24,6 +24,22 @@ final class ContactProfilePresenterTests: XCTestCase {
         XCTAssertEqual(ContactProfilePresenter.muteValue(isMuted: false), "Off")
     }
 
+    /// Mute only stores the flag, so while it is On the profile says notifications still arrive; nothing while Off.
+    func testTheMuteNoteNeverPromisesSilence() {
+        XCTAssertEqual(
+            ContactProfilePresenter.muteNote(name: "Mara Okafor", isMuted: true),
+            "Notifications from Mara still arrive for now."
+        )
+        XCTAssertNil(ContactProfilePresenter.muteNote(name: "Mara Okafor", isMuted: false))
+    }
+
+    /// The screens the profile pushes go Back to the profile, and their Back says so.
+    func testThePushedScreensBackLabelNamesTheProfile() {
+        XCTAssertEqual(ContactProfilePresenter.pushedScreenBackLabel, "Back to contact profile")
+        XCTAssertEqual(TimerPresenter.backToContactProfile, "Back to contact profile")
+        XCTAssertEqual(ContactProfilePresenter.backLabel, "Back to conversation", "the profile's own Back")
+    }
+
     func testTheRowTitlesAreTheArtboardsAndReuseTheExistingScreensNames() {
         XCTAssertEqual(ContactProfilePresenter.profileNameTitle, "Profile name")
         XCTAssertEqual(ContactProfilePresenter.usernameTitle, "Username")
@@ -120,6 +136,12 @@ final class ContactProfileStyleTests: XCTestCase {
     func testVerifiedReadsAccentAndNotVerifiedReadsMuted() {
         XCTAssertEqual(ContactProfileStyle.verifyValueColor(isVerified: true), MsgrColor.accent)
         XCTAssertEqual(ContactProfileStyle.verifyValueColor(isVerified: false), MsgrColor.muted)
+    }
+
+    /// A row that cannot act (Disappearing messages in a request or a blocked chat) has a muted title.
+    func testADisabledRowsTitleIsMuted() {
+        XCTAssertEqual(ContactProfileStyle.rowLabelColor(isDisabled: false), MsgrColor.text)
+        XCTAssertEqual(ContactProfileStyle.rowLabelColor(isDisabled: true), MsgrColor.muted)
     }
 
     func testTheAvatarIsALargeRoundedSquareOnTheAccentDimFill() {

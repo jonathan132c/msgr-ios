@@ -63,8 +63,10 @@ public struct ContactProfileView: View {
         }
         .navigationDestination(isPresented: isShowing($safetyNumber)) {
             if let safetyNumber {
-                SafetyNumberView(model: safetyNumber) { self.safetyNumber = nil }
-                    .contactProfilePushed()
+                SafetyNumberView(model: safetyNumber, backLabel: ContactProfilePresenter.pushedScreenBackLabel) {
+                    self.safetyNumber = nil
+                }
+                .contactProfilePushed()
             }
         }
         .navigationDestination(isPresented: isShowing($timer)) {
@@ -215,7 +217,8 @@ extension ContactProfileView {
         .background(ContactProfileStyle.cardFill, in: ContactProfileView.cardShape)
     }
 
-    /// Disappearing messages: the existing Timer screen, offered where the header's timer button is.
+    /// Disappearing messages: the existing Timer screen, offered where the header's timer button is; elsewhere a
+    /// disabled row (muted title, no chevron, dimmed for VoiceOver).
     private var timerRow: ContactProfileRow {
         var row = ContactProfileRow(
             title: ContactProfilePresenter.disappearingTitle,
@@ -224,9 +227,11 @@ extension ContactProfileView {
             showsDivider: true
         )
         row.showsChevron = true
-        if model.canChangeTimer {
-            let model = model
-            row.action = { timer = model.makeTimerModel() }
+        row.isDisabled = !model.canChangeTimer
+        let model = model
+        row.action = {
+            guard model.canChangeTimer else { return }
+            timer = model.makeTimerModel()
         }
         return row
     }
@@ -261,6 +266,12 @@ extension ContactProfileView {
 
     @ViewBuilder
     private var notices: some View {
+        if let note = model.muteNote {
+            Text(note)
+                .font(ContactProfileStyle.captionFont)
+                .foregroundStyle(ContactProfileStyle.rowValue)
+                .accessibilityIdentifier("contact-profile-mute-note")
+        }
         if model.muteFailed {
             Text(ContactProfilePresenter.muteFailedText)
                 .font(ContactProfileStyle.captionFont)

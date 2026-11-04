@@ -60,6 +60,8 @@ public enum ContactProfileStyle {
     public static let rowGap = MsgrMetric.settingsRowGap
     public static let rowHeight = MsgrMetric.settingsRowHeight
     public static let rowLabel = MsgrColor.text
+    /// A disabled row's title (Disappearing messages where the timer cannot change): the muted colour.
+    public static let rowDisabledLabel = MsgrColor.muted
     public static let rowValue = MsgrColor.muted
     public static let rowSize = MsgrMetric.bodySize
     /// Verified reads in the accent colour; Not verified in the muted one.
@@ -78,6 +80,11 @@ public enum ContactProfileStyle {
     public static let blockFill = MsgrColor.dangerSurface
     public static let blockForeground = MsgrColor.warn
     public static let blockHeight = MsgrMetric.groupLeaveHeight
+
+    /// A row title's colour: muted while the row is disabled.
+    public static func rowLabelColor(isDisabled: Bool) -> Color {
+        isDisabled ? rowDisabledLabel : rowLabel
+    }
 
     /// The Verify row's value colour for the stored verified state.
     public static func verifyValueColor(isVerified: Bool) -> Color {

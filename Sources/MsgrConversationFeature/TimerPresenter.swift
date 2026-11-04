@@ -36,6 +36,8 @@ public enum TimerPresenter {
     public static let title = "Disappearing messages"
     /// The back button's label when the screen is pushed from a conversation.
     public static let backToConversation = "Back to conversation"
+    /// The back button's label when the screen (or Verify safety number) is pushed from the contact profile.
+    public static let backToContactProfile = "Back to contact profile"
     /// The back button's label when the screen is pushed from the Privacy screen's Default timer row.
     public static let backToPrivacy = "Back to privacy"
     /// The explainer under the title.
