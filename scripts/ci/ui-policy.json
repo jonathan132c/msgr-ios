@@ -57,7 +57,8 @@
         "Sources/MsgrConversationFeature/GroupInfo*.swift"
       ],
       "tests": [
-        "MsgrUITests/GroupInfoUITests"
+        "MsgrUITests/GroupInfoUITests",
+        "MsgrUITests/AddMembersUITests"
       ]
     },
     {
@@ -124,6 +125,7 @@
         "MsgrUITests/Conversation*",
         "MsgrUITests/ContactProfile*",
         "MsgrUITests/GroupInfo*",
+        "MsgrUITests/AddMembers*",
         "MsgrUITests/MessageRequest*"
       ]
     },
@@ -185,7 +187,9 @@
         "MsgrUITests/ContactProfile*",
         "MsgrUITests/Privacy*",
         "MsgrUITests/Call*",
-        "MsgrUITests/ProfileAvatar*"
+        "MsgrUITests/ProfileAvatar*",
+        "MsgrUITests/Onboarding*",
+        "MsgrUITests/NotificationTap*"
       ]
     },
     {
@@ -222,11 +226,13 @@
     "contracts/**",
     "scripts/ci/fixtures/**",
     "scripts/ci/format-portability.py",
+    "scripts/ci/ui-policy.json",
     ".gitignore",
     ".github/testflight/test_*.py"
   ],
   "fullOnly": [
     "MsgrUITests/LiveMessagingUITests",
-    "MsgrUITests/NotificationSetupUITests"
+    "MsgrUITests/NotificationSetupUITests",
+    "MsgrUITests/NoteToSelfLiveUITests"
   ]
 }
