@@ -106,20 +106,23 @@ final class ChatFoldersUITests: XCTestCase {
         let allTop = all.frame.minY
         let unreadTop = unread.frame.minY
 
-        let handle = Self.element("folders-reorder-Work", in: app)
-        let family = Self.element("folders-row-Family", in: app)
-        handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
-            forDuration: 1.0,
-            thenDragTo: family.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.4))
-        )
+        // The List's long-press drag is timing-bound on a slow simulator (the hosted nightly dropped it once with
+        // the rows unmoved), so re-press up to three times, probing after each, before the layout is judged.
+        let moved: @MainActor () -> Bool = {
+            Self.element("folders-row-Work", in: app).frame.minY
+                > Self.element("folders-row-Family", in: app).frame.minY
+        }
+        for _ in 0 ..< 3 where !moved() {
+            let handle = Self.element("folders-reorder-Work", in: app)
+            let family = Self.element("folders-row-Family", in: app)
+            handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+                forDuration: 1.0,
+                thenDragTo: family.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.4))
+            )
+            _ = Self.wait("Work is displayed below Family", timeout: UIWait.probe, moved)
+        }
 
-        XCTAssertTrue(
-            Self.wait("Work is displayed below Family") {
-                Self.element("folders-row-Work", in: app).frame.minY
-                    > Self.element("folders-row-Family", in: app).frame.minY
-            },
-            "the drag did not move Work below Family"
-        )
+        XCTAssertTrue(moved(), "the drag did not move Work below Family")
         XCTAssertEqual(all.frame.minY, allTop, accuracy: 1, "All chats moved")
         XCTAssertEqual(unread.frame.minY, unreadTop, accuracy: 1, "Unread moved")
         XCTAssertLessThan(unread.frame.minY, Self.element("folders-row-Family", in: app).frame.minY)
@@ -249,11 +252,15 @@ final class ChatFoldersUITests: XCTestCase {
 
     /// Waits on `condition` re-evaluated by XCTest's predicate polling, bounded by `UIWait.standard`.
     @MainActor
-    private static func wait(_ description: String, _ condition: @escaping @MainActor () -> Bool) -> Bool {
+    private static func wait(
+        _ description: String,
+        timeout: TimeInterval = UIWait.standard,
+        _ condition: @escaping @MainActor () -> Bool
+    ) -> Bool {
         let predicate = NSPredicate { _, _ in MainActor.assumeIsolated { condition() } }
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: nil)
         expectation.expectationDescription = description
-        return XCTWaiter.wait(for: [expectation], timeout: UIWait.standard) == .completed
+        return XCTWaiter.wait(for: [expectation], timeout: timeout) == .completed
     }
 
     @MainActor
