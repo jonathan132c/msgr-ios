@@ -5,9 +5,9 @@ import SwiftUI
 /// picture, MSGR-2.15-IOS, else its initials), the name with
 /// its Verified slot and the timer subtitle ("Disappears after 1 week"), then Disappearing messages (opens the Timer
 /// screen, MSGR-5.3-IOS), Video call (MSGR-8.4-IOS) and Voice call (MSGR-8.3-IOS). The
-/// avatar and name block is one button (at least 44 pt) that opens Verify safety number (MSGR-2.7-IOS); the accent
-/// check is drawn ONLY while `content.isVerified`. MSGR-5.7-IOS: when `onBlock` is set (an accepted, unblocked chat)
-/// a 44 pt More menu offers Block.
+/// avatar and name block is one button (at least 44 pt) that opens the contact profile (MSGR-18.2-IOS, which holds
+/// Verify safety number) — Group info in a group; the accent check is drawn ONLY while `content.isVerified`.
+/// MSGR-5.7-IOS: when `onBlock` is set (an accepted, unblocked chat) a 44 pt More menu offers Block.
 struct ConversationHeader: View {
     let content: ConversationHeaderContent
     let onBack: () -> Void
@@ -44,7 +44,7 @@ struct ConversationHeader: View {
             .contentShape(Rectangle())
             .onTapGesture(perform: onVerify)
             .accessibilityElement(children: .contain)
-            .accessibilityIdentifier(content.isGroup ? "conversation-group-info" : "conversation-safety-number")
+            .accessibilityIdentifier(content.isGroup ? "conversation-group-info" : "conversation-contact-profile")
             // Disappearing messages (MSGR-5.3-IOS): the Timer screen.
             HeaderButton(
                 systemName: "timer",
@@ -101,8 +101,8 @@ struct ConversationHeader: View {
                     .lineLimit(1)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityHint(
-                        content.isGroup ? GroupInfoPresenter.groupInfoTitle : ConversationPresenter
-                            .verifySafetyNumberTitle
+                        content.isGroup ? GroupInfoPresenter.groupInfoTitle : ContactProfilePresenter
+                            .openContactProfile
                     )
                     .accessibilityAction { onVerify() }
                     .accessibilityIdentifier("conversation-title")

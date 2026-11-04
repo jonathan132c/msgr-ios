@@ -1,8 +1,15 @@
 import Foundation
 
-/// The screens the conversation opens (Verify safety number, Timer) and Reset secure session. Kept apart from
-/// `ConversationModel` so the class stays within the type length limit; everything still goes through the seams.
+/// The screens the conversation opens (the contact profile, Verify safety number, Timer) and Reset secure session. Kept
+/// apart from `ConversationModel` so the class stays within the type length limit; everything still goes through the
+/// seams.
 public extension ConversationModel {
+    /// The contact profile's model (MSGR-18.2-IOS): a direct conversation's header destination. It reads this model's
+    /// observed snapshot, so it never opens a second observation.
+    func makeContactProfileModel() -> ContactProfileModel {
+        ContactProfileModel(conversation: self)
+    }
+
     /// Reset secure session (an Undecryptable row's button): fire-and-forget through the messaging seam, like typing.
     func resetSecureSession() {
         let messaging = messaging
