@@ -1,0 +1,10 @@
+MSGR-4.23-IOS Note to Self on a simulator against a local relay — 2026-11-04T02:26:56Z
+simulator: iPhone 15 iOS 17.5 (B53DC168-2E80-4DA4-8049-9363459CBEF2); msgr-server 0956fcc0530e
+xcodebuild exit 0; NoteToSelfLiveUITests/testANoteToSelfTextIsSentPersistsAcrossARelaunchAndPreviewsInTheChatList(): Passed
+PASS  register: Registered through the real number and code screens against the local relay
+PASS  open: Opened the pinned row titled Note to Self from the chat list
+PASS  sent: The sent text appears in Note to Self with a status line reading Sent
+PASS  relaunch: After app.terminate() + app.launch() the text is still shown, still Sent
+PASS  preview: The chat-list row chat-row-note-to-self previews the text (its value contains it)
+relay log holds the note's text: no
+EVIDENCE HOLDS: every step ran and passed

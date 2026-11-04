@@ -1,0 +1,53 @@
+{
+  "devices": [
+    {
+      "architecture": "arm64",
+      "deviceId": "B53DC168-2E80-4DA4-8049-9363459CBEF2",
+      "deviceName": "iPhone 15",
+      "modelName": "iPhone 15",
+      "osBuildNumber": "21F79",
+      "osVersion": "17.5",
+      "platform": "iOS Simulator"
+    }
+  ],
+  "testNodes": [
+    {
+      "children": [
+        {
+          "children": [
+            {
+              "children": [
+                {
+                  "duration": "42s",
+                  "durationInSeconds": 42.41687095165253,
+                  "name": "testANoteToSelfTextIsSentPersistsAcrossARelaunchAndPreviewsInTheChatList()",
+                  "nodeIdentifier": "NoteToSelfLiveUITests/testANoteToSelfTextIsSentPersistsAcrossARelaunchAndPreviewsInTheChatList()",
+                  "nodeIdentifierURL": "test://com.apple.xcode/Msgr/MsgrUITests/NoteToSelfLiveUITests/testANoteToSelfTextIsSentPersistsAcrossARelaunchAndPreviewsInTheChatList",
+                  "nodeType": "Test Case",
+                  "result": "Passed"
+                }
+              ],
+              "name": "NoteToSelfLiveUITests",
+              "nodeIdentifierURL": "test://com.apple.xcode/Msgr/MsgrUITests/NoteToSelfLiveUITests",
+              "nodeType": "Test Suite",
+              "result": "Passed"
+            }
+          ],
+          "name": "MsgrUITests",
+          "nodeIdentifierURL": "test://com.apple.xcode/Msgr/MsgrUITests",
+          "nodeType": "UI test bundle",
+          "result": "Passed"
+        }
+      ],
+      "name": "Msgr",
+      "nodeType": "Test Plan",
+      "result": "Passed"
+    }
+  ],
+  "testPlanConfigurations": [
+    {
+      "configurationId": "1",
+      "configurationName": "Test Scheme Action"
+    }
+  ]
+}

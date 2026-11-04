@@ -60,14 +60,43 @@ extension MessageSender {
         )
     }
 
-    /// Inserts the pending outgoing text and its card in one transaction; a refused insert deletes the card's local
-    /// thumbnail copy (nothing names it).
+    /// The card for `preview` on a text of `body` that never leaves this device (MSGR-4.23-IOS, Note to Self): the
+    /// thumbnail is stripped and kept only as the sender's re-sealed local copy — no upload-url request, no
+    /// object-store PUT, nothing to wait for. Its row has no remote id and an empty digest (there is no transport
+    /// ciphertext); a thumbnail that cannot be stripped or kept is left out. Only `row` is meaningful; nothing sends
+    /// `document`.
+    func localLinkPreview(_ preview: OutgoingLinkPreview?, body: String) -> PreparedLinkPreview? {
+        guard let preview, LinkPreviewRules.previewURLMatchesBody(url: preview.url, body: body) else { return nil }
+        let title = LinkPreviewRules.boundedTitle(preview.title)
+        let description = LinkPreviewRules.boundedDescription(preview.description)
+        var thumbnail: NewAttachment?
+        if let stripped = Self.strippedThumbnail(preview.image), let local = keepLocalCopy(of: .data(stripped.data)) {
+            thumbnail = NewAttachment(
+                remoteID: nil,
+                contentType: "image/jpeg",
+                size: Int64(stripped.data.count),
+                width: stripped.width,
+                height: stripped.height,
+                digest: Data(),
+                localFile: local,
+                state: .stored
+            )
+        }
+        return PreparedLinkPreview(
+            document: ContentDocument.LinkPreview(url: preview.url, title: title, description: description, image: nil),
+            row: NewLinkPreview(url: preview.url, title: title, description: description, thumbnail: thumbnail)
+        )
+    }
+
+    /// Inserts the outgoing text and its card in one transaction, pending unless `status` says otherwise; a refused
+    /// insert deletes the card's local thumbnail copy (nothing names it).
     func insertOutgoingText(
         conversationID: String,
         body: String,
         quote: QuoteReference?,
         timestamp: Int64,
-        card: PreparedLinkPreview?
+        card: PreparedLinkPreview?,
+        status: MessageStatus? = nil
     ) throws(MessageSendFailure) -> OutgoingInsert {
         do {
             return try storage {
@@ -76,7 +105,8 @@ extension MessageSender {
                     body: body,
                     quote: quote,
                     timestamp: timestamp,
-                    linkPreview: card?.row
+                    linkPreview: card?.row,
+                    status: status
                 )
             }
         } catch {
@@ -92,9 +122,7 @@ extension MessageSender {
     private func uploadedThumbnail(
         _ image: Data?
     ) async -> (file: ContentDocument.Attachment, local: AttachmentLocalFile?)? {
-        guard let image, image.count <= LinkPreviewRules.maxImageBytes, ImageMetadataStripper.isImage(image),
-              let stripped = try? ImageMetadataStripper.strip(image, maxPixel: LinkPreviewRules.maxThumbnailPixel)
-        else { return nil }
+        guard let stripped = Self.strippedThumbnail(image) else { return nil }
         let content = OutgoingAttachmentSource.Content.data(stripped.data)
         let key = AttachmentCipher.generateKey()
         let nonce = AttachmentCipher.generateNonce()
@@ -113,5 +141,14 @@ extension MessageSender {
             width: stripped.width
         )
         return (file, keepLocalCopy(of: content))
+    }
+
+    /// `image` as a thumbnail: a raster image within the size cap, re-encoded without metadata and downscaled; nil
+    /// otherwise.
+    private static func strippedThumbnail(_ image: Data?) -> StrippedImage? {
+        guard let image, image.count <= LinkPreviewRules.maxImageBytes, ImageMetadataStripper.isImage(image) else {
+            return nil
+        }
+        return try? ImageMetadataStripper.strip(image, maxPixel: LinkPreviewRules.maxThumbnailPixel)
     }
 }
