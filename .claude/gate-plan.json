@@ -17,7 +17,8 @@
         "make",
         "gate-checks"
       ],
-      "cwd": "."
+      "cwd": ".",
+      "resource": "build"
     },
     {
       "name": "uitest-prepare",
@@ -26,7 +27,8 @@
         "make",
         "uitest-prepare"
       ],
-      "cwd": "."
+      "cwd": ".",
+      "resource": "build"
     },
     {
       "name": "uitest-build",
@@ -74,7 +76,8 @@
         "make",
         "coverage-check"
       ],
-      "cwd": "."
+      "cwd": ".",
+      "resource": "build"
     },
     {
       "name": "uitest",
@@ -117,7 +120,8 @@
         ".github/testflight/check_call_frameworks.py",
         ".build/DerivedData/Build/Products/Debug-iphonesimulator/Msgr.app"
       ],
-      "cwd": "."
+      "cwd": ".",
+      "resource": "build"
     }
   ]
 }
