@@ -82,6 +82,7 @@ public actor MessageSender {
     /// MSGR-5.13-IOS: `linkPreview` (the sender's own Generate preview result) goes into the document's `linkPreview`
     /// and is stored with the row — only when its url is one of the body's links, else the text is sent alone; its
     /// thumbnail goes through the attachment pipeline, and a thumbnail that cannot be sent leaves a card without one.
+    /// MSGR-4.23-IOS: Note to Self has no peer; its text is stored `sent` locally, never submitted (`+NoteToSelf`).
     @discardableResult
     public func sendText(
         conversationID: String,
@@ -89,13 +90,14 @@ public actor MessageSender {
         quoteMessageID: String? = nil,
         linkPreview: OutgoingLinkPreview? = nil
     ) async throws(MessageSendFailure) -> String {
+        if try storage({ try messages.isNoteToSelf(conversationID: conversationID) }) {
+            return try await sendNoteToSelf(conversationID, body, quoteMessageID, linkPreview)
+        }
         let local = try localAddress()
         let recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
         var quote: QuoteReference?
         if let quoteMessageID {
-            let reference = try storage {
-                try messages.quoteReference(messageID: quoteMessageID)
-            }
+            let reference = try storage { try messages.quoteReference(messageID: quoteMessageID) }
             quote = QuoteReference(
                 timestamp: reference.timestamp,
                 authorAci: reference.authorAci ?? local.name,

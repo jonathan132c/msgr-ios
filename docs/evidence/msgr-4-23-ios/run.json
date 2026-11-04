@@ -1,0 +1,22 @@
+{
+  "body": "Note to self dylf3adj",
+  "finishedAt": "2026-11-04T02:26:56Z",
+  "keychainAccessGroups": [
+    "C7NXXNYHK8.com.jonathanecole.msgr",
+    "C7NXXNYHK8.com.jonathanecole.msgr.shared"
+  ],
+  "leaks": [],
+  "passed": true,
+  "relayLog": ".build/note-to-self-evidence/20261104T022532Z/relay.log",
+  "server": {
+    "commit": "0956fcc0530e",
+    "uncommittedSourceChanges": false
+  },
+  "simulator": "iPhone 15 iOS 17.5 (B53DC168-2E80-4DA4-8049-9363459CBEF2)",
+  "test": "NoteToSelfLiveUITests/testANoteToSelfTextIsSentPersistsAcrossARelaunchAndPreviewsInTheChatList()",
+  "uiTest": {
+    "exit": 0,
+    "result": "Passed",
+    "resultBundle": ".build/note-to-self-evidence/20261104T022532Z/ui.xcresult"
+  }
+}
