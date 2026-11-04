@@ -112,7 +112,7 @@ final class ChatFoldersUITests: XCTestCase {
             Self.element("folders-row-Work", in: app).frame.minY
                 > Self.element("folders-row-Family", in: app).frame.minY
         }
-        for _ in 0..<3 where !moved() {
+        for _ in 0 ..< 3 where !moved() {
             let handle = Self.element("folders-reorder-Work", in: app)
             let family = Self.element("folders-row-Family", in: app)
             handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
