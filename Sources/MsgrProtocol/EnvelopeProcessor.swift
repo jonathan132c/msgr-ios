@@ -41,9 +41,9 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 /// - `prekey` envelopes go through `signalDecryptPreKey`, `ciphertext` through `signalDecrypt`, both over the
 ///   MSGR-4.3-IOS stores; `sync` (MSGR-7.3-IOS) only from this account's own aci (see `process`); `call`
 ///   (MSGR-8.3-IOS) and `typing` (MSGR-4.22-IOS) carry either ciphertext form, told apart by parsing — a `typing`
-///   envelope then applies exactly as a `prekey` / `ciphertext` one would (typing, message-request and block rules
-///   unchanged), and one LibSignalClient refuses is only recorded (no Undecryptable row); any other type is
-///   `.unsupportedEnvelopeType`. The plaintext is unpadded and parsed as a
+///   envelope applies ONLY a typing document (typing, message-request and block rules unchanged); any other document
+///   in it is recorded guid-only (MSGR-11.87-IOS), and one LibSignalClient refuses is only recorded (no Undecryptable
+///   row); any other type is `.unsupportedEnvelopeType`. The plaintext is unpadded and parsed as a
 ///   `ContentDocument`; an unknown kind becomes an Unsupported system row, never dropped.
 /// - Decryption's protocol-state changes, message / receipt / typing write and processed guid share ONE transaction.
 ///   A failed save or crash rolls them all back, so the same ciphertext can be decrypted on redelivery. Scoped
@@ -266,7 +266,8 @@ public actor EnvelopeProcessor {
         case content(IncomingContent)
         /// A blocked sender's envelope; its guid alone was recorded (MSGR-5.7-IOS).
         case blocked
-        /// A `sync` without a `sentSync` text (MSGR-7.3-IOS) or a non-call `call` (MSGR-8.3-IOS); guid alone recorded.
+        /// A `sync` without a `sentSync` text (MSGR-7.3-IOS), a non-call `call` (MSGR-8.3-IOS) or a non-typing `typing`
+        /// (MSGR-11.87-IOS); guid alone recorded.
         case recordedOnly
         /// A call step (MSGR-8.3-IOS) or own linked-state request (MSGR-7.4-IOS); guid alone recorded, no message row.
         case handOff(HandOff)
@@ -298,6 +299,14 @@ public actor EnvelopeProcessor {
         let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
         if let groupID = envelope.groupId {
             return .content(Self.groupContent(document, groupID: groupID, envelope: envelope))
+        }
+        // MSGR-11.87-IOS: a `typing` envelope (the relay's no-wake tag) applies only a typing document; anything else
+        // it carries is recorded guid-only, ahead of the call hand-off, so it can never land as a silent message.
+        if envelope.type == TypingEnvelope.type {
+            guard case .typing = document else {
+                try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
+                return .recordedOnly
+            }
         }
         if case let .call(call) = document {
             try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)

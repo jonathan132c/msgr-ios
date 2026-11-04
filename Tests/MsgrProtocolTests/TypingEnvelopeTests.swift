@@ -194,4 +194,61 @@ final class TypingEnvelopeTests: XCTestCase {
         XCTAssertEqual(again, .duplicate)
         XCTAssertTrue(bob.server.requests.isEmpty, "nothing is sent for an undecryptable typing envelope")
     }
+
+    // MARK: - Only a typing document applies (MSGR-11.87-IOS)
+
+    private func messageRows(_ party: MessagingParty) throws -> Int {
+        try ProtocolFixture.rows(party.database, "SELECT count(*) FROM messages", [])
+    }
+
+    /// A text smuggled into a `typing` envelope (the relay's no-wake tag) is decrypted — the ratchet advances — but
+    /// only its guid is recorded: no message row, no Unsupported row, no typing row and no delivery receipt. A later
+    /// ordinary text still decrypts, so the guarded envelope kept the session in step.
+    func testANonTypingDocumentInATypingEnvelopeIsOnlyRecorded() async throws {
+        let pair = try await pair()
+        let (alice, bob) = (pair.alice, pair.bob)
+        try await establishSession(pair)
+        let rowsBefore = try messageRows(bob)
+        let requestsBefore = bob.server.requests.count
+
+        try await alice.sender.sendText(conversationID: pair.conversation, body: "smuggled")
+        let envelope = try retyped(MessagingFixture.lastEnvelope(from: alice, to: bob), TypingEnvelope.type)
+        let outcome = try await bob.processor.process(envelope)
+
+        XCTAssertEqual(outcome, .applied(.ignored))
+        XCTAssertTrue(try bob.messages.isProcessed(guid: envelope.guid))
+        XCTAssertEqual(try messageRows(bob), rowsBefore, "a non-typing document in a typing envelope was stored")
+        XCTAssertEqual(try typingRows(bob), 0)
+        XCTAssertEqual(bob.server.requests.count, requestsBefore, "a delivery receipt went out for the suppressed text")
+        let again = try await bob.processor.process(envelope)
+        XCTAssertEqual(again, .duplicate)
+
+        try await alice.sender.sendText(conversationID: pair.conversation, body: "after")
+        let next = try await bob.processor.process(MessagingFixture.lastEnvelope(from: alice, to: bob))
+        guard case .storedText = next else { return XCTFail("the session fell out of step: \(next)") }
+        XCTAssertEqual(try messageRows(bob), rowsBefore + 1)
+    }
+
+    /// The typing guard takes precedence over the call hand-off: a call step in a `typing` envelope is only recorded
+    /// and never reaches the call handler.
+    func testACallDocumentInATypingEnvelopeIsOnlyRecordedNotHandedOff() async throws {
+        let pair = try await pair()
+        let (alice, bob) = (pair.alice, pair.bob)
+        try await establishSession(pair)
+        let handler = RecordingCallHandler()
+        await bob.processor.setCallHandler(handler)
+        let rowsBefore = try messageRows(bob)
+
+        let timestamp = Int64(Date().timeIntervalSince1970 * 1000)
+        let hangup = try XCTUnwrap(CallContent(callId: UUID().uuidString, type: .hangup))
+        try await alice.sender.submit(.call(hangup), timestamp: timestamp, to: bob.aci)
+        let envelope = try retyped(MessagingFixture.lastEnvelope(from: alice, to: bob), TypingEnvelope.type)
+        let outcome = try await bob.processor.process(envelope)
+
+        XCTAssertEqual(outcome, .applied(.ignored))
+        XCTAssertTrue(try bob.messages.isProcessed(guid: envelope.guid))
+        XCTAssertTrue(handler.signals.isEmpty, "a call step in a typing envelope was handed to the call handler")
+        XCTAssertEqual(try messageRows(bob), rowsBefore)
+        XCTAssertEqual(try typingRows(bob), 0)
+    }
 }
