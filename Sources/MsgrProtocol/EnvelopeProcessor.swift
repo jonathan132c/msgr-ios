@@ -39,7 +39,10 @@ public enum EnvelopeOutcome: Equatable, Sendable {
 /// - A guid already in `processed_envelopes` returns `.duplicate` BEFORE decrypting: a second decrypt of the same
 ///   ciphertext would fail on the advanced ratchet, and a replay must be a no-op, not an error.
 /// - `prekey` envelopes go through `signalDecryptPreKey`, `ciphertext` through `signalDecrypt`, both over the
-///   MSGR-4.3-IOS stores; `sync` (MSGR-7.3-IOS) only from this account's own aci (see `process`); any other type is
+///   MSGR-4.3-IOS stores; `sync` (MSGR-7.3-IOS) only from this account's own aci (see `process`); `call`
+///   (MSGR-8.3-IOS) and `typing` (MSGR-4.22-IOS) carry either ciphertext form, told apart by parsing — a `typing`
+///   envelope then applies exactly as a `prekey` / `ciphertext` one would (typing, message-request and block rules
+///   unchanged), and one LibSignalClient refuses is only recorded (no Undecryptable row); any other type is
 ///   `.unsupportedEnvelopeType`. The plaintext is unpadded and parsed as a
 ///   `ContentDocument`; an unknown kind becomes an Unsupported system row, never dropped.
 /// - Decryption's protocol-state changes, message / receipt / typing write and processed guid share ONE transaction.
@@ -230,12 +233,13 @@ public actor EnvelopeProcessor {
     }
 
     /// After LibSignalClient refused `envelope` (callbacks rolled back): a poison placeholder, or only the guid for a
-    /// blocked sender (MSGR-5.7-IOS), a `sync` (MSGR-7.3-IOS: no conversation to hold a row) or a `call`
-    /// (MSGR-8.3-IOS: never a message row) — the caller acks it, so nothing rings and it is never retried.
+    /// blocked sender (MSGR-5.7-IOS), a `sync` (MSGR-7.3-IOS: no conversation to hold a row), a `call`
+    /// (MSGR-8.3-IOS: never a message row) or a `typing` (MSGR-4.22-IOS: an ephemeral signal never earns an
+    /// Undecryptable row) — the caller acks it, so nothing rings and it is never retried.
     private func recordRefused(_ envelope: IncomingEnvelope) throws(EnvelopeFailure) -> AtomicApply {
         try storage {
             let receivedAt = Int64(clamping: clock.nowMilliseconds)
-            if envelope.type == Self.syncType || envelope.type == CallEnvelope.type {
+            if [Self.syncType, CallEnvelope.type, TypingEnvelope.type].contains(envelope.type) {
                 let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
                 return .applied(recorded ? .ignored : .duplicate, timestamp: nil)
             }

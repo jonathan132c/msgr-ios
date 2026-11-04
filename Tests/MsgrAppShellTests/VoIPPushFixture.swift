@@ -180,6 +180,12 @@ struct VoIPPushFixture {
         return try latestEnvelope(age: 0)
     }
 
+    /// A real typing indicator (MSGR-4.22-IOS: envelope type `typing`) through the production send path.
+    func sealedTyping(_ action: TypingAction) async throws -> IncomingEnvelope {
+        try await alice.sendTyping(action, to: bob.credential.aci)
+        return try latestEnvelope(age: 0)
+    }
+
     private func latestEnvelope(age: TimeInterval) throws -> IncomingEnvelope {
         let body = try XCTUnwrap(aliceServer.requests("PUT /v1/messages/\(bob.credential.aci)").last?.httpBody)
         let batch = try MsgrWire.makeDecoder().decode(OutgoingMessageBatch.self, from: body)

@@ -16,7 +16,9 @@ import MsgrStorage
 ///   (`saveIdentity`: `changedUnverified` plus the safety-number change notice, MSGR-2.7-IOS) before the refusal is
 ///   thrown, so the user sees the change and can accept it — it is never trusted by being recorded.
 /// - `CiphertextMessage.messageType` maps `.preKey` to envelope type `prekey` and `.whisper` to `ciphertext`; anything
-///   else is `.encryptionFailed`. `destinationRegistrationId` comes from the session record.
+///   else is `.encryptionFailed`. `destinationRegistrationId` comes from the session record. Two sends replace that
+///   type on every item, keeping the ciphertext bytes: call signaling (`call`, MSGR-8.3-IOS) and typing indicators
+///   (`typing`, MSGR-4.22-IOS — the tag the relay keys its no-wake decision on); texts and receipts never do.
 /// - 409 (`missingDevices` / `extraDevices`) and 410 (`staleDevices`) earn exactly ONE retry: extra and stale sessions
 ///   are archived, the missing and stale devices' bundles fetched one by one, and the document re-encrypted for the
 ///   new device set; a second refusal is `.deviceListRejected`.
@@ -151,11 +153,19 @@ public actor MessageSender {
     }
 
     /// Sends a typing indicator to `aci`. Returns false without sending anything when Typing indicators is off.
+    /// MSGR-4.22-IOS: every item of the batch (and of its one 409 / 410 retry) carries envelope type `typing`
+    /// (`TypingEnvelope.type`), never `prekey` / `ciphertext`, so the relay's push decision can tell it from a message
+    /// and wakes no one with an alert while the sender is only typing.
     @discardableResult
     public func sendTyping(_ action: TypingAction, to aci: String) async throws(MessageSendFailure) -> Bool {
         guard preferences().typingIndicators else { return false }
         let timestamp = nextTimestamp()
-        try await submit(.typing(action, timestamp: timestamp), timestamp: timestamp, to: aci)
+        try await submit(
+            encoded: ContentDocument.typing(action, timestamp: timestamp).encoded(),
+            timestamp: timestamp,
+            to: aci,
+            envelopeType: TypingEnvelope.type
+        )
         return true
     }
 

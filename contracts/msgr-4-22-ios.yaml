@@ -1,0 +1,60 @@
+# MSGR-4.22-IOS: typing indicators travel in relay envelope type `typing` (the relay's no-wake key).
+# The relay cannot read a content document, so the per-item `type` of a `PUT /messages/{aci}` batch is the
+# ONLY thing its push decision can key on. msgr-server's MSGR-5.16-SERVER (wakeKindOf / WAKEABLE_TYPE_CODES)
+# is the consumer: an envelope of type `typing` must decide wake = none, so a backgrounded or closed recipient
+# gets no alert push while the sender is only typing.
+#
+# Producer truth (this ticket's code):
+# - MessageSender.sendTyping submits every item of the batch, and of its single 409 / 410 retry, with
+#   type = TypingEnvelope.type = "typing" (Sources/MsgrProtocol/TypingEnvelope.swift; the batch is retyped by
+#   OutgoingMessageBatch.retyped in MessageSender.submit). Never `prekey` / `ciphertext` for a typing indicator.
+# - `content` is unchanged LibSignalClient ciphertext: a PreKeySignalMessage or a SignalMessage (base64 in the
+#   JSON body, as for every other envelope type); the padded v1 `typing` document inside is byte-identical to the
+#   pre-4.22 one (docs/content-schema.md "Typing indicators (MSGR-4.22-IOS)").
+# - Texts, receipts and every other wake-worthy content keep their `prekey` / `ciphertext` type, so the tag
+#   never suppresses a real message's alert.
+# Pinned by TypingEnvelopeTests.testEveryItemOfATypingBatchCarriesTheTypingEnvelopeType (both the
+# PreKeySignalMessage and the SignalMessage batch) and EnvelopeProcessorTests (receipt side).
+#
+# No dependsOn: the relay side has no published contract record; this record is the proposal the server's
+# wake-decision ticket consumes (requires.wire.type.enum must include `typing`, mapped to wake = none).
+key: MSGR-4.22-IOS
+exposes:
+- name: relay-typing-envelope-no-wake
+  type: mock
+  spec:
+    fields:
+    - timestamp
+    - messages
+    - messages.destinationDeviceId
+    - messages.destinationRegistrationId
+    - messages.type
+    - messages.content
+    wire:
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      messages:
+        name: messages
+        nullable: false
+        optional: false
+      messages.destinationDeviceId:
+        name: destinationDeviceId
+        nullable: false
+        optional: false
+      messages.destinationRegistrationId:
+        name: destinationRegistrationId
+        nullable: false
+        optional: false
+      messages.type:
+        name: type
+        nullable: false
+        optional: false
+        enum:
+        - typing
+      messages.content:
+        name: content
+        nullable: false
+        optional: false
+dependsOn: []

@@ -137,4 +137,20 @@ final class ExtensionFailurePathTests: XCTestCase {
         await assertIsOriginalAlert(harness.deliver())
         XCTAssertTrue(fixture.bob.server.requests("DELETE /v1/messages/\(offer.envelope.guid)").isEmpty)
     }
+
+    /// MSGR-4.22-IOS: a `typing` envelope carries the same typing document a `prekey` / `ciphertext` one did before
+    /// the tag, so the extension still applies and acks it (it is not left for the app to apply late); it has no
+    /// text to show, so the original alert stands.
+    func testATypingEnvelopeIsAppliedAndAckedAndTheOriginalAlertShows() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try ready(fixture)
+        let typing = try await fixture.sealedTyping(.started)
+        XCTAssertEqual(typing.type, TypingEnvelope.type)
+        try fixture.serve([typing])
+
+        await assertIsOriginalAlert(harness.deliver())
+        XCTAssertEqual(fixture.bob.server.requests("DELETE /v1/messages/\(typing.guid)").count, 1)
+        XCTAssertTrue(try fixture.messages.isProcessed(guid: typing.guid))
+    }
 }
