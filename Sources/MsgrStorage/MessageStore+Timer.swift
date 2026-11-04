@@ -175,6 +175,7 @@ extension MessageStore {
             try Self.scrubQuotesOfExpired(cutoff: cutoff, db: db)
             // Read before the delete: the cascade takes the rows that name the files.
             let files = try Self.localFiles(of: ids, db: db)
+            try AccountStateVersions.prune(db, messageIDs: ids)
             try db.execute(
                 sql: "DELETE FROM messages WHERE id IN (\(Self.placeholders(ids.count)))",
                 arguments: StatementArguments(ids)

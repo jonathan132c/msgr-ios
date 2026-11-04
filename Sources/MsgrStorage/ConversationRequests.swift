@@ -212,6 +212,7 @@ public extension ConversationStore {
                 conversationID,
             ])
             let files = try Self.localFiles(conversationID: conversationID, db: db)
+            try AccountStateVersions.prune(db, conversationID: conversationID)
             try db.execute(sql: "DELETE FROM messages WHERE conversation_id = ?", arguments: [conversationID])
             try db.execute(
                 sql: "DELETE FROM conversation_typing WHERE conversation_id = ?",

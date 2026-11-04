@@ -5,6 +5,9 @@ extension MsgrMigrations {
     /// tables. `account_state_versions` holds, per state key (`reaction:<message id>`, `pin:<message id>`,
     /// `timer:<conversation id>`, `block:<aci>`, `folders`, `privacy`), the winning change's sender timestamp and
     /// canonical value — the last-writer-wins rule's memory, so an older or replayed change never undoes a newer one.
+    /// A message's `reaction:` / `pin:` rows are pruned in the transaction that deletes it
+    /// (`AccountStateVersions.prune`, MSGR-11.73-IOS — code only, this shipped SQL is unchanged); a `timer:` row lives
+    /// as long as its conversation, which is never deleted.
     /// `account_state_outbox` queues what this device owes the account's other devices from writes that never pass
     /// through `MessageSender`: an account-scoped message deletion (Delete for me, queued in the deleting transaction,
     /// by target author + timestamp) and a changed folder list or privacy toggle (queued when `AccountStateStore`
