@@ -26,8 +26,10 @@ public struct NotificationRewrite: Equatable, Sendable {
 ///   the timeout, a network or storage failure, a run stopped by expiry, or nothing stored (an undecryptable envelope,
 ///   a duplicate). Nothing is dropped: what was not acked stays queued for the app.
 /// - Every envelope is processed under the App Group's `CrossProcessLock`, shared with the app's coordinator.
-/// - Only `prekey` / `ciphertext` envelopes are processed: the drain skips a call or own-device sync envelope, which
-///   only the app can act on (a call must ring through CallKit), leaving it unacked, and goes on with later envelopes.
+/// - Only `prekey` / `ciphertext` envelopes and `typing` ones (MSGR-4.22-IOS: the same typing document a `prekey` /
+///   `ciphertext` envelope carried before the tag, so the extension keeps applying it as it did) are processed: the
+///   drain skips a call or own-device sync envelope, which only the app can act on (a call must ring through CallKit),
+///   leaving it unacked, and goes on with later envelopes.
 /// - Only the message the rewrite announces is marked extension-notified in the store, so the app posts no second
 ///   banner for it; a message stored but not named (an older one, another conversation's) is never marked as shown.
 /// - The preview is the shared fail-closed gate over the STORED settings: "Show message text" and the App lock flag (an
@@ -35,7 +37,7 @@ public struct NotificationRewrite: Equatable, Sendable {
 /// - Nothing here logs.
 public actor ExtensionDelivery {
     /// The envelope types the extension processes; anything else is left to the app.
-    public static let processedTypes: Set<String> = ["prekey", "ciphertext"]
+    public static let processedTypes: Set<String> = ["prekey", "ciphertext", TypingEnvelope.type]
 
     private let environment: NotificationServiceEnvironment
     private var coordinator: DeliveryCoordinator?

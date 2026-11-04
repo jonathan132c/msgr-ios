@@ -139,10 +139,11 @@ final class EnvelopeProcessorTests: XCTestCase {
     func testAnUnsupportedEnvelopeTypeIsRefusedAndNotRecorded() async throws {
         let root = try XCTUnwrap(directory)
         let bob = try MessagingFixture.party("bob", in: root)
-        // MSGR-8.3-IOS made `call` a decrypted type (CallRoundTripTests); `typing` is still not one this build reads.
+        // MSGR-8.3-IOS made `call` and MSGR-4.22-IOS `typing` decrypted types (CallRoundTripTests,
+        // TypingEnvelopeTests); `story` is still not one this build reads.
         let envelope = IncomingEnvelope(
-            guid: "g-typing",
-            type: "typing",
+            guid: "g-story",
+            type: "story",
             sourceAci: UUID().uuidString.lowercased(),
             sourceDeviceId: 1,
             timestamp: 1,
@@ -151,11 +152,11 @@ final class EnvelopeProcessorTests: XCTestCase {
 
         do {
             _ = try await bob.processor.process(envelope)
-            XCTFail("a typing envelope was processed")
+            XCTFail("a story envelope was processed")
         } catch {
             XCTAssertEqual(error, .unsupportedEnvelopeType)
         }
-        XCTAssertFalse(try bob.messages.isProcessed(guid: "g-typing"))
+        XCTAssertFalse(try bob.messages.isProcessed(guid: "g-story"))
     }
 
     // MARK: - MSGR-4.7-IOS

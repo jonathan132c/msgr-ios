@@ -22,8 +22,9 @@ extension EnvelopeProcessor {
                 let sync = try syncCiphertext(envelope, context: context)
                 type = sync.type
                 ownIdentity = sync.ownIdentity
-            } else if type == CallEnvelope.type {
-                // MSGR-8.3-IOS: like `sync`, the type does not say which ciphertext it carries.
+            } else if type == CallEnvelope.type || type == TypingEnvelope.type {
+                // MSGR-8.3-IOS `call` / MSGR-4.22-IOS `typing`: like `sync`, the type does not say which ciphertext
+                // it carries. A `typing` envelope then applies through the normal content path, as before the tag.
                 type = (try? PreKeySignalMessage(bytes: envelope.content)) == nil ? "ciphertext" : "prekey"
             }
             let plaintext: Data

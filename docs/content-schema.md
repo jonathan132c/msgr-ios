@@ -77,6 +77,20 @@ reaction / pin (the peer) or the receiver itself.
   decode to the text without a card; `malformedImage` keeps the card without its image; `unknownFields` ignores the
   unknown fields and the mistyped `title`.
 
+### Typing indicators (MSGR-4.22-IOS)
+
+- A `typing` document is sent 1:1 in envelope type **`typing`** on every device of the batch (and of its one
+  409 / 410 retry), never `prekey` / `ciphertext`: the relay cannot read the document, so that tag is the only thing
+  its push decision can key on (MSGR-5.16-SERVER: a `typing` envelope wakes no one with an alert). The ciphertext is a
+  PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one. The document bytes
+  are unchanged.
+- A receiver applies a `typing` envelope's document exactly as one in a `prekey` / `ciphertext` envelope (the Typing
+  indicators setting, message-request and block rules unchanged), and still applies a `typing` document from an older
+  peer in a `prekey` / `ciphertext` envelope. A `typing` envelope LibSignalClient refuses is only recorded as
+  processed (and acked): an ephemeral signal never becomes an Undecryptable row.
+- Rollout: a client that predates the tag records a `typing` envelope as an unsupported envelope type and shows no
+  indicator until it updates; no message is ever lost, because texts keep their `prekey` / `ciphertext` type.
+
 ### Calls (MSGR-8.3-IOS)
 
 - A `call` document is sent 1:1 through the peer's existing Signal session in envelope type **`call`** (the
