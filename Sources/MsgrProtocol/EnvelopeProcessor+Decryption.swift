@@ -24,7 +24,8 @@ extension EnvelopeProcessor {
                 ownIdentity = sync.ownIdentity
             } else if type == CallEnvelope.type || type == TypingEnvelope.type {
                 // MSGR-8.3-IOS `call` / MSGR-4.22-IOS `typing`: like `sync`, the type does not say which ciphertext
-                // it carries. A `typing` envelope then applies through the normal content path, as before the tag.
+                // it carries. This only picks the ciphertext form; `decryptedContent` applies nothing but a typing
+                // document from a `typing` envelope (MSGR-11.87-IOS), after the ratchet advanced here.
                 type = (try? PreKeySignalMessage(bytes: envelope.content)) == nil ? "ciphertext" : "prekey"
             }
             let plaintext: Data
