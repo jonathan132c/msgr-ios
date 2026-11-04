@@ -112,6 +112,7 @@ public extension MessageStore {
         let files: [(messageID: String, fileIDs: [String])] = try write { db in
             let files = try Self.localFiles(of: [messageID], db: db)
             try AccountStateStore.queueDelete(db, messageID: messageID)
+            try AccountStateVersions.prune(db, messageIDs: [messageID])
             try db.execute(sql: "DELETE FROM messages WHERE id = ?", arguments: [messageID])
             guard db.changesCount == 1 else { throw MsgrStorageError.messageNotFound }
             return files

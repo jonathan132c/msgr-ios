@@ -260,7 +260,13 @@ extension MessageStore {
 
     /// An account-scoped deletion: the message `target` names — this account's own row when the author is this
     /// account, else the author's incoming row — goes with its reactions, edits, pin and attachment rows (cascade);
-    /// its stored files are removed through `files`. None held here: only recorded.
+    /// its stored files are removed through `files`, and its `reaction:` / `pin:` versions are pruned. None held here:
+    /// only recorded.
+    ///
+    /// MSGR-11.73-IOS: the wire names an own message by timestamp alone (no conversation), so an own target applies
+    /// only when exactly ONE outgoing text holds that timestamp. Two or more (the same millisecond in different chats)
+    /// cannot be told apart: deleting all of them would remove messages the account never deleted, so nothing is
+    /// deleted and the change is only recorded — the contract's rule for a target this device cannot resolve.
     private static func applyAccountDelete(
         target: InteractionTarget,
         own: String,
@@ -271,7 +277,9 @@ extension MessageStore {
         let ids: [String] = if author == own {
             try String.fetchAll(
                 db,
-                sql: "SELECT id FROM messages WHERE direction = 'outgoing' AND kind = 'text' AND timestamp = ?",
+                sql: """
+                SELECT id FROM messages WHERE direction = 'outgoing' AND kind = 'text' AND timestamp = ? LIMIT 2
+                """,
                 arguments: [target.timestamp]
             )
         } else {
@@ -285,8 +293,9 @@ extension MessageStore {
                 arguments: [target.timestamp, author]
             )
         }
-        guard !ids.isEmpty else { return false }
+        guard !ids.isEmpty, author != own || ids.count == 1 else { return false }
         let stored = try localFiles(of: ids, db: db)
+        try AccountStateVersions.prune(db, messageIDs: ids)
         try db.execute(
             sql: "DELETE FROM messages WHERE id IN (\(placeholders(ids.count)))",
             arguments: StatementArguments(ids)

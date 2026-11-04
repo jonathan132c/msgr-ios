@@ -221,11 +221,15 @@ final class MessageRequestTests: XCTestCase {
 
         try await request.actions.report(conversationID: request.bobConversation)
 
-        // MSGR-7.5-IOS: the block's own-device `blockSync` first reads this account's device list (`GET /devices`,
-        // no other device here, so no sync batch); nothing else, and nothing about the wiped messages, leaves.
+        // MSGR-7.5-IOS: after the block's 2xx its own-device `blockSync` reads this account's device list ONCE
+        // (`GET /devices`, no other device here, so no sync batch); nothing else, and nothing about the wiped messages,
+        // leaves. MSGR-11.73-IOS: the exact request list, so a second devices read fails too.
         let sent = bob.server.requests.dropFirst(before).map(RouteStubURLProtocol.route(of:))
-            .filter { $0 != "GET /v1/devices" }
-        XCTAssertEqual(sent, [blocksRoute("PUT", alice.aci)], "nothing but the block left the device")
+        XCTAssertEqual(
+            sent,
+            [blocksRoute("PUT", alice.aci), "GET /v1/devices"],
+            "nothing but the block and its one device-list read left the device"
+        )
         XCTAssertTrue(try bob.messages.isBlocked(aci: alice.aci))
         XCTAssertEqual(
             try ProtocolFixture.rows(bob.database, "SELECT count(*) FROM messages WHERE conversation_id = ?", [

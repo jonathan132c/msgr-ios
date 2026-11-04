@@ -210,6 +210,28 @@ final class MessageStoreAccountStateSyncTests: AccountStateStorageTestCase {
         XCTAssertEqual(try rowCount(phone), 1)
     }
 
+    /// MSGR-11.73-IOS: the wire names an own message by timestamp alone, so two own texts at that millisecond in two
+    /// chats cannot be told apart — neither is deleted (before the fix both were), the change is only recorded.
+    func testAnAmbiguousOwnDeleteRemovesNothingAndIsOnlyRecorded() throws {
+        let phone = try device("phone")
+        let other = try phone.conversations.openOrCreateDirectConversation(aci: Self.otherPeer)
+        let twin = try phone.messages.insertOutgoing(conversationID: other, body: "same ms", quote: nil, timestamp: 200)
+        let guid = UUID().uuidString
+
+        let target = InteractionTarget(timestamp: 200, authorAci: Self.own)
+        let outcome = try sync(.delete(target: target, timestamp: 300), on: phone, guid: guid)
+
+        XCTAssertEqual(outcome, .ignored)
+        XCTAssertTrue(try phone.messages.isProcessed(guid: guid), "the ambiguous delete was not recorded")
+        for id in [phone.outgoing, twin] {
+            XCTAssertEqual(
+                try Fixture.count(phone.database, "SELECT count(*) FROM messages WHERE id = ?", [id]),
+                1,
+                "an own text the account never named was deleted"
+            )
+        }
+    }
+
     func testAnInvalidFolderListChangesNothing() throws {
         let phone = try device("phone")
         let duplicateNames = Self.folder("Work", members: []) + [
