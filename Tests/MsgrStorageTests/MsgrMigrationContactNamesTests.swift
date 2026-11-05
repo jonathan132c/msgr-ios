@@ -61,14 +61,14 @@ final class MsgrMigrationContactNamesTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        // MSGR-4.19-IOS's v17_onboarding, then MSGR-4.21-IOS's v18_extension_notified, then MSGR-9.4-IOS's
-        // v19_backup_last_success, are appended after it.
+        // MSGR-4.19-IOS's v17_onboarding, then MSGR-4.21-IOS's v18_extension_notified, are appended after it.
+        // MSGR-18.2-IOS's v19_muted follows them, then MSGR-9.4-IOS's v19_backup_last_success.
         XCTAssertEqual(MsgrMigrations.identifiers.last, "v19_backup_last_success")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(7)),
+            Array(MsgrMigrations.identifiers.suffix(8)),
             [
                 "v15_folder_index", "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
-                "v18_extension_notified", "v19_backup_last_success",
+                "v18_extension_notified", "v19_muted", "v19_backup_last_success",
             ]
         )
     }

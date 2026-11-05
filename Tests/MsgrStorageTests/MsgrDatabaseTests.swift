@@ -44,7 +44,9 @@ private let shippedMigrationOrder = [
     "v17_onboarding",
     // MSGR-4.21-IOS: the extension-notified message ids, appended after every shipped migration.
     "v18_extension_notified",
-    // MSGR-9.4-IOS: the last successful backup's time, appended after every shipped migration.
+    // MSGR-18.2-IOS: the conversation's muted flag, appended after every shipped migration.
+    "v19_muted",
+    // MSGR-9.4-IOS: the last successful backup's time, appended after every shipped migration (so after v19_muted).
     "v19_backup_last_success",
 ]
 

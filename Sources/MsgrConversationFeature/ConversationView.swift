@@ -11,9 +11,9 @@ import SwiftUI
 ///
 /// It is registered as the sensitive `.conversation` screen (`msgrSensitiveScreen`) for MSGR-4.8-IOS's screenshot and
 /// recording blocking — which is NOT in force until that ticket lands. While on screen with the app active it lets the
-/// model report the conversation viewed (read receipts). Tapping the header's avatar and name pushes Verify safety
-/// number (MSGR-2.7-IOS) onto the surrounding navigation stack; its timer button pushes Disappearing messages
-/// (MSGR-5.3-IOS).
+/// model report the conversation viewed (read receipts). Tapping the header's avatar and name pushes the contact
+/// profile (MSGR-18.2-IOS, which holds Verify safety number) onto the surrounding navigation stack — Group info in a
+/// group; its timer button pushes Disappearing messages (MSGR-5.3-IOS).
 ///
 /// MSGR-5.7-IOS: the pinned banner sits above the list (a tap scrolls to the pinned message and advances the counter),
 /// each bubble has the long-press menu, More opens the emoji sheet, and the header's More menu offers Block in an
@@ -21,14 +21,14 @@ import SwiftUI
 public struct ConversationView: View {
     @Bindable private var model: ConversationModel
     private let onBack: @MainActor () -> Void
-    /// The pushed Verify screen's model, built once per push.
-    @State private var safetyNumber: SafetyNumberModel?
     /// The message More reactions is open for.
     @State private var reactionTarget: ReactionTarget?
     /// The pushed Timer screen's model (MSGR-5.3-IOS), built once per push.
     @State private var timer: TimerModel?
     /// The pushed Group info screen's model (MSGR-6.3-IOS), built once per push.
     @State private var groupInfo: GroupInfoModel?
+    /// The pushed contact profile's model (MSGR-18.2-IOS), built once per push.
+    @State private var contactProfile: ContactProfileModel?
     /// The message list's keyboard / composer scroll policy (MSGR-4.12-IOS); a reference, so samples never re-render.
     @State private var scrolling = ConversationScrollCoordinator()
     /// Counts the coordinator's re-pin requests; each one restarts the list's follow task.
@@ -68,7 +68,14 @@ public struct ConversationView: View {
             model.isVisible = true
         }
         .onDisappear {
-            model.screenDisappeared()
+            // MSGR-18.2-IOS: the pushed contact profile reads this model's observed snapshot, and its own
+            // `onAppear` can run before this one, so pushing it must not stop the observation; the profile's
+            // `onDisappear` stops it once neither screen is up.
+            if contactProfile == nil {
+                model.screenDisappeared()
+            } else {
+                model.isVisible = false
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             model.isAppActive = phase == .active
@@ -92,16 +99,7 @@ public struct ConversationView: View {
         .sheet(isPresented: viewingOnce) { viewOnceViewer }
         .sheet(isPresented: viewingImage) { imageViewer }
         #endif
-        .navigationDestination(isPresented: isShowingSafetyNumber) {
-            if let safetyNumber {
-                SafetyNumberView(model: safetyNumber) { self.safetyNumber = nil }
-                #if os(iOS)
-                    .toolbar(.hidden, for: .navigationBar)
-                    .toolbar(.hidden, for: .tabBar)
-                #endif
-                    .navigationBarBackButtonHidden(true)
-            }
-        }
+        .contactProfileDestination($contactProfile)
         .navigationDestination(isPresented: isShowingGroupInfo) {
             if let groupInfo {
                 GroupInfoScreenView(model: groupInfo) { self.groupInfo = nil }
@@ -190,17 +188,6 @@ public struct ConversationView: View {
         }
     }
 
-    private var isShowingSafetyNumber: Binding<Bool> {
-        Binding(
-            get: { safetyNumber != nil },
-            set: { shown in
-                if !shown {
-                    safetyNumber = nil
-                }
-            }
-        )
-    }
-
     private var isShowingGroupInfo: Binding<Bool> {
         Binding(get: { groupInfo != nil }, set: {
             if !$0 {
@@ -209,12 +196,13 @@ public struct ConversationView: View {
         })
     }
 
-    /// The name block's destination: Group info for a group (MSGR-6.3-IOS), Verify safety number otherwise.
+    /// The name block's destination: Group info for a group (MSGR-6.3-IOS), the contact profile otherwise
+    /// (MSGR-18.2-IOS; Verify safety number now opens from its row).
     private func openHeaderDestination() {
         if model.isGroup {
             groupInfo = model.makeGroupInfoModel()
         } else {
-            safetyNumber = model.makeSafetyNumberModel()
+            contactProfile = model.makeContactProfileModel()
         }
     }
 

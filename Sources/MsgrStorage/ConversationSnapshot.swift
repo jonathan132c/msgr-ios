@@ -335,6 +335,14 @@ public struct ConversationSnapshot: Equatable, Sendable {
     /// The peer's decrypted profile picture (MSGR-2.15-IOS), the same bytes the chat-list row shows; nil when the peer
     /// has none or its key is not shared yet, and always nil for groups and note to self.
     public let peerAvatar: Data?
+    /// Whether the user muted the conversation's notifications (MSGR-18.2-IOS, `conversations.muted`, v19).
+    public let isMuted: Bool
+    /// The peer's decrypted profile name (MSGR-18.2-IOS's Profile name row): the last successful fetch's nonblank
+    /// name, nil when none is shared yet, and always nil for groups and note to self.
+    public let profileName: String?
+    /// The peer's known username (`name.NN`, MSGR-18.2-IOS's Username row), nil when unknown, and always nil for
+    /// groups and note to self.
+    public let username: String?
 
     public init(
         id: String,
@@ -348,8 +356,14 @@ public struct ConversationSnapshot: Equatable, Sendable {
         requestState: ConversationRequestState = .accepted,
         isBlocked: Bool = false,
         isGroup: Bool = false,
-        peerAvatar: Data? = nil
+        peerAvatar: Data? = nil,
+        isMuted: Bool = false,
+        profileName: String? = nil,
+        username: String? = nil
     ) {
+        self.isMuted = isMuted
+        self.profileName = profileName
+        self.username = username
         self.isGroup = isGroup
         self.peerAvatar = peerAvatar
         self.id = id

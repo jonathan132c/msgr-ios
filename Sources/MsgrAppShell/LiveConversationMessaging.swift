@@ -181,6 +181,11 @@ actor LiveConversationMessaging: ConversationMessaging {
         }
     }
 
+    /// MSGR-18.2-IOS: Mute notifications is a local flag; nothing is sent.
+    func setMuted(conversationID: String, muted: Bool) async throws {
+        try resolve().messages.setMuted(muted, conversationID: conversationID)
+    }
+
     func fetchPendingAttachments(conversationID: String) async {
         guard let downloader = try? resolve().downloader else { return }
         await downloader.downloadPending(conversationID: conversationID)

@@ -23,6 +23,25 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case retryAttachment(messageID: String, position: Int)
         case voiceCall(conversationID: String)
         case videoCall(conversationID: String)
+        case setMuted(conversationID: String, muted: Bool)
+    }
+
+    /// MSGR-18.2-IOS: makes the next `setMuted` record its call, then throw.
+    private var failNextMute = false
+
+    func failNextSetMuted() {
+        lock.withLock { failNextMute = true }
+    }
+
+    func setMuted(conversationID: String, muted: Bool) async throws {
+        let fails = lock.withLock {
+            defer { failNextMute = false }
+            return failNextMute
+        }
+        record(.setMuted(conversationID: conversationID, muted: muted))
+        if fails {
+            throw SendFailed()
+        }
     }
 
     /// Thrown by a `sendText` that was told to fail.

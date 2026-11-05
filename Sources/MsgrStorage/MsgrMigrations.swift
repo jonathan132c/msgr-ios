@@ -318,8 +318,11 @@ enum MsgrMigrations {
         // MSGR-4.21-IOS: the extension-notified message ids, appended after every shipped migration (so after
         // v17_onboarding).
         registerExtensionNotified(&migrator)
-        // MSGR-9.4-IOS: the last successful backup's time, appended after every shipped migration (so after
+        // MSGR-18.2-IOS: the conversation's muted flag, appended after every shipped migration (so after
         // v18_extension_notified).
+        registerMuted(&migrator)
+        // MSGR-9.4-IOS: the last successful backup's time, appended after every shipped migration (so after
+        // v19_muted).
         registerBackupLastSuccess(&migrator)
         return migrator
     }
@@ -356,6 +359,7 @@ extension MsgrMigrations {
         "v16_contact_names",
         "v17_onboarding",
         "v18_extension_notified",
+        "v19_muted",
         "v19_backup_last_success",
     ]
 }
