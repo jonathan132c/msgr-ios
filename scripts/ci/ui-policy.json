@@ -226,7 +226,6 @@
     "contracts/**",
     "scripts/ci/fixtures/**",
     "scripts/ci/format-portability.py",
-    "scripts/ci/ui-policy.json",
     ".gitignore",
     ".github/testflight/test_*.py"
   ],
