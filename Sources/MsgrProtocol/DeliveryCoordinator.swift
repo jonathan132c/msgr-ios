@@ -36,6 +36,7 @@ public enum DeliveryFailure: Error, Equatable, Sendable {
 /// - An incoming attachment message asks for its download (`onAttachmentAcked`) only AFTER its envelope was acked:
 ///   on the socket once its ack frame was sent; on the pull path through `afterDrain`, which runs after the drain's
 ///   DELETEs. `onNewText` (the notification) never starts one, and a text never asks for one (MSGR-5.5-IOS).
+///   MSGR-4.24-IOS: `onNewText` also names a stored Undecryptable / Unsupported / Dropped content row.
 /// - Foreground connects; background disconnects after a 10 s grace (cancelled by a return to the foreground). Close
 ///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
 /// - MSGR-4.21-IOS: the app and its Notification Service Extension drain the same mailbox into the same database. With
@@ -298,12 +299,14 @@ public actor DeliveryCoordinator {
     }
 
     /// What one envelope's processing decided: the ack, the stored message to notify, whether it carries files, and
-    /// whether it stored something no new text announces (MSGR-4.24-IOS, `isUnannounced`).
+    /// whether it stored something no new text announces (MSGR-4.24-IOS, `isUnannounced`) — with the id of the
+    /// Undecryptable / Unsupported / Dropped content row it stored, which `onNewText` still announces generically.
     struct Handled {
         let decision: SocketAckDecision
         var newText: String?
         var attachment = false
         var unannounced = false
+        var systemRow: String?
     }
 
     func process(_ envelope: IncomingEnvelope) async -> Handled {
@@ -323,6 +326,8 @@ public actor DeliveryCoordinator {
         if let text = outcome.newText {
             refreshProfiles()
             await onNewText(text)
+        } else if let row = outcome.systemRow {
+            await onNewText(row)
         }
         return outcome
     }
@@ -342,6 +347,12 @@ public actor DeliveryCoordinator {
             case let .storedAttachment(messageID, _):
                 // An attachment message notifies like a text ("New message"); its files download after the ack.
                 return Handled(decision: .ack, newText: messageID, attachment: true)
+            case let .applied(.storedUndecryptable(messageID)), let .applied(.storedUnsupported(messageID)),
+                 let .applied(.storedDroppedContent(messageID)):
+                // MSGR-4.24-IOS: a row in the chat that is not a new text still gets its banner ("New message"), so a
+                // process that stores it first — and silences the extension's later duplicate — leaves no message
+                // without a notification. It stays unannounced for the extension's drain, which shows the original.
+                return Handled(decision: .ack, unannounced: true, systemRow: messageID)
             default:
                 return Handled(decision: .ack, unannounced: Self.isUnannounced(outcome))
             }

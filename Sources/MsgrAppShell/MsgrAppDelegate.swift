@@ -98,7 +98,7 @@
             // and the next foreground drain delivers. MSGR-4.21-IOS: an alert push is rewritten by the Notification
             // Service Extension when it can; when its drain fails the OS shows the relay's generic alert unchanged.
             // MSGR-4.24-IOS: when THIS drain stores the push's message first, the extension finds nothing new and
-            // shows nothing, so the silent banner this drain posts is that message's one notification.
+            // shows nothing (no sound either), so the banner this drain posts is that message's one notification.
             guard let delivery = DeliveryHub.resolve() else { return .noData }
             let backgroundTask = BackgroundTask(application: application) { [weak delivery] in
                 delivery?.stopPushDrain()

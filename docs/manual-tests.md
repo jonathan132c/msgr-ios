@@ -740,8 +740,9 @@ The cold-launch preview policy is covered separately by `DeliveryModelPreviewTes
 The relay now registers alert-capable APNs tokens (`alertNotifications: true`), so a new message arrives as an alert
 push carrying `msgr.remote-alert` and a generic "New message" alert. Before MSGR-4.20-IOS the drain of such a push
 posted no local banner at all, so "Show message text" never showed the text. Since MSGR-4.24-IOS the drain posts every
-stored message's banner without a sound — the decrypted text while a preview is allowed, else "New message" — as that
-message's ONE notification: the Notification Service Extension completes the same push silently when it finds the
+stored message's banner — the decrypted text while a preview is allowed, else "New message"; the wake's first banner
+plays the push's one sound — as that message's ONE notification: the Notification Service Extension completes the same
+push silently (no alert, no sound) when it finds the
 message already stored by the app (docs/notification-extension.md, "One push, two drains, one notification"). (Before
 MSGR-4.24-IOS the banner joined the relay's generic alert, which showed TWO notifications for one message.)
 `RemoteAlertDeliveryTests` (the production
@@ -771,7 +772,8 @@ read and write with `errSecInteractionNotAllowed`, as `WhenUnlockedThisDeviceOnl
 
 - App process running, session with the sender already set up (step 3): the alert drain decrypts from the open
   database (`completeUntilFirstUserAuthentication`) and the stored session WITHOUT reading the Keychain, posts the text
-  banner silently and acks the envelope (the extension then finds nothing new and shows nothing, MSGR-4.24-IOS).
+  banner — with the push's one sound — and acks the envelope (the extension then finds nothing new and shows nothing,
+  MSGR-4.24-IOS).
 - First message from a peer while locked (building the session needs the identity key from the Keychain): the drain
   fails CLOSED — no local banner, the generic alert stands, nothing acked, no Undecryptable row — and the first drain
   after unlock posts the text and acks it.
@@ -842,11 +844,14 @@ Reported 2026-11-04 on two iPhones (main at cbbb118e, ad-hoc build 0.45.0): one 
 notifications — the relay's generic msgr / "New message" alert and the app's text banner. The relay's alert push
 carries `mutable-content` AND `content-available`, so the same push runs the Notification Service Extension and wakes
 the app; whichever stored the envelope second used to show its own notification too. Now the extension completes
-SILENTLY when its drain completes with nothing new, and the app's alert-drain banner is posted whether or not a preview
-is allowed. On every `swift test`: `SingleNotificationRaceTests` (both orderings of the race, previews on / off, App
-lock on, through `didReceive` and `handlePush(presentedRemotely:)` over the same store and relay stub),
+SILENTLY (no alert, no sound) when its drain completes with nothing new, and the app's alert-drain banner is posted
+whether or not a preview is allowed — the wake's first banner with the push's one sound — and also for an Undecryptable /
+Unsupported row the app stored first ("New message"). On every `swift test`: `SingleNotificationRaceTests` (both
+orderings of the race, previews on / off, App lock on, an Undecryptable envelope the app stored first, through
+`didReceive` and `handlePush(presentedRemotely:)` over the same store and relay stub),
 `NotificationServiceCoreTests` (nothing new → empty content), `ExtensionFailurePathTests` (every failure and expiry
-still delivers the original), `RemoteAlertDeliveryTests` (one silent banner per alert drain) and
+still delivers the original), `RemoteAlertDeliveryTests` (one banner per alert-drained message, only the first
+sounding) and
 `DeliveryCoordinatorCompletionTests` (the drain's completed / unannounced signal). This section is the device half; the
 delivery lane does not execute it.
 
@@ -872,7 +877,9 @@ delivery lane does not execute it.
 **Expected observation**
 
 - Steps 1–3: for each message exactly ONE notification, titled with the sender's conversation name, whose body is the
-  message text; one sound.
+  message text; one sound (never none). The build has no Notification Filtering entitlement yet
+  (docs/notification-extension.md): if a step shows the generic msgr alert beside the text, or an empty banner, record
+  it here — that is the entitlement gap, not a pass.
 - Steps 4 and 5: exactly one notification each, body "New message"; `one notification F` / `G` appear nowhere in it.
 - Step 6: at least one notification for `one notification H` (the original generic alert when the extension's drain
   fails, or the text); never none.

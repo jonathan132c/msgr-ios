@@ -62,10 +62,13 @@ the extension logs (SwiftLint `no_logging_in_notification_service`).
 The relay's push carries `mutable-content` AND `content-available`, so the same
 push also wakes the app, and the app delegate passes the alert signal to the
 production drain. If the app drained an alert push's message first, it posts
-that message's banner silently (the push already sounded) — the text while a
-preview is allowed, else "New message" (MSGR-4.20-IOS, MSGR-4.24-IOS); the
-extension then finds nothing new and shows nothing, so the message has exactly
-one notification in either ordering of the race. A message the extension
+that message's banner — the text while a preview is allowed, else "New
+message" (MSGR-4.20-IOS, MSGR-4.24-IOS); the extension then finds nothing new
+and shows nothing, with no sound, so the message has exactly one notification
+in either ordering of the race, and the wake's first banner plays the push's
+one sound (later banners of the same wake are silent). An Undecryptable or
+Unsupported row the app stored first gets a "New message" banner the same way,
+so it is never left without a notification. A message the extension
 announced is never bannered by the app (`extension_notified`). Silent pushes and
 background socket delivery keep their local notification path. The app
 re-fetches its live lists on every foreground (`MsgrDatabase.notifyExternalChanges`),

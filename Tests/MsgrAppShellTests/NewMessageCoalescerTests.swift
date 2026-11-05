@@ -44,6 +44,23 @@ final class NewMessageCoalescerTests: XCTestCase {
         coalescer.endWake()
     }
 
+    /// MSGR-4.24-IOS: only a wake's first banner plays the alert push's sound; the next wake starts over.
+    func testHasNotifiedInWakeIsTrueOnlyAfterAWakesFirstAdmittedBanner() {
+        var coalescer = NewMessageCoalescer()
+        XCTAssertTrue(coalescer.admits("Alice"))
+        XCTAssertFalse(coalescer.hasNotifiedInWake, "outside a wake nothing is recorded")
+
+        coalescer.beginWake()
+        XCTAssertFalse(coalescer.hasNotifiedInWake, "the wake's first banner sounds")
+        XCTAssertTrue(coalescer.admits("Alice"))
+        XCTAssertTrue(coalescer.hasNotifiedInWake, "a later banner of the same wake is silent")
+        coalescer.endWake()
+
+        coalescer.beginWake()
+        XCTAssertFalse(coalescer.hasNotifiedInWake, "a new wake's first banner sounds again")
+        coalescer.endWake()
+    }
+
     func testAnUnmatchedEndDoesNotUnderflow() {
         var coalescer = NewMessageCoalescer()
         coalescer.endWake()

@@ -31,13 +31,13 @@ final class LocalMessageNotifierTests: XCTestCase {
         )
     }
 
-    /// MSGR-4.20-IOS: a banner beside the relay's alert is silent — that alert already sounded for the push.
+    /// MSGR-4.20/4.24-IOS: a later banner of the same alert wake is silent — the wake's first one played the sound.
     func testASilentBannerHasNoSoundAndOtherwiseTheSameContent() {
         let messageID = UUID().uuidString.lowercased()
         let content = LocalMessageNotifier.content(
             title: "Alice", preview: "See you at 6", messageID: messageID, silent: true
         )
-        XCTAssertNil(content.sound, "an alert drain's banner played a second sound")
+        XCTAssertNil(content.sound, "a later banner of an alert wake played a second sound")
         XCTAssertEqual(content.body, "See you at 6")
         XCTAssertEqual(content.threadIdentifier, "Alice")
         XCTAssertEqual(content.userInfo as? [String: String], [NotificationRoute.messageKey: messageID])

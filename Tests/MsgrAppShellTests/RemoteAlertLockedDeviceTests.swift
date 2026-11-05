@@ -99,7 +99,8 @@ final class RemoteAlertLockedDeviceTests: XCTestCase {
 
     /// AC1, device locked: the app was running when the phone locked and its session with Alice is already set up.
     /// The next message's alert drain decrypts it from the open database and the session alone — the locked Keychain
-    /// is never read — and posts its TEXT as the banner body, silently beside the generic alert, then acks it.
+    /// is never read — and posts its TEXT as the banner body (its one notification, with the push's sound), then acks
+    /// it.
     func testALockedPhoneWithTheAppRunningShowsTheMessageTextOverAnAlertPush() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
@@ -123,7 +124,10 @@ final class RemoteAlertLockedDeviceTests: XCTestCase {
             notifier.previews, ["Before the lock", "While the phone is locked"],
             "the locked phone's banner body must be the message's text"
         )
-        XCTAssertEqual(notifier.silents, [true, true], "a banner beside the relay's alert played a second sound")
+        XCTAssertEqual(
+            notifier.silents, [false, false],
+            "the extension completes each push with no sound, so each push's one banner plays it"
+        )
         XCTAssertEqual(fixture.bob.server.requests("DELETE /v1/messages/\(second.guid)").count, 1)
         XCTAssertEqual(keychain.refusedReads, 0, "the locked path must not depend on a Keychain read")
     }

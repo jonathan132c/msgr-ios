@@ -92,9 +92,9 @@ final class RemoteAlertDeliveryTests: XCTestCase {
     }
 
     /// MSGR-4.24-IOS (updated from MSGR-4.20-IOS, which relied on the relay's alert here and so pinned the duplicate):
-    /// with "Show message text" OFF the drain that stored the text posts ONE silent generic banner for it — the
-    /// extension completes the same push silently once it finds the envelope already stored.
-    func testRemoteAlertDrainsAndAcknowledgesEncryptedTextAndPostsOneSilentGenericBannerWithPreviewsOff() async throws {
+    /// with "Show message text" OFF the drain that stored the text posts ONE generic banner for it, with the push's
+    /// sound — the extension completes the same push with no alert and no sound once it finds the envelope stored.
+    func testRemoteAlertDrainsAndAcknowledgesEncryptedTextAndPostsOneGenericBannerWithPreviewsOff() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
         let first = try await fixture.sealedText("First private text")
@@ -109,7 +109,7 @@ final class RemoteAlertDeliveryTests: XCTestCase {
         XCTAssertTrue(received)
         XCTAssertEqual(notifier.messageIDs.count, 1, "the stored text's one notification is the app's banner")
         XCTAssertEqual(notifier.previews, [nil], "previews off: the banner carries no message content")
-        XCTAssertEqual(notifier.silents, [true], "the relay's push already sounded")
+        XCTAssertEqual(notifier.silents, [false], "the extension completed silently: the banner plays the push's sound")
         XCTAssertEqual(fixture.bob.server.requests("DELETE /v1/messages/\(first.guid)").count, 1)
         let conversation = try ConversationStore(database: fixture.bob.database)
             .openOrCreateDirectConversation(aci: fixture.aliceAci)
@@ -118,17 +118,16 @@ final class RemoteAlertDeliveryTests: XCTestCase {
             ["First private text"]
         )
 
-        // A later legacy silent wake still owns its local banner, with a sound: silence cannot latch after an alert
-        // drain.
+        // A later legacy silent wake still owns its local banner, with a sound.
         let receivedAgain = try await delivery.handlePush()
         XCTAssertTrue(receivedAgain)
         XCTAssertEqual(notifier.messageIDs.count, 2)
         XCTAssertEqual(notifier.previews, [nil, nil], "previews off: no banner carries message content")
-        XCTAssertEqual(notifier.silents, [true, false], "a silent wake's banner is the only notification, so it sounds")
+        XCTAssertEqual(notifier.silents, [false, false], "each wake's only banner sounds")
     }
 
     /// MSGR-4.20-IOS: with "Show message text" on, an alert push's drain posts the decrypted text as the banner body
-    /// (silently: the push already sounded), and turning the setting off is honoured by the very next push on the same
+    /// (with the push's one sound), and turning the setting off is honoured by the very next push on the same
     /// running model — no restart. MSGR-4.24-IOS: that next push still posts its ONE banner, generic.
     func testARemoteAlertDrainPostsThePreviewTextWhenShowMessageTextIsOn() async throws {
         let fixture = try await VoIPPushFixture()
@@ -146,7 +145,7 @@ final class RemoteAlertDeliveryTests: XCTestCase {
         XCTAssertTrue(received)
         XCTAssertEqual(notifier.messageIDs.count, 1, "an allowed preview must post its banner during an alert drain")
         XCTAssertEqual(notifier.previews, ["First private text"], "the banner body must be the message's text")
-        XCTAssertEqual(notifier.silents, [true], "the relay's alert already sounded for this push")
+        XCTAssertEqual(notifier.silents, [false], "the extension completed silently: the banner plays the push's sound")
 
         setting.value = false
         let receivedAgain = try await delivery.handlePush(
@@ -158,11 +157,11 @@ final class RemoteAlertDeliveryTests: XCTestCase {
             notifier.previews, ["First private text", nil],
             "with previews off the next alert push's banner must carry no text"
         )
-        XCTAssertEqual(notifier.silents, [true, true])
+        XCTAssertEqual(notifier.silents, [false, false], "each alert push's first banner plays that push's sound")
     }
 
     /// MSGR-4.24-IOS (updated from MSGR-4.20-IOS, where an unpreviewed message was left to the relay's generic alert):
-    /// a message without an allowed preview gets its own silent generic banner, and the push wake's coalescer keeps it
+    /// a message without an allowed preview gets its own generic banner, and the push wake's coalescer keeps it
     /// to one banner per conversation, so a later message of the same conversation in the same drain adds none.
     func testAnUnpreviewedMessageInAnAlertDrainPostsOneGenericBannerForItsConversation() async throws {
         let fixture = try await VoIPPushFixture()
@@ -182,7 +181,7 @@ final class RemoteAlertDeliveryTests: XCTestCase {
 
         XCTAssertTrue(received)
         XCTAssertEqual(notifier.previews, [nil], "one generic banner for the conversation, no text")
-        XCTAssertEqual(notifier.silents, [true], "the relay's push already sounded")
+        XCTAssertEqual(notifier.silents, [false], "the wake's first banner plays the push's sound")
     }
 
     /// MSGR-4.24-IOS (updated from MSGR-4.20-IOS's "leave the generic alert"): MSGR-4.10-IOS's lock gate still holds —
@@ -200,7 +199,7 @@ final class RemoteAlertDeliveryTests: XCTestCase {
         XCTAssertTrue(received)
         XCTAssertEqual(notifier.messageIDs.count, 1, "exactly one banner for the stored text")
         XCTAssertEqual(notifier.previews, [nil], "a locked app's banner must not carry the text")
-        XCTAssertEqual(notifier.silents, [true])
+        XCTAssertEqual(notifier.silents, [false])
         XCTAssertFalse(notifier.titles.contains("Locked private text"), "the text appears nowhere")
     }
 
@@ -232,7 +231,7 @@ final class RemoteAlertDeliveryTests: XCTestCase {
         XCTAssertFalse(notifier.messageIDs.contains(announced), "the extension's message gets no app banner")
         XCTAssertEqual(notifier.messageIDs, [stored[1]], "the conversation's one banner is the unannounced text's")
         XCTAssertEqual(notifier.previews, ["Only the app announces this"])
-        XCTAssertEqual(notifier.silents, [true], "the relay's push already sounded")
+        XCTAssertEqual(notifier.silents, [false], "the wake's first banner plays the push's sound")
     }
 
     func testGenericAlertTapWaitsForUnlockedTabsThenOpensInboxWithoutProtectedData() throws {
