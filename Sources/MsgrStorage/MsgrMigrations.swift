@@ -288,6 +288,15 @@ enum MsgrMigrations {
             END;
             """)
         }
+        registerAppendedMigrations(&migrator)
+        return migrator
+    }
+}
+
+/// Kept outside the enum body so the migrator stays within SwiftLint's type_body_length.
+extension MsgrMigrations {
+    /// Every migration after `v8_identity_change`, in registration order.
+    static func registerAppendedMigrations(_ migrator: inout DatabaseMigrator) {
         // The shipped feature migrations (v9_disappearing, v9_attachments, the groups, profiles and discoverability
         // ones) run first, in their shipped order; v10_interactions_requests (MSGR-5.7-IOS) follows all of them, so a
         // fresh install and an upgraded device apply the same order.
@@ -324,7 +333,6 @@ enum MsgrMigrations {
         // MSGR-9.4-IOS: the last successful backup's time, appended after every shipped migration (so after
         // v19_muted).
         registerBackupLastSuccess(&migrator)
-        return migrator
     }
 }
 

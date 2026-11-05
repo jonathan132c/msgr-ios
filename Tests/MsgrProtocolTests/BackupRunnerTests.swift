@@ -273,4 +273,18 @@ final class BackupRunnerTests: XCTestCase {
         }
         XCTAssertEqual(keyless.server.requests.count, 0)
     }
+
+    func testARunSweepsTheDirectoryAKilledEarlierRunLeftBehind() async throws {
+        let harness = try makeHarness()
+        scriptUpload(harness)
+        let abandoned = harness.work.appendingPathComponent("backup-abandoned", isDirectory: true)
+        try FileManager.default.createDirectory(at: abandoned, withIntermediateDirectories: true)
+        try Data([0x01]).write(to: abandoned.appendingPathComponent("archive"))
+        let unrelated = harness.work.appendingPathComponent("keep-me")
+        try Data([0x02]).write(to: unrelated)
+
+        try await harness.runner().run()
+
+        XCTAssertEqual(try harness.leftovers(), ["keep-me"], "an abandoned run directory must be swept, nothing else")
+    }
 }

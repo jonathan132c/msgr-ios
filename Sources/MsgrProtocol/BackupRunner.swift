@@ -40,7 +40,8 @@ public enum BackupRunFailure: Error, Equatable, Sendable {
 /// - The free tier uploads the archive only: one upload-url request and one PUT, never a media upload.
 /// - Success (`backup_state` On + `backup_last_success_at`) is recorded ONLY after the PUT answered 2xx; any failure
 ///   leaves both as they were.
-/// - The run directory and everything in it are deleted on every exit, success or failure.
+/// - The run directory and everything in it are deleted on every exit, success or failure; a run also sweeps any
+///   `backup-*` directory a killed earlier run left behind.
 /// - One run at a time per process (`.busy`). Nothing here logs.
 public struct BackupRunner: Sendable {
     /// The free tier's largest sealed archive (the server's free cap): 100 MiB.
@@ -115,6 +116,7 @@ public struct BackupRunner: Sendable {
             throw .keysUnavailable
         }
         guard let keys = stored else { throw .keysUnavailable }
+        sweepAbandonedRuns()
         let runDirectory = workDirectory.appendingPathComponent("backup-\(UUID().uuidString.lowercased())")
         defer { try? FileManager.default.removeItem(at: runDirectory) }
         let archive = runDirectory.appendingPathComponent("archive", isDirectory: false)
@@ -157,6 +159,19 @@ public struct BackupRunner: Sendable {
         switch tier {
         case .free: return
         case .paid: throw .paidTierNotActive
+        }
+    }
+
+    /// Deletes every `backup-*` run directory a killed or jetsammed earlier run left behind (its `defer` never ran).
+    /// Called while this process holds the one-run ownership, so no live run's directory is ever removed.
+    private func sweepAbandonedRuns() {
+        let manager = FileManager.default
+        guard let entries = try? manager.contentsOfDirectory(
+            at: workDirectory,
+            includingPropertiesForKeys: nil
+        ) else { return }
+        for entry in entries where entry.lastPathComponent.hasPrefix("backup-") {
+            try? manager.removeItem(at: entry)
         }
     }
 

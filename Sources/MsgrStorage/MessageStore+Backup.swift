@@ -152,8 +152,10 @@ public extension MessageStore {
             var arguments: StatementArguments = [local, local, conversationID]
             var page = ""
             if let cursor {
-                page = " AND (m.timestamp > ? OR (m.timestamp = ? AND m.rowid > ?))"
-                arguments += [cursor.timestamp, cursor.timestamp, cursor.rowID]
+                // A row-value bound, so SQLite seeks the (conversation_id, timestamp) index to the cursor instead of
+                // walking every earlier entry of the conversation on each page.
+                page = " AND (m.timestamp, m.rowid) > (?, ?)"
+                arguments += [cursor.timestamp, cursor.rowID]
             }
             arguments += [max(limit, 1)]
             let rows = try Row.fetchAll(
