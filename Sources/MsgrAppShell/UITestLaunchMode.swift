@@ -254,6 +254,8 @@
             if fixture == .conversationAttachments {
                 try seedAttachments(into: database, attachmentStore: attachmentStore)
             }
+            // MSGR-18.2-IOS: `-msgr-ui-test-contact-profile` adds Mara's identity key (and her name / username).
+            try seedContactProfile(into: database, arguments: arguments)
             try UITestConversationMessaging.seed(database)
             // MSGR-8.8-IOS: `-msgr-ui-test-calls history` adds call history in Mara's conversation.
             try UITestCallHistoryFixture.seedIfRequested(into: database, arguments: arguments)

@@ -57,7 +57,8 @@
         "Sources/MsgrConversationFeature/GroupInfo*.swift"
       ],
       "tests": [
-        "MsgrUITests/GroupInfoUITests"
+        "MsgrUITests/GroupInfoUITests",
+        "MsgrUITests/AddMembersUITests"
       ]
     },
     {
@@ -66,7 +67,21 @@
         "Sources/MsgrConversationFeature/QRScanner*.swift"
       ],
       "tests": [
-        "MsgrUITests/ConversationUITests"
+        "MsgrUITests/ConversationUITests",
+        "MsgrUITests/ContactProfileUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrConversationFeature/ContactProfile*.swift",
+        "Sources/MsgrDesign/ContactProfile*.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+ContactProfile.swift",
+        "Sources/MsgrProtocol/ContactProfileUITestIdentity.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ContactProfileUITests",
+        "MsgrUITests/ConversationUITests",
+        "MsgrUITests/GroupInfoUITests"
       ]
     },
     {
@@ -108,7 +123,9 @@
       ],
       "tests": [
         "MsgrUITests/Conversation*",
+        "MsgrUITests/ContactProfile*",
         "MsgrUITests/GroupInfo*",
+        "MsgrUITests/AddMembers*",
         "MsgrUITests/MessageRequest*"
       ]
     },
@@ -167,9 +184,12 @@
         "MsgrUITests/TabBar*",
         "MsgrUITests/Chat*",
         "MsgrUITests/Conversation*",
+        "MsgrUITests/ContactProfile*",
         "MsgrUITests/Privacy*",
         "MsgrUITests/Call*",
-        "MsgrUITests/ProfileAvatar*"
+        "MsgrUITests/ProfileAvatar*",
+        "MsgrUITests/Onboarding*",
+        "MsgrUITests/NotificationTap*"
       ]
     },
     {
@@ -182,6 +202,7 @@
       ],
       "tests": [
         "MsgrUITests/Conversation*",
+        "MsgrUITests/ContactProfile*",
         "MsgrUITests/Chat*",
         "MsgrUITests/MessageRequest*"
       ]
@@ -210,6 +231,7 @@
   ],
   "fullOnly": [
     "MsgrUITests/LiveMessagingUITests",
-    "MsgrUITests/NotificationSetupUITests"
+    "MsgrUITests/NotificationSetupUITests",
+    "MsgrUITests/NoteToSelfLiveUITests"
   ]
 }

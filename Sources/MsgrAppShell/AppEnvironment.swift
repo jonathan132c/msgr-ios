@@ -207,10 +207,11 @@ struct AppEnvironment: Sendable {
                 let fixture = UITestLaunchMode.chatsFixture()
                 // MSGR-8.3/8.4-IOS: `-msgr-ui-test-call` places Voice and Video call through the fixture call
                 // presentation.
-                let localMessaging = UITestConversationMessaging.isActive || UITestCallFixture.isRequested
-                let fixtureMessaging: any ConversationMessaging = localMessaging
-                    ? UITestConversationMessaging(database: launchDatabase, attachmentStore: attachmentStore)
-                    : NoopConversationMessaging()
+                // MSGR-18.2-IOS: so does `-msgr-ui-test-contact-profile`, whose verified flag is the store's too.
+                let (fixtureMessaging, fixtureSafetyNumbers) = UITestLaunchMode.conversationSeams(
+                    database: launchDatabase,
+                    attachmentStore: attachmentStore
+                )
                 guard let fixture, Self.conversationFixtures.contains(fixture) else {
                     // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group; with
                     // `-msgr-ui-test-add-members` (MSGR-6.5-IOS) Add members is scripted too, on the fixture's clock.
@@ -233,7 +234,7 @@ struct AppEnvironment: Sendable {
                     makeStore: makeStore,
                     messaging: fixtureMessaging,
                     attachments: attachments,
-                    safetyNumbers: FixtureSafetyNumbers(),
+                    safetyNumbers: fixtureSafetyNumbers,
                     now: { UITestConversationMessaging.isMixed ? UITestConversationClock.now() : now },
                     calendar: calendar,
                     locale: Locale(identifier: "en_GB")

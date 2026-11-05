@@ -359,19 +359,34 @@ extension MessageStore {
             requestState: requestState,
             isBlocked: conversation["blocked"],
             isGroup: kind == ConversationKind.group.rawValue,
-            peerAvatar: avatars.resolve(db, conversation)
+            peerAvatar: avatars.resolve(db, conversation),
+            isMuted: conversation["muted"],
+            profileName: nonBlank(conversation["peer_profile_name"]),
+            username: nonBlank(conversation["peer_username"])
         )
     }
 
-    /// The conversation's own row for the snapshot: id, title, timer, and the peer's verified / safety-number-changed
-    /// flags (`IdentityTrust.changedUnverified` is 2).
+    /// `text` unless it is nil or only whitespace (a blank stored name is never shown as a row value).
+    private static func nonBlank(_ text: String?) -> String? {
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
+    }
+
+    /// The conversation's own row for the snapshot: id, title, timer, the muted flag (v19), the peer's verified /
+    /// safety-number-changed flags (`IdentityTrust.changedUnverified` is 2) and, for a direct conversation, the peer's
+    /// decrypted profile name and username (MSGR-18.2-IOS) — read here, so the live observation tracks
+    /// `peer_profiles` and a fetched name reaches the contact profile without a relaunch.
     private static func fetchConversationRow(_ db: Database, _ conversationID: String) throws -> Row? {
         try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked,
+            SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked, c.muted,
                 \(verifiedSQL) AS is_verified,
                 \(peerAvatarTokenSQL),
+                (SELECT p.name FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
+                    AS peer_profile_name,
+                (SELECT p.username FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
+                    AS peer_username,
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
                 ) AS safety_number_changed

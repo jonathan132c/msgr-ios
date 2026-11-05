@@ -1,8 +1,15 @@
 import Foundation
 
-/// The screens the conversation opens (Verify safety number, Timer) and Reset secure session. Kept apart from
-/// `ConversationModel` so the class stays within the type length limit; everything still goes through the seams.
+/// The screens the conversation opens (the contact profile, Verify safety number, Timer) and Reset secure session. Kept
+/// apart from `ConversationModel` so the class stays within the type length limit; everything still goes through the
+/// seams.
 public extension ConversationModel {
+    /// The contact profile's model (MSGR-18.2-IOS): a direct conversation's header destination. It reads this model's
+    /// observed snapshot, so it never opens a second observation.
+    func makeContactProfileModel() -> ContactProfileModel {
+        ContactProfileModel(conversation: self)
+    }
+
     /// Reset secure session (an Undecryptable row's button): fire-and-forget through the messaging seam, like typing.
     func resetSecureSession() {
         let messaging = messaging
@@ -18,11 +25,11 @@ public extension ConversationModel {
     /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved
     /// through the messaging seam (stores it, inserts the system row, tells the peer). While the screen is open, every
     /// observed snapshot hands it the stored timer (`TimerModel.timerChanged`, MSGR-11.25-IOS), so a peer's change
-    /// never leaves it showing a stale selection.
-    func makeTimerModel() -> TimerModel {
+    /// never leaves it showing a stale selection. `backLabel` names the screen its Back returns to.
+    func makeTimerModel(backLabel: String = TimerPresenter.backToConversation) -> TimerModel {
         let messaging = messaging
         let conversationID = conversationID
-        let model = TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: TimerPresenter.backToConversation) {
+        let model = TimerModel(selectedSeconds: snapshot?.timerSeconds, backLabel: backLabel) {
             try await messaging.setTimer(conversationID: conversationID, seconds: $0)
         }
         timerModel = model

@@ -105,19 +105,26 @@ final class ConversationUITests: XCTestCase {
 
     // MARK: - Safety numbers (MSGR-2.7-IOS)
 
-    /// AC4 + the Verify screen: the unverified fixture contact draws no check; the header's avatar and name open
-    /// Verify safety number with 12 digit groups, the QR code, Scan code and an off Mark as verified toggle; Back
-    /// returns to the conversation. The UI-test launch pins the safety number (`FixtureSafetyNumbers`).
+    /// AC4 + the Verify screen: the unverified fixture contact draws no check; since MSGR-18.2-IOS the header's avatar
+    /// and name open the contact profile, whose Verify safety number row opens the screen with 12 digit groups, the QR
+    /// code, Scan code and an off Mark as verified toggle; Back returns to the profile. The UI-test launch pins the
+    /// safety number (`FixtureSafetyNumbers`).
     @MainActor
-    func testTheHeaderOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge() {
+    func testTheContactProfileOpensVerifySafetyNumberAndAnUnverifiedContactHasNoBadge() {
         let app = Self.openConversation()
         XCTAssertTrue(Self.element("conversation-title", in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(Self.element("conversation-verified", in: app).exists, "an unverified contact shows the badge")
 
-        let entry = Self.element("conversation-safety-number", in: app)
-        XCTAssertTrue(entry.exists, "no way into Verify safety number")
+        let entry = Self.element("conversation-contact-profile", in: app)
+        XCTAssertTrue(entry.exists, "no way into the contact profile")
         XCTAssertGreaterThanOrEqual(entry.frame.height, 44)
         entry.tap()
+        let row = Self.element("contact-profile-verify", in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "the header did not open the contact profile")
+        XCTAssertFalse(Self.element("safety-number-title", in: app).exists, "the header opened Verify directly")
+        XCTAssertEqual(row.label, "Verify safety number")
+        XCTAssertEqual(row.value as? String, "Not verified")
+        row.tap()
 
         let title = Self.element("safety-number-title", in: app)
         XCTAssertTrue(title.waitForExistence(timeout: UIWait.standard), "Verify safety number never opened")
@@ -139,8 +146,13 @@ final class ConversationUITests: XCTestCase {
         app.buttons["safety-number-back"].tap()
 
         XCTAssertTrue(
+            Self.element("contact-profile-verify", in: app).waitForExistence(timeout: UIWait.standard),
+            "Back did not return to the contact profile"
+        )
+        app.buttons["contact-profile-back"].tap()
+        XCTAssertTrue(
             Self.element("conversation-title", in: app).waitForExistence(timeout: UIWait.standard),
-            "Back did not return"
+            "Back did not return to the conversation"
         )
     }
 

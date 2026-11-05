@@ -78,6 +78,12 @@ public protocol ConversationMessaging: Sendable {
     /// `LinkPreviewRefusal` — never an underlying error — and refuses (`.disabled`) without fetching while the
     /// preference is off or unreadable. Cancelling the calling task stops the fetch (`CancellationError`).
     func generateLinkPreview(conversationID: String, url: URL) async throws -> LinkPreviewDraft
+
+    // MARK: MSGR-18.2-IOS
+
+    /// The contact profile's Mute notifications: stores `muted` as the conversation's flag. Local only — no request
+    /// leaves the device. No default: an implementation that silently ignored it would leave the row stuck.
+    func setMuted(conversationID: String, muted: Bool) async throws
 }
 
 public extension ConversationMessaging {
@@ -199,4 +205,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func generateLinkPreview(conversationID _: String, url _: URL) async throws -> LinkPreviewDraft {
         throw LinkPreviewRefusal.disabled
     }
+
+    public func setMuted(conversationID _: String, muted _: Bool) async throws {}
 }

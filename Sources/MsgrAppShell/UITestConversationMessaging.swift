@@ -207,7 +207,29 @@
         func resetSecureSession(conversationID _: String) async throws {}
         func sendAttachment(conversationID _: String, draft _: AttachmentDraft) async throws {}
         func fetchPendingAttachments(conversationID _: String) async {}
-        func setTimer(conversationID _: String, seconds _: Int) async throws {}
+
+        /// MSGR-18.2-IOS: what the live path stores once the change is made — the timer and its system row (the
+        /// relay's `timerUpdate` is not sent), the block flag (as after the relay's 2xx) and the local muted flag —
+        /// so the contact profile's rows follow the store exactly as they do live. Nothing leaves the device.
+        func setTimer(conversationID: String, seconds: Int) async throws {
+            try MessageStore(database: database.database()).setLocalTimer(
+                conversationID: conversationID,
+                seconds: seconds,
+                timestamp: Int64(Date().timeIntervalSince1970 * 1000)
+            )
+        }
+
+        func setMuted(conversationID: String, muted: Bool) async throws {
+            try MessageStore(database: database.database()).setMuted(muted, conversationID: conversationID)
+        }
+
+        func block(conversationID: String) async throws {
+            try ConversationStore(database: database.database()).setBlocked(true, conversationID: conversationID)
+        }
+
+        func unblock(conversationID: String) async throws {
+            try ConversationStore(database: database.database()).setBlocked(false, conversationID: conversationID)
+        }
 
         // MSGR-5.7-IOS: the scrolling regression exercises none of these; nothing leaves the device.
         func sendReaction(
@@ -220,8 +242,6 @@
         func sendEdit(conversationID _: String, messageID _: String, body _: String) async throws {}
         func sendPin(conversationID _: String, messageID _: String, unpin _: Bool) async throws {}
         func acceptRequest(conversationID _: String) async throws {}
-        func block(conversationID _: String) async throws {}
-        func unblock(conversationID _: String) async throws {}
         func report(conversationID _: String) async throws {}
         /// MSGR-8.3-IOS: the fixture call presentation (`UITestCallFixture`); nothing leaves the device.
         func startVoiceCall(conversationID: String) async throws {
