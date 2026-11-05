@@ -56,7 +56,10 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .build
-          key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved') }}
+          # SwiftPM records binary-artifact paths absolutely (/Users/runner/work/... on the hosted image), so a
+          # .build restored onto the self-hosted Mac fails with "There is no XCFramework found at" in 5 s
+          # (TestFlight run 41951367487). One cache per runner kind.
+          key: ${{ runner.os }}-${{ inputs.self_hosted_macos && 'self-hosted' || 'hosted' }}-spm-${{ hashFiles('Package.resolved') }}
       - name: Build
         run: swift build
       - name: Test
