@@ -1,5 +1,6 @@
 # Nightly TestFlight upload from the self-hosted Mac runner (hosted macOS minutes bill at 10x; one nightly
-# archive per app would burn the free tier in about a week). Signing is automatic and cloud-managed through an
+# archive per app would burn the free tier in about a week). The regression gate's two macOS jobs run on that
+# same Mac for this workflow (self_hosted_macos), serially on its one runner. Signing is automatic and cloud-managed through an
 # App Store Connect API key, so the runner holds no certificate or profile — Xcode mints what it needs.
 #
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 of the .p8). Variable: APPLE_TEAM_ID.
@@ -49,6 +50,10 @@ jobs:
     needs: version
     if: ${{ needs.version.outputs.mode == 'upload' }}
     uses: ./.github/workflows/claude-quality-gate.yml
+    with:
+      # The gate's macOS jobs run on the same self-hosted Mac as the upload below: GitHub's hosted macOS arm64
+      # pool is metered at 10x and has been refusing jobs for capacity ("not acquired by Runner of type hosted").
+      self_hosted_macos: true
 
   upload:
     needs: [version, regression]
