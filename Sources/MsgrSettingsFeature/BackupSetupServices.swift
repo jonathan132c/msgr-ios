@@ -25,6 +25,29 @@ public protocol BackupEnrolling: Sendable {
     func enroll(_ key: RecoveryKey, tier: BackupTier) async throws(BackupEnrollError)
 }
 
+/// Why Back up now did not complete (MSGR-9.4-IOS). Payload-free and static: no key, no URL, no server answer.
+public enum BackupNowError: Error, Equatable, Sendable {
+    /// The paid tier is selected but not active yet (MSGR-9.5-IOS installs it): nothing was uploaded instead.
+    case paidTierNotActive
+    /// The sealed archive is above the free tier's 100 MiB; refused before anything was sent.
+    case tooLarge
+    /// Secure backups are not (or no longer) set up on this phone.
+    case notConfigured
+    /// The archive could not be built or uploaded; nothing was recorded.
+    case failed
+}
+
+/// Runs a secure backup now (MSGR-9.4-IOS). The app shell fills it with MsgrProtocol's `BackupRunner` (archive →
+/// gzip → sealed under the Keychain's archive key → signed upload-url → PUT, success recorded only after the upload
+/// completed); tests use a scripted fake. Data-only: the feature gets back a time or a payload-free error — no key,
+/// archive byte or URL crosses this seam, and the tier is re-derived by the runner, never passed from the screen.
+public protocol BackupRunning: Sendable {
+    /// When the last backup finished uploading; nil before the first one (or when it cannot be read).
+    func lastSuccess() async -> Date?
+    /// Runs one backup and returns the success time it recorded.
+    func runBackup() async throws(BackupNowError) -> Date
+}
+
 /// Where Copy recovery key puts the key. The live one is `SystemRecoveryKeyPasteboard`; tests record the call.
 public protocol RecoveryKeyPasteboard: Sendable {
     /// Puts `text` on the pasteboard so it expires `expiresAfter` seconds from now and, when `localOnly`, never syncs

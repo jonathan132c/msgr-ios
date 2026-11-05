@@ -136,6 +136,32 @@ public enum BackupSetupPresenter {
 
     public static let doneLabel = "Done"
 
+    // MARK: Back up now (MSGR-9.4-IOS)
+
+    public static let backUpNowLabel = "Back up now"
+    public static let backingUpLabel = "Backing up…"
+    public static let lastBackupLabel = "Last backup"
+    public static let neverBackedUp = "Never"
+
+    /// The Last backup row's value: the formatted time, or "Never" before the first backup.
+    public static func lastBackupValue(_ formatted: String?) -> String {
+        formatted ?? neverBackedUp
+    }
+
+    /// What a failed Back up now says. Static per case: never a server answer.
+    public static func backUpNowFailure(_ error: BackupNowError) -> String {
+        switch error {
+        case .paidTierNotActive:
+            "The paid tier isn't active yet, so nothing was backed up. Free backups were not used instead."
+        case .tooLarge:
+            "Your backup is larger than the free tier allows"
+        case .notConfigured:
+            "Secure backups aren't set up on this phone."
+        case .failed:
+            "Backup failed. Check your connection and try again."
+        }
+    }
+
     private static func stepNumber(_ step: BackupSetupModel.Step) -> Int {
         switch step {
         case .explain: 1

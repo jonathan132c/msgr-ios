@@ -178,6 +178,9 @@ let package = Package(
         // MSGR-9.3-IOS adds secure-backup setup: BackupKeys (LibSignalClient HKDF + PrivateKey from the recovery key),
         // BackupRequestSigner (the signed X-Backup-* headers; CryptoKit SHA-256 of the body is a digest, never a key)
         // and BackupEnroller (PUT /backups/auth, then the Keychain items) — docs/secure-backups.md. No new edge.
+        // MSGR-9.4-IOS adds the archive codec and BackupRunner (gzip via Apple's Compression — a system framework, raw
+        // DEFLATE plus hand-written RFC 1952 framing, not cryptography — sealed with the existing AttachmentCipher
+        // chunks). No new edge.
         .target(
             name: "MsgrProtocol",
             dependencies: [

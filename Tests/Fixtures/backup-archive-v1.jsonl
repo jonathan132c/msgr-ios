@@ -1,0 +1,53 @@
+{"v":1,"createdAt":1760000000000,"tier":"free"}
+{"t":"conversation","id":"c-ana","kind":"direct","peerAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","title":"Ana","pinned":true,"muted":false,"timerSeconds":0}
+{"t":"conversation","id":"c-short","kind":"direct","peerAci":"6d4e9f3a-1c7b-4f8d-8a2e-3b4c5d6e7f80","title":"Dee","pinned":false,"muted":false,"timerSeconds":3599}
+{"t":"conversation","id":"c-team","kind":"group","title":"Team","pinned":false,"muted":false,"timerSeconds":0}
+{"t":"conversation","id":"note-to-self","kind":"self","title":"Note to Self","pinned":true,"muted":false,"timerSeconds":0}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000000000,"body":"Ana says 0","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000001000,"body":"I say 1","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000002000,"body":"Ana says 2","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000003000,"body":"I say 3","quote":{"timestamp":1700000002000,"authorAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","text":"Ana says 2"},"status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000004000,"body":"Ana says 4","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000008000,"body":"what did you mean?","quote":{"timestamp":1700000005000,"authorAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","text":""},"status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000010000,"body":"photo","status":"sending","attachments":[{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false,"width":1600,"height":1200}]}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000011000,"status":"sending","attachments":[{"attachmentId":"6c1f5d2b-3a4e-4f7b-8c9d-8e2f1a3b4c5d","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false,"width":1600,"height":1200}]}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000012000,"body":"Ana says 12","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000013000,"body":"I say 13","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000014000,"body":"Ana says 14","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000015000,"body":"I say 15","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000016000,"body":"Ana says 16","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000017000,"body":"I say 17","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000018000,"body":"Ana says 18","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000019000,"body":"I say 19","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000020000,"body":"Ana says 20","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000021000,"body":"I say 21","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000022000,"body":"Ana says 22","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000023000,"body":"I say 23","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000024000,"body":"Ana says 24","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000025000,"body":"I say 25","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000026000,"body":"Ana says 26","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000027000,"body":"I say 27","status":"sent"}
+{"t":"message","conversationId":"c-ana","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000028000,"body":"Ana says 28","status":"read"}
+{"t":"message","conversationId":"c-ana","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000029000,"body":"I say 29","status":"sent"}
+{"t":"reaction","conversationId":"c-ana","targetTimestamp":1700000000000,"targetAuthorAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","authorAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","emoji":"👍"}
+{"t":"reaction","conversationId":"c-ana","targetTimestamp":1700000001000,"targetAuthorAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","authorAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","emoji":"👍"}
+{"t":"pin","conversationId":"c-ana","targetTimestamp":1700000002000,"targetAuthorAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f"}
+{"t":"message","conversationId":"c-team","senderAci":"4b2c7d1e-9a5f-4d6b-8e0c-1f2a3b4c5d6e","timestamp":1700000100000,"body":"Team note 0","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"5c3d8e2f-0b6a-4e7c-9f1d-2a3b4c5d6e7f","timestamp":1700000101000,"body":"Team note 1","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"4b2c7d1e-9a5f-4d6b-8e0c-1f2a3b4c5d6e","timestamp":1700000102000,"body":"Team note 2","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"5c3d8e2f-0b6a-4e7c-9f1d-2a3b4c5d6e7f","timestamp":1700000103000,"body":"Team note 3","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"4b2c7d1e-9a5f-4d6b-8e0c-1f2a3b4c5d6e","timestamp":1700000104000,"body":"Team note 4","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"5c3d8e2f-0b6a-4e7c-9f1d-2a3b4c5d6e7f","timestamp":1700000105000,"body":"Team note 5","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"4b2c7d1e-9a5f-4d6b-8e0c-1f2a3b4c5d6e","timestamp":1700000106000,"body":"Team note 6","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"5c3d8e2f-0b6a-4e7c-9f1d-2a3b4c5d6e7f","timestamp":1700000107000,"body":"Team note 7","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"4b2c7d1e-9a5f-4d6b-8e0c-1f2a3b4c5d6e","timestamp":1700000108000,"body":"Team note 8","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"5c3d8e2f-0b6a-4e7c-9f1d-2a3b4c5d6e7f","timestamp":1700000109000,"body":"Team note 9","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"4b2c7d1e-9a5f-4d6b-8e0c-1f2a3b4c5d6e","timestamp":1700000110000,"body":"Team note 10","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"5c3d8e2f-0b6a-4e7c-9f1d-2a3b4c5d6e7f","timestamp":1700000111000,"body":"Team note 11","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"4b2c7d1e-9a5f-4d6b-8e0c-1f2a3b4c5d6e","timestamp":1700000112000,"body":"Team note 12","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"5c3d8e2f-0b6a-4e7c-9f1d-2a3b4c5d6e7f","timestamp":1700000113000,"body":"Team note 13","status":"read"}
+{"t":"message","conversationId":"c-team","senderAci":"4b2c7d1e-9a5f-4d6b-8e0c-1f2a3b4c5d6e","timestamp":1700000114000,"body":"Team note 14","status":"read"}
+{"t":"message","conversationId":"note-to-self","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000200000,"body":"Reminder 0","status":"sent"}
+{"t":"message","conversationId":"note-to-self","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000201000,"body":"Reminder 1","status":"sent"}
+{"t":"message","conversationId":"note-to-self","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000202000,"body":"Reminder 2","status":"sent"}
+{"t":"message","conversationId":"note-to-self","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000203000,"body":"Reminder 3","status":"sent"}

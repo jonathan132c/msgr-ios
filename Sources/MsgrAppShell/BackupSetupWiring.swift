@@ -38,18 +38,127 @@ struct LiveBackupEnrolling: BackupEnrolling {
     }
 }
 
+/// Back up now (MSGR-9.4-IOS) over MsgrProtocol's `BackupRunner` on the one shared database, the Keychain's derived
+/// backup keys, an UNauthenticated `MsgrClient` (backup routes never carry the device credential) and the process's
+/// attachment object transport (the background session on iOS). The runner re-derives the tier from the stored
+/// preferences and records success only after the upload answered 2xx; this shell only maps its payload-free failures
+/// to the feature's and never touches a key or an archive byte.
+struct LiveBackupRunning: BackupRunning {
+    let database: LaunchDatabase
+    let keychain: any KeychainStoring
+    let client: MsgrClient
+    let transport: any AttachmentObjectTransport
+    let localAci: String
+    /// Where each run's protected temp directory is made (and deleted again).
+    let workDirectory: URL
+    var now: BackupRequestSigner.Clock = BackupRequestSigner.systemClock
+
+    func lastSuccess() async -> Date? {
+        guard let opened = try? database.database(),
+              let milliseconds = try? PreferencesStore(database: opened).readBackupLastSuccess()
+        else { return nil }
+        return Self.date(milliseconds)
+    }
+
+    func runBackup() async throws(BackupNowError) -> Date {
+        let opened: MsgrDatabase
+        do {
+            opened = try database.database()
+        } catch {
+            throw .failed
+        }
+        let runner = BackupRunner(
+            database: opened,
+            keychain: keychain,
+            client: client,
+            transport: transport,
+            localAci: localAci,
+            workDirectory: workDirectory,
+            now: now
+        )
+        do throws(BackupRunFailure) {
+            return try await Self.date(runner.run())
+        } catch .paidTierNotActive {
+            throw .paidTierNotActive
+        } catch .tooLarge {
+            throw .tooLarge
+        } catch .notConfigured, .keysUnavailable {
+            throw .notConfigured
+        } catch {
+            throw .failed
+        }
+    }
+
+    static func date(_ milliseconds: Int64) -> Date {
+        Date(timeIntervalSince1970: TimeInterval(milliseconds) / 1000)
+    }
+
+    /// The default run directory parent: a `msgr-backups` folder in the app's temporary directory.
+    static var defaultWorkDirectory: URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("msgr-backups", isDirectory: true)
+    }
+}
+
 extension AppEnvironment {
     #if DEBUG
         /// `-msgr-ui-test-backups ready|fail` (MSGR-9.3-IOS): the setup flow over `PrivacySettingsFixture`'s recovery
         /// key and groups and its scripted backup service — `fail` refuses every enrollment. No server, no Keychain.
+        /// MSGR-9.4-IOS adds `backup-now-success|backup-now-fail|backup-now-paid`: the configured screen with Back up
+        /// now over `PrivacySettingsFixture.BackupRuns`.
         static let uiTestBackupsArgument = "-msgr-ui-test-backups"
 
         static func uiTestBackupsFails(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            uiTestBackupsValue(arguments: arguments) == "fail"
+        }
+
+        static func uiTestBackupNowMode(
+            arguments: [String] = ProcessInfo.processInfo.arguments
+        ) -> PrivacySettingsFixture.BackupRunMode? {
+            uiTestBackupsValue(arguments: arguments).flatMap(PrivacySettingsFixture.BackupRunMode.init(rawValue:))
+        }
+
+        private static func uiTestBackupsValue(arguments: [String]) -> String? {
             guard let index = arguments.firstIndex(of: uiTestBackupsArgument), arguments.indices.contains(index + 1)
-            else { return false }
-            return arguments[index + 1] == "fail"
+            else { return nil }
+            return arguments[index + 1]
+        }
+
+        /// The Back up now launch's ONE scripted runner (nil outside such a launch), shared by every setup model the
+        /// launch builds as production's runner shares the one store: SwiftUI may run `SecureBackupsScreen`'s init
+        /// (and so this factory) again while the screen is up or being popped, and a fresh runner per model would
+        /// forget the recorded time.
+        private static let uiTestBackupRuns = uiTestBackupNowMode().map {
+            PrivacySettingsFixture.BackupRuns(mode: $0)
+        }
+
+        /// The Back up now launch's recorded backup state, the fixture's stand-in for the stored preferences row: the
+        /// launch starts at Pending first backup and a successful run records On. Every setup model reads it
+        /// (`readState`) and writes what it reports, so a model built after the upload reads On — never the starting
+        /// Pending first backup it would otherwise push back onto the Privacy row.
+        @MainActor private static var uiTestBackupState = BackupState.pendingFirstBackup
+
+        /// The UI-test Last backup format: fixed locale and zone, so the row reads the same on every simulator.
+        static func uiTestBackupDate(_ date: Date) -> String {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: "UTC")
+            formatter.dateFormat = "d MMM yyyy, HH:mm"
+            return formatter.string(from: date)
         }
     #endif
+
+    /// Back up now's model for `localAci`'s account (MSGR-9.4-IOS) over `LiveBackupRunning`.
+    @MainActor
+    func makeBackupNow(localAci: String) -> BackupNowModel {
+        BackupNowModel(runner: LiveBackupRunning(
+            database: database,
+            keychain: keychain,
+            client: MsgrClient(baseURL: baseURL),
+            transport: attachmentTransport,
+            localAci: localAci,
+            workDirectory: LiveBackupRunning.defaultWorkDirectory
+        ))
+    }
 
     /// The stored secure-backup state for the Privacy row: Off when the store cannot be read (never On), and Off when
     /// the Keychain no longer holds the derived keys the state depends on (a restored database without its
@@ -83,12 +192,27 @@ extension AppEnvironment {
     /// `MsgrClient` and the real Keychain, Copy through the local-only 60 s pasteboard, Print through the system print
     /// panel, and success reported to `privacy`'s Secure backups row as `.pendingFirstBackup`. A DEBUG UI-test launch
     /// shows the fixture key and asks for the fixture's groups, and never reaches a server or the Keychain.
+    /// MSGR-9.4-IOS: with the registered `localAci` the configured screen offers Back up now (`makeBackupNow`); a
+    /// Back up now UI-test launch shows the configured screen over the scripted runs.
     @MainActor
-    func makeBackupSetup(privacy: PrivacySettingsModel) -> BackupSetupModel {
+    func makeBackupSetup(privacy: PrivacySettingsModel, localAci: String? = nil) -> BackupSetupModel {
         let onStateChanged: @MainActor (BackupState) -> Void = { [weak privacy] state in
             privacy?.setBackupState(state)
         }
         #if DEBUG
+            if UITestLaunchMode.isActive(), let runs = Self.uiTestBackupRuns {
+                return BackupSetupModel(
+                    enroller: PrivacySettingsFixture.BackupService(),
+                    pasteboard: Self.recoveryKeyPasteboard(),
+                    printer: Self.recoveryKeyPrinter(),
+                    readState: { .configured(Self.uiTestBackupState) },
+                    backupNow: BackupNowModel(runner: runs, formatDate: { Self.uiTestBackupDate($0) }),
+                    onStateChanged: { state in
+                        Self.uiTestBackupState = state
+                        onStateChanged(state)
+                    }
+                )
+            }
             if UITestLaunchMode.isActive() {
                 return BackupSetupModel(
                     enroller: PrivacySettingsFixture.BackupService(fails: Self.uiTestBackupsFails()),
@@ -105,6 +229,7 @@ extension AppEnvironment {
             pasteboard: Self.recoveryKeyPasteboard(),
             printer: Self.recoveryKeyPrinter(),
             readState: { backupSetupAvailability() },
+            backupNow: localAci.map { makeBackupNow(localAci: $0) },
             onStateChanged: onStateChanged
         )
     }

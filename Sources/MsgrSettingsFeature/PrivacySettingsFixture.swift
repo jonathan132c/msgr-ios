@@ -41,6 +41,40 @@
             }
         }
 
+        /// MSGR-9.4-IOS: how the UI-test Back up now service answers (`-msgr-ui-test-backups <raw value>`).
+        public enum BackupRunMode: String, Sendable {
+            case success = "backup-now-success"
+            case fail = "backup-now-fail"
+            case paid = "backup-now-paid"
+        }
+
+        /// MSGR-9.4-IOS: the UI-test Back up now service: no server, no Keychain, no archive. Every mode starts from a
+        /// recorded backup at `now`; `success` records one an hour later, `fail` refuses like a failed upload, `paid`
+        /// like a paid tier that is not active yet — neither of those changes the recorded time.
+        public actor BackupRuns: BackupRunning {
+            private let mode: BackupRunMode
+            private var recorded: Date? = PrivacySettingsFixture.now
+
+            public init(mode: BackupRunMode) {
+                self.mode = mode
+            }
+
+            public func lastSuccess() async -> Date? {
+                recorded
+            }
+
+            public func runBackup() async throws(BackupNowError) -> Date {
+                switch mode {
+                case .success:
+                    let next = PrivacySettingsFixture.now.addingTimeInterval(3600)
+                    recorded = next
+                    return next
+                case .fail: throw .failed
+                case .paid: throw .paidTierNotActive
+                }
+            }
+        }
+
         /// Read receipts, typing indicators, App lock and Block screenshots on; relay off; number hidden; PIN on; new
         /// chats disappear after 1 week.
         public static let preferences = PrivacyPreferences(

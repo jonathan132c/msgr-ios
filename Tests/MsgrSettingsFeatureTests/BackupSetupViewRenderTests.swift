@@ -112,4 +112,39 @@ final class BackupSetupViewRenderTests: XCTestCase {
         XCTAssertEqual(keyPixels, try draw(saveKey), "the same state drew different pixels")
         XCTAssertNotEqual(keyPixels, try draw(acknowledged), "checking the acknowledgment did not redraw")
     }
+
+    /// MSGR-9.4-IOS: the configured screen draws Back up now (Last backup card + the primary button, never below the
+    /// 44 pt hit target) only when a runner is wired, and a failed run redraws with its error.
+    func testTheConfiguredScreenDrawsBackUpNowAndRedrawsAFailure() async throws {
+        func configured(_ backupNow: BackupNowModel?) -> BackupSetupModel {
+            BackupSetupModel(
+                enroller: NoEnrollment(),
+                pasteboard: NoPasteboard(),
+                printer: NoRecoveryKeyPrinter(),
+                readState: { .configured(.pendingFirstBackup) },
+                backupNow: backupNow,
+                onStateChanged: { _ in }
+            )
+        }
+        let failing = BackupNowModel(runner: FailingRuns())
+        let withButton = configured(failing)
+        let plainPixels = try draw(configured(nil))
+        let buttonPixels = try draw(withButton)
+        XCTAssertNotEqual(plainPixels, buttonPixels, "Back up now did not draw")
+        await failing.backUpNow()
+        XCTAssertEqual(failing.failure, .failed)
+        XCTAssertNotEqual(buttonPixels, try draw(withButton), "the failure did not redraw")
+        XCTAssertGreaterThanOrEqual(BackupSetupStyle.backUpNowHeight, MsgrMetric.minHitTarget)
+        XCTAssertGreaterThanOrEqual(MsgrMetric.minHitTarget, 44)
+    }
+}
+
+private struct FailingRuns: BackupRunning {
+    func lastSuccess() async -> Date? {
+        nil
+    }
+
+    func runBackup() async throws(BackupNowError) -> Date {
+        throw .failed
+    }
 }

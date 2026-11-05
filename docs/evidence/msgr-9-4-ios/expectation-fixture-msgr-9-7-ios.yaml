@@ -1,0 +1,57 @@
+# EXPECTATION FIXTURE, not a published record. MSGR-9.7-IOS (scheduling / off lifecycle) is unimplemented and has no
+# record in the contract store; this is what its scheduler is expected to require of msgr-ios-backup-coordinator-v1
+# (BackupRunner.run / freeTierLimit / BackupRunFailure, the BackupRunning seam's runBackup / lastSuccess /
+# BackupNowError — lastSuccess is nil before the first successful upload). scripts/backup_contract_receipts.py places
+# it in an ISOLATED store copy only. It proves expected compatibility, NOT live downstream coverage.
+key: MSGR-9.7-IOS
+exposes: []
+dependsOn:
+- name: msgr-ios-backup-coordinator-v1
+  requires:
+    fields:
+    - run
+    - freeTierLimit
+    - failure
+    - lastSuccess
+    - runBackup
+    - nowError
+    wire:
+      run:
+        name: run
+        nullable: false
+        optional: false
+      freeTierLimit:
+        name: freeTierLimit
+        nullable: false
+        optional: false
+      failure:
+        name: BackupRunFailure
+        nullable: false
+        optional: false
+        enum:
+        - notConfigured
+        - paidTierNotActive
+        - keysUnavailable
+        - storeUnavailable
+        - archiveFailed
+        - tooLarge
+        - uploadFailed
+        - recordFailed
+        - busy
+      lastSuccess:
+        name: lastSuccess
+        nullable: true
+        optional: false
+      runBackup:
+        name: runBackup
+        nullable: false
+        optional: false
+      nowError:
+        name: BackupNowError
+        nullable: false
+        optional: false
+        enum:
+        - paidTierNotActive
+        - tooLarge
+        - notConfigured
+        - failed
