@@ -184,6 +184,9 @@ public struct BackupSetupView: View {
     @ViewBuilder
     private var doneStep: some View {
         bodyText(BackupSetupPresenter.doneBody(for: model.configuredState), id: "backup-setup-done-body")
+        if model.showsBackupNow, let backupNow = model.backupNow {
+            BackupNowSection(model: backupNow)
+        }
         Spacer(minLength: 0)
         primaryButton(BackupSetupPresenter.doneLabel, enabled: true, id: "backup-setup-done", action: onBack)
     }

@@ -352,11 +352,12 @@ extension ShellView {
     }
 
     /// Secure-backup setup (MSGR-9.3-IOS), tied to the Privacy screen's model so its Secure backups row follows; nil
-    /// before registration. Enrollment carries no device credential (a backup belongs to the recovery key).
+    /// before registration. Enrollment and Back up now carry no device credential (a backup belongs to the recovery
+    /// key); the account's aci only names this device's own messages inside the encrypted archive (MSGR-9.4-IOS).
     private var secureBackupsFactory: SecureBackupsFactory? {
-        guard case .registered = route, let privacy else { return nil }
+        guard case let .registered(credential) = route, let privacy else { return nil }
         return {
-            AppEnvironment.launch.makeBackupSetup(privacy: privacy)
+            AppEnvironment.launch.makeBackupSetup(privacy: privacy, localAci: credential.aci)
         }
     }
 

@@ -51,4 +51,37 @@ public extension PreferencesStore {
             throw .writeFailed
         }
     }
+
+    /// When the last secure backup finished uploading (ms-epoch, `backup_last_success_at`, v19, MSGR-9.4-IOS), or nil
+    /// before the first one. Throws `.readFailed` when the database cannot be read.
+    func readBackupLastSuccess() throws(MsgrStorageError) -> Int64? {
+        do {
+            return try database.queue.read { db in
+                try Int64.fetchOne(db, sql: "SELECT backup_last_success_at FROM preferences WHERE id = 1")
+            }
+        } catch {
+            throw .readFailed
+        }
+    }
+
+    /// Records a completed upload at `timestamp` (ms-epoch): `backup_state` becomes On and `backup_last_success_at`
+    /// `timestamp`, in ONE statement. MSGR-9.4-IOS's backup runner calls it ONLY after the object store answered 2xx.
+    /// A backup that is Off (turned off, or never set up) is left Off and nothing is written: `.writeFailed`.
+    func recordBackupSuccess(at timestamp: Int64) throws(MsgrStorageError) {
+        do {
+            let changed = try database.queue.write { db in
+                try db.execute(
+                    sql: """
+                    UPDATE preferences SET backup_state = 'on', backup_last_success_at = ?
+                    WHERE id = 1 AND backup_state != 'off'
+                    """,
+                    arguments: [timestamp]
+                )
+                return db.changesCount
+            }
+            guard changed == 1 else { throw MsgrStorageError.writeFailed }
+        } catch {
+            throw .writeFailed
+        }
+    }
 }

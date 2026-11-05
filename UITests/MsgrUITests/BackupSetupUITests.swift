@@ -137,8 +137,10 @@ final class BackupSetupUITests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Launches the seeded registered app and opens Privacy (`extraArguments` added to the launch). Shared with
+    /// `BackupNowUITests`.
     @MainActor
-    private static func openSetup(extraArguments: [String] = []) -> XCUIApplication {
+    static func openPrivacy(extraArguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"]
         app.launchArguments += extraArguments
@@ -152,6 +154,12 @@ final class BackupSetupUITests: XCTestCase {
             app.staticTexts["title-privacy"].waitForExistence(timeout: UIWait.standard),
             "Privacy never opened"
         )
+        return app
+    }
+
+    @MainActor
+    private static func openSetup(extraArguments: [String] = []) -> XCUIApplication {
+        let app = openPrivacy(extraArguments: extraArguments)
         let row = element("privacy-row-secure-backups", in: app)
         XCTAssertTrue(wait(row, "value == 'Off'"), "Secure backups did not start Off")
         // Secure backups is Privacy's last row: unscrolled on an iPhone 15 it sits under the home indicator, where a
@@ -226,7 +234,7 @@ final class BackupSetupUITests: XCTestCase {
     /// runs three simulator clones in parallel, and on a loaded host "Turn on backups never enabled" fired at 5 s. The
     /// same build then passed on its own.
     @MainActor
-    private static func wait(_ element: XCUIElement, _ format: String) -> Bool {
+    static func wait(_ element: XCUIElement, _ format: String) -> Bool {
         XCTWaiter().wait(
             for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: format), object: element)],
             timeout: 15
@@ -235,7 +243,7 @@ final class BackupSetupUITests: XCTestCase {
 
     /// The element with `identifier`, whatever its type, waited for and scrolled into view (at most three swipes).
     @MainActor
-    private static func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+    static func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
         guard element.waitForExistence(timeout: UIWait.standard) else { return element }
         var swipes = 0

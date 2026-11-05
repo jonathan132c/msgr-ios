@@ -1,0 +1,4463 @@
+{
+  "ticket": "MSGR-9.4-IOS",
+  "role": "producer of 2 contracts (expectation-fixture consumers) and consumer of 9",
+  "baseRevision": "cbbb118e02f13047a5e66997435f28bbf4116b15",
+  "generatedBy": "scripts/backup_contract_receipts.py",
+  "generator": {
+    "record": "scripts/backup_contract_receipts.py",
+    "sha256": "3b3352254e336e951026c2fd589936bed26e06d1cf8c74c1f771217b735f15df"
+  },
+  "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/instance <ticket> --worktree <proposal dir>; publish: <isolated>/instance-publish MSGR-9.4-IOS --worktree <worktree> --publish",
+  "engine": [
+    {
+      "file": "contract_gate.py",
+      "sha256": "df177c4fd92b1963c4855bd2432b9665368aae2a6fe7ac4b1516a0db16ab4355"
+    },
+    {
+      "file": "contract_checkers.py",
+      "sha256": "b971ed91cd3618b713a200e89133c28833afef0e5e2287d22d105f7fa7d87b2f"
+    },
+    {
+      "file": "lane_contracts.py",
+      "sha256": "6a288beff9609f71b5c15ad1c1d22e525b0e892613f4aa44c378eb49993b686c"
+    },
+    {
+      "file": "lane_lib.py",
+      "sha256": "8581e9d89c570d4d57c6a572a2c2b300f97c126e83d161691f863e2ed0ea659b"
+    }
+  ],
+  "candidate": {
+    "key": "MSGR-9.4-IOS",
+    "coverage": "implemented-candidate-proposal",
+    "record": "contracts/msgr-9-4-ios.yaml",
+    "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+  },
+  "expectationFixtures": [
+    {
+      "key": "MSGR-9.6-IOS",
+      "coverage": "expectation-fixture",
+      "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+      "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+      "inStories": true
+    },
+    {
+      "key": "MSGR-9.7-IOS",
+      "coverage": "expectation-fixture",
+      "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+      "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+      "inStories": true
+    }
+  ],
+  "assignedContracts": [
+    {
+      "name": "msgr-ios-backup-archive-v1",
+      "producer": "MSGR-9.4-IOS",
+      "consumer": "MSGR-9.6-IOS",
+      "consumerCoverage": "expectation-fixture"
+    },
+    {
+      "name": "msgr-ios-backup-coordinator-v1",
+      "producer": "MSGR-9.4-IOS",
+      "consumer": "MSGR-9.7-IOS",
+      "consumerCoverage": "expectation-fixture"
+    },
+    {
+      "name": "msgr-server-backups-auth-v1",
+      "producer": "MSGR-1.12-SERVER",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    },
+    {
+      "name": "msgr-server-backups-upload-url-v1",
+      "producer": "MSGR-1.12-SERVER",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    },
+    {
+      "name": "msgr-server-backups-upload-url-response-v1",
+      "producer": "MSGR-1.12-SERVER",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    },
+    {
+      "name": "archive-header",
+      "producer": "MSGR-9.2-ANDROID",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    },
+    {
+      "name": "archive-conversation",
+      "producer": "MSGR-9.2-ANDROID",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    },
+    {
+      "name": "archive-message",
+      "producer": "MSGR-9.2-ANDROID",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    },
+    {
+      "name": "archive-reaction",
+      "producer": "MSGR-9.2-ANDROID",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    },
+    {
+      "name": "archive-pin",
+      "producer": "MSGR-9.2-ANDROID",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    },
+    {
+      "name": "chunked-aead-v1",
+      "producer": "MSGR-5.5-IOS",
+      "consumer": "MSGR-9.4-IOS",
+      "consumerCoverage": "implemented-candidate-proposal"
+    }
+  ],
+  "producerRecords": [
+    {
+      "key": "MSGR-1.12-SERVER",
+      "record": "contracts/msgr-1-12-server.yaml",
+      "sha256": "74373822bfdedcbe93527e1a515bbc70f65a5881bf4bc5ae0946d81da91c6ffc"
+    },
+    {
+      "key": "MSGR-9.2-ANDROID",
+      "record": "contracts/msgr-9-2-android.yaml",
+      "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+    },
+    {
+      "key": "MSGR-5.5-IOS",
+      "record": "contracts/msgr-5-5-ios.yaml",
+      "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+    }
+  ],
+  "referencedFiles": [
+    {
+      "file": "contracts/schemas/chunked-aead-v1.json",
+      "referencedBy": "MSGR-5.5-IOS chunked-aead-v1 spec.path",
+      "storeSha256": "849787ba4fdfd939a9aeb5479dd35cfed444c464f2b68412b6da5aa79bc99136",
+      "worktreeSha256": "849787ba4fdfd939a9aeb5479dd35cfed444c464f2b68412b6da5aa79bc99136"
+    }
+  ],
+  "referencedFilesNote": "the candidate references no schema or operation file (all its contracts are type: mock); chunked-aead-v1's consumer requires no wire facts, so only its field names are compared \u2014 the AEAD itself is pinned by AttachmentCipherTests",
+  "enumNote": "MSGR-9.2-ANDROID's stored archive records publish no enum, so the candidate's dependsOn enum assertions (archive-header.tier, archive-conversation.kind, archive-message.status) are SKIPPED by the mock checker against today's store; the enum scenarios show what happens once Android publishes one",
+  "isolatedStore": {
+    "publishedRecords": [
+      {
+        "file": "contracts/msgr-1-10-server.yaml",
+        "key": "MSGR-1.10-SERVER",
+        "sha256": "a098f10c04f2218a5df53967f3c3505e01d9f1ed9cccc50eee12fd768f4876c2"
+      },
+      {
+        "file": "contracts/msgr-1-11-server.yaml",
+        "key": "MSGR-1.11-SERVER",
+        "sha256": "92e661d0f58802e0343706c3edb7da67afb32ada65a4d908534163eac0376ea6"
+      },
+      {
+        "file": "contracts/msgr-1-12-server.yaml",
+        "key": "MSGR-1.12-SERVER",
+        "sha256": "74373822bfdedcbe93527e1a515bbc70f65a5881bf4bc5ae0946d81da91c6ffc"
+      },
+      {
+        "file": "contracts/msgr-1-13-server.yaml",
+        "key": "MSGR-1.13-SERVER",
+        "sha256": "14889947af353971d34a7e489eee0366a8610a566bc5c3201a59b02fb635b01e"
+      },
+      {
+        "file": "contracts/msgr-1-14-server.yaml",
+        "key": "MSGR-1.14-SERVER",
+        "sha256": "7a4b113d59537de5f652ac5e0261e08330cd1ae307f0f85f1302865a4eb3b6fe"
+      },
+      {
+        "file": "contracts/msgr-1-15-server.yaml",
+        "key": "MSGR-1.15-SERVER",
+        "sha256": "6fedbea3332f8b2d82e5a087c843749a2cfccf71ae7fdf1cf4db1a25990ceff8"
+      },
+      {
+        "file": "contracts/msgr-12-1-desktop.yaml",
+        "key": "MSGR-12.1-DESKTOP",
+        "sha256": "c21d461685d66a846e4f33f12b69d2b7ebacda0085d8382f9ffa8b3ae9cb0018"
+      },
+      {
+        "file": "contracts/msgr-12-10-desktop.yaml",
+        "key": "MSGR-12.10-DESKTOP",
+        "sha256": "0fa42c493aaacf7f89708ffcbfb8ef5ca835e04c853f2c50db9520094163309c"
+      },
+      {
+        "file": "contracts/msgr-12-11-desktop.yaml",
+        "key": "MSGR-12.11-DESKTOP",
+        "sha256": "4ba20ff2fba74b69a8d73032d42d05b1a8bd995de28d4df54f3ca56cdf29a16d"
+      },
+      {
+        "file": "contracts/msgr-12-12-desktop.yaml",
+        "key": "MSGR-12.12-DESKTOP",
+        "sha256": "c6e53b968d34ffb6d7598422e324a6735bf8fb9d7f4ad83e556be17f4c877e41"
+      },
+      {
+        "file": "contracts/msgr-12-3-desktop.yaml",
+        "key": "MSGR-12.3-DESKTOP",
+        "sha256": "dac4e5e22efc47cf66303798ea1e299ca428f08db212cdd4f595ad6a63107907"
+      },
+      {
+        "file": "contracts/msgr-12-5-desktop.yaml",
+        "key": "MSGR-12.5-DESKTOP",
+        "sha256": "7e023f8f83fba39de1a228304fecdbe2c94e073be91fab50820843b1b92f6622"
+      },
+      {
+        "file": "contracts/msgr-12-6-desktop.yaml",
+        "key": "MSGR-12.6-DESKTOP",
+        "sha256": "5eabcea16d52defbd913ddba73fcea9e89c8dfb344ab13ec6fdea2531281b396"
+      },
+      {
+        "file": "contracts/msgr-12-7-desktop.yaml",
+        "key": "MSGR-12.7-DESKTOP",
+        "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
+      },
+      {
+        "file": "contracts/msgr-12-9-desktop.yaml",
+        "key": "MSGR-12.9-DESKTOP",
+        "sha256": "826cef48624d51c0d3ad7b7325179b29173eae1ecf7b9223653223c7e105fcee"
+      },
+      {
+        "file": "contracts/msgr-13-2-desktop.yaml",
+        "key": "MSGR-13.2-DESKTOP",
+        "sha256": "65d7b28268dd6dbc140d7a8d93690b3447111b5c462f9ca403c06988021f9d62"
+      },
+      {
+        "file": "contracts/msgr-13-3-desktop.yaml",
+        "key": "MSGR-13.3-DESKTOP",
+        "sha256": "e935746383e55ac41794ebada6f1d61e6d771ba45cac786c8dc2930360856aff"
+      },
+      {
+        "file": "contracts/msgr-13-4-desktop.yaml",
+        "key": "MSGR-13.4-DESKTOP",
+        "sha256": "7a99d62d9d21932199eeb142ebd8ef911dbda579f143ec7000a5f5acba38cb76"
+      },
+      {
+        "file": "contracts/msgr-13-6-desktop.yaml",
+        "key": "MSGR-13.6-DESKTOP",
+        "sha256": "b530403b028ea976a84d2b6eeed98b6bb744b40495c68c225e69e52990d5edf9"
+      },
+      {
+        "file": "contracts/msgr-13-8-desktop.yaml",
+        "key": "MSGR-13.8-DESKTOP",
+        "sha256": "f4ef8740c130e6780a84e5d40120bcca7c800218e415d1838f0e9bf41277ac83"
+      },
+      {
+        "file": "contracts/msgr-14-1-desktop.yaml",
+        "key": "MSGR-14.1-DESKTOP",
+        "sha256": "72c46b3296cc30e3b270b56c418f1fd39e5c66f54df00a6dab6551679d27153f"
+      },
+      {
+        "file": "contracts/msgr-14-10-desktop.yaml",
+        "key": "MSGR-14.10-DESKTOP",
+        "sha256": "7abb113177cee9b2ca57b6ccbb79838345385636537eb39ca51e326892ab79f2"
+      },
+      {
+        "file": "contracts/msgr-14-11-desktop.yaml",
+        "key": "MSGR-14.11-DESKTOP",
+        "sha256": "cb8d78b1f8149ff54b53698a6da416ef204ec1b7108e03a10faf4ac95e863661"
+      },
+      {
+        "file": "contracts/msgr-14-15-desktop.yaml",
+        "key": "MSGR-14.15-DESKTOP",
+        "sha256": "33c6b72638dee48d5037c7dd567c3f9ebd2a9d6586a7205e370f9927601a9cad"
+      },
+      {
+        "file": "contracts/msgr-14-2-desktop.yaml",
+        "key": "MSGR-14.2-DESKTOP",
+        "sha256": "15d3b222d0c00f6705da708d0e0de3c135f9c1c118566df4200b02b21968e4a2"
+      },
+      {
+        "file": "contracts/msgr-14-20-desktop.yaml",
+        "key": "MSGR-14.20-DESKTOP",
+        "sha256": "1217ddbed370130c883bfe7ee3088d5f0c9bd0d03aa39b4f79754fc01870b577"
+      },
+      {
+        "file": "contracts/msgr-14-23-desktop.yaml",
+        "key": "MSGR-14.23-DESKTOP",
+        "sha256": "718a9f0f2801ce85deaa74d2344376278416785e8db91b6a22a3e61174821406"
+      },
+      {
+        "file": "contracts/msgr-14-3-desktop.yaml",
+        "key": "MSGR-14.3-DESKTOP",
+        "sha256": "90f213eb604b40b88b1fa3d2277a2b55949b196c19fcf95b9c52df1d2c59f87c"
+      },
+      {
+        "file": "contracts/msgr-14-4-desktop.yaml",
+        "key": "MSGR-14.4-DESKTOP",
+        "sha256": "29ead07b7586deed738bbaa857b7860f561eda4aef60db5954355463346b0b8a"
+      },
+      {
+        "file": "contracts/msgr-14-6-desktop.yaml",
+        "key": "MSGR-14.6-DESKTOP",
+        "sha256": "01c19019329b6e8a324d54313a79fa994daf165c4345666f19db02a9a6d8d559"
+      },
+      {
+        "file": "contracts/msgr-15-2-desktop.yaml",
+        "key": "MSGR-15.2-DESKTOP",
+        "sha256": "18bbd67fd4b8539733f91e4a55c127db72ef3c556b036ea6cf17fcd63e04e8c3"
+      },
+      {
+        "file": "contracts/msgr-15-9-desktop.yaml",
+        "key": "MSGR-15.9-DESKTOP",
+        "sha256": "58de2de69188aeacdeb2ba4f4e7fc89c8e317d75d0c5404718665bc0a43dd0ab"
+      },
+      {
+        "file": "contracts/msgr-16-13-desktop.yaml",
+        "key": "MSGR-16.13-DESKTOP",
+        "sha256": "752c9ea9e7598a5992b7b476ba6288c3871f16d3c452545051699febaf60a493"
+      },
+      {
+        "file": "contracts/msgr-16-15-desktop.yaml",
+        "key": "MSGR-16.15-DESKTOP",
+        "sha256": "4714fa4c44c7f18e267b9f9ad9a1af69016367c00c25611dba1c7571a0336f11"
+      },
+      {
+        "file": "contracts/msgr-16-17-desktop.yaml",
+        "key": "MSGR-16.17-DESKTOP",
+        "sha256": "da82ca00f21de08fc29dad99beb6058898429f00910b8873f1633c1dbe431ece"
+      },
+      {
+        "file": "contracts/msgr-18-4-android.yaml",
+        "key": "MSGR-18.4-ANDROID",
+        "sha256": "0b06acbb6abfb806f82ec25a749f614ef35242f1fe5cc02a69c017f28bdca419"
+      },
+      {
+        "file": "contracts/msgr-2-12-ios.yaml",
+        "key": "MSGR-2.12-IOS",
+        "sha256": "647c91263bc7be3e9bef7679813139821a75f72751f0473409d5630dd0111dff"
+      },
+      {
+        "file": "contracts/msgr-2-15-ios.yaml",
+        "key": "MSGR-2.15-IOS",
+        "sha256": "a47b56f5afbf3b4d43a6c80c955c4f129c094ef70a7f550a1e1342a82eb59aaa"
+      },
+      {
+        "file": "contracts/msgr-2-8-android.yaml",
+        "key": "MSGR-2.8-ANDROID",
+        "sha256": "9b8fc085d5a55d1289b11b74ae2e61688735def49c44315188f76df099c94d57"
+      },
+      {
+        "file": "contracts/msgr-2-9-ios.yaml",
+        "key": "MSGR-2.9-IOS",
+        "sha256": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4"
+      },
+      {
+        "file": "contracts/msgr-3-19-android.yaml",
+        "key": "MSGR-3.19-ANDROID",
+        "sha256": "912f8a6ed3cd5ee0f5e9e311bd69f1c14d48e1c0f9877b4c1a87330672a1358b"
+      },
+      {
+        "file": "contracts/msgr-3-4-android.yaml",
+        "key": "MSGR-3.4-ANDROID",
+        "sha256": "e1a2cbdffc21a0673adb64d9f2c99286239aefeaacffe09eddef5d1aa49b612d"
+      },
+      {
+        "file": "contracts/msgr-3-6-android.yaml",
+        "key": "MSGR-3.6-ANDROID",
+        "sha256": "55b5d7f3d91db63cdb9bece725b876e194913609fc5e215dd02d9d5f0dd9f186"
+      },
+      {
+        "file": "contracts/msgr-3-7-android.yaml",
+        "key": "MSGR-3.7-ANDROID",
+        "sha256": "86d4109f8fa098a754a876555f0770339c8af9956897738b159a10152da0fa87"
+      },
+      {
+        "file": "contracts/msgr-4-22-ios.yaml",
+        "key": "MSGR-4.22-IOS",
+        "sha256": "468f88a1e31a0b74589310c734e97ddcfb90233c9c125514b2e142c2545fb897"
+      },
+      {
+        "file": "contracts/msgr-5-12-android.yaml",
+        "key": "MSGR-5.12-ANDROID",
+        "sha256": "5b68097899ddb81f7d715791a5691fef872102ec9b7dc0833054c64b96f7a414"
+      },
+      {
+        "file": "contracts/msgr-5-13-ios.yaml",
+        "key": "MSGR-5.13-IOS",
+        "sha256": "af8f1ee0b2748e7fb2fdfb35914004428e1e49ce336b8a37ff46724a17c80c6b"
+      },
+      {
+        "file": "contracts/msgr-5-14-android.yaml",
+        "key": "MSGR-5.14-ANDROID",
+        "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+      },
+      {
+        "file": "contracts/msgr-5-15-ios.yaml",
+        "key": "MSGR-5.15-IOS",
+        "sha256": "fc6e45f41ab831ac60bc83a10ef577b74015328c798981d0350fd24029091e1c"
+      },
+      {
+        "file": "contracts/msgr-5-4-android.yaml",
+        "key": "MSGR-5.4-ANDROID",
+        "sha256": "c7b55edf82850347452af6dc0faa1c41677c4c80545d319ce6db35a6cbae9738"
+      },
+      {
+        "file": "contracts/msgr-5-5-ios.yaml",
+        "key": "MSGR-5.5-IOS",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      {
+        "file": "contracts/msgr-5-6-android.yaml",
+        "key": "MSGR-5.6-ANDROID",
+        "sha256": "1fdac270f269f595c4ae7f33aba51b5fdb6112346b13a237255e55e99ed508e9"
+      },
+      {
+        "file": "contracts/msgr-6-2-android.yaml",
+        "key": "MSGR-6.2-ANDROID",
+        "sha256": "35d0d36b1dd92fde26acbb3e9ccca592e1dacbcbc7395835e4cc3f30bf6fa98e"
+      },
+      {
+        "file": "contracts/msgr-6-4-android.yaml",
+        "key": "MSGR-6.4-ANDROID",
+        "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+      },
+      {
+        "file": "contracts/msgr-7-2-android.yaml",
+        "key": "MSGR-7.2-ANDROID",
+        "sha256": "44dbd3e1b3c44518d0283c80df88736b7a3767769d58ca99adfd8a43ff3b7498"
+      },
+      {
+        "file": "contracts/msgr-7-4-ios.yaml",
+        "key": "MSGR-7.4-IOS",
+        "sha256": "8bfc00b5fcc94a24b7028d27c35e1a940cfdfed14d3c78d67f362522a2c733e3"
+      },
+      {
+        "file": "contracts/msgr-7-5-ios.yaml",
+        "key": "MSGR-7.5-IOS",
+        "sha256": "c2a9d914431ca6db4d8eadcc983e10cf93dc43b54c709b1c69f79d653a3b4cbe"
+      },
+      {
+        "file": "contracts/msgr-7-6-ios.yaml",
+        "key": "MSGR-7.6-IOS",
+        "sha256": "a2f2ccdc5705573e8e84b5efe43a8388e781eedbb831771582288c46a55f66bf"
+      },
+      {
+        "file": "contracts/msgr-8-2-android.yaml",
+        "key": "MSGR-8.2-ANDROID",
+        "sha256": "59e6b2f57898830d6b3e9538c25210a3eaa783cd676577c959866d2a15e48c72"
+      },
+      {
+        "file": "contracts/msgr-9-2-android.yaml",
+        "key": "MSGR-9.2-ANDROID",
+        "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      }
+    ],
+    "added": [
+      {
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "as": "contracts/msgr-9-4-ios.yaml"
+      },
+      {
+        "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+        "as": "contracts/msgr-9-6-ios.yaml"
+      },
+      {
+        "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+        "as": "contracts/msgr-9-7-ios.yaml"
+      }
+    ]
+  },
+  "resolved": {
+    "archive-conversation": {
+      "consumers": [
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-9.2-ANDROID"
+      ]
+    },
+    "archive-header": {
+      "consumers": [
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-9.2-ANDROID"
+      ]
+    },
+    "archive-message": {
+      "consumers": [
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-9.2-ANDROID"
+      ]
+    },
+    "archive-pin": {
+      "consumers": [
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-9.2-ANDROID"
+      ]
+    },
+    "archive-reaction": {
+      "consumers": [
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-9.2-ANDROID"
+      ]
+    },
+    "chunked-aead-v1": {
+      "consumers": [
+        "MSGR-14.10-DESKTOP",
+        "MSGR-5.14-ANDROID",
+        "MSGR-5.15-IOS",
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-5.5-IOS"
+      ]
+    },
+    "msgr-ios-backup-archive-v1": {
+      "consumers": [
+        "MSGR-9.6-IOS"
+      ],
+      "producers": [
+        "MSGR-9.4-IOS"
+      ]
+    },
+    "msgr-ios-backup-coordinator-v1": {
+      "consumers": [
+        "MSGR-9.7-IOS"
+      ],
+      "producers": [
+        "MSGR-9.4-IOS"
+      ]
+    },
+    "msgr-server-backups-auth-v1": {
+      "consumers": [
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-1.12-SERVER"
+      ]
+    },
+    "msgr-server-backups-upload-url-response-v1": {
+      "consumers": [
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-1.12-SERVER"
+      ]
+    },
+    "msgr-server-backups-upload-url-v1": {
+      "consumers": [
+        "MSGR-9.4-IOS"
+      ],
+      "producers": [
+        "MSGR-1.12-SERVER"
+      ]
+    }
+  },
+  "scenarios": [
+    {
+      "scenario": "no-consumer run of the candidate's exposes (registered store only)",
+      "expectedExit": 0,
+      "countsAsEvidence": false,
+      "note": "no registered-store consumer exists for either exposed contract; a zero exit with no consumer is not evidence of compatibility",
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-ios-backup-archive-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-ios-backup-coordinator-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "compatible: the implemented candidate's exposes vs the expectation fixtures",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "role": "producer",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "implemented-candidate-proposal",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "compatible: stored MSGR-1.12-SERVER record vs the implemented candidate",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "role": "consumer",
+      "producer": {
+        "key": "MSGR-1.12-SERVER",
+        "coverage": "registered-store",
+        "record": "contracts/msgr-1-12-server.yaml",
+        "sha256": "74373822bfdedcbe93527e1a515bbc70f65a5881bf4bc5ae0946d81da91c6ffc"
+      },
+      "consumers": {
+        "msgr-server-backups-auth-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-response-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-1.12-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-backups-auth-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-download-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-info-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-tier-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-delete-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-server-backups-media-upload-url-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-media-download-url-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-info-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-tier-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-delete-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "compatible: stored MSGR-9.2-ANDROID record vs the implemented candidate",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "role": "consumer",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "registered-store",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "compatible: stored MSGR-5.5-IOS record vs the implemented candidate",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "role": "consumer",
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "coverage": "registered-store",
+        "record": "contracts/msgr-5-5-ios.yaml",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      "consumers": {
+        "chunked-aead-v1": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-10-desktop.yaml",
+            "sha256": "7abb113177cee9b2ca57b6ccbb79838345385636537eb39ca51e326892ab79f2"
+          },
+          {
+            "key": "MSGR-5.14-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-5-14-android.yaml",
+            "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+          },
+          {
+            "key": "MSGR-5.15-IOS",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-5-15-ios.yaml",
+            "sha256": "fc6e45f41ab831ac60bc83a10ef577b74015328c798981d0350fd24029091e1c"
+          },
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "required-field removal (archive drops conversation.title)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "b2ca690d1d1f5667977e937d43426961f6607bfccd6c932388cecc82a1149d2c"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "drop-field",
+          "msgr-ios-backup-archive-v1",
+          "conversation.title"
+        ],
+        "sha256": "b2ca690d1d1f5667977e937d43426961f6607bfccd6c932388cecc82a1149d2c"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.6-IOS"
+        ],
+        "details": [
+          "msgr-ios-backup-archive-v1: the store's copy of this record publishes wire facts for ['conversation.title'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block \u2014 the gate never carries it forward for you)",
+          "MSGR-9.6-IOS requires field(s) ['conversation.title'] absent from the proposed contract",
+          "MSGR-9.6-IOS: field 'conversation.title': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "wire-name mismatch (archive message.senderAci serialized as sender_aci)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "c525ce4245c64b3c5604de59343ed206a06d2091445c1e7b9280ab0e9af3e2b8"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "set",
+          "msgr-ios-backup-archive-v1",
+          "message.senderAci",
+          "name",
+          "sender_aci"
+        ],
+        "sha256": "c525ce4245c64b3c5604de59343ed206a06d2091445c1e7b9280ab0e9af3e2b8"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.6-IOS"
+        ],
+        "details": [
+          "MSGR-9.6-IOS: field 'message.senderAci': producer serializes it as 'sender_aci' but the consumer decodes 'senderAci'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "optional boundary (archive conversation.title becomes omittable)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "8334dd0bee0bcfdb6d82de3227abf247e591c95a7f8706209cc1e8d36b869359"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "set",
+          "msgr-ios-backup-archive-v1",
+          "conversation.title",
+          "optional",
+          true
+        ],
+        "sha256": "8334dd0bee0bcfdb6d82de3227abf247e591c95a7f8706209cc1e8d36b869359"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.6-IOS"
+        ],
+        "details": [
+          "MSGR-9.6-IOS: field 'conversation.title': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "optional boundary, consumer side (restore asserts conversation.peerAci is always present, which the archive omits for groups and Note to Self)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "implemented-candidate-proposal",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+      },
+      "mutated": {
+        "side": "fixture",
+        "op": [
+          "set",
+          "msgr-ios-backup-archive-v1",
+          "conversation.peerAci",
+          "optional",
+          false
+        ],
+        "sha256": "21ae129d51a9ae80b27c3ce70b55916d55283d000ce6fe31af990306112e4d47"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "21ae129d51a9ae80b27c3ce70b55916d55283d000ce6fe31af990306112e4d47",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.6-IOS"
+        ],
+        "details": [
+          "MSGR-9.6-IOS: field 'conversation.peerAci': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "nullable boundary (archive header.createdAt may be null)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "e0361856789eea4e91632ed61044d35999228e0ec9e89cda853497d4f299868a"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "set",
+          "msgr-ios-backup-archive-v1",
+          "header.createdAt",
+          "nullable",
+          true
+        ],
+        "sha256": "e0361856789eea4e91632ed61044d35999228e0ec9e89cda853497d4f299868a"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.6-IOS"
+        ],
+        "details": [
+          "MSGR-9.6-IOS: field 'header.createdAt': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "nullable boundary, consumer side (scheduler asserts lastSuccess is never nil, which it is before the first upload)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.7-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "implemented-candidate-proposal",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+      },
+      "mutated": {
+        "side": "fixture",
+        "op": [
+          "set",
+          "msgr-ios-backup-coordinator-v1",
+          "lastSuccess",
+          "nullable",
+          false
+        ],
+        "sha256": "d8436ae2c201a3a21b44abfe206f3f8903ea249b17d587c3ccb3d10562812c2e"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "d8436ae2c201a3a21b44abfe206f3f8903ea249b17d587c3ccb3d10562812c2e",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.7-IOS"
+        ],
+        "details": [
+          "MSGR-9.7-IOS: field 'lastSuccess': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "nullable boundary (coordinator run becomes nullable)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.7-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "89bc8482b13df37e4bc3d2ace7cb06290430e896c1da8fc5d7e5a973e3f2594a"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "set",
+          "msgr-ios-backup-coordinator-v1",
+          "run",
+          "nullable",
+          true
+        ],
+        "sha256": "89bc8482b13df37e4bc3d2ace7cb06290430e896c1da8fc5d7e5a973e3f2594a"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.7-IOS"
+        ],
+        "details": [
+          "MSGR-9.7-IOS: field 'run': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (archive header.tier gains trial)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "36127af15de9a6ce2566b18e3c9deff0d7f2bc84d7ea6d035958b788d0794aad"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "add-enum",
+          "msgr-ios-backup-archive-v1",
+          "header.tier",
+          "trial"
+        ],
+        "sha256": "36127af15de9a6ce2566b18e3c9deff0d7f2bc84d7ea6d035958b788d0794aad"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.6-IOS"
+        ],
+        "details": [
+          "MSGR-9.6-IOS: field 'header.tier': producer emits ['trial'] which the consumer's enum ['free', 'paid'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (archive conversation.kind gains broadcast)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "6e3a90199a78484d4d582bb0b040ed8edfb35bb59e52da271d03c0a94785a0ac"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "add-enum",
+          "msgr-ios-backup-archive-v1",
+          "conversation.kind",
+          "broadcast"
+        ],
+        "sha256": "6e3a90199a78484d4d582bb0b040ed8edfb35bb59e52da271d03c0a94785a0ac"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.6-IOS"
+        ],
+        "details": [
+          "MSGR-9.6-IOS: field 'conversation.kind': producer emits ['broadcast'] which the consumer's enum ['direct', 'group', 'self'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (archive message.status gains deleted)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "f8bf849cc8d05737fe030e04077fda4a7ee3571b7afcfc2c55e3a196953fa572"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "add-enum",
+          "msgr-ios-backup-archive-v1",
+          "message.status",
+          "deleted"
+        ],
+        "sha256": "f8bf849cc8d05737fe030e04077fda4a7ee3571b7afcfc2c55e3a196953fa572"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.6-IOS"
+        ],
+        "details": [
+          "MSGR-9.6-IOS: field 'message.status': producer emits ['deleted'] which the consumer's enum ['delivered', 'failed', 'read', 'sending', 'sent'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (BackupRunFailure gains quotaExceeded)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.7-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "80975068a97089413cdf27be2a2ce3461a641a72d623fc3b9e05a1e5fbed832e"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "add-enum",
+          "msgr-ios-backup-coordinator-v1",
+          "failure",
+          "quotaExceeded"
+        ],
+        "sha256": "80975068a97089413cdf27be2a2ce3461a641a72d623fc3b9e05a1e5fbed832e"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.7-IOS"
+        ],
+        "details": [
+          "MSGR-9.7-IOS: field 'failure': producer emits ['quotaExceeded'] which the consumer's enum ['archiveFailed', 'busy', 'keysUnavailable', 'notConfigured', 'paidTierNotActive', 'recordFailed', 'storeUnavailable', 'tooLarge', 'uploadFailed'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (BackupNowError gains offline)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.7-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "a883be34d005e396a5178d5602b86cf5cb6fcbd271ee5d9e9e55877960f94062"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "add-enum",
+          "msgr-ios-backup-coordinator-v1",
+          "nowError",
+          "offline"
+        ],
+        "sha256": "a883be34d005e396a5178d5602b86cf5cb6fcbd271ee5d9e9e55877960f94062"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.7-IOS"
+        ],
+        "details": [
+          "MSGR-9.7-IOS: field 'nowError': producer emits ['offline'] which the consumer's enum ['failed', 'notConfigured', 'paidTierNotActive', 'tooLarge'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary, narrower producer (archive message.status stops emitting failed): non-blocking, severity dangerous",
+      "expectedExit": 0,
+      "expectedSeverity": "dangerous",
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "44d5f823581cb1529f5086fb538225a6735eef00de10a9745ade3acec69dbd33"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "drop-enum",
+          "msgr-ios-backup-archive-v1",
+          "message.status",
+          "failed"
+        ],
+        "sha256": "44d5f823581cb1529f5086fb538225a6735eef00de10a9745ade3acec69dbd33"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "MSGR-9.6-IOS: field 'message.status': consumer expects ['failed'] which the producer never emits (dead branch \u2014 advisory, non-blocking)"
+        ],
+        "severity": "dangerous",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "unverifiable assertion (archive publishes no wire entry for header.createdAt, which restore asserts): could not run, exit 2, never a pass",
+      "expectedExit": 2,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.6-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "303716139c9da01b646ead36085a426be9b0da84ff5434f9a7732d9eb12ef91c"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "del-wire",
+          "msgr-ios-backup-archive-v1",
+          "header.createdAt"
+        ],
+        "sha256": "303716139c9da01b646ead36085a426be9b0da84ff5434f9a7732d9eb12ef91c"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-ios-backup-archive-v1: the store's copy of this record publishes wire facts for ['header.createdAt'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block \u2014 the gate never carries it forward for you)",
+          "msgr-ios-backup-archive-v1: could not run \u2014 unverifiable wire assertion(s) \u2014 publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-9.6-IOS: field 'header.createdAt': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "unverifiable assertion (coordinator's lastSuccess wire entry is malformed): could not run, exit 2",
+      "expectedExit": 2,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.7-IOS",
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "mutant-of-candidate",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "122003d598b98dddcd80946f2172d7fdec489382831fa2269615b3317d90c5fd"
+      },
+      "mutated": {
+        "side": "candidate-exposes",
+        "op": [
+          "malform",
+          "msgr-ios-backup-coordinator-v1",
+          "lastSuccess"
+        ],
+        "sha256": "122003d598b98dddcd80946f2172d7fdec489382831fa2269615b3317d90c5fd"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-ios-backup-coordinator-v1: could not run \u2014 unverifiable wire assertion(s) \u2014 publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-9.7-IOS: field 'lastSuccess': the producer's `spec.wire` entry is MALFORMED (str, expected a map of wire facts) \u2014 the consumer's assertion could not be checked"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "required-field removal (upload-url response drops uploadUrl)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-1.12-SERVER",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-12-server.yaml",
+        "sha256": "7f08734b095f0130cb95ec05796ca3ad7b948d1f55cc7f373655dba31074159f"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "drop-field",
+          "msgr-server-backups-upload-url-response-v1",
+          "uploadUrl"
+        ],
+        "sha256": "7f08734b095f0130cb95ec05796ca3ad7b948d1f55cc7f373655dba31074159f"
+      },
+      "consumers": {
+        "msgr-server-backups-auth-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-response-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.12-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-backups-auth-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-download-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-info-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-tier-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-delete-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "msgr-server-backups-upload-url-response-v1: the store's copy of this record publishes wire facts for ['uploadUrl'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block \u2014 the gate never carries it forward for you)",
+          "MSGR-9.4-IOS requires field(s) ['uploadUrl'] absent from the proposed contract",
+          "MSGR-9.4-IOS: field 'uploadUrl': the consumer asserts wire facts the producer publishes none for",
+          "msgr-server-backups-media-upload-url-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-media-download-url-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-info-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-tier-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-delete-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "wire-name mismatch (upload-url contentLength serialized as content_length)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-1.12-SERVER",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-12-server.yaml",
+        "sha256": "43b853850eee8e336082c1abbf31d7c1e07b49cc1caefa40ae6a0ffa6a04a526"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "msgr-server-backups-upload-url-v1",
+          "contentLength",
+          "name",
+          "content_length"
+        ],
+        "sha256": "43b853850eee8e336082c1abbf31d7c1e07b49cc1caefa40ae6a0ffa6a04a526"
+      },
+      "consumers": {
+        "msgr-server-backups-auth-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-response-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.12-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-backups-auth-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-download-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-info-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-tier-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-delete-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "MSGR-9.4-IOS: field 'contentLength': producer serializes it as 'content_length' but the consumer decodes 'contentLength'",
+          "msgr-server-backups-media-upload-url-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-media-download-url-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-info-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-tier-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-delete-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "nullable boundary (backups/auth publicKey may be null)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-1.12-SERVER",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-12-server.yaml",
+        "sha256": "8edd170fb490b02b2651cde2e57dc792233e7445eaa50e4448587a570603f58b"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "msgr-server-backups-auth-v1",
+          "publicKey",
+          "nullable",
+          true
+        ],
+        "sha256": "8edd170fb490b02b2651cde2e57dc792233e7445eaa50e4448587a570603f58b"
+      },
+      "consumers": {
+        "msgr-server-backups-auth-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-response-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.12-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-backups-auth-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-download-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-info-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-tier-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-delete-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "MSGR-9.4-IOS: field 'publicKey': producer may emit null but the consumer cannot decode null",
+          "msgr-server-backups-media-upload-url-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-media-download-url-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-info-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-tier-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-delete-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "optional boundary (upload-url response uploadHeaders becomes omittable)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-1.12-SERVER",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-12-server.yaml",
+        "sha256": "64818b875338ff393eb25a4c1d946fb58815694db92670a62cd1005530291aeb"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "msgr-server-backups-upload-url-response-v1",
+          "uploadHeaders",
+          "optional",
+          true
+        ],
+        "sha256": "64818b875338ff393eb25a4c1d946fb58815694db92670a62cd1005530291aeb"
+      },
+      "consumers": {
+        "msgr-server-backups-auth-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-response-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.12-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-backups-auth-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-download-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-info-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-tier-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-delete-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "MSGR-9.4-IOS: field 'uploadHeaders': producer may omit it but the consumer requires it present",
+          "msgr-server-backups-media-upload-url-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-media-download-url-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-info-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-tier-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-delete-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "required-field removal (Android archive-message drops senderAci)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "fd84578cda877cdebc84e9a128f696ed9c793610ac9c9185d856cf2460179af5"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "drop-field",
+          "archive-message",
+          "senderAci"
+        ],
+        "sha256": "fd84578cda877cdebc84e9a128f696ed9c793610ac9c9185d856cf2460179af5"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "archive-message: the store's copy of this record publishes wire facts for ['senderAci'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block \u2014 the gate never carries it forward for you)",
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "MSGR-9.4-IOS requires field(s) ['senderAci'] absent from the proposed contract",
+          "MSGR-9.4-IOS: field 'senderAci': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "wire-name mismatch (Android archive-reaction emoji serialized as e)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "6798fe84a14594de4f52ee36eb7ec5cf2207a61c753c5267c73eb5a4512e9fb6"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "archive-reaction",
+          "emoji",
+          "name",
+          "e"
+        ],
+        "sha256": "6798fe84a14594de4f52ee36eb7ec5cf2207a61c753c5267c73eb5a4512e9fb6"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "MSGR-9.4-IOS: field 'emoji': producer serializes it as 'e' but the consumer decodes 'emoji'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "nullable boundary (Android archive-conversation peerAci may be null; iOS refuses null)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "fa02845a5422c1e3544c55bedf32dc7e4f154fbf4a644094f366970f2bd88f2c"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "archive-conversation",
+          "peerAci",
+          "nullable",
+          true
+        ],
+        "sha256": "fa02845a5422c1e3544c55bedf32dc7e4f154fbf4a644094f366970f2bd88f2c"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "MSGR-9.4-IOS: field 'peerAci': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "optional boundary (Android archive-header createdAt becomes omittable)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "a8e79803d74fc22e3be73a32958bd49692223c55b5860f19f96ff462e89657b5"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "archive-header",
+          "createdAt",
+          "optional",
+          true
+        ],
+        "sha256": "a8e79803d74fc22e3be73a32958bd49692223c55b5860f19f96ff462e89657b5"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "MSGR-9.4-IOS: field 'createdAt': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (Android publishes archive-header tier as [free, paid, trial])",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "e3e341898075303894ba1dd5f775cce39fa01e7325ed909c13c42e1dd9c800f0"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "archive-header",
+          "tier",
+          "enum",
+          [
+            "free",
+            "paid",
+            "trial"
+          ]
+        ],
+        "sha256": "e3e341898075303894ba1dd5f775cce39fa01e7325ed909c13c42e1dd9c800f0"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "MSGR-9.4-IOS: field 'tier': producer emits ['trial'] which the consumer's enum ['free', 'paid'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (Android publishes archive-message status with an extra pending)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "f233459e765cda143a578f7fdffa8e76c5c28ffa26c0a3e9a4fa851a52547db5"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "archive-message",
+          "status",
+          "enum",
+          [
+            "sending",
+            "sent",
+            "delivered",
+            "read",
+            "failed",
+            "pending"
+          ]
+        ],
+        "sha256": "f233459e765cda143a578f7fdffa8e76c5c28ffa26c0a3e9a4fa851a52547db5"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "MSGR-9.4-IOS: field 'status': producer emits ['pending'] which the consumer's enum ['delivered', 'failed', 'read', 'sending', 'sent'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary, narrower producer (Android publishes archive-conversation kind as [direct, group]): non-blocking, severity dangerous",
+      "expectedExit": 0,
+      "expectedSeverity": "dangerous",
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "142b77aa9acdf54e52da7f16bc1fcb5ce10a1003a350e7b97f4b6ed3eebe227a"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "archive-conversation",
+          "kind",
+          "enum",
+          [
+            "direct",
+            "group"
+          ]
+        ],
+        "sha256": "142b77aa9acdf54e52da7f16bc1fcb5ce10a1003a350e7b97f4b6ed3eebe227a"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "MSGR-9.4-IOS: field 'kind': consumer expects ['self'] which the producer never emits (dead branch \u2014 advisory, non-blocking)"
+        ],
+        "severity": "dangerous",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "unverifiable assertion (Android archive-pin publishes no wire entry for targetAuthorAci): could not run, exit 2, never a pass",
+      "expectedExit": 2,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "413c1dc2f8d8dff6e734dfeb303c37e0bafc4c41307af190da2f12ae2b87adea"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "del-wire",
+          "archive-pin",
+          "targetAuthorAci"
+        ],
+        "sha256": "413c1dc2f8d8dff6e734dfeb303c37e0bafc4c41307af190da2f12ae2b87adea"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "archive-pin: the store's copy of this record publishes wire facts for ['targetAuthorAci'] that this proposal dropped; re-carry or update them (a producer proposal must re-carry its `wire:` block \u2014 the gate never carries it forward for you)",
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "archive-pin: could not run \u2014 unverifiable wire assertion(s) \u2014 publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-9.4-IOS: field 'targetAuthorAci': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "unverifiable assertion (Android archive-header v wire entry is malformed): could not run, exit 2",
+      "expectedExit": 2,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "ffbe265dc2d593d3d2f7d1d0e75e6de27775432c8deab0bba5bda15337a32298"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "malform",
+          "archive-header",
+          "v"
+        ],
+        "sha256": "ffbe265dc2d593d3d2f7d1d0e75e6de27775432c8deab0bba5bda15337a32298"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "archive-header: could not run \u2014 unverifiable wire assertion(s) \u2014 publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-9.4-IOS: field 'v': the producer's `spec.wire` entry is MALFORMED (str, expected a map of wire facts) \u2014 the consumer's assertion could not be checked"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "required-field removal (chunked-aead-v1 drops vector)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-5-5-ios.yaml",
+        "sha256": "0d81ca47d1e3828345432ccade7b0c42251797f3852c503a2466216bb22cfbdb"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "drop-field",
+          "chunked-aead-v1",
+          "vector"
+        ],
+        "sha256": "0d81ca47d1e3828345432ccade7b0c42251797f3852c503a2466216bb22cfbdb"
+      },
+      "consumers": {
+        "chunked-aead-v1": [
+          {
+            "key": "MSGR-14.10-DESKTOP",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-14-10-desktop.yaml",
+            "sha256": "7abb113177cee9b2ca57b6ccbb79838345385636537eb39ca51e326892ab79f2"
+          },
+          {
+            "key": "MSGR-5.14-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-5-14-android.yaml",
+            "sha256": "ba6d403e4767f8fcc686e8bc5f96f575af24e898d4ba2251dde012fba3d05ad4"
+          },
+          {
+            "key": "MSGR-5.15-IOS",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-5-15-ios.yaml",
+            "sha256": "fc6e45f41ab831ac60bc83a10ef577b74015328c798981d0350fd24029091e1c"
+          },
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-14.10-DESKTOP",
+          "MSGR-5.14-ANDROID",
+          "MSGR-5.15-IOS",
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "MSGR-14.10-DESKTOP requires field(s) ['vector'] absent from the proposed contract",
+          "MSGR-5.14-ANDROID requires field(s) ['vector'] absent from the proposed contract",
+          "MSGR-5.15-IOS requires field(s) ['vector'] absent from the proposed contract",
+          "MSGR-9.4-IOS requires field(s) ['vector'] absent from the proposed contract"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "optional boundary, consumer side (candidate asserts archive-message body is never omitted)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "registered-store",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      },
+      "mutated": {
+        "side": "candidate-depends",
+        "op": [
+          "set",
+          "archive-message",
+          "body",
+          "optional",
+          false
+        ],
+        "sha256": "0f271469f3384d8d83036ff903b96c62f909e4090df3eaf4ab403d614923279c"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "0f271469f3384d8d83036ff903b96c62f909e4090df3eaf4ab403d614923279c"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "0f271469f3384d8d83036ff903b96c62f909e4090df3eaf4ab403d614923279c"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "0f271469f3384d8d83036ff903b96c62f909e4090df3eaf4ab403d614923279c"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "0f271469f3384d8d83036ff903b96c62f909e4090df3eaf4ab403d614923279c"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "0f271469f3384d8d83036ff903b96c62f909e4090df3eaf4ab403d614923279c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break",
+          "MSGR-9.4-IOS: field 'body': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "wire-name mismatch, consumer side (candidate decodes uploadUrl as upload_url)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-1.12-SERVER",
+        "coverage": "registered-store",
+        "record": "contracts/msgr-1-12-server.yaml",
+        "sha256": "74373822bfdedcbe93527e1a515bbc70f65a5881bf4bc5ae0946d81da91c6ffc"
+      },
+      "mutated": {
+        "side": "candidate-depends",
+        "op": [
+          "set",
+          "msgr-server-backups-upload-url-response-v1",
+          "uploadUrl",
+          "name",
+          "upload_url"
+        ],
+        "sha256": "f720577bbc760eeceb7906bfc53a6dc46799854a10e2038a4f7dac8bbbf2fa1c"
+      },
+      "consumers": {
+        "msgr-server-backups-auth-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f720577bbc760eeceb7906bfc53a6dc46799854a10e2038a4f7dac8bbbf2fa1c"
+          }
+        ],
+        "msgr-server-backups-upload-url-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f720577bbc760eeceb7906bfc53a6dc46799854a10e2038a4f7dac8bbbf2fa1c"
+          }
+        ],
+        "msgr-server-backups-upload-url-response-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f720577bbc760eeceb7906bfc53a6dc46799854a10e2038a4f7dac8bbbf2fa1c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.12-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-backups-auth-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-download-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-info-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-tier-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-delete-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "MSGR-9.4-IOS: field 'uploadUrl': producer serializes it as 'uploadUrl' but the consumer decodes 'upload_url'",
+          "msgr-server-backups-media-upload-url-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-media-download-url-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-info-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-tier-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-delete-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "nullable boundary (upload-url response uploadHeaders may be null; iOS decodes it as non-null)",
+      "expectedExit": 1,
+      "countsAsEvidence": true,
+      "expectedConsumer": "MSGR-9.4-IOS",
+      "producer": {
+        "key": "MSGR-1.12-SERVER",
+        "coverage": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-12-server.yaml",
+        "sha256": "10ef6c5dd5fbe9ba32baa2a7dde8efbc8dc13f2bfed38147f85cde5dd8f5d8b0"
+      },
+      "mutated": {
+        "side": "producer",
+        "op": [
+          "set",
+          "msgr-server-backups-upload-url-response-v1",
+          "uploadHeaders",
+          "nullable",
+          true
+        ],
+        "sha256": "10ef6c5dd5fbe9ba32baa2a7dde8efbc8dc13f2bfed38147f85cde5dd8f5d8b0"
+      },
+      "consumers": {
+        "msgr-server-backups-auth-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ],
+        "msgr-server-backups-upload-url-response-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.12-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-backups-auth-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-download-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-info-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-tier-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-delete-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-9.4-IOS"
+        ],
+        "details": [
+          "MSGR-9.4-IOS: field 'uploadHeaders': producer may emit null but the consumer cannot decode null",
+          "msgr-server-backups-media-upload-url-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-media-download-url-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-info-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-tier-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-delete-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "contract_gate.py --publish of the candidate on an isolated copy of the store, read back",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "implemented-candidate-proposal",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "73dfc86028ad6a2d118a4daf7561fddc91a312c98bbbec7324ca76ee32dc1a9c"
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": true,
+        "reasons": [],
+        "copied_files": []
+      },
+      "stderr": "",
+      "readBack": {
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2",
+        "recordEqualsCandidate": true,
+        "consumerOf": {
+          "msgr-server-backups-auth-v1": [
+            "MSGR-9.4-IOS"
+          ],
+          "msgr-server-backups-upload-url-v1": [
+            "MSGR-9.4-IOS"
+          ],
+          "msgr-server-backups-upload-url-response-v1": [
+            "MSGR-9.4-IOS"
+          ],
+          "archive-header": [
+            "MSGR-9.4-IOS"
+          ],
+          "archive-conversation": [
+            "MSGR-9.4-IOS"
+          ],
+          "archive-message": [
+            "MSGR-9.4-IOS"
+          ],
+          "archive-reaction": [
+            "MSGR-9.4-IOS"
+          ],
+          "archive-pin": [
+            "MSGR-9.4-IOS"
+          ],
+          "chunked-aead-v1": [
+            "MSGR-14.10-DESKTOP",
+            "MSGR-5.14-ANDROID",
+            "MSGR-5.15-IOS",
+            "MSGR-9.4-IOS"
+          ]
+        },
+        "producerOf": {
+          "msgr-ios-backup-archive-v1": [
+            "MSGR-9.4-IOS"
+          ],
+          "msgr-ios-backup-coordinator-v1": [
+            "MSGR-9.4-IOS"
+          ]
+        },
+        "otherRecordsUnchanged": true
+      },
+      "pass": true
+    },
+    {
+      "scenario": "the PUBLISHED MSGR-9.4-IOS record (store copy, no worktree) vs the expectation fixtures",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-9.4-IOS",
+        "coverage": "registered-store (rehearsal publish)",
+        "record": "contracts/msgr-9-4-ios.yaml",
+        "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+      },
+      "consumers": {
+        "msgr-ios-backup-archive-v1": [
+          {
+            "key": "MSGR-9.6-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-6-ios.yaml",
+            "sha256": "506c75b3013ee54a74c3f46b3144633ba2a36b0b3025c95df364f2efeaf4d091",
+            "note": "MSGR-9.6-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ],
+        "msgr-ios-backup-coordinator-v1": [
+          {
+            "key": "MSGR-9.7-IOS",
+            "coverage": "expectation-fixture",
+            "record": "docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml",
+            "sha256": "aa553509aff4a64cf23704798d8506c9b9590093a9f6fc3a99d017239f2351db",
+            "note": "MSGR-9.7-IOS is unimplemented and has no record in the store; expected compatibility only, NOT live downstream coverage"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-9.4-IOS",
+        "contracts": [
+          {
+            "name": "msgr-ios-backup-archive-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-ios-backup-coordinator-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "stored MSGR-1.12-SERVER record vs the PUBLISHED MSGR-9.4-IOS record (read back from the store)",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.12-SERVER",
+        "coverage": "registered-store",
+        "record": "contracts/msgr-1-12-server.yaml",
+        "sha256": "74373822bfdedcbe93527e1a515bbc70f65a5881bf4bc5ae0946d81da91c6ffc"
+      },
+      "consumers": {
+        "msgr-server-backups-auth-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ],
+        "msgr-server-backups-upload-url-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ],
+        "msgr-server-backups-upload-url-response-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-1.12-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-backups-auth-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-upload-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-upload-url-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-media-download-url-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-info-response-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-tier-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-backups-delete-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-server-backups-media-upload-url-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-media-download-url-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-info-response-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-tier-v1: no consumers in the store \u2014 nothing can break",
+          "msgr-server-backups-delete-v1: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "stored MSGR-9.2-ANDROID record vs the PUBLISHED MSGR-9.4-IOS record (read back from the store)",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-9.2-ANDROID",
+        "coverage": "registered-store",
+        "record": "contracts/msgr-9-2-android.yaml",
+        "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      },
+      "consumers": {
+        "archive-header": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ],
+        "archive-conversation": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ],
+        "archive-message": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ],
+        "archive-reaction": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ],
+        "archive-pin": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-9.2-ANDROID",
+        "contracts": [
+          {
+            "name": "backups-auth",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-upload-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-upload-url",
+            "type": "mock"
+          },
+          {
+            "name": "backups-media-download-url-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-info-response",
+            "type": "mock"
+          },
+          {
+            "name": "backups-tier",
+            "type": "mock"
+          },
+          {
+            "name": "archive-header",
+            "type": "mock"
+          },
+          {
+            "name": "archive-conversation",
+            "type": "mock"
+          },
+          {
+            "name": "archive-message",
+            "type": "mock"
+          },
+          {
+            "name": "archive-reaction",
+            "type": "mock"
+          },
+          {
+            "name": "archive-pin",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "backups-auth: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-upload-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-media-upload-url: no consumers in the store \u2014 nothing can break",
+          "backups-media-download-url-response: no consumers in the store \u2014 nothing can break",
+          "backups-info-response: no consumers in the store \u2014 nothing can break",
+          "backups-tier: no consumers in the store \u2014 nothing can break"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "stored MSGR-5.5-IOS record vs the PUBLISHED MSGR-9.4-IOS record (read back from the store)",
+      "expectedExit": 0,
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-5.5-IOS",
+        "coverage": "registered-store",
+        "record": "contracts/msgr-5-5-ios.yaml",
+        "sha256": "7a9be3c640548d30662ed7fc42ad1fa30558c8c51febbe8105cf0c1193d78f37"
+      },
+      "consumers": {
+        "chunked-aead-v1": [
+          {
+            "key": "MSGR-9.4-IOS",
+            "coverage": "registered-store (rehearsal publish)",
+            "record": "contracts/msgr-9-4-ios.yaml",
+            "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-5.5-IOS",
+        "contracts": [
+          {
+            "name": "chunked-aead-v1",
+            "type": "mock"
+          },
+          {
+            "name": "upload-url-request",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    }
+  ],
+  "allPass": true
+}

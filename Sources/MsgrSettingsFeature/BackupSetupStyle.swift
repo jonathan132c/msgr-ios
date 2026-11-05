@@ -121,6 +121,15 @@ enum BackupSetupStyle {
     static let fieldForeground = MsgrColor.text
     static let hairline = MsgrMetric.hairline
 
+    // MARK: Back up now (MSGR-9.4-IOS: the key card's surface and label roles, the primary button's)
+
+    static let lastBackupGap = MsgrMetric.backupKeyCardGap
+    static let lastBackupValueFace = MsgrFont.bodySemiBold
+    static let lastBackupValueSize = MsgrMetric.bodySize
+    static let lastBackupValueForeground = MsgrColor.text
+    /// Back up now is the primary button, never below the 44 pt hit target.
+    static let backUpNowHeight = max(MsgrMetric.backupPrimaryHeight, MsgrMetric.minHitTarget)
+
     // MARK: Primary button and footnote
 
     static let primaryHeight = MsgrMetric.backupPrimaryHeight

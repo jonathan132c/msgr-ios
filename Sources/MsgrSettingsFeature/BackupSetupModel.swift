@@ -109,9 +109,12 @@ public final class BackupSetupModel {
     @ObservationIgnored private let pickGroups: GroupPicker
     @ObservationIgnored private let readState: @MainActor () -> BackupSetupAvailability
     @ObservationIgnored private let onStateChanged: @MainActor (BackupState) -> Void
+    /// Back up now on the configured screen (MSGR-9.4-IOS); nil where no runner is wired (it is then not shown).
+    @ObservationIgnored public let backupNow: BackupNowModel?
 
     /// `makeKey` is `RecoveryKey.generate()` in production; `pickGroups` draws step 3's groups; `onStateChanged` tells
-    /// the Privacy row once setup succeeded (with `.pendingFirstBackup`, never `.on`).
+    /// the Privacy row once setup succeeded (with `.pendingFirstBackup`) and once a Back up now upload succeeded
+    /// (`.on`, MSGR-9.4-IOS — the only path to On).
     public init(
         enroller: any BackupEnrolling,
         pasteboard: any RecoveryKeyPasteboard,
@@ -119,6 +122,7 @@ public final class BackupSetupModel {
         makeKey: @escaping () throws -> RecoveryKey = { try RecoveryKey.generate() },
         pickGroups: @escaping GroupPicker = { BackupSetupModel.randomGroups() },
         readState: @escaping @MainActor () -> BackupSetupAvailability = { .unconfigured },
+        backupNow: BackupNowModel? = nil,
         onStateChanged: @escaping @MainActor (BackupState) -> Void
     ) {
         self.enroller = enroller
@@ -128,9 +132,22 @@ public final class BackupSetupModel {
         self.pickGroups = pickGroups
         self.onStateChanged = onStateChanged
         self.readState = readState
+        self.backupNow = backupNow
         Self.openSetups.removeAll { $0.model == nil }
         Self.openSetups.append(WeakSetup(self))
+        backupNow?.onSucceeded = { [weak self] in self?.backupSucceeded() }
         _ = refreshConfiguration()
+    }
+
+    /// Whether the configured screen offers Back up now: a runner is wired and backups are set up.
+    public var showsBackupNow: Bool {
+        backupNow != nil && step == .done && configuredState != .off
+    }
+
+    /// A Back up now upload succeeded: backups are On (the runner recorded it), and the Privacy row says so.
+    func backupSucceeded() {
+        configuredState = .on
+        onStateChanged(.on)
     }
 
     // MARK: Gating

@@ -1,0 +1,495 @@
+# MSGR-9.4-IOS: create and upload a free encrypted backup (docs/secure-backups.md "Archive" / "Sealed object" /
+# "Upload").
+#
+# EXPOSES the iOS archive codec and the production backup coordinator that MSGR-9.5-IOS (paid media),
+# MSGR-9.6-IOS (restore) and MSGR-9.7-IOS (scheduling / off lifecycle) consume.
+# - msgr-ios-backup-archive-v1: one key per serialized line key, dotted by record shape (`<record>.<key>`, the
+#   same dotted-key convention as MSGR-1.12-SERVER's `uploadHeaders.content-length`); `name` is the exact JSON key
+#   `BackupArchiveRecord.line` writes (Sources/MsgrProtocol/BackupArchiveRecords.swift), `optional` is whether the
+#   encoder may omit it (it never writes null), `enum` the exact spellings `BackupRecordDecoder`
+#   (Sources/MsgrProtocol/BackupRecordDecoder.swift) accepts. The sealed object is the 12-byte random base nonce
+#   followed by chunked-aead-v1 under archiveKey over the gzip of the newline-terminated UTF-8 lines
+#   (BackupArchive.build / open / lines in Sources/MsgrProtocol/BackupArchiveSealer.swift).
+# - msgr-ios-backup-coordinator-v1: the Swift interface — `BackupRunner.run()` / `BackupRunner.freeTierLimit` /
+#   `BackupRunFailure` (Sources/MsgrProtocol/BackupRunner.swift) and the data-only `BackupRunning` seam with
+#   `BackupNowError` (Sources/MsgrSettingsFeature/BackupSetupServices.swift). `name` is the Swift symbol, `enum` the
+#   exact case names.
+#
+# This mock checker compares field names and wire facts ONLY. Nesting, byte lengths, gzip framing, the chunked-AEAD
+# digest vector, signatures and runtime behaviour are proven by the production tests instead:
+# BackupArchiveFixtureTests (Tests/Fixtures/backup-archive-v1.bin + .jsonl, Android's line vector),
+# BackupArchiveSealerTests, GzipStreamTests, BackupArchiveEligibilityTests, BackupRunnerTests,
+# BackupArchiveRoutesTests and AttachmentCipherTests (contracts/schemas/chunked-aead-v1.json).
+#
+# DEPENDS ON what this client sends / decodes: MSGR-1.12-SERVER's backup routes (SetBackupAuthRequest in
+# Sources/MsgrAPI/WireTypes+Backups.swift; BackupUploadURLRequest / BackupUploadURLResponse in
+# Sources/MsgrAPI/WireTypes+BackupArchive.swift — non-optional Codable properties, so present and non-null),
+# MSGR-9.2-ANDROID's archive lines (the strict BackupRecordDecoder: optional keys may be absent, null is refused) and
+# MSGR-5.5-IOS's chunked-aead-v1 (reused unchanged through AttachmentCipher's ChunkSealer; no wire facts).
+key: MSGR-9.4-IOS
+exposes:
+- name: msgr-ios-backup-archive-v1
+  type: mock
+  spec:
+    fields:
+    - header.v
+    - header.createdAt
+    - header.tier
+    - conversation.t
+    - conversation.id
+    - conversation.kind
+    - conversation.peerAci
+    - conversation.groupId
+    - conversation.title
+    - conversation.pinned
+    - conversation.muted
+    - conversation.timerSeconds
+    - message.t
+    - message.conversationId
+    - message.senderAci
+    - message.timestamp
+    - message.body
+    - message.quote
+    - message.status
+    - message.expireTimerSeconds
+    - message.attachments
+    - reaction.t
+    - reaction.conversationId
+    - reaction.targetTimestamp
+    - reaction.targetAuthorAci
+    - reaction.authorAci
+    - reaction.emoji
+    - pin.t
+    - pin.conversationId
+    - pin.targetTimestamp
+    - pin.targetAuthorAci
+    wire:
+      header.v:
+        name: v
+        nullable: false
+        optional: false
+      header.createdAt:
+        name: createdAt
+        nullable: false
+        optional: false
+      header.tier:
+        name: tier
+        nullable: false
+        optional: false
+        enum:
+        - free
+        - paid
+      conversation.t:
+        name: t
+        nullable: false
+        optional: false
+        enum:
+        - conversation
+      conversation.id:
+        name: id
+        nullable: false
+        optional: false
+      conversation.kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - direct
+        - group
+        - self
+      conversation.peerAci:
+        name: peerAci
+        nullable: false
+        optional: true
+      conversation.groupId:
+        name: groupId
+        nullable: false
+        optional: true
+      conversation.title:
+        name: title
+        nullable: false
+        optional: false
+      conversation.pinned:
+        name: pinned
+        nullable: false
+        optional: false
+      conversation.muted:
+        name: muted
+        nullable: false
+        optional: false
+      conversation.timerSeconds:
+        name: timerSeconds
+        nullable: false
+        optional: false
+      message.t:
+        name: t
+        nullable: false
+        optional: false
+        enum:
+        - message
+      message.conversationId:
+        name: conversationId
+        nullable: false
+        optional: false
+      message.senderAci:
+        name: senderAci
+        nullable: false
+        optional: false
+      message.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      message.body:
+        name: body
+        nullable: false
+        optional: true
+      message.quote:
+        name: quote
+        nullable: false
+        optional: true
+      message.status:
+        name: status
+        nullable: false
+        optional: false
+        enum:
+        - sending
+        - sent
+        - delivered
+        - read
+        - failed
+      message.expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: true
+      message.attachments:
+        name: attachments
+        nullable: false
+        optional: true
+      reaction.t:
+        name: t
+        nullable: false
+        optional: false
+        enum:
+        - reaction
+      reaction.conversationId:
+        name: conversationId
+        nullable: false
+        optional: false
+      reaction.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      reaction.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      reaction.authorAci:
+        name: authorAci
+        nullable: false
+        optional: false
+      reaction.emoji:
+        name: emoji
+        nullable: false
+        optional: false
+      pin.t:
+        name: t
+        nullable: false
+        optional: false
+        enum:
+        - pin
+      pin.conversationId:
+        name: conversationId
+        nullable: false
+        optional: false
+      pin.targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      pin.targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+- name: msgr-ios-backup-coordinator-v1
+  type: mock
+  spec:
+    fields:
+    - run
+    - freeTierLimit
+    - failure
+    - lastSuccess
+    - runBackup
+    - nowError
+    wire:
+      run:
+        name: run
+        nullable: false
+        optional: false
+      freeTierLimit:
+        name: freeTierLimit
+        nullable: false
+        optional: false
+      failure:
+        name: BackupRunFailure
+        nullable: false
+        optional: false
+        enum:
+        - notConfigured
+        - paidTierNotActive
+        - keysUnavailable
+        - storeUnavailable
+        - archiveFailed
+        - tooLarge
+        - uploadFailed
+        - recordFailed
+        - busy
+      lastSuccess:
+        name: lastSuccess
+        nullable: true
+        optional: false
+      runBackup:
+        name: runBackup
+        nullable: false
+        optional: false
+      nowError:
+        name: BackupNowError
+        nullable: false
+        optional: false
+        enum:
+        - paidTierNotActive
+        - tooLarge
+        - notConfigured
+        - failed
+dependsOn:
+- name: msgr-server-backups-auth-v1
+  requires:
+    fields:
+    - publicKey
+    wire:
+      publicKey:
+        name: publicKey
+        nullable: false
+        optional: false
+- name: msgr-server-backups-upload-url-v1
+  requires:
+    fields:
+    - contentLength
+    wire:
+      contentLength:
+        name: contentLength
+        nullable: false
+        optional: false
+- name: msgr-server-backups-upload-url-response-v1
+  requires:
+    fields:
+    - uploadUrl
+    - uploadHeaders
+    wire:
+      uploadUrl:
+        name: uploadUrl
+        nullable: false
+        optional: false
+      uploadHeaders:
+        name: uploadHeaders
+        nullable: false
+        optional: false
+- name: archive-header
+  requires:
+    fields:
+    - v
+    - createdAt
+    - tier
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      createdAt:
+        name: createdAt
+        nullable: false
+        optional: false
+      tier:
+        name: tier
+        nullable: false
+        optional: false
+        enum:
+        - free
+        - paid
+- name: archive-conversation
+  requires:
+    fields:
+    - t
+    - id
+    - kind
+    - peerAci
+    - groupId
+    - title
+    - pinned
+    - muted
+    - timerSeconds
+    wire:
+      t:
+        name: t
+        nullable: false
+        optional: false
+      id:
+        name: id
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - direct
+        - group
+        - self
+      peerAci:
+        name: peerAci
+        nullable: false
+        optional: true
+      groupId:
+        name: groupId
+        nullable: false
+        optional: true
+      title:
+        name: title
+        nullable: false
+        optional: false
+      pinned:
+        name: pinned
+        nullable: false
+        optional: false
+      muted:
+        name: muted
+        nullable: false
+        optional: false
+      timerSeconds:
+        name: timerSeconds
+        nullable: false
+        optional: false
+- name: archive-message
+  requires:
+    fields:
+    - t
+    - conversationId
+    - senderAci
+    - timestamp
+    - body
+    - quote
+    - status
+    - expireTimerSeconds
+    - attachments
+    wire:
+      t:
+        name: t
+        nullable: false
+        optional: false
+      conversationId:
+        name: conversationId
+        nullable: false
+        optional: false
+      senderAci:
+        name: senderAci
+        nullable: false
+        optional: false
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      body:
+        name: body
+        nullable: false
+        optional: true
+      quote:
+        name: quote
+        nullable: false
+        optional: true
+      status:
+        name: status
+        nullable: false
+        optional: false
+        enum:
+        - sending
+        - sent
+        - delivered
+        - read
+        - failed
+      expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: true
+      attachments:
+        name: attachments
+        nullable: false
+        optional: true
+- name: archive-reaction
+  requires:
+    fields:
+    - t
+    - conversationId
+    - targetTimestamp
+    - targetAuthorAci
+    - authorAci
+    - emoji
+    wire:
+      t:
+        name: t
+        nullable: false
+        optional: false
+      conversationId:
+        name: conversationId
+        nullable: false
+        optional: false
+      targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      authorAci:
+        name: authorAci
+        nullable: false
+        optional: false
+      emoji:
+        name: emoji
+        nullable: false
+        optional: false
+- name: archive-pin
+  requires:
+    fields:
+    - t
+    - conversationId
+    - targetTimestamp
+    - targetAuthorAci
+    wire:
+      t:
+        name: t
+        nullable: false
+        optional: false
+      conversationId:
+        name: conversationId
+        nullable: false
+        optional: false
+      targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+- name: chunked-aead-v1
+  requires:
+    fields:
+    - algorithm
+    - keyBytes
+    - baseNonceBytes
+    - tagBytes
+    - chunkPlaintextBytes
+    - chunkNonce
+    - associatedData
+    - output
+    - vector
+    wire: {}
