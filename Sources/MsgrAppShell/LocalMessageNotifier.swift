@@ -7,9 +7,10 @@
     /// the message's text — only when `DeliveryModel` passes a `preview`, which it does only while "Show
     /// message text" is on and the app lock does not require authentication (MSGR-4.10-IOS) — or the literal
     /// "New message". The text comes from the row this device already decrypted; the relay's alert carries
-    /// only generic text. During an alert-triggered drain (MSGR-4.20-IOS) a banner is posted only when a
-    /// preview is allowed, without a sound (`silent`), beside the relay's generic alert, never removed.
-    /// MSGR-4.21-IOS: the Notification Service Extension rewrites that alert itself when it can; this
+    /// only generic text. During an alert-triggered drain (MSGR-4.20-IOS, MSGR-4.24-IOS) every stored message's
+    /// banner is posted without a sound (`silent`) — the gated text, else "New message" — as that message's ONE
+    /// notification: the Notification Service Extension completes the same push silently when the app stored its
+    /// envelopes first. MSGR-4.21-IOS: the extension rewrites the relay's alert itself when IT stores them; this
     /// app-side banner remains for silent wakes, background socket delivery and an alert push the app drained
     /// first, and is never posted for a message the extension already announced. Both build their content
     /// with the ONE `MessageNotificationContent` builder.

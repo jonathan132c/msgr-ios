@@ -162,6 +162,50 @@ final class NotificationServiceCoreTests: XCTestCase {
         XCTAssertFalse(notifier.messageIDs.contains(shown))
     }
 
+    // MARK: - MSGR-4.24-IOS: a drain that completes with nothing new completes silently
+
+    /// The app's content-available wake already pulled the push's envelope, so the mailbox is empty: the drain
+    /// completes with nothing new and the extension hands back an EMPTY content (no alert, sound or route) — iOS shows
+    /// nothing beside the app's own banner. Red before MSGR-4.24-IOS: the original generic alert came back.
+    func testADrainThatCompletesWithNothingNewHandsBackAnEmptyContent() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        _ = try harness.titleConversation("Mara")
+        try fixture.serve([])
+
+        let delivered = await harness.deliver(
+            NotificationServiceHarness.request(userInfo: NotificationServiceHarness.relayPayload)
+        )
+
+        assertIsSilent(delivered)
+        XCTAssertEqual(fixture.bob.server.requests(VoIPPushFixture.getMessages).count, 1, "the drain did run")
+    }
+
+    /// The relay serves the extension an envelope the app already processed (the app's DELETE had not landed yet): a
+    /// duplicate, acked again and nothing new — silent. Red before MSGR-4.24-IOS: the original generic alert.
+    func testADrainOfOnlyAlreadyProcessedEnvelopesHandsBackAnEmptyContent() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        _ = try harness.titleConversation("Mara")
+        let envelope = try await fixture.sealedText("Already stored by the app")
+        try fixture.messages.markProcessed(guid: envelope.guid, receivedAt: fixture.clock.milliseconds)
+        try fixture.serve([envelope])
+
+        let delivered = await harness.deliver(
+            NotificationServiceHarness.request(userInfo: NotificationServiceHarness.relayPayload)
+        )
+
+        assertIsSilent(delivered)
+        XCTAssertEqual(
+            fixture.bob.server.requests("DELETE /v1/messages/\(envelope.guid)").count, 1,
+            "the duplicate is still acked"
+        )
+    }
+
     /// The extension's untitled fallback is the app's own.
     func testTheUntitledFallbackIsTheAppsConversationName() {
         XCTAssertEqual(NotificationPayload.untitled, ConversationPresenter.name(nil))

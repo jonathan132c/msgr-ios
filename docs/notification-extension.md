@@ -94,6 +94,23 @@ generic alert; it never creates one (an empty database there would hide the real
   transaction, both while it is running; a suspension mid-transaction is the residual risk (GRDB's suspension support is
   the follow-up if crash reports show it).
 
+## One push, two drains, one notification (MSGR-4.24-IOS)
+
+The relay's alert push carries `mutable-content` AND `content-available`, so iOS starts this extension AND wakes a
+running app for the same push, and both drain the same mailbox under the lock above. Exactly one of them stores each
+envelope, so the extension's run answers one of THREE outcomes (`ExtensionOutcome`) instead of an optional:
+
+| Outcome | When | What the push shows |
+|---|---|---|
+| `rewrite` | the extension stored a text | the rewrite (title, gated text, route) |
+| `nothingNew` | the drain ran to its end (`DrainResult.completed`) and stored no text and nothing unannounced — the app stored the push's envelopes first (duplicates here, or already gone), or the push carried only receipts / typing | nothing: an empty `UNMutableNotificationContent` (no alert, sound or `userInfo`); the app's silent banner is the message's one notification |
+| `failed` | no container / registration / key / database, the lock held past the wait, a network or storage error, a run stopped by expiry, a drain cut short or one that left a call / sync envelope for the app, or one that stored something no text announces (`DrainResult.storedUnannounced`: an Undecryptable or Unsupported row, a reaction, poison, a blocked sender's envelope) | the ORIGINAL generic alert, so no message is ever left without a notification |
+
+`serviceExtensionTimeWillExpire` still hands back the original. Which stored outcomes are announce-free is one
+exhaustive switch with no `default` (`DeliveryCoordinator.isUnannounced`): only a duplicate, a receipt and a typing
+indicator. Known residue: when the APP stores an undecryptable envelope first, the extension sees a duplicate and is
+silent, and the app posts no banner for an Undecryptable row; that message is announced only by its row in the chat.
+
 ## Memory budget
 
 iOS gives a notification service extension about 24 MB. The extension links no MsgrAppShell (no SwiftUI screens, no

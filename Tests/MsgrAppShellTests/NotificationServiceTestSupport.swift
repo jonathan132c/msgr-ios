@@ -1,7 +1,9 @@
 import Foundation
 import MsgrAPI
+@testable import MsgrAppShell
 import MsgrCore
 import MsgrNotificationService
+import MsgrProtocol
 import MsgrSecurity
 @testable import MsgrStorage
 import UserNotifications
@@ -15,6 +17,16 @@ import XCTest
 struct NotificationServiceHarness {
     static let alertPayload: [AnyHashable: Any] = [
         "aps": ["alert": ["title": "msgr", "body": "New message"], "sound": "default", "mutable-content": 1],
+        "msgr.remote-alert": true,
+    ]
+
+    /// MSGR-4.24-IOS: the relay's real alert push (msgr-server push-sender.ts) carries BOTH `mutable-content` and
+    /// `content-available`, so the same push starts this extension AND wakes the app.
+    static let relayPayload: [AnyHashable: Any] = [
+        "aps": [
+            "alert": ["title": "msgr", "body": "New message"], "sound": "default",
+            "mutable-content": 1, "content-available": 1,
+        ],
         "msgr.remote-alert": true,
     ]
 
@@ -63,6 +75,32 @@ struct NotificationServiceHarness {
             makeClient: { _ in client },
             drainBudget: .seconds(20),
             lockTimeout: lockTimeout
+        )
+    }
+
+    /// MSGR-4.24-IOS: Bob's backgrounded APP over the same store and relay — the other half of the race — with the
+    /// production pull path, `newText` and the given stored settings.
+    func appDelivery(notifier: RecordingNotifier, previews: Bool, appLock: Bool) -> DeliveryModel {
+        let bob = fixture.bob
+        return DeliveryModel(
+            client: bob.server.client,
+            makeParts: { hooks in
+                let store = MsgrSignalProtocolStore(database: bob.database, keychain: bob.keychain)
+                let messages = MessageStore(database: bob.database)
+                let processor = EnvelopeProcessor(
+                    store: store, messages: messages,
+                    sender: MessageSender(store: store, messages: messages, client: bob.server.client),
+                    localAci: bob.credential.aci, localDeviceId: bob.credential.deviceId
+                )
+                return DeliveryModel.Parts(coordinator: DeliveryCoordinator(
+                    processor: processor, messages: messages, client: bob.server.client,
+                    afterDrain: hooks.afterDrain, onNewText: hooks.onNewText
+                ), messages: messages)
+            },
+            notifier: notifier,
+            sleep: { _ in },
+            messagePreviews: { previews },
+            storedAppLock: { appLock }
         )
     }
 
@@ -133,6 +171,39 @@ func assertIsOriginalAlert(
     XCTAssertEqual(content.body, NotificationPayload.genericBody, file: file, line: line)
     XCTAssertEqual(content.userInfo[NotificationPayload.remoteAlertMarker] as? Bool, true, file: file, line: line)
     XCTAssertNil(content.userInfo[NotificationPayload.localMessageIDKey], file: file, line: line)
+}
+
+/// MSGR-4.24-IOS: the silent completion — an empty content with no alert, no sound and no metadata, which iOS does not
+/// display (and whose missing route can open nothing).
+func assertIsSilent(
+    _ content: UNNotificationContent?,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) {
+    guard let content else {
+        XCTFail("the extension delivered nothing", file: file, line: line)
+        return
+    }
+    XCTAssertEqual(content.title, "", file: file, line: line)
+    XCTAssertEqual(content.subtitle, "", file: file, line: line)
+    XCTAssertEqual(content.body, "", file: file, line: line)
+    XCTAssertNil(content.sound, file: file, line: line)
+    XCTAssertNil(content.badge, file: file, line: line)
+    XCTAssertTrue(content.userInfo.isEmpty, "a silent completion carries no metadata", file: file, line: line)
+}
+
+/// Not the silent completion: a content iOS displays (the original alert or a rewrite).
+func assertIsNotSilent(
+    _ content: UNNotificationContent?,
+    file: StaticString = #filePath,
+    line: UInt = #line
+) {
+    guard let content else {
+        XCTFail("the extension delivered nothing", file: file, line: line)
+        return
+    }
+    XCTAssertFalse(content.body.isEmpty, "a displayed notification has a body", file: file, line: line)
+    XCTAssertNotNil(content.sound, "the relay's sound is kept", file: file, line: line)
 }
 
 /// Every place a notification could show text: title, subtitle, body, thread and metadata.

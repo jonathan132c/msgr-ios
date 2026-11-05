@@ -38,19 +38,35 @@ lock on, or "Show message text" off), the newest stored message names the
 notification; the title is still the conversation's — App lock hides the text,
 not the sender (docs/notification-extension.md).
 
-Expiry (`serviceExtensionTimeWillExpire`) and every failure — no container, no
-registration or key readable, no database, the app holding the lock past the
-3 s wait, a network or storage failure, an undecryptable envelope, nothing
-stored — hand back the ORIGINAL generic alert unchanged; its tap opens Chats.
+`ExtensionDelivery.run` answers one of three outcomes (MSGR-4.24-IOS):
+
+- `rewrite` — the alert is rewritten as above;
+- `failed` — expiry (`serviceExtensionTimeWillExpire`) and every failure — no
+  container, no registration or key readable, no database, the app holding the
+  lock past its wait, a network or storage failure, a run stopped by expiry —
+  and a drain that did not reach its end (out of time, a call / sync envelope
+  left for the app) or stored something no text announces (an undecryptable
+  envelope, an Unsupported row, poison): the ORIGINAL generic alert is handed
+  back unchanged; its tap opens Chats;
+- `nothingNew` — the drain ran to its end and stored nothing to announce (the
+  app's wake already stored the push's envelopes, so they are duplicates or
+  gone; or the push carried only receipts / typing): the extension completes
+  SILENTLY with an empty content — no alert, no sound, no `userInfo` — so iOS
+  shows nothing for that push (Signal's pattern).
+
 Nothing is dropped (what was not acked stays queued for the app) and nothing in
 the extension logs (SwiftLint `no_logging_in_notification_service`).
 
 ## The app's own banner
 
-The app delegate still passes the alert signal to the production drain when the
-app runs. If the app drained an alert push's message first, it posts the text
-banner silently beside the generic alert while a preview is allowed (MSGR-4.20-IOS);
-the extension then finds nothing and shows the original alert. Silent pushes and
+The relay's push carries `mutable-content` AND `content-available`, so the same
+push also wakes the app, and the app delegate passes the alert signal to the
+production drain. If the app drained an alert push's message first, it posts
+that message's banner silently (the push already sounded) — the text while a
+preview is allowed, else "New message" (MSGR-4.20-IOS, MSGR-4.24-IOS); the
+extension then finds nothing new and shows nothing, so the message has exactly
+one notification in either ordering of the race. A message the extension
+announced is never bannered by the app (`extension_notified`). Silent pushes and
 background socket delivery keep their local notification path. The app
 re-fetches its live lists on every foreground (`MsgrDatabase.notifyExternalChanges`),
 so what the extension stored shows at once, exactly once.
