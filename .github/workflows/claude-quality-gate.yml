@@ -9,8 +9,20 @@ on:
   push:
     branches: [main]
   pull_request: {}
-  workflow_dispatch: {}
-  workflow_call: {}
+  workflow_dispatch:
+    inputs:
+      self_hosted_macos:
+        description: Run the two macOS jobs on this repo's self-hosted Mac runner instead of GitHub's macos-26 pool
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      # The TestFlight workflow passes true: GitHub's hosted macOS arm64 pool is metered at 10x and, since
+      # 2026-11-04, refuses jobs outright ("not acquired by Runner of type hosted ... capacity constraints"),
+      # which left every nightly red with zero steps run. Pushes and pull requests keep the hosted pool.
+      self_hosted_macos:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,14 +42,16 @@ jobs:
         run: ruby .github/testflight/check.rb
 
   package:
-    # TODO: GitHub's hosted macOS runners are slow + metered — switch to a self-hosted macOS runner.
-    runs-on: macos-26
+    # Hosted macos-26 for pushes and PRs; the self-hosted Mac (the same runner the TestFlight upload uses) when the
+    # caller asks for it. The Mac keeps its own Xcode, so the Xcode-select step below is hosted-only.
+    runs-on: ${{ inputs.self_hosted_macos && fromJSON('["self-hosted","macOS","nightly"]') || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Select Xcode 26.6
+      - name: Select Xcode 26.6 (hosted image only; the self-hosted Mac uses its installed Xcode)
+        if: ${{ !inputs.self_hosted_macos }}
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - uses: actions/cache@v4
         with:
@@ -75,13 +89,14 @@ jobs:
     env:
       UI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
       UI_TEST_MODE: ${{ github.event_name == 'pull_request' && 'focused' || 'full' }}
-    runs-on: macos-26
+    runs-on: ${{ inputs.self_hosted_macos && fromJSON('["self-hosted","macOS","nightly"]') || 'macos-26' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Select Xcode 26.6
+      - name: Select Xcode 26.6 (hosted image only; the self-hosted Mac uses its installed Xcode)
+        if: ${{ !inputs.self_hosted_macos }}
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - name: Install project generator
         run: brew install xcodegen
