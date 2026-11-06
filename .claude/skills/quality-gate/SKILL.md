@@ -17,10 +17,11 @@ description: "Use when checking that msgr-ios is ready to commit or ship: run ev
 | uitest-build | check | `xcodebuild build-for-testing -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' -derivedDataPath .build/DerivedData -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates` | . |
 | test | test | `swift test --enable-code-coverage` | . |
 | coverage-check | test | `make coverage-check` | . |
-| uitest | test | `python3 scripts/ci/ui-tests.py --mode focused -- xcodebuild test-without-building -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' -derivedDataPath .build/DerivedData -resultBundlePath .build/ui-gate.xcresult -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates` | . |
+| uitest | test | `python3 scripts/ci/ui-tests.py --mode focused -- xcodebuild test-without-building -workspace xcode/Msgr.xcworkspace -scheme Msgr -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' -derivedDataPath .build/DerivedData -resultBundlePath .build/ui-gate.xcresult -parallel-testing-enabled YES -parallel-testing-worker-count 3 -maximum-concurrent-test-simulator-destinations 1 -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates` | . |
 | framework-check | test | `python3 .github/testflight/check_call_frameworks.py .build/DerivedData/Build/Products/Debug-iphonesimulator/Msgr.app` | . |
+| extension-check | test | `make extension-check` | . |
 
-Run all eight phases from the repository root in the declared order, through the delivery engine's committed-plan runner and test-lifecycle admission. Stop at the first failure. A non-zero exit is the verdict; report it rather than working around it.
+Run all nine phases from the repository root in the declared order, through the delivery engine's committed-plan runner and test-lifecycle admission. Stop at the first failure. A non-zero exit is the verdict; report it rather than working around it.
 
 `make gate` runs the same required checks. The lane plan groups the build and checks before test execution and records each phase separately:
 
@@ -28,6 +29,7 @@ Run all eight phases from the repository root in the declared order, through the
 - `test` runs the package XCTest targets with coverage enabled. `coverage-check` validates the coverage floors and the coverage checker's selftest.
 - `uitest-prepare` regenerates the project and removes the previous app bundle, package products, and result bundle while retaining other incremental build data. `uitest-build` compiles the complete native test bundle; `uitest` executes the app-hosted `MsgrAppTests` and mandatory smoke plus changed-feature `MsgrUITests` without rebuilding, using the same workspace, scheme, destination, and derived data.
 - `framework-check` validates the required call frameworks in the built app.
+- `extension-check` checks the Notification Service Extension is embedded in that same simulator app. `make gate`'s Release `archive-check` is NOT a lane phase: the nightly TestFlight workflow's `archive-check` job runs it.
 
 **Never drop or report the UI phase skipped.** UI ticket criteria require the app-hosted and XCUITest evidence. An unavailable simulator or runtime is a failed gate, not a skip. The committed policy derives the selection from the merge-base against `origin/main` plus working changes; shared or unknown impact and missing history run the full suite. Explicit ticket acceptance proofs remain required. `make ui-full` runs the unfiltered suite for nightly, release, and final verification. The selection receipt records its reason, command, SHA and exit status.
 

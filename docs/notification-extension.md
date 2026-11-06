@@ -137,9 +137,12 @@ on team C7NXXNYHK8 with App Groups enabled (2026-11-03); the TestFlight archive'
 (`-allowProvisioningUpdates`) mints the extension's profile. If the archive reports a missing capability for
 `keychain-access-groups` or the App Group on either App ID, enabling it in the Apple Developer portal is a human step.
 
-`make gate` (its own `make archive-check` leg, and the gate plan's `archive-check` phase — never the cheap
-`gate-checks` slot) runs the TestFlight workflow's archive itself — the same `xcodebuild archive` of the Msgr scheme,
+`make gate` (its own `make archive-check` leg — never the cheap `gate-checks` slot) runs the TestFlight workflow's archive itself — the same `xcodebuild archive` of the Msgr scheme,
 Release, `generic/platform=iOS`, with signing off because the gate holds no App Store Connect key, into its own
 `.build/ArchiveDerivedData` — and then the workflow's own `scripts/check_extension_embedded.sh` on the archived
-`Products/Applications/Msgr.app`. Without xcodegen or xcodebuild the leg is skipped, never failed. Signing never changes what an archive embeds, so only the profile minting above is
-left to the nightly.
+`Products/Applications/Msgr.app`. Without xcodegen or xcodebuild the leg is skipped, never failed. Signing never changes what an archive embeds.
+
+The lane's gate plan does NOT run the archive: per PR it checks only the simulator product its UI tests just built
+(`make extension-check`). The Release archive and its embedding check run every night in testflight.yml's own
+`archive-check` job (`make archive-run`, which fails rather than skips without the tools), independent of the
+regression gate; the signed `upload` job repeats the check and mints the profile above.

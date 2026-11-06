@@ -13,8 +13,8 @@ class GatePlan(unittest.TestCase):
         rows = json.loads((ROOT / '.claude/gate-plan.json').read_text())['phases']
         self.assertEqual([p['name'] for p in rows], [
             'build', 'gate-checks', 'uitest-prepare', 'uitest-build', 'test',
-            'coverage-check', 'uitest', 'framework-check'])
-        self.assertEqual([p['kind'] for p in rows], ['check'] * 4 + ['test'] * 4)
+            'coverage-check', 'uitest', 'framework-check', 'extension-check'])
+        self.assertEqual([p['kind'] for p in rows], ['check'] * 4 + ['test'] * 5)
         commands = subprocess.check_output(['make', '-n', 'gate', 'UI_TEST_MODE=focused'], cwd=ROOT, text=True).replace('\\\n', ' ')
         for row in rows:
             argv = row['argv']

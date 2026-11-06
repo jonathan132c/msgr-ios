@@ -4,6 +4,7 @@ Pins the wiring of scripts/check_extension_embedded.sh (structure only: the CI j
 the local gate checks the product its UI tests just built, the simulator CI job and the TestFlight archive check
 theirs before anything is exported, and project.yml embeds the extension in the app target.
 """
+import json
 import subprocess
 import unittest
 from pathlib import Path
@@ -36,8 +37,9 @@ class ExtensionEmbedding(unittest.TestCase):
         self.assertLess(ci.index(command), ci.index("xcodebuild -exportArchive"))
 
     def test_the_archive_is_its_own_gate_leg_not_the_cheap_checks(self):
-        # `make gate` runs archive-check as its own leg (and the gate plan declares it as its own phase), never inside
-        # gate-checks; archive-check skips (never fails) without xcodegen / xcodebuild, like every tool-backed leg.
+        # `make gate` runs archive-check as its own leg, never inside gate-checks; archive-check skips (never fails)
+        # without xcodegen / xcodebuild, like every tool-backed leg. The lane's gate plan does NOT run it: the Release
+        # archive is the nightly TestFlight workflow's job (test_archive_ci_checks_the_actual_product_before_export).
         makefile = (ROOT / "Makefile").read_text()
         gate = makefile.split("\ngate: ", 1)[1].split("\n\n", 1)[0]
         self.assertIn("$(MAKE) --no-print-directory archive-check", gate)
@@ -49,7 +51,16 @@ class ExtensionEmbedding(unittest.TestCase):
         self.assertIn("$(MAKE) --no-print-directory archive-run", guard)
         self.assertIn('echo "skip:', guard)
         plan = (ROOT / ".claude/gate-plan.json").read_text()
-        self.assertIn('"name": "archive-check"', plan)
+        self.assertNotIn('"name": "archive-check"', plan)
+        # The nightly runs the Release archive check in its own job, so a red regression (which skips `upload`) can't
+        # skip it; archive-run fails, never skips, without xcodegen / xcodebuild.
+        nightly = (ROOT / ".github/workflows/testflight.yml").read_text()
+        job = nightly.split("\n  archive-check:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("needs: version\n", job)
+        self.assertIn("run: make archive-run", job)
+        # ...and every lane gate still checks the simulator product its UI tests just built.
+        phases = [p["argv"] for p in json.loads(plan)["phases"]]
+        self.assertIn(["make", "extension-check"], phases)
 
     def test_the_gate_archives_like_testflight_and_checks_the_archived_app(self):
         # AC7: the gate's archive-check leg runs the TestFlight archive itself — same workspace, scheme,
