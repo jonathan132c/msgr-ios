@@ -51,15 +51,6 @@
       "cwd": "."
     },
     {
-      "name": "archive-check",
-      "kind": "check",
-      "argv": [
-        "make",
-        "archive-check"
-      ],
-      "cwd": "."
-    },
-    {
       "name": "test",
       "kind": "test",
       "argv": [
@@ -119,6 +110,16 @@
         "python3",
         ".github/testflight/check_call_frameworks.py",
         ".build/DerivedData/Build/Products/Debug-iphonesimulator/Msgr.app"
+      ],
+      "cwd": ".",
+      "resource": "build"
+    },
+    {
+      "name": "extension-check",
+      "kind": "test",
+      "argv": [
+        "make",
+        "extension-check"
       ],
       "cwd": ".",
       "resource": "build"
