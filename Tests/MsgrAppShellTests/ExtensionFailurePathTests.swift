@@ -139,9 +139,10 @@ final class ExtensionFailurePathTests: XCTestCase {
     }
 
     /// MSGR-4.22-IOS: a `typing` envelope carries the same typing document a `prekey` / `ciphertext` one did before
-    /// the tag, so the extension still applies and acks it (it is not left for the app to apply late); it has no
-    /// text to show, so the original alert stands.
-    func testATypingEnvelopeIsAppliedAndAckedAndTheOriginalAlertShows() async throws {
+    /// the tag, so the extension still applies and acks it (it is not left for the app to apply late). MSGR-4.24-IOS
+    /// (updated: this case used to expect the original alert, the very conflation of "nothing new" with "failed" the
+    /// ticket removes): the push carried no text, the drain completed, so the extension completes SILENTLY.
+    func testATypingEnvelopeIsAppliedAndAckedAndThePushCompletesSilently() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
         let harness = try ready(fixture)
@@ -149,8 +150,51 @@ final class ExtensionFailurePathTests: XCTestCase {
         XCTAssertEqual(typing.type, TypingEnvelope.type)
         try fixture.serve([typing])
 
-        await assertIsOriginalAlert(harness.deliver())
+        await assertIsSilent(harness.deliver())
         XCTAssertEqual(fixture.bob.server.requests("DELETE /v1/messages/\(typing.guid)").count, 1)
         XCTAssertTrue(try fixture.messages.isProcessed(guid: typing.guid))
+    }
+
+    /// MSGR-4.24-IOS, an explicit stop (not the timer): a run stopped while its drain is parked answers `.failed` —
+    /// never `.nothingNew` — even though the page that then arrives is empty, so expiry can never turn into silence.
+    /// A guard: green before and after the fix, by design.
+    func testARunStoppedMidDrainAnswersFailedNeverNothingNew() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try ready(fixture)
+        try fixture.serve([])
+        let parked = expectation(description: "the drain reached GET /messages")
+        fixture.bob.server.hold(VoIPPushFixture.getMessages) { parked.fulfill() }
+        let run = ExtensionDelivery(environment: harness.environment)
+
+        let outcome = Task { await run.run() }
+        await fulfillment(of: [parked], timeout: 30)
+        await run.stop()
+        fixture.bob.server.release(VoIPPushFixture.getMessages)
+
+        let answered = await outcome.value
+        XCTAssertEqual(answered, .failed)
+    }
+
+    /// MSGR-4.24-IOS, the boundary between silent and original: a completed drain that stored an Undecryptable row
+    /// beside nothing else is NOT "nothing new" — the original alert stands for the message that could not be read.
+    func testAnUndecryptableEnvelopeIsNeverCompletedSilently() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try ready(fixture)
+        let poison = IncomingEnvelope(
+            guid: UUID().uuidString.lowercased(),
+            type: "ciphertext",
+            sourceAci: fixture.aliceAci,
+            sourceDeviceId: 1,
+            timestamp: fixture.clock.milliseconds,
+            content: Data(repeating: 0x24, count: 64)
+        )
+        try fixture.serve([poison])
+
+        let delivered = await harness.deliver()
+
+        assertIsNotSilent(delivered)
+        assertIsOriginalAlert(delivered)
     }
 }

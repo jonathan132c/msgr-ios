@@ -15,16 +15,35 @@ public struct NotificationRewrite: Equatable, Sendable {
     public let messageID: String
 }
 
+/// What one extension run decided for its push (MSGR-4.24-IOS): three outcomes, never collapsed into one optional,
+/// because "the drain found nothing new" and "the drain failed" call for opposite notifications.
+public enum ExtensionOutcome: Equatable, Sendable {
+    /// Show this rewrite in place of the relay's generic alert.
+    case rewrite(NotificationRewrite)
+    /// The drain ran to its end and stored nothing to announce: the app (or an earlier run) already stored and
+    /// announced these envelopes, or the push brought only duplicates, receipts or typing indicators. The caller
+    /// completes SILENTLY, so the push adds no second notification beside the app's own banner.
+    case nothingNew
+    /// Something was missing or failed, or the drain did not reach its end: the caller shows the ORIGINAL alert.
+    case failed
+}
+
 /// One run of the extension's delivery (MSGR-4.21-IOS): the app's OWN pull path — `DeliveryCoordinator` →
 /// `EnvelopeProcessor` → `MessageStore`, `GET /messages`, decrypt, one transaction, ack only after commit — over the
 /// shared database, built lean: no socket, no call coordinator, no attachment download, no profile fetch, so it fits
 /// the extension's ~24 MB.
 ///
 /// Invariants:
-/// - Answers nil — the caller shows the ORIGINAL alert — whenever anything is missing or fails: no container, no
-///   registration or key readable yet, no database (never created here: `openExisting`), the lock held by the app past
-///   the timeout, a network or storage failure, a run stopped by expiry, or nothing stored (an undecryptable envelope,
-///   a duplicate). Nothing is dropped: what was not acked stays queued for the app.
+/// - Answers `.failed` — the caller shows the ORIGINAL alert — whenever anything is missing or fails: no
+///   container, no registration or key readable yet, no database (never created here: `openExisting`), the lock held
+///   by the app past the timeout, a network or storage failure, a run stopped by expiry, the extension-notified mark
+///   not written, or a drain that did not reach its end (out of time, an envelope left for the app) or stored
+///   something no text announces (an Undecryptable or Unsupported row, a reaction, poison —
+///   `DrainResult.storedUnannounced`). Nothing is dropped: what was not acked stays queued for the app.
+/// - Answers `.nothingNew` (MSGR-4.24-IOS) ONLY for a drain that COMPLETED and stored no new text and nothing
+///   unannounced — the app already stored these envelopes (they are duplicates here, or gone from the mailbox), or the
+///   push carried only receipts / typing indicators. The app announces what it stored itself, so the caller shows
+///   nothing more.
 /// - Every envelope is processed under the App Group's `CrossProcessLock`, shared with the app's coordinator.
 /// - Only `prekey` / `ciphertext` envelopes and `typing` ones (MSGR-4.22-IOS: the same typing document a `prekey` /
 ///   `ciphertext` envelope carried before the tag, so the extension keeps applying it as it did) are processed: the
@@ -47,14 +66,16 @@ public actor ExtensionDelivery {
         self.environment = environment
     }
 
-    /// Stops the run at its next envelope boundary (the extension's time is about to expire); `run` then answers nil.
+    /// Stops the run at its next envelope boundary (the extension's time is about to expire); `run` then answers
+    /// `.failed`, never `.nothingNew`.
     public func stop() async {
         stopped = true
         await coordinator?.stopDrain()
     }
 
-    /// Drains, stores and decides the rewrite; nil means "show the original alert".
-    public func run() async -> NotificationRewrite? {
+    /// Drains, stores and decides what the push shows: a rewrite, nothing (`.nothingNew`), or the original alert
+    /// (`.failed`).
+    public func run() async -> ExtensionOutcome {
         guard !stopped,
               let root = try? environment.containerRoot(),
               case let .registered(credential) = CredentialStore(keychain: environment.keychain).launchState(),
@@ -63,7 +84,7 @@ public actor ExtensionDelivery {
                   at: SharedContainer.databaseURL(in: root),
                   keychain: environment.keychain
               )
-        else { return nil }
+        else { return .failed }
         let messages = MessageStore(database: database)
         let coordinator = makeCoordinator(
             database: database, messages: messages, client: client, credential: credential, root: root
@@ -72,12 +93,15 @@ public actor ExtensionDelivery {
         guard !stopped,
               let drained = try? await coordinator.drain(budget: environment.drainBudget),
               !stopped
-        else { return nil }
+        else { return .failed }
+        guard !drained.newTexts.isEmpty else {
+            return drained.completed && !drained.storedUnannounced ? .nothingNew : .failed
+        }
         let preferences = PreferencesStore(database: database)
         guard let rewrite = Self.rewrite(for: drained.newTexts, messages: messages, preferences: preferences),
               (try? messages.markExtensionNotified(messageIDs: [rewrite.messageID])) != nil
-        else { return nil }
-        return rewrite
+        else { return .failed }
+        return .rewrite(rewrite)
     }
 
     private func makeCoordinator(

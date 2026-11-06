@@ -50,7 +50,7 @@ final class RecordingNotifier: NewMessageNotifying, @unchecked Sendable {
     private var routed: [String] = []
     private var quiet: [Bool] = []
 
-    /// Whether each notification was asked to post without a sound (MSGR-4.20-IOS: an alert drain's banners).
+    /// Whether each notification was asked to post without a sound (MSGR-4.24-IOS: an alert wake's later banners).
     var silents: [Bool] {
         lock.withLock { quiet }
     }

@@ -12,8 +12,13 @@
     ///   text only when the shared preview gate allows it (else "New message"), `threadIdentifier` = the title, and
     ///   `userInfo` = the local message id ONLY (the tap opens that conversation through `NotificationRoute`), whether
     ///   or not the text is shown. The original's sound and badge are kept.
-    /// - Any failure, and `serviceExtensionTimeWillExpire`, hand back the ORIGINAL content unchanged (the generic
-    ///   alert, whose tap opens Chats). The content handler is called exactly once.
+    /// - Any failure (`ExtensionOutcome.failed`), and `serviceExtensionTimeWillExpire`, hand back the ORIGINAL content
+    ///   unchanged (the generic alert, whose tap opens Chats), so no message is ever left without a notification.
+    /// - MSGR-4.24-IOS: a drain that completed with nothing new (`ExtensionOutcome.nothingNew` — the app's
+    ///   content-available wake stored these envelopes first and posts its own banner for them) completes SILENTLY: an
+    ///   empty content with no alert, no sound and no `userInfo`, so iOS displays nothing for this push and one message
+    ///   never shows two notifications.
+    /// - The content handler is called exactly once.
     /// - Nothing here logs (SwiftLint `no_logging_in_notification_service`).
     open class NotificationServiceCore: UNNotificationServiceExtension, @unchecked Sendable {
         private let environment: NotificationServiceEnvironment
@@ -44,9 +49,12 @@
             let run = ExtensionDelivery(environment: environment)
             pending.begin(delivery: delivery, run: run)
             Task {
-                if let rewrite = await run.run() {
+                switch await run.run() {
+                case let .rewrite(rewrite):
                     delivery.deliver(rewrite)
-                } else {
+                case .nothingNew:
+                    delivery.deliverSilent()
+                case .failed:
                     delivery.deliverOriginal()
                 }
             }
@@ -85,7 +93,8 @@
         }
     }
 
-    /// Calls the content handler exactly once: with the rewrite, or with the original content unchanged.
+    /// Calls the content handler exactly once: with the rewrite, with nothing to show, or with the original content
+    /// unchanged.
     private final class OneShotDelivery: @unchecked Sendable {
         private let lock = NSLock()
         private let original: UNNotificationContent
@@ -98,6 +107,12 @@
 
         func deliverOriginal() {
             take()?(original)
+        }
+
+        /// MSGR-4.24-IOS: an empty content — no title, body, sound, badge or `userInfo` — which iOS does not display.
+        /// Only for a drain that completed with nothing new; never on a failure.
+        func deliverSilent() {
+            take()?(UNMutableNotificationContent())
         }
 
         func deliver(_ rewrite: NotificationRewrite) {

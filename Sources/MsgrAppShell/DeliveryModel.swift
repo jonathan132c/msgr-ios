@@ -12,7 +12,7 @@ import Observation
 /// no default, so each must decide) and an opaque local message id — never an aci or a number.
 protocol NewMessageNotifying: Sendable {
     /// Shows `preview` — or "New message" when it is nil — under `title`, routing a tap by `messageID`. `silent`
-    /// posts it without a sound: during an alert push's drain the relay's alert already sounded (MSGR-4.20-IOS).
+    /// posts it without a sound: a later banner of an alert push whose first banner already sounded (MSGR-4.24-IOS).
     func notify(title: String, preview: String?, messageID: String, silent: Bool) async
 }
 
@@ -31,10 +31,10 @@ protocol NewMessageNotifying: Sendable {
 ///   is notified at most once (`NewMessageCoalescer`), so a backlog drain does not post one banner per stored text.
 /// - MSGR-4.10-IOS: the body is the locally decrypted text ONLY while "Show message text" is on and the app lock does
 ///   not require authentication, decided at post time and failing CLOSED (DeliveryModel+Preview.swift).
-/// - MSGR-4.20-IOS: an alert push's drain (`handlePush(presentedRemotely: true)`) applies the same decision: an
-///   allowed preview posts the text banner, silently, beside the relay's generic alert; otherwise the generic alert
-///   (no message content) stands alone. The generic alert is never removed: it stands for every message its push
-///   brought, including ones this drain never notifies (not yet fetched, undecryptable, a locked first contact).
+/// - MSGR-4.20/4.24-IOS: an alert push's drain (`handlePush(presentedRemotely: true)`) posts each stored message's
+///   banner (also an Undecryptable / Unsupported row's) as its ONE notification; the extension, finding those envelopes
+///   stored, completes the push with no alert and no sound, so the wake's first banner sounds. What this drain never
+///   notifies (not yet fetched, a locked first contact) keeps the relay's alert, which the extension shows on failure.
 /// - MSGR-4.21-IOS: a message the Notification Service Extension already announced (`extension_notified`) gets no
 ///   banner here; each foreground re-fetches every live observation, since the extension writes from another process.
 /// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopPushDrain` (background-task expiry) ends it
@@ -103,8 +103,8 @@ final class DeliveryModel {
     @ObservationIgnored private var foregroundRevision: UInt64 = 0
     @ObservationIgnored private var askedForNotifications = false
     @ObservationIgnored private var coalescer = NewMessageCoalescer()
-    /// The OS already displays an alert for these drains, including when protected storage is unavailable; a local
-    /// banner joins it, silently, only when a preview is allowed, and never removes it (MSGR-4.20-IOS).
+    /// Alert drains in flight (MSGR-4.20/4.24-IOS): the extension completes their push silently once the app stored
+    /// its message, so only the first banner of the wake sounds.
     @ObservationIgnored private var remoteAlertDrains = 0
     /// The latest APNs token and whether the server confirmed it (re-sent on foreground until it has).
     @ObservationIgnored private var pushToken: Data?
@@ -360,8 +360,9 @@ final class DeliveryModel {
 
     /// A text was stored (the coordinator's `onNewText`): post its local notification when the app is not active —
     /// with the message's text as its body only when `previewAllowed` says so at post time (MSGR-4.10-IOS).
-    /// MSGR-4.20-IOS: during an alert push's drain the OS already shows the relay's generic alert, so a banner is
-    /// posted only when a preview is allowed, silently, and the generic alert is never removed.
+    /// MSGR-4.20/4.24-IOS: during an alert push's drain the banner is posted whether or not a preview is allowed, since
+    /// the extension shows nothing, with no sound, for a message this drain stored first (an Undecryptable or
+    /// Unsupported row too: "New message"); one the extension showed itself (`wasExtensionNotified`) gets no banner.
     func newText(messageID: String) async {
         guard !isAppActive, let notifier, let parts else { return }
         let revision = foregroundRevision
@@ -390,11 +391,10 @@ final class DeliveryModel {
         // A foreground visit may have disabled previews since the off-main snapshot was read.
         // Keep the notification and its route, but never publish text from that stale snapshot.
         let preview = revision == foregroundRevision && previewAllowed(candidate) ? candidate.text : nil
-        // An alert drain: the relay's generic alert is already on screen and stands for every message its push
-        // brought — never removed, since only it announces those this drain cannot. A banner joins it only with an
-        // allowed preview (fails closed), silently.
-        let alertDrain = remoteAlertDrains > 0
-        guard preview != nil || !alertDrain, coalescer.admits(title) else { return }
-        await notifier.notify(title: title, preview: preview, messageID: messageID, silent: alertDrain)
+        // An alert drain (MSGR-4.24-IOS): the extension completes the push with no sound, so the wake's FIRST banner
+        // plays the push's one sound and any later banner of the same wake is silent.
+        let silent = remoteAlertDrains > 0 && coalescer.hasNotifiedInWake
+        guard coalescer.admits(title) else { return }
+        await notifier.notify(title: title, preview: preview, messageID: messageID, silent: silent)
     }
 }

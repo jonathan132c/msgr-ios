@@ -25,6 +25,11 @@ struct NewMessageCoalescer: Sendable {
         }
     }
 
+    /// True once a wake in progress admitted a notification (MSGR-4.24-IOS: an alert wake's later banners are silent).
+    var hasNotifiedInWake: Bool {
+        wakes > 0 && !notified.isEmpty
+    }
+
     /// Whether a notification for `title` should be posted now, recording it when inside a wake.
     mutating func admits(_ title: String) -> Bool {
         guard wakes > 0 else { return true }

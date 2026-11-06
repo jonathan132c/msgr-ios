@@ -10,16 +10,6 @@ public enum DeliveryFailure: Error, Equatable, Sendable {
     case storage
 }
 
-/// What one drain applied.
-public struct DrainResult: Equatable, Sendable {
-    /// The ids of the incoming texts and attachment messages stored by this drain, in processing order.
-    public let newTexts: [String]
-
-    public init(newTexts: [String]) {
-        self.newTexts = newTexts
-    }
-}
-
 /// Live delivery (MSGR-4.7-IOS): owns the websocket's lifecycle and the `GET /messages` pull path, and feeds both into
 /// ONE `EnvelopeProcessor`.
 ///
@@ -46,6 +36,7 @@ public struct DrainResult: Equatable, Sendable {
 /// - An incoming attachment message asks for its download (`onAttachmentAcked`) only AFTER its envelope was acked:
 ///   on the socket once its ack frame was sent; on the pull path through `afterDrain`, which runs after the drain's
 ///   DELETEs. `onNewText` (the notification) never starts one, and a text never asks for one (MSGR-5.5-IOS).
+///   MSGR-4.24-IOS: `onNewText` also names a stored Undecryptable / Unsupported / Dropped content row.
 /// - Foreground connects; background disconnects after a 10 s grace (cancelled by a return to the foreground). Close
 ///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
 /// - MSGR-4.21-IOS: the app and its Notification Service Extension drain the same mailbox into the same database. With
@@ -251,9 +242,13 @@ public actor DeliveryCoordinator {
     private func runDrain() async -> Result<DrainResult, DeliveryFailure> {
         var newTexts: [String] = []
         var deferredAny = false
+        var unannounced = false
+        func result(completed: Bool) -> Result<DrainResult, DeliveryFailure> {
+            .success(DrainResult(newTexts: newTexts, completed: completed, storedUnannounced: unannounced))
+        }
         while true {
             // Out of time: return what was stored; skip afterDrain, the next full drain runs it.
-            guard !isPastDeadline else { return .success(DrainResult(newTexts: newTexts)) }
+            guard !isPastDeadline else { return result(completed: false) }
             let page: IncomingEnvelopeList
             let pass: PagePass
             do {
@@ -268,16 +263,17 @@ public actor DeliveryCoordinator {
             }
             newTexts += pass.newTexts
             deferredAny = deferredAny || pass.deferred
-            guard !pass.outOfTime else { return .success(DrainResult(newTexts: newTexts)) }
+            unannounced = unannounced || pass.storedUnannounced
+            guard !pass.outOfTime else { return result(completed: false) }
             // The relay has no cursor: a page whose every envelope was skipped would come back unchanged forever.
             guard page.more, !page.messages.isEmpty, pass.progressed else { break }
         }
         // An envelope was left for another process: the drain is not complete, so it skips afterDrain like a spent
         // budget (the deferring process — the extension — has none; the app, which runs it, never defers).
-        guard !deferredAny else { return .success(DrainResult(newTexts: newTexts)) }
+        guard !deferredAny else { return result(completed: false) }
         await afterDrain()
         refreshProfiles()
-        return .success(DrainResult(newTexts: newTexts))
+        return result(completed: true)
     }
 
     // MARK: - One envelope
@@ -302,11 +298,15 @@ public actor DeliveryCoordinator {
         await onAttachmentAcked()
     }
 
-    /// What one envelope's processing decided: the ack, the stored message to notify, and whether it carries files.
+    /// What one envelope's processing decided: the ack, the stored message to notify, whether it carries files, and
+    /// whether it stored something no new text announces (MSGR-4.24-IOS, `isUnannounced`) — with the id of the
+    /// Undecryptable / Unsupported / Dropped content row it stored, which `onNewText` still announces generically.
     struct Handled {
         let decision: SocketAckDecision
         var newText: String?
         var attachment = false
+        var unannounced = false
+        var systemRow: String?
     }
 
     func process(_ envelope: IncomingEnvelope) async -> Handled {
@@ -326,6 +326,8 @@ public actor DeliveryCoordinator {
         if let text = outcome.newText {
             refreshProfiles()
             await onNewText(text)
+        } else if let row = outcome.systemRow {
+            await onNewText(row)
         }
         return outcome
     }
@@ -345,15 +347,21 @@ public actor DeliveryCoordinator {
             case let .storedAttachment(messageID, _):
                 // An attachment message notifies like a text ("New message"); its files download after the ack.
                 return Handled(decision: .ack, newText: messageID, attachment: true)
+            case let .applied(.storedUndecryptable(messageID)), let .applied(.storedUnsupported(messageID)),
+                 let .applied(.storedDroppedContent(messageID)):
+                // MSGR-4.24-IOS: a row in the chat that is not a new text still gets its banner ("New message"), so a
+                // process that stores it first — and silences the extension's later duplicate — leaves no message
+                // without a notification. It stays unannounced for the extension's drain, which shows the original.
+                return Handled(decision: .ack, unannounced: true, systemRow: messageID)
             default:
-                break
+                return Handled(decision: .ack, unannounced: Self.isUnannounced(outcome))
             }
-            return Handled(decision: .ack)
         } catch .unsupportedEnvelopeType, .invalidEnvelope {
-            // Poison: it can never be applied. Record the guid so a redelivery is a duplicate, then ack.
+            // Poison: it can never be applied. Record the guid so a redelivery is a duplicate, then ack. What it was
+            // is unknown, so no text announces it (MSGR-4.24-IOS).
             do {
                 try messages.markProcessed(guid: envelope.guid, receivedAt: Int64(clamping: clock.nowMilliseconds))
-                return Handled(decision: .ack)
+                return Handled(decision: .ack, unannounced: true)
             } catch {
                 return Handled(decision: .retryLater)
             }
