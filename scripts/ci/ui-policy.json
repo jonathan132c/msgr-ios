@@ -119,6 +119,26 @@
     },
     {
       "paths": [
+        "Sources/MsgrConversationFeature/ConversationScrollState.swift",
+        "Sources/MsgrConversationFeature/ConversationSentinelGeometry.swift",
+        "Sources/MsgrConversationFeature/ConversationView+Scrolling.swift",
+        "Sources/MsgrConversationFeature/ConversationModel+Composer.swift",
+        "Sources/MsgrConversationFeature/ConversationModel+GIF.swift",
+        "Sources/MsgrConversationFeature/ComposerView+Bars.swift",
+        "Sources/MsgrConversationFeature/MessageContextMenu.swift",
+        "Sources/MsgrConversationFeature/MessagePasteboard.swift",
+        "Sources/MsgrConversationFeature/PinnedBannerView.swift",
+        "Sources/MsgrConversationFeature/SwipeToQuoteModifier.swift",
+        "Sources/MsgrConversationFeature/AnimatedGIFView.swift",
+        "Sources/MsgrConversationFeature/GIFFrameDecoder.swift",
+        "Sources/MsgrConversationFeature/TypingIndicator*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/Conversation*"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrConversationFeature/**"
       ],
       "tests": [
