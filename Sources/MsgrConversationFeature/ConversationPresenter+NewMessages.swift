@@ -1,3 +1,5 @@
+import SwiftUI
+
 /// MSGR-21.5-IOS: the "New messages" pill shown while reading history (design/msgr/MessageMotion.dc.html, "Not
 /// animated": messages arriving while scrolled up show a "New messages" pill instead of moving the list). Everything
 /// here is pure, so the counting, the copy and the arrival decision are pinned by `ConversationPresenterTests` on
@@ -57,5 +59,13 @@ public extension ConversationPresenter {
     /// or its count changes; nothing when it goes or stays the same.
     static func newMessagesAnnouncement(previous: String?, current: String?) -> String? {
         current == previous ? nil : current
+    }
+
+    /// The pill's announcement as VoiceOver speaks it: POLITE (`.low`), so it waits for the speech in progress
+    /// instead of cutting it off as each new message changes the count (the system default interrupts).
+    static func newMessagesSpeech(_ announcement: String) -> AttributedString {
+        var speech = AttributedString(announcement)
+        speech.accessibilitySpeechAnnouncementPriority = .low
+        return speech
     }
 }

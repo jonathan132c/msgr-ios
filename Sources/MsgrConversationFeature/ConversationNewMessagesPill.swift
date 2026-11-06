@@ -73,13 +73,15 @@ private struct ConversationNewMessagesFollow: ViewModifier {
             .onChange(of: rows.last?.id, initial: true) { previous, _ in
                 lastRowChanged(from: previous)
             }
-            // The pill is inserted, so VoiceOver would not read it by itself (as the typing row, MSGR-4.17-IOS).
+            // The pill is inserted, so VoiceOver would not read it by itself (as the typing row, MSGR-4.17-IOS); the
+            // announcement is polite (low priority), queued behind what VoiceOver is already saying.
             .onChange(of: pillText) { previous, current in
                 if let announcement = ConversationPresenter.newMessagesAnnouncement(
                     previous: previous,
                     current: current
                 ) {
-                    AccessibilityNotification.Announcement(announcement).post()
+                    let speech = ConversationPresenter.newMessagesSpeech(announcement)
+                    AccessibilityNotification.Announcement(speech).post()
                 }
             }
     }

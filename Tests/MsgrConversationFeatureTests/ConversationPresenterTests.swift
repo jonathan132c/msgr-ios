@@ -1,6 +1,7 @@
 import Foundation
 @testable import MsgrConversationFeature
 import MsgrStorage
+import SwiftUI
 import XCTest
 
 /// The pure formatting: times, status lines, quote authors, the typing row and system rows.
@@ -293,6 +294,13 @@ extension ConversationPresenterTests {
         )
         XCTAssertNil(ConversationPresenter.newMessagesAnnouncement(previous: "2 new messages", current: nil))
         XCTAssertNil(ConversationPresenter.newMessagesAnnouncement(previous: "1 new message", current: "1 new message"))
+    }
+
+    func testThePillsAnnouncementIsPoliteSoItNeverInterruptsVoiceOver() {
+        let speech = ConversationPresenter.newMessagesSpeech("2 new messages")
+        XCTAssertEqual(String(speech.characters), "2 new messages")
+        XCTAssertEqual(speech.runs.count, 1, "the priority does not cover the whole announcement")
+        XCTAssertEqual(speech.accessibilitySpeechAnnouncementPriority, .low, "the announcement would interrupt speech")
     }
 
     func testOpeningTheConversationIsNeverAnArrival() {
