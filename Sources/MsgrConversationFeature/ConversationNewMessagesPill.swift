@@ -46,18 +46,37 @@ private struct ConversationNewMessagesFollow: ViewModifier {
     let request: Int
     let coordinator: ConversationScrollCoordinator
     let proxy: ScrollViewProxy
-    /// The row `conversationBottomFollow` scrolls to; a received-in-history row does not advance it.
+    /// The row `conversationBottomFollow` scrolls to as of the last decided change; a received-in-history row does
+    /// not advance it.
     @State private var followedMessageID: String?
+    /// The last row id `lastRowChanged` has decided.
+    @State private var decidedLastID: String?
     @State private var newMessages = ConversationPresenter.NewMessages()
 
     private var pillText: String? {
         ConversationPresenter.newMessagesText(count: newMessages.count)
     }
 
+    /// The row the list follows in THIS update pass: a new last row that is not received in history is followed at
+    /// once, in the same pass that installs it (MSGR-4.11-IOS's timing, `rows.last?.id` passed straight through), not
+    /// one pass later once `onChange` has stored the decision; only a `.stay` arrival keeps the previous row.
+    private var followedInThisPass: String? {
+        let latest = rows.last?.id
+        guard latest != decidedLastID else { return followedMessageID }
+        switch ConversationPresenter.arrival(
+            previousLastID: decidedLastID,
+            rows: rows,
+            isAtBottom: coordinator.isAtBottom
+        ) {
+        case .initial, .follow: return latest
+        case .stay: return followedMessageID
+        }
+    }
+
     func body(content: Content) -> some View {
         content
             .conversationBottomFollow(
-                lastMessageID: followedMessageID,
+                lastMessageID: followedInThisPass,
                 request: request,
                 coordinator: coordinator,
                 proxy: proxy
@@ -68,10 +87,11 @@ private struct ConversationNewMessagesFollow: ViewModifier {
                         .padding(.bottom, ConversationStyle.newMessagesBottomPadding)
                 }
             }
-            // Reaching the bottom by scrolling hides the pill.
-            .onAppear { coordinator.onReachedBottom = { newMessages.cleared() } }
-            .onChange(of: rows.last?.id, initial: true) { previous, _ in
-                lastRowChanged(from: previous)
+            // Reaching the bottom by scrolling hides the pill. With no pill up nothing is written, so a return to the
+            // bottom (a drag's release, MSGR-4.13-IOS) never invalidates the list.
+            .onAppear { coordinator.onReachedBottom = { clearNewMessages() } }
+            .onChange(of: rows.last?.id, initial: true) { _, _ in
+                lastRowChanged()
             }
             // The pill is inserted, so VoiceOver would not read it by itself (as the typing row, MSGR-4.17-IOS); the
             // announcement is polite (low priority), queued behind what VoiceOver is already saying.
@@ -86,19 +106,26 @@ private struct ConversationNewMessagesFollow: ViewModifier {
             }
     }
 
-    private func lastRowChanged(from previousLastID: String?) {
+    private func lastRowChanged() {
         let arrival = ConversationPresenter.arrival(
-            previousLastID: previousLastID,
+            previousLastID: decidedLastID,
             rows: rows,
             isAtBottom: coordinator.isAtBottom
         )
+        decidedLastID = rows.last?.id
         switch arrival {
         case .initial, .follow:
             followedMessageID = rows.last?.id
-            newMessages.cleared()
+            clearNewMessages()
         case let .stay(incoming):
             newMessages.arrived(incoming, isAtBottom: false)
         }
+    }
+
+    /// Hides the pill, writing the state only when there is a count to clear.
+    private func clearNewMessages() {
+        guard pillText != nil else { return }
+        newMessages.cleared()
     }
 
     /// The pill's tap: follow the newest row (by id first, which works deep in history on both follow paths).
