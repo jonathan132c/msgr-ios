@@ -265,16 +265,17 @@ public struct ConversationView: View {
         )
     }
 
-    /// MSGR-4.12-IOS: a new last message still scrolls to the bottom (MSGR-4.11-IOS's follow); a viewport resize
-    /// (keyboard, interactive dismissal, draft growth, reply bar) goes through `ConversationScrollCoordinator`, which
-    /// re-pins only a list that was at its newest message and never while the user drags. `conversationBottomFollow`
-    /// performs both.
+    /// MSGR-4.12-IOS: a new last message still scrolls to the bottom (MSGR-4.11-IOS's follow) — except one RECEIVED
+    /// while reading history, which is added without motion and shows the new-messages pill (MSGR-21.5-IOS,
+    /// `conversationNewMessagesFollow`); a viewport resize (keyboard, interactive dismissal, draft growth, reply bar)
+    /// goes through `ConversationScrollCoordinator`, which re-pins only a list that was at its newest message and never
+    /// while the user drags. `conversationBottomFollow` performs both.
     private var messageList: some View {
         ScrollViewReader { proxy in
             messageScrollView
                 .onAppear { scrolling.onFollow = { followRequest += 1 } }
-                .conversationBottomFollow(
-                    lastMessageID: model.rows.last?.id,
+                .conversationNewMessagesFollow(
+                    rows: model.rows,
                     request: followRequest,
                     coordinator: scrolling,
                     proxy: proxy

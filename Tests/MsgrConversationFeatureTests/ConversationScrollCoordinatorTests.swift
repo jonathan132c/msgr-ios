@@ -32,6 +32,35 @@ final class ConversationScrollCoordinatorTests: XCTestCase {
         XCTAssertTrue(coordinator.isDragging)
     }
 
+    /// MSGR-21.5-IOS: the pill hides when the reader comes back to the bottom — reported once per return (the
+    /// false → true transition), never per sample, and never for a drag that stays in history.
+    func testReachingTheBottomIsReportedOncePerReturn() {
+        let coordinator = ConversationScrollCoordinator()
+        var reached = 0
+        coordinator.onReachedBottom = { reached += 1 }
+        coordinator.observe(Sample(viewportHeight: 644, distanceToBottom: 0))
+        coordinator.observe(Sample(viewportHeight: 644, distanceToBottom: 0))
+        XCTAssertEqual(reached, 0, "a list that never left the bottom reports nothing")
+
+        coordinator.dragChanged(true)
+        coordinator.dragChanged(false, distanceToBottom: 2400)
+        XCTAssertFalse(coordinator.isAtBottom)
+        coordinator.dragChanged(true)
+        coordinator.dragChanged(false, distanceToBottom: 1800)
+        XCTAssertEqual(reached, 0, "a drag that stays in history reports nothing")
+
+        coordinator.observe(Sample(viewportHeight: 644, distanceToBottom: 0))
+        coordinator.observe(Sample(viewportHeight: 644, distanceToBottom: 0))
+        XCTAssertTrue(coordinator.isAtBottom)
+        XCTAssertEqual(reached, 1, "one report per return, not per sample")
+
+        coordinator.dragChanged(true)
+        coordinator.dragChanged(false, distanceToBottom: 900)
+        coordinator.dragChanged(true)
+        coordinator.dragChanged(false, distanceToBottom: 0)
+        XCTAssertEqual(reached, 2, "a release at the bottom is a return too")
+    }
+
     func testTheInitialRequestAndADraggedListNeverFollow() async {
         let coordinator = ConversationScrollCoordinator()
         let initial = await coordinator.shouldFollow(0)

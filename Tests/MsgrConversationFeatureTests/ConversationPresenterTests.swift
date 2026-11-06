@@ -257,6 +257,107 @@ final class ConversationPresenterTests: XCTestCase {
     }
 }
 
+/// MSGR-21.5-IOS: the new-messages pill's count, copy, announcement and the arrival decision behind it.
+extension ConversationPresenterTests {
+    func testReceivedMessagesCountOnlyWhileTheReaderIsAwayFromTheBottom() {
+        var pill = ConversationPresenter.NewMessages()
+        pill.arrived(1, isAtBottom: false)
+        XCTAssertEqual(pill.count, 1)
+        pill.arrived(1, isAtBottom: false)
+        XCTAssertEqual(pill.count, 2, "a second /receive in history reads 2")
+        pill.cleared()
+        XCTAssertEqual(pill.count, 0, "reaching the bottom clears the count")
+        pill.arrived(1, isAtBottom: true)
+        XCTAssertEqual(pill.count, 0, "an arrival at the bottom is not new")
+        pill.arrived(1, isAtBottom: false)
+        XCTAssertEqual(pill.count, 1, "leaving the bottom again counts from 0")
+        pill.arrived(0, isAtBottom: false)
+        XCTAssertEqual(pill.count, 1)
+    }
+
+    func testThePillReadsOneNewMessageThenNNewMessages() {
+        XCTAssertNil(ConversationPresenter.newMessagesText(count: 0), "no pill without a new message")
+        XCTAssertEqual(ConversationPresenter.newMessagesText(count: 1), "1 new message")
+        XCTAssertEqual(ConversationPresenter.newMessagesText(count: 2), "2 new messages")
+        XCTAssertEqual(ConversationPresenter.newMessagesText(count: 12), "12 new messages")
+    }
+
+    func testThePillIsAnnouncedAsItAppearsAndChangesButNotAsItGoes() {
+        XCTAssertEqual(
+            ConversationPresenter.newMessagesAnnouncement(previous: nil, current: "1 new message"),
+            "1 new message"
+        )
+        XCTAssertEqual(
+            ConversationPresenter.newMessagesAnnouncement(previous: "1 new message", current: "2 new messages"),
+            "2 new messages"
+        )
+        XCTAssertNil(ConversationPresenter.newMessagesAnnouncement(previous: "2 new messages", current: nil))
+        XCTAssertNil(ConversationPresenter.newMessagesAnnouncement(previous: "1 new message", current: "1 new message"))
+    }
+
+    func testOpeningTheConversationIsNeverAnArrival() {
+        let rows = [Self.row("a", .incoming), Self.row("b", .incoming)]
+        XCTAssertEqual(
+            ConversationPresenter.arrival(previousLastID: nil, rows: rows, isAtBottom: false),
+            .initial,
+            "the first rows load lands at the newest row and counts nothing"
+        )
+        XCTAssertEqual(
+            ConversationPresenter.arrival(previousLastID: "b", rows: rows, isAtBottom: false),
+            .initial,
+            "an unchanged last row (the onChange's initial call) is no arrival"
+        )
+    }
+
+    func testAMessageReceivedInHistoryStaysAndCountsOnlyTheAppendedReceivedRows() {
+        let rows = [
+            Self.row("a", .incoming), Self.row("b", .outgoing), Self.row("c", .incoming), Self.row("d", .incoming),
+        ]
+        XCTAssertEqual(
+            ConversationPresenter.arrival(previousLastID: "c", rows: rows, isAtBottom: false),
+            .stay(incoming: 1)
+        )
+        XCTAssertEqual(
+            ConversationPresenter.arrival(previousLastID: "a", rows: rows, isAtBottom: false),
+            .stay(incoming: 2),
+            "only the received rows appended past the previous last row count"
+        )
+    }
+
+    func testSentAtTheBottomAndRemovedLastRowsFollowAsBefore() {
+        let received = [Self.row("a", .incoming), Self.row("b", .incoming)]
+        XCTAssertEqual(
+            ConversationPresenter.arrival(previousLastID: "a", rows: received, isAtBottom: true),
+            .follow,
+            "a message received at the bottom still follows"
+        )
+        let sent = [Self.row("a", .incoming), Self.row("b", .outgoing)]
+        XCTAssertEqual(
+            ConversationPresenter.arrival(previousLastID: "a", rows: sent, isAtBottom: false),
+            .follow,
+            "a message sent while reading history still scrolls to it (MSGR-4.11-IOS)"
+        )
+        XCTAssertEqual(
+            ConversationPresenter.arrival(previousLastID: "gone", rows: received, isAtBottom: false),
+            .follow,
+            "a last row that was removed is not a received message"
+        )
+    }
+
+    private static func row(_ id: String, _ kind: ConversationRow.Kind) -> ConversationRow {
+        ConversationRow(
+            id: id,
+            kind: kind,
+            text: "Body",
+            caption: "14:02",
+            quoteAuthor: nil,
+            quoteText: nil,
+            action: nil,
+            isSafetyNumberChange: false
+        )
+    }
+}
+
 /// The chat list's tint for `mara-okafor` (`ChatRowPresenter.tintIndex`, pinned in MsgrCore's AvatarMonogramTests).
 private enum AvatarMonogramProbe {
     static let chatRowTint = 4

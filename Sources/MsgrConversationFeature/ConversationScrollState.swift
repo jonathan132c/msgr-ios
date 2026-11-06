@@ -17,7 +17,9 @@ import CoreGraphics
 ///   started in older messages leaves the list where the finger left it; a drag released with the keyboard where it
 ///   was (the viewport no taller than when it began, and no hide came) disarms, so a later hide no drag caused (a
 ///   long press's menu) never throws a reader of history to the newest message;
-/// - a new last message is NOT decided here: `ConversationView` keeps MSGR-4.11-IOS's follow on `lastMessageID`.
+/// - a new last message is NOT decided here: `ConversationView` keeps MSGR-4.11-IOS's follow on `lastMessageID`,
+///   except that a message RECEIVED while `isAtBottom` is false is added without motion and counted into the
+///   new-messages pill instead (MSGR-21.5-IOS, `ConversationNewMessagesFollow` reading this state).
 ///
 /// "At the bottom" is judged from the sample taken BEFORE a height change, because the change itself moves the
 /// bottom edge. Feed it with `observe(_:)` (each layout sample), `dragChanged(_:)` (the list's pan gesture) and the
