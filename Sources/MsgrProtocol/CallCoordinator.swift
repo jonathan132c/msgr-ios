@@ -44,7 +44,9 @@ public actor CallCoordinator: CallEnvelopeHandling {
     /// Call ids already answered `busy` or reported missed, so a redelivered offer is never answered twice.
     var answeredBusy: Set<String> = []
     var reportedMissed: Set<String> = []
-    private var subscribers: [UUID: AsyncStream<CallEvent>.Continuation] = [:]
+    /// The live event subscriptions; `nonisolated` so a stream's termination handler and the tests (a test seam)
+    /// reach it without an actor hop.
+    nonisolated let subscribers: CallEventSubscribers
 
     public init(
         signaling: any CallSignaling,
@@ -61,7 +63,7 @@ public actor CallCoordinator: CallEnvelopeHandling {
         self.clock = clock
         // MSGR-8.8-IOS: an observer registered at construction (call history) sees every event, including one a
         // push-built stack handles before any `await events()` could subscribe. `shutdown()` finishes it too.
-        subscribers = Dictionary(uniqueKeysWithValues: observers.map { (UUID(), $0) })
+        subscribers = CallEventSubscribers(observers)
     }
 
     /// The production configuration source: `turn`'s (cached) credentials, and the relay policy read from
@@ -86,22 +88,18 @@ public actor CallCoordinator: CallEnvelopeHandling {
             return stream
         }
         let id = UUID()
-        subscribers[id] = continuation
-        // Weak in the Task too: a strong capture made this unsubscribe the coordinator's LAST owner once its
-        // consumers were gone, so the coordinator — and the database its signaling holds — was released on a
-        // cooperative thread at an arbitrary later point (under `swift test`, racing SQLCipher's exit-time shutdown).
-        continuation.onTermination = { [weak self] _ in
-            Task { [weak self] in await self?.unsubscribe(id) }
-        }
+        let subscribers = subscribers
+        subscribers.add(id, continuation)
+        // Synchronous, and capturing only the subscription set — never the coordinator (MSGR-371): a Task that
+        // hopped onto this actor to unsubscribe could become the coordinator's LAST owner once its consumers
+        // were gone, releasing it — and the database its signaling holds — on a cooperative thread at an
+        // arbitrary later point (under `swift test`, racing SQLCipher's exit-time shutdown).
+        continuation.onTermination = { _ in subscribers.remove(id) }
         return stream
     }
 
-    private func unsubscribe(_ id: UUID) {
-        subscribers[id] = nil
-    }
-
     func publish(_ event: CallEvent) {
-        for continuation in subscribers.values {
+        for continuation in subscribers.current {
             continuation.yield(event)
         }
     }
@@ -355,10 +353,9 @@ extension CallCoordinator {
             // Account revocation must finish locally without waiting on the old credential's network.
             await finish(callId, reason: .hangup, notifyPeer: false)
         }
-        for continuation in subscribers.values {
+        for continuation in subscribers.removeAll() {
             continuation.finish()
         }
-        subscribers.removeAll()
     }
 
     /// Apply the latest intent after every suspension, including mute requests made before a peer exists.
