@@ -120,9 +120,13 @@ extension-check:
 # App Store Connect credentials — signing off, because the gate holds no key — then the SAME embedding check the
 # workflow runs on Products/Applications/Msgr.app. Signing never decides what the archive embeds, so a green run here
 # is the archive the nightly signs. Pinned by .github/testflight/test_extension_embedding.py.
-# It is its own gate leg (`make gate` and the gate plan's `archive-check` phase), never part of the cheap
-# `gate-checks` slot; its Release products go to their own DerivedData, never the simulator build's `$(DERIVED_DATA)`;
-# and like every tool-backed leg it is skipped, never failed, on a machine without xcodegen / xcodebuild.
+# It is its own `make gate` leg, never part of the cheap `gate-checks` slot. The lane's gate plan leaves it out:
+# testflight.yml's `archive-check` job runs `archive-run` every night, independent of the regression gate, so a
+# Release-only embedding regression OR Release-only compile failure (an `#if DEBUG` seam's Release side, a device-arch
+# break) surfaces by the next nightly rather than on the PR; every PR still checks the simulator product its UI tests
+# built (`extension-check`). Its Release products go to their own DerivedData, never the simulator build's
+# `$(DERIVED_DATA)`; and like every tool-backed leg it is skipped, never failed, on a machine without xcodegen /
+# xcodebuild (the nightly job calls archive-run directly, so it fails instead).
 ARCHIVE_PATH ?= .build/gate-archive/app.xcarchive
 ARCHIVE_DERIVED_DATA ?= .build/ArchiveDerivedData
 archive-check:

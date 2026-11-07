@@ -55,6 +55,19 @@ jobs:
       # pool is metered at 10x and has been refusing jobs for capacity ("not acquired by Runner of type hosted").
       self_hosted_macos: true
 
+  # The unsigned Release archive + extension-embedding check (`make archive-run`), needing only `version`: the lane's
+  # PR gate leaves this check to the nightly, and `upload` (which repeats it on the signed archive) is skipped on any
+  # red regression night. archive-run, not archive-check, so a missing xcodegen / xcodebuild fails instead of skipping.
+  archive-check:
+    needs: version
+    if: ${{ needs.version.outputs.mode == 'upload' }}
+    runs-on: [self-hosted, macOS, nightly]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Archive Release and check the extension is embedded
+        run: make archive-run
+
   upload:
     needs: [version, regression]
     if: ${{ needs.version.outputs.mode == 'upload' }}
