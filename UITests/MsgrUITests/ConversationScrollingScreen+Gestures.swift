@@ -84,6 +84,35 @@ extension ConversationScrollingScreen {
         return layout
     }
 
+    /// MSGR-21.5-IOS: the "N new messages" pill over the list while reading history.
+    var newMessagesPill: XCUIElement {
+        app.buttons["conversation-new-messages"]
+    }
+
+    /// MSGR-21.5-IOS: slow drags toward the NEWEST message, each held before release so it leaves no fling, until
+    /// `reached` holds for the settled layout (at most `attempts` drags); returns that layout. Each drag starts above
+    /// the pill, so the finger never lands on it.
+    func scrollTowardNewest(
+        attempts: Int = 12,
+        file: StaticString = #filePath,
+        line: UInt = #line,
+        until reached: (ConversationLayout) -> Bool
+    ) -> ConversationLayout {
+        var layout = settled("before scrolling toward the newest message", file: file, line: line)
+        for _ in 0 ..< attempts where !reached(layout) {
+            let list = layout.list
+            drag(x: list.midX, from: list.minY + list.height * 0.7, to: list.minY + list.height * 0.1, hold: 0.3)
+            layout = settled("scrolling toward the newest message", file: file, line: line)
+        }
+        XCTAssertTrue(
+            reached(layout),
+            "the list never reached the newest message in \(attempts) drags: \(layout.summary)",
+            file: file,
+            line: line
+        )
+        return layout
+    }
+
     /// Up to `attempts` drags toward the oldest message, stopping at the first that leaves the visible messages where
     /// they were; returns the last settled layout.
     private func dragTowardOldest(

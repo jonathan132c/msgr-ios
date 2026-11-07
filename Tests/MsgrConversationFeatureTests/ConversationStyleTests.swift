@@ -71,6 +71,17 @@ final class ConversationStyleTests: XCTestCase {
         assertColor(ConversationStyle.attachmentFill, 0x171C1F, "attachmentFill")
     }
 
+    /// MSGR-21.5-IOS: the new-messages pill is `accent` with `onAccent` ink and 44 pt tall, all MsgrDesign tokens.
+    func testTheNewMessagesPillIsAccentWithOnAccentInkAnd44PointsTall() {
+        XCTAssertEqual(ConversationStyle.newMessagesFill, MsgrColor.accent)
+        XCTAssertEqual(ConversationStyle.newMessagesText, MsgrColor.onAccent)
+        assertColor(ConversationStyle.newMessagesFill, 0xC8F169, "newMessagesFill")
+        assertColor(ConversationStyle.newMessagesText, 0x111A00, "newMessagesText")
+        XCTAssertEqual(ConversationStyle.newMessagesHeight, MsgrMetric.minHitTarget)
+        XCTAssertEqual(MsgrMetric.minHitTarget, 44)
+        XCTAssertEqual(ConversationStyle.newMessagesBottomPadding, ConversationStyle.messageSpacing)
+    }
+
     /// MSGR-11.14-IOS: only a horizontally dominant rightward drag moves or quotes a bubble, so a diagonal scroll
     /// through the list never quotes.
     func testSwipeToQuoteNeedsAHorizontallyDominantRightwardDrag() {
