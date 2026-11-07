@@ -28,7 +28,10 @@ import SwiftUI
 ///   bottom sentinel keep `messageSpacing` (10 pt) from what precedes them (`topGaps(rows:)`, `trailingGaps`);
 /// - MSGR-4.17-IOS: the typing row's dots sit on the text's last baseline (SwiftUI's real baseline alignment), where
 ///   the artboard approximates it with a 4 px bottom padding; its fixed 18 px row height is not copied, so Dynamic
-///   Type can grow the row.
+///   Type can grow the row;
+/// - MSGR-21.5-IOS: design/msgr/MessageMotion.dc.html names the "New messages" pill in prose but does not draw it,
+///   so its shape is derived here from the composer's Send button (`accent` fill, `onAccent` ink, 44 pt), as a
+///   capsule (its radius follows the height, so no size is spelled) centred above the composer.
 enum ConversationStyle {
     // MARK: Screen
 
@@ -141,6 +144,14 @@ enum ConversationStyle {
 
     /// How far a bubble must be dragged right before it becomes the quote.
     static let swipeToQuoteDistance = MsgrMetric.minHitTarget
+
+    /// MSGR-21.5-IOS: the "N new messages" pill over the list while reading history — `accent` with `onAccent` ink,
+    /// 44 pt tall, a capsule, `messageSpacing` above the composer.
+    static let newMessagesFill = MsgrColor.accent
+    static let newMessagesText = MsgrColor.onAccent
+    static let newMessagesHeight = MsgrMetric.minHitTarget
+    static let newMessagesHorizontalPadding = MsgrMetric.composerFieldPadding
+    static let newMessagesBottomPadding = MsgrMetric.messageSpacing
 
     // MARK: Composer
 
@@ -335,6 +346,11 @@ enum ConversationStyle {
     /// The voice chip (Hanken 500, 13 pt).
     static var voiceChipFont: Font {
         MsgrFont.scaled(MsgrFont.bodyMedium, size: voiceChipSize)
+    }
+
+    /// The new-messages pill's copy (Hanken 600, 15 pt; MSGR-21.5-IOS).
+    static var newMessagesFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: bodySize)
     }
 
     /// A quote's author (Hanken 600, 13 pt).

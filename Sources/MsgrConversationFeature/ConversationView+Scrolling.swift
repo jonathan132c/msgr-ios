@@ -12,15 +12,27 @@ final class ConversationScrollCoordinator {
     private(set) var state = ConversationScrollState(bottomTolerance: ConversationStyle.scrollBottomTolerance)
     /// Asks the view for one scroll to the end of the messages.
     var onFollow: (@MainActor () -> Void)?
+    /// MSGR-21.5-IOS: the list has just come back to its newest message (`isAtBottom` turned true) — once per return,
+    /// never per sample — so the view hides the new-messages pill.
+    var onReachedBottom: (@MainActor () -> Void)?
 
     /// Whether a finger is on the list: a queued follow is dropped rather than fight it.
     var isDragging: Bool {
         state.isDragging
     }
 
+    /// Whether the list is at its newest message, as the latest sample or release judged it (MSGR-21.5-IOS reads it
+    /// when a message arrives, before the grown content is sampled).
+    var isAtBottom: Bool {
+        state.isAtBottom
+    }
+
     func observe(_ sample: ConversationScrollState.Sample?) {
         guard let sample else { return }
-        perform(state.observe(sample))
+        let wasAtBottom = state.isAtBottom
+        let action = state.observe(sample)
+        reportReachedBottom(from: wasAtBottom)
+        perform(action)
     }
 
     /// Missing anchors cannot supply a distance, but their own viewport can still report a resize.
@@ -32,7 +44,10 @@ final class ConversationScrollCoordinator {
     /// `distanceToBottom`: the scroll view's own reading at the edge (MSGR-4.13-IOS), so a release is judged from where
     /// the list is, not from a sentinel sample the lazy stack stopped delivering.
     func dragChanged(_ dragging: Bool, distanceToBottom: CGFloat? = nil) {
-        perform(state.dragChanged(dragging, distanceToBottom: distanceToBottom))
+        let wasAtBottom = state.isAtBottom
+        let action = state.dragChanged(dragging, distanceToBottom: distanceToBottom)
+        reportReachedBottom(from: wasAtBottom)
+        perform(action)
     }
 
     func keyboardWillChange(showing: Bool) {
@@ -44,7 +59,16 @@ final class ConversationScrollCoordinator {
     }
 
     func keyboardDidHide() {
-        perform(state.keyboardDidHide())
+        let wasAtBottom = state.isAtBottom
+        let action = state.keyboardDidHide()
+        reportReachedBottom(from: wasAtBottom)
+        perform(action)
+    }
+
+    /// A decision, not a sample: only the false → true transition reaches the view.
+    private func reportReachedBottom(from wasAtBottom: Bool) {
+        guard !wasAtBottom, state.isAtBottom else { return }
+        onReachedBottom?()
     }
 
     private func perform(_ action: ConversationScrollState.Action) {
@@ -95,10 +119,12 @@ extension View {
         }
     }
 
-    /// Scrolls the message list to the end of the messages for a new last message (MSGR-4.11-IOS: once SwiftUI has
-    /// installed the new rows, after a yield) and for each new re-pin `request` of the coordinator (once SwiftUI has
-    /// laid out the resized viewport, after a yield, unless a finger is on the list). On iOS 18 and later each
-    /// realizes the newest row by proxy ID, yields, then requests the bottom edge through `ScrollPosition`.
+    /// Scrolls the message list to the end of the messages for a new followed message (MSGR-4.11-IOS: once SwiftUI has
+    /// installed the new rows, after a yield; MSGR-21.5-IOS: `lastMessageID` is the row the list FOLLOWS, which a
+    /// message received while reading history does not advance — `ConversationNewMessagesFollow` decides it) and
+    /// for each new re-pin `request` of the coordinator (once SwiftUI has laid out the resized viewport, after a
+    /// yield, unless a finger is on the list). On iOS 18 and later each realizes the newest row by proxy ID, yields,
+    /// then requests the bottom edge through `ScrollPosition`.
     /// This preserves the final edge operation: on iOS 26.2 a `ScrollViewProxy` scroll to the
     /// bottom sentinel after the keyboard shrank the list was issued and left the offset where it was (measured),
     /// while the edge scroll moved it to the end. On iOS 17 both go through `proxy`, as before.
