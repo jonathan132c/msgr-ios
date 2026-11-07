@@ -889,6 +889,78 @@ delivery lane does not execute it.
 APNs). Record here the build, the date, the iOS version and the observed result of steps 1–7; until then the device half
 of AC1 stays pending.
 
+## MSGR-4.25-IOS — notification tap
+
+**Status: PENDING.** The device re-run on both phones has not been done; it waits for a build carrying this fix. The
+simulator proofs below do not stand in for it.
+
+Before the fix, tapping a message notification on a backgrounded app crashed the app instead of opening the
+conversation. The tap callback was declared `nonisolated async`, so Swift returned it — and called UIKit's completion
+handler — on a cooperative thread. UIKit runs its state-restoration snapshot inside that completion, asserts it is on
+the main thread, and aborts. Since the fix, `MsgrAppDelegate.userNotificationCenter(_:didReceive:withCompletionHandler:)`
+— declared once on the UIKit-free `NotificationTapDelegate`, which `MsgrAppDelegate` subclasses — forwards to
+`NotificationTapResponder.respond`, which calls the completion on the main thread after handing the tap to
+`NotificationRoute.shared` (`application(_:didReceiveRemoteNotification:fetchCompletionHandler:)` now completes on the
+main thread too). The fix is proven by `NotificationTapResponderTests` on every `swift test`, whose
+`testTheDelegateCallbackInvokedOffTheMainThreadCompletesOnTheMainThreadAfterRoutingTheTap` invokes that inherited
+production callback through the `UNUserNotificationCenterDelegate` requirement from a background queue (completion on
+the main thread, the tap routed first), and by `NotificationTapBannerUITests` in the simulator, which taps a real
+SpringBoard banner. Its four cases are the extension-rewritten message alert and the app's own `LocalMessageNotifier`
+banner (each opens the conversation), the relay's generic alert (Chats opens) and App lock on (the lock screen first,
+the conversation after Unlock).
+
+**Red on the pre-fix callback.** The delegate test calls the callback through the protocol's Objective-C selector, so
+it compiles unchanged against the pre-fix `nonisolated func userNotificationCenter(_:didReceive:) async`. On
+2026-11-05, with `NotificationTapDelegate`'s method temporarily put back to that pre-fix body (parse, then
+`await MainActor.run { NotificationRoute.shared.receive(tap) }`), `swift test --filter
+NotificationTapResponderTests/testTheDelegateCallbackInvokedOffTheMainThreadCompletesOnTheMainThreadAfterRoutingTheTap`
+failed with exit code 1 and two failures. The first was `XCTAssertEqual failed: ("Optional(false)") is not equal to
+("Optional(true)") - the delegate's completion handler ran off the main thread`. The second was `("nil") is not equal
+to ("Optional(true)") - the tap was not routed before the completion ran`, because the completion never reached the
+main thread. With the fix restored, all six `NotificationTapResponderTests` pass.
+
+**Simulator run (2026-11-06).** On the iPhone 17 simulator (iOS 26.2), from the build-for-testing products of this
+change, `xcodebuild test-without-building -xctestrun
+.build/DerivedData/Build/Products/Msgr_iphonesimulator27.2-arm64.xctestrun -only-testing:MsgrUITests/NotificationTapBannerUITests`
+passed all four cases (exit 0): `testTappingAMessageBannerOpensThatConversationWithoutCrashing`,
+`testTappingTheAppsOwnBannerOpensThatConversationWithoutCrashing`, `testTappingTheGenericAlertOpensChatsWithoutCrashing`
+and `testTappingAMessageBannerWhileLockedShowsTheLockThenTheConversation`. The generic-alert and the locked cases also
+passed on their own, each in a separate `-only-testing:MsgrUITests/NotificationTapBannerUITests/<case>` run. This is the
+simulator half only; the device half below is still pending.
+
+**Recorded crash evidence (before the fix)**
+
+- Devices: two iPhones on iOS 27.2, ad-hoc build 0.45.0 of `main` at `cbbb118e`, 2026-11-04 18:55 and 19:43 PST.
+- Crash reports: `Msgr-2026-11-04-185549.ips`, `Msgr-2026-11-04-194309.ips` and `Msgr-2026-11-04-194420.ips` are the
+  aborts: `EXC_CRASH (SIGABRT)`, `abort() called`. The SIGKILL reports between them are the relaunches.
+- Symbolicated against the dSYM with UUID `44DD7432` (it matches the installed build). The faulting thread is
+  `com.apple.root.user-initiated-qos.cooperative`. Its frames are `completeTaskWithClosure` → `@objc closure #1 in
+  MsgrAppDelegate.userNotificationCenter(_:didReceive:)` → `-[UIApplication
+  _updateSnapshotAndStateRestorationWithAction:windowScene:]` → `-[UIApplication
+  _updateStateRestorationArchiveForBackgroundEvent:…]` → `-[UIApplication _performBlockAfterCATransactionCommitSynchronizes:]`
+  → `NSAssertionHandler handleFailureInMethod` → `objc_exception_throw` → `abort`.
+
+**Actions** (on each of the two phones, with a build that carries this fix)
+
+1. Install the build, open it once, grant notification permission and leave App lock off.
+2. Background the app (go to the Home screen). From a second account, send a message. Tap the banner the app posts.
+3. Background the app again, lock the phone, send another message, and tap the alert the Notification Service
+   Extension rewrote (it shows the conversation title).
+4. Background the app and send a message the extension cannot rewrite, so the relay's generic "New message" alert
+   shows (for example, right after a reboot, before the first unlock). Tap it after unlocking.
+5. Turn App lock on, background the app past the 30 s grace period, send a message and tap its notification.
+
+**Expected observation**
+
+- Steps 2–5: the app never aborts, and no new `Msgr-*.ips` crash report appears in Settings → Privacy & Security →
+  Analytics Data.
+- Steps 2 and 3: the app opens directly on the conversation the message belongs to, showing that message.
+- Step 4: the app opens on Chats.
+- Step 5: the lock screen shows first, and after a successful unlock the conversation opens.
+
+**Evidence:** PENDING. Record here, for each phone, the build number, the date, the iOS version and the observed result
+of steps 1–5 once the fixed build is installed. Until then this criterion stays pending.
+
 ## MSGR-7.3-IOS — link via the desktop-link mock
 
 Live check of Link new device against a real msgr-server (MSGR-7.1-SERVER), with `scripts/provisioning-peer.sh`

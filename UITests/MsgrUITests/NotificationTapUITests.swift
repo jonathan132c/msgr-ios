@@ -3,9 +3,10 @@ import XCTest
 /// MSGR-4.21-IOS AC3: a tap on a notification the Notification Service Extension rewrote opens that message's
 /// conversation — from a cold launch and from a suspended app, and only after Unlock while the app lock is on. Driven
 /// through the DEBUG-only seeded launch (`-msgr-ui-test-keychain registered`, `-msgr-ui-test-chats conversation`) and
-/// `-msgr-ui-test-notification-tap cold|resume` (`UITestNotificationTap`), which hands the app delegate's own tap
-/// handler the extension's rewritten metadata (the local message id only). The simulator receives no APNs push and no
-/// system banner can be tapped from XCUITest; the physical-device run is docs/manual-tests.md's MSGR-4.21-IOS section.
+/// `-msgr-ui-test-notification-tap cold|resume` (`UITestNotificationTap`), which hands the app delegate's own system
+/// entry point (MSGR-4.25-IOS) a response carrying the extension's rewritten metadata (the local message id only). The
+/// simulator receives no APNs push; a real SpringBoard banner tap is NotificationTapBannerUITests. The physical-device
+/// run is docs/manual-tests.md's MSGR-4.21-IOS section.
 final class NotificationTapUITests: XCTestCase {
     private static let target = "Tapped notification target"
 
