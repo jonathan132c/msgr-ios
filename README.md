@@ -120,6 +120,10 @@ non-`https` value is a fatal error at launch naming the key.
   has no logging call (`no_logging_in_conversation`, proved red by `scripts/lint-selftest.sh`). It is registered as a
   sensitive screen and, while Block screenshots is on (the default), hosted in a `SecureContainer`, so a screenshot or
   recording is black where the conversation is (MSGR-4.8-IOS).
+- Composer drafts (MSGR-4.26-IOS): unsent composer text is kept only in the encrypted database's
+  `conversations.draft` column (`MessageStore.setDraft`), keyed by the conversation, written when the conversation
+  screen goes away and restored when it reopens; it is cleared when the message is sent, never logged, and never
+  leaves the device (no sync, linked-device snapshot, history transfer or backup carries it).
 - Privacy (MSGR-4.8-IOS): read receipts and typing indicators obey the persisted `PrivacyPreferences` (incoming ones
   are still shown); App lock (opt-in) asks for device-owner authentication on launch and after more than 30 s in the
   background, and turning it off needs a successful evaluation; an opaque shield covers the window whenever the app

@@ -42,13 +42,6 @@ public final class ConversationModel {
         case failed
     }
 
-    /// The quote the composer will send, as the quote bar shows it.
-    public struct QuoteDraft: Equatable, Sendable {
-        public let messageID: String
-        public let author: String
-        public let text: String
-    }
-
     public let conversationID: String
     public private(set) var phase: Phase = .loading
     public private(set) var header = ConversationHeaderContent(
@@ -123,6 +116,11 @@ public final class ConversationModel {
             }
         }
     }
+
+    /// MSGR-4.26-IOS: set only while `start()` puts the stored draft back into the composer.
+    @ObservationIgnored var isRestoringDraft = false
+    /// MSGR-4.26-IOS: the draft last read from or written to the store, so an unchanged one is never rewritten.
+    @ObservationIgnored var storedDraft: String?
 
     /// The group's member names (this account excluded), loaded once the snapshot says it is a group (MSGR-6.3-IOS).
     public internal(set) var rosterNames: [String] = []
@@ -209,6 +207,7 @@ public final class ConversationModel {
             return
         }
         self.store = store
+        restoreDraftIfNeeded(from: store)
         let messaging = messaging
         let conversationID = conversationID
         Task { await messaging.conversationOpened(conversationID: conversationID) }
@@ -229,7 +228,8 @@ public final class ConversationModel {
         }
     }
 
-    /// Stops observing and every pending timer (the screen went away, e.g. behind the app lock) and closes the viewer.
+    /// Stops observing and every pending timer (the screen went away, e.g. behind the app lock), closes the viewer and
+    /// keeps the unsent draft (MSGR-4.26-IOS).
     public func stop() {
         closeImageViewer()
         cancelLinkPreviewFetch()
@@ -239,6 +239,7 @@ public final class ConversationModel {
         typingExpiry = nil
         idleStop?.cancel()
         idleStop = nil
+        persistDraft()
     }
 
     // MARK: - Composer
@@ -261,6 +262,7 @@ public final class ConversationModel {
         idleStop?.cancel()
         quote = nil
         draft = ""
+        clearStoredDraft()
         sendFailed = false
         let messaging = messaging
         let conversationID = conversationID
@@ -282,8 +284,9 @@ public final class ConversationModel {
     }
 
     private func composerChanged() {
-        // No typing indicator reaches a pending request or a blocked peer (MSGR-5.7-IOS).
-        guard composerMode == .compose else { return }
+        // No typing indicator reaches a pending request or a blocked peer (MSGR-5.7-IOS), nor comes from restoring a
+        // stored draft, which is not typing (MSGR-4.26-IOS).
+        guard composerMode == .compose, !isRestoringDraft else { return }
         let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
         if let action {
             sendTyping(action)
