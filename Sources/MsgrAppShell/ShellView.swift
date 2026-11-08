@@ -206,6 +206,7 @@ public struct ShellView: View {
         .overlay(alignment: .bottomTrailing) { uiTestProbe }
         .overlay(alignment: .leading) { uiTestCallProbe }
         .uiTestNotificationTap()
+        .uiTestNotificationBanner()
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
         .preferredColorScheme(.dark)
     }

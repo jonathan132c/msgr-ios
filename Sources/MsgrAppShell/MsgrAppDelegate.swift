@@ -19,7 +19,7 @@
     /// - launch installs CallKit and the PushKit VoIP registry (MSGR-8.5-IOS, `CallKitSystem`): the VoIP token is
     ///   registered like the APNs one, and a content-free VoIP push is reported to CallKit at once, then pulled.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
-    public final class MsgrAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    public final class MsgrAppDelegate: NotificationTapDelegate, UIApplicationDelegate {
         public func application(
             _ application: UIApplication,
             didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
@@ -38,26 +38,17 @@
             return true
         }
 
-        public nonisolated func userNotificationCenter(
-            _: UNUserNotificationCenter,
-            didReceive response: UNNotificationResponse
-        ) async {
-            guard let tap = Self.tap(
-                userInfo: response.notification.request.content.userInfo,
-                actionIdentifier: response.actionIdentifier
-            ) else { return }
-            await MainActor.run { Self.open(tap) }
-        }
+        // A tap on a banner, the extension's rewritten alert or the relay's generic alert (MSGR-4.25-IOS) reaches
+        // `userNotificationCenter(_:didReceive:withCompletionHandler:)`, inherited unchanged from the UIKit-free
+        // `NotificationTapDelegate` so `swift test` drives this exact method (NotificationTapResponderTests).
 
-        /// What a notification tap asks for: a default-action tap on a banner or a rewritten alert carrying a local
-        /// message id (`MessageNotificationTap`), or nil (another action, or a payload that names nothing). Shared by
-        /// the system callback above and the DEBUG UI-test tap (`UITestNotificationTap`, MSGR-4.21-IOS).
+        /// What a notification tap asks for (`NotificationTapResponder.tap`): a default-action tap on a banner or a
+        /// rewritten alert carrying a local message id, the relay's generic alert, or nil.
         nonisolated static func tap(
             userInfo: [AnyHashable: Any],
             actionIdentifier: String
         ) -> MessageNotificationTap? {
-            guard actionIdentifier == UNNotificationDefaultActionIdentifier else { return nil }
-            return MessageNotificationTap(userInfo: userInfo)
+            NotificationTapResponder.tap(userInfo: userInfo, actionIdentifier: actionIdentifier)
         }
 
         /// Hands a tap to `NotificationRoute`, which holds it until the unlocked tabs open its conversation.
@@ -89,9 +80,26 @@
             // No token (simulator, no entitlement, offline): the socket and the foreground drain still deliver.
         }
 
+        /// A content-available push. The completion-handler form, never `async` (MSGR-4.25-IOS): an async witness
+        /// would complete UIKit's handler on a cooperative thread. The payload is parsed here, on UIKit's main-thread
+        /// call, and the drain runs in a main-actor task that completes the handler on the main thread.
         public func application(
             _ application: UIApplication,
-            didReceiveRemoteNotification userInfo: [AnyHashable: Any]
+            didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+            fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+        ) {
+            let presentedRemotely = RemoteMessageAlert.isPresent(in: userInfo)
+            let completion = UncheckedFetchCompletion(run: completionHandler)
+            Task { @MainActor in
+                await completion.run(Self.drainPush(application: application, presentedRemotely: presentedRemotely))
+            }
+        }
+
+        /// The push's pull path inside a background task, mapped to `.newData` / `.noData` / `.failed`.
+        @MainActor
+        private static func drainPush(
+            application: UIApplication,
+            presentedRemotely: Bool
         ) async -> UIBackgroundFetchResult {
             // When the Keychain cannot be read (a phone not unlocked since boot, or items still WhenUnlocked before
             // their MSGR-4.21-IOS migration) a cold launch resolves no model and returns .noData; nothing is acked,
@@ -105,23 +113,16 @@
             }
             defer { backgroundTask.end() }
             do {
-                return try await delivery.handlePush(
-                    presentedRemotely: RemoteMessageAlert.isPresent(in: userInfo)
-                ) ? .newData : .noData
+                return try await delivery.handlePush(presentedRemotely: presentedRemotely) ? .newData : .noData
             } catch {
                 return .failed
             }
         }
     }
 
-    /// UIKit's background-session completion handler, carried to the transport (UIKit calls it on the main queue,
-    /// which is where the transport calls it back).
-    private struct UncheckedCompletion: @unchecked Sendable {
-        let run: () -> Void
-
-        var call: @Sendable () -> Void {
-            { run() }
-        }
+    /// UIKit's fetch completion handler, called back by the main-actor drain (UIKit asks for the main thread).
+    private struct UncheckedFetchCompletion: @unchecked Sendable {
+        let run: (UIBackgroundFetchResult) -> Void
     }
 
     /// One `beginBackgroundTask` / `endBackgroundTask` pair, ended exactly once (by the caller or by expiry); on
