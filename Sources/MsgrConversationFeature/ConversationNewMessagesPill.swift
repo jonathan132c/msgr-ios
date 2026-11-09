@@ -38,6 +38,19 @@ extension View {
     }
 }
 
+/// The coordinator stores this callback, so it must own only the pill's binding, never the coordinator-owning modifier.
+@MainActor
+enum ConversationNewMessagesFollowCallbacks {
+    static func reachedBottom(
+        _ newMessages: Binding<ConversationPresenter.NewMessages>
+    ) -> @MainActor () -> Void {
+        {
+            guard ConversationPresenter.newMessagesText(count: newMessages.wrappedValue.count) != nil else { return }
+            newMessages.wrappedValue.cleared()
+        }
+    }
+}
+
 /// Owns the decision and the pill. The decision runs in `onChange` of the last row id, during the view update and so
 /// BEFORE the grown content produces a new sentinel sample: `coordinator.isAtBottom` is still where the reader was
 /// (ConversationScrollState's "judged from the sample taken BEFORE a height change").
@@ -89,7 +102,9 @@ private struct ConversationNewMessagesFollow: ViewModifier {
             }
             // Reaching the bottom by scrolling hides the pill. With no pill up nothing is written, so a return to the
             // bottom (a drag's release, MSGR-4.13-IOS) never invalidates the list.
-            .onAppear { coordinator.onReachedBottom = { clearNewMessages() } }
+            .onAppear {
+                coordinator.onReachedBottom = ConversationNewMessagesFollowCallbacks.reachedBottom($newMessages)
+            }
             .onChange(of: rows.last?.id, initial: true) { _, _ in
                 lastRowChanged()
             }
