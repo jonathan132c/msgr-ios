@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 import MsgrStorage
 
 /// One change to a group, applied by `GroupManager.update` as ONE `PATCH /groups/{id}`. Every field is optional; the
@@ -69,18 +70,12 @@ public enum GroupPresenterText {
     /// the design joins them — "You added Mara", "You added Mara and Jonas", "You added Mara, Jonas and Dad". A missing
     /// or blank name reads "Unknown", never an aci.
     public static func added(names: [String?]) -> String {
-        let firsts = names.map { name -> String in
-            let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.split(separator: " ").first.map(String.init) ?? "Unknown"
-        }
-        return "You added \(joined(firsts))"
+        "You added \(GroupMemberNames.joinedFirstNames(names))"
     }
 
     /// "A", "A and B", "A, B and C".
     public static func joined(_ names: [String]) -> String {
-        guard let last = names.last else { return "" }
-        guard names.count > 1 else { return last }
-        return names.dropLast().joined(separator: ", ") + " and " + last
+        GroupMemberNames.joined(names)
     }
 
     /// "You added Priya", "You approved Priya", "You removed Priya".
