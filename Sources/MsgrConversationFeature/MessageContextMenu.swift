@@ -29,6 +29,7 @@ struct MessageContextMenu: View {
             }
         }
         .controlGroupStyle(.palette)
+        .menuActionDismissBehavior(.enabled)
         Button(action: actions.more) { Label("More reactions", systemImage: "face.smiling") }
             .accessibilityIdentifier("message-menu-more")
         Button(action: actions.reply) { Label("Reply", systemImage: "arrowshape.turn.up.left") }
