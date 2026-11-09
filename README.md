@@ -47,6 +47,11 @@ LibSignalClient xcframework carries macOS arm64, iOS and iOS-simulator slices on
 Apple-silicon Mac (CI's `macos-latest` is one). Manual end-to-end steps live in `docs/manual-tests.md`; the content
 document both clients encrypt (shapes, canonical bytes, padding, JSON vectors) is `docs/content-schema.md`.
 
+The conversation's new-message pill clears on a return to the bottom through a callback that captures only its
+message-state binding (MSGR-11.108-IOS), so the stored callback does not retain the scroll coordinator through a
+modifier copy. `ConversationNewMessagesFollowTests` covers production callback installation and coordinator release
+after hosted-view teardown, clearing the current count, and avoiding state writes when the count is already zero.
+
 ## The gate
 
 ```

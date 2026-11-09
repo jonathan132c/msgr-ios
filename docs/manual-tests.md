@@ -1383,6 +1383,38 @@ passed)
 | Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
 | `main` cron line and workflow `state` | |
 
+## MSGR-5.18-IOS — reaction selection dismisses the menu and extended picker
+
+**Status: PENDING.** The original live observation has not been verified. This procedure and the seeded UI tests do
+not establish a live pass.
+
+On a registered iPhone running iOS 17+, use an accepted conversation, a reachable relay and a peer:
+
+1. Long-press a message. Select each quick emoji (❤️, 👍, 👎, 😂, 😮, 😢), reopening the menu each time. Each selection
+   must close the palette and context menu through the normal dismissal transition, without another gesture. Check
+   that the selected reaction is applied locally and received by the peer as before.
+2. On a message with your own reaction, long-press and select that same emoji again. The menu must close immediately;
+   check that the reaction is removed locally and at the peer.
+3. Long-press a message, choose More reactions and select 🎉. Both the sheet and original context menu must be gone
+   without another dismissal gesture. Reopen More reactions and select the same own emoji to remove it; both
+   presentations must close again. Check the add and removal locally and at the peer.
+
+`MessageContextMenu` explicitly enables menu-action dismissal on the quick palette. Every quick button retains its
+existing reaction callback; More retains `ConversationView`'s immediate `reactionTarget = nil` after selection.
+Dismissal does not wait for reaction delivery.
+
+`ConversationReactionUITests` covers all six quick selections and quick/extended own-reaction selections, with
+positive menu/sheet preconditions and bounded `UIWait.standard` predicate waits for disappearance. It attaches
+dismissal screenshots and, on failure, an accessibility tree. Screenshot protection remains enabled. Its
+`conversation` / `conversation-pinned` fixtures use no-op messaging, so they cannot prove persistence or peer
+delivery. Existing `ConversationModelInteractionTests/testReactingSendsAndReactingWithOwnEmojiTakesItBack` and
+`InteractionProcessingTests/testAChangedReactionReplacesTheSendersRowAndRemoveClearsIt` cover reaction dispatch and
+encrypted replacement/removal separately. UI and unit tests, including pre-fix reproduction, are unrun in this
+implementation step; the controller owns their execution.
+
+Record the app revision, iPhone/iOS version, date/operator and local/peer outcomes for each path before marking the
+live observation passed.
+
 ## MSGR-17.1-IOS — AC2: full-suite nightly canary at the repair commit
 
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
