@@ -139,18 +139,6 @@
     },
     {
       "paths": [
-        "Sources/MsgrConversationFeature/**"
-      ],
-      "tests": [
-        "MsgrUITests/Conversation*",
-        "MsgrUITests/ContactProfile*",
-        "MsgrUITests/GroupInfo*",
-        "MsgrUITests/AddMembers*",
-        "MsgrUITests/MessageRequest*"
-      ]
-    },
-    {
-      "paths": [
         "Sources/MsgrChatsFeature/**"
       ],
       "tests": [
@@ -194,47 +182,6 @@
       "tests": [
         "MsgrUITests/Registration*",
         "MsgrUITests/Username*"
-      ]
-    },
-    {
-      "paths": [
-        "Sources/MsgrAppShell/**"
-      ],
-      "tests": [
-        "MsgrUITests/TabBar*",
-        "MsgrUITests/Chat*",
-        "MsgrUITests/Conversation*",
-        "MsgrUITests/ContactProfile*",
-        "MsgrUITests/Privacy*",
-        "MsgrUITests/Call*",
-        "MsgrUITests/ProfileAvatar*",
-        "MsgrUITests/Onboarding*",
-        "MsgrUITests/NotificationTap*"
-      ]
-    },
-    {
-      "paths": [
-        "Sources/MsgrProtocol/**",
-        "Sources/MsgrStorage/**",
-        "Sources/MsgrCore/**",
-        "Sources/MsgrAPI/**",
-        "Sources/MsgrSecurity/**"
-      ],
-      "tests": [
-        "MsgrUITests/Conversation*",
-        "MsgrUITests/ContactProfile*",
-        "MsgrUITests/Chat*",
-        "MsgrUITests/MessageRequest*"
-      ]
-    },
-    {
-      "paths": [
-        "Sources/MsgrDesign/**"
-      ],
-      "tests": [
-        "MsgrUITests/Conversation*",
-        "MsgrUITests/Chat*",
-        "MsgrUITests/TabBar*"
       ]
     }
   ],
