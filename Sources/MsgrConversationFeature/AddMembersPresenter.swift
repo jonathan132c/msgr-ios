@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 
 /// Add members' copy (design/msgr/AddMembers.dc.html, MSGR-6.5-IOS), pure: every string the artboard spells is spelled
 /// here once, and the same inputs always draw the same text.
@@ -91,17 +92,14 @@ public enum AddMembersPresenter {
         "No one matches \"\(query)\""
     }
 
-    /// A first name: the first word ("Mara" for "Mara Okafor"), "Unknown" when blank.
+    /// A first name: the first space-separated word after trimming whitespace and newlines, "Unknown" when blank.
     public static func firstName(_ name: String) -> String {
-        name.split(separator: " ").first.map(String.init) ?? "Unknown"
+        GroupMemberNames.firstName(name)
     }
 
     /// First names joined like the design: "Mara", "Mara and Jonas", "Mara, Jonas and Dad".
     public static func joinedFirstNames(_ names: [String]) -> String {
-        let firsts = names.map(firstName)
-        guard let last = firsts.last else { return "" }
-        guard firsts.count > 1 else { return last }
-        return firsts.dropLast().joined(separator: ", ") + " and " + last
+        GroupMemberNames.joinedFirstNames(names)
     }
 
     /// Recent chats' line for a person last messaged at `lastMessagedAt` (ms-epoch), judged against `now` in
