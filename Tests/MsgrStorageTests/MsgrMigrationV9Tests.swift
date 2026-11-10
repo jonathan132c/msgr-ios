@@ -119,7 +119,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
             "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
             "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
             "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
-            "v18_extension_notified", "v19_muted", "v19_backup_last_success",
+            "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
         ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
@@ -203,12 +203,12 @@ final class MsgrMigrationV9Tests: XCTestCase {
             // MSGR-2.12-IOS's v16_contact_names, then MSGR-4.19-IOS's v17_onboarding, MSGR-4.21-IOS's
             // v18_extension_notified, MSGR-18.2-IOS's v19_muted and MSGR-9.4-IOS's v19_backup_last_success, are
             // appended after every shipped migration.
-            MsgrMigrations.identifiers.suffix(16),
+            MsgrMigrations.identifiers.suffix(17),
             [
                 "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
                 "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
                 "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
-                "v18_extension_notified", "v19_muted", "v19_backup_last_success",
+                "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
             ]
         )
     }

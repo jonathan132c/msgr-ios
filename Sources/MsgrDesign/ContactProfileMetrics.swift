@@ -18,4 +18,24 @@ public extension MsgrMetric {
     static let contactProfileHeroGap: CGFloat = 12
     /// Gap between the screen's blocks (hero, actions, the two cards, the destructive button).
     static let contactProfileScreenGap: CGFloat = 16
+
+    // MARK: MSGR-18.5-IOS — the Nickname row and sheet
+
+    /// The Nickname row's leading pencil glyph.
+    static let contactProfileNicknameIconSize: CGFloat = 18
+    /// Gap between the Nickname row's text and its secondary line ("Only you see this").
+    static let contactProfileNicknameLineGap: CGFloat = 2
+    /// Gap between the nickname sheet's blocks (title, copy, field, preview, buttons).
+    static let contactProfileNicknameSheetGap: CGFloat = 16
+    /// The nickname field's height (at least the 44 pt hit target) and its border while focused / at rest.
+    static let contactProfileNicknameFieldHeight: CGFloat = 48
+    static let contactProfileNicknameFocusBorder: CGFloat = 2
+    static let contactProfileNicknameRestBorder: CGFloat = 1
+    /// The preview card's initials tile (the chat list row's avatar size) and its initials.
+    static let contactProfileNicknamePreviewAvatarSize = avatarSize
+    static let contactProfileNicknamePreviewRadius = avatarCornerRadius
+    static let contactProfileNicknamePreviewTextSize = bodySize
+    static let contactProfileNicknamePreviewNameSize = rowNameSize
+    /// The sheet's primary button height.
+    static let contactProfileNicknameButtonHeight: CGFloat = 52
 }

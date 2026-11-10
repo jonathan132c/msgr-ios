@@ -136,6 +136,9 @@ extension AccountStateFixture {
                     defaultTimerSeconds: privacy.defaultTimerSeconds == 60 ? 120 : 60
                 )
             )
+        case let .nicknameSync(_, peerAci, nickname):
+            // MSGR-18.5-IOS: an older nickname change (strictly-newer rule) must never undo the newer one.
+            .nicknameSync(timestamp: older, peerAci: peerAci, nickname: nickname == "Stale" ? "" : "Stale")
         case .readSync, .deleteSync:
             nil
         }

@@ -17,9 +17,18 @@ public extension ConversationModel {
         Task { try? await messaging.resetSecureSession(conversationID: conversationID) }
     }
 
-    /// The Verify safety number screen's model for this conversation (the header's name and the same seam).
+    /// The Verify safety number screen's model for this conversation (the header's displayed name and the same seam);
+    /// MSGR-18.5-IOS: with the stored nickname and the name it replaces, for the "<nickname> is your nickname for …"
+    /// line.
     func makeSafetyNumberModel() -> SafetyNumberModel {
-        SafetyNumberModel(conversationID: conversationID, name: header.name, safetyNumbers: safetyNumbers)
+        let contact = header.contact
+        return SafetyNumberModel(
+            conversationID: conversationID,
+            name: header.name,
+            safetyNumbers: safetyNumbers,
+            nickname: ContactProfilePresenter.rowValue(contact.nickname),
+            sharedName: ContactProfilePresenter.sharedName(profileName: contact.profileName, username: contact.username)
+        )
     }
 
     /// The Timer screen's model for this conversation (MSGR-5.3-IOS): the current timer selected, and a pick saved

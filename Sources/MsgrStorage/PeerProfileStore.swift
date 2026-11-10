@@ -55,11 +55,20 @@ public struct PeerProfile: Equatable, Sendable {
     public let needsFetch: Bool
     /// The opaque `updatedAt` token of the last successful fetch (v16, MSGR-2.15-IOS); nil before one carried it.
     public let profileVersion: String?
+    /// The private nickname this account gave the peer (MSGR-18.5-IOS, v20); nil when none is set.
+    public var nickname: String?
+    /// ms-epoch of the last nickname change, a set or a removal (v20); nil before any.
+    public var nicknameUpdatedAt: Int64?
 
-    /// The name every screen shows (`DisplayNameRule`): the profile name, else the username, else the device contact
-    /// name, else nil.
+    /// The name every screen shows (`DisplayNameRule`): the nickname, else the profile name, else the username, else
+    /// the device contact name, else nil.
     public var displayName: String? {
-        DisplayNameRule.resolve(profileName: name, username: username, deviceContactName: contactName)
+        DisplayNameRule.resolve(
+            nickname: nickname,
+            profileName: name,
+            username: username,
+            deviceContactName: contactName
+        )
     }
 }
 
@@ -227,7 +236,9 @@ public final class PeerProfileStore: Sendable {
                 nextFetchAt: row["next_fetch_at"],
                 fetchAttempts: row["fetch_attempts"],
                 needsFetch: row["needs_fetch"],
-                profileVersion: row["profile_version"]
+                profileVersion: row["profile_version"],
+                nickname: row["nickname"],
+                nicknameUpdatedAt: row["nickname_updated_at"]
             )
         }
     }
@@ -310,14 +321,16 @@ public final class PeerProfileStore: Sendable {
         )
     }
 
-    /// `aci`'s `DisplayNameRule` name (profile name, username, chosen contact's name), or nil. `aci` is lowercased.
+    /// `aci`'s `DisplayNameRule` name (nickname, profile name, username, chosen contact's name), or nil. `aci` is
+    /// lowercased.
     static func displayName(_ db: Database, aci: String) throws -> String? {
         guard let row = try Row.fetchOne(
             db,
-            sql: "SELECT name, username, contact_name FROM peer_profiles WHERE aci = ?",
+            sql: "SELECT nickname, name, username, contact_name FROM peer_profiles WHERE aci = ?",
             arguments: [aci]
         ) else { return nil }
         return DisplayNameRule.resolve(
+            nickname: row["nickname"],
             profileName: row["name"],
             username: row["username"],
             deviceContactName: row["contact_name"]
@@ -352,7 +365,7 @@ public final class PeerProfileStore: Sendable {
         }
     }
 
-    private func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.write(body)
         } catch let error as MsgrStorageError {

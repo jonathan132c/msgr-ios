@@ -92,6 +92,19 @@ final class AccountStateSyncVectorTests: XCTestCase {
                 )),
                 "privacySync"
             ),
+            // MSGR-18.5-IOS: the ticket's two vectors, verbatim (key order v, kind, timestamp, peerAci, nickname).
+            "nicknameSync set (MSGR-18.5-IOS)": (
+                .accountState(.nicknameSync(
+                    timestamp: 1_767_225_600_000, peerAci: "0f8c2a4e-6b1d-4f3a-9c7e-2d5b8a1e4f60", nickname: "Mars"
+                )),
+                "nicknameSync"
+            ),
+            "nicknameSync remove (MSGR-18.5-IOS)": (
+                .accountState(.nicknameSync(
+                    timestamp: 1_767_225_660_000, peerAci: "0f8c2a4e-6b1d-4f3a-9c7e-2d5b8a1e4f60", nickname: ""
+                )),
+                "nicknameSync"
+            ),
         ]
     }()
 
@@ -118,10 +131,10 @@ final class AccountStateSyncVectorTests: XCTestCase {
         })
         XCTAssertEqual(kinds, [
             "sentSync.text", "sentSync.reaction", "sentSync.edit", "sentSync.pin", "sentSync.timerUpdate",
-            "readSync", "deleteSync", "blockSync", "folderSync", "privacySync",
+            "readSync", "deleteSync", "blockSync", "folderSync", "privacySync", "nicknameSync",
         ])
         XCTAssertEqual(ContentDocument.accountStateKinds, [
-            "readSync", "deleteSync", "blockSync", "folderSync", "privacySync",
+            "readSync", "deleteSync", "blockSync", "folderSync", "privacySync", "nicknameSync",
         ])
     }
 

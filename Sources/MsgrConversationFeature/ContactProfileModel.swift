@@ -24,6 +24,12 @@ public final class ContactProfileModel {
     public var isConfirmingBlock = false
     /// The last Mute notifications write threw; cleared by the next one.
     public private(set) var muteFailed = false
+    /// MSGR-18.5-IOS: the nickname sheet is up.
+    public var isEditingNickname = false
+    /// The sheet's field: never more than `ContactNickname.maxLength` characters (`updateNicknameDraft`).
+    public internal(set) var nicknameDraft = ""
+    /// The last nickname save / removal threw; cleared by the next one.
+    public internal(set) var nicknameFailed = false
 
     public init(conversation: ConversationModel) {
         self.conversation = conversation

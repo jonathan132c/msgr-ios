@@ -186,6 +186,12 @@ actor LiveConversationMessaging: ConversationMessaging {
         try resolve().messages.setMuted(muted, conversationID: conversationID)
     }
 
+    /// MSGR-18.5-IOS: the nickname is stored, the conversation retitled and the change queued in ONE transaction;
+    /// delivery's `AccountStatePublisher` sends it to this account's other devices only (`nicknameSync`).
+    func setNickname(conversationID: String, nickname: String?) async throws {
+        try NicknameWrite.store(nickname, conversationID: conversationID, peers: resolve().peers)
+    }
+
     func fetchPendingAttachments(conversationID: String) async {
         guard let downloader = try? resolve().downloader else { return }
         await downloader.downloadPending(conversationID: conversationID)

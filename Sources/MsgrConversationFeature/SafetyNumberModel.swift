@@ -36,12 +36,40 @@ public final class SafetyNumberModel {
     /// The last Mark as verified write failed (the toggle shows the stored value again).
     public private(set) var writeFailed = false
 
+    /// MSGR-18.5-IOS: the private nickname `name` is (nil when none is set) and the profile name (else username) it
+    /// replaces, for the "<nickname> is your nickname for <profile name>." line.
+    public let nickname: String?
+    public let sharedName: String?
+
     @ObservationIgnored private let safetyNumbers: any SafetyNumberVerifying
 
-    public init(conversationID: String, name: String, safetyNumbers: any SafetyNumberVerifying) {
+    public init(
+        conversationID: String,
+        name: String,
+        safetyNumbers: any SafetyNumberVerifying,
+        nickname: String? = nil,
+        sharedName: String? = nil
+    ) {
         self.conversationID = conversationID
         self.name = name
         self.safetyNumbers = safetyNumbers
+        self.nickname = nickname
+        self.sharedName = sharedName
+    }
+
+    /// The explanation under the digits (the displayed name).
+    public var explanation: String {
+        SafetyNumberPresenter.explanation(name: name)
+    }
+
+    /// "Mars is your nickname for Mara Okafor." while a nickname is set; nil otherwise.
+    public var nicknameNote: String? {
+        SafetyNumberPresenter.nicknameNote(nickname: nickname, sharedName: sharedName)
+    }
+
+    /// The Mark as verified footnote: "A check shows next to Mars in your chats."
+    public var verifiedFootnote: String {
+        SafetyNumberPresenter.verifiedFootnote(name: name)
     }
 
     /// Reads the safety number and the verified flag.
@@ -106,9 +134,21 @@ public enum SafetyNumberPresenter {
     public static let writeFailedText = "Could not save. Try again."
     public static let cameraDeniedText = "Allow camera access in Settings to scan a safety number."
 
-    /// "If the numbers on your device and Mara Okafor's match, your messages are end-to-end encrypted."
+    /// MSGR-18.5-IOS: "Compare this with Mars's screen, or scan their code, to confirm nobody is between you." — the
+    /// displayed name (the nickname while one is set).
     public static func explanation(name: String) -> String {
-        "If the numbers on your device and \(name)'s match, your messages are end-to-end encrypted."
+        "Compare this with \(name)'s screen, or scan their code, to confirm nobody is between you."
+    }
+
+    /// "Mars is your nickname for Mara Okafor." — only while a nickname is set and a shared name is known.
+    public static func nicknameNote(nickname: String?, sharedName: String?) -> String? {
+        guard let nickname, !nickname.isEmpty, let sharedName, !sharedName.isEmpty else { return nil }
+        return "\(nickname) is your nickname for \(sharedName)."
+    }
+
+    /// The Mark as verified footnote: "A check shows next to Mars in your chats."
+    public static func verifiedFootnote(name: String) -> String {
+        "A check shows next to \(name) in your chats."
     }
 
     /// The groups as lines of `perLine` (default `groupsPerLine`; anything below 1 is 1).

@@ -1,0 +1,965 @@
+{
+  "ticket": "MSGR-18.5-IOS",
+  "generatedBy": "docs/evidence/msgr-18-5-ios/contract-gate/run_contract_gate_receipts.py",
+  "generator": {
+    "record": "docs/evidence/msgr-18-5-ios/contract-gate/run_contract_gate_receipts.py",
+    "sha256": "15aa1f80e75710fb0bfb1aa3cf1dd65ab75d3ba42242ed4f71d8d25a4fac6702"
+  },
+  "candidate": {
+    "record": "contracts/msgr-18-5-ios.yaml",
+    "sha256": "acd9f8e4267c8a0fc86ac5aacc52f0cdd6d82826d7b6c63cce815fe5bd1e7578"
+  },
+  "schema": {
+    "record": "contracts/schemas/linked-account-state-v1.json",
+    "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+  },
+  "upstreamRecord": {
+    "key": "MSGR-7.5-IOS",
+    "record": "contracts/msgr-7-5-ios.yaml",
+    "sha256": "c2a9d914431ca6db4d8eadcc983e10cf93dc43b54c709b1c69f79d653a3b4cbe"
+  },
+  "assignedContracts": [
+    {
+      "name": "msgr-nickname-sync-v1",
+      "role": "exposes",
+      "producer": "MSGR-18.5-IOS"
+    },
+    {
+      "name": "msgr-linked-account-state-v1",
+      "role": "dependsOn",
+      "producer": "MSGR-7.5-IOS"
+    }
+  ],
+  "engine": [
+    {
+      "file": "contract_gate.py",
+      "sha256": "df177c4fd92b1963c4855bd2432b9665368aae2a6fe7ac4b1516a0db16ab4355"
+    },
+    {
+      "file": "contract_checkers.py",
+      "sha256": "b971ed91cd3618b713a200e89133c28833afef0e5e2287d22d105f7fa7d87b2f"
+    },
+    {
+      "file": "lane_contracts.py",
+      "sha256": "6a288beff9609f71b5c15ad1c1d22e525b0e892613f4aa44c378eb49993b686c"
+    },
+    {
+      "file": "lane_lib.py",
+      "sha256": "8ff741234d911139b22950c3f35400a0f5980572de66defae04fb2f4f7c8b3e2"
+    }
+  ],
+  "coverageNote": "Every Lane-resolved registered downstream consumer participates. The additional expectation fixture proves expected compatibility only and never counts as live downstream coverage. Jira Blocks links remain the merge-order prerequisite.",
+  "scenarios": [
+    {
+      "role": "producer",
+      "contract": "msgr-nickname-sync-v1",
+      "run": "green",
+      "mutation": "compatible: the candidate producer vs the expectation fixture",
+      "expectedExit": 0,
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-18.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-nickname-sync-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "7fbb15262f8e49603af7159051e23ed53cc17db0c05feb5a177c2652124748dc",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-18.5-IOS",
+        "source": "implemented-candidate-proposal",
+        "record": "contracts/msgr-18-5-ios.yaml",
+        "sha256": "acd9f8e4267c8a0fc86ac5aacc52f0cdd6d82826d7b6c63cce815fe5bd1e7578",
+        "isUnmutatedCandidate": true
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE",
+          "coverage": "expectation-fixture",
+          "record": "contracts/msgr-12-11-desktop-nickname-fixture.yaml",
+          "sha256": "ff1912dcd7d85d5f51b6c2bf32e25b7ac0c4ea216ff0a1c79d0cd3aa835a26e4"
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "7fbb15262f8e49603af7159051e23ed53cc17db0c05feb5a177c2652124748dc",
+        "consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "producers": [
+          "MSGR-18.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": false,
+      "rejectedAsNoOp": false,
+      "countsAsLiveCoverage": false,
+      "compatibilityPass": true,
+      "pass": true
+    },
+    {
+      "role": "producer",
+      "contract": "msgr-nickname-sync-v1",
+      "run": "breaking-required-field-removed",
+      "mutation": "the PRODUCER drops nicknameSync.nickname, which the consumer requires",
+      "expectedExit": 1,
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-18.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-nickname-sync-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "details": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE requires field(s) ['nicknameSync.nickname'] absent from the proposed contract",
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE: field 'nicknameSync.nickname': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "08e756751cc23a80af30ac05fbb12529984bd546b160f4a3679deb417eddcd10",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-18.5-IOS",
+        "source": "implemented-candidate-proposal (deliberately mutated)",
+        "record": "contracts/msgr-18-5-ios.yaml",
+        "sha256": "4aa1ea4eb478303de1b736c3495571786493946246b83e196d7065e7b5cc7e0c",
+        "isUnmutatedCandidate": false
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE",
+          "coverage": "expectation-fixture",
+          "record": "contracts/msgr-12-11-desktop-nickname-fixture.yaml",
+          "sha256": "ff1912dcd7d85d5f51b6c2bf32e25b7ac0c4ea216ff0a1c79d0cd3aa835a26e4"
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "08e756751cc23a80af30ac05fbb12529984bd546b160f4a3679deb417eddcd10",
+        "consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "producers": [
+          "MSGR-18.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": true,
+      "rejectedAsNoOp": false,
+      "countsAsLiveCoverage": false,
+      "compatibilityPass": false,
+      "pass": true
+    },
+    {
+      "role": "producer",
+      "contract": "msgr-nickname-sync-v1",
+      "run": "breaking-wire-name-mismatch",
+      "mutation": "the consumer decodes nicknameSync.peerAci as `peerACI`",
+      "expectedExit": 1,
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-18.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-nickname-sync-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "details": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE: field 'nicknameSync.peerAci': producer serializes it as 'peerAci' but the consumer decodes 'peerACI'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "549b31b9b6a7bfac4c6beb1547a0d787515a862a2e49d4911c89d62c7fd712e2",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-18.5-IOS",
+        "source": "implemented-candidate-proposal",
+        "record": "contracts/msgr-18-5-ios.yaml",
+        "sha256": "acd9f8e4267c8a0fc86ac5aacc52f0cdd6d82826d7b6c63cce815fe5bd1e7578",
+        "isUnmutatedCandidate": true
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE",
+          "coverage": "expectation-fixture",
+          "record": "contracts/msgr-12-11-desktop-nickname-fixture.yaml",
+          "sha256": "4ef5ddbdafe4199b7de9d39c2535ac617703c8de1daf05eb4fa42513f6e43d4e"
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "549b31b9b6a7bfac4c6beb1547a0d787515a862a2e49d4911c89d62c7fd712e2",
+        "consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "producers": [
+          "MSGR-18.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": true,
+      "rejectedAsNoOp": false,
+      "countsAsLiveCoverage": false,
+      "compatibilityPass": false,
+      "pass": true
+    },
+    {
+      "role": "producer",
+      "contract": "msgr-nickname-sync-v1",
+      "run": "boundary-nullable",
+      "mutation": "the producer marks nicknameSync.nickname nullable: true (a removal is \"\", never null); the consumer requires nullable: false",
+      "expectedExit": 1,
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-18.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-nickname-sync-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "details": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE: field 'nicknameSync.nickname': producer may emit null but the consumer cannot decode null"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "5b690af4b2973c2e4ce96ded888cc0a49dc2b76c583bda64e30ef24384024ec7",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-18.5-IOS",
+        "source": "implemented-candidate-proposal (deliberately mutated)",
+        "record": "contracts/msgr-18-5-ios.yaml",
+        "sha256": "3541e840b50acfebc972c2d349aefac8a8113750b09017dc1ea97d0798bf49c9",
+        "isUnmutatedCandidate": false
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE",
+          "coverage": "expectation-fixture",
+          "record": "contracts/msgr-12-11-desktop-nickname-fixture.yaml",
+          "sha256": "ff1912dcd7d85d5f51b6c2bf32e25b7ac0c4ea216ff0a1c79d0cd3aa835a26e4"
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "5b690af4b2973c2e4ce96ded888cc0a49dc2b76c583bda64e30ef24384024ec7",
+        "consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "producers": [
+          "MSGR-18.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": true,
+      "rejectedAsNoOp": false,
+      "countsAsLiveCoverage": false,
+      "compatibilityPass": false,
+      "pass": true
+    },
+    {
+      "role": "producer",
+      "contract": "msgr-nickname-sync-v1",
+      "run": "boundary-optional",
+      "mutation": "the producer marks nicknameSync.timestamp optional: true; the consumer requires it present",
+      "expectedExit": 1,
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-18.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-nickname-sync-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "details": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE: field 'nicknameSync.timestamp': producer may omit it but the consumer requires it present"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "b714df07d2b1c6f48738bdd95d67793355f8e2eaea4e8cadf1a26493adbe4ac8",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-18.5-IOS",
+        "source": "implemented-candidate-proposal (deliberately mutated)",
+        "record": "contracts/msgr-18-5-ios.yaml",
+        "sha256": "9832a0e557eb9bddbd675f807360e1f96559f4af1091e8b8abe76e4e74b26138",
+        "isUnmutatedCandidate": false
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE",
+          "coverage": "expectation-fixture",
+          "record": "contracts/msgr-12-11-desktop-nickname-fixture.yaml",
+          "sha256": "ff1912dcd7d85d5f51b6c2bf32e25b7ac0c4ea216ff0a1c79d0cd3aa835a26e4"
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "b714df07d2b1c6f48738bdd95d67793355f8e2eaea4e8cadf1a26493adbe4ac8",
+        "consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "producers": [
+          "MSGR-18.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": true,
+      "rejectedAsNoOp": false,
+      "countsAsLiveCoverage": false,
+      "compatibilityPass": false,
+      "pass": true
+    },
+    {
+      "role": "producer",
+      "contract": "msgr-nickname-sync-v1",
+      "run": "boundary-enum",
+      "mutation": "the consumer accepts only kind `nickname`; the producer writes `nicknameSync`",
+      "expectedExit": 1,
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-18.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-nickname-sync-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "details": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE: field 'nicknameSync.kind': producer emits ['nicknameSync'] which the consumer's enum ['nickname'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)",
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE: field 'nicknameSync.kind': consumer expects ['nickname'] which the producer never emits (dead branch \u2014 advisory, non-blocking)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "9eb2b334adeda17bed62ca0e117e31e6d41be86adba6302a9622b722210d84bb",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-18.5-IOS",
+        "source": "implemented-candidate-proposal",
+        "record": "contracts/msgr-18-5-ios.yaml",
+        "sha256": "acd9f8e4267c8a0fc86ac5aacc52f0cdd6d82826d7b6c63cce815fe5bd1e7578",
+        "isUnmutatedCandidate": true
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE",
+          "coverage": "expectation-fixture",
+          "record": "contracts/msgr-12-11-desktop-nickname-fixture.yaml",
+          "sha256": "918161cdf93df1b685466076cd8e42765cafc490c0695848f5c2e83f855d6ffe"
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "9eb2b334adeda17bed62ca0e117e31e6d41be86adba6302a9622b722210d84bb",
+        "consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "producers": [
+          "MSGR-18.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": true,
+      "rejectedAsNoOp": false,
+      "countsAsLiveCoverage": false,
+      "compatibilityPass": false,
+      "pass": true
+    },
+    {
+      "role": "producer",
+      "contract": "msgr-nickname-sync-v1",
+      "run": "unverifiable-wire-assertion",
+      "mutation": "the consumer asserts wire facts for nicknameSync.displayName, for which the producer publishes none: could not run, exit 2, never a pass",
+      "expectedExit": 2,
+      "exit": 2,
+      "verdict": {
+        "key": "MSGR-18.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-nickname-sync-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-nickname-sync-v1: could not run \u2014 unverifiable wire assertion(s) \u2014 publish the producer's `wire:` block for the named field(s), or repair the malformed entry: MSGR-12.11-DESKTOP-NICKNAME-FIXTURE: field 'nicknameSync.displayName': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "unknown",
+        "error": true,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "aa316b218c4466bd2f48159d76df0d944f150968072ba9dd1438d31132c0793c",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-18.5-IOS",
+        "source": "implemented-candidate-proposal",
+        "record": "contracts/msgr-18-5-ios.yaml",
+        "sha256": "acd9f8e4267c8a0fc86ac5aacc52f0cdd6d82826d7b6c63cce815fe5bd1e7578",
+        "isUnmutatedCandidate": true
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE",
+          "coverage": "expectation-fixture",
+          "record": "contracts/msgr-12-11-desktop-nickname-fixture.yaml",
+          "sha256": "86f5cf796a775acb7e55fa2a85c12b453e745a1da50034bfc50f30e3c636fd9e"
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "aa316b218c4466bd2f48159d76df0d944f150968072ba9dd1438d31132c0793c",
+        "consumers": [
+          "MSGR-12.11-DESKTOP-NICKNAME-FIXTURE"
+        ],
+        "producers": [
+          "MSGR-18.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": true,
+      "rejectedAsNoOp": false,
+      "countsAsLiveCoverage": false,
+      "compatibilityPass": false,
+      "pass": true
+    },
+    {
+      "role": "consumer",
+      "contract": "msgr-linked-account-state-v1",
+      "run": "upstream-green",
+      "mutation": "compatible: the stored MSGR-7.5-IOS record vs this round's candidate consumer",
+      "expectedExit": 0,
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-7.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-linked-account-state-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [],
+        "severity": "safe",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "7023b72b42d38295034de11d5badb9a784739807f6ead7ff354c0962c4a8d9bd",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-7.5-IOS",
+        "source": "registered-store",
+        "record": "contracts/msgr-7-5-ios.yaml",
+        "sha256": "c2a9d914431ca6db4d8eadcc983e10cf93dc43b54c709b1c69f79d653a3b4cbe"
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-12-11-desktop.yaml",
+          "sha256": "4ba20ff2fba74b69a8d73032d42d05b1a8bd995de28d4df54f3ca56cdf29a16d"
+        },
+        {
+          "key": "MSGR-14.4-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-4-desktop.yaml",
+          "sha256": "29ead07b7586deed738bbaa857b7860f561eda4aef60db5954355463346b0b8a"
+        },
+        {
+          "key": "MSGR-14.5-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-5-desktop.yaml",
+          "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+        },
+        {
+          "key": "MSGR-14.8-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-8-desktop.yaml",
+          "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+        },
+        {
+          "key": "MSGR-14.9-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-9-desktop.yaml",
+          "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+        },
+        {
+          "key": "MSGR-15.7-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-15-7-desktop.yaml",
+          "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+        },
+        {
+          "key": "MSGR-15.8-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-15-8-desktop.yaml",
+          "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+        },
+        {
+          "key": "MSGR-18.5-IOS",
+          "coverage": "implemented-candidate-proposal",
+          "record": "contracts/msgr-18-5-ios.yaml",
+          "sha256": "acd9f8e4267c8a0fc86ac5aacc52f0cdd6d82826d7b6c63cce815fe5bd1e7578",
+          "isUnmutatedCandidate": true
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "83b69e793ab193ec756450c0e46c0edc3891c56a32684cdfb9b8f614a372b338"
+      },
+      "candidateSchema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "7023b72b42d38295034de11d5badb9a784739807f6ead7ff354c0962c4a8d9bd",
+        "consumers": [
+          "MSGR-12.11-DESKTOP",
+          "MSGR-14.4-DESKTOP",
+          "MSGR-14.5-DESKTOP",
+          "MSGR-14.8-DESKTOP",
+          "MSGR-14.9-DESKTOP",
+          "MSGR-15.7-DESKTOP",
+          "MSGR-15.8-DESKTOP",
+          "MSGR-18.5-IOS"
+        ],
+        "producers": [
+          "MSGR-7.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": false,
+      "rejectedAsNoOp": false,
+      "compatibilityPass": true,
+      "pass": true
+    },
+    {
+      "role": "consumer",
+      "contract": "msgr-linked-account-state-v1",
+      "run": "upstream-breaking-required-field-removed",
+      "mutation": "MSGR-7.5-IOS drops blockSync.blocked, which the candidate requires",
+      "expectedExit": 1,
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-7.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-linked-account-state-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-12.11-DESKTOP",
+          "MSGR-15.7-DESKTOP",
+          "MSGR-15.8-DESKTOP",
+          "MSGR-18.5-IOS"
+        ],
+        "details": [
+          "MSGR-12.11-DESKTOP requires field(s) ['blockSync.blocked'] absent from the proposed contract",
+          "MSGR-15.7-DESKTOP requires field(s) ['blockSync.blocked'] absent from the proposed contract",
+          "MSGR-15.8-DESKTOP requires field(s) ['blockSync.blocked'] absent from the proposed contract",
+          "MSGR-18.5-IOS requires field(s) ['blockSync.blocked'] absent from the proposed contract",
+          "MSGR-12.11-DESKTOP: field 'blockSync.blocked': the consumer asserts wire facts the producer publishes none for",
+          "MSGR-15.7-DESKTOP: field 'blockSync.blocked': the consumer asserts wire facts the producer publishes none for",
+          "MSGR-15.8-DESKTOP: field 'blockSync.blocked': the consumer asserts wire facts the producer publishes none for",
+          "MSGR-18.5-IOS: field 'blockSync.blocked': the consumer asserts wire facts the producer publishes none for"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "ee7a1c2acf3f986f9ced96646753eb71f8c46755d31fdaccbb4af92faa5a5eb2",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-7.5-IOS",
+        "source": "registered-store (deliberately mutated)",
+        "record": "contracts/msgr-7-5-ios.yaml",
+        "sha256": "ffe32b349e6ececda1f281bca77636ded80cb0cfc327b36013a4b61dedb20598"
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-12-11-desktop.yaml",
+          "sha256": "4ba20ff2fba74b69a8d73032d42d05b1a8bd995de28d4df54f3ca56cdf29a16d"
+        },
+        {
+          "key": "MSGR-14.4-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-4-desktop.yaml",
+          "sha256": "29ead07b7586deed738bbaa857b7860f561eda4aef60db5954355463346b0b8a"
+        },
+        {
+          "key": "MSGR-14.5-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-5-desktop.yaml",
+          "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+        },
+        {
+          "key": "MSGR-14.8-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-8-desktop.yaml",
+          "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+        },
+        {
+          "key": "MSGR-14.9-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-9-desktop.yaml",
+          "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+        },
+        {
+          "key": "MSGR-15.7-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-15-7-desktop.yaml",
+          "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+        },
+        {
+          "key": "MSGR-15.8-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-15-8-desktop.yaml",
+          "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+        },
+        {
+          "key": "MSGR-18.5-IOS",
+          "coverage": "implemented-candidate-proposal",
+          "record": "contracts/msgr-18-5-ios.yaml",
+          "sha256": "acd9f8e4267c8a0fc86ac5aacc52f0cdd6d82826d7b6c63cce815fe5bd1e7578",
+          "isUnmutatedCandidate": true
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "83b69e793ab193ec756450c0e46c0edc3891c56a32684cdfb9b8f614a372b338"
+      },
+      "candidateSchema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "ee7a1c2acf3f986f9ced96646753eb71f8c46755d31fdaccbb4af92faa5a5eb2",
+        "consumers": [
+          "MSGR-12.11-DESKTOP",
+          "MSGR-14.4-DESKTOP",
+          "MSGR-14.5-DESKTOP",
+          "MSGR-14.8-DESKTOP",
+          "MSGR-14.9-DESKTOP",
+          "MSGR-15.7-DESKTOP",
+          "MSGR-15.8-DESKTOP",
+          "MSGR-18.5-IOS"
+        ],
+        "producers": [
+          "MSGR-7.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": true,
+      "rejectedAsNoOp": false,
+      "compatibilityPass": false,
+      "pass": true
+    },
+    {
+      "role": "consumer",
+      "contract": "msgr-linked-account-state-v1",
+      "run": "upstream-breaking-wire-name-mismatch",
+      "mutation": "the candidate decodes readSync.targetAuthorAci as `targetAuthorACI`",
+      "expectedExit": 1,
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-7.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-linked-account-state-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-18.5-IOS"
+        ],
+        "details": [
+          "MSGR-18.5-IOS: field 'readSync.targetAuthorAci': producer serializes it as 'targetAuthorAci' but the consumer decodes 'targetAuthorACI'"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": [],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "d16c037bf8f7a21c3fddfcba9717d941c93bd93018d94ae49a1c500ccec9b80d",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "producer": {
+        "key": "MSGR-7.5-IOS",
+        "source": "registered-store",
+        "record": "contracts/msgr-7-5-ios.yaml",
+        "sha256": "c2a9d914431ca6db4d8eadcc983e10cf93dc43b54c709b1c69f79d653a3b4cbe"
+      },
+      "consumers": [
+        {
+          "key": "MSGR-12.11-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-12-11-desktop.yaml",
+          "sha256": "4ba20ff2fba74b69a8d73032d42d05b1a8bd995de28d4df54f3ca56cdf29a16d"
+        },
+        {
+          "key": "MSGR-14.4-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-4-desktop.yaml",
+          "sha256": "29ead07b7586deed738bbaa857b7860f561eda4aef60db5954355463346b0b8a"
+        },
+        {
+          "key": "MSGR-14.5-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-5-desktop.yaml",
+          "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+        },
+        {
+          "key": "MSGR-14.8-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-8-desktop.yaml",
+          "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+        },
+        {
+          "key": "MSGR-14.9-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-14-9-desktop.yaml",
+          "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+        },
+        {
+          "key": "MSGR-15.7-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-15-7-desktop.yaml",
+          "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+        },
+        {
+          "key": "MSGR-15.8-DESKTOP",
+          "coverage": "registered-store",
+          "record": "contracts/msgr-15-8-desktop.yaml",
+          "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
+        },
+        {
+          "key": "MSGR-18.5-IOS",
+          "coverage": "implemented-candidate-proposal",
+          "record": "contracts/msgr-18-5-ios.yaml",
+          "sha256": "63b07887d43926c0081378b77ca1791754ddd887d8eb92a3db12071e60346865",
+          "isUnmutatedCandidate": false
+        }
+      ],
+      "schema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "83b69e793ab193ec756450c0e46c0edc3891c56a32684cdfb9b8f614a372b338"
+      },
+      "candidateSchema": {
+        "record": "contracts/schemas/linked-account-state-v1.json",
+        "sha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6"
+      },
+      "resolved": {
+        "checkerInputSha256": "d16c037bf8f7a21c3fddfcba9717d941c93bd93018d94ae49a1c500ccec9b80d",
+        "consumers": [
+          "MSGR-12.11-DESKTOP",
+          "MSGR-14.4-DESKTOP",
+          "MSGR-14.5-DESKTOP",
+          "MSGR-14.8-DESKTOP",
+          "MSGR-14.9-DESKTOP",
+          "MSGR-15.7-DESKTOP",
+          "MSGR-15.8-DESKTOP",
+          "MSGR-18.5-IOS"
+        ],
+        "producers": [
+          "MSGR-7.5-IOS"
+        ]
+      },
+      "consumerNamedInVerdict": true,
+      "rejectedAsNoOp": false,
+      "compatibilityPass": false,
+      "pass": true
+    },
+    {
+      "role": "publish",
+      "contract": "msgr-nickname-sync-v1",
+      "run": "isolated-publish-readback",
+      "mutation": "none: the unmutated candidate, published into an ISOLATED copy only (the real store is published by the workflow's Contracts phase)",
+      "expectedExit": 0,
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-18.5-IOS",
+        "contracts": [
+          {
+            "name": "msgr-nickname-sync-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "published referenced file(s) to the store: schemas/linked-account-state-v1.json"
+        ],
+        "severity": "safe",
+        "error": false,
+        "published": true,
+        "reasons": [],
+        "copied_files": [
+          "schemas/linked-account-state-v1.json"
+        ],
+        "checkerInputs": [
+          {
+            "type": "mock",
+            "inputSha256": "7fbb15262f8e49603af7159051e23ed53cc17db0c05feb5a177c2652124748dc",
+            "registeredFunction": "contract_checkers.check_mock"
+          }
+        ]
+      },
+      "stderr": "",
+      "readBack": {
+        "record": "contracts/msgr-18-5-ios.yaml",
+        "storedRecordSha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399",
+        "storedRecordEqualsCandidate": true,
+        "laneRecordEqualsCandidate": true,
+        "schema": "contracts/schemas/linked-account-state-v1.json",
+        "storedSchemaSha256": "0fb3373f5db9143fc3b9581cb314cd4fca33ddc13749b40b2bd83fa8201d5be6",
+        "storedSchemaEqualsCandidate": true,
+        "producersOfExposedAfterPublish": [
+          "MSGR-18.5-IOS"
+        ],
+        "consumersOfConsumedAfterPublish": [
+          "MSGR-12.11-DESKTOP",
+          "MSGR-14.4-DESKTOP",
+          "MSGR-14.5-DESKTOP",
+          "MSGR-14.8-DESKTOP",
+          "MSGR-14.9-DESKTOP",
+          "MSGR-15.7-DESKTOP",
+          "MSGR-15.8-DESKTOP",
+          "MSGR-18.5-IOS"
+        ],
+        "otherRecordsUnchanged": true
+      },
+      "publicationAttempted": true,
+      "pass": true
+    }
+  ],
+  "allPass": true
+}

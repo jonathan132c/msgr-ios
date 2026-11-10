@@ -117,7 +117,8 @@ final class SafetyNumberModelTests: XCTestCase {
         XCTAssertEqual(SafetyNumberPresenter.markVerifiedTitle, "Mark as verified")
         XCTAssertEqual(
             SafetyNumberPresenter.explanation(name: "Mara Okafor"),
-            "If the numbers on your device and Mara Okafor's match, your messages are end-to-end encrypted."
+            // MSGR-18.5-IOS: the explanation names the displayed name (the nickname while one is set).
+            "Compare this with Mara Okafor's screen, or scan their code, to confirm nobody is between you."
         )
         XCTAssertEqual(SafetyNumberPresenter.accessibilityLabel(["12345", "67890"]), "1 2 3 4 5, 6 7 8 9 0")
     }

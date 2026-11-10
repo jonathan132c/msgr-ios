@@ -84,6 +84,14 @@ public protocol ConversationMessaging: Sendable {
     /// The contact profile's Mute notifications: stores `muted` as the conversation's flag. Local only — no request
     /// leaves the device. No default: an implementation that silently ignored it would leave the row stuck.
     func setMuted(conversationID: String, muted: Bool) async throws
+
+    // MARK: MSGR-18.5-IOS
+
+    /// The contact profile's nickname sheet: stores `nickname` (already a valid `ContactNickname` value; nil removes
+    /// it) as the private nickname of the conversation's peer, retitles the conversation everywhere and syncs it to
+    /// this account's OTHER devices only — never to the peer. No default: an implementation that silently ignored it
+    /// would leave the sheet saving nothing.
+    func setNickname(conversationID: String, nickname: String?) async throws
 }
 
 public extension ConversationMessaging {
@@ -207,4 +215,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     }
 
     public func setMuted(conversationID _: String, muted _: Bool) async throws {}
+
+    public func setNickname(conversationID _: String, nickname _: String?) async throws {}
 }

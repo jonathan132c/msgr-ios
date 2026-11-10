@@ -3,8 +3,11 @@ import SwiftUI
 
 /// The contact profile (MSGR-18.2-IOS), the Contact info artboard top to bottom: the back control; the large
 /// rounded-square avatar (the shared picture, else the initials on the accent-dim fill); the displayed name with the
-/// accent verified check while the safety number is verified; Message, Voice and Video; the Profile name and Username
-/// card (each row hidden while unknown); the Disappearing messages, Verify safety number and Mute notifications card;
+/// accent verified check while the safety number is verified (MSGR-18.5-IOS: and "Nickname · profile name …" under it
+/// while a nickname is set); Message, Voice and Video; the Nickname row (always first, opening the nickname sheet),
+/// then
+/// the Profile name and Username rows (each hidden while unknown); the Disappearing messages, Verify safety number and
+/// Mute notifications card;
 /// and the full-width destructive Block / Unblock <first name>. Every value comes from `ContactProfileStyle` and
 /// `ContactProfilePresenter`; every row and button is at least 44 pt with an accessibility label and a stable
 /// `contact-profile-*` identifier. Verify and Disappearing messages push the existing screens. Registered as the
@@ -68,6 +71,9 @@ public struct ContactProfileView: View {
                 }
                 .contactProfilePushed()
             }
+        }
+        .sheet(isPresented: $model.isEditingNickname) {
+            ContactProfileNicknameSheet(model: model)
         }
         .navigationDestination(isPresented: isShowing($timer)) {
             if let timer {
@@ -148,6 +154,13 @@ public struct ContactProfileView: View {
                         .accessibilityIdentifier("contact-profile-verified")
                 }
             }
+            if let subtitle = model.nicknameSubtitle {
+                Text(subtitle)
+                    .font(ContactProfileStyle.captionFont)
+                    .foregroundStyle(ContactProfileStyle.nicknameSubtitle)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("contact-profile-nickname-subtitle")
+            }
         }
         .frame(maxWidth: .infinity)
     }
@@ -180,32 +193,35 @@ extension ContactProfileView {
         }
     }
 
-    @ViewBuilder
+    /// The first card: the Nickname row (MSGR-18.5-IOS, always first, so the card always shows), then the Profile name
+    /// and Username rows, each hidden while unknown.
     private var identityCard: some View {
         let profileName = model.profileName
         let username = model.username
-        if profileName != nil || username != nil {
-            VStack(spacing: 0) {
-                if let profileName {
-                    ContactProfileRow(
-                        title: ContactProfilePresenter.profileNameTitle,
-                        value: profileName,
-                        identifier: "contact-profile-profile-name",
-                        showsDivider: username != nil
-                    )
-                }
-                if let username {
-                    ContactProfileRow(
-                        title: ContactProfilePresenter.usernameTitle,
-                        value: username,
-                        identifier: "contact-profile-username",
-                        showsDivider: false,
-                        valueFont: ContactProfileStyle.usernameFont
-                    )
-                }
+        return VStack(spacing: 0) {
+            ContactProfileNicknameRow(
+                title: model.nicknameRowTitle,
+                showsDivider: profileName != nil || username != nil
+            ) { model.beginEditingNickname() }
+            if let profileName {
+                ContactProfileRow(
+                    title: ContactProfilePresenter.profileNameTitle,
+                    value: profileName,
+                    identifier: "contact-profile-profile-name",
+                    showsDivider: username != nil
+                )
             }
-            .background(ContactProfileStyle.cardFill, in: ContactProfileView.cardShape)
+            if let username {
+                ContactProfileRow(
+                    title: ContactProfilePresenter.usernameTitle,
+                    value: username,
+                    identifier: "contact-profile-username",
+                    showsDivider: false,
+                    valueFont: ContactProfileStyle.usernameFont
+                )
+            }
         }
+        .background(ContactProfileStyle.cardFill, in: ContactProfileView.cardShape)
     }
 
     private var settingsCard: some View {

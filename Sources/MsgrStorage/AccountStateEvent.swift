@@ -36,6 +36,9 @@ public enum AccountStateEvent: Equatable, Sendable {
     case folders([SyncedFolder], timestamp: Int64)
     /// The account-wide privacy toggles.
     case privacy(SyncedPrivacy, timestamp: Int64)
+    /// This account set (or, with `nickname` "", removed) its private nickname for `peerAci` (MSGR-18.5-IOS,
+    /// `nicknameSync`). Ordered per peer by `timestamp` alone: only a STRICTLY newer change applies.
+    case nickname(peerAci: String, nickname: String, timestamp: Int64)
 }
 
 /// One chat folder as the account shares it: its stable id (`folders.id`, a lowercase UUID), its name, and the
