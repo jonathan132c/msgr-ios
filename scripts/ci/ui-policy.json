@@ -97,7 +97,8 @@
         "Sources/MsgrSettingsFeature/Backup*.swift"
       ],
       "tests": [
-        "MsgrUITests/BackupSetupUITests"
+        "MsgrUITests/BackupSetupUITests",
+        "MsgrUITests/BackupNow*"
       ]
     },
     {
@@ -135,6 +136,16 @@
       ],
       "tests": [
         "MsgrUITests/Conversation*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrChatsFeature/MessageRequests*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/MessageRequest*",
+        "MsgrUITests/Chat*",
+        "MsgrUITests/FindContacts*"
       ]
     },
     {
@@ -182,6 +193,23 @@
       "tests": [
         "MsgrUITests/Registration*",
         "MsgrUITests/Username*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/*Onboarding*.swift",
+        "Sources/MsgrStorage/*+Onboarding.swift"
+      ],
+      "tests": [
+        "MsgrUITests/Onboarding*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/*NotificationTap*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/NotificationTap*"
       ]
     }
   ],
