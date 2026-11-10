@@ -105,20 +105,22 @@ actor LiveConversationMessaging: ConversationMessaging {
         conversationID: String,
         body: String,
         quoteMessageID: String?,
-        linkPreview: LinkPreviewDraft?
+        linkPreview: LinkPreviewDraft?,
+        messageID: String?
     ) async throws {
         let parts = try resolve()
         if try parts.groups.group(conversationID: conversationID) != nil {
             // Refreshes the roster first, so a member removed (or gone) elsewhere gets no sender key. A group text
             // carries no link preview (MSGR-5.13-IOS covers 1:1 chats).
-            try await parts.manager.sendText(conversationID: conversationID, body: body)
+            try await parts.manager.sendText(conversationID: conversationID, body: body, messageID: messageID)
             return
         }
         try await parts.sender.sendText(
             conversationID: conversationID,
             body: body,
             quoteMessageID: quoteMessageID,
-            linkPreview: outgoingLinkPreview(linkPreview)
+            linkPreview: outgoingLinkPreview(linkPreview),
+            messageID: messageID
         )
     }
 

@@ -1045,6 +1045,46 @@ by the unavailable-viewer UI test.
 - Step 7: the long-press menu opens and swipe-to-quote works as on any bubble.
 - No network request is made to open, zoom or close the photo; nothing about it appears in the device log.
 
+## MSGR-21.2-IOS — message send and receive motion
+
+On-device look at the entrance (design/msgr/MessageMotion.dc.html). The timing is pinned by `MessageMotionTests`
+(keyframes, durations, curves, Reduce Motion), which rows animate by `MessageEntrancePlanTests` and
+`ConversationModelMotionTests` (including the 500 ms motion-clock bound and typing-before-receive sequence), and the
+growth re-pin by `ConversationScrollGrowthTests`. `ConversationMessageMotionUITests` covers send and receive at the
+bottom and in history, typing-receive and Reduce Motion using bounded waits for state and stable visible frames;
+XCUITest action and snapshot latency do not measure animation duration. The entrance modifier adds no accessibility
+hint or announcement; label/value assertions alone cannot prove that. This procedure adds what those tests cannot
+judge — how the motion reads. Use two registered devices (A, B) with a 1:1 chat open on A at its newest message.
+
+**Status: pending observation.** A procedure or fixture is not evidence of an observed result. The controller must
+run the required gate and retain a candidate-tree receipt with an xcresult summary (or equivalent executed-test
+report) for all six motion scenarios and the unchanged ConversationScrollingUITests, ConversationRelayoutUITests,
+ConversationTypingIndicatorUITests and ConversationNewMessageUITests. A selection list, focused runner exit code or
+`fullSuitePending` flag does not prove that the tests or full gate passed. Original deferred observations remain pending.
+
+**Actions**
+
+1. On A, type a message and tap Send.
+2. On B, send A a message; then on B start typing, wait for "… is typing" on A, and send.
+3. Put A in flight mode, send three messages from B, then take A out of flight mode so they are delivered together.
+4. On A, scroll up into history; on B, send a message. Then on A send one.
+5. Close and reopen the chat on A; scroll up and down.
+6. Turn on **Settings → Accessibility → Motion → Reduce Motion** and repeat steps 1–2.
+
+**Expected observation**
+
+- Step 1: the composer empties at once; the bubble lifts out of the composer field in the field's colours and
+  radius, turns into the accent bubble on the way and settles with a slight overshoot; the older rows glide up as the
+  row opens, nothing jumps.
+- Step 2: the incoming bubble rises from below and fades in, settling with a small spring; with the typing row up,
+  the typing row fades out upward first and the bubble follows it.
+- Step 3: the bubbles arrive one after another in order, not all at once.
+- Step 4: the received message does not move the list (the "1 new message" pill shows); the sent one scrolls the
+  list to it and appears at rest — no entrance, because it arrived while the list was not at its newest message.
+- Step 5: nothing animates.
+- Step 6: each new bubble only fades in briefly, without moving, scaling, changing colour or growing; VoiceOver reads
+  each row as before, with no motion hint.
+
 ## MSGR-8.3-IOS — relayed voice call
 
 Live check of a foreground 1:1 voice call against a real msgr-server with coturn (MSGR-8.1-SERVER: envelope type

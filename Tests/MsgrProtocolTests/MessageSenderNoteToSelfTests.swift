@@ -26,7 +26,11 @@ final class MessageSenderNoteToSelfTests: XCTestCase {
         let alice = try MessagingFixture.party("alice", in: XCTUnwrap(directory))
         try alice.conversations.ensureNoteToSelf()
 
-        let id = try await alice.sender.sendText(conversationID: ConversationStore.noteToSelfID, body: "milk, eggs")
+        let pendingID = UUID().uuidString.lowercased()
+        let id = try await alice.sender.sendText(
+            conversationID: ConversationStore.noteToSelfID, body: "milk, eggs", messageID: pendingID
+        )
+        XCTAssertEqual(id, pendingID, "Note to Self replaced the composer's pending row identity")
 
         XCTAssertEqual(try MessagingFixture.column(alice.database, "status", messageID: id) as String?, "sent")
         XCTAssertEqual(try MessagingFixture.column(alice.database, "direction", messageID: id) as String?, "outgoing")

@@ -28,6 +28,9 @@ struct MessageBubbleView: View {
     @State private var dragOffset: CGFloat = 0
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// MSGR-21.2-IOS: while a sent bubble lifts out of the composer, the fill, body ink and corners it cross-fades
+    /// through (`MessageEntranceModifier`); nil at rest.
+    @Environment(\.messageEntranceLook) private var entranceLook
 
     var body: some View {
         if let viewOnce = row.attachments.first(where: \.isViewOnce), row.kind != .system {
@@ -160,7 +163,9 @@ struct MessageBubbleView: View {
                 let linkColor = ConversationStyle.linkColor(outgoing: outgoing)
                 Text(MessageLinks.attributedBody(row.text, linkColor: linkColor))
                     .font(ConversationStyle.bodyFont)
-                    .foregroundStyle(outgoing ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
+                    .foregroundStyle(
+                        outgoing ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText
+                    )
                     .tint(linkColor)
                     .accessibilityActions { linkActions }
                     .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
@@ -187,7 +192,10 @@ struct MessageBubbleView: View {
             .horizontal,
             outgoing ? ConversationStyle.outgoingPadding : ConversationStyle.incomingHorizontalPadding
         )
-        .background(outgoing ? ConversationStyle.outgoingFill : ConversationStyle.incomingFill, in: shape(outgoing))
+        .background(
+            outgoing ? entranceLook?.fill ?? ConversationStyle.outgoingFill : ConversationStyle.incomingFill,
+            in: shape(outgoing)
+        )
         .contentShape(shape(outgoing))
         .frame(maxWidth: ConversationStyle.bubbleMaxWidth, alignment: outgoing ? .trailing : .leading)
         .accessibilityElement(children: .contain)
@@ -237,10 +245,15 @@ struct MessageBubbleView: View {
         .accessibilityIdentifier("conversation-quote")
     }
 
-    /// 6 pt on the tail corner (top leading incoming, top trailing outgoing), 20 pt elsewhere.
+    /// 6 pt on the tail corner (top leading incoming, top trailing outgoing), 20 pt elsewhere; a sent bubble lifting
+    /// out of the composer (MSGR-21.2-IOS) goes there from the field's 15 pt on every corner.
     private func shape(_ outgoing: Bool) -> UnevenRoundedRectangle {
-        let tail = ConversationStyle.bubbleTailRadius
-        let round = ConversationStyle.bubbleCornerRadius
+        var tail = ConversationStyle.bubbleTailRadius
+        var round = ConversationStyle.bubbleCornerRadius
+        if outgoing, let entranceLook {
+            tail = ConversationStyle.sendEntranceCornerRadius(tail, progress: entranceLook.cornerProgress)
+            round = ConversationStyle.sendEntranceCornerRadius(round, progress: entranceLook.cornerProgress)
+        }
         return UnevenRoundedRectangle(
             topLeadingRadius: outgoing ? round : tail,
             bottomLeadingRadius: round,

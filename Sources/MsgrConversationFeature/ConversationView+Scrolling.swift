@@ -50,6 +50,19 @@ final class ConversationScrollCoordinator {
         perform(action)
     }
 
+    /// MSGR-21.2-IOS: the rows whose entrance is opening them (`MessageEntranceModifier`).
+    private var growingRows: Set<String> = []
+
+    /// Row `rowID` started (`true`) or stopped opening; while any row opens, growth at the bottom is followed.
+    func rowGrowth(_ rowID: String, growing: Bool) {
+        if growing {
+            growingRows.insert(rowID)
+        } else {
+            growingRows.remove(rowID)
+        }
+        state.rowsGrowing(!growingRows.isEmpty)
+    }
+
     func keyboardWillChange(showing: Bool) {
         if showing {
             state.keyboardWillShow()

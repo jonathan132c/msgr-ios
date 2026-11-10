@@ -81,6 +81,27 @@ final class GroupMessagingTests: XCTestCase {
         }
     }
 
+    /// MSGR-21.2-IOS: a group text stores its row under the composer's reserved pending identity, so the screen's
+    /// pending bubble reconciles with the stored row by id (no second row, no second entrance).
+    func testAGroupTextKeepsTheComposersPendingRowIdentity() async throws {
+        let group = try await GroupScenario.make(in: XCTUnwrap(directory))
+        let conversation = try XCTUnwrap(group.alice.groups.conversationID(groupID: group.id))
+        let pendingID = UUID().uuidString.lowercased()
+
+        let sentID = try await group.alice.party.sender.sendGroupText(
+            conversationID: conversation,
+            body: "hello",
+            groups: group.alice.groups,
+            messageID: pendingID
+        )
+
+        XCTAssertEqual(sentID, pendingID, "group storage replaced the composer's pending row identity")
+        XCTAssertEqual(
+            try group.alice.party.messages.snapshot(conversationID: conversation).messages.last?.id,
+            pendingID
+        )
+    }
+
     /// AC2: the create call's stateCiphertext opens under the group key to the name and description, and neither the
     /// request body nor the ciphertext carries them in plaintext.
     func testTheStateCiphertextIsOpaqueToTheRelayAndOpensUnderTheGroupKey() async throws {

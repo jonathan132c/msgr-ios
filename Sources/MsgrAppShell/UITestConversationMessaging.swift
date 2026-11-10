@@ -13,7 +13,9 @@
     /// open conversation, and `/receive-other <text>` as an incoming message of the second seeded conversation
     /// (`otherConversationID`). Both are written through `ConversationStore`, the same store the live receive path
     /// writes to, so the screen sees them through the same conversation observation. Any other body is stored as a
-    /// sent outgoing message.
+    /// sent outgoing message. In the mixed history (`-msgr-ui-test-scroll mixed`) `/receive <text>` goes through
+    /// `MessageStore.apply` instead, which also clears the peer's typing state in the same transaction
+    /// (MSGR-21.2-IOS: the typing row fades out before the received bubble).
     struct UITestConversationMessaging: ConversationMessaging {
         let database: LaunchDatabase
         /// The launch's throwaway encrypted attachment store: a sent card's thumbnail is sealed into it
@@ -111,11 +113,20 @@
             return (["Scroll history \(index)"] + extra).joined(separator: "\n")
         }
 
+        /// Fixture commands store no outgoing row. Ordinary sends reserve the same identity the model publishes.
+        func outgoingTextID(for body: String, linkPreview: LinkPreviewDraft?) -> String? {
+            guard Self.linkPreviewMode == nil, linkPreview == nil, !body.hasPrefix(Self.receivePrefix),
+                  !body.hasPrefix(Self.receiveOtherPrefix), !(Self.isMixed && Event(rawValue: body) != nil)
+            else { return nil }
+            return UUID().uuidString.lowercased()
+        }
+
         func sendText(
             conversationID: String,
             body: String,
             quoteMessageID _: String?,
-            linkPreview: LinkPreviewDraft?
+            linkPreview: LinkPreviewDraft?,
+            messageID: String?
         ) async throws {
             if Self.linkPreviewMode != nil || linkPreview != nil {
                 try await encryptedPreviewRelay.send(
@@ -140,7 +151,15 @@
                 return
             }
             if body.hasPrefix(Self.receivePrefix) {
-                try receive(String(body.dropFirst(Self.receivePrefix.count)), in: conversationID, at: now)
+                let text = String(body.dropFirst(Self.receivePrefix.count))
+                if Self.isMixed {
+                    // MSGR-21.2-IOS: the mixed history raises the peer's typing row (`ui-test-event typing`), so its
+                    // receive goes through the live receive path — one transaction stores the text AND clears the
+                    // typing state, as a delivered envelope does.
+                    try deliver(text)
+                } else {
+                    try receive(text, in: conversationID, at: now)
+                }
                 return
             }
             let store = try MessageStore(database: database.database())
@@ -153,7 +172,8 @@
                 body: body,
                 quote: nil,
                 timestamp: now,
-                linkPreview: storedLinkPreview(linkPreview, body: body)
+                linkPreview: storedLinkPreview(linkPreview, body: body),
+                messageID: messageID
             ).id
             try store.markSent(messageID: id)
         }
@@ -165,6 +185,19 @@
                 id: "scroll-received-\(timestamp)", conversationID: conversationID,
                 timestamp: timestamp, body: text, direction: .incoming
             ))
+        }
+
+        /// Stores `text` as an incoming message from the fixture's peer through `MessageStore.apply` (the delivery
+        /// path), stamped with the wall clock like `receive` so it sorts after the seeded history as the newest row.
+        private func deliver(_ text: String) throws {
+            let now = Int64(Date().timeIntervalSince1970 * 1000)
+            try MessageStore(database: database.database()).apply(
+                .text(timestamp: now, body: text, quote: nil),
+                guid: "ui-test-receive-\(UUID().uuidString)",
+                sourceAci: ConversationFixture.peerAci,
+                sourceDeviceId: 1,
+                receivedAt: now
+            )
         }
 
         /// Applies one mixed-history `event` to the stored conversation, as the delivery path would.

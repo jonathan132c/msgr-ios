@@ -10,7 +10,14 @@ import XCTest
 final class ManualSleeper: @unchecked Sendable {
     private let lock = NSLock()
     private var parked: [(duration: Duration, continuation: CheckedContinuation<Void, any Error>)] = []
-    private var waiters: [(duration: Duration, expectation: XCTestExpectation)] = []
+    /// A test waiting for `count` parked sleeps of `duration`.
+    private struct ParkWaiter {
+        let duration: Duration
+        let count: Int
+        let expectation: XCTestExpectation
+    }
+
+    private var waiters: [ParkWaiter] = []
     private var cancelled: [Duration] = []
     private var cancelWaiters: [(duration: Duration, expectation: XCTestExpectation)] = []
 
@@ -20,8 +27,9 @@ final class ManualSleeper: @unchecked Sendable {
                 try await withCheckedThrowingContinuation { continuation in
                     let ready = lock.withLock {
                         parked.append((duration, continuation))
-                        let ready = waiters.filter { $0.duration == duration }.map(\.expectation)
-                        waiters.removeAll { $0.duration == duration }
+                        let count = parked.filter { $0.duration == duration }.count
+                        let ready = waiters.filter { $0.duration == duration && $0.count <= count }.map(\.expectation)
+                        waiters.removeAll { $0.duration == duration && $0.count <= count }
                         return ready
                     }
                     ready.forEach { $0.fulfill() }
@@ -61,13 +69,13 @@ final class ManualSleeper: @unchecked Sendable {
         ready.forEach { $0.fulfill() }
     }
 
-    /// Fulfils `expectation` once a sleep of exactly `duration` is parked.
-    func fulfill(_ expectation: XCTestExpectation, whenParked duration: Duration) {
+    /// Fulfils `expectation` once `count` sleeps of exactly `duration` are parked (one unless specified).
+    func fulfill(_ expectation: XCTestExpectation, whenParked duration: Duration, count: Int = 1) {
         let parkedAlready = lock.withLock {
-            if parked.contains(where: { $0.duration == duration }) {
+            if parked.filter({ $0.duration == duration }).count >= count {
                 return true
             }
-            waiters.append((duration, expectation))
+            waiters.append(ParkWaiter(duration: duration, count: count, expectation: expectation))
             return false
         }
         if parkedAlready {

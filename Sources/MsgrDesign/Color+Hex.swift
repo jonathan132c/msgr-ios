@@ -11,3 +11,19 @@ extension Color {
         )
     }
 }
+
+public extension Color {
+    /// Interpolates existing palette tokens in sRGB (MSGR-21.2-IOS, MessageMotion.dc.html's fill / ink cross-fade).
+    /// Like the hex conversion above, this defines no palette colour; the endpoints remain Tokens.swift's values.
+    func msgrInterpolated(to target: Color, progress: Double) -> Color {
+        let share = Float(min(max(progress, 0), 1))
+        let environment = EnvironmentValues()
+        var resolved = resolve(in: environment)
+        let end = target.resolve(in: environment)
+        resolved.red += (end.red - resolved.red) * share
+        resolved.green += (end.green - resolved.green) * share
+        resolved.blue += (end.blue - resolved.blue) * share
+        resolved.opacity += (end.opacity - resolved.opacity) * share
+        return Color(resolved)
+    }
+}

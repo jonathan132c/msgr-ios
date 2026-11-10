@@ -19,7 +19,9 @@ import CoreGraphics
 ///   long press's menu) never throws a reader of history to the newest message;
 /// - a new last message is NOT decided here: `ConversationView` keeps MSGR-4.11-IOS's follow on `lastMessageID`,
 ///   except that a message RECEIVED while `isAtBottom` is false is added without motion and counted into the
-///   new-messages pill instead (MSGR-21.5-IOS, `ConversationNewMessagesFollow` reading this state).
+///   new-messages pill instead (MSGR-21.5-IOS, `ConversationNewMessagesFollow` reading this state);
+/// - MSGR-21.2-IOS: while a new row opens (`rowsGrowing`), its growth is treated like a viewport change — re-pinned
+///   only for a list at its newest message, never while the finger is down.
 ///
 /// "At the bottom" is judged from the sample taken BEFORE a height change, because the change itself moves the
 /// bottom edge. Feed it with `observe(_:)` (each layout sample), `dragChanged(_:)` (the list's pan gesture) and the
@@ -48,6 +50,10 @@ struct ConversationScrollState: Equatable, Sendable {
 
     private(set) var isAtBottom = true
     private(set) var isDragging = false
+    /// MSGR-21.2-IOS: a new row is opening at the end of the list (its entrance's 0 → measured-height growth), so the
+    /// end of the messages moving down is a content change to follow like a resize — re-pinned only at the newest
+    /// message, never while the finger is down.
+    private(set) var isGrowingRows = false
     private(set) var last: Sample?
     private var lastObservedViewportHeight: CGFloat?
     /// Whether the latest drag since the keyboard showed began at the newest message; nil without one, and cleared on
@@ -80,8 +86,10 @@ struct ConversationScrollState: Equatable, Sendable {
             return .none
         }
         let resized = abs(sample.viewportHeight - last.viewportHeight) > Self.epsilon
+        // MSGR-21.2-IOS: an opening row pushed the end of the messages further below the viewport.
+        let grew = isGrowingRows && sample.distanceToBottom - last.distanceToBottom > Self.epsilon
         // Mid-drag, or while a dismissal is still animating out, only track where the list is.
-        guard resized, !isDragging, !followsWhenHidden else {
+        guard resized || grew, !isDragging, !followsWhenHidden else {
             isAtBottom = sample.distanceToBottom <= bottomTolerance
             return .none
         }
@@ -139,6 +147,12 @@ struct ConversationScrollState: Equatable, Sendable {
         }
         guard !followsWhenHidden, isAtBottom, let last, last.distanceToBottom > Self.epsilon else { return .none }
         return .followToBottom
+    }
+
+    /// MSGR-21.2-IOS: whether any new row is opening (`MessageEntranceModifier`); while one is, `observe(_:)` follows
+    /// the growth at the bottom.
+    mutating func rowsGrowing(_ growing: Bool) {
+        isGrowingRows = growing
     }
 
     /// The keyboard is about to show. Outside a drag that is a fresh focus, so no earlier drag decides anything; during
