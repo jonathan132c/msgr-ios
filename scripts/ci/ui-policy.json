@@ -23,6 +23,15 @@
   "features": [
     {
       "paths": [
+        "App/Sounds/**",
+        "Sources/MsgrNotificationService/MessageNotificationSound.swift"
+      ],
+      "tests": [
+        "MsgrAppTests/BundledSoundTests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrConversationFeature/*LinkPreview*.swift",
         "Sources/MsgrConversationFeature/MessageLinks.swift",
         "Sources/MsgrConversationFeature/MessageLink*.swift"
