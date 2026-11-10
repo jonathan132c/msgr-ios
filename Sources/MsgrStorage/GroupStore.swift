@@ -168,55 +168,13 @@ public final class GroupStore: Sendable {
         }
     }
 
-    /// The name this device knows for `aci` in `groupID` (its direct conversation title, else the roster's display
-    /// name, else the peer's `DisplayNameRule` name — an added contact's chosen name, MSGR-6.5-IOS), or nil.
-    public func memberName(groupID: String, aci: String) throws(MsgrStorageError) -> String? {
-        try read { db in
-            try String.fetchOne(
-                db,
-                sql: """
-                SELECT COALESCE(
-                    (SELECT NULLIF(TRIM(d.title), '') FROM conversations d
-                     WHERE d.kind = 'direct' AND d.recipient_aci = ?1),
-                    (SELECT NULLIF(TRIM(display_name), '') FROM group_members WHERE group_id = ?2 AND aci = ?1)
-                )
-                """,
-                arguments: [aci.lowercased(), groupID.lowercased()]
-            ) ?? PeerProfileStore.displayName(db, aci: aci.lowercased())
-        }
-    }
-
     /// The group info screen's data for `conversationID`; `localAci` marks this account's row (listed first).
     public func info(conversationID: String, localAci: String) throws(MsgrStorageError) -> GroupInfoSnapshot {
         let snapshot: GroupInfoSnapshot? = try read { db in
             guard let record = try Self.fetch(db, sql: "g.conversation_id = ?", argument: conversationID) else {
                 return nil
             }
-            let own = localAci.lowercased()
-            let rows = try Row.fetchAll(
-                db,
-                sql: """
-                SELECT m.member_id, m.aci, m.role, m.label,
-                    COALESCE(
-                        (SELECT NULLIF(TRIM(d.title), '') FROM conversations d
-                         WHERE d.kind = 'direct' AND d.recipient_aci = m.aci),
-                        NULLIF(TRIM(m.display_name), '')
-                    ) AS name
-                FROM group_members m WHERE m.group_id = ? ORDER BY m.position
-                """,
-                arguments: [record.id]
-            )
-            let members = try rows.map { row -> GroupMemberSnapshot in
-                guard let role = GroupRole(rawValue: row["role"]) else { throw MsgrStorageError.corruptRecord }
-                let aci: String = row["aci"]
-                return try GroupMemberSnapshot(
-                    memberID: row["member_id"],
-                    name: (row["name"] as String?) ?? PeerProfileStore.displayName(db, aci: aci), // as memberName
-                    label: row["label"],
-                    role: role,
-                    isSelf: aci == own
-                )
-            }
+            let members = try Self.rosterMembers(db, groupID: record.id, own: localAci.lowercased())
             return GroupInfoSnapshot(
                 groupID: record.id,
                 conversationID: conversationID,
@@ -234,9 +192,46 @@ public final class GroupStore: Sendable {
         return snapshot
     }
 
+    /// The roster of `groupID` in position order, each member named by `DisplayNameRule` (nickname first) from name
+    /// sources joined into the ONE roster query, else the direct chat's title / the roster's own display name.
+    private static func rosterMembers(_ db: Database, groupID: String, own: String) throws -> [GroupMemberSnapshot] {
+        let rows = try Row.fetchAll(
+            db,
+            sql: """
+            SELECT m.member_id, m.aci, m.role, m.label,
+                   p.nickname, p.name AS profile_name, p.username, p.contact_name,
+                   COALESCE(NULLIF(TRIM(d.title), ''), NULLIF(TRIM(m.display_name), '')) AS fallback_name
+            FROM group_members m
+            LEFT JOIN peer_profiles p ON p.aci = m.aci
+            LEFT JOIN conversations d ON d.kind = 'direct' AND d.recipient_aci = m.aci
+            WHERE m.group_id = ? ORDER BY m.position
+            """,
+            arguments: [groupID]
+        )
+        return try rows.map { row -> GroupMemberSnapshot in
+            guard let role = GroupRole(rawValue: row["role"]) else { throw MsgrStorageError.corruptRecord }
+            let aci: String = row["aci"]
+            // All name sources arrived with the roster; resolving a member must not read the database again.
+            let fallbackName: String? = row["fallback_name"]
+            let name = DisplayNameRule.resolve(
+                nickname: row["nickname"],
+                profileName: row["profile_name"],
+                username: row["username"],
+                deviceContactName: row["contact_name"]
+            ) ?? fallbackName
+            return GroupMemberSnapshot(
+                memberID: row["member_id"],
+                name: name,
+                label: row["label"],
+                role: role,
+                isSelf: aci == own
+            )
+        }
+    }
+
     // MARK: - Transactions
 
-    private func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.read(body)
         } catch let error as MsgrStorageError {

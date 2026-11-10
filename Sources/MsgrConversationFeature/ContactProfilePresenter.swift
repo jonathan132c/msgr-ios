@@ -17,14 +17,18 @@ public struct ContactProfileDetails: Equatable, Sendable {
     public var isMuted = false
     /// The conversation's stored block flag.
     public var isBlocked = false
+    /// The private nickname this account gave the peer (MSGR-18.5-IOS); nil when none is set.
+    public var nickname: String?
 
     public init(
         profileName: String? = nil,
         username: String? = nil,
         timerSeconds: Int? = nil,
         isMuted: Bool = false,
-        isBlocked: Bool = false
+        isBlocked: Bool = false,
+        nickname: String? = nil
     ) {
+        self.nickname = nickname
         self.profileName = profileName
         self.username = username
         self.timerSeconds = timerSeconds
@@ -39,7 +43,8 @@ public struct ContactProfileDetails: Equatable, Sendable {
             username: snapshot.isGroup ? nil : snapshot.username,
             timerSeconds: snapshot.timerSeconds,
             isMuted: snapshot.isMuted,
-            isBlocked: snapshot.isBlocked
+            isBlocked: snapshot.isBlocked,
+            nickname: snapshot.isGroup ? nil : snapshot.nickname
         )
     }
 }

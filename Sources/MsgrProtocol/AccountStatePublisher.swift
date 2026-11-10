@@ -2,7 +2,9 @@ import Foundation
 import MsgrStorage
 
 /// Sends the account-state changes that never pass through `MessageSender` (MSGR-7.5-IOS,
-/// docs/linked-account-state.md) — Delete for me, the chat folders and the account-wide privacy toggles, queued by
+/// docs/linked-account-state.md) — Delete for me, the chat folders, the account-wide privacy toggles and
+/// (MSGR-18.5-IOS)
+/// the private contact nicknames, queued by
 /// MsgrStorage's `AccountStateStore` — to this account's other devices, through the same own-device fan-out as every
 /// sync (`syncAccountState`). The
 /// feature modules that make those writes (MsgrConversationFeature, MsgrChatsFeature, MsgrSettingsFeature) never link
@@ -91,6 +93,9 @@ public actor AccountStatePublisher {
             return (outboxID, .folderSync(timestamp: timestamp, folders: folders))
         case let .privacy(outboxID, privacy, timestamp):
             return (outboxID, .privacySync(timestamp: timestamp, privacy: privacy))
+        case let .nickname(outboxID, peerAci, nickname, timestamp):
+            // MSGR-18.5-IOS: own devices only (`syncAccountState`), never the peer.
+            return (outboxID, .nicknameSync(timestamp: timestamp, peerAci: peerAci.lowercased(), nickname: nickname))
         }
     }
 }

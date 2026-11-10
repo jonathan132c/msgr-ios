@@ -50,14 +50,34 @@ extension MessageStore {
             )
         case let .delete(target, _):
             applied = try applyAccountDelete(target: target, own: own, db: db, files: files)
-        case let .block(peer, blocked, timestamp):
-            applied = try applyBlock(peer: peer, blocked: blocked, timestamp: timestamp, db: db)
-        case let .folders(folders, timestamp):
-            applied = try applyFolders(folders, timestamp: timestamp, db: db)
-        case let .privacy(privacy, timestamp):
-            applied = try applyPrivacy(privacy, timestamp: timestamp, db: db)
+        case .block, .folders, .privacy, .nickname:
+            applied = try applyAccountWide(event, db: db)
         }
         return applied ? .accountStateApplied : .ignored
+    }
+
+    /// The account-wide kinds that name no message: block, folders, privacy and (MSGR-18.5-IOS) a contact nickname —
+    /// strictly newer per peer, never queued, so an applied nickname is never echoed.
+    private static func applyAccountWide(_ event: AccountStateEvent, db: Database) throws -> Bool {
+        switch event {
+        case let .block(peer, blocked, timestamp):
+            try applyBlock(peer: peer, blocked: blocked, timestamp: timestamp, db: db)
+        case let .folders(folders, timestamp):
+            try applyFolders(folders, timestamp: timestamp, db: db)
+        case let .privacy(privacy, timestamp):
+            try applyPrivacy(privacy, timestamp: timestamp, db: db)
+        case let .nickname(peer, nickname, timestamp):
+            try normalizedAci(peer).map { aci in
+                try PeerProfileStore.applySyncedNickname(db, aci: aci, nickname: nickname, timestamp: timestamp)
+            } ?? false
+        default:
+            false
+        }
+    }
+
+    /// `aci` lowercased when it is a UUID, else nil.
+    private static func normalizedAci(_ aci: String) -> String? {
+        UUID(uuidString: aci).map { $0.uuidString.lowercased() }
     }
 
     // MARK: - Messages

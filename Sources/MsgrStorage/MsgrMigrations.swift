@@ -333,6 +333,9 @@ extension MsgrMigrations {
         // MSGR-9.4-IOS: the last successful backup's time, appended after every shipped migration (so after
         // v19_muted).
         registerBackupLastSuccess(&migrator)
+        // MSGR-18.5-IOS: contact nicknames + the outbox's 'nickname' kind, appended after every shipped migration (so
+        // after v19_backup_last_success).
+        registerNicknames(&migrator)
     }
 }
 
@@ -369,5 +372,6 @@ extension MsgrMigrations {
         "v18_extension_notified",
         "v19_muted",
         "v19_backup_last_success",
+        "v20_nicknames",
     ]
 }

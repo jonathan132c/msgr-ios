@@ -106,14 +106,17 @@ public extension MessageStore {
             + "ELSE COALESCE(\(alias).sender_aci, \(conv).recipient_aci) END"
     }
 
-    /// Every conversation, in a stable order (id).
+    /// Every conversation, in a stable order (id). Local-only titles go through the same ExportableTitle rule as
+    /// the initial-state snapshot and history transfer, so a private nickname never enters a backup archive.
     func backupConversations() throws(MsgrStorageError) -> [BackupConversationRow] {
         try read { db in
             try Row.fetchAll(
                 db,
                 sql: """
-                SELECT c.id, c.kind, c.recipient_aci, c.title, c.pinned, c.timer_seconds, g.id AS group_id
+                SELECT c.id, c.kind, c.recipient_aci, c.title, c.pinned, c.timer_seconds, g.id AS group_id,
+                    \(ExportableTitle.peerColumns)
                 FROM conversations c LEFT JOIN groups g ON g.conversation_id = c.id
+                    \(ExportableTitle.peerJoin)
                 ORDER BY c.id
                 """
             ).map { row in
@@ -131,7 +134,7 @@ public extension MessageStore {
                     kind: archiveKind,
                     peerAci: archiveKind == "direct" ? row["recipient_aci"] : nil,
                     groupId: archiveKind == "group" ? row["group_id"] : nil,
-                    title: row["title"] ?? "",
+                    title: ExportableTitle.resolve(row) ?? "",
                     pinned: row["pinned"],
                     timerSeconds: max(timer ?? 0, 0)
                 )

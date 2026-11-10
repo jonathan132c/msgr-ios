@@ -343,6 +343,9 @@ public struct ConversationSnapshot: Equatable, Sendable {
     /// The peer's known username (`name.NN`, MSGR-18.2-IOS's Username row), nil when unknown, and always nil for
     /// groups and note to self.
     public let username: String?
+    /// The private nickname this account gave the peer (MSGR-18.5-IOS, `peer_profiles.nickname`, v20): nil when none
+    /// is set, and always nil for groups and note to self. When set it is also the `title`.
+    public let nickname: String?
 
     public init(
         id: String,
@@ -359,8 +362,10 @@ public struct ConversationSnapshot: Equatable, Sendable {
         peerAvatar: Data? = nil,
         isMuted: Bool = false,
         profileName: String? = nil,
-        username: String? = nil
+        username: String? = nil,
+        nickname: String? = nil
     ) {
+        self.nickname = nickname
         self.isMuted = isMuted
         self.profileName = profileName
         self.username = username

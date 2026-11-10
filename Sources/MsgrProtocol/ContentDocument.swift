@@ -32,14 +32,15 @@ import MsgrStorage
 /// - `{"v":1,"kind":"snapshotRequest","timestamp":<ms>}` and `{"v":1,"kind":"snapshotChunk",…}` (MSGR-7.4-IOS, see
 ///   ContentDocument+LinkedState.swift and docs/linked-initial-state.md): the linked-device initial state, only ever
 ///   honoured inside an own-account `sync` envelope.
-/// - `readSync`, `deleteSync`, `blockSync`, `folderSync` and `privacySync` (MSGR-7.5-IOS, see
+/// - `readSync`, `deleteSync`, `blockSync`, `folderSync`, `privacySync` and (MSGR-18.5-IOS) `nicknameSync` (see
 ///   ContentDocument+AccountState.swift and docs/linked-account-state.md): the linked-device account-state changes,
 ///   also only ever honoured inside an own-account `sync` envelope. `sentSync` itself is unchanged; MSGR-7.5-IOS only
 ///   APPLIES more of its nested kinds (reaction, edit, pin, timerUpdate).
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
-///   produce the same bytes for the same document.
+///   produce the same bytes for the same document. One exception: `nicknameSync` (MSGR-18.5-IOS) is written in its
+///   contract's own key order `v, kind, timestamp, peerAci, nickname` (ContentDocument+Nickname.swift).
 /// - Decoding is tolerant: any key order, unknown fields ignored. It never throws: a document that is not valid JSON,
 ///   has `v != 1`, an unknown `kind`, or a known kind with a missing / mistyped field decodes to `.unsupported`, which
 ///   the receiver stores as an Unsupported system row instead of dropping it.
@@ -104,6 +105,10 @@ public enum ContentDocument: Equatable, Sendable {
 
     /// The canonical bytes (see the type's invariants). `.unsupported` is never sent; it encodes as `{"v":1}`.
     public func encoded() -> Data {
+        // MSGR-18.5-IOS: the one kind whose contract fixes its key order (ContentDocument+Nickname.swift).
+        if case let .accountState(.nicknameSync(timestamp, peerAci, nickname)) = self {
+            return Self.nicknameSyncBytes(timestamp: timestamp, peerAci: peerAci, nickname: nickname)
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         do {
@@ -167,6 +172,7 @@ extension ContentDocument {
         var typingIndicators: Bool?
         var linkPreviews: Bool?
         var defaultTimerSeconds: Int?
+        var nickname: String?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
@@ -326,7 +332,7 @@ extension ContentDocument {
                 if let linked = ContentDocument.linkedState(in: self) {
                     return linked
                 }
-            case "readSync", "deleteSync", "blockSync", "folderSync", "privacySync":
+            case "readSync", "deleteSync", "blockSync", "folderSync", "privacySync", "nicknameSync":
                 if let state = ContentDocument.accountState(in: self) {
                     return .accountState(state)
                 }

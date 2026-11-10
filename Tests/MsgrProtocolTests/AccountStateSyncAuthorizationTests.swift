@@ -42,6 +42,7 @@ final class AccountStateSyncAuthorizationTests: XCTestCase {
             .accountState(.readSync(timestamp: future, type: .read, authorAci: bob, timestamps: [target.timestamp])),
             .accountState(.deleteSync(timestamp: future, target: target)),
             .accountState(.blockSync(timestamp: future, peerAci: bob, blocked: true)),
+            .accountState(.nicknameSync(timestamp: future, peerAci: bob, nickname: "Forged nickname")),
             .accountState(.folderSync(
                 timestamp: future,
                 folders: [SyncedFolder(

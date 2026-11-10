@@ -48,6 +48,8 @@ private let shippedMigrationOrder = [
     "v19_muted",
     // MSGR-9.4-IOS: the last successful backup's time, appended after every shipped migration (so after v19_muted).
     "v19_backup_last_success",
+    // MSGR-18.5-IOS: contact nicknames + the outbox's nickname kind, appended after every shipped migration.
+    "v20_nicknames",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

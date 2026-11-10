@@ -65,6 +65,8 @@ extension EnvelopeProcessor {
             .folders(folders, timestamp: timestamp)
         case let .privacySync(timestamp, privacy):
             .privacy(privacy, timestamp: timestamp)
+        case let .nicknameSync(timestamp, peerAci, nickname):
+            .nickname(peerAci: peerAci, nickname: nickname, timestamp: timestamp)
         }
     }
 }
