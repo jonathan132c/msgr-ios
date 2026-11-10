@@ -11,7 +11,15 @@ import time
 from pathlib import Path
 
 EXEC_START_TIMEOUT = 30.0
-CLEANUP_TIMEOUT = 5.0
+# ONE budget for stop(). A single iteration forks `ps` FIVE times, each bounded by the
+# lifecycle's PS_TIMEOUT (15 s): owned() once, terminate() once to enumerate and once per
+# signal (TERM, KILL) to defeat PID recycling, then the confirming owned(); plus the TERM grace
+# (the part pool passes 3.0 s). At 5 s the budget could not cover its own worst case on a loaded
+# host, so an ordinary red part (rc 1) became `owned child processes did not stop before cleanup
+# deadline` and the whole suite 125 — DK-55.3-FORGE validate, 2026-11-09 23:22Z. Same rule as
+# test_lifecycle_state.LOCK_WAIT_SECS: >= 5 * PS_TIMEOUT + grace, with headroom. Pinned by
+# test/process_scope_test.py; sha-pinned by test_ui.RUNNER_HELPERS (bump on any edit).
+CLEANUP_TIMEOUT = 90.0
 
 # Separate control FD preserves the native command's original stdin and exact argv/cwd.
 CHILD = """import json,os,sys
