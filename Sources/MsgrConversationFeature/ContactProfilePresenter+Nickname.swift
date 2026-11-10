@@ -43,16 +43,23 @@ public extension ContactProfilePresenter {
         return "Nickname"
     }
 
-    /// The sheet's title: "Nickname for Mara Okafor" (the profile name, or the username; the displayed name without
-    /// either).
-    static func nicknameSheetTitle(profileName: String?, username: String?, displayedName: String) -> String {
-        "Nickname for \(sharedName(profileName: profileName, username: username) ?? displayedName)"
+    /// The name the nickname replaces: what the display-name rule shows WITHOUT a nickname — the profile name, else the
+    /// username, else the stored address-book contact name, else "Unknown". Never the conversation title, which is the
+    /// nickname itself while one is set.
+    static func replacedName(profileName: String?, username: String?, contactName: String?) -> String {
+        DisplayNameRule.resolve(profileName: profileName, username: username, deviceContactName: contactName)
+            ?? ConversationPresenter.unknownName
+    }
+
+    /// The sheet's title: "Nickname for Mara Okafor" (the name the nickname replaces, `replacedName`).
+    static func nicknameSheetTitle(profileName: String?, username: String?, contactName: String?) -> String {
+        "Nickname for \(replacedName(profileName: profileName, username: username, contactName: contactName))"
     }
 
     /// The sheet's explanation: "Only you see this. It replaces their profile name and username everywhere in the app,
     /// on all your linked devices. Mara is never told."
-    static func nicknameSheetCopy(profileName: String?, username: String?, displayedName: String) -> String {
-        let name = sharedName(profileName: profileName, username: username) ?? displayedName
+    static func nicknameSheetCopy(profileName: String?, username: String?, contactName: String?) -> String {
+        let name = replacedName(profileName: profileName, username: username, contactName: contactName)
         return "Only you see this. It replaces their profile name and username everywhere in the app, "
             + "on all your linked devices. \(AddMembersPresenter.firstName(name)) is never told."
     }
@@ -63,14 +70,19 @@ public extension ContactProfilePresenter {
     }
 
     /// The name the chat list would show if `draft` were saved: the trimmed draft, else (an empty draft) what the
-    /// rule falls back to — the shared name, else the displayed name.
+    /// rule falls back to after a removal — `replacedName`.
     static func nicknamePreviewName(
         draft: String,
         profileName: String?,
         username: String?,
-        displayedName: String
+        contactName: String?
     ) -> String {
-        DisplayNameRule.resolve(nickname: draft, profileName: profileName, username: username) ?? displayedName
+        DisplayNameRule.resolve(
+            nickname: draft,
+            profileName: profileName,
+            username: username,
+            deviceContactName: contactName
+        ) ?? ConversationPresenter.unknownName
     }
 
     /// Whether Save nickname is enabled: the trimmed draft is a valid nickname and differs from the stored one.

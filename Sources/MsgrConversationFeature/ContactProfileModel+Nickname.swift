@@ -33,11 +33,12 @@ public extension ContactProfileModel {
         )
     }
 
+    /// The sheet's title, naming what the nickname replaces — never the conversation title, which is the nickname.
     var nicknameSheetTitle: String {
         ContactProfilePresenter.nicknameSheetTitle(
             profileName: details.profileName,
             username: details.username,
-            displayedName: name
+            contactName: details.contactName
         )
     }
 
@@ -45,7 +46,7 @@ public extension ContactProfileModel {
         ContactProfilePresenter.nicknameSheetCopy(
             profileName: details.profileName,
             username: details.username,
-            displayedName: name
+            contactName: details.contactName
         )
     }
 
@@ -68,7 +69,7 @@ public extension ContactProfileModel {
             draft: nicknameDraft,
             profileName: details.profileName,
             username: details.username,
-            displayedName: name
+            contactName: details.contactName
         )
     }
 

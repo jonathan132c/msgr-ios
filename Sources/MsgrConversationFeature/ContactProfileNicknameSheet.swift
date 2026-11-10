@@ -60,7 +60,8 @@ struct ContactProfileNicknameRow: View {
 /// "<n>/32" counter — input past 32 characters is refused — the "Preview in your chat list" card drawing the initials
 /// tile and the name exactly as the chat list row would, Save nickname (disabled while the trimmed field is empty or
 /// unchanged), Cancel, and Remove nickname in the warning colour while one is set. Every value comes from
-/// `ContactProfileStyle`; every control is at least 44 pt with a `contact-profile-nickname-*` identifier.
+/// `ContactProfileStyle`; every control is at least 44 pt with a `contact-profile-nickname-*` identifier. Registered as
+/// the sensitive `.conversation` screen itself, because a sheet is not inside the profile's secure container.
 struct ContactProfileNicknameSheet: View {
     @Bindable var model: ContactProfileModel
     @FocusState private var fieldFocused: Bool
@@ -97,6 +98,8 @@ struct ContactProfileNicknameSheet: View {
         .background(ContactProfileStyle.sheetBackground.ignoresSafeArea())
         .accessibilityIdentifier("contact-profile-nickname-sheet")
         .onAppear { fieldFocused = true }
+        // A sheet is presented outside the profile's secure container, so it registers itself (GroupInfoSheets.swift).
+        .msgrSensitiveScreen(.conversation)
     }
 
     private var field: some View {

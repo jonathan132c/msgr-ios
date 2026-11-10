@@ -29,8 +29,23 @@ final class ContactProfileNicknamePresenterTests: XCTestCase {
 
     func testTheSheetCopy() {
         XCTAssertEqual(
-            ContactProfilePresenter.nicknameSheetTitle(profileName: nil, username: "mara.42", displayedName: "Mars"),
+            ContactProfilePresenter.nicknameSheetTitle(profileName: nil, username: "mara.42", contactName: nil),
             "Nickname for mara.42"
+        )
+        // Without a profile name or username the sheet names the stored contact name, else "Unknown" — never the
+        // conversation title, which is the nickname itself while one is set.
+        XCTAssertEqual(
+            ContactProfilePresenter.nicknameSheetTitle(profileName: nil, username: nil, contactName: "Mara Okafor"),
+            "Nickname for Mara Okafor"
+        )
+        XCTAssertEqual(
+            ContactProfilePresenter.nicknameSheetTitle(profileName: nil, username: nil, contactName: nil),
+            "Nickname for Unknown"
+        )
+        XCTAssertEqual(
+            ContactProfilePresenter.nicknameSheetCopy(profileName: nil, username: nil, contactName: "Mara Okafor"),
+            "Only you see this. It replaces their profile name and username everywhere in the app, "
+                + "on all your linked devices. Mara is never told."
         )
         XCTAssertEqual(ContactProfilePresenter.nicknameFieldLabel, "NICKNAME")
         XCTAssertEqual(ContactProfilePresenter.nicknamePreviewTitle, "Preview in your chat list")
@@ -52,15 +67,26 @@ final class ContactProfileNicknamePresenterTests: XCTestCase {
     func testThePreviewShowsWhatTheChatListWouldShow() {
         XCTAssertEqual(
             ContactProfilePresenter.nicknamePreviewName(
-                draft: " Mars ", profileName: "Mara Okafor", username: nil, displayedName: "Mara Okafor"
+                draft: " Mars ", profileName: "Mara Okafor", username: nil, contactName: nil
             ),
             "Mars"
         )
         XCTAssertEqual(
             ContactProfilePresenter.nicknamePreviewName(
-                draft: "", profileName: "Mara Okafor", username: nil, displayedName: "Mars"
+                draft: "", profileName: "Mara Okafor", username: nil, contactName: nil
             ),
             "Mara Okafor"
+        )
+        // An empty draft previews what the chat list shows after a removal: the contact name, else "Unknown".
+        XCTAssertEqual(
+            ContactProfilePresenter.nicknamePreviewName(
+                draft: "", profileName: nil, username: nil, contactName: "Mara Okafor"
+            ),
+            "Mara Okafor"
+        )
+        XCTAssertEqual(
+            ContactProfilePresenter.nicknamePreviewName(draft: "  ", profileName: nil, username: nil, contactName: nil),
+            "Unknown"
         )
     }
 

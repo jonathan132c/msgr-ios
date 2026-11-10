@@ -363,13 +363,15 @@ extension MessageStore {
             isMuted: conversation["muted"],
             profileName: nonBlank(conversation["peer_profile_name"]),
             username: nonBlank(conversation["peer_username"]),
-            nickname: nonBlank(conversation["peer_nickname"])
+            nickname: nonBlank(conversation["peer_nickname"]),
+            contactName: nonBlank(conversation["peer_contact_name"])
         )
     }
 
     /// The conversation's own row for the snapshot: id, title, timer, the muted flag (v19), the peer's verified /
     /// safety-number-changed flags (`IdentityTrust.changedUnverified` is 2) and, for a direct conversation, the peer's
-    /// profile name, username (MSGR-18.2-IOS) and nickname (MSGR-18.5-IOS) — read here, so the live observation tracks
+    /// profile name, username (MSGR-18.2-IOS), nickname and address-book contact name (MSGR-18.5-IOS) — read here, so
+    /// the live observation tracks
     /// `peer_profiles` and a fetched name reaches the contact profile without a relaunch.
     private static func fetchConversationRow(_ db: Database, _ conversationID: String) throws -> Row? {
         try Row.fetchOne(
@@ -384,6 +386,8 @@ extension MessageStore {
                     AS peer_username,
                 (SELECT p.nickname FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
                     AS peer_nickname,
+                (SELECT p.contact_name FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
+                    AS peer_contact_name,
                 EXISTS (
                     SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust = 2
                 ) AS safety_number_changed

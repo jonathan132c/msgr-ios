@@ -19,6 +19,9 @@ public struct ContactProfileDetails: Equatable, Sendable {
     public var isBlocked = false
     /// The private nickname this account gave the peer (MSGR-18.5-IOS); nil when none is set.
     public var nickname: String?
+    /// The stored address-book name of the chosen contact (MSGR-2.12-IOS); what a nickname replaces when no profile
+    /// name or username is known. Nil when none is stored.
+    public var contactName: String?
 
     public init(
         profileName: String? = nil,
@@ -26,9 +29,11 @@ public struct ContactProfileDetails: Equatable, Sendable {
         timerSeconds: Int? = nil,
         isMuted: Bool = false,
         isBlocked: Bool = false,
-        nickname: String? = nil
+        nickname: String? = nil,
+        contactName: String? = nil
     ) {
         self.nickname = nickname
+        self.contactName = contactName
         self.profileName = profileName
         self.username = username
         self.timerSeconds = timerSeconds
@@ -44,7 +49,8 @@ public struct ContactProfileDetails: Equatable, Sendable {
             timerSeconds: snapshot.timerSeconds,
             isMuted: snapshot.isMuted,
             isBlocked: snapshot.isBlocked,
-            nickname: snapshot.isGroup ? nil : snapshot.nickname
+            nickname: snapshot.isGroup ? nil : snapshot.nickname,
+            contactName: snapshot.isGroup ? nil : snapshot.contactName
         )
     }
 }
