@@ -11,7 +11,8 @@
     /// - The relay's alert is rewritten from what `ExtensionDelivery` stored: the conversation's title, the decrypted
     ///   text only when the shared preview gate allows it (else "New message"), `threadIdentifier` = the title, and
     ///   `userInfo` = the local message id ONLY (the tap opens that conversation through `NotificationRoute`), whether
-    ///   or not the text is shown. The original's sound and badge are kept.
+    ///   or not the text is shown. The original's badge is kept; its sound becomes the supplied `notification.wav`
+    ///   (`MessageNotificationSound`, MSGR-20.7-IOS), named so iOS resolves it from the main app bundle.
     /// - Any failure (`ExtensionOutcome.failed`), and `serviceExtensionTimeWillExpire`, hand back the ORIGINAL content
     ///   unchanged (the generic alert, whose tap opens Chats), so no message is ever left without a notification.
     /// - MSGR-4.24-IOS: a drain that completed with nothing new (`ExtensionOutcome.nothingNew` — the app's
@@ -94,7 +95,7 @@
     }
 
     /// Calls the content handler exactly once: with the rewrite, with nothing to show, or with the original content
-    /// unchanged.
+    /// unchanged. Only the rewrite names `MessageNotificationSound`; the original and the silent content never do.
     private final class OneShotDelivery: @unchecked Sendable {
         private let lock = NSLock()
         private let original: UNNotificationContent
@@ -126,6 +127,7 @@
                 preview: rewrite.preview,
                 messageID: rewrite.messageID
             )
+            content.sound = MessageNotificationSound.sound
             take()?(content)
         }
 

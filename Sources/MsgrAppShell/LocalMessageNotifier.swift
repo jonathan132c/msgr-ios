@@ -22,8 +22,9 @@
         /// The generic body: what every notification shows unless a preview was allowed.
         static let body = NotificationPayload.genericBody
 
-        /// `preview` (already gated and non-blank) becomes the body; nil keeps the generic `body`. `silent` drops the
-        /// sound: an earlier banner of the same alert wake already played the push's one sound.
+        /// `preview` (already gated and non-blank) becomes the body; nil keeps the generic `body`. A sounding banner
+        /// plays the supplied `notification.wav` (`MessageNotificationSound`, MSGR-20.7-IOS); `silent` drops the sound
+        /// entirely: an earlier banner of the same alert wake already played the push's one sound.
         static func content(
             title: String,
             preview: String?,
@@ -32,7 +33,7 @@
         ) -> UNMutableNotificationContent {
             let content = UNMutableNotificationContent()
             MessageNotificationContent.apply(to: content, title: title, preview: preview, messageID: messageID)
-            content.sound = silent ? nil : .default
+            content.sound = silent ? nil : MessageNotificationSound.sound
             return content
         }
 

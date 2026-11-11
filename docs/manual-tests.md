@@ -1508,3 +1508,26 @@ passed)
 | Job conclusions (release-config, package, simulator, build) | |
 | Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
 | `main` cron line and workflow `state` | |
+
+## MSGR-20.7-IOS: the supplied notification sound on a device
+
+`LocalMessageNotifierSoundTests`, `NotificationServiceSoundTests` and the app-hosted `BundledSoundTests` pin the sound
+NAME on both paths and the file's place and bytes in the built `Msgr.app`; only a physical phone can show that iOS plays
+it. Two phones (Alice, Bob) registered against the same relay, Bob's phone NOT muted and its ring/silent switch on ring.
+
+1. Bob backgrounds msgr and locks the phone. Alice sends a text. Expected: the extension-rewritten alert plays the
+   supplied `notification.wav` (a short rising interface tone, 2.3 s), not the iOS default tri-tone.
+2. Bob leaves msgr in the background, unlocked, with the socket connected (within its background grace). Alice sends a
+   text. Expected: the app's own banner plays the same `notification.wav`.
+3. Alice sends two texts from two different conversations in one burst while Bob's phone is locked and the app is
+   suspended. Expected: one sound for the wake, never two.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: sound heard (named / default / none) | |
+| Step 2: sound heard (named / default / none) | |
+| Step 3: number of sounds | |

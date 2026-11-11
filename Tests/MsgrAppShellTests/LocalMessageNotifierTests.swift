@@ -1,5 +1,6 @@
 import Foundation
 @testable import MsgrAppShell
+import UserNotifications
 import XCTest
 
 /// The live notification's whole content surface. MSGR-4.10-IOS: an allowed preview is the body; without one the body
@@ -13,7 +14,11 @@ final class LocalMessageNotifierTests: XCTestCase {
         XCTAssertEqual(content.subtitle, "")
         XCTAssertEqual(content.threadIdentifier, "Alice")
         XCTAssertEqual(content.userInfo as? [String: String], [NotificationRoute.messageKey: messageID])
-        XCTAssertEqual(content.sound, .default, "a banner of its own announces itself")
+        // MSGR-20.7-IOS: the expected sound changed from `.default` to the supplied notification.wav.
+        XCTAssertEqual(
+            content.sound, UNNotificationSound(named: UNNotificationSoundName("notification.wav")),
+            "a banner of its own announces itself"
+        )
     }
 
     func testAnAllowedPreviewIsTheBodyAndTheRouteIsUnchanged() {
