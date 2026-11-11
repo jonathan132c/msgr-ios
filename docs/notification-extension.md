@@ -124,6 +124,17 @@ it a device may still show the relay's original alert (or an empty banner) for a
 ticket removes. The MSGR-4.24-IOS two-phone step in docs/manual-tests.md must check this; once Apple grants the
 entitlement, add it under the target's `entitlements.properties` in project.yml.
 
+## Notification sound (MSGR-20.7-IOS)
+
+A rewritten alert names the supplied sound: `MessageNotificationSound.sound`, i.e.
+`UNNotificationSound(named: UNNotificationSoundName("notification.wav"))`, the same sound the app's own sounding
+banners (`LocalMessageNotifier`) carry. iOS resolves a notification sound name against the MAIN app bundle (also for
+an alert an extension rewrites), so the file is committed under `App/Sounds/` and bundled at `Msgr.app`'s root — never
+in the extension target (`BundledSoundTests` checks the built bundle; provenance in docs/third-party.md). Only the
+rewrite sets it: a failure or expiry still hands back the ORIGINAL alert with the relay's own sound, and `nothingNew`
+still hands back an empty content with no sound (pinned by `NotificationServiceSoundTests`). Whether the named sound
+plays audibly for an extension-rewritten alert on a locked phone is a device observation (docs/manual-tests.md).
+
 ## Memory budget
 
 iOS gives a notification service extension about 24 MB. The extension links no MsgrAppShell (no SwiftUI screens, no
