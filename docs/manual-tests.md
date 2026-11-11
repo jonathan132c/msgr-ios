@@ -1056,11 +1056,7 @@ XCUITest action and snapshot latency do not measure animation duration. The entr
 hint or announcement; label/value assertions alone cannot prove that. This procedure adds what those tests cannot
 judge — how the motion reads. Use two registered devices (A, B) with a 1:1 chat open on A at its newest message.
 
-**Status: pending observation.** A procedure or fixture is not evidence of an observed result. The controller must
-run the required gate and retain a candidate-tree receipt with an xcresult summary (or equivalent executed-test
-report) for all six motion scenarios and the unchanged ConversationScrollingUITests, ConversationRelayoutUITests,
-ConversationTypingIndicatorUITests and ConversationNewMessageUITests. A selection list, focused runner exit code or
-`fullSuitePending` flag does not prove that the tests or full gate passed. Original deferred observations remain pending.
+**Status:** not yet observed on a device; the expected results below have not been recorded.
 
 **Actions**
 

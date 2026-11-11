@@ -160,7 +160,11 @@ struct MessageBubbleView: View {
             if !row.text.isEmpty || row.attachments.isEmpty {
                 // MSGR-5.11-IOS: http(s) links are tappable spans (each its own accessibility link); the characters
                 // are the body's own, and only a tap opens one (ConversationView's open handler).
-                let linkColor = ConversationStyle.linkColor(outgoing: outgoing)
+                // MSGR-21.2-IOS: a sent bubble's link spans follow the entrance ink too (a span's own colour wins
+                // over `foregroundStyle`, so on the field's fill the accent-bubble link colour would not read).
+                let linkColor = outgoing
+                    ? entranceLook?.ink ?? ConversationStyle.linkColor(outgoing: true)
+                    : ConversationStyle.linkColor(outgoing: false)
                 Text(MessageLinks.attributedBody(row.text, linkColor: linkColor))
                     .font(ConversationStyle.bodyFont)
                     .foregroundStyle(
@@ -233,7 +237,10 @@ struct MessageBubbleView: View {
                 .font(ConversationStyle.quoteFont)
                 .lineLimit(2)
         }
-        .foregroundStyle(onAccent ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
+        // MSGR-21.2-IOS: a sent bubble's quote takes the entrance ink while it lifts out of the composer.
+        .foregroundStyle(
+            onAccent ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText
+        )
         .padding(.vertical, ConversationStyle.quoteVerticalPadding)
         .padding(.horizontal, ConversationStyle.quoteHorizontalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)

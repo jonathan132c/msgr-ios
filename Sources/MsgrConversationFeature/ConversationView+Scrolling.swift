@@ -142,8 +142,11 @@ extension View {
     /// bottom sentinel after the keyboard shrank the list was issued and left the offset where it was (measured),
     /// while the edge scroll moved it to the end. On iOS 17 both go through `proxy`, as before.
     ///
-    /// On iOS 17 a new last message is first scrolled to by its row id, then to the sentinel: deep in history the
-    /// lazy sentinel is not realized, so a proxy scroll to it alone did nothing (measured on iOS 17.5). The iOS 18
+    /// On iOS 17 a new last message and a re-pin are both first scrolled to by the row id, then to the sentinel: deep
+    /// in history the lazy sentinel is not realized, so a proxy scroll to it alone did nothing (measured on iOS 17.5).
+    /// The same holds after a resize the list fell behind: on a loaded iOS 17.5 simulator each keyboard frame's re-pin
+    /// replaced the previous one before it scrolled, the sentinel ended 300 pt below the list and stopped reporting,
+    /// and every later sentinel-only scroll left the newest message under the keyboard (MSGR-21.2-IOS). The iOS 18
     /// path uses an edge-only position, with no configured automatic row-identity tracking. Its existing follow
     /// tasks realize the semantic last row before requesting an estimated bottom edge; no request is added while
     /// reading history. Proxy effects on SwiftUI's internal position binding remain unproven.
@@ -209,6 +212,11 @@ private struct ConversationBottomFollow: ViewModifier {
                 }
                 .task(id: request) {
                     guard await coordinator.shouldFollow(request) else { return }
+                    // The row first here too: a resize can leave the sentinel unrealized (`conversationBottomFollow`).
+                    if let lastMessageID {
+                        proxy.scrollTo(lastMessageID, anchor: .bottom)
+                        guard await coordinator.shouldFollow(request) else { return }
+                    }
                     proxy.scrollTo(ConversationScrollCoordinator.bottomID, anchor: .bottom)
                 }
         }

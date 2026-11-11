@@ -194,6 +194,12 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(ConversationStyle.receiveStartScale, 0.94)
         XCTAssertEqual(ConversationStyle.receiveStartOpacity, 0)
         XCTAssertEqual(ConversationStyle.receiveAnchor, .bottomLeading)
+        // The scales and opacities are MsgrDesign tokens (Tokens+Motion.swift), not literals in ConversationStyle.
+        XCTAssertEqual(ConversationStyle.sendStartScaleX, MsgrMetric.messageSendStartScaleX)
+        XCTAssertEqual(ConversationStyle.sendStartScaleY, MsgrMetric.messageSendStartScaleY)
+        XCTAssertEqual(ConversationStyle.sendStartOpacity, MsgrMetric.messageSendStartOpacity)
+        XCTAssertEqual(ConversationStyle.receiveStartScale, MsgrMetric.messageReceiveStartScale)
+        XCTAssertEqual(ConversationStyle.receiveStartOpacity, MsgrMetric.messageReceiveStartOpacity)
         XCTAssertEqual(ConversationStyle.typingFadeRise, 6)
         XCTAssertEqual(ConversationStyle.sendStartCornerRadius, 15)
         assertColor(ConversationStyle.sendStartFill, 0x171C1F, "sendStartFill (the field's surface)")

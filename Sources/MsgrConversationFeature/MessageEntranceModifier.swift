@@ -7,6 +7,11 @@ import SwiftUI
 /// opening from 0 to its measured height (`MessageRowGrow`). A row without an entrance gets no `TimelineView` at all,
 /// and `ConversationModel` drops the entrance once it ended, so nothing animates once a row is at rest.
 ///
+/// A row at rest is the bare `content`, with no layout or effect wrapper around it: wrapping every resting row in
+/// `MessageRowGrow` and identity effects (so the entrance's end would not rebuild the bubble) left a quick reaction's
+/// context menu open on iOS 17.5 (ConversationReactionUITests). So the entrance's end, 340–380 ms after the row
+/// appeared, rebuilds that one row once.
+///
 /// While the row opens it tells the scroll coordinator (`rowGrowth`), so `ConversationScrollState` follows the growth
 /// like a viewport change: a list at its newest message stays pinned as older rows glide up; a list read in history,
 /// or under a finger, is never moved. Under Reduce Motion (or the shared `-msgr-ui-test-reduce-motion` override) the
