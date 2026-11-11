@@ -4,6 +4,13 @@ import MsgrCore
 /// The composer's draft and quote, kept outside the class body (its length limit; moved out of ConversationModel.swift
 /// by MSGR-5.13-IOS).
 public extension ConversationModel {
+    /// The quote the composer will send, as the quote bar shows it (moved out of the class body by MSGR-4.26-IOS).
+    struct QuoteDraft: Equatable, Sendable {
+        public let messageID: String
+        public let author: String
+        public let text: String
+    }
+
     /// Whether Send is offered instead of Record voice message: the draft has non-blank text.
     var canSend: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
