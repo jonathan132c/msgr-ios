@@ -3,8 +3,10 @@ import GRDB
 
 /// The producer half's storage for the linked-device account-state sync (MSGR-7.5-IOS, docs/linked-account-state.md):
 /// what this device owes the account's other devices from writes that never pass through `MessageSender` — Delete for
-/// me (queued by `MessageStore.deleteForMe`), the chat folders (`ConversationStore`'s folder writes) and the
-/// account-wide privacy toggles (`PreferencesStore.write`). MsgrProtocol's `AccountStatePublisher` reads it and sends.
+/// me (queued by `MessageStore.deleteForMe`), the chat folders (`ConversationStore`'s folder writes), the
+/// account-wide privacy toggles (`PreferencesStore.write`) and (MSGR-18.5-IOS) the private contact nicknames (queued by
+/// `PeerProfileStore.setNickname`, one pending row per peer). MsgrProtocol's `AccountStatePublisher` reads it and
+/// sends.
 ///
 /// Invariants:
 /// - A folder / privacy change is detected by comparing the CURRENT local state's canonical form with the key's stored
@@ -24,6 +26,9 @@ public final class AccountStateStore: Sendable {
         case delete(outboxID: Int64, targetTimestamp: Int64, targetAuthorAci: String?)
         case folders(outboxID: Int64, [SyncedFolder], timestamp: Int64)
         case privacy(outboxID: Int64, SyncedPrivacy, timestamp: Int64)
+        /// The private nickname of `peerAci` changed here (MSGR-18.5-IOS): `nickname` is the CURRENT one ("" when
+        /// removed) and `timestamp` its change's, read when the queue is read.
+        case nickname(outboxID: Int64, peerAci: String, nickname: String, timestamp: Int64)
     }
 
     let database: MsgrDatabase
@@ -142,6 +147,11 @@ public final class AccountStateStore: Sendable {
                       let privacy = try? decoder.decode(SyncedPrivacy.self, from: Data(version.value.utf8))
                 else { return nil }
                 return .privacy(outboxID: id, privacy, timestamp: version.timestamp)
+            case "nickname":
+                guard let aci: String = row["target_author_aci"],
+                      let change = try PeerProfileStore.nicknameChange(db, aci: aci)
+                else { return nil }
+                return .nickname(outboxID: id, peerAci: aci, nickname: change.nickname, timestamp: change.timestamp)
             default:
                 return nil
             }
@@ -242,6 +252,19 @@ public final class AccountStateStore: Sendable {
             VALUES ('delete', ?, ?, ?)
             """,
             arguments: [row["timestamp"] as Int64, outgoing ? nil : author, MessageStore.milliseconds(Date())]
+        )
+    }
+
+    /// Queues the nickname change of `peerAci` (MSGR-18.5-IOS), inside the changing transaction: one pending row per
+    /// peer, the newest superseding an unsent older one (the content is read from `peer_profiles` at send time).
+    static func queueNickname(_ db: Database, peerAci: String, now: Int64) throws {
+        try db.execute(
+            sql: "DELETE FROM account_state_outbox WHERE kind = 'nickname' AND target_author_aci = ?",
+            arguments: [peerAci]
+        )
+        try db.execute(
+            sql: "INSERT INTO account_state_outbox (kind, target_author_aci, created_at) VALUES ('nickname', ?, ?)",
+            arguments: [peerAci, now]
         )
     }
 

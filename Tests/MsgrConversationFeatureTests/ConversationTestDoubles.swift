@@ -24,6 +24,25 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case voiceCall(conversationID: String)
         case videoCall(conversationID: String)
         case setMuted(conversationID: String, muted: Bool)
+        case setNickname(conversationID: String, nickname: String?)
+    }
+
+    /// MSGR-18.5-IOS: makes the next `setNickname` record its call, then throw.
+    private var failNextNickname = false
+
+    func failNextSetNickname() {
+        lock.withLock { failNextNickname = true }
+    }
+
+    func setNickname(conversationID: String, nickname: String?) async throws {
+        let fails = lock.withLock {
+            defer { failNextNickname = false }
+            return failNextNickname
+        }
+        record(.setNickname(conversationID: conversationID, nickname: nickname))
+        if fails {
+            throw SendFailed()
+        }
     }
 
     /// MSGR-18.2-IOS: makes the next `setMuted` record its call, then throw.

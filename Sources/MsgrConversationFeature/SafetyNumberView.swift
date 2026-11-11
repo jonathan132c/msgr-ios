@@ -110,12 +110,16 @@ public struct SafetyNumberView: View {
     private var ready: some View {
         qrCode
         digits
-        caption(SafetyNumberPresenter.explanation(name: model.name), identifier: "safety-number-explanation")
+        caption(model.explanation, identifier: "safety-number-explanation")
+        if let note = model.nicknameNote {
+            caption(note, identifier: "safety-number-nickname-note")
+        }
         if let result = model.scanResult {
             scanBanner(result)
         }
         scanButton
         verifiedToggle
+        caption(model.verifiedFootnote, identifier: "safety-number-verified-footnote")
         if model.writeFailed {
             caption(SafetyNumberPresenter.writeFailedText, identifier: "safety-number-write-failed")
         }

@@ -56,4 +56,38 @@ final class DisplayNameRuleTests: XCTestCase {
         XCTAssertNil(DisplayNameRule.resolve(profileName: nil, username: nil, deviceContactName: "  "))
         XCTAssertNil(DisplayNameRule.resolve(profileName: nil, username: nil, deviceContactName: nil))
     }
+
+    // MARK: - MSGR-18.5-IOS: the private nickname comes first
+
+    func testTheNicknameWinsOverEveryOtherSource() {
+        XCTAssertEqual(
+            DisplayNameRule.resolve(
+                nickname: " Mars ",
+                profileName: "Mara Okafor",
+                username: "mara.42",
+                deviceContactName: "Mara C"
+            ),
+            "Mars"
+        )
+    }
+
+    func testARemovedOrBlankNicknameFallsBackToTheProfileNameThenTheUsername() {
+        XCTAssertEqual(
+            DisplayNameRule.resolve(nickname: nil, profileName: "Mara Okafor", username: "mara.42"),
+            "Mara Okafor"
+        )
+        XCTAssertEqual(
+            DisplayNameRule.resolve(nickname: "", profileName: "Mara Okafor", username: "mara.42"),
+            "Mara Okafor"
+        )
+        XCTAssertEqual(DisplayNameRule.resolve(nickname: "   ", profileName: nil, username: "mara.42"), "mara.42")
+    }
+
+    func testAnOverlongNicknameIsNeverShown() {
+        let tooLong = String(repeating: "a", count: ContactNickname.maxLength + 1)
+        XCTAssertEqual(
+            DisplayNameRule.resolve(nickname: tooLong, profileName: "Mara Okafor", username: nil),
+            "Mara Okafor"
+        )
+    }
 }

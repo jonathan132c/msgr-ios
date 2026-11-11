@@ -11,6 +11,12 @@ reactions, edits and pins MSGR-5.7-IOS; groups MSGR-6.3-IOS; `sentSync` MSGR-7.3
 
 `timestamp` values are milliseconds since the Unix epoch (64-bit integers). Acis are lowercase UUID strings.
 
+MSGR-18.5-IOS adds the own-account `nicknameSync` document described in [linked-account-state.md](linked-account-state.md).
+Its keys are written in the ticket's exact order `v, kind, timestamp, peerAci, nickname`, the single exception to
+sorted-key encoding. It travels only as an own-account `sync`, never as a peer message or nested sent-message copy.
+Its byte-exact set/removal vectors live in `Tests/Fixtures/linked-account-state-vectors.json`; every existing vector
+in this document keeps its bytes.
+
 | `kind` | Fields | Meaning |
 | --- | --- | --- |
 | `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds`, optional `linkPreview` (MSGR-5.13-IOS, see "Link previews") | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |

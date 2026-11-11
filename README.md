@@ -147,6 +147,12 @@ non-`https` value is a fatal error at launch naming the key.
   LibSignalClient message); group messages are LibSignalClient sender-key ciphertext. Removing a member rotates the
   key and clears every sender key of the group, so the next send redistributes. Member names and the group name never
   reach a log or an error description.
+  MSGR-6.9-IOS: `MsgrCore.GroupMemberNames` owns first-name extraction and list joining for both
+  `GroupPresenterText.added` (the row `GroupManager` stores) and `AddMembersPresenter.systemRow` (the done text).
+  It trims surrounding whitespace and newlines, takes the first space-separated word, substitutes `Unknown` for
+  missing or blank names, and keeps input order with `A`, `A and B` or `A, B and C` joining. `joined` also remains
+  available for already prepared strings without normalization. `GroupMemberNamesTests` and
+  `GroupPresenterTextParityTests` cover these rules and the presenters' parity; both modules already depend on Core.
 - Live delivery (MSGR-4.7-IOS) acks an envelope (`{"ack"}` / `DELETE /messages/{guid}`) only after its processing
   committed; a transient storage failure is never acked. The APNs push is content-free (`content-available`) and the
   local notification carries the sender's name and "New message" only — never the body. The push token, websocket

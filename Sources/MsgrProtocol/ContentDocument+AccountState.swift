@@ -13,7 +13,9 @@ import MsgrStorage
 /// - `{"v":1,"kind":"folderSync","timestamp":<ms>,"folders":[{"id":"<uuid>","name":"…","memberAcis":["<aci>", …],
 ///   "memberGroupIds":["…", …]}, …]}` — the whole folder list, order = array order;
 /// - `{"v":1,"kind":"privacySync","timestamp":<ms>,"readReceipts":<bool>,"typingIndicators":<bool>,
-///   "linkPreviews":<bool>,"defaultTimerSeconds":<n>}`.
+///   "linkPreviews":<bool>,"defaultTimerSeconds":<n>}`;
+/// - `{"v":1,"kind":"nicknameSync","timestamp":<ms>,"peerAci":"<aci>","nickname":"<string>"}` (MSGR-18.5-IOS, in
+///   exactly that key order — see ContentDocument+Nickname.swift).
 ///
 /// Every field is required (none is nullable); acis are lowercase UUIDs. Each travels ONLY inside an own-account
 /// envelope of type `sync` (LibSignalClient ciphertext) and is honoured nowhere else; a client that predates it
@@ -26,19 +28,22 @@ public extension ContentDocument {
         case blockSync(timestamp: Int64, peerAci: String, blocked: Bool)
         case folderSync(timestamp: Int64, folders: [SyncedFolder])
         case privacySync(timestamp: Int64, privacy: SyncedPrivacy)
+        /// MSGR-18.5-IOS: this account's private nickname for `peerAci` ("" = removed), see
+        /// ContentDocument+Nickname.swift.
+        case nicknameSync(timestamp: Int64, peerAci: String, nickname: String)
 
         /// The change's own time: the batch timestamp it is sent with and the last-writer-wins order key.
         public var timestamp: Int64 {
             switch self {
             case let .readSync(timestamp, _, _, _), let .deleteSync(timestamp, _), let .blockSync(timestamp, _, _),
-                 let .folderSync(timestamp, _), let .privacySync(timestamp, _):
+                 let .folderSync(timestamp, _), let .privacySync(timestamp, _), let .nicknameSync(timestamp, _, _):
                 timestamp
             }
         }
     }
 
     /// The wire kinds of `AccountState`, in the docs' order.
-    static let accountStateKinds = ["readSync", "deleteSync", "blockSync", "folderSync", "privacySync"]
+    static let accountStateKinds = ["readSync", "deleteSync", "blockSync", "folderSync", "privacySync", "nicknameSync"]
 }
 
 /// The account-state fields of `ContentDocument.Wire`.
@@ -68,6 +73,10 @@ extension ContentDocument {
             wire.typingIndicators = privacy.typingIndicators
             wire.linkPreviews = privacy.linkPreviews
             wire.defaultTimerSeconds = privacy.defaultTimerSeconds
+        case let .nicknameSync(_, peerAci, nickname):
+            wire.kind = "nicknameSync"
+            wire.peerAci = peerAci
+            wire.nickname = nickname
         }
     }
 
@@ -83,13 +92,14 @@ extension ContentDocument {
             }
             return .deleteSync(timestamp: timestamp, target: Target(timestamp: target, authorAci: author))
         case "blockSync":
-            guard let peer = wire.peerAci, isAci(peer), let blocked = wire.blocked else { return nil }
-            return .blockSync(timestamp: timestamp, peerAci: peer, blocked: blocked)
+            return blockSync(in: wire, at: timestamp)
         case "folderSync":
             guard let folders = wire.folders, AccountStateStore.isValid(folders) else { return nil }
             return .folderSync(timestamp: timestamp, folders: folders)
         case "privacySync":
             return privacySync(in: wire, at: timestamp)
+        case "nicknameSync":
+            return nicknameSync(in: wire, at: timestamp)
         default:
             return nil
         }
@@ -100,6 +110,11 @@ extension ContentDocument {
               isAci(author), let timestamps = wire.timestamps, !timestamps.isEmpty
         else { return nil }
         return .readSync(timestamp: timestamp, type: type, authorAci: author, timestamps: timestamps)
+    }
+
+    private static func blockSync(in wire: Wire, at timestamp: Int64) -> AccountState? {
+        guard let peer = wire.peerAci, isAci(peer), let blocked = wire.blocked else { return nil }
+        return .blockSync(timestamp: timestamp, peerAci: peer, blocked: blocked)
     }
 
     private static func privacySync(in wire: Wire, at timestamp: Int64) -> AccountState? {
@@ -118,7 +133,7 @@ extension ContentDocument {
     }
 
     /// A lowercase UUID string (how every aci travels).
-    private static func isAci(_ value: String) -> Bool {
+    static func isAci(_ value: String) -> Bool {
         UUID(uuidString: value)?.uuidString.lowercased() == value
     }
 }

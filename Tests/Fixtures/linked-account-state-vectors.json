@@ -49,6 +49,14 @@
     {
       "name": "privacySync",
       "json": "{\"defaultTimerSeconds\":3600,\"kind\":\"privacySync\",\"linkPreviews\":false,\"readReceipts\":false,\"timestamp\":1800000000900,\"typingIndicators\":true,\"v\":1}"
+    },
+    {
+      "name": "nicknameSync set (MSGR-18.5-IOS)",
+      "json": "{\"v\":1,\"kind\":\"nicknameSync\",\"timestamp\":1767225600000,\"peerAci\":\"0f8c2a4e-6b1d-4f3a-9c7e-2d5b8a1e4f60\",\"nickname\":\"Mars\"}"
+    },
+    {
+      "name": "nicknameSync remove (MSGR-18.5-IOS)",
+      "json": "{\"v\":1,\"kind\":\"nicknameSync\",\"timestamp\":1767225660000,\"peerAci\":\"0f8c2a4e-6b1d-4f3a-9c7e-2d5b8a1e4f60\",\"nickname\":\"\"}"
     }
   ],
   "conflict": {

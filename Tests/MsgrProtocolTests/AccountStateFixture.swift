@@ -148,6 +148,13 @@ enum AccountStateFixture {
         return try MessagingFixture.envelope(batch, from: account.peer, toDevice: 1)
     }
 
+    /// Nickname ordering state, including removal tombstones, for authorization and convergence assertions.
+    struct NicknameState: Equatable {
+        let aci: String
+        let nickname: String?
+        let timestamp: Int64
+    }
+
     /// Everything the account-state kinds can change on one device, read in one go; equal probes = converged.
     struct Probe: Equatable {
         let ownReactions: [String]
@@ -160,6 +167,8 @@ enum AccountStateFixture {
         let outgoingBodies: [String]
         let incomingStatuses: [String]
         let unread: Int
+        let nicknames: [NicknameState]
+        let title: String?
     }
 
     static func probe(_ device: MessagingParty, bob: String) throws -> Probe {
@@ -205,8 +214,22 @@ enum AccountStateFixture {
                     WHERE direction = 'incoming' AND kind = 'text' ORDER BY timestamp
                     """
                 ),
-                unread: Int.fetchOne(db, sql: "SELECT unread_count FROM conversations WHERE id = (\(chat))") ?? 0
+                unread: Int.fetchOne(db, sql: "SELECT unread_count FROM conversations WHERE id = (\(chat))") ?? 0,
+                nicknames: nicknameStates(db),
+                title: String.fetchOne(db, sql: "SELECT title FROM conversations WHERE id = (\(chat))")
             )
+        }
+    }
+
+    private static func nicknameStates(_ db: Database) throws -> [NicknameState] {
+        try Row.fetchAll(
+            db,
+            sql: """
+            SELECT aci, nickname, nickname_updated_at FROM peer_profiles
+            WHERE nickname_updated_at IS NOT NULL ORDER BY aci
+            """
+        ).map { row in
+            NicknameState(aci: row["aci"], nickname: row["nickname"], timestamp: row["nickname_updated_at"])
         }
     }
 
