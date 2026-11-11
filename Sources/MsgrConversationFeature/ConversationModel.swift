@@ -111,16 +111,15 @@ public final class ConversationModel {
     public var draft = "" {
         didSet {
             if draft != oldValue {
+                noteComposerEdited()
                 composerChanged()
                 linkPreviewDraftChanged()
             }
         }
     }
 
-    /// MSGR-4.26-IOS: set only while `start()` puts the stored draft back into the composer.
-    @ObservationIgnored var isRestoringDraft = false
-    /// MSGR-4.26-IOS: the draft last read from or written to the store, so an unchanged one is never rewritten.
-    @ObservationIgnored var storedDraft: String?
+    /// MSGR-4.26-IOS: the stored draft's bookkeeping (`ConversationModel+Draft`); nothing on screen reads it.
+    var draftState = DraftState()
 
     /// The group's member names (this account excluded), loaded once the snapshot says it is a group (MSGR-6.3-IOS).
     public internal(set) var rosterNames: [String] = []
@@ -286,7 +285,7 @@ public final class ConversationModel {
     private func composerChanged() {
         // No typing indicator reaches a pending request or a blocked peer (MSGR-5.7-IOS), nor comes from restoring a
         // stored draft, which is not typing (MSGR-4.26-IOS).
-        guard composerMode == .compose, !isRestoringDraft else { return }
+        guard composerMode == .compose, !draftState.isRestoring else { return }
         let action = draft.isEmpty ? throttle.messageSent(at: now()) : throttle.composerChanged(at: now())
         if let action {
             sendTyping(action)

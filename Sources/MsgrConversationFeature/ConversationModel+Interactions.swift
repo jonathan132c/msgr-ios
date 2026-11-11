@@ -117,11 +117,12 @@ public extension ConversationModel {
     /// gone meanwhile is dropped, as a snapshot would drop it.
     private func restoreStashedComposer() {
         let stashed = stashedComposer
-        stashedComposer = nil
         if let quoted = stashed?.quote, rows.contains(where: { $0.id == quoted.messageID }) {
             quote = quoted
         }
+        // Keep the stash through didSet so restoring it is not mistaken for typing over a pending draft read.
         draft = stashed?.draft ?? ""
+        stashedComposer = nil
     }
 
     // MARK: Message requests and blocks
