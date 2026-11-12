@@ -1491,3 +1491,43 @@ it. Two phones (Alice, Bob) registered against the same relay, Bob's phone NOT m
 | Step 1: sound heard (named / default / none) | |
 | Step 2: sound heard (named / default / none) | |
 | Step 3: number of sounds | |
+
+## MSGR-20.8-IOS: the in-app incoming cue on a device
+
+`DeliveryModelSoundTests`, `DeliverySoundRelayTests` and `MessageStoreSoundContextTests` pin WHEN the cue plays (active,
+unlocked, eligible, once per second) through a fake player on macOS; the live `MessageSounds` (`#if os(iOS)`, `.ambient`)
+is compiled out of `swift test`, so only a physical phone can show what iOS does with the cue. Two phones (Alice, Bob)
+registered against the same relay; Bob's ring/silent switch on ring, msgr open and unlocked.
+
+1. Bob is on the chat list. Alice sends a text. Expected: `message_incoming` plays once, no banner.
+2. Bob opens Alice's conversation. Alice sends a text. Expected: the cue plays once while the conversation is open.
+3. Bob flips the ring/silent switch to silent. Alice sends a text. Expected: no cue (`.ambient` honours the switch).
+4. Bob plays music in another app, returns to msgr (switch on ring). Alice sends a text. Expected: the cue mixes with
+   the music, which neither pauses nor ducks, and keeps playing after the cue.
+5. Bob mutes Alice (contact profile, Mute notifications On). Alice sends a text. Expected: no cue. In a muted group, a
+   text containing `@<Bob's member name>` still plays the cue; one without it does not.
+6. Alice sends five texts in quick succession (within one second of arriving). Expected: one cue.
+7. Bob turns App lock on and backgrounds msgr past the 30 s grace, then returns to the lock screen without unlocking.
+   Alice sends a text. Expected: no in-app cue while the lock screen is up.
+8. Bob plays one of Alice's voice messages to its end (which leaves the shared session in `.playAndRecord`), then
+   flips the ring/silent switch to silent. Alice sends a text. Expected: no cue — `MessageCueSession` re-asserts
+   `.ambient` at every play, not only at launch. Switch back to ring, start music in another app, return; Alice
+   sends a text. Expected: the cue mixes with the music, which keeps playing.
+
+`MessageCueSessionTests` pins step 8's logic on macOS (each cue starts only once the session reads `.ambient`, after
+another component changed it; a session refusing `.ambient` plays nothing); the steps above record what iOS does.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: cues heard | |
+| Step 2: cues heard | |
+| Step 3: cues heard | |
+| Step 4: music interrupted? (yes / no) | |
+| Step 5: muted direct / muted group plain / muted group mention | |
+| Step 6: cues heard | |
+| Step 7: cues heard | |
+| Step 8: cues heard on silent / music interrupted? (yes / no) | |
