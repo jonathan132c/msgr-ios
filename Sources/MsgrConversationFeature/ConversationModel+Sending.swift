@@ -22,12 +22,17 @@ extension ConversationModel {
 
     /// A refusal before storage removes only that send's provisional row; a network failure keeps a stored pending
     /// row, including when its observation has not arrived yet. Never clears a newer draft or another send's row.
-    func removeUnstoredText(_ messageID: String?) {
+    /// The stored check reads the store OFF the main actor (the `deleteForMe` pattern), so a failed send never waits
+    /// on the shared serial database queue on the UI thread.
+    func removeUnstoredText(_ messageID: String?) async {
         guard let messageID, pendingTextRows.contains(where: { $0.id == messageID }) else { return }
-        let stored = try? store?.snapshot(conversationID: conversationID)
-        if stored?.messages.contains(where: { $0.id == messageID }) == true {
-            return
-        }
+        let store = store
+        let conversationID = conversationID
+        let isStored = await Task.detached {
+            (try? store?.snapshot(conversationID: conversationID))?.messages.contains { $0.id == messageID } == true
+        }.value
+        // The observation may have reconciled the row while the read ran.
+        guard !isStored, pendingTextRows.contains(where: { $0.id == messageID }) else { return }
         pendingTextRows.removeAll { $0.id == messageID }
         rows.removeAll { $0.id == messageID }
         rowTopGaps = ConversationStyle.topGaps(rows: rows)

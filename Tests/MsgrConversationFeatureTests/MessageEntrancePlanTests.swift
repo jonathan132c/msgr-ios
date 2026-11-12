@@ -128,6 +128,14 @@ final class MessageEntrancePlanTests: XCTestCase {
         }
     }
 
+    func testALargeBurstAnimatesOnlyItsNewestRowsAndAddsTheRestAtRest() {
+        let burst = (0 ..< 9).map { Self.row("n\($0)", .incoming) }
+        let result = plan(rows: Self.history + burst)
+        XCTAssertEqual(MessageMotion.maxBurstEntrances, 4)
+        XCTAssertEqual(result.entrances.map(\.rowID), ["n5", "n6", "n7", "n8"])
+        XCTAssertEqual(result.entrances.last?.delay ?? 0, 0.21, accuracy: 1e-9, "the last row waited on the burst size")
+    }
+
     func testTheTypingRowFadesOutBeforeAReceivedBubbleStarts() {
         let result = plan(rows: Self.history + [Self.row("d", .incoming)], typingCleared: true)
         XCTAssertTrue(result.fadesTyping)

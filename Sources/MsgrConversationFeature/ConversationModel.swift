@@ -293,8 +293,8 @@ public final class ConversationModel {
                     messageID: messageID
                 )
             } catch {
+                await self?.removeUnstoredText(messageID)
                 self?.sendFailed = true
-                self?.removeUnstoredText(messageID)
             }
         }
     }

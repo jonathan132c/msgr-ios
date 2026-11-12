@@ -18,6 +18,9 @@ struct MessageEntrancePlan: Equatable, Sendable {
 }
 
 extension MessageMotion {
+    /// The most rows one snapshot animates; a larger burst's older rows are added at rest.
+    static let maxBurstEntrances = 4
+
     /// Decides which rows of a new snapshot enter, and when — pure, so every "not animated" case of the ticket is its
     /// own test (`MessageEntrancePlanTests`).
     ///
@@ -32,7 +35,8 @@ extension MessageMotion {
     /// (`pendingSends`, taken in order by new outgoing rows) is consumed either way, so a later row never takes its
     /// `.send`.
     ///
-    /// Several rows entering together start `stagger` (70 ms) apart, in order. When the peer's typing row goes in the
+    /// Several rows entering together start `stagger` (70 ms) apart, in order, at most `maxBurstEntrances` of them (the
+    /// newest). When the peer's typing row goes in the
     /// same snapshot as a received row arrives (`typingCleared`, the live receive path clears it in the same
     /// transaction), it fades out first (`typingFadeDuration`) and every entrance starts after it.
     static func plan(
@@ -75,9 +79,12 @@ extension MessageMotion {
                 continue
             }
         }
-        plan.fadesTyping = typingCleared && kinds.contains { $0.1 == .receive }
+        // A burst enters only its newest `maxBurstEntrances` rows; the older ones are added at rest, so neither the
+        // last row's start nor the number of running timelines grows with the burst.
+        let entering = kinds.suffix(maxBurstEntrances)
+        plan.fadesTyping = typingCleared && entering.contains { $0.1 == .receive }
         let base = plan.fadesTyping ? typingFadeDuration : 0
-        plan.entrances = kinds.enumerated().map { index, entry in
+        plan.entrances = entering.enumerated().map { index, entry in
             PlannedEntrance(rowID: entry.0, kind: entry.1, delay: base + stagger * Double(index))
         }
         return plan

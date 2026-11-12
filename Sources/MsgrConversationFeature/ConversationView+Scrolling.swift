@@ -32,6 +32,13 @@ final class ConversationScrollCoordinator {
         let wasAtBottom = state.isAtBottom
         let action = state.observe(sample)
         reportReachedBottom(from: wasAtBottom)
+        // MSGR-21.2-IOS: while a row opens, a growth frame's follow is dropped while the previous one has not
+        // scrolled yet: each new request restarts the view's follow task, so a follow per frame cancelled every
+        // earlier one between its row-id and its sentinel scroll. The pending follow reads the grown layout when it
+        // runs, and the end of the growth settles the list once more (`rowGrowth`).
+        if action == .followToBottom, state.isGrowingRows, followInFlight {
+            return
+        }
         perform(action)
     }
 
@@ -53,14 +60,30 @@ final class ConversationScrollCoordinator {
     /// MSGR-21.2-IOS: the rows whose entrance is opening them (`MessageEntranceModifier`).
     private var growingRows: Set<String> = []
 
-    /// Row `rowID` started (`true`) or stopped opening; while any row opens, growth at the bottom is followed.
+    /// Row `rowID` started (`true`) or stopped opening; while any row opens, growth at the bottom is followed, and the
+    /// last one to stop settles a list at its newest message (called from the entrance's `onDisappear`, so after the
+    /// row went back to rest).
     func rowGrowth(_ rowID: String, growing: Bool) {
         if growing {
+            if growingRows.isEmpty {
+                // A fresh growth never inherits a follow the view did not report finished (a list torn down
+                // mid-follow).
+                followInFlight = false
+            }
             growingRows.insert(rowID)
         } else {
             growingRows.remove(rowID)
         }
-        state.rowsGrowing(!growingRows.isEmpty)
+        perform(state.rowsGrowing(!growingRows.isEmpty))
+    }
+
+    /// MSGR-21.2-IOS: whether a requested follow has not yet scrolled (`followFinished`); growth frames coalesce on it.
+    private(set) var followInFlight = false
+
+    /// The view's follow task for the latest request has scrolled, or will not (a finger is on the list). Not called
+    /// for a task a newer request replaced: that newer one reports instead.
+    func followFinished() {
+        followInFlight = false
     }
 
     func keyboardWillChange(showing: Bool) {
@@ -86,7 +109,18 @@ final class ConversationScrollCoordinator {
 
     private func perform(_ action: ConversationScrollState.Action) {
         guard action == .followToBottom else { return }
+        followInFlight = true
         onFollow?()
+    }
+
+    /// `shouldFollow` for a follow task, reporting `followFinished` when the answer is "no" for any reason but a newer
+    /// request replacing the task.
+    func shouldFollowOrFinish(_ request: Int) async -> Bool {
+        let follow = await shouldFollow(request)
+        if !follow, !Task.isCancelled {
+            followFinished()
+        }
+        return follow
     }
 
     /// Whether the view's follow task for `request` should scroll: never for the initial 0, and only once SwiftUI has
@@ -211,13 +245,14 @@ private struct ConversationBottomFollow: ViewModifier {
                     proxy.scrollTo(ConversationScrollCoordinator.bottomID, anchor: .bottom)
                 }
                 .task(id: request) {
-                    guard await coordinator.shouldFollow(request) else { return }
+                    guard await coordinator.shouldFollowOrFinish(request) else { return }
                     // The row first here too: a resize can leave the sentinel unrealized (`conversationBottomFollow`).
                     if let lastMessageID {
                         proxy.scrollTo(lastMessageID, anchor: .bottom)
-                        guard await coordinator.shouldFollow(request) else { return }
+                        guard await coordinator.shouldFollowOrFinish(request) else { return }
                     }
                     proxy.scrollTo(ConversationScrollCoordinator.bottomID, anchor: .bottom)
+                    coordinator.followFinished()
                 }
         }
     }
@@ -243,12 +278,13 @@ private struct ConversationEdgeFollow: ViewModifier {
                 position.scrollTo(edge: .bottom)
             }
             .task(id: request) {
-                guard await coordinator.shouldFollow(request) else { return }
+                guard await coordinator.shouldFollowOrFinish(request) else { return }
                 if let lastMessageID {
                     proxy.scrollTo(lastMessageID, anchor: .bottom)
-                    guard await coordinator.shouldFollow(request) else { return }
+                    guard await coordinator.shouldFollowOrFinish(request) else { return }
                 }
                 position.scrollTo(edge: .bottom)
+                coordinator.followFinished()
             }
     }
 }

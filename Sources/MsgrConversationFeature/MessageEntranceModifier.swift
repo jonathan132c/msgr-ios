@@ -10,7 +10,9 @@ import SwiftUI
 /// A row at rest is the bare `content`, with no layout or effect wrapper around it: wrapping every resting row in
 /// `MessageRowGrow` and identity effects (so the entrance's end would not rebuild the bubble) left a quick reaction's
 /// context menu open on iOS 17.5 (ConversationReactionUITests). So the entrance's end, 340–380 ms after the row
-/// appeared, rebuilds that one row once.
+/// appeared, rebuilds that one row once: its `@State` (a swipe-to-reply's `dragOffset`, the link memo) starts over, so
+/// a swipe begun on a bubble still entering springs back and is started again. That is the accepted cost of keeping
+/// resting rows bare; the rebuild happens only once per row, at most 380 ms after it appeared.
 ///
 /// While the row opens it tells the scroll coordinator (`rowGrowth`), so `ConversationScrollState` follows the growth
 /// like a viewport change: a list at its newest message stays pinned as older rows glide up; a list read in history,
@@ -59,6 +61,8 @@ struct MessageEntranceModifier: ViewModifier {
         return MessageEntranceLook(
             fill: ConversationStyle.sendEntranceFill(progress: pose.fillProgress),
             ink: ConversationStyle.sendEntranceInk(progress: pose.fillProgress),
+            statusInk: ConversationStyle.sendEntranceStatusInk(progress: pose.fillProgress),
+            quoteFill: ConversationStyle.sendEntranceQuoteFill(progress: pose.fillProgress),
             cornerProgress: pose.cornerProgress
         )
     }
@@ -68,6 +72,10 @@ struct MessageEntranceModifier: ViewModifier {
 struct MessageEntranceLook: Equatable {
     let fill: Color
     let ink: Color
+    /// The status caption's ink (the accent bubble's muted status ink would not read on the field's fill).
+    let statusInk: Color
+    /// The quote block's fill.
+    let quoteFill: Color
     /// 0: the composer field's 15 pt radius; 1: the bubble's own corners.
     let cornerProgress: Double
 }

@@ -44,6 +44,18 @@ extension ConversationStyle {
         sendStartInk.msgrInterpolated(to: outgoingText, progress: progress)
     }
 
+    /// The sent bubble's status caption ink `progress` of the way from the field's text to the accent bubble's muted
+    /// status ink, so the caption reads on the field's fill as it lifts out of the composer.
+    static func sendEntranceStatusInk(progress: Double) -> Color {
+        sendStartInk.msgrInterpolated(to: outgoingStatus, progress: progress)
+    }
+
+    /// The sent bubble's quote fill `progress` of the way from the quote-on-surface fill (the field's own surface) to
+    /// the quote-on-accent fill.
+    static func sendEntranceQuoteFill(progress: Double) -> Color {
+        quoteOnSurfaceFill.msgrInterpolated(to: quoteOnAccentFill, progress: progress)
+    }
+
     /// A corner's radius `progress` of the way from the field's 15 pt to the bubble's own `radius`.
     static func sendEntranceCornerRadius(_ radius: CGFloat, progress: Double) -> CGFloat {
         sendStartCornerRadius + (radius - sendStartCornerRadius) * CGFloat(min(max(progress, 0), 1))

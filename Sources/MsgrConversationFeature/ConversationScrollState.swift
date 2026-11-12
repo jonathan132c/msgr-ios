@@ -90,7 +90,14 @@ struct ConversationScrollState: Equatable, Sendable {
         let grew = isGrowingRows && sample.distanceToBottom - last.distanceToBottom > Self.epsilon
         // Mid-drag, or while a dismissal is still animating out, only track where the list is.
         guard resized || grew, !isDragging, !followsWhenHidden else {
-            isAtBottom = sample.distanceToBottom <= bottomTolerance
+            // MSGR-21.2-IOS: while a row opens at the newest message, a sample whose end moved back up but is still
+            // past the tolerance is the re-pin catching up with a growth that outran it (a loaded simulator lays the
+            // growth out faster than the follow scrolls), not the reader leaving: the list stays at its newest message
+            // so the rest of the growth is followed. Only a finger (or a dismissal) decides otherwise.
+            let catchingUp = isGrowingRows && !isDragging && !followsWhenHidden && isAtBottom
+            if !catchingUp {
+                isAtBottom = sample.distanceToBottom <= bottomTolerance
+            }
             return .none
         }
         // A resize: the decision belongs to where the reader was before it.
@@ -150,9 +157,16 @@ struct ConversationScrollState: Equatable, Sendable {
     }
 
     /// MSGR-21.2-IOS: whether any new row is opening (`MessageEntranceModifier`); while one is, `observe(_:)` follows
-    /// the growth at the bottom.
-    mutating func rowsGrowing(_ growing: Bool) {
+    /// the growth at the bottom. When the last row stops opening, a list still at its newest message whose end is left
+    /// below the viewport (the growth's final frames landed after the last re-pin) settles onto it once more, whatever
+    /// the frame timing was; a reader of history or a finger on the list is never moved.
+    @discardableResult
+    mutating func rowsGrowing(_ growing: Bool) -> Action {
+        let ended = isGrowingRows && !growing
         isGrowingRows = growing
+        guard ended, isAtBottom, !isDragging, !followsWhenHidden, let last,
+              last.distanceToBottom > Self.epsilon else { return .none }
+        return .followToBottom
     }
 
     /// The keyboard is about to show. Outside a drag that is a fresh focus, so no earlier drag decides anything; during
