@@ -80,7 +80,7 @@ actor CallHistoryRecorder {
             recordEnded(callId, reason: reason)
         case let .missed(callId, peerAci, video, offeredAt):
             recordMissed(callId, peerAci: peerAci, video: video, offeredAt: offeredAt)
-        case .transport, .muted, .camera, .facing:
+        case .transport, .muted, .camera, .facing, .ringback:
             break
         }
     }

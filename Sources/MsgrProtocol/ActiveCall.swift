@@ -17,6 +17,12 @@ struct ActiveCall {
     var localDescriptionSent = false
     var pendingLocal: [CallContent.Candidate] = []
     var muted = false
+    /// Independent of WebRTC's early `.connecting` callbacks; invalidated before processing an answer.
+    var awaitingAnswer = true
+    var answerReceived = false
+    var ringbackPlaying = false
+    var ringbackTask: Task<Void, Never>?
+    var ringbackStopTask: Task<Void, Never>?
     var transport: CallTransportState = .unknown
     /// MSGR-8.4-IOS — camera access as last answered (`nil` until asked; a voice call never asks).
     var cameraAccess: Bool?

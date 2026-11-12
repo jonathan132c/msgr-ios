@@ -34,6 +34,7 @@
             configuration: PeerConnectionConfiguration,
             events: AsyncStream<PeerConnectionEvent>.Continuation
         ) async throws -> any PeerConnecting {
+            try WebRTCAudio.configure(video: configuration.video)
             let rtc = RTCConfiguration()
             rtc.sdpSemantics = .unifiedPlan
             rtc.iceServers = configuration.iceServers.map {

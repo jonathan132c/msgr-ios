@@ -1383,6 +1383,46 @@ passed)
 | Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
 | `main` cron line and workflow `state` | |
 
+## MSGR-8.10-IOS — outgoing voice and video ringback
+
+Status: **pending, not executed**. Player-state tests and the procedure below do not establish audible output or
+physical routes. Implementation and automated coverage are described in [call-ringback.md](call-ringback.md).
+Existing unexecuted MSGR-8.3/8.4/8.5 observations above remain pending.
+
+Use two physical iPhones running iOS 17+, registered as accepted, unblocked peers, a signed build, a reachable
+msgr-server and TURN service. Record the exact build/source identity, device/iOS versions and service versions.
+
+1. Place a voice call from A to B. Leave B unanswered for at least two complete six-second cadences. On A, confirm
+   the calling screen and listen for the repeating tone through the receiver. Change system call volume and
+   record its effect. Minimize and restore: the tone should continue as one loop with the same call.
+2. Answer on B. Exchange a test phrase in both directions. Record whether the tone stopped immediately on answer,
+   before live speech, without overlap, and stayed silent throughout the connected call. End the call.
+3. Repeat steps 1–2 for video: expect the same cadence through speaker/current route. Repeat with camera access
+   denied; progress audio and the audio call should remain usable.
+4. Repeat unanswered voice and video calls, separately declining on B, hanging up on A, and ending through CallKit.
+   After each dismissal confirm no full-screen call, no minimized banner and no lingering or restarted tone.
+5. If a compatible peer can emit `hangup` with `reason: timeout`, exercise it during confirmed playback and record
+   it as **remote-timeout cleanup**. Confirm silence and dismissal. This is distinct from an automatic unanswered
+   deadline: the iOS coordinator has no such timer. Automatic deadline generation and unattended expiry stay pending.
+6. Repeat with available Bluetooth and wired accessories, selecting the external route before/during waiting and
+   retaining it through answer. Observe system-volume changes, temporary audio interruption and CallKit
+   deactivation/reactivation. Only a still-unanswered call may resume ringback; an answered/ended call must not.
+
+Record actual results, deviations and route per action; leave unobserved fields blank (pending).
+
+| Observation | Recorded result |
+|---|---|
+| Date / operator / build / source identity | |
+| A and B device models / iOS versions; server / TURN versions | |
+| Voice: two audible cadences, receiver, volume, minimize/restore | |
+| Video: same audible cadence, speaker/current route, denied camera | |
+| Answer: tone-to-speech handoff and no restart (voice / video) | |
+| Decline, caller hangup, CallKit End: silence after screen/banner dismissal | |
+| Remote-timeout cleanup (peer/version producing `reason: timeout`) | |
+| Automatic deadline producer / unattended timer expiry (pending) | |
+| Bluetooth / wired route and volume; interruption/deactivation/reactivation | |
+| Deviations / supporting recording or evidence location | |
+
 ## MSGR-5.18-IOS — reaction selection dismisses the menu and extended picker
 
 **Status: PENDING.** The original live observation has not been verified. This procedure and the seeded UI tests do

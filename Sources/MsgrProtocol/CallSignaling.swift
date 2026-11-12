@@ -43,6 +43,8 @@ public enum CallEvent: Equatable, Sendable {
     case transport(callId: String, CallTransportState)
     /// The outgoing audio track was muted or unmuted.
     case muted(callId: String, Bool)
+    /// Actual local outgoing ringback playback, including audio-session interruptions and refused starts.
+    case ringback(callId: String, Bool)
     /// A video call's camera changed (MSGR-8.4-IOS): on, off, or denied. `.on` is published only after the peer
     /// connection's video track was enabled with access granted.
     case camera(callId: String, CallCameraState)
