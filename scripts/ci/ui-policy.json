@@ -89,6 +89,7 @@
       ],
       "tests": [
         "MsgrUITests/ContactProfileUITests",
+        "MsgrUITests/ContactProfileNickname*",
         "MsgrUITests/ConversationUITests",
         "MsgrUITests/GroupInfoUITests"
       ]
