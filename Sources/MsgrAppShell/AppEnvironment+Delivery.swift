@@ -37,7 +37,9 @@ extension AppEnvironment {
             // MSGR-4.10-IOS: the preview gate's stored inputs, nil (= hidden) while the store is unreadable. The live
             // app lock is attached by the shell (`appLock`) once it builds one.
             messagePreviews: { preferences.storedMessagePreviews() },
-            storedAppLock: { preferences.stored()?.appLock }
+            storedAppLock: { preferences.stored()?.appLock },
+            // MSGR-20.8-IOS: the in-app incoming cue (iOS only), gated on UIApplication's own active state.
+            sounds: Self.makeMessageSounds()
         )
         delivery.preKeySetup = preKeySetup
         DeliveryHub.current = delivery
@@ -47,6 +49,16 @@ extension AppEnvironment {
     static func makeNotifier() -> (any NewMessageNotifying)? {
         #if os(iOS)
             LocalMessageNotifier()
+        #else
+            nil
+        #endif
+    }
+
+    /// MSGR-20.8-IOS: the live in-app cues (`MessageSounds`, iOS only); macOS builds get none.
+    @MainActor
+    static func makeMessageSounds() -> (any MessageSounding)? {
+        #if os(iOS)
+            MessageSounds()
         #else
             nil
         #endif
@@ -115,14 +127,14 @@ extension AppEnvironment {
             onAttachmentAcked: hooks.onAttachmentAcked, envelopeLock: deliveryLock
         )
         return DeliveryModel.Parts(
-            coordinator: coordinator,
-            messages: messages,
+            coordinator: coordinator, messages: messages,
             profiles: profileParts,
             downloader: AttachmentDownloader(
                 messages: messages, client: client, transport: attachmentTransport,
                 store: attachmentStore, claims: attachmentDownloads
             ),
-            accountState: Self.startAccountStatePublisher(sender: sender, database: database)
+            accountState: Self.startAccountStatePublisher(sender: sender, database: database),
+            localAci: credential.aci
         )
     }
 

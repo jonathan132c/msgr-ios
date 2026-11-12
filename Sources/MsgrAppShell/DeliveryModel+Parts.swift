@@ -12,19 +12,24 @@ extension DeliveryModel {
         /// MSGR-7.5-IOS: sends the store-only account-state changes (Delete for me, folders, privacy toggles) to this
         /// account's other devices; started when the parts are built, observing the encrypted store.
         var accountState: AccountStatePublisher?
+        /// MSGR-20.8-IOS: this account's aci, so the in-app sound can recognise a mention of the own group member
+        /// name; nil means no mention is recognised (a muted group then stays silent).
+        var localAci: String?
 
         init(
             coordinator: DeliveryCoordinator,
             messages: MessageStore,
             profiles: ProfileHub.Parts? = nil,
             downloader: AttachmentDownloader? = nil,
-            accountState: AccountStatePublisher? = nil
+            accountState: AccountStatePublisher? = nil,
+            localAci: String? = nil
         ) {
             self.coordinator = coordinator
             self.messages = messages
             self.profiles = profiles
             self.downloader = downloader
             self.accountState = accountState
+            self.localAci = localAci
         }
     }
 }

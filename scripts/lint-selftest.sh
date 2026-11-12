@@ -12,7 +12,10 @@
 # MSGR-8.8-IOS `no_logging_in_call_history` rule: a `print(entry)` planted as Sources/MsgrAppShell/*CallHistory*.swift
 # must be flagged. Then the MSGR-9.3-IOS `no_logging_of_recovery_key` rule: a `print(key)` planted as a BackupSetup
 # file under Sources/MsgrSettingsFeature must be flagged. Then the MSGR-4.21-IOS `no_logging_in_notification_service`
-# rule: a `print(text)` planted under Sources/MsgrNotificationService must be flagged. Skips (exit 0) without swiftlint,
+# rule: a `print(text)` planted under Sources/MsgrNotificationService must be flagged. Then the MSGR-20.8-IOS
+# `no_logging_in_message_sounds` rule: a `print(messageID)` planted as a MessageSounds file under Sources/MsgrAppShell
+# must be flagged, and so must the same plant as a DeliveryModel file there (the incoming-message integration).
+# Skips (exit 0) without swiftlint,
 # like the lint leg itself —
 # a skipped step proves nothing and the output says so.
 set -u
@@ -31,14 +34,16 @@ calls_plant=Sources/MsgrCalls/LintSelftestCallsPlant.swift
 history_plant=Sources/MsgrAppShell/LintSelftestCallHistoryPlant.swift
 recovery_plant=Sources/MsgrSettingsFeature/BackupSetupLintSelftestPlant.swift
 nse_plant=Sources/MsgrNotificationService/LintSelftestNotificationServicePlant.swift
+sounds_plant=Sources/MsgrAppShell/MessageSoundsLintSelftestPlant.swift
+delivery_sounds_plant=Sources/MsgrAppShell/DeliveryModelLintSelftestPlant.swift
 for f in "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" \
-  "$history_plant" "$recovery_plant" "$nse_plant"; do
+  "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant"; do
   if [ -e "$f" ]; then
     echo "refusing: $f already exists"
     exit 2
   fi
 done
-trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" "$history_plant" "$recovery_plant" "$nse_plant"' EXIT
+trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant"' EXIT
 printf 'let lintSelftestPlant = 1 as Any as! Int\n' > "$plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$plant:" | grep -q '(force_cast)'; then
@@ -135,6 +140,26 @@ if printf '%s\n' "$out" | grep -F "/$nse_plant:2:" | grep -q '(no_logging_in_not
   echo "ok: swiftlint --strict rejects a print(text) in the Notification Service Extension"
 else
   echo "FAIL: swiftlint --strict did not flag no_logging_in_notification_service in $nse_plant"
+  printf '%s\n' "$out"
+  exit 1
+fi
+rm -f "$nse_plant"
+printf 'func lintSelftestMessageSoundsPlant(_ messageID: String) {\n    print(messageID)\n}\n' > "$sounds_plant"
+out=$(swiftlint lint --strict --quiet 2>&1)
+if printf '%s\n' "$out" | grep -F "/$sounds_plant:2:" | grep -q '(no_logging_in_message_sounds)'; then
+  echo "ok: swiftlint --strict rejects a print(messageID) in the message cues"
+else
+  echo "FAIL: swiftlint --strict did not flag no_logging_in_message_sounds in $sounds_plant"
+  printf '%s\n' "$out"
+  exit 1
+fi
+rm -f "$sounds_plant"
+printf 'func lintSelftestDeliverySoundsPlant(_ messageID: String) {\n    print(messageID)\n}\n' > "$delivery_sounds_plant"
+out=$(swiftlint lint --strict --quiet 2>&1)
+if printf '%s\n' "$out" | grep -F "/$delivery_sounds_plant:2:" | grep -q '(no_logging_in_message_sounds)'; then
+  echo "ok: swiftlint --strict rejects a print(messageID) in the incoming-message integration"
+else
+  echo "FAIL: swiftlint --strict did not flag no_logging_in_message_sounds in $delivery_sounds_plant"
   printf '%s\n' "$out"
   exit 1
 fi

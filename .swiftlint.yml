@@ -161,3 +161,18 @@ custom_rules:
       - string
     message: "No logging in the Notification Service Extension: decrypted text, keys and message ids never reach a log."
     severity: error
+  # MSGR-20.8-IOS: the in-app message cues (MessageSounds) and live delivery's signal path (DeliveryModel and its
+  # extensions, incl. the incoming-cue integration) handle message ids and read message rows; none of it has a logging
+  # call, so no message text, guid or sender can reach a log. scripts/lint-selftest.sh proves it goes red.
+  no_logging_in_message_sounds:
+    name: "No logging in the message cues or live delivery"
+    included:
+      - "Sources/MsgrAppShell/MessageSounds.*\\.swift"
+      - "Sources/MsgrAppShell/DeliveryModel.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in MessageSounds or DeliveryModel: message text, guids and senders never reach a log."
+    severity: error

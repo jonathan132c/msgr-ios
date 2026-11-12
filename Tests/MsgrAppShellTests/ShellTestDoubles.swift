@@ -78,6 +78,65 @@ final class RecordingNotifier: NewMessageNotifying, @unchecked Sendable {
     }
 }
 
+/// MSGR-20.8-IOS: a fake `MessageSounding` player that records every cue. `incomingPlayed(_:)` hands out an expectation
+/// fulfilled by the first incoming cue (at once when one already played), so a test waits on the cue's own signal,
+/// bounded and named — never on a sleep.
+final class RecordingMessageSounds: MessageSounding, @unchecked Sendable {
+    private let lock = NSLock()
+    private var incoming = 0
+    private var outgoing = 0
+    private var waiters: [XCTestExpectation] = []
+
+    var incomingCount: Int {
+        lock.withLock { incoming }
+    }
+
+    var outgoingCount: Int {
+        lock.withLock { outgoing }
+    }
+
+    func incomingPlayed(_ description: String) -> XCTestExpectation {
+        let expectation = XCTestExpectation(description: description)
+        let alreadyPlayed = lock.withLock {
+            if incoming == 0 {
+                waiters.append(expectation)
+            }
+            return incoming > 0
+        }
+        if alreadyPlayed {
+            expectation.fulfill()
+        }
+        return expectation
+    }
+
+    func playIncoming() async {
+        let ready = lock.withLock {
+            incoming += 1
+            defer { waiters = [] }
+            return waiters
+        }
+        ready.forEach { $0.fulfill() }
+    }
+
+    func playOutgoing() async {
+        lock.withLock { outgoing += 1 }
+    }
+}
+
+/// MSGR-20.8-IOS: a monotonic instant the test moves by hand, readable from any isolation (the cue's coalescing clock).
+final class SoundTestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current = ContinuousClock.now
+
+    var now: ContinuousClock.Instant {
+        lock.withLock { current }
+    }
+
+    func advance(_ duration: Duration) {
+        lock.withLock { current = current.advanced(by: duration) }
+    }
+}
+
 /// Every delay a sleeper was asked for; `throws` makes each sleep fail (a cancelled wait).
 final class RecordingSleeper: @unchecked Sendable {
     private let lock = NSLock()
