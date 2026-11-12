@@ -1,11 +1,11 @@
 {
   "ticket": "MSGR-6.5-IOS",
   "role": "consumer (exposes nothing)",
-  "baseRevision": "315f66880d1607ab909a94691d45a471d7140806",
+  "baseRevision": "a5aa503151912871aa81f1488430599e21974607",
   "generatedBy": "scripts/contract_receipts.py",
   "generator": {
     "record": "scripts/contract_receipts.py",
-    "sha256": "6bfefc897313b4332ad7c46a161bb357973ccaa11c17a3edcc6b3f5c4833bf9e"
+    "sha256": "8284645c296dd4148af38462fe93f30e2d6b5cdaf9fcebd4b1a7f1b21090f739"
   },
   "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/instance <producer key> --worktree <stored|mutant producer record>; publish: <isolated>/instance-publish MSGR-6.5-IOS --worktree <worktree> --publish",
   "engine": [
@@ -30,7 +30,7 @@
     "key": "MSGR-6.5-IOS",
     "coverage": "implemented-candidate-proposal",
     "record": "contracts/msgr-6-5-ios.yaml",
-    "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+    "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
   },
   "assignedContracts": [
     {
@@ -504,7 +504,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -518,7 +518,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -576,7 +576,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -664,7 +664,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -678,7 +678,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -750,7 +750,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -764,7 +764,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -804,10 +804,12 @@
       "pass": true
     },
     {
-      "scenario": "enum boundary (group record members.role gains owner; iOS drops unknown-role rows)",
-      "expectedExit": 0,
-      "expectedSeverity": "safe",
-      "expectedBreakingConsumers": [],
+      "scenario": "enum boundary (group record members.role gains owner; iOS drops unknown-role rows, so its own row reads as left and known members as departed)",
+      "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -835,7 +837,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -849,11 +851,11 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
-      "exit": 0,
+      "exit": 1,
       "verdict": {
         "key": "MSGR-1.14-SERVER",
         "contracts": [
@@ -870,12 +872,15 @@
             "type": "mock"
           }
         ],
-        "breaking": false,
-        "breaking_consumers": [],
-        "details": [
-          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break"
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-6.5-IOS"
         ],
-        "severity": "safe",
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.5-IOS: field 'members.role': producer emits ['owner'] which the consumer's enum ['admin', 'member', 'pending'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
         "error": false,
         "published": false,
         "reasons": []
@@ -915,7 +920,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -929,7 +934,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -998,7 +1003,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1012,7 +1017,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1081,7 +1086,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1095,7 +1100,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1167,7 +1172,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1181,7 +1186,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1255,7 +1260,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1269,7 +1274,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1341,7 +1346,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1434,7 +1439,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1527,7 +1532,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1620,7 +1625,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1710,7 +1715,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1797,7 +1802,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -1885,7 +1890,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "b1c29f5af5aadd0194c7b07c7c3c20b50a2d437dc8f01bcd80c0624c1987c7df"
+            "sha256": "95984197eee774e2218dfe554fa4ae5d770ac2a0e95970efb649654058fbe5d2"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1899,7 +1904,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "b1c29f5af5aadd0194c7b07c7c3c20b50a2d437dc8f01bcd80c0624c1987c7df"
+            "sha256": "95984197eee774e2218dfe554fa4ae5d770ac2a0e95970efb649654058fbe5d2"
           }
         ]
       },
@@ -1968,7 +1973,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "09bb3a2fc0fb8d63b5c2661421a8573bb7a076bb5284c750f2263956aa237d25"
+            "sha256": "11e04a8bc613cefdac8f92a3883b6d640ff387d58f6396254adbdf19201a4e62"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1982,7 +1987,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "09bb3a2fc0fb8d63b5c2661421a8573bb7a076bb5284c750f2263956aa237d25"
+            "sha256": "11e04a8bc613cefdac8f92a3883b6d640ff387d58f6396254adbdf19201a4e62"
           }
         ]
       },
@@ -2051,7 +2056,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "cfc0364c139efc2c9e0fc667fa3b9be507f36895b03f9d21329e2f156af44f50"
+            "sha256": "c6397bcbbfbc7a3aa49542bb7c82fa2f8d624654e230ea00d5b8697e42564048"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2065,7 +2070,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "cfc0364c139efc2c9e0fc667fa3b9be507f36895b03f9d21329e2f156af44f50"
+            "sha256": "c6397bcbbfbc7a3aa49542bb7c82fa2f8d624654e230ea00d5b8697e42564048"
           }
         ]
       },
@@ -2103,7 +2108,7 @@
       "pass": true
     },
     {
-      "scenario": "enum boundary (group record permissions.addMembers gains owners; iOS preserves stored permissions)",
+      "scenario": "enum boundary (group record permissions.addMembers gains owners; iOS keeps stale stored permissions, an accepted risk)",
       "expectedExit": 1,
       "expectedSeverity": "breaking",
       "expectedBreakingConsumers": [
@@ -2136,7 +2141,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2150,7 +2155,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -2219,7 +2224,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2233,7 +2238,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -2270,7 +2275,7 @@
       "pass": true
     },
     {
-      "scenario": "enum boundary (group record permissions.sendMessages gains owners; iOS preserves stored permissions)",
+      "scenario": "enum boundary (group record permissions.sendMessages gains owners; iOS keeps stale stored permissions, an accepted risk)",
       "expectedExit": 1,
       "expectedSeverity": "breaking",
       "expectedBreakingConsumers": [
@@ -2303,7 +2308,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2317,7 +2322,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -2386,7 +2391,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2400,7 +2405,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -2437,7 +2442,7 @@
       "pass": true
     },
     {
-      "scenario": "enum boundary (group record permissions.editInfo gains owners; iOS preserves stored permissions)",
+      "scenario": "enum boundary (group record permissions.editInfo gains owners; iOS keeps stale stored permissions, an accepted risk)",
       "expectedExit": 1,
       "expectedSeverity": "breaking",
       "expectedBreakingConsumers": [
@@ -2470,7 +2475,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2484,7 +2489,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -2553,7 +2558,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2567,7 +2572,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -2604,7 +2609,7 @@
       "pass": true
     },
     {
-      "scenario": "enum boundary (group record permissions.pinMessages gains owners; iOS preserves stored permissions)",
+      "scenario": "enum boundary (group record permissions.pinMessages gains owners; iOS keeps stale stored permissions, an accepted risk)",
       "expectedExit": 1,
       "expectedSeverity": "breaking",
       "expectedBreakingConsumers": [
@@ -2637,7 +2642,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2651,7 +2656,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -2720,7 +2725,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2734,7 +2739,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+            "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
           }
         ]
       },
@@ -2780,7 +2785,7 @@
         "key": "MSGR-6.5-IOS",
         "source": "implemented-candidate-proposal",
         "record": "contracts/msgr-6-5-ios.yaml",
-        "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+        "sha256": "a3e88e071f79a9b7c1543c3139015d719f264cf87d12e0c5e5b06a75ec4683a7"
       },
       "exit": 0,
       "verdict": {
@@ -2798,7 +2803,7 @@
       "stderr": "",
       "readBack": {
         "record": "contracts/msgr-6-5-ios.yaml",
-        "sha256": "a5e9dc710eb58b5d31becdcb1886caa2452b2e626304cf85f8bc403092b396ca",
+        "sha256": "048bd86bb52e09889f79384ba9281c313fdc4eea6d74f49905e01e464de90a0d",
         "recordEqualsCandidate": true,
         "consumerOf": {
           "msgr-server-patch-group-request-v1": [
@@ -2842,7 +2847,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "registered-store",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "a5e9dc710eb58b5d31becdcb1886caa2452b2e626304cf85f8bc403092b396ca"
+            "sha256": "048bd86bb52e09889f79384ba9281c313fdc4eea6d74f49905e01e464de90a0d"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -2856,7 +2861,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "registered-store",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "a5e9dc710eb58b5d31becdcb1886caa2452b2e626304cf85f8bc403092b396ca"
+            "sha256": "048bd86bb52e09889f79384ba9281c313fdc4eea6d74f49905e01e464de90a0d"
           }
         ]
       },
@@ -2914,7 +2919,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "registered-store",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "a5e9dc710eb58b5d31becdcb1886caa2452b2e626304cf85f8bc403092b396ca"
+            "sha256": "048bd86bb52e09889f79384ba9281c313fdc4eea6d74f49905e01e464de90a0d"
           }
         ]
       },

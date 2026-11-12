@@ -19,9 +19,11 @@ contract_gate.py run against this round's candidate consumer record:
      required-field removal, wire-name mismatches, and the enum / optional / nullable boundaries of
      members.role, permissions.*, members, permissions, stateCiphertext, inviteLinkApproval and the groupKey
      key, plus unverifiable groupKey assertions (a missing and a malformed producer wire entry). Each states
-     its expected exit, severity and exact breaking consumers. Response role expansion is safe (unknown rows
-     are dropped); expansion of each response permission is safe for iOS (the whole stored permissions object
-     is preserved), but breaks registered MSGR-6.4-ANDROID. Narrowing any response enum is non-blocking with
+     its expected exit, severity and exact breaking consumers. Response role expansion breaks MSGR-6.5-IOS
+     (members.role is strict: a dropped unknown-role row marks the caller as left or a member as departed).
+     Expansion of each response permission passes for iOS only through its accepted-risk coercesUnknown (the
+     whole, possibly stale, stored permissions object is kept), and breaks registered MSGR-6.4-ANDROID.
+     Narrowing any response enum is non-blocking with
      severity `dangerous`. PATCH enum assertions remain strict. Exit 2 means could not run, never compatibility.
   4. A `--publish` of MSGR-6.5-IOS on a SECOND isolated copy, read back through Lane.contract and compared
      with the candidate, then both producers re-gated against that stored record. All consumers resolved after
@@ -99,10 +101,11 @@ MUTATIONS = [
      "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": "      inviteLinkApproval:\n        name: inviteLinkApproval\n        nullable: false\n        optional: true\n",
      "to": "      inviteLinkApproval:\n        name: invite_link_approval\n        nullable: false\n        optional: true\n"},
-    {"scenario": "enum boundary (group record members.role gains owner; iOS drops unknown-role rows)",
+    {"scenario": "enum boundary (group record members.role gains owner; iOS drops unknown-role rows, so its own "
+                 "row reads as left and known members as departed)",
      "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": RESPONSE,
      "field": "members.role", "enumChange": "expansion",
-     "expectedExit": 0, "expectedSeverity": "safe", "expectedBreakingConsumers": [],
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": [TICKET],
      "from": _PENDING_THEN_RECORD_PERMISSIONS,
      "to": _PENDING_THEN_RECORD_PERMISSIONS.replace("        - pending\n", "        - pending\n        - owner\n")},
     {"scenario": "enum boundary (PATCH permissions.pinMessages gains owners)",
@@ -190,7 +193,8 @@ for field in PERMISSION_FIELDS:
     wire = (f"      permissions.{field}:\n        name: {field}\n"
             "        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n")
     MUTATIONS.extend([
-        {"scenario": f"enum boundary (group record permissions.{field} gains owners; iOS preserves stored permissions)",
+        {"scenario": f"enum boundary (group record permissions.{field} gains owners; iOS keeps stale stored "
+                     "permissions, an accepted risk)",
          "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": RESPONSE,
          "field": f"permissions.{field}", "enumChange": "expansion",
          "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": ["MSGR-6.4-ANDROID"],

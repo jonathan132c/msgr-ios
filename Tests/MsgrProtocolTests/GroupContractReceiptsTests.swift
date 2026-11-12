@@ -7,7 +7,8 @@ import XCTest
 /// scripts/contract_receipts.py runs each producer's contract_gate.py against contracts/msgr-6-5-ios.yaml on an
 /// isolated store and writes docs/evidence/msgr-6-5-ios/contract-receipts.json. These tests pin those receipts to
 /// the CURRENT candidate and generator bytes, so an edited contract without regenerated receipts fails.
-/// MSGR-6.7-IOS pins response enum fallbacks and coverage labels; these receipts exercise the contract checker,
+/// MSGR-6.7-IOS pins response enum declarations (members.role strict, permissions an accepted-risk fallback) and
+/// coverage labels; these receipts exercise the contract checker,
 /// while the runtime tests named in the contract cover decoding and persistence.
 final class GroupContractReceiptsTests: XCTestCase {
     private static let publishScenario =
@@ -163,7 +164,9 @@ extension GroupContractReceiptsTests {
             XCTAssertTrue(new.contains("        - \(added)\n"), field)
             XCTAssertEqual(new.replacingOccurrences(of: "        - \(added)\n", with: ""), old, field)
             if field == "members.role" {
-                try Self.assertVerdict(scenario, exit: 0, severity: "safe", breakingConsumers: [])
+                // GroupManager.refresh drops an unknown-role row: the caller's own row reads as having left the
+                // group and a known member as departed (sender keys forgotten), so the role enum stays strict.
+                try Self.assertVerdict(scenario, exit: 1, severity: "breaking", breakingConsumers: ["MSGR-6.5-IOS"])
             } else {
                 XCTAssertTrue(old.contains("      \(field):\n"), field)
                 try Self.assertVerdict(
@@ -173,6 +176,27 @@ extension GroupContractReceiptsTests {
                     breakingConsumers: ["MSGR-6.4-ANDROID"]
                 )
             }
+        }
+    }
+
+    func testTheResponseRoleIsStrictWhilePermissionsDeclareTheirFallback() throws {
+        let text = try String(
+            contentsOf: Self.root.appendingPathComponent("contracts/msgr-6-5-ios.yaml"),
+            encoding: .utf8
+        )
+        let header = "- name: \(Self.response)\n"
+        let start = try XCTUnwrap(text.range(of: header))
+        let rest = text[start.upperBound...]
+        let section = rest.range(of: "\n- name: ").map { rest[..<$0.lowerBound] } ?? rest
+        let lines = section.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        func entry(_ field: String) throws -> String {
+            let first = try XCTUnwrap(lines.firstIndex(of: "      \(field):"), field)
+            let body = lines[(first + 1)...].prefix { $0.hasPrefix("        ") }
+            return body.joined(separator: "\n")
+        }
+        XCTAssertFalse(try entry("members.role").contains("coercesUnknown: true"))
+        for field in Self.responseEnumFields where field != "members.role" {
+            XCTAssertTrue(try entry(field).contains("coercesUnknown: true"), field)
         }
     }
 
