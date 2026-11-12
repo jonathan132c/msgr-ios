@@ -12,6 +12,8 @@ import MsgrCore
 ///   keeps the first 32), so the counter never reads more than 32/32.
 /// - Save is enabled only while the trimmed draft is a valid nickname different from the stored one; Remove is offered
 ///   only while one is set.
+/// - At most one write is in flight (MSGR-11.141-IOS): while `isWritingNickname` is set, Save / Remove / Return are
+///   refused and Save and Remove are drawn disabled.
 /// - Nothing here logs or holds an aci.
 public extension ContactProfileModel {
     /// The stored nickname, nil when none is set.
@@ -54,11 +56,12 @@ public extension ContactProfileModel {
         ContactProfilePresenter.nicknameCounter(draft: nicknameDraft)
     }
 
+    /// Save is enabled for a changed, non-blank draft — and never while a write is in flight (MSGR-11.141-IOS).
     var canSaveNickname: Bool {
-        ContactProfilePresenter.canSaveNickname(draft: nicknameDraft, stored: nickname)
+        !isWritingNickname && ContactProfilePresenter.canSaveNickname(draft: nicknameDraft, stored: nickname)
     }
 
-    /// Remove nickname is shown only while one is set.
+    /// Remove nickname is shown only while one is set (drawn disabled, never hidden, while a write is in flight).
     var canRemoveNickname: Bool {
         nickname != nil
     }
@@ -114,15 +117,21 @@ public extension ContactProfileModel {
         return writeNickname(nil)
     }
 
-    private func writeNickname(_ value: String?) -> Task<Void, Never> {
+    /// The one write path (Save, Return in the field, Remove): refused (nil) while a write is in flight, so a pending
+    /// write is never fired twice; `isWritingNickname` is cleared once the seam returns or throws.
+    private func writeNickname(_ value: String?) -> Task<Void, Never>? {
+        guard !isWritingNickname else { return nil }
+        isWritingNickname = true
         nicknameFailed = false
         let messaging = conversation.messaging
         let conversationID = conversation.conversationID
         return Task { [weak self] in
             do {
                 try await messaging.setNickname(conversationID: conversationID, nickname: value)
+                self?.isWritingNickname = false
                 self?.isEditingNickname = false
             } catch {
+                self?.isWritingNickname = false
                 self?.nicknameFailed = true
             }
         }
