@@ -13,6 +13,8 @@ final class IncomingSoundCue {
     let applicationIsActive: @MainActor () -> Bool
     let clock: @Sendable () -> ContinuousClock.Instant
     var lastPlayed: ContinuousClock.Instant?
+    /// The newest started cue decision; each one waits for the one before it, so they run in arrival order.
+    var pending: Task<Void, Never>?
 
     init(
         sounds: (any MessageSounding)?,
@@ -33,13 +35,16 @@ final class IncomingSoundCue {
         #endif
     }
 
+    /// Whether a cue played within `window` of now (nothing recorded).
+    func isCoalesced(window: Duration) -> Bool {
+        guard let lastPlayed else { return false }
+        return lastPlayed.duration(to: clock()) < window
+    }
+
     /// Admits a cue now unless one played within `window`, recording the admitted one.
     func admit(window: Duration) -> Bool {
-        let now = clock()
-        if let lastPlayed, lastPlayed.duration(to: now) < window {
-            return false
-        }
-        lastPlayed = now
+        guard !isCoalesced(window: window) else { return false }
+        lastPlayed = clock()
         return true
     }
 }
@@ -86,9 +91,28 @@ extension DeliveryModel {
         }.value
     }
 
+    /// Starts the cue decision for `messageID` WITHOUT awaiting it: `DeliveryCoordinator.process` awaits `onNewText`
+    /// before it acks, so the cue's database read must never hold the ack or the drain. A cue inside the window is
+    /// dropped here, before any read.
+    func startIncomingSound(messageID: String) {
+        guard soundCue.sounds != nil, !soundCue.isCoalesced(window: Self.incomingSoundWindow) else { return }
+        let previous = soundCue.pending
+        soundCue.pending = Task { [weak self] in
+            await previous?.value
+            await self?.playIncomingSoundIfEligible(messageID: messageID)
+        }
+    }
+
+    /// Waits until every cue decision started so far has finished (tests wait on it instead of a sleep).
+    func incomingSoundSettled() async {
+        await soundCue.pending?.value
+    }
+
     /// Plays the incoming cue for `messageID` when every condition above holds.
     func playIncomingSoundIfEligible(messageID: String) async {
-        guard let sounds = soundCue.sounds, let parts, isActiveForSound else { return }
+        guard let sounds = soundCue.sounds, let parts, isActiveForSound,
+              !soundCue.isCoalesced(window: Self.incomingSoundWindow)
+        else { return }
         let messages = parts.messages
         let localAci = parts.localAci
         let inputs = await Self.soundInputs(

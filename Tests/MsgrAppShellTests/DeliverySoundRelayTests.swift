@@ -134,6 +134,7 @@ final class DeliverySoundRelayTests: XCTestCase {
         delivery.foreground()
 
         await fulfillment(of: [counter.drained, played], timeout: 30)
+        await delivery.incomingSoundSettled()
         XCTAssertEqual(counter.newTexts, 5, "all five texts reached the production onNewText signal")
         XCTAssertEqual(sounds.incomingCount, 1, "five messages within one second must sound exactly once")
     }

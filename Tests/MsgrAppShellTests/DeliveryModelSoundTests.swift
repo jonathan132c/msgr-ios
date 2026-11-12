@@ -187,6 +187,7 @@ final class DeliveryModelSoundTests: XCTestCase {
         let delivery = makeDelivery(fixture, sounds: sounds)
 
         await delivery.newText(messageID: messageID)
+        await delivery.incomingSoundSettled()
 
         XCTAssertEqual(sounds.incomingCount, 0, "a muted direct conversation sounded")
     }
@@ -210,6 +211,7 @@ final class DeliveryModelSoundTests: XCTestCase {
         let delivery = makeDelivery(fixture, sounds: sounds, clock: clock)
 
         await delivery.newText(messageID: plain)
+        await delivery.incomingSoundSettled()
         XCTAssertEqual(sounds.incomingCount, 0, "a muted group without a mention sounded")
 
         clock.advance(.seconds(2))
@@ -228,6 +230,7 @@ final class DeliveryModelSoundTests: XCTestCase {
         delivery.background()
 
         await delivery.newText(messageID: messageID)
+        await delivery.incomingSoundSettled()
 
         XCTAssertEqual(sounds.incomingCount, 0, "a backgrounded app played the in-app cue")
         XCTAssertEqual(notifier.messageIDs, [messageID], "the background banner (with its system sound) is unchanged")
@@ -242,6 +245,7 @@ final class DeliveryModelSoundTests: XCTestCase {
         let delivery = makeDelivery(fixture, sounds: sounds, application: application)
 
         await delivery.newText(messageID: messageID)
+        await delivery.incomingSoundSettled()
 
         XCTAssertEqual(sounds.incomingCount, 0, "UIApplication was not .active, yet the cue played")
     }
@@ -254,6 +258,7 @@ final class DeliveryModelSoundTests: XCTestCase {
         let delivery = makeDelivery(fixture, sounds: sounds, appLock: lock)
 
         await delivery.newText(messageID: messageID)
+        await delivery.incomingSoundSettled()
         XCTAssertEqual(sounds.incomingCount, 0, "a locked app played the cue")
 
         await lock.unlock()
@@ -270,11 +275,13 @@ final class DeliveryModelSoundTests: XCTestCase {
         let lockedSounds = RecordingMessageSounds()
         let locked = makeDelivery(fixture, sounds: lockedSounds, storedAppLock: { true })
         await locked.newText(messageID: messageID)
+        await locked.incomingSoundSettled()
         XCTAssertEqual(lockedSounds.incomingCount, 0, "the stored App lock flag was ignored")
 
         let unreadableSounds = RecordingMessageSounds()
         let unreadable = makeDelivery(fixture, sounds: unreadableSounds, storedAppLock: { nil })
         await unreadable.newText(messageID: messageID)
+        await unreadable.incomingSoundSettled()
         XCTAssertEqual(unreadableSounds.incomingCount, 0, "an unreadable lock flag must fail closed (silent)")
     }
 
@@ -289,6 +296,7 @@ final class DeliveryModelSoundTests: XCTestCase {
         for index in 0 ..< 3 {
             let messageID = try storeText(fixture, body: "Message \(index)")
             await delivery.newText(messageID: messageID)
+            await delivery.incomingSoundSettled()
             clock.advance(.milliseconds(300))
         }
         XCTAssertEqual(sounds.incomingCount, 1, "a drain inside one second sounds once")
@@ -296,6 +304,7 @@ final class DeliveryModelSoundTests: XCTestCase {
         clock.advance(.seconds(1))
         let later = try storeText(fixture, body: "Later")
         await delivery.newText(messageID: later)
+        await delivery.incomingSoundSettled()
         XCTAssertEqual(sounds.incomingCount, 2, "a message after the window sounds again")
     }
 
