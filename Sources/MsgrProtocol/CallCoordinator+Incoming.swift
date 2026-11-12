@@ -75,10 +75,14 @@ extension CallCoordinator {
 
     /// The answer to this device's ringing offer: set it, then the candidates it trickled meanwhile.
     private func receiveAnswer(_ signal: IncomingCallSignal) async {
-        guard isActive(signal), let call = active, call.session.direction == .outgoing,
-              !call.remoteDescriptionSet, let sdp = signal.content.sdp, let peer = call.peer
+        guard isActive(signal), var call = active, call.session.direction == .outgoing,
+              !call.answerReceived, !call.remoteDescriptionSet, let sdp = signal.content.sdp, let peer = call.peer
         else { return }
         let callId = call.session.callId
+        call.answerReceived = true
+        active = call
+        await stopRingback(callId)
+        guard active?.session.callId == callId else { return }
         setPhase(.connecting, callId: callId)
         do {
             try await peer.setRemoteDescription(sdp, isOffer: false)

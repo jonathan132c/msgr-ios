@@ -147,6 +147,33 @@ final class CallModelTests: XCTestCase {
         XCTAssertEqual(call.phase, .ended)
     }
 
+    func testRingbackReportsActualPlaybackAndCannotReturnAfterConnectionOrEnd() async {
+        for isVideo in [true, false] {
+            let call = model(isVideo: isVideo)
+            XCTAssertFalse(call.isRingbackPlaying, "an outgoing phase alone must not claim playback")
+            call.apply(.ringback(true))
+            XCTAssertTrue(call.isRingbackPlaying)
+            call.apply(.phase(.connecting))
+            XCTAssertTrue(call.isRingbackPlaying, "WebRTC connecting may precede an answer")
+            call.apply(.ringback(false))
+            XCTAssertFalse(call.isRingbackPlaying)
+            call.apply(.ringback(true))
+            call.apply(.phase(.connected))
+            call.apply(.ringback(true))
+            XCTAssertFalse(call.isRingbackPlaying)
+            call.apply(.ended)
+            call.apply(.ringback(true))
+            XCTAssertFalse(call.isRingbackPlaying)
+        }
+        let incoming = model(direction: .incoming)
+        incoming.apply(.ringback(true))
+        XCTAssertFalse(incoming.isRingbackPlaying)
+        let localEnd = model()
+        localEnd.apply(.ringback(true))
+        await localEnd.end()
+        XCTAssertFalse(localEnd.isRingbackPlaying)
+    }
+
     // MARK: MSGR-8.4-IOS
 
     /// The camera reads on ONLY on the coordinator's word: a tap asks, and the state stays off until `.camera(.on)`.

@@ -128,13 +128,14 @@ public final class CallPresentation {
         stopped = true
         subscription?.cancel()
         subscription = nil
-        screen = nil
-        minimized = false
         if Self.current === self {
             Self.current = nil
         }
         CallStack.remove(coordinator: coordinator)
         await coordinator.shutdown()
+        screen?.apply(.ended)
+        screen = nil
+        minimized = false
     }
 
     deinit { subscription?.cancel() }
@@ -151,16 +152,14 @@ public final class CallPresentation {
             screen(for: callId)?.apply(.transport(transport))
         case let .muted(callId, muted):
             screen(for: callId)?.apply(.muted(muted))
+        case let .ringback(callId, playing):
+            screen(for: callId)?.apply(.ringback(playing))
         case let .camera(callId, camera):
             screen(for: callId)?.apply(.camera(camera))
         case let .facing(callId, facing):
             screen(for: callId)?.apply(.facing(facing))
         case let .ended(callId, _):
-            guard let model = screen(for: callId) else { return }
-            model.apply(.ended)
-            // MSGR-8.6-IOS: one `.ended` clears BOTH presentations — the full-screen call and the banner.
-            screen = nil
-            minimized = false
+            dismiss(callId)
         case .missed:
             // Nothing is presented for a missed call; the stack's `CallHistoryRecorder` (MSGR-8.8-IOS) persists it.
             break
@@ -169,6 +168,14 @@ public final class CallPresentation {
 
     private func screen(for callId: String) -> CallModel? {
         screen?.id == callId ? screen : nil
+    }
+
+    private func dismiss(_ callId: String) {
+        guard let model = screen(for: callId) else { return }
+        model.apply(.ended)
+        // MSGR-8.6-IOS: one `.ended` clears BOTH presentations — the full-screen call and the banner.
+        screen = nil
+        minimized = false
     }
 
     private func present(_ session: CallSession) {

@@ -179,6 +179,8 @@ final class CallWiringTests: XCTestCase {
         let delivered = try XCTUnwrap(handler as? CallCoordinator, "live delivery drops call steps")
         XCTAssertTrue(delivered === presentation.coordinator, "delivery and the call screen use different coordinators")
         XCTAssertTrue(delivered === environment.callStack(credential: fixture.credential).coordinator)
+        let ringback = await delivered.ringback
+        XCTAssertTrue(ringback is InstalledCallRingback, "production bypasses the installed media player")
         XCTAssertTrue(CallPresentation.current === presentation)
     }
 
@@ -244,14 +246,103 @@ final class CallWiringTests: XCTestCase {
         XCTAssertEqual(peers.peer.closeCount, 1)
     }
 
-    private func makePresentation(peers: ScriptablePeers) -> (CallCoordinator, CallPresentation) {
+    func testRingbackStopsBeforeDismissalForDeclineBusyRemoteTimeoutAndCallerHangup() async throws {
+        for video in [false, true] {
+            for exit in ["decline", "busy", "remote-timeout", "caller"] {
+                let gate = CallTestGate()
+                let player = RecordingCallRingback(stopGate: gate)
+                let (coordinator, presentation) = makePresentation(peers: ScriptablePeers(), ringback: player)
+                addTeardownBlock {
+                    gate.release()
+                    await presentation.stop()
+                }
+                if video {
+                    try await presentation.startVideoCall(conversationID: "mara")
+                } else {
+                    try await presentation.startVoiceCall(conversationID: "mara")
+                }
+                await fulfillment(of: [player.started], timeout: 5)
+                try await waitFor("actual ringback in the screen") { presentation.screen?.isRingbackPlaying == true }
+                let model = try XCTUnwrap(presentation.screen)
+                presentation.minimize()
+                XCTAssertTrue(presentation.banner === model)
+                presentation.restore()
+                XCTAssertTrue(presentation.presented === model)
+                XCTAssertEqual(player.startCount, 1, "restore started another tone")
+                presentation.minimize()
+                let signal = try CallKitFixture.step(
+                    exit == "busy" ? .busy : .hangup, callId: model.id,
+                    reason: exit == "remote-timeout" ? "timeout" : nil, clock: TestClock()
+                )
+                let ending = Task {
+                    if exit == "caller" {
+                        await coordinator.hangup(callId: model.id)
+                    } else {
+                        await coordinator.receive(signal)
+                    }
+                }
+                await fulfillment(of: [player.stopping], timeout: 5)
+                XCTAssertEqual(player.live, [model.id])
+                XCTAssertTrue(presentation.banner === model, "dismissed before native stop completed")
+                gate.release()
+                await ending.value
+                try await waitFor("screen and banner dismissed after stop") { presentation.screen == nil }
+                XCTAssertNil(presentation.banner)
+                XCTAssertNil(presentation.presented)
+                XCTAssertFalse(presentation.minimized)
+                XCTAssertFalse(model.isRingbackPlaying)
+                XCTAssertTrue(player.live.isEmpty)
+                await presentation.stop()
+            }
+        }
+    }
+
+    func testAccountShutdownStopsRingbackBeforeRemovingTheScreen() async throws {
+        let gate = CallTestGate()
+        let player = RecordingCallRingback(stopGate: gate)
+        let (_, presentation) = makePresentation(peers: ScriptablePeers(), ringback: player)
+        addTeardownBlock {
+            gate.release()
+            await presentation.stop()
+        }
+        try await presentation.startVoiceCall(conversationID: "mara")
+        await fulfillment(of: [player.started], timeout: 5)
+        try await waitFor("ringback before shutdown") { presentation.screen?.isRingbackPlaying == true }
+        let model = try XCTUnwrap(presentation.screen)
+        let shutdown = Task { await presentation.stop() }
+        await fulfillment(of: [player.stopping], timeout: 5)
+        XCTAssertTrue(presentation.screen === model)
+        gate.release()
+        await shutdown.value
+        XCTAssertNil(presentation.screen)
+        XCTAssertFalse(model.isRingbackPlaying)
+        XCTAssertTrue(player.live.isEmpty)
+    }
+
+    func testInstalledRingbackResolvesMediaAtUseTime() async {
+        let slot = LateRingbackSlot()
+        let installed = InstalledCallRingback(resolve: { slot.resolve() })
+        let player = RecordingCallRingback()
+        slot.install(player)
+        let (_, playback) = AsyncStream<Bool>.makeStream()
+        await installed.start(callId: "installed", video: true, playback: playback)
+        await fulfillment(of: [player.started], timeout: 5)
+        XCTAssertEqual(player.live, ["installed"])
+        await installed.stop(callId: "installed")
+        XCTAssertTrue(player.live.isEmpty)
+    }
+
+    private func makePresentation(
+        peers: ScriptablePeers, ringback: any CallRingbackPlaying = UnavailableCallRingback()
+    ) -> (CallCoordinator, CallPresentation) {
         let coordinator = CallCoordinator(
             signaling: SilentSignaling(),
             peers: peers,
             configuration: { video in
                 PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
             },
-            camera: GrantedCamera()
+            camera: GrantedCamera(),
+            ringback: ringback
         )
         let presentation = CallPresentation(
             coordinator: coordinator,
@@ -271,5 +362,18 @@ final class CallWiringTests: XCTestCase {
             }
             try await Task.sleep(for: .milliseconds(10))
         }
+    }
+}
+
+private final class LateRingbackSlot: @unchecked Sendable {
+    private let lock = NSLock()
+    private var installed: (any CallRingbackPlaying)?
+
+    func resolve() -> any CallRingbackPlaying {
+        lock.withLock { installed ?? UnavailableCallRingback() }
+    }
+
+    func install(_ player: any CallRingbackPlaying) {
+        lock.withLock { installed = player }
     }
 }

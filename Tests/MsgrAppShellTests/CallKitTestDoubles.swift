@@ -316,7 +316,8 @@ enum CallKitFixture {
     static func coordinator(
         signaling: RecordingCallSignaling,
         peers: InertCallPeers,
-        clock: TestClock
+        clock: TestClock,
+        ringback: any CallRingbackPlaying = UnavailableCallRingback()
     ) -> CallCoordinator {
         CallCoordinator(
             signaling: signaling,
@@ -325,12 +326,63 @@ enum CallKitFixture {
                 PeerConnectionConfiguration(iceServers: [], iceTransportPolicy: .relay, video: video)
             },
             camera: GrantedCallCamera(),
+            ringback: ringback,
             clock: PreKeyClock { clock.now }
         )
     }
 
     static func newCallId() -> String {
         UUID().uuidString.lowercased()
+    }
+}
+
+/// Reports actual playback through the same adapter contract as the iOS player, with a controlled stop boundary.
+final class RecordingCallRingback: CallRingbackPlaying, @unchecked Sendable {
+    let started = XCTestExpectation(description: "shell fake confirms repeating playback")
+    let stopping = XCTestExpectation(description: "shell stop reached the native boundary")
+    let stopGate: CallTestGate?
+    private let lock = NSLock()
+    private var playing: Set<String> = []
+    private var invalidated: Set<String> = []
+    private var continuations: [String: AsyncStream<Bool>.Continuation] = [:]
+    private var starts = 0
+
+    init(stopGate: CallTestGate? = nil) {
+        self.stopGate = stopGate
+    }
+
+    var live: Set<String> {
+        lock.withLock { playing }
+    }
+
+    var startCount: Int {
+        lock.withLock { starts }
+    }
+
+    func start(callId: String, video _: Bool, playback: AsyncStream<Bool>.Continuation) async {
+        lock.withLock {
+            guard !invalidated.contains(callId) else {
+                playback.finish()
+                return
+            }
+            starts += 1
+            playing.insert(callId)
+            continuations[callId] = playback
+            playback.yield(true)
+            started.fulfill()
+        }
+    }
+
+    func stop(callId: String) async {
+        lock.withLock { _ = invalidated.insert(callId) }
+        stopping.fulfill()
+        await stopGate?.wait()
+        lock.withLock {
+            playing.remove(callId)
+            continuations[callId]?.yield(false)
+            continuations[callId]?.finish()
+            continuations[callId] = nil
+        }
     }
 }
 

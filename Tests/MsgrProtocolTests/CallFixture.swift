@@ -271,6 +271,7 @@ enum CallFixture {
         peers: FakePeerFactory,
         alwaysRelay: Bool = false,
         camera: ScriptedCamera = ScriptedCamera(true),
+        ringback: any CallRingbackPlaying = UnavailableCallRingback(),
         clock: PreKeyClock = .system
     ) async -> (coordinator: CallCoordinator, recorder: RecordingCallHandler) {
         party.server.on(turnRoute, .json(200, turnJSON))
@@ -282,6 +283,7 @@ enum CallFixture {
                 alwaysRelay: { alwaysRelay }
             ),
             camera: camera,
+            ringback: ringback,
             clock: clock
         )
         let recorder = RecordingCallHandler(forwardingTo: coordinator)

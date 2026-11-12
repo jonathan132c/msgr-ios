@@ -24,6 +24,8 @@ public enum CallScreenUpdate: Equatable, Sendable {
     case phase(CallPhase)
     case transport(CallTransportState)
     case muted(Bool)
+    /// Actual outgoing progress audio, forwarded by the shell from the native player.
+    case ringback(Bool)
     /// MSGR-8.4-IOS: the outgoing camera is on, off or denied.
     case camera(CallCameraState)
     /// MSGR-8.4-IOS: the capture camera changed (Flip camera).

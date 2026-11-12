@@ -23,20 +23,43 @@
         }
     }
 
-    /// The shared `RTCAudioSession`: play-and-record in voice-chat mode while a call is up (moved here from
+    /// The shared `RTCAudioSession`: play-and-record in voice/video-chat mode while a call is up (moved here from
     /// WebRTCPeerConnector.swift). MSGR-8.5-IOS: once CallKit owns the audio session (`useSystemActivation`), WebRTC
     /// runs in manual-audio mode — the app never activates or deactivates the session itself, and call audio is
     /// enabled only from CallKit's `didActivate` until its `didDeactivate` or the call's end. Nothing here logs.
     enum WebRTCAudio {
         static let ownership = CallAudioSessionOwnership(activate: { activate() }, deactivate: { deactivate() })
+        static let ringback = WebRTCRingbackPlayer(ownership: ownership, configure: { try configure(video: $0) })
         private static let systemOwned = SystemOwnership()
+
+        /// Defaults follow the call kind without overriding an explicitly selected Bluetooth/wired route.
+        static func configure(video: Bool) throws {
+            let session = RTCAudioSession.sharedInstance()
+            session.lockForConfiguration()
+            defer { session.unlockForConfiguration() }
+            let policy = routing(video: video)
+            // The audio unit reapplies this configuration when it starts. Keep its defaults aligned with local
+            // playback, so enabling WebRTC cannot silently move a voice call's ringback onto the speaker.
+            let configuration = RTCAudioSessionConfiguration.webRTC()
+            configuration.category = AVAudioSession.Category.playAndRecord.rawValue
+            configuration.mode = policy.mode.rawValue
+            configuration.categoryOptions = policy.options
+            RTCAudioSessionConfiguration.setWebRTC(configuration)
+            let native = AVAudioSession.sharedInstance()
+            guard native.category != .playAndRecord || native.mode != policy.mode
+                || native.categoryOptions != policy.options else { return }
+            try session.setCategory(.playAndRecord, with: policy.options)
+            try session.setMode(policy.mode)
+        }
+
+        static func routing(video: Bool) -> (mode: AVAudioSession.Mode, options: AVAudioSession.CategoryOptions) {
+            (video ? .videoChat : .voiceChat, video ? [.allowBluetooth, .defaultToSpeaker] : [.allowBluetooth])
+        }
 
         static func activate() {
             let session = RTCAudioSession.sharedInstance()
             session.lockForConfiguration()
             defer { session.unlockForConfiguration() }
-            try? session.setCategory(.playAndRecord, with: [.allowBluetooth])
-            try? session.setMode(.voiceChat)
             if !systemOwned.isOn {
                 try? session.setActive(true)
             }
@@ -53,6 +76,7 @@
         /// CallKit owns activation from now on: manual audio, off until `systemActivated`.
         static func useSystemActivation() {
             guard systemOwned.turnOn() else { return }
+            ringback.setAudioAvailable(false)
             let session = RTCAudioSession.sharedInstance()
             session.useManualAudio = true
             session.isAudioEnabled = false
@@ -62,15 +86,18 @@
             let session = RTCAudioSession.sharedInstance()
             session.audioSessionDidActivate(AVAudioSession.sharedInstance())
             session.isAudioEnabled = true
+            ringback.setAudioAvailable(true)
         }
 
         static func systemDeactivated() {
+            ringback.setAudioAvailable(false)
             let session = RTCAudioSession.sharedInstance()
             session.audioSessionDidDeactivate(AVAudioSession.sharedInstance())
             session.isAudioEnabled = false
         }
 
         static func stopCallAudio() {
+            ringback.stopCallAudio()
             RTCAudioSession.sharedInstance().isAudioEnabled = false
         }
 

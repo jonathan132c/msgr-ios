@@ -26,6 +26,8 @@ public final class CallModel: Identifiable {
     public private(set) var phase: CallPhase
     public private(set) var transport: CallTransportState = .unknown
     public private(set) var isMuted = false
+    /// True only while the media stack reports the repeating outgoing progress tone playing.
+    public private(set) var isRingbackPlaying = false
     /// The outgoing camera as the coordinator last reported it. Starts `.off` and becomes `.on` ONLY on the
     /// coordinator's word, so a pending or denied permission never shows an active camera.
     public private(set) var camera: CallCameraState = .off
@@ -63,15 +65,14 @@ public final class CallModel: Identifiable {
     public func apply(_ update: CallScreenUpdate) {
         switch update {
         case let .phase(next):
-            guard phase != .ended else { return }
-            phase = next
-            if next == .connected, connectedAt == nil {
-                connectedAt = now()
-            }
+            applyPhase(next)
         case let .transport(state):
             transport = state
         case let .muted(muted):
             isMuted = muted
+        case let .ringback(playing):
+            guard phase != .ended, phase != .connected, direction == .outgoing else { return }
+            isRingbackPlaying = playing
         case let .camera(state):
             guard isVideo else { return }
             camera = state
@@ -79,7 +80,19 @@ public final class CallModel: Identifiable {
             guard isVideo else { return }
             facing = next
         case .ended:
+            isRingbackPlaying = false
             phase = .ended
+        }
+    }
+
+    private func applyPhase(_ next: CallPhase) {
+        guard phase != .ended else { return }
+        phase = next
+        if next == .connected || next == .ended {
+            isRingbackPlaying = false
+        }
+        if next == .connected, connectedAt == nil {
+            connectedAt = now()
         }
     }
 
@@ -113,6 +126,7 @@ public final class CallModel: Identifiable {
     /// End (or decline) the call.
     public func end() async {
         await controls.end()
+        isRingbackPlaying = false
         phase = .ended
     }
 
