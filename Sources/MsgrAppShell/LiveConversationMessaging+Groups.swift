@@ -87,7 +87,8 @@ extension LiveConversationMessaging: GroupManaging {
     func mentions(conversationID: String) async throws -> [GroupMessageMatch] {
         let snapshot = try resolve().groups.info(conversationID: conversationID, localAci: credential.aci)
         guard let own = snapshot.members.first(where: \.isSelf)?.name else { return [] }
-        return try matches(conversationID: conversationID) { $0.localizedCaseInsensitiveContains("@\(own)") }
+        // The one mention rule, shared with the in-app incoming sound (MSGR-20.8-IOS).
+        return try matches(conversationID: conversationID) { IncomingSoundContext.mentions($0, ownName: own) }
     }
 
     /// New group: creates it with this account as its only admin and turns its invite link on. Returns the group

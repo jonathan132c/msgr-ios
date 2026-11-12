@@ -25,6 +25,8 @@ protocol NewMessageNotifying: Sendable {
 ///   to open is retried on the next trigger. A DEBUG UI-test launch builds no `DeliveryModel` at all (no network).
 /// - 4409 (another connection for this device) is terminal for the process: `state` becomes `.signedInElsewhere` and
 ///   nothing reconnects.
+/// - MSGR-20.8-IOS: while the app is active an eligible new message plays the in-app incoming cue (`MessageSounding`,
+///   at most once per second; DeliveryModel+Sounds.swift) — never a banner.
 /// - A new text posts a local notification only while the app is not active (checked again after the title lookup,
 ///   which reads the database off the main actor); the notification carries the conversation's title (or "Unknown")
 ///   and, as its body, the literal "New message" unless a preview is allowed. During a push wake a conversation title
@@ -89,16 +91,18 @@ final class DeliveryModel {
 
     @ObservationIgnored private let client: MsgrClient
     @ObservationIgnored private let messagePreviews: @Sendable () -> Bool?
-    @ObservationIgnored private let storedAppLock: @Sendable () -> Bool?
+    @ObservationIgnored let storedAppLock: @Sendable () -> Bool?
     @ObservationIgnored private let makeParts: @Sendable (Hooks) throws -> Parts
     @ObservationIgnored private let notifier: (any NewMessageNotifying)?
     @ObservationIgnored private let authorizer: (any NotificationAuthorizing)?
     @ObservationIgnored private let registerForPush: @MainActor () -> Void
     @ObservationIgnored private let sleep: UploadBackoff.Sleeper
-    @ObservationIgnored private var parts: Parts?
+    @ObservationIgnored private(set) var parts: Parts?
     /// Live delivery's download passes, one at a time; nil until `parts` has a downloader.
     @ObservationIgnored private var downloads: DownloadPassCoalescer?
-    @ObservationIgnored private var isAppActive = false
+    @ObservationIgnored private(set) var isAppActive = false
+    /// MSGR-20.8-IOS: the in-app incoming cue's player, application state and coalescing (DeliveryModel+Sounds.swift).
+    @ObservationIgnored let soundCue: IncomingSoundCue
     /// A foreground visit can change privacy settings while a notification lookup is suspended.
     @ObservationIgnored private var foregroundRevision: UInt64 = 0
     @ObservationIgnored private var askedForNotifications = false
@@ -132,6 +136,8 @@ final class DeliveryModel {
     /// coordinator; `authorizer` reads and requests notification permission; `registerForPush` asks the system for an
     /// APNs token (UIKit only); `sleep` paces the token retry (tests inject one). `messagePreviews` / `storedAppLock`
     /// read the stored settings off the main actor, nil when unreadable (the defaults: never a preview, MSGR-4.10-IOS).
+    /// MSGR-20.8-IOS: `sounds` plays the in-app incoming cue (none: silent); `applicationIsActive` reads the
+    /// application's state (`UIApplication.shared.applicationState == .active`); `soundClock` paces its coalescing.
     init(
         client: MsgrClient,
         makeParts: @escaping @Sendable (Hooks) throws -> Parts,
@@ -140,7 +146,10 @@ final class DeliveryModel {
         registerForPush: @escaping @MainActor () -> Void = {},
         sleep: @escaping UploadBackoff.Sleeper = UploadBackoff.taskSleep,
         messagePreviews: @escaping @Sendable () -> Bool? = { nil },
-        storedAppLock: @escaping @Sendable () -> Bool? = { nil }
+        storedAppLock: @escaping @Sendable () -> Bool? = { nil },
+        sounds: (any MessageSounding)? = nil,
+        applicationIsActive: @escaping @MainActor () -> Bool = IncomingSoundCue.liveApplicationIsActive,
+        soundClock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
         self.client = client
         self.makeParts = makeParts
@@ -150,6 +159,7 @@ final class DeliveryModel {
         self.sleep = sleep
         self.messagePreviews = messagePreviews
         self.storedAppLock = storedAppLock
+        soundCue = IncomingSoundCue(sounds: sounds, applicationIsActive: applicationIsActive, clock: soundClock)
     }
 
     // MARK: - Lifecycle
@@ -186,21 +196,6 @@ final class DeliveryModel {
     /// The last foreground's profile work, for callers that must wait for it.
     var pendingProfileLifecycle: Task<Void, Never>? {
         profileLifecycle
-    }
-
-    /// The first-foreground permission request: only while undetermined, so a decided choice (an upgraded build-8
-    /// account's included) is never re-requested.
-    nonisolated static func requestIfUndetermined(_ authorizer: any NotificationAuthorizing) async {
-        guard await authorizer.status() == .notDetermined else { return }
-        _ = await authorizer.requestAlertSound()
-    }
-
-    /// One foreground's profile work: owed and stale peer fetches, the own profile's owed upload, discoverability.
-    nonisolated static func runProfileLifecycle(_ profiles: ProfileHub.Parts) async {
-        await profiles.refresher.refreshPending()
-        await profiles.refresher.refreshStale(olderThan: ProfileHub.staleAfter)
-        _ = try? await profiles.manager.uploadIfNeeded()
-        await profiles.discoverability.syncIfNeeded()
     }
 
     /// The app entered the background: the socket closes after the 10 s grace.
@@ -293,15 +288,6 @@ final class DeliveryModel {
         return false
     }
 
-    /// Worth retrying: no response, a missing credential, 408, 429 or any 5xx.
-    nonisolated static func isTransient(_ error: MsgrAPIError) -> Bool {
-        switch error {
-        case .transport, .rateLimited: true
-        case let .http(status, _): status == 408 || status >= 500
-        default: false
-        }
-    }
-
     /// Records the server's confirmation of `token` on `platform`, unless a newer token replaced it meanwhile.
     private func confirm(_ token: Data, platform: String) {
         if platform == PushTokenRequest.apnsVoIP {
@@ -363,7 +349,18 @@ final class DeliveryModel {
     /// MSGR-4.20/4.24-IOS: during an alert push's drain the banner is posted whether or not a preview is allowed, since
     /// the extension shows nothing, with no sound, for a message this drain stored first (an Undecryptable or
     /// Unsupported row too: "New message"); one the extension showed itself (`wasExtensionNotified`) gets no banner.
+    /// MSGR-20.8-IOS: while the app is active the eligible message plays the in-app incoming cue instead
+    /// (DeliveryModel+Sounds.swift), independent of the banner path below — started, never awaited here, so its
+    /// database read cannot hold the coordinator's ack or the drain.
     func newText(messageID: String) async {
+        if isAppActive {
+            startIncomingSound(messageID: messageID)
+        }
+        await notifyInBackground(messageID: messageID)
+    }
+
+    /// The banner path of `newText`: only while the app is not active.
+    private func notifyInBackground(messageID: String) async {
         guard !isAppActive, let notifier, let parts else { return }
         let revision = foregroundRevision
         let messages = parts.messages
