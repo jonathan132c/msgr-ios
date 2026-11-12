@@ -19,10 +19,15 @@ contract_gate.py run against this round's candidate consumer record:
      required-field removal, wire-name mismatches, and the enum / optional / nullable boundaries of
      members.role, permissions.*, members, permissions, stateCiphertext, inviteLinkApproval and the groupKey
      key, plus unverifiable groupKey assertions (a missing and a malformed producer wire entry). Each states
-     its expected exit (1 = breaking and MSGR-6.5-IOS named; 2 = could not run, never a pass; 0 with severity
-     `dangerous` = a narrower producer enum, non-blocking).
+     its expected exit, severity and exact breaking consumers. Response role expansion breaks MSGR-6.5-IOS
+     (members.role is strict: a dropped unknown-role row marks the caller as left or a member as departed).
+     Expansion of each response permission passes for iOS only through its accepted-risk coercesUnknown (the
+     whole, possibly stale, stored permissions object is kept), and breaks registered MSGR-6.4-ANDROID.
+     Narrowing any response enum is non-blocking with
+     severity `dangerous`. PATCH enum assertions remain strict. Exit 2 means could not run, never compatibility.
   4. A `--publish` of MSGR-6.5-IOS on a SECOND isolated copy, read back through Lane.contract and compared
-     with the candidate, then both producers re-gated against that stored record.
+     with the candidate, then both producers re-gated against that stored record. All consumers resolved after
+     publication are labelled `registered-store`, with the published iOS bytes hashed from the read-back.
 
 Every receipt carries SHA-256 hashes of the exact producer record, consumer records and engine files that
 were checked (mock contracts reference no schema file; `referencedFiles` says so). The real publication is
@@ -57,6 +62,10 @@ PRODUCERS = {
     },
 }
 
+BOTH_CONSUMERS = ["MSGR-6.4-ANDROID", TICKET]
+RESPONSE = "msgr-server-group-record-response-v1"
+PERMISSION_FIELDS = ("addMembers", "sendMessages", "editInfo", "pinMessages")
+
 _PENDING_THEN_RECORD_PERMISSIONS = (
     "        - member\n        - pending\n      permissions:\n        name: permissions\n"
     "        nullable: false\n        optional: false\n")
@@ -71,113 +80,132 @@ _PATCH_PIN_THEN_STATE = (
     "        enum:\n        - admins\n        - members\n      stateCiphertext:\n        name: stateCiphertext\n"
     "        nullable: false\n        optional: true\n")
 
-# content-document-group-key's last two wire entries (unique: the sender-key document follows it).
+# content-document-group-key's last two wire entries, scoped to that interface.
 _GROUP_KEY_KEY_THEN_REVISION = (
     "      key:\n        name: key\n        nullable: false\n        optional: false\n"
-    "      revision:\n        name: revision\n        nullable: false\n        optional: false\n"
-    "- name: content-document-sender-key-distribution\n")
+    "      revision:\n        name: revision\n        nullable: false\n        optional: false\n")
 _GROUP_KEY_KIND = (
     "      kind:\n        name: kind\n        nullable: false\n        optional: false\n"
     "      groupId:\n        name: groupId\n        nullable: false\n        optional: false\n      key:\n")
 
 # side: "producer" edits the producer's stored record; "consumer" edits this round's candidate.
-# Each `from` must occur exactly once in the edited text.
+# Each `from` must occur exactly once in the named interface of the edited text.
 MUTATIONS = [
     {"scenario": "required-field removal (group record response drops stateCiphertext)",
      "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-group-record-response-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": "    - stateCiphertext\n    - inviteLinkApproval\n    wire:\n      id:\n",
      "to": "    - inviteLinkApproval\n    wire:\n      id:\n"},
     {"scenario": "wire-name mismatch (PATCH inviteLinkApproval serialized as invite_link_approval)",
      "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-patch-group-request-v1",
-     "expectedExit": 1,
-     "from": "      inviteLinkApproval:\n        name: inviteLinkApproval\n        nullable: false\n        optional: true\n"
-             "- name: msgr-server-group-record-response-v1\n",
-     "to": "      inviteLinkApproval:\n        name: invite_link_approval\n        nullable: false\n        optional: true\n"
-           "- name: msgr-server-group-record-response-v1\n"},
-    {"scenario": "enum boundary (group record members.role gains owner, which iOS cannot decode)",
-     "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-group-record-response-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
+     "from": "      inviteLinkApproval:\n        name: inviteLinkApproval\n        nullable: false\n        optional: true\n",
+     "to": "      inviteLinkApproval:\n        name: invite_link_approval\n        nullable: false\n        optional: true\n"},
+    {"scenario": "enum boundary (group record members.role gains owner; iOS drops unknown-role rows, so its own "
+                 "row reads as left and known members as departed)",
+     "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": RESPONSE,
+     "field": "members.role", "enumChange": "expansion",
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": [TICKET],
      "from": _PENDING_THEN_RECORD_PERMISSIONS,
      "to": _PENDING_THEN_RECORD_PERMISSIONS.replace("        - pending\n", "        - pending\n        - owner\n")},
     {"scenario": "enum boundary (PATCH permissions.pinMessages gains owners)",
      "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-patch-group-request-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": [TICKET],
      "from": _PATCH_PIN_THEN_STATE,
      "to": _PATCH_PIN_THEN_STATE.replace("        - members\n", "        - members\n        - owners\n")},
     {"scenario": "enum boundary, narrower producer (group record members.role stops emitting pending): "
                  "non-blocking, severity dangerous",
-     "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-group-record-response-v1",
-     "expectedExit": 0, "expectedSeverity": "dangerous",
+     "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": RESPONSE,
+     "field": "members.role", "enumChange": "narrowing",
+     "expectedExit": 0, "expectedSeverity": "dangerous", "expectedBreakingConsumers": [],
      "from": _PENDING_THEN_RECORD_PERMISSIONS,
      "to": _PENDING_THEN_RECORD_PERMISSIONS.replace("        - pending\n", "")},
     {"scenario": "optional boundary (group record permissions becomes optional; iOS decodes it as required)",
      "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-group-record-response-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": _PENDING_THEN_RECORD_PERMISSIONS,
      "to": _PENDING_THEN_RECORD_PERMISSIONS.replace("optional: false\n", "optional: true\n")},
     {"scenario": "optional boundary (group record stateCiphertext and inviteLinkApproval become optional)",
      "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-group-record-response-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": _RECORD_STATE_AND_APPROVAL,
      "to": _RECORD_STATE_AND_APPROVAL.replace("optional: false\n", "optional: true\n")},
     {"scenario": "nullable boundary (group record id nullable)",
      "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-group-record-response-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": "      id:\n        name: id\n        nullable: false\n",
      "to": "      id:\n        name: id\n        nullable: true\n"},
     {"scenario": "required-field removal (groupKey document drops key)",
      "side": "producer", "producer": "MSGR-6.2-ANDROID", "contract": "content-document-group-key",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": "    - kind\n    - groupId\n    - key\n    - revision\n",
      "to": "    - kind\n    - groupId\n    - revision\n"},
     {"scenario": "wire-name mismatch (groupKey groupId serialized as group_id)",
      "side": "producer", "producer": "MSGR-6.2-ANDROID", "contract": "content-document-group-key",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": "      groupId:\n        name: groupId\n        nullable: false\n        optional: false\n      key:\n",
      "to": "      groupId:\n        name: group_id\n        nullable: false\n        optional: false\n      key:\n"},
     {"scenario": "nullable boundary (groupKey key becomes nullable; iOS decodes it as non-null)",
      "side": "producer", "producer": "MSGR-6.2-ANDROID", "contract": "content-document-group-key",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": _GROUP_KEY_KEY_THEN_REVISION,
      "to": _GROUP_KEY_KEY_THEN_REVISION.replace("nullable: false\n", "nullable: true\n", 1)},
     {"scenario": "optional boundary (groupKey key becomes optional; iOS requires it present)",
      "side": "producer", "producer": "MSGR-6.2-ANDROID", "contract": "content-document-group-key",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": BOTH_CONSUMERS,
      "from": _GROUP_KEY_KEY_THEN_REVISION,
      "to": _GROUP_KEY_KEY_THEN_REVISION.replace("optional: false\n", "optional: true\n", 1)},
     {"scenario": "unverifiable assertion (groupKey producer publishes no wire entry for revision, which the "
                  "candidate asserts): could not run, exit 2, never a pass",
      "side": "producer", "producer": "MSGR-6.2-ANDROID", "contract": "content-document-group-key",
-     "expectedExit": 2,
+     "expectedExit": 2, "expectedSeverity": "unknown", "expectedBreakingConsumers": [],
      "from": _GROUP_KEY_KEY_THEN_REVISION,
      "to": _GROUP_KEY_KEY_THEN_REVISION.replace(
          "      revision:\n        name: revision\n        nullable: false\n        optional: false\n", "")},
     {"scenario": "unverifiable assertion (groupKey producer's kind wire entry is malformed): could not run, "
                  "exit 2, never a pass",
      "side": "producer", "producer": "MSGR-6.2-ANDROID", "contract": "content-document-group-key",
-     "expectedExit": 2,
+     "expectedExit": 2, "expectedSeverity": "unknown", "expectedBreakingConsumers": [],
      "from": _GROUP_KEY_KIND,
      "to": _GROUP_KEY_KIND.replace(
          "      kind:\n        name: kind\n        nullable: false\n        optional: false\n", "      kind: string\n")},
     {"scenario": "consumer enum boundary (candidate PATCH members.role drops pending, which the server accepts "
                  "and iOS sends)",
      "side": "consumer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-patch-group-request-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": [TICKET],
      "from": _PENDING_THEN_PATCH_PERMISSIONS,
      "to": _PENDING_THEN_PATCH_PERMISSIONS.replace("        - pending\n", "")},
     {"scenario": "consumer optional boundary (candidate asserts PATCH stateCiphertext is never omitted)",
      "side": "consumer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-patch-group-request-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": [TICKET],
      "from": "      stateCiphertext:\n        name: stateCiphertext\n        nullable: false\n        optional: true\n",
      "to": "      stateCiphertext:\n        name: stateCiphertext\n        nullable: false\n        optional: false\n"},
     {"scenario": "consumer wire-name mismatch (candidate decodes the record's inviteLinkApproval as "
                  "invite_link_approval)",
      "side": "consumer", "producer": "MSGR-1.14-SERVER", "contract": "msgr-server-group-record-response-v1",
-     "expectedExit": 1,
+     "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": [TICKET],
      "from": "      inviteLinkApproval:\n        name: inviteLinkApproval\n        nullable: false\n        optional: false\n",
      "to": "      inviteLinkApproval:\n        name: invite_link_approval\n        nullable: false\n        optional: false\n"},
 ]
+
+# Each permission is mutated independently; PATCH has the same wire entries and must not change here.
+for field in PERMISSION_FIELDS:
+    wire = (f"      permissions.{field}:\n        name: {field}\n"
+            "        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n")
+    MUTATIONS.extend([
+        {"scenario": f"enum boundary (group record permissions.{field} gains owners; iOS keeps stale stored "
+                     "permissions, an accepted risk)",
+         "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": RESPONSE,
+         "field": f"permissions.{field}", "enumChange": "expansion",
+         "expectedExit": 1, "expectedSeverity": "breaking", "expectedBreakingConsumers": ["MSGR-6.4-ANDROID"],
+         "from": wire, "to": wire + "        - owners\n"},
+        {"scenario": f"enum boundary, narrower producer (group record permissions.{field} stops emitting members): "
+                     "non-blocking, severity dangerous",
+         "side": "producer", "producer": "MSGR-1.14-SERVER", "contract": RESPONSE,
+         "field": f"permissions.{field}", "enumChange": "narrowing",
+         "expectedExit": 0, "expectedSeverity": "dangerous", "expectedBreakingConsumers": [],
+         "from": wire, "to": wire.replace("        - members\n", "")},
+    ])
 
 
 def sha256(data):
@@ -189,6 +217,29 @@ def mutate(text, old, new):
     if at < 0 or text.find(old, at + 1) >= 0:
         raise SystemExit(f"mutation target not unique: {old!r}")
     return text[:at] + new + text[at + len(old):]
+
+
+def mutate_interface(text, name, old, new):
+    """Select one interface before enforcing a unique wire-field mutation target."""
+    header = f"- name: {name}\n"
+    start = text.find(header)
+    if start < 0 or text.find(header, start + len(header)) >= 0:
+        raise SystemExit(f"interface mutation target not unique: {name}")
+    end = text.find("\n- name: ", start + len(header))
+    if end < 0:
+        end = len(text)
+    else:
+        end += 1
+    return text[:start] + mutate(text[start:end], old, new) + text[end:]
+
+
+def matches_verdict(result, expected_exit, expected_severity, expected_breaking_consumers=()):
+    verdict = result["verdict"] or {}
+    return (result["exit"] == expected_exit
+            and verdict.get("severity") == expected_severity
+            and verdict.get("error") is (expected_exit == 2)
+            and verdict.get("breaking") is (expected_exit == 1)
+            and sorted(verdict.get("breaking_consumers", [])) == sorted(expected_breaking_consumers))
 
 
 def run(argv):
@@ -281,18 +332,21 @@ def main():
         (wt / PRODUCERS[key]["record"]).write_text(text, encoding="utf-8")
         return wt
 
-    def coverage(resolved, names, consumer_text):
+    def coverage(resolved, names, consumer_text, published=False):
         cov = {}
         for n in names:
             rows = []
             for k in resolved["names"][n]["consumers"]:
                 if k == TICKET:
-                    rows.append({"key": k, "coverage": "implemented-candidate-proposal", "record": CANDIDATE,
+                    rows.append({"key": k, "coverage": "registered-store" if published
+                                 else "implemented-candidate-proposal", "record": CANDIDATE,
                                  "sha256": sha256(consumer_text)})
                 else:
                     st = next((r for r in store if r["key"] == k), None)
+                    if st is None:
+                        raise SystemExit(f"{n}: resolved consumer {k} has no registered record")
                     rows.append({"key": k, "coverage": "registered-store",
-                                 "record": st["file"] if st else None, "sha256": st["sha256"] if st else None})
+                                 "record": st["file"], "sha256": st["sha256"]})
             cov[n] = rows
         return cov
 
@@ -318,13 +372,13 @@ def main():
             r = gate_run(iso, key, producer_dir(f"stored-{slug_of(key)}", key, producer_text[key]))
             v = r["verdict"] or {}
             scenarios.append({
-                "scenario": f"compatible: stored {key} record vs the implemented candidate", "expectedExit": 0,
+                "scenario": f"compatible: stored {key} record vs the implemented candidate",
+                "expectedExit": 0, "expectedSeverity": "safe", "expectedBreakingConsumers": [],
                 "countsAsEvidence": True,
                 "producer": {"key": key, "source": "registered-store", "record": spec["record"],
                              "sha256": sha256(producer_text[key])},
                 "consumers": coverage(resolved, spec["names"], candidate), **r,
-                "pass": r["exit"] == 0 and v.get("breaking") is False and v.get("error") is False
-                and checked_all(v, spec["names"])})
+                "pass": matches_verdict(r, 0, "safe") and checked_all(v, spec["names"])})
 
         # 3. deliberate mutations, each against its own isolated store
         for i, m in enumerate(MUTATIONS):
@@ -333,30 +387,28 @@ def main():
             if m["contract"] not in names:
                 raise SystemExit(f"{m['scenario']}: {m['contract']} is not produced by {key}")
             if m["side"] == "producer":
-                ptext, ctext = mutate(producer_text[key], m["from"], m["to"]), candidate
+                ptext = mutate_interface(producer_text[key], m["contract"], m["from"], m["to"])
+                ctext = candidate
                 inst = iso
             else:
-                ptext, ctext = producer_text[key], mutate(candidate, m["from"], m["to"])
+                ptext = producer_text[key]
+                ctext = mutate_interface(candidate, m["contract"], m["from"], m["to"])
                 inst = tmp / f"instance-consumer-mutant-{i}"
                 isolate(instance, inst, [(Path(CANDIDATE).name, ctext)])
             r = gate_run(inst, key, producer_dir(f"mutant-{i}", key, ptext))
             v = r["verdict"] or {}
-            if m["expectedExit"] == 1:
-                ok = r["exit"] == 1 and v.get("breaking") is True and TICKET in (v.get("breaking_consumers") or [])
-            elif m["expectedExit"] == 2:
-                ok = (r["exit"] == 2 and v.get("error") is True and v.get("breaking") is False
-                      and any(m["contract"] in d and "could not run" in d and TICKET in d
-                              for d in v.get("details") or []))
-            else:
-                ok = (r["exit"] == 0 and v.get("breaking") is False
-                      and v.get("severity") == m.get("expectedSeverity", v.get("severity")))
+            ok = matches_verdict(r, m["expectedExit"], m["expectedSeverity"], m["expectedBreakingConsumers"])
+            if m["expectedExit"] == 2:
+                ok = ok and any(m["contract"] in d and "could not run" in d and TICKET in d
+                                for d in v.get("details") or [])
             scenarios.append({
                 "scenario": m["scenario"], "expectedExit": m["expectedExit"],
-                **({"expectedSeverity": m["expectedSeverity"]} if "expectedSeverity" in m else {}),
+                "expectedSeverity": m["expectedSeverity"], "expectedBreakingConsumers": m["expectedBreakingConsumers"],
                 "countsAsEvidence": True,
                 "producer": {"key": key, "source": "mutant-of-stored-record" if m["side"] == "producer"
                              else "registered-store", "record": PRODUCERS[key]["record"], "sha256": sha256(ptext)},
                 "mutated": {"side": m["side"], "contract": m["contract"], "from": m["from"], "to": m["to"]},
+                **({"enumField": m["field"], "enumChange": m["enumChange"]} if "field" in m else {}),
                 "consumers": coverage(resolved, names, ctext), **r,
                 "pass": ok and checked_all(v, names)})
 
@@ -372,14 +424,15 @@ def main():
         untouched = all(any(a["file"] == s["file"] and a["sha256"] == s["sha256"] for a in after) for s in store)
         scenarios.append({
             "scenario": "contract_gate.py --publish of the candidate on an isolated copy of the store, read back",
-            "expectedExit": 0, "countsAsEvidence": True,
+            "expectedExit": 0, "expectedSeverity": "safe", "expectedBreakingConsumers": [], "countsAsEvidence": True,
             "consumer": {"key": TICKET, "source": "implemented-candidate-proposal", "record": CANDIDATE,
                          "sha256": sha256(candidate)}, **r,
             "readBack": {"record": CANDIDATE, "sha256": sha256(stored_text) if stored_text is not None else None,
                          "recordEqualsCandidate": back.get("record") == expected,
                          "consumerOf": {n: back["names"][n]["consumers"] for n in all_names},
                          "otherRecordsUnchanged": untouched},
-            "pass": r["exit"] == 0 and (r["verdict"] or {}).get("published") is True and stored_text is not None
+            "pass": matches_verdict(r, 0, "safe") and (r["verdict"] or {}).get("published") is True
+            and stored_text is not None
             and back.get("record") == expected and untouched
             and all(TICKET in back["names"][n]["consumers"] for n in all_names)})
         for key, spec in PRODUCERS.items():
@@ -387,13 +440,12 @@ def main():
             v = g["verdict"] or {}
             scenarios.append({
                 "scenario": f"stored {key} record vs the PUBLISHED MSGR-6.5-IOS record (read back from the store)",
-                "expectedExit": 0, "countsAsEvidence": True,
+                "expectedExit": 0, "expectedSeverity": "safe", "expectedBreakingConsumers": [], "countsAsEvidence": True,
                 "producer": {"key": key, "source": "registered-store", "record": spec["record"],
                              "sha256": sha256(producer_text[key])},
-                "consumers": {n: [{"key": TICKET, "coverage": "registered-store (rehearsal publish)",
-                                   "record": CANDIDATE, "sha256": sha256(stored_text or "")}] for n in spec["names"]},
+                "consumers": coverage(back, spec["names"], stored_text or "", published=True),
                 **g,
-                "pass": g["exit"] == 0 and v.get("breaking") is False and checked_all(v, spec["names"])})
+                "pass": matches_verdict(g, 0, "safe") and checked_all(v, spec["names"])})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
