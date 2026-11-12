@@ -55,7 +55,9 @@ final class IncomingSoundCue {
 ///   before AND after the off-main lookup (a background or inactive app gets no in-app sound; its banner keeps the
 ///   named system-notification sound, MSGR-20.7-IOS);
 /// - the app lock does not require authentication — the shell's live controller, else the stored App lock flag,
-///   failing CLOSED (an unreadable flag is locked, so silent), the same mapping as the preview gate;
+///   failing CLOSED (an unreadable flag is locked, so silent), the same mapping as the preview gate; a controller
+///   requiring authentication drops the message before any read, and the stored flag is read only without a
+///   controller (MSGR-11.147-IOS);
 /// - the conversation is eligible (`IncomingSoundContext.isSoundEligible`: unmuted, or a muted group mentioning the
 ///   current user);
 /// - no cue played in the last `incomingSoundWindow` on the injected clock — decided on the main actor at play time,
@@ -68,7 +70,8 @@ extension DeliveryModel {
     static let incomingSoundWindow: Duration = .seconds(1)
 
     /// What the cue decision needs from the database, read off the main actor: the message's sound context (nil for
-    /// an outgoing or gone message) and the stored App lock flag (nil when unreadable).
+    /// an outgoing or gone message) and the stored App lock flag (nil when unreadable, and nil when it was not read
+    /// because the shell's live controller decides — MSGR-11.147-IOS).
     struct SoundInputs: Equatable, Sendable {
         let context: IncomingSoundContext?
         let storedAppLock: Bool?
@@ -80,22 +83,28 @@ extension DeliveryModel {
     }
 
     /// Reads the cue inputs on a detached task: both are synchronous database reads that can wait behind an
-    /// envelope's write.
+    /// envelope's write. `storedAppLock` is nil when the caller already knows the stored flag is not needed (an
+    /// attached controller decides, MSGR-11.147-IOS), so that read is skipped and `SoundInputs.storedAppLock` is nil.
     nonisolated static func soundInputs(
         messageID: String,
-        storedAppLock: @escaping @Sendable () -> Bool?,
+        storedAppLock: (@Sendable () -> Bool?)?,
         lookup: @escaping @Sendable (String) -> IncomingSoundContext?
     ) async -> SoundInputs {
         await Task.detached {
-            SoundInputs(context: lookup(messageID), storedAppLock: storedAppLock())
+            SoundInputs(context: lookup(messageID), storedAppLock: storedAppLock?())
         }.value
     }
 
     /// Starts the cue decision for `messageID` WITHOUT awaiting it: `DeliveryCoordinator.process` awaits `onNewText`
-    /// before it acks, so the cue's database read must never hold the ack or the drain. A cue inside the window is
-    /// dropped here, before any read.
+    /// before it acks, so the cue's database read must never hold the ack or the drain. A cue inside the window, or
+    /// one arriving while the attached app lock controller requires authentication, is dropped here on the main
+    /// actor, before any task is chained or any read runs (MSGR-11.147-IOS: an ineligible-by-lock message costs no
+    /// read). A message arriving locked stays silent even if the app is unlocked a moment later — the silent
+    /// direction; the next message after the unlock sounds.
     func startIncomingSound(messageID: String) {
-        guard soundCue.sounds != nil, !soundCue.isCoalesced(window: Self.incomingSoundWindow) else { return }
+        guard soundCue.sounds != nil, appLock?.requiresAuthentication != true,
+              !soundCue.isCoalesced(window: Self.incomingSoundWindow)
+        else { return }
         let previous = soundCue.pending
         soundCue.pending = Task { [weak self] in
             await previous?.value
@@ -108,7 +117,10 @@ extension DeliveryModel {
         await soundCue.pending?.value
     }
 
-    /// Plays the incoming cue for `messageID` when every condition above holds.
+    /// Plays the incoming cue for `messageID` when every condition above holds. The stored App lock flag is read only
+    /// when no controller is attached (decided here on the main actor, MSGR-11.147-IOS); the lock is still re-checked
+    /// after the read, since it can change while suspended. A controller that goes away during the read leaves no
+    /// stored flag to fall back on, so the decision fails closed (silent).
     func playIncomingSoundIfEligible(messageID: String) async {
         guard let sounds = soundCue.sounds, let parts, isActiveForSound,
               !soundCue.isCoalesced(window: Self.incomingSoundWindow)
@@ -117,7 +129,7 @@ extension DeliveryModel {
         let localAci = parts.localAci
         let inputs = await Self.soundInputs(
             messageID: messageID,
-            storedAppLock: storedAppLock,
+            storedAppLock: appLock == nil ? storedAppLock : nil,
             lookup: { try? messages.incomingSoundContext(messageID: $0, localAci: localAci) }
         )
         // The lookup suspended: the app may have left the foreground meanwhile.
