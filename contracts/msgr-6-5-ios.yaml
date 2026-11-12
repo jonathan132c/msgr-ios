@@ -14,8 +14,12 @@
 #   - msgr-server-group-record-response-v1 (producer MSGR-1.14-SERVER). iOS DECODES it: `GroupResponse` in
 #     Sources/MsgrAPI/WireTypes+Groups.swift (every field required; `stateCiphertext` base64 Data), read by
 #     `GroupManager.refresh` (the 409 re-plan and the roster that marks "Already in this group"). A role outside
-#     admin/member/pending drops that roster row; a permission value outside admins/members keeps the stored
-#     permissions. Pinned by GroupManagerTests (testTheRetryReplansOnTheRefetchedRoster), GroupRosterRefreshTests and
+#     admin/member/pending drops that roster row (the caller's own row then reads as having left the group, a known
+#     member as departed), so members.role stays STRICT and a role expansion is breaking for iOS. A permission value
+#     outside admins/members in ANY field keeps the ENTIRE stored permissions object (`permissions(_:)` returns nil,
+#     then refresh uses the stored object): the permission enums declare coercesUnknown as an ACCEPTED RISK (stale,
+#     possibly looser permissions until a 403), not as a harmless fallback. PATCH request enums remain strict.
+#     Pinned by GroupManagerTests (testTheRetryReplansOnTheRefetchedRoster), GroupRosterRefreshTests and
 #     GroupEndpointTests.
 #
 #   - content-document-group-key (producer MSGR-6.2-ANDROID). iOS encodes AND decodes the 1:1 `groupKey` document:
@@ -31,8 +35,11 @@
 # record. Jira Blocks links (MSGR-1.14-SERVER, MSGR-6.3-IOS, MSGR-2.9-IOS) remain the merge-order prerequisite.
 #
 # Gate receipts: scripts/contract_receipts.py runs each producer's contract_gate.py against THIS record (labelled
-# implemented-candidate-proposal) on an isolated store copy, replays deliberate breaks on both sides (exit 1 naming
-# MSGR-6.5-IOS) and a --publish rehearsal read back, and writes docs/evidence/msgr-6-5-ios/contract-receipts.json,
+# implemented-candidate-proposal) on an isolated store copy, replays strict-boundary breaks and response enum
+# expansions/narrowing with explicit expected severities and breaking consumers, and a --publish rehearsal read back.
+# Role expansion breaks iOS. Permission expansions still break the registered Android consumer; for iOS the checker
+# passes them only because of the accepted-risk coercesUnknown above. Published read-back consumers use
+# registered-store. Writes docs/evidence/msgr-6-5-ios/contract-receipts.json,
 # pinned to this file's bytes by Tests/MsgrProtocolTests/GroupContractReceiptsTests.swift.
 key: MSGR-6.5-IOS
 exposes: []
@@ -140,6 +147,8 @@ dependsOn:
         - admin
         - member
         - pending
+        # STRICT on purpose: refresh's compactMap drops a roster row whose role is unknown, so the caller's own
+        # row would read as `.left` and a known member as departed (sender keys forgotten). Not a safe fallback.
       permissions:
         name: permissions
         nullable: false
@@ -151,6 +160,9 @@ dependsOn:
         enum:
         - admins
         - members
+        # ACCEPTED RISK, not a safe fallback: any unknown permission keeps the ENTIRE stored permissions object,
+        # so a server tightening (e.g. addMembers: owners) leaves the older, looser value until a 403.
+        coercesUnknown: true
       permissions.sendMessages:
         name: sendMessages
         nullable: false
@@ -158,6 +170,7 @@ dependsOn:
         enum:
         - admins
         - members
+        coercesUnknown: true
       permissions.editInfo:
         name: editInfo
         nullable: false
@@ -165,6 +178,7 @@ dependsOn:
         enum:
         - admins
         - members
+        coercesUnknown: true
       permissions.pinMessages:
         name: pinMessages
         nullable: false
@@ -172,6 +186,7 @@ dependsOn:
         enum:
         - admins
         - members
+        coercesUnknown: true
       stateCiphertext:
         name: stateCiphertext
         nullable: false
