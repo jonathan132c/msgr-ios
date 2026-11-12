@@ -15,9 +15,10 @@
 #
 # Under each mutation it runs the PRE-FIX test file (must PASS: byte inequality conceals the regression) and the NEW
 # test file (must FAIL as tests, not as a build: A on the chip and button-label assertions, B on the error copy). Then
-# it runs the new tests on this checkout (must PASS). The swift test output of every run, the applied mutation diffs
-# and summary.txt go to docs/evidence/msgr-6-8-ios/ (committed: the retained pre-fix red runs); build logs stay under
-# .build/. Exit 0 only when every expected outcome held.
+# it runs the new tests on this checkout (must PASS). Each run's <run>.exit, the applied mutation diffs and summary.txt
+# go to docs/evidence/msgr-6-8-ios/ (committed: the retained pre-fix red runs). Each run's swift test output goes there
+# too as <run>.log, which .gitignore's *.log keeps local only. Build logs stay under .build/. Exit 0 only when every
+# expected outcome held.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

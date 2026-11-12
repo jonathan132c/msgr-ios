@@ -10,6 +10,10 @@
     /// in-process accessibility tree (FolderChipActionTests' technique), so a render test names the element it expects
     /// — a chip, a button label, an error line — and its exact copy, instead of comparing two renders' bytes (which an
     /// unrelated styling change keeps unequal while the element itself is missing).
+    ///
+    /// The host setup and the tree polling deliberately repeat Tests/MsgrChatsFeatureTests/FolderChipActionTests.swift
+    /// (`hostChatList()`, `waitForElement(_:in:)`): the two live in separate SwiftPM test targets and no shared
+    /// test-support target exists. A change to the AX request, the window or the poll belongs in both copies.
     @MainActor
     final class AddMembersRender {
         static let screen = CGSize(width: 390, height: 844)

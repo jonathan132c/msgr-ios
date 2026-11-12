@@ -57,6 +57,7 @@ proof, so a red result is always a test failure and never a compile error.
 | mutation B, pre-fix assertions | PASS: byte inequality hides the missing error line |
 | this checkout, new assertions | all 7 PASS |
 
-The script exits 0 only if every row holds. The executed runs are kept in `docs/evidence/msgr-6-8-ios/`: one
-`<run>.log` (swift test output) and one `<run>.exit` per run, `mutations.diff` and `summary.txt`. Build logs stay
-under `.build/`.
+The script exits 0 only if every row holds. The executed runs are recorded in `docs/evidence/msgr-6-8-ios/`. The
+committed evidence is one `<run>.exit` per run, `mutations.diff` and `summary.txt`. The script also writes one
+`<run>.log` (swift test output) per run there, but the repo's `.gitignore` excludes `*.log`, so those logs stay
+local to the checkout that ran the script. Build logs stay under `.build/`.
