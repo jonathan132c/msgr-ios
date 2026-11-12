@@ -24,7 +24,7 @@ class GatePlan(unittest.TestCase):
                 self.assertTrue(any(shlex.split(line) == argv for line in commands.splitlines()
                                     if line.startswith(argv[0] + ' ')), row['name'])
         for required in ['swiftlint lint --strict', 'bash scripts/lint-selftest.sh',
-                         'swiftformat --lint .', 'scripts/ci/format-portability.py --self-test',
+                         'swiftformat" --lint .', 'scripts/ci/format-portability.py --self-test',
                          'scripts/ci/format-portability.py\n', 'scripts/check_info_plist.sh App/Info.plist',
                          'scripts/ci/coverage.py --report', 'scripts/ci/coverage.py --self-test']:
             self.assertIn(required, commands)
