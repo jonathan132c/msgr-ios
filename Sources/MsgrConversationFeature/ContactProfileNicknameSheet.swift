@@ -198,7 +198,8 @@ struct ContactProfileNicknameSheet: View {
                 sheetButton(
                     ContactProfilePresenter.removeNickname,
                     color: ContactProfileStyle.removeForeground,
-                    identifier: "contact-profile-nickname-remove"
+                    identifier: "contact-profile-nickname-remove",
+                    disabled: model.isWritingNickname
                 ) { _ = model.removeNickname() }
             }
         }
@@ -208,6 +209,7 @@ struct ContactProfileNicknameSheet: View {
         _ title: String,
         color: Color,
         identifier: String,
+        disabled: Bool = false,
         action: @escaping @MainActor () -> Void
     ) -> some View {
         Button(action: action) {
@@ -218,6 +220,7 @@ struct ContactProfileNicknameSheet: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(disabled)
         .accessibilityIdentifier(identifier)
     }
 }
