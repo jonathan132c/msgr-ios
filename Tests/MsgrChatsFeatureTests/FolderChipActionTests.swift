@@ -137,6 +137,8 @@ final class FolderChipActionTests: XCTestCase {
         // SwiftUI builds its accessibility tree only once an assistive client has asked for it; this is the request
         // such a client makes (AXEnhancedUserInterface through the informal setter, sent dynamically because its
         // typed form is deprecated). Without it the hosting view reports no children at all.
+        // This host setup and waitForElement(_:in:) are repeated in AddMembersRenderInspector.swift
+        // (MsgrConversationFeatureTests; no shared test-support target): change both together.
         _ = NSApplication.shared.perform(
             NSSelectorFromString("accessibilitySetValue:forAttribute:"),
             with: true as NSNumber,
