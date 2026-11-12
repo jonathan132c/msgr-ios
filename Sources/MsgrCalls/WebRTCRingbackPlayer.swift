@@ -22,7 +22,7 @@
             set { callbackLock.withLock { stoppedCallback = newValue } }
         }
 
-        init(data: Data = RingbackTone.wave()) throws {
+        init(data: Data = RingbackTone.wave) throws {
             player = try AVAudioPlayer(data: data)
             super.init()
             player.delegate = self

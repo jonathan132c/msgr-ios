@@ -7,7 +7,7 @@ import XCTest
 /// The native request/backend boundary and actual PCM player. Synthetic activation is not a device CallKit proof.
 final class NativeRingbackPlayerTests: XCTestCase {
     func testTheSamePCMBufferContainsToneAndSilenceAndLoopsForever() throws {
-        let data = RingbackTone.wave()
+        let data = RingbackTone.wave
         XCTAssertEqual(String(data: data.prefix(4), encoding: .ascii), "RIFF")
         XCTAssertEqual(data.count, 44 + RingbackTone.sampleRate * RingbackTone.cadenceSeconds * 2)
         let silence = data.suffix(RingbackTone.sampleRate * 4 * 2)

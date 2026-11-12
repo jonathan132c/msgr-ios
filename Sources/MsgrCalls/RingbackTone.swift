@@ -8,7 +8,11 @@
         static let toneSeconds = 2
         static let cadenceSeconds = 6
 
-        static func wave() -> Data {
+        /// The bytes never change, so they are generated once per process (lazily, thread-safe) instead of on
+        /// every call's CallKit activation, which builds its player under the ringback lock.
+        static let wave: Data = makeWave()
+
+        private static func makeWave() -> Data {
             let frames = sampleRate * cadenceSeconds
             let toneFrames = sampleRate * toneSeconds
             let rampFrames = sampleRate / 100
