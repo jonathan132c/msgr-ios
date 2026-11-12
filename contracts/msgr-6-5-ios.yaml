@@ -14,8 +14,10 @@
 #   - msgr-server-group-record-response-v1 (producer MSGR-1.14-SERVER). iOS DECODES it: `GroupResponse` in
 #     Sources/MsgrAPI/WireTypes+Groups.swift (every field required; `stateCiphertext` base64 Data), read by
 #     `GroupManager.refresh` (the 409 re-plan and the roster that marks "Already in this group"). A role outside
-#     admin/member/pending drops that roster row; a permission value outside admins/members keeps the stored
-#     permissions. Pinned by GroupManagerTests (testTheRetryReplansOnTheRefetchedRoster), GroupRosterRefreshTests and
+#     admin/member/pending drops that roster row; a permission value outside admins/members in ANY field keeps the
+#     ENTIRE stored permissions object (`permissions(_:)` returns nil, then refresh uses the stored object).
+#     Each response enum declares this fallback with coercesUnknown; PATCH request enums remain strict.
+#     Pinned by GroupManagerTests (testTheRetryReplansOnTheRefetchedRoster), GroupRosterRefreshTests and
 #     GroupEndpointTests.
 #
 #   - content-document-group-key (producer MSGR-6.2-ANDROID). iOS encodes AND decodes the 1:1 `groupKey` document:
@@ -31,8 +33,10 @@
 # record. Jira Blocks links (MSGR-1.14-SERVER, MSGR-6.3-IOS, MSGR-2.9-IOS) remain the merge-order prerequisite.
 #
 # Gate receipts: scripts/contract_receipts.py runs each producer's contract_gate.py against THIS record (labelled
-# implemented-candidate-proposal) on an isolated store copy, replays deliberate breaks on both sides (exit 1 naming
-# MSGR-6.5-IOS) and a --publish rehearsal read back, and writes docs/evidence/msgr-6-5-ios/contract-receipts.json,
+# implemented-candidate-proposal) on an isolated store copy, replays strict-boundary breaks and response enum
+# expansions/narrowing with explicit expected severities and breaking consumers, and a --publish rehearsal read back.
+# Permission expansions still break the registered Android consumer but are safe for iOS; role expansion is safe for
+# both. Published read-back consumers use registered-store. Writes docs/evidence/msgr-6-5-ios/contract-receipts.json,
 # pinned to this file's bytes by Tests/MsgrProtocolTests/GroupContractReceiptsTests.swift.
 key: MSGR-6.5-IOS
 exposes: []
@@ -140,6 +144,8 @@ dependsOn:
         - admin
         - member
         - pending
+        # refresh compactMap drops a roster row whose role is unknown.
+        coercesUnknown: true
       permissions:
         name: permissions
         nullable: false
@@ -151,6 +157,8 @@ dependsOn:
         enum:
         - admins
         - members
+        # Any unknown permission preserves the entire stored permissions object.
+        coercesUnknown: true
       permissions.sendMessages:
         name: sendMessages
         nullable: false
@@ -158,6 +166,7 @@ dependsOn:
         enum:
         - admins
         - members
+        coercesUnknown: true
       permissions.editInfo:
         name: editInfo
         nullable: false
@@ -165,6 +174,7 @@ dependsOn:
         enum:
         - admins
         - members
+        coercesUnknown: true
       permissions.pinMessages:
         name: pinMessages
         nullable: false
@@ -172,6 +182,7 @@ dependsOn:
         enum:
         - admins
         - members
+        coercesUnknown: true
       stateCiphertext:
         name: stateCiphertext
         nullable: false

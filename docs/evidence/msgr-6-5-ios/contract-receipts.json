@@ -1,11 +1,11 @@
 {
   "ticket": "MSGR-6.5-IOS",
   "role": "consumer (exposes nothing)",
-  "baseRevision": "da71ae85c51e2cec253315f9af703bf9ab090544",
+  "baseRevision": "315f66880d1607ab909a94691d45a471d7140806",
   "generatedBy": "scripts/contract_receipts.py",
   "generator": {
     "record": "scripts/contract_receipts.py",
-    "sha256": "96216ea4d81a7e0902e1d2a8b69efb02b1ecc65fa288295c5bec8ce57e9fc994"
+    "sha256": "6bfefc897313b4332ad7c46a161bb357973ccaa11c17a3edcc6b3f5c4833bf9e"
   },
   "command": "python3 <gantry>/.claude/skills/run-ticket-lane/engine/contract_gate.py <isolated>/instance <producer key> --worktree <stored|mutant producer record>; publish: <isolated>/instance-publish MSGR-6.5-IOS --worktree <worktree> --publish",
   "engine": [
@@ -23,14 +23,14 @@
     },
     {
       "file": "lane_lib.py",
-      "sha256": "b84a36850600bc0349a10f24e28b7295d4d2eda1b5cba403c5c6eb6231f20780"
+      "sha256": "8ff741234d911139b22950c3f35400a0f5980572de66defae04fb2f4f7c8b3e2"
     }
   ],
   "candidateConsumer": {
     "key": "MSGR-6.5-IOS",
     "coverage": "implemented-candidate-proposal",
     "record": "contracts/msgr-6-5-ios.yaml",
-    "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+    "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
   },
   "assignedContracts": [
     {
@@ -93,6 +93,11 @@
         "sha256": "6fedbea3332f8b2d82e5a087c843749a2cfccf71ae7fdf1cf4db1a25990ceff8"
       },
       {
+        "file": "contracts/msgr-11-126-desktop.yaml",
+        "key": "MSGR-11.126-DESKTOP",
+        "sha256": "a1bfa7dd2f3edaac2e54b69346ba1abc28048c399a3e5593f9d21b3d4214b0ee"
+      },
+      {
         "file": "contracts/msgr-12-1-desktop.yaml",
         "key": "MSGR-12.1-DESKTOP",
         "sha256": "c21d461685d66a846e4f33f12b69d2b7ebacda0085d8382f9ffa8b3ae9cb0018"
@@ -111,6 +116,11 @@
         "file": "contracts/msgr-12-12-desktop.yaml",
         "key": "MSGR-12.12-DESKTOP",
         "sha256": "c6e53b968d34ffb6d7598422e324a6735bf8fb9d7f4ad83e556be17f4c877e41"
+      },
+      {
+        "file": "contracts/msgr-12-13-desktop.yaml",
+        "key": "MSGR-12.13-DESKTOP",
+        "sha256": "5af77359c1b102708970a537ca2477a1fd3c55565ac47120d9b1bbe9d540257c"
       },
       {
         "file": "contracts/msgr-12-3-desktop.yaml",
@@ -133,6 +143,11 @@
         "sha256": "921f94251294093f800cedd965c1b6f4ffd93de09dddcf0b5ae93ba34097f0e8"
       },
       {
+        "file": "contracts/msgr-12-8-desktop.yaml",
+        "key": "MSGR-12.8-DESKTOP",
+        "sha256": "9446ec9c1aeae116915089b2ef78fa63893d39ba2b5a61eec5202c2915458532"
+      },
+      {
         "file": "contracts/msgr-12-9-desktop.yaml",
         "key": "MSGR-12.9-DESKTOP",
         "sha256": "826cef48624d51c0d3ad7b7325179b29173eae1ecf7b9223653223c7e105fcee"
@@ -153,9 +168,19 @@
         "sha256": "7a99d62d9d21932199eeb142ebd8ef911dbda579f143ec7000a5f5acba38cb76"
       },
       {
+        "file": "contracts/msgr-13-5-desktop.yaml",
+        "key": "MSGR-13.5-DESKTOP",
+        "sha256": "9264317a06f84dd62d4f349faff169a97eb09f3d195e6978b9bf08e5ac42e918"
+      },
+      {
         "file": "contracts/msgr-13-6-desktop.yaml",
         "key": "MSGR-13.6-DESKTOP",
         "sha256": "b530403b028ea976a84d2b6eeed98b6bb744b40495c68c225e69e52990d5edf9"
+      },
+      {
+        "file": "contracts/msgr-13-7-desktop.yaml",
+        "key": "MSGR-13.7-DESKTOP",
+        "sha256": "599c2623a74130d6642d2bdcc4051fe2d8564bcd225a17760a23ab6876b39867"
       },
       {
         "file": "contracts/msgr-13-8-desktop.yaml",
@@ -173,9 +198,24 @@
         "sha256": "7abb113177cee9b2ca57b6ccbb79838345385636537eb39ca51e326892ab79f2"
       },
       {
+        "file": "contracts/msgr-14-11-desktop.yaml",
+        "key": "MSGR-14.11-DESKTOP",
+        "sha256": "cb8d78b1f8149ff54b53698a6da416ef204ec1b7108e03a10faf4ac95e863661"
+      },
+      {
+        "file": "contracts/msgr-14-12-desktop.yaml",
+        "key": "MSGR-14.12-DESKTOP",
+        "sha256": "867b93559c53797cae9ef1c604ec4a4903f2126291a4dd765ba92c2625a29a3c"
+      },
+      {
         "file": "contracts/msgr-14-15-desktop.yaml",
         "key": "MSGR-14.15-DESKTOP",
         "sha256": "33c6b72638dee48d5037c7dd567c3f9ebd2a9d6586a7205e370f9927601a9cad"
+      },
+      {
+        "file": "contracts/msgr-14-16-desktop.yaml",
+        "key": "MSGR-14.16-DESKTOP",
+        "sha256": "bce703042c5897bcfd49efbf9d391d1a8f459125124792070c931d2ae033e561"
       },
       {
         "file": "contracts/msgr-14-2-desktop.yaml",
@@ -183,9 +223,64 @@
         "sha256": "15d3b222d0c00f6705da708d0e0de3c135f9c1c118566df4200b02b21968e4a2"
       },
       {
+        "file": "contracts/msgr-14-20-desktop.yaml",
+        "key": "MSGR-14.20-DESKTOP",
+        "sha256": "1217ddbed370130c883bfe7ee3088d5f0c9bd0d03aa39b4f79754fc01870b577"
+      },
+      {
+        "file": "contracts/msgr-14-23-desktop.yaml",
+        "key": "MSGR-14.23-DESKTOP",
+        "sha256": "718a9f0f2801ce85deaa74d2344376278416785e8db91b6a22a3e61174821406"
+      },
+      {
         "file": "contracts/msgr-14-3-desktop.yaml",
         "key": "MSGR-14.3-DESKTOP",
         "sha256": "90f213eb604b40b88b1fa3d2277a2b55949b196c19fcf95b9c52df1d2c59f87c"
+      },
+      {
+        "file": "contracts/msgr-14-4-desktop.yaml",
+        "key": "MSGR-14.4-DESKTOP",
+        "sha256": "29ead07b7586deed738bbaa857b7860f561eda4aef60db5954355463346b0b8a"
+      },
+      {
+        "file": "contracts/msgr-14-5-desktop.yaml",
+        "key": "MSGR-14.5-DESKTOP",
+        "sha256": "90338be16134af590bc62a3c9fe67746bb0cc5ed3d12344a5be87aa0246a355f"
+      },
+      {
+        "file": "contracts/msgr-14-6-desktop.yaml",
+        "key": "MSGR-14.6-DESKTOP",
+        "sha256": "01c19019329b6e8a324d54313a79fa994daf165c4345666f19db02a9a6d8d559"
+      },
+      {
+        "file": "contracts/msgr-14-7-desktop.yaml",
+        "key": "MSGR-14.7-DESKTOP",
+        "sha256": "74bc4ae33822a7784dd9ef2918ed125c60c0008ad1d365a6218f247361480127"
+      },
+      {
+        "file": "contracts/msgr-14-8-desktop.yaml",
+        "key": "MSGR-14.8-DESKTOP",
+        "sha256": "6ddf961e3f323ac25123bcb1f2b1a69d8010a219449dc847a096399eb0d88570"
+      },
+      {
+        "file": "contracts/msgr-14-9-desktop.yaml",
+        "key": "MSGR-14.9-DESKTOP",
+        "sha256": "917cee3052186553df843cd9c315e03b31ab531b9601770aad9bd3302b9bde60"
+      },
+      {
+        "file": "contracts/msgr-15-2-desktop.yaml",
+        "key": "MSGR-15.2-DESKTOP",
+        "sha256": "18bbd67fd4b8539733f91e4a55c127db72ef3c556b036ea6cf17fcd63e04e8c3"
+      },
+      {
+        "file": "contracts/msgr-15-7-desktop.yaml",
+        "key": "MSGR-15.7-DESKTOP",
+        "sha256": "d55b775e786b0d9b8e0cd1becb4e8aaa08e4a17a09dfcaad91871b89c9059bd3"
+      },
+      {
+        "file": "contracts/msgr-15-8-desktop.yaml",
+        "key": "MSGR-15.8-DESKTOP",
+        "sha256": "ad7b6cb3ee3c44c3f124d7587604e146556217461288e0b54bac627d12c99e01"
       },
       {
         "file": "contracts/msgr-15-9-desktop.yaml",
@@ -208,6 +303,21 @@
         "sha256": "da82ca00f21de08fc29dad99beb6058898429f00910b8873f1633c1dbe431ece"
       },
       {
+        "file": "contracts/msgr-16-4-desktop.yaml",
+        "key": "MSGR-16.4-DESKTOP",
+        "sha256": "2e3c25695adf4e0b5ba511a3cc81e5f6c15ad803d688dd2fae0792ad32d045c2"
+      },
+      {
+        "file": "contracts/msgr-18-4-android.yaml",
+        "key": "MSGR-18.4-ANDROID",
+        "sha256": "0b06acbb6abfb806f82ec25a749f614ef35242f1fe5cc02a69c017f28bdca419"
+      },
+      {
+        "file": "contracts/msgr-18-5-ios.yaml",
+        "key": "MSGR-18.5-IOS",
+        "sha256": "f4d6475145f3b53ca5d6c555e112060dd1a3bdf58150655df7a13c9690c7a399"
+      },
+      {
         "file": "contracts/msgr-2-12-ios.yaml",
         "key": "MSGR-2.12-IOS",
         "sha256": "647c91263bc7be3e9bef7679813139821a75f72751f0473409d5630dd0111dff"
@@ -228,6 +338,11 @@
         "sha256": "bd102798197ba01f7b87e5486ca0bb0606136dab4bfa2ae11511cf30a1f170d4"
       },
       {
+        "file": "contracts/msgr-3-19-android.yaml",
+        "key": "MSGR-3.19-ANDROID",
+        "sha256": "912f8a6ed3cd5ee0f5e9e311bd69f1c14d48e1c0f9877b4c1a87330672a1358b"
+      },
+      {
         "file": "contracts/msgr-3-4-android.yaml",
         "key": "MSGR-3.4-ANDROID",
         "sha256": "e1a2cbdffc21a0673adb64d9f2c99286239aefeaacffe09eddef5d1aa49b612d"
@@ -241,6 +356,11 @@
         "file": "contracts/msgr-3-7-android.yaml",
         "key": "MSGR-3.7-ANDROID",
         "sha256": "86d4109f8fa098a754a876555f0770339c8af9956897738b159a10152da0fa87"
+      },
+      {
+        "file": "contracts/msgr-4-22-ios.yaml",
+        "key": "MSGR-4.22-IOS",
+        "sha256": "468f88a1e31a0b74589310c734e97ddcfb90233c9c125514b2e142c2545fb897"
       },
       {
         "file": "contracts/msgr-5-12-android.yaml",
@@ -316,6 +436,11 @@
         "file": "contracts/msgr-9-2-android.yaml",
         "key": "MSGR-9.2-ANDROID",
         "sha256": "83606c061aec2dad19f8f587ce22ecaa2262e6be9a03a0f69a3af6d2b5075d62"
+      },
+      {
+        "file": "contracts/msgr-9-4-ios.yaml",
+        "key": "MSGR-9.4-IOS",
+        "sha256": "f4fb21640cef59104712b6348b52c2ab1254b7ac68140513375cd2208d0e22e2"
       }
     ],
     "candidates": [
@@ -358,6 +483,8 @@
     {
       "scenario": "compatible: stored MSGR-1.14-SERVER record vs the implemented candidate",
       "expectedExit": 0,
+      "expectedSeverity": "safe",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -377,7 +504,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -391,7 +518,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -428,6 +555,8 @@
     {
       "scenario": "compatible: stored MSGR-6.2-ANDROID record vs the implemented candidate",
       "expectedExit": 0,
+      "expectedSeverity": "safe",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-6.2-ANDROID",
@@ -447,7 +576,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -505,6 +634,11 @@
     {
       "scenario": "required-field removal (group record response drops stateCiphertext)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -530,7 +664,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -544,7 +678,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -586,6 +720,11 @@
     {
       "scenario": "wire-name mismatch (PATCH inviteLinkApproval serialized as invite_link_approval)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -596,8 +735,8 @@
       "mutated": {
         "side": "producer",
         "contract": "msgr-server-patch-group-request-v1",
-        "from": "      inviteLinkApproval:\n        name: inviteLinkApproval\n        nullable: false\n        optional: true\n- name: msgr-server-group-record-response-v1\n",
-        "to": "      inviteLinkApproval:\n        name: invite_link_approval\n        nullable: false\n        optional: true\n- name: msgr-server-group-record-response-v1\n"
+        "from": "      inviteLinkApproval:\n        name: inviteLinkApproval\n        nullable: false\n        optional: true\n",
+        "to": "      inviteLinkApproval:\n        name: invite_link_approval\n        nullable: false\n        optional: true\n"
       },
       "consumers": {
         "msgr-server-patch-group-request-v1": [
@@ -611,7 +750,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -625,7 +764,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -665,8 +804,10 @@
       "pass": true
     },
     {
-      "scenario": "enum boundary (group record members.role gains owner, which iOS cannot decode)",
-      "expectedExit": 1,
+      "scenario": "enum boundary (group record members.role gains owner; iOS drops unknown-role rows)",
+      "expectedExit": 0,
+      "expectedSeverity": "safe",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -680,6 +821,8 @@
         "from": "        - member\n        - pending\n      permissions:\n        name: permissions\n        nullable: false\n        optional: false\n",
         "to": "        - member\n        - pending\n        - owner\n      permissions:\n        name: permissions\n        nullable: false\n        optional: false\n"
       },
+      "enumField": "members.role",
+      "enumChange": "expansion",
       "consumers": {
         "msgr-server-patch-group-request-v1": [
           {
@@ -692,7 +835,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -706,11 +849,11 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
-      "exit": 1,
+      "exit": 0,
       "verdict": {
         "key": "MSGR-1.14-SERVER",
         "contracts": [
@@ -727,15 +870,12 @@
             "type": "mock"
           }
         ],
-        "breaking": true,
-        "breaking_consumers": [
-          "MSGR-6.5-IOS"
-        ],
+        "breaking": false,
+        "breaking_consumers": [],
         "details": [
-          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
-          "MSGR-6.5-IOS: field 'members.role': producer emits ['owner'] which the consumer's enum ['admin', 'member', 'pending'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break"
         ],
-        "severity": "breaking",
+        "severity": "safe",
         "error": false,
         "published": false,
         "reasons": []
@@ -746,6 +886,10 @@
     {
       "scenario": "enum boundary (PATCH permissions.pinMessages gains owners)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -771,7 +915,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -785,7 +929,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -826,6 +970,7 @@
       "scenario": "enum boundary, narrower producer (group record members.role stops emitting pending): non-blocking, severity dangerous",
       "expectedExit": 0,
       "expectedSeverity": "dangerous",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -839,6 +984,8 @@
         "from": "        - member\n        - pending\n      permissions:\n        name: permissions\n        nullable: false\n        optional: false\n",
         "to": "        - member\n      permissions:\n        name: permissions\n        nullable: false\n        optional: false\n"
       },
+      "enumField": "members.role",
+      "enumChange": "narrowing",
       "consumers": {
         "msgr-server-patch-group-request-v1": [
           {
@@ -851,7 +998,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -865,7 +1012,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -904,6 +1051,11 @@
     {
       "scenario": "optional boundary (group record permissions becomes optional; iOS decodes it as required)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -929,7 +1081,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -943,7 +1095,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -985,6 +1137,11 @@
     {
       "scenario": "optional boundary (group record stateCiphertext and inviteLinkApproval become optional)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -1010,7 +1167,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1024,7 +1181,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -1068,6 +1225,11 @@
     {
       "scenario": "nullable boundary (group record id nullable)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -1093,7 +1255,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1107,7 +1269,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -1149,6 +1311,11 @@
     {
       "scenario": "required-field removal (groupKey document drops key)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-6.2-ANDROID",
@@ -1174,7 +1341,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -1237,6 +1404,11 @@
     {
       "scenario": "wire-name mismatch (groupKey groupId serialized as group_id)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-6.2-ANDROID",
@@ -1262,7 +1434,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -1325,6 +1497,11 @@
     {
       "scenario": "nullable boundary (groupKey key becomes nullable; iOS decodes it as non-null)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-6.2-ANDROID",
@@ -1335,8 +1512,8 @@
       "mutated": {
         "side": "producer",
         "contract": "content-document-group-key",
-        "from": "      key:\n        name: key\n        nullable: false\n        optional: false\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n- name: content-document-sender-key-distribution\n",
-        "to": "      key:\n        name: key\n        nullable: true\n        optional: false\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n- name: content-document-sender-key-distribution\n"
+        "from": "      key:\n        name: key\n        nullable: false\n        optional: false\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n",
+        "to": "      key:\n        name: key\n        nullable: true\n        optional: false\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n"
       },
       "consumers": {
         "content-document-group-key": [
@@ -1350,7 +1527,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -1413,6 +1590,11 @@
     {
       "scenario": "optional boundary (groupKey key becomes optional; iOS requires it present)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID",
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-6.2-ANDROID",
@@ -1423,8 +1605,8 @@
       "mutated": {
         "side": "producer",
         "contract": "content-document-group-key",
-        "from": "      key:\n        name: key\n        nullable: false\n        optional: false\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n- name: content-document-sender-key-distribution\n",
-        "to": "      key:\n        name: key\n        nullable: false\n        optional: true\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n- name: content-document-sender-key-distribution\n"
+        "from": "      key:\n        name: key\n        nullable: false\n        optional: false\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n",
+        "to": "      key:\n        name: key\n        nullable: false\n        optional: true\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n"
       },
       "consumers": {
         "content-document-group-key": [
@@ -1438,7 +1620,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -1501,6 +1683,8 @@
     {
       "scenario": "unverifiable assertion (groupKey producer publishes no wire entry for revision, which the candidate asserts): could not run, exit 2, never a pass",
       "expectedExit": 2,
+      "expectedSeverity": "unknown",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-6.2-ANDROID",
@@ -1511,8 +1695,8 @@
       "mutated": {
         "side": "producer",
         "contract": "content-document-group-key",
-        "from": "      key:\n        name: key\n        nullable: false\n        optional: false\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n- name: content-document-sender-key-distribution\n",
-        "to": "      key:\n        name: key\n        nullable: false\n        optional: false\n- name: content-document-sender-key-distribution\n"
+        "from": "      key:\n        name: key\n        nullable: false\n        optional: false\n      revision:\n        name: revision\n        nullable: false\n        optional: false\n",
+        "to": "      key:\n        name: key\n        nullable: false\n        optional: false\n"
       },
       "consumers": {
         "content-document-group-key": [
@@ -1526,7 +1710,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -1586,6 +1770,8 @@
     {
       "scenario": "unverifiable assertion (groupKey producer's kind wire entry is malformed): could not run, exit 2, never a pass",
       "expectedExit": 2,
+      "expectedSeverity": "unknown",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-6.2-ANDROID",
@@ -1611,7 +1797,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
           }
         ]
       },
@@ -1670,6 +1856,10 @@
     {
       "scenario": "consumer enum boundary (candidate PATCH members.role drops pending, which the server accepts and iOS sends)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -1695,7 +1885,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "f742041042d2e366b293c8c5a3ed93a03515497b6f20226c2d3cfe17d29d8ec7"
+            "sha256": "b1c29f5af5aadd0194c7b07c7c3c20b50a2d437dc8f01bcd80c0624c1987c7df"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1709,7 +1899,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "f742041042d2e366b293c8c5a3ed93a03515497b6f20226c2d3cfe17d29d8ec7"
+            "sha256": "b1c29f5af5aadd0194c7b07c7c3c20b50a2d437dc8f01bcd80c0624c1987c7df"
           }
         ]
       },
@@ -1749,6 +1939,10 @@
     {
       "scenario": "consumer optional boundary (candidate asserts PATCH stateCiphertext is never omitted)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -1774,7 +1968,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "2bd90652c12632eed4809da2e1ed0c302134b8becc036de96ad69cc834c0a36d"
+            "sha256": "09bb3a2fc0fb8d63b5c2661421a8573bb7a076bb5284c750f2263956aa237d25"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1788,7 +1982,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "2bd90652c12632eed4809da2e1ed0c302134b8becc036de96ad69cc834c0a36d"
+            "sha256": "09bb3a2fc0fb8d63b5c2661421a8573bb7a076bb5284c750f2263956aa237d25"
           }
         ]
       },
@@ -1828,6 +2022,10 @@
     {
       "scenario": "consumer wire-name mismatch (candidate decodes the record's inviteLinkApproval as invite_link_approval)",
       "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.5-IOS"
+      ],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -1853,7 +2051,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "502c95e8e3b512bc942a8f2812772645b6baaa26327fd894c9db936c9dc25b99"
+            "sha256": "cfc0364c139efc2c9e0fc667fa3b9be507f36895b03f9d21329e2f156af44f50"
           }
         ],
         "msgr-server-group-record-response-v1": [
@@ -1867,7 +2065,7 @@
             "key": "MSGR-6.5-IOS",
             "coverage": "implemented-candidate-proposal",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "502c95e8e3b512bc942a8f2812772645b6baaa26327fd894c9db936c9dc25b99"
+            "sha256": "cfc0364c139efc2c9e0fc667fa3b9be507f36895b03f9d21329e2f156af44f50"
           }
         ]
       },
@@ -1905,14 +2103,684 @@
       "pass": true
     },
     {
+      "scenario": "enum boundary (group record permissions.addMembers gains owners; iOS preserves stored permissions)",
+      "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID"
+      ],
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.14-SERVER",
+        "source": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-14-server.yaml",
+        "sha256": "5c0729fcfa54f37ffca9435dc175a47b6a545992a358314456e939b2a5fae291"
+      },
+      "mutated": {
+        "side": "producer",
+        "contract": "msgr-server-group-record-response-v1",
+        "from": "      permissions.addMembers:\n        name: addMembers\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n",
+        "to": "      permissions.addMembers:\n        name: addMembers\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n        - owners\n"
+      },
+      "enumField": "permissions.addMembers",
+      "enumChange": "expansion",
+      "consumers": {
+        "msgr-server-patch-group-request-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ],
+        "msgr-server-group-record-response-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.14-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-create-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-patch-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-group-record-response-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-6.4-ANDROID"
+        ],
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.4-ANDROID: field 'permissions.addMembers': producer emits ['owners'] which the consumer's enum ['admins', 'members'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary, narrower producer (group record permissions.addMembers stops emitting members): non-blocking, severity dangerous",
+      "expectedExit": 0,
+      "expectedSeverity": "dangerous",
+      "expectedBreakingConsumers": [],
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.14-SERVER",
+        "source": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-14-server.yaml",
+        "sha256": "5de1f3bf74433f04c693ecb508e7e474d8ec8ebe54d9873fbc7795ea955413a4"
+      },
+      "mutated": {
+        "side": "producer",
+        "contract": "msgr-server-group-record-response-v1",
+        "from": "      permissions.addMembers:\n        name: addMembers\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n",
+        "to": "      permissions.addMembers:\n        name: addMembers\n        nullable: false\n        optional: false\n        enum:\n        - admins\n"
+      },
+      "enumField": "permissions.addMembers",
+      "enumChange": "narrowing",
+      "consumers": {
+        "msgr-server-patch-group-request-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ],
+        "msgr-server-group-record-response-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-1.14-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-create-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-patch-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-group-record-response-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.4-ANDROID: field 'permissions.addMembers': consumer expects ['members'] which the producer never emits (dead branch \u2014 advisory, non-blocking)",
+          "MSGR-6.5-IOS: field 'permissions.addMembers': consumer expects ['members'] which the producer never emits (dead branch \u2014 advisory, non-blocking)"
+        ],
+        "severity": "dangerous",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (group record permissions.sendMessages gains owners; iOS preserves stored permissions)",
+      "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID"
+      ],
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.14-SERVER",
+        "source": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-14-server.yaml",
+        "sha256": "10f9f6763f6a6985312ae3a731124e4a9f21061ce6e0a5e3ed314cad0df42952"
+      },
+      "mutated": {
+        "side": "producer",
+        "contract": "msgr-server-group-record-response-v1",
+        "from": "      permissions.sendMessages:\n        name: sendMessages\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n",
+        "to": "      permissions.sendMessages:\n        name: sendMessages\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n        - owners\n"
+      },
+      "enumField": "permissions.sendMessages",
+      "enumChange": "expansion",
+      "consumers": {
+        "msgr-server-patch-group-request-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ],
+        "msgr-server-group-record-response-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.14-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-create-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-patch-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-group-record-response-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-6.4-ANDROID"
+        ],
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.4-ANDROID: field 'permissions.sendMessages': producer emits ['owners'] which the consumer's enum ['admins', 'members'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary, narrower producer (group record permissions.sendMessages stops emitting members): non-blocking, severity dangerous",
+      "expectedExit": 0,
+      "expectedSeverity": "dangerous",
+      "expectedBreakingConsumers": [],
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.14-SERVER",
+        "source": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-14-server.yaml",
+        "sha256": "7ae8a3c5af6e2c4e51b020e7c4b0e3d3af81cf5304a606020e5a1eb1b2b89e32"
+      },
+      "mutated": {
+        "side": "producer",
+        "contract": "msgr-server-group-record-response-v1",
+        "from": "      permissions.sendMessages:\n        name: sendMessages\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n",
+        "to": "      permissions.sendMessages:\n        name: sendMessages\n        nullable: false\n        optional: false\n        enum:\n        - admins\n"
+      },
+      "enumField": "permissions.sendMessages",
+      "enumChange": "narrowing",
+      "consumers": {
+        "msgr-server-patch-group-request-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ],
+        "msgr-server-group-record-response-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-1.14-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-create-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-patch-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-group-record-response-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.4-ANDROID: field 'permissions.sendMessages': consumer expects ['members'] which the producer never emits (dead branch \u2014 advisory, non-blocking)",
+          "MSGR-6.5-IOS: field 'permissions.sendMessages': consumer expects ['members'] which the producer never emits (dead branch \u2014 advisory, non-blocking)"
+        ],
+        "severity": "dangerous",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (group record permissions.editInfo gains owners; iOS preserves stored permissions)",
+      "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID"
+      ],
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.14-SERVER",
+        "source": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-14-server.yaml",
+        "sha256": "52897e6331b313bf4f4e355e0fba7b0aef3a512ba801cc94b7ad0ece9f8812e6"
+      },
+      "mutated": {
+        "side": "producer",
+        "contract": "msgr-server-group-record-response-v1",
+        "from": "      permissions.editInfo:\n        name: editInfo\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n",
+        "to": "      permissions.editInfo:\n        name: editInfo\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n        - owners\n"
+      },
+      "enumField": "permissions.editInfo",
+      "enumChange": "expansion",
+      "consumers": {
+        "msgr-server-patch-group-request-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ],
+        "msgr-server-group-record-response-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.14-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-create-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-patch-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-group-record-response-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-6.4-ANDROID"
+        ],
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.4-ANDROID: field 'permissions.editInfo': producer emits ['owners'] which the consumer's enum ['admins', 'members'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary, narrower producer (group record permissions.editInfo stops emitting members): non-blocking, severity dangerous",
+      "expectedExit": 0,
+      "expectedSeverity": "dangerous",
+      "expectedBreakingConsumers": [],
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.14-SERVER",
+        "source": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-14-server.yaml",
+        "sha256": "74f04a2b4a27233d57704c6cf283bf3637c359f148573af8a6084a9e316141af"
+      },
+      "mutated": {
+        "side": "producer",
+        "contract": "msgr-server-group-record-response-v1",
+        "from": "      permissions.editInfo:\n        name: editInfo\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n",
+        "to": "      permissions.editInfo:\n        name: editInfo\n        nullable: false\n        optional: false\n        enum:\n        - admins\n"
+      },
+      "enumField": "permissions.editInfo",
+      "enumChange": "narrowing",
+      "consumers": {
+        "msgr-server-patch-group-request-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ],
+        "msgr-server-group-record-response-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-1.14-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-create-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-patch-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-group-record-response-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.4-ANDROID: field 'permissions.editInfo': consumer expects ['members'] which the producer never emits (dead branch \u2014 advisory, non-blocking)",
+          "MSGR-6.5-IOS: field 'permissions.editInfo': consumer expects ['members'] which the producer never emits (dead branch \u2014 advisory, non-blocking)"
+        ],
+        "severity": "dangerous",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary (group record permissions.pinMessages gains owners; iOS preserves stored permissions)",
+      "expectedExit": 1,
+      "expectedSeverity": "breaking",
+      "expectedBreakingConsumers": [
+        "MSGR-6.4-ANDROID"
+      ],
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.14-SERVER",
+        "source": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-14-server.yaml",
+        "sha256": "d6b002ac41c1e23246c8ca03530f94578690907277dbe1d93f7c139f5ab8d9ca"
+      },
+      "mutated": {
+        "side": "producer",
+        "contract": "msgr-server-group-record-response-v1",
+        "from": "      permissions.pinMessages:\n        name: pinMessages\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n",
+        "to": "      permissions.pinMessages:\n        name: pinMessages\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n        - owners\n"
+      },
+      "enumField": "permissions.pinMessages",
+      "enumChange": "expansion",
+      "consumers": {
+        "msgr-server-patch-group-request-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ],
+        "msgr-server-group-record-response-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ]
+      },
+      "exit": 1,
+      "verdict": {
+        "key": "MSGR-1.14-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-create-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-patch-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-group-record-response-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": true,
+        "breaking_consumers": [
+          "MSGR-6.4-ANDROID"
+        ],
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.4-ANDROID: field 'permissions.pinMessages': producer emits ['owners'] which the consumer's enum ['admins', 'members'] cannot decode (exact, case-sensitive wire spellings; declare coercesUnknown: true if the consumer coerces unknowns)"
+        ],
+        "severity": "breaking",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
+      "scenario": "enum boundary, narrower producer (group record permissions.pinMessages stops emitting members): non-blocking, severity dangerous",
+      "expectedExit": 0,
+      "expectedSeverity": "dangerous",
+      "expectedBreakingConsumers": [],
+      "countsAsEvidence": true,
+      "producer": {
+        "key": "MSGR-1.14-SERVER",
+        "source": "mutant-of-stored-record",
+        "record": "contracts/msgr-1-14-server.yaml",
+        "sha256": "d5d9fa3d9694fbdf7f0fb9505a1cf3bfeb66d3e5d131f4780b07c49efdd0b8e2"
+      },
+      "mutated": {
+        "side": "producer",
+        "contract": "msgr-server-group-record-response-v1",
+        "from": "      permissions.pinMessages:\n        name: pinMessages\n        nullable: false\n        optional: false\n        enum:\n        - admins\n        - members\n",
+        "to": "      permissions.pinMessages:\n        name: pinMessages\n        nullable: false\n        optional: false\n        enum:\n        - admins\n"
+      },
+      "enumField": "permissions.pinMessages",
+      "enumChange": "narrowing",
+      "consumers": {
+        "msgr-server-patch-group-request-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ],
+        "msgr-server-group-record-response-v1": [
+          {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
+            "key": "MSGR-6.5-IOS",
+            "coverage": "implemented-candidate-proposal",
+            "record": "contracts/msgr-6-5-ios.yaml",
+            "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
+          }
+        ]
+      },
+      "exit": 0,
+      "verdict": {
+        "key": "MSGR-1.14-SERVER",
+        "contracts": [
+          {
+            "name": "msgr-server-create-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-patch-group-request-v1",
+            "type": "mock"
+          },
+          {
+            "name": "msgr-server-group-record-response-v1",
+            "type": "mock"
+          }
+        ],
+        "breaking": false,
+        "breaking_consumers": [],
+        "details": [
+          "msgr-server-create-group-request-v1: no consumers in the store \u2014 nothing can break",
+          "MSGR-6.4-ANDROID: field 'permissions.pinMessages': consumer expects ['members'] which the producer never emits (dead branch \u2014 advisory, non-blocking)",
+          "MSGR-6.5-IOS: field 'permissions.pinMessages': consumer expects ['members'] which the producer never emits (dead branch \u2014 advisory, non-blocking)"
+        ],
+        "severity": "dangerous",
+        "error": false,
+        "published": false,
+        "reasons": []
+      },
+      "stderr": "",
+      "pass": true
+    },
+    {
       "scenario": "contract_gate.py --publish of the candidate on an isolated copy of the store, read back",
       "expectedExit": 0,
+      "expectedSeverity": "safe",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "consumer": {
         "key": "MSGR-6.5-IOS",
         "source": "implemented-candidate-proposal",
         "record": "contracts/msgr-6-5-ios.yaml",
-        "sha256": "d67fb8e4a9cc13233e973aec051ab71e411358112ccd3c781f4e8a7d61131692"
+        "sha256": "11354d2ad371f6e071d8914581af07feaac9b52f4b76b39f6e476e3e30e17aec"
       },
       "exit": 0,
       "verdict": {
@@ -1930,7 +2798,7 @@
       "stderr": "",
       "readBack": {
         "record": "contracts/msgr-6-5-ios.yaml",
-        "sha256": "c01430ebffb84c779f8aa1376177b38f6e60427d02e226c4c2e2f1337dd269cb",
+        "sha256": "a5e9dc710eb58b5d31becdcb1886caa2452b2e626304cf85f8bc403092b396ca",
         "recordEqualsCandidate": true,
         "consumerOf": {
           "msgr-server-patch-group-request-v1": [
@@ -1953,6 +2821,8 @@
     {
       "scenario": "stored MSGR-1.14-SERVER record vs the PUBLISHED MSGR-6.5-IOS record (read back from the store)",
       "expectedExit": 0,
+      "expectedSeverity": "safe",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-1.14-SERVER",
@@ -1963,18 +2833,30 @@
       "consumers": {
         "msgr-server-patch-group-request-v1": [
           {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
             "key": "MSGR-6.5-IOS",
-            "coverage": "registered-store (rehearsal publish)",
+            "coverage": "registered-store",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "c01430ebffb84c779f8aa1376177b38f6e60427d02e226c4c2e2f1337dd269cb"
+            "sha256": "a5e9dc710eb58b5d31becdcb1886caa2452b2e626304cf85f8bc403092b396ca"
           }
         ],
         "msgr-server-group-record-response-v1": [
           {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
             "key": "MSGR-6.5-IOS",
-            "coverage": "registered-store (rehearsal publish)",
+            "coverage": "registered-store",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "c01430ebffb84c779f8aa1376177b38f6e60427d02e226c4c2e2f1337dd269cb"
+            "sha256": "a5e9dc710eb58b5d31becdcb1886caa2452b2e626304cf85f8bc403092b396ca"
           }
         ]
       },
@@ -2011,6 +2893,8 @@
     {
       "scenario": "stored MSGR-6.2-ANDROID record vs the PUBLISHED MSGR-6.5-IOS record (read back from the store)",
       "expectedExit": 0,
+      "expectedSeverity": "safe",
+      "expectedBreakingConsumers": [],
       "countsAsEvidence": true,
       "producer": {
         "key": "MSGR-6.2-ANDROID",
@@ -2021,10 +2905,16 @@
       "consumers": {
         "content-document-group-key": [
           {
+            "key": "MSGR-6.4-ANDROID",
+            "coverage": "registered-store",
+            "record": "contracts/msgr-6-4-android.yaml",
+            "sha256": "e3123f6a2a8ba2cfa1e4e7bd6729c425e363ea290e80d581393c0d0ccff6a041"
+          },
+          {
             "key": "MSGR-6.5-IOS",
-            "coverage": "registered-store (rehearsal publish)",
+            "coverage": "registered-store",
             "record": "contracts/msgr-6-5-ios.yaml",
-            "sha256": "c01430ebffb84c779f8aa1376177b38f6e60427d02e226c4c2e2f1337dd269cb"
+            "sha256": "a5e9dc710eb58b5d31becdcb1886caa2452b2e626304cf85f8bc403092b396ca"
           }
         ]
       },
