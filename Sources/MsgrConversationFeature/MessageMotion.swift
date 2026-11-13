@@ -48,6 +48,9 @@ enum MessageMotion {
     static let rowGrowCurve = CubicBezier(0.2, 0.8, 0.2, 1)
     /// CSS `ease-in`, the typing row's fade-out.
     static let typingFadeCurve = CubicBezier(0.42, 0, 1, 1)
+    /// Reduce Motion (`fade-only`): the artboard's `@keyframes fade-only{from{opacity:0}to{opacity:1}}` declares no
+    /// easing of its own — a linear, monotonic 0 → 1 fade over `reducedDuration`, never the overshooting motion curves.
+    static let reducedCurve = CubicBezier(0, 0, 1, 1)
 
     /// How long `kind`'s entrance runs: its bubble's duration (the 280 ms row growth ends inside it), or the 150 ms
     /// fade under Reduce Motion.
@@ -74,7 +77,7 @@ enum MessageMotion {
         let progress = share(of: elapsed, over: duration(kind, reduced: reduced))
         guard !reduced else {
             var pose = MessagePose.rest
-            pose.opacity = clamped(curve.value(at: progress))
+            pose.opacity = clamped(reducedCurve.value(at: progress))
             return pose
         }
         let eased = curve.value(at: progress)
