@@ -28,6 +28,8 @@ final class MessageMotionTests: XCTestCase {
         XCTAssertEqual(MessageMotion.rowGrowCurve, CubicBezier(0.2, 0.8, 0.2, 1))
         // CSS `ease-in`.
         XCTAssertEqual(MessageMotion.typingFadeCurve, CubicBezier(0.42, 0, 1, 1))
+        // `fade-only`: linear.
+        XCTAssertEqual(MessageMotion.reducedCurve, CubicBezier(0, 0, 1, 1))
         XCTAssertEqual(MessageMotion.sendCrossFadeFraction, 0.55)
         XCTAssertEqual(MessageMotion.receiveFadeInFraction, 0.35)
     }
@@ -185,7 +187,34 @@ final class MessageMotionTests: XCTestCase {
             XCTAssertGreaterThan(middle, 0)
             XCTAssertLessThan(middle, 1)
             XCTAssertEqual(MessageMotion.pose(kind, elapsed: 0.150, reduced: true), .rest)
+            assertReducedFadeLastsTheWhole150Milliseconds(kind)
         }
+    }
+
+    /// MSGR-11.155-IOS: the reduced fade lasts the whole 150 ms on its own monotonic curve, never the overshooting
+    /// send / receive easing (which, clamped, is already fully opaque about 74 ms in).
+    private func assertReducedFadeLastsTheWhole150Milliseconds(_ kind: MessageMotion.Kind) {
+        let times = (Array(stride(from: 0, through: 150, by: 5)) + [100, 140]).sorted().map { Double($0) / 1000 }
+        let opacities = times.map { MessageMotion.pose(kind, elapsed: $0, reduced: true).opacity }
+        XCTAssertEqual(opacities.first ?? -1, 0, accuracy: accuracy, "\(kind) is not transparent at t=0")
+        XCTAssertTrue(
+            zip(opacities, opacities.dropFirst()).allSatisfy { $0 <= $1 },
+            "\(kind)'s reduced fade is not monotonic"
+        )
+        for (time, opacity) in zip(times, opacities) {
+            XCTAssertLessThanOrEqual(opacity, 1, "\(kind) exceeded opacity 1 at \(time)")
+            if time < 0.150 {
+                XCTAssertLessThan(opacity, 1, "\(kind)'s reduced fade finished early, at \(time)")
+            }
+        }
+        let late = MessageMotion.pose(kind, elapsed: 0.140, reduced: true).opacity
+        XCTAssertLessThan(late, 1, "\(kind) is fully opaque at 140 ms")
+        XCTAssertLessThan(MessageMotion.pose(kind, elapsed: 0.100, reduced: true).opacity, 1)
+        // The artboard's `fade-only` keyframes declare no easing of their own: a linear 0 -> 1 fade.
+        XCTAssertEqual(MessageMotion.pose(kind, elapsed: 0.075, reduced: true).opacity, 0.5, accuracy: accuracy)
+        XCTAssertEqual(late, 140.0 / 150.0, accuracy: accuracy)
+        XCTAssertEqual(MessageMotion.pose(kind, elapsed: 0.150, reduced: true), .rest)
+        XCTAssertEqual(MessageMotion.pose(kind, elapsed: 0.200, reduced: true), .rest)
     }
 
     @MainActor
