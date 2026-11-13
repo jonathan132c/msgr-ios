@@ -1607,3 +1607,36 @@ another component changed it; a session refusing `.ambient` plays nothing); the 
 | Step 6: cues heard | |
 | Step 7: cues heard | |
 | Step 8: cues heard on silent / music interrupted? (yes / no) | |
+
+## MSGR-20.2-IOS: the outgoing cue on a device
+
+`OutgoingSoundTests` pins WHEN the cue plays (once per accepted text or attachment send — 1:1, Note to Self and group —
+and never for a blank composer, a refused send, an edit or a later delivery receipt) through the production
+`ConversationModel` handlers and a fake player on macOS; the live `MessageSounds.shared` (`#if os(iOS)`, `.ambient`) is
+compiled out of `swift test`. One phone (Alice) registered against a relay, one peer (Bob), msgr open, unlocked, the
+ring/silent switch on ring.
+
+1. Alice sends Bob a text. Expected: `message_outgoing` plays once, when the send is accepted (the bubble reads Sent).
+2. Alice sends Bob a photo, then a file. Expected: one cue per accepted attachment.
+3. Alice sends a text in a group and in Note to Self. Expected: one cue each.
+4. Alice taps Send with an empty composer. Expected: no cue.
+5. Alice turns on Airplane Mode and sends a text, then an attachment. Expected: no cue ("Message not sent.").
+6. Airplane Mode off; Bob's phone receives Alice's earlier text (its status moves to Delivered). Expected: no second cue.
+7. Alice flips the ring/silent switch to silent and sends a text. Expected: no cue (`.ambient` honours the switch).
+8. Alice plays music in another app, returns to msgr (switch on ring) and sends a text. Expected: the cue mixes with
+   the music, which neither pauses nor ducks.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: cues heard | |
+| Step 2: cues heard (photo / file) | |
+| Step 3: cues heard (group / Note to Self) | |
+| Step 4: cues heard | |
+| Step 5: cues heard (text / attachment) | |
+| Step 6: cues heard | |
+| Step 7: cues heard | |
+| Step 8: music interrupted? (yes / no) | |

@@ -79,13 +79,15 @@ final class RecordingNotifier: NewMessageNotifying, @unchecked Sendable {
 }
 
 /// MSGR-20.8-IOS: a fake `MessageSounding` player that records every cue. `incomingPlayed(_:)` hands out an expectation
-/// fulfilled by the first incoming cue (at once when one already played), so a test waits on the cue's own signal,
-/// bounded and named — never on a sleep.
+/// fulfilled by the first incoming cue (at once when one already played), and `outgoingPlayed(_:times:)`
+/// (MSGR-20.2-IOS) one fulfilled once `times` outgoing cues played, so a test waits on the cue's own signal, bounded
+/// and named — never on a sleep.
 final class RecordingMessageSounds: MessageSounding, @unchecked Sendable {
     private let lock = NSLock()
     private var incoming = 0
     private var outgoing = 0
     private var waiters: [XCTestExpectation] = []
+    private var outgoingWaiters: [(expectation: XCTestExpectation, times: Int)] = []
 
     var incomingCount: Int {
         lock.withLock { incoming }
@@ -118,8 +120,29 @@ final class RecordingMessageSounds: MessageSounding, @unchecked Sendable {
         ready.forEach { $0.fulfill() }
     }
 
+    func outgoingPlayed(_ description: String, times: Int = 1) -> XCTestExpectation {
+        let expectation = XCTestExpectation(description: description)
+        let reached = lock.withLock {
+            if outgoing < times {
+                outgoingWaiters.append((expectation, times))
+            }
+            return outgoing >= times
+        }
+        if reached {
+            expectation.fulfill()
+        }
+        return expectation
+    }
+
     func playOutgoing() async {
-        lock.withLock { outgoing += 1 }
+        let ready = lock.withLock {
+            outgoing += 1
+            let count = outgoing
+            let due = outgoingWaiters.filter { $0.times <= count }
+            outgoingWaiters.removeAll { $0.times <= count }
+            return due.map(\.expectation)
+        }
+        ready.forEach { $0.fulfill() }
     }
 }
 

@@ -3,14 +3,15 @@ import Foundation
     import AVFoundation
 #endif
 
-/// The in-app message cues (MSGR-20.8-IOS): the seam `DeliveryModel` plays its incoming cue through. The live one is
+/// The in-app message cues (MSGR-20.8-IOS): the seam `DeliveryModel` plays its incoming cue through, and
+/// `LiveConversationMessaging` an accepted send's outgoing cue (MSGR-20.2-IOS). The live one is
 /// `MessageSounds` (iOS only); macOS builds and tests get none or a fake. No default implementations, so every player
 /// decides both cues. Implementations receive nothing about the message — no text, guid or sender — and never log.
 protocol MessageSounding: Sendable {
     /// An eligible message arrived while the app is active.
     func playIncoming() async
-    /// A message this device sent was accepted. Its caller is the accepted-send piece (MSGR-20.9); nothing in this
-    /// piece calls it.
+    /// A composer send this device made was accepted (MSGR-20.2-IOS: called once by `LiveConversationMessaging` after
+    /// `sendText` / `sendAttachment` returned; never for a refused send, an edit or a receipt).
     func playOutgoing() async
 }
 
@@ -32,6 +33,10 @@ enum MessageSoundFile {
     /// - Nothing here logs; a cue carries no message data.
     @MainActor
     final class MessageSounds: MessageSounding {
+        /// The process's one player (MSGR-20.2-IOS), shared by the incoming and the outgoing cue
+        /// (`AppEnvironment.makeMessageSounds()`); built on first use, on the main actor.
+        static let shared = MessageSounds()
+
         private let incoming: AVAudioPlayer?
         private let outgoing: AVAudioPlayer?
         private let session: MessageCueSession

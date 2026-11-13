@@ -30,7 +30,7 @@ final class ImageDownloadRetryWiringTests: XCTestCase {
         let store = EncryptedAttachmentStore(root: root.appendingPathComponent("attachments"))
         let live = LiveConversationMessaging(
             database: launch, keychain: fixture.keychain, baseURL: server.client.baseURL, credential: credential,
-            preferences: { .defaults }, linkMetadata: LinkPreviewFetcher(),
+            preferences: { .defaults }, linkMetadata: LinkPreviewFetcher(), sounds: { nil },
             transport: URLSessionAttachmentTransport(session: session),
             attachmentStore: store, downloadClaims: AttachmentDownloadClaims(now: { Date(timeIntervalSince1970: 1) }),
             session: session

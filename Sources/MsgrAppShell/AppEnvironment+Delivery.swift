@@ -54,11 +54,13 @@ extension AppEnvironment {
         #endif
     }
 
-    /// MSGR-20.8-IOS: the live in-app cues (`MessageSounds`, iOS only); macOS builds get none.
+    /// MSGR-20.8-IOS: the live in-app cues (`MessageSounds`, iOS only); macOS builds get none. MSGR-20.2-IOS: always
+    /// the ONE shared player, so the incoming cue (`DeliveryModel`) and the outgoing cue (`LiveConversationMessaging`)
+    /// never build a second player or session.
     @MainActor
     static func makeMessageSounds() -> (any MessageSounding)? {
         #if os(iOS)
-            MessageSounds()
+            MessageSounds.shared
         #else
             nil
         #endif
