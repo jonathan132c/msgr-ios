@@ -200,7 +200,7 @@ final class CallKitBridge: CallSystemActionHandling {
             guard !seen.contains(callId), placeholder != nil else { return }
             seen.insert(callId)
             endPlaceholder(.unanswered)
-        case .transport, .camera, .facing:
+        case .transport, .camera, .facing, .ringback:
             break
         }
     }

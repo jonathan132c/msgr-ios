@@ -280,6 +280,25 @@ final class CallHistoryRecordingTests: XCTestCase {
 
     // MARK: Helpers
 
+    func testPlaybackNotificationsDoNotDuplicateHistoryOrChangeTheOutcome() async throws {
+        let fixture = try await makeFixture()
+        defer { fixture.bob.remove() }
+        let session = CallSession(
+            callId: UUID().uuidString.lowercased(), peerAci: fixture.aliceAci, direction: .outgoing, video: false
+        )
+        await fixture.history.handle(.outgoing(session))
+        for playing in [true, false, true, false] {
+            await fixture.history.handle(.ringback(callId: session.callId, playing))
+        }
+        XCTAssertTrue(try fixture.messages.callHistory().isEmpty)
+        await fixture.history.handle(.ended(callId: session.callId, .timeout))
+        await fixture.history.handle(.ringback(callId: session.callId, true))
+        await fixture.history.handle(.ended(callId: session.callId, .timeout))
+        let entries = try fixture.messages.callHistory()
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertEqual(entries.first?.outcome, .unanswered)
+    }
+
     private nonisolated static func isIncoming(_ event: CallEvent) -> Bool {
         guard case .incoming = event else { return false }
         return true

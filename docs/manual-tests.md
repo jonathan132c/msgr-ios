@@ -1419,6 +1419,46 @@ passed)
 | Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
 | `main` cron line and workflow `state` | |
 
+## MSGR-8.10-IOS — outgoing voice and video ringback
+
+Status: **pending, not executed**. Player-state tests and the procedure below do not establish audible output or
+physical routes. Implementation and automated coverage are described in [call-ringback.md](call-ringback.md).
+Existing unexecuted MSGR-8.3/8.4/8.5 observations above remain pending.
+
+Use two physical iPhones running iOS 17+, registered as accepted, unblocked peers, a signed build, a reachable
+msgr-server and TURN service. Record the exact build/source identity, device/iOS versions and service versions.
+
+1. Place a voice call from A to B. Leave B unanswered for at least two complete six-second cadences. On A, confirm
+   the calling screen and listen for the repeating tone through the receiver. Change system call volume and
+   record its effect. Minimize and restore: the tone should continue as one loop with the same call.
+2. Answer on B. Exchange a test phrase in both directions. Record whether the tone stopped immediately on answer,
+   before live speech, without overlap, and stayed silent throughout the connected call. End the call.
+3. Repeat steps 1–2 for video: expect the same cadence through speaker/current route. Repeat with camera access
+   denied; progress audio and the audio call should remain usable.
+4. Repeat unanswered voice and video calls, separately declining on B, hanging up on A, and ending through CallKit.
+   After each dismissal confirm no full-screen call, no minimized banner and no lingering or restarted tone.
+5. If a compatible peer can emit `hangup` with `reason: timeout`, exercise it during confirmed playback and record
+   it as **remote-timeout cleanup**. Confirm silence and dismissal. This is distinct from an automatic unanswered
+   deadline: the iOS coordinator has no such timer. Automatic deadline generation and unattended expiry stay pending.
+6. Repeat with available Bluetooth and wired accessories, selecting the external route before/during waiting and
+   retaining it through answer. Observe system-volume changes, temporary audio interruption and CallKit
+   deactivation/reactivation. Only a still-unanswered call may resume ringback; an answered/ended call must not.
+
+Record actual results, deviations and route per action; leave unobserved fields blank (pending).
+
+| Observation | Recorded result |
+|---|---|
+| Date / operator / build / source identity | |
+| A and B device models / iOS versions; server / TURN versions | |
+| Voice: two audible cadences, receiver, volume, minimize/restore | |
+| Video: same audible cadence, speaker/current route, denied camera | |
+| Answer: tone-to-speech handoff and no restart (voice / video) | |
+| Decline, caller hangup, CallKit End: silence after screen/banner dismissal | |
+| Remote-timeout cleanup (peer/version producing `reason: timeout`) | |
+| Automatic deadline producer / unattended timer expiry (pending) | |
+| Bluetooth / wired route and volume; interruption/deactivation/reactivation | |
+| Deviations / supporting recording or evidence location | |
+
 ## MSGR-5.18-IOS — reaction selection dismisses the menu and extended picker
 
 **Status: PENDING.** The original live observation has not been verified. This procedure and the seeded UI tests do
@@ -1527,3 +1567,43 @@ it. Two phones (Alice, Bob) registered against the same relay, Bob's phone NOT m
 | Step 1: sound heard (named / default / none) | |
 | Step 2: sound heard (named / default / none) | |
 | Step 3: number of sounds | |
+
+## MSGR-20.8-IOS: the in-app incoming cue on a device
+
+`DeliveryModelSoundTests`, `DeliverySoundRelayTests` and `MessageStoreSoundContextTests` pin WHEN the cue plays (active,
+unlocked, eligible, once per second) through a fake player on macOS; the live `MessageSounds` (`#if os(iOS)`, `.ambient`)
+is compiled out of `swift test`, so only a physical phone can show what iOS does with the cue. Two phones (Alice, Bob)
+registered against the same relay; Bob's ring/silent switch on ring, msgr open and unlocked.
+
+1. Bob is on the chat list. Alice sends a text. Expected: `message_incoming` plays once, no banner.
+2. Bob opens Alice's conversation. Alice sends a text. Expected: the cue plays once while the conversation is open.
+3. Bob flips the ring/silent switch to silent. Alice sends a text. Expected: no cue (`.ambient` honours the switch).
+4. Bob plays music in another app, returns to msgr (switch on ring). Alice sends a text. Expected: the cue mixes with
+   the music, which neither pauses nor ducks, and keeps playing after the cue.
+5. Bob mutes Alice (contact profile, Mute notifications On). Alice sends a text. Expected: no cue. In a muted group, a
+   text containing `@<Bob's member name>` still plays the cue; one without it does not.
+6. Alice sends five texts in quick succession (within one second of arriving). Expected: one cue.
+7. Bob turns App lock on and backgrounds msgr past the 30 s grace, then returns to the lock screen without unlocking.
+   Alice sends a text. Expected: no in-app cue while the lock screen is up.
+8. Bob plays one of Alice's voice messages to its end (which leaves the shared session in `.playAndRecord`), then
+   flips the ring/silent switch to silent. Alice sends a text. Expected: no cue — `MessageCueSession` re-asserts
+   `.ambient` at every play, not only at launch. Switch back to ring, start music in another app, return; Alice
+   sends a text. Expected: the cue mixes with the music, which keeps playing.
+
+`MessageCueSessionTests` pins step 8's logic on macOS (each cue starts only once the session reads `.ambient`, after
+another component changed it; a session refusing `.ambient` plays nothing); the steps above record what iOS does.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: cues heard | |
+| Step 2: cues heard | |
+| Step 3: cues heard | |
+| Step 4: music interrupted? (yes / no) | |
+| Step 5: muted direct / muted group plain / muted group mention | |
+| Step 6: cues heard | |
+| Step 7: cues heard | |
+| Step 8: cues heard on silent / music interrupted? (yes / no) | |

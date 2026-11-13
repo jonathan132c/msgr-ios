@@ -37,10 +37,12 @@ final class CallRoundTripTests: XCTestCase {
         let (alice, bob) = try await pair()
         let aliceMedia = FakePeerFactory()
         let bobMedia = FakePeerFactory()
-        let (aliceCalls, _) = await CallFixture.coordinator(for: alice, peers: aliceMedia)
+        let ringback = RecordingRingback()
+        let (aliceCalls, _) = await CallFixture.coordinator(for: alice, peers: aliceMedia, ringback: ringback)
         let (bobCalls, bobReceived) = await CallFixture.coordinator(for: bob, peers: bobMedia)
 
         let session = try await aliceCalls.startVoiceCall(peerAci: bob.aci)
+        await fulfillment(of: [ringback.started], timeout: 5)
 
         // The relay saw one `call` envelope of ciphertext.
         let offerBatch = try XCTUnwrap(alice.batches(to: bob.aci).last)
@@ -75,6 +77,9 @@ final class CallRoundTripTests: XCTestCase {
         for envelope in back {
             _ = try await alice.processor.process(envelope)
         }
+        await fulfillment(of: [ringback.stopped], timeout: 5)
+        XCTAssertTrue(ringback.live.isEmpty, "the Signal-encrypted answer did not stop ringback")
+        XCTAssertEqual(ringback.stops, [session.callId])
 
         let alicePeer = try XCTUnwrap(aliceMedia.peers.first)
         XCTAssertEqual(aliceMedia.peers.count, 1)

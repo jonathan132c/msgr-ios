@@ -38,8 +38,11 @@ public actor CallCoordinator: CallEnvelopeHandling {
     let peers: any PeerConnectionFactory
     let configuration: ConfigurationSource
     let camera: any CameraAuthorizing
+    let ringback: any CallRingbackPlaying
     let clock: PreKeyClock
     var active: ActiveCall?
+    /// Detached terminal calls may still be stopping native audio; account shutdown must join those stops too.
+    var ringbackStops: [String: Task<Void, Never>] = [:]
     private(set) var isShutdown = false
     /// Call ids already answered `busy` or reported missed, so a redelivered offer is never answered twice.
     var answeredBusy: Set<String> = []
@@ -53,6 +56,7 @@ public actor CallCoordinator: CallEnvelopeHandling {
         peers: any PeerConnectionFactory,
         configuration: @escaping ConfigurationSource,
         camera: any CameraAuthorizing,
+        ringback: any CallRingbackPlaying = UnavailableCallRingback(),
         clock: PreKeyClock = .system,
         observers: [AsyncStream<CallEvent>.Continuation] = []
     ) {
@@ -60,22 +64,11 @@ public actor CallCoordinator: CallEnvelopeHandling {
         self.peers = peers
         self.configuration = configuration
         self.camera = camera
+        self.ringback = ringback
         self.clock = clock
         // MSGR-8.8-IOS: an observer registered at construction (call history) sees every event, including one a
         // push-built stack handles before any `await events()` could subscribe. `shutdown()` finishes it too.
         subscribers = CallEventSubscribers(observers)
-    }
-
-    /// The production configuration source: `turn`'s (cached) credentials, and the relay policy read from
-    /// `alwaysRelay` — the persisted Always relay calls preference — each time a peer connection is about to be built.
-    public static func configurationSource(
-        turn: TurnCredentialCache,
-        alwaysRelay: @escaping @Sendable () -> Bool
-    ) -> ConfigurationSource {
-        { video in
-            let credentials = try await turn.credentials()
-            return PeerConnectionConfiguration.make(turn: credentials, alwaysRelay: alwaysRelay(), video: video)
-        }
     }
 
     // MARK: - Observation
@@ -170,6 +163,7 @@ public actor CallCoordinator: CallEnvelopeHandling {
             throw .signalingFailed
         }
         try requireActiveCall(session.callId)
+        requestRingback(session.callId)
         await localDescriptionSent(session.callId)
         try requireActiveCall(session.callId)
         // MSGR-11.42-IOS: the offer is out; now start the camera (a no-op for a voice call).
@@ -270,6 +264,11 @@ public actor CallCoordinator: CallEnvelopeHandling {
         active = nil
         call.eventTask?.cancel()
         call.peerEvents?.finish()
+        await ringbackStop(for: call)?.value
+        ringbackStops[callId] = nil
+        if call.ringbackPlaying {
+            publish(.ringback(callId: callId, false))
+        }
         await call.peer?.close()
         if notifyPeer, let hangup = CallContent.hangup(callId: callId, video: call.session.video) {
             try? await signaling.sendCall(hangup, to: call.session.peerAci)
@@ -333,6 +332,7 @@ public actor CallCoordinator: CallEnvelopeHandling {
         case .state(.connecting):
             setPhase(.connecting, callId: callId)
         case .state(.connected):
+            await stopRingback(callId)
             setPhase(.connected, callId: callId)
         case .state(.failed):
             await finish(callId, reason: .failed, notifyPeer: true)
@@ -341,18 +341,34 @@ public actor CallCoordinator: CallEnvelopeHandling {
 }
 
 extension CallCoordinator {
+    /// The production configuration source: `turn`'s (cached) credentials, and the relay policy read from
+    /// `alwaysRelay` — the persisted Always relay calls preference — each time a peer connection is about to be built.
+    public static func configurationSource(
+        turn: TurnCredentialCache,
+        alwaysRelay: @escaping @Sendable () -> Bool
+    ) -> ConfigurationSource {
+        { video in
+            let credentials = try await turn.credentials()
+            return PeerConnectionConfiguration.make(turn: credentials, alwaysRelay: alwaysRelay(), video: video)
+        }
+    }
+
     private func requireActiveCall(_ callId: String) throws(CallStartFailure) {
         guard active?.session.callId == callId else { throw .peerConnectionFailed }
     }
 
     /// An account teardown is terminal; suspended work can never reopen this coordinator.
     public func shutdown() async {
-        guard !isShutdown else { return }
+        guard !isShutdown else {
+            await waitForRingbackStops()
+            return
+        }
         isShutdown = true
         if let callId = active?.session.callId {
             // Account revocation must finish locally without waiting on the old credential's network.
             await finish(callId, reason: .hangup, notifyPeer: false)
         }
+        await waitForRingbackStops()
         for continuation in subscribers.removeAll() {
             continuation.finish()
         }

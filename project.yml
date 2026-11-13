@@ -205,6 +205,8 @@ targets:
       - path: AppTests/MsgrAppTests
     dependencies:
       - target: Msgr
+      # Native ringback tests exercise the iOS-only player without adding WebRTC to SwiftPM.
+      - target: MsgrCalls
       - package: Msgr
         # MsgrStorage / MsgrProtocol / MsgrCore: AttachmentFileProtectionTests (MSGR-5.5-IOS) reads back the iOS file
         # protection and backup exclusion of a received attachment. MsgrAPI: BackgroundAttachmentTransportTests pins

@@ -1,0 +1,55 @@
+--- view.swift	2026-11-09 14:55:21
++++ mutation-A/Sources/MsgrConversationFeature/AddMembersView.swift	2026-11-09 14:55:21
+@@ -24,9 +24,6 @@
+         VStack(spacing: 0) {
+             header
+             searchField
+-            if !model.selection.isEmpty {
+-                AddMembersChips(model: model)
+-            }
+             AddMembersTabs(model: model)
+             ScrollView {
+                 list
+@@ -181,7 +178,7 @@
+                 .multilineTextAlignment(.center)
+                 .accessibilityIdentifier("add-members-history-note")
+             AddMembersButton(
+-                title: model.addLabel,
++                title: AddMembersPresenter.selectPeople,
+                 kind: model.canAdd ? .primary : .disabled,
+                 identifier: "add-members-add"
+             ) { model.requestAdd() }
+@@ -192,7 +189,7 @@
+         .padding(.horizontal, AddMembersStyle.screenPadding)
+         .overlay(alignment: .top) {
+             Rectangle()
+-                .fill(AddMembersStyle.footerDivider)
++                .fill(model.selection.isEmpty ? AddMembersStyle.footerDivider : AddMembersStyle.muted)
+                 .frame(height: AddMembersStyle.dividerHeight)
+         }
+     }
+--- view.swift	2026-11-09 14:55:21
++++ mutation-B/Sources/MsgrConversationFeature/AddMembersView.swift	2026-11-09 15:06:38
+@@ -161,12 +161,7 @@
+ 
+     private var footer: some View {
+         VStack(spacing: AddMembersStyle.footerGap) {
+-            if let failure = model.failureText {
+-                Text(failure)
+-                    .font(AddMembersStyle.captionFont)
+-                    .foregroundStyle(AddMembersStyle.failure)
+-                    .multilineTextAlignment(.center)
+-                    .accessibilityIdentifier("add-members-failure")
++            if model.failureText != nil {
+                 if model.failure == .failed {
+                     AddMembersButton(
+                         title: AddMembersPresenter.retry,
+@@ -192,7 +187,7 @@
+         .padding(.horizontal, AddMembersStyle.screenPadding)
+         .overlay(alignment: .top) {
+             Rectangle()
+-                .fill(AddMembersStyle.footerDivider)
++                .fill(model.failure == nil ? AddMembersStyle.footerDivider : AddMembersStyle.failure)
+                 .frame(height: AddMembersStyle.dividerHeight)
+         }
+     }

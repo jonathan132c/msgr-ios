@@ -97,6 +97,9 @@
         "3",
         "-maximum-concurrent-test-simulator-destinations",
         "1",
+        "-retry-tests-on-failure",
+        "-test-iterations",
+        "2",
         "-disableAutomaticPackageResolution",
         "-onlyUsePackageVersionsFromResolvedFile",
         "-skipPackageUpdates"

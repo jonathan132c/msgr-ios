@@ -18,8 +18,10 @@ final class CallKitActionTests: XCTestCase {
     private let uuids = SequentialUUIDs()
     private let unknown = SequentialUUIDs.uuid(99)
 
-    private func makeBridge() async -> (CallCoordinator, CallKitBridge) {
-        let calls = CallKitFixture.coordinator(signaling: signaling, peers: peers, clock: clock)
+    private func makeBridge(
+        ringback: any CallRingbackPlaying = UnavailableCallRingback()
+    ) async -> (CallCoordinator, CallKitBridge) {
+        let calls = CallKitFixture.coordinator(signaling: signaling, peers: peers, clock: clock, ringback: ringback)
         let audio = audio
         let bridge = CallKitBridge(
             coordinator: calls,
@@ -84,6 +86,53 @@ final class CallKitActionTests: XCTestCase {
         XCTAssertTrue(bridge.perform(.end(uuid)))
         await bridge.settle()
         XCTAssertEqual(audio.audioSteps, [.activated, .deactivated, .activated, .stopped], "End left audio running")
+    }
+
+    func testCallKitEndStopsConfirmedOutgoingRingback() async throws {
+        let player = RecordingCallRingback()
+        let (calls, bridge) = await makeBridge(ringback: player)
+        let session = try await calls.startVoiceCall(peerAci: CallKitFixture.peer)
+        await fulfillment(of: [player.started], timeout: 5)
+        try await waitForCallKit("outgoing system start transaction") { !self.system.reports.isEmpty }
+        XCTAssertEqual(player.live, [session.callId])
+        let reports = system.reports
+        bridge.handle(.ringback(callId: session.callId, true))
+        bridge.handle(.ringback(callId: session.callId, false))
+        XCTAssertEqual(system.reports, reports, "playback notifications changed system call reporting")
+        XCTAssertTrue(bridge.perform(.end(SequentialUUIDs.uuid(1))))
+        await bridge.settle()
+        XCTAssertTrue(player.live.isEmpty)
+        let active = await calls.activeSession
+        XCTAssertNil(active)
+        await calls.shutdown()
+    }
+
+    func testProviderResetStopsConfirmedOutgoingRingback() async throws {
+        let player = RecordingCallRingback()
+        let (calls, bridge) = await makeBridge(ringback: player)
+        let session = try await calls.startVideoCall(peerAci: CallKitFixture.peer)
+        await fulfillment(of: [player.started], timeout: 5)
+        try await waitForCallKit("outgoing video system call") { !self.system.reports.isEmpty }
+        XCTAssertEqual(player.live, [session.callId])
+        bridge.providerDidReset()
+        await bridge.settle()
+        XCTAssertTrue(player.live.isEmpty)
+        await calls.shutdown()
+    }
+
+    func testReceivedTimeoutStopsOutgoingRingbackAndReportsUnanswered() async throws {
+        let player = RecordingCallRingback()
+        let (calls, bridge) = await makeBridge(ringback: player)
+        let session = try await calls.startVoiceCall(peerAci: CallKitFixture.peer)
+        await fulfillment(of: [player.started], timeout: 5)
+        try await waitForCallKit("outgoing call reported to CallKit") { !self.system.reports.isEmpty }
+        XCTAssertEqual(player.live, [session.callId])
+        try await calls.receive(CallKitFixture.step(.hangup, callId: session.callId, reason: "timeout", clock: clock))
+        try await waitForCallKit("remote-timeout system cleanup") { !self.system.endings.isEmpty }
+        XCTAssertEqual(system.endings, [.ended(SequentialUUIDs.uuid(1), .unanswered)])
+        XCTAssertTrue(player.live.isEmpty)
+        await bridge.settle()
+        await calls.shutdown()
     }
 
     func testAPeerHangupEndsTheSystemCallAndStopsAudio() async throws {

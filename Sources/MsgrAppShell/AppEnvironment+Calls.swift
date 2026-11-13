@@ -114,6 +114,25 @@ struct InstalledPeerConnections: PeerConnectionFactory {
     }
 }
 
+/// Resolve at use time too: a push-built coordinator must reach media installed later by the app.
+struct InstalledCallRingback: CallRingbackPlaying {
+    private let resolve: @Sendable () -> any CallRingbackPlaying
+
+    init(resolve: @escaping @Sendable () -> any CallRingbackPlaying = {
+        (CallMedia.factory as? any CallRingbackPlaying) ?? UnavailableCallRingback()
+    }) {
+        self.resolve = resolve
+    }
+
+    func start(callId: String, video: Bool, playback: AsyncStream<Bool>.Continuation) async {
+        await resolve().start(callId: callId, video: video, playback: playback)
+    }
+
+    func stop(callId: String) async {
+        await resolve().stop(callId: callId)
+    }
+}
+
 /// No media stack in this process: every peer connection is refused.
 struct UnavailablePeerConnections: PeerConnectionFactory {
     struct Unavailable: Error {}
@@ -295,6 +314,7 @@ extension AppEnvironment {
                 peers: InstalledPeerConnections(),
                 configuration: configuration,
                 camera: LiveCameraAuthorizer(),
+                ringback: InstalledCallRingback(),
                 observers: [history.observer]
             )
             return CallStack(coordinator: coordinator, signaling: signaling, history: history.recorder)

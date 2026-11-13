@@ -34,12 +34,53 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         lock.withLock { failNextNickname = true }
     }
 
+    /// MSGR-11.141-IOS: makes the next `setNickname` record its call, then stay in flight until
+    /// `releaseSetNickname()` — the in-flight boundary a test holds open, never a sleep.
+    private var holdNextNickname = false
+    private var heldNickname: CheckedContinuation<Void, Never>?
+    private var nicknameReleasedEarly = false
+
+    func holdNextSetNickname() {
+        lock.withLock { holdNextNickname = true }
+    }
+
+    /// Lets the held `setNickname` return (resumed outside the lock); a release that arrives before the call
+    /// reached its wait lets that call through at once.
+    func releaseSetNickname() {
+        let held = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+            defer { heldNickname = nil }
+            if heldNickname == nil {
+                nicknameReleasedEarly = true
+            }
+            return heldNickname
+        }
+        held?.resume()
+    }
+
     func setNickname(conversationID: String, nickname: String?) async throws {
-        let fails = lock.withLock {
-            defer { failNextNickname = false }
-            return failNextNickname
+        let (fails, holds) = lock.withLock {
+            defer {
+                failNextNickname = false
+                holdNextNickname = false
+            }
+            return (failNextNickname, holdNextNickname)
         }
         record(.setNickname(conversationID: conversationID, nickname: nickname))
+        if holds {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let resumeNow = lock.withLock { () -> Bool in
+                    if nicknameReleasedEarly {
+                        nicknameReleasedEarly = false
+                        return true
+                    }
+                    heldNickname = continuation
+                    return false
+                }
+                if resumeNow {
+                    continuation.resume()
+                }
+            }
+        }
         if fails {
             throw SendFailed()
         }

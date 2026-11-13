@@ -1,0 +1,47 @@
+pre-fix assertions: origin/main:Tests/MsgrConversationFeatureTests/AddMembersRenderTests.swift
+mutation-a-prefix-assertions: exit 0
+  testContactsAndAFailureDraw: passed
+  testEveryStateDrawsWhatTheModelHolds: passed
+mutation-a-new-assertions: exit 1
+  testAForbiddenAddDrawsItsLineAndKeepsTheSelection: failed
+  testASuccessfulAddDrawsTheDoneState: passed
+  testAddDrawsTheConfirmationSheet: passed
+  testContactsWithoutAccessDrawsFindContactsInsteadOfRows: passed
+  testIdleDrawsNoChipsAndTheSelectPeopleLabel: passed
+  testPickingDrawsEachChipAndRelabelsTheButton: failed
+  testSearchDrawsOnlyTheMatchingRows: passed
+  failure testAForbiddenAddDrawsItsLineAndKeepsTheSelection: XCTAssertEqual failed: ("nil") is not equal to ("Optional("Remove Mara")") - the refused add dropped the selection's chip
+  failure testAForbiddenAddDrawsItsLineAndKeepsTheSelection: XCTAssertEqual failed: ("Optional("Select people to add")") is not equal to ("Optional("Add 1 person")") - the refused add relabelled the button
+  failure testPickingDrawsEachChipAndRelabelsTheButton: XCTAssertEqual failed: ("nil") is not equal to ("Optional("Remove Mara")") - picking Mara drew no Mara chip
+  failure testPickingDrawsEachChipAndRelabelsTheButton: XCTAssertEqual failed: ("nil") is not equal to ("Optional("Remove Jonas")") - picking Jonas drew no Jonas chip
+  failure testPickingDrawsEachChipAndRelabelsTheButton: XCTAssertNotNil failed - the chips drew outside their row
+  failure testPickingDrawsEachChipAndRelabelsTheButton: XCTAssertEqual failed: ("Optional("Select people to add")") is not equal to ("Optional("Add 2 people")") - picking two people did not relabel the Add button
+  failure testPickingDrawsEachChipAndRelabelsTheButton: XCTAssertEqual failed: ("Optional("Select people to add")") is not equal to ("Optional("Add 2 people")")
+mutation-b-new-assertions: exit 1
+  testAForbiddenAddDrawsItsLineAndKeepsTheSelection: failed
+  testASuccessfulAddDrawsTheDoneState: passed
+  testAddDrawsTheConfirmationSheet: passed
+  testContactsWithoutAccessDrawsFindContactsInsteadOfRows: passed
+  testIdleDrawsNoChipsAndTheSelectPeopleLabel: passed
+  testPickingDrawsEachChipAndRelabelsTheButton: passed
+  testSearchDrawsOnlyTheMatchingRows: passed
+  failure testAForbiddenAddDrawsItsLineAndKeepsTheSelection: XCTAssertEqual failed: ("nil") is not equal to ("Optional("Only admins can add members now")") - the 403 line did not draw
+  failure testAForbiddenAddDrawsItsLineAndKeepsTheSelection: XCTAssertEqual failed: ("nil") is not equal to ("Optional("Only admins can add members now")")
+mutation-b-prefix-assertions: exit 0
+  testContactsAndAFailureDraw: passed
+  testEveryStateDrawsWhatTheModelHolds: passed
+fixed: exit 0
+  testAForbiddenAddDrawsItsLineAndKeepsTheSelection: passed
+  testASuccessfulAddDrawsTheDoneState: passed
+  testAddDrawsTheConfirmationSheet: passed
+  testContactsWithoutAccessDrawsFindContactsInsteadOfRows: passed
+  testIdleDrawsNoChipsAndTheSelectPeopleLabel: passed
+  testPickingDrawsEachChipAndRelabelsTheButton: passed
+  testSearchDrawsOnlyTheMatchingRows: passed
+OK   mutation-a-prefix-assertions: the pre-fix byte-inequality tests PASS under the mutation (concealment)
+OK   mutation-b-prefix-assertions: the pre-fix byte-inequality tests PASS under the mutation (concealment)
+OK   R1 missing chip row: the new chip assertion is RED under mutation A
+OK   R2 unchanged Add button label: the new label assertion is RED under mutation A
+OK   R3 missing 403 line: the new error-copy assertion is RED under mutation B
+OK   fixed: every new render test PASSES on this checkout
+PROOF HOLDS
