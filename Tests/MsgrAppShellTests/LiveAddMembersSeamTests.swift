@@ -188,6 +188,7 @@ private struct Seam {
             credential: fixture.credential,
             preferences: { .defaults },
             linkMetadata: LinkPreviewFetcher(),
+            sounds: { nil },
             transport: URLSessionAttachmentTransport(session: session),
             attachmentStore: EncryptedAttachmentStore(root: fixture.directory.appendingPathComponent("attachments")),
             downloadClaims: AttachmentDownloadClaims(now: { Date(timeIntervalSince1970: 1) }),

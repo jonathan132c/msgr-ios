@@ -15,7 +15,8 @@
     /// writes to, so the screen sees them through the same conversation observation. Any other body is stored as a
     /// sent outgoing message. In the mixed history (`-msgr-ui-test-scroll mixed`) `/receive <text>` goes through
     /// `MessageStore.apply` instead, which also clears the peer's typing state in the same transaction
-    /// (MSGR-21.2-IOS: the typing row fades out before the received bubble).
+    /// (MSGR-21.2-IOS: the typing row fades out before the received bubble). These sends stay SILENT: the outgoing
+    /// cue (MSGR-20.2-IOS) belongs to the live pipeline only, and a UI-test launch builds no live player.
     struct UITestConversationMessaging: ConversationMessaging {
         let database: LaunchDatabase
         /// The launch's throwaway encrypted attachment store: a sent card's thumbnail is sealed into it

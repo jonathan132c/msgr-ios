@@ -28,6 +28,11 @@ import MsgrStorage
 /// MSGR-6.3-IOS: the same actor is the conversation's `GroupManaging` (LiveConversationMessaging+Groups), so a group's
 /// sends, key distribution and roster changes share ONE `MessageSender`; a group conversation's texts and timer go
 /// through the group path (`GroupManager.sendText`, `GroupManager.update`).
+///
+/// MSGR-20.2-IOS: a composer send that was ACCEPTED — `sendText` (1:1, Note to Self or group) or `sendAttachment`
+/// returned without throwing — plays the outgoing cue exactly once through `sounds` (the process's ONE
+/// `MessageSounds`, `AppEnvironment.makeMessageSounds()`). A refused send, an edit, a reaction, a pin, typing, a timer
+/// change and every later delivery or read receipt play nothing. The cue carries no message data and nothing logs.
 actor LiveConversationMessaging: ConversationMessaging {
     struct Parts {
         let messages: MessageStore
@@ -51,6 +56,9 @@ actor LiveConversationMessaging: ConversationMessaging {
     /// The sender's Generate preview fetch (MSGR-5.13-IOS; `LiveConversationMessaging+LinkPreview`). Deliberately no
     /// default: every caller wires the process's one fetcher (or a test's counting fake).
     let linkMetadata: any LinkMetadataFetching
+    /// The in-app cue player an accepted send plays `playOutgoing` on (MSGR-20.2-IOS); nil plays nothing (macOS).
+    /// Deliberately no default: every caller wires the process's one player (or a test's recording fake).
+    private let sounds: @MainActor @Sendable () -> (any MessageSounding)?
     private let profiles: ProfileHub?
     private let transport: any AttachmentObjectTransport
     private let attachmentStore: EncryptedAttachmentStore
@@ -73,6 +81,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         credential: DeviceCredential,
         preferences: @escaping @Sendable () -> PrivacyPreferences,
         linkMetadata: any LinkMetadataFetching,
+        sounds: @escaping @MainActor @Sendable () -> (any MessageSounding)?,
         profiles: ProfileHub? = nil,
         transport: any AttachmentObjectTransport,
         attachmentStore: EncryptedAttachmentStore,
@@ -89,6 +98,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         self.credential = credential
         self.preferences = preferences
         self.linkMetadata = linkMetadata
+        self.sounds = sounds
         self.profiles = profiles
         self.transport = transport
         self.attachmentStore = attachmentStore
@@ -113,6 +123,7 @@ actor LiveConversationMessaging: ConversationMessaging {
             // Refreshes the roster first, so a member removed (or gone) elsewhere gets no sender key. A group text
             // carries no link preview (MSGR-5.13-IOS covers 1:1 chats).
             try await parts.manager.sendText(conversationID: conversationID, body: body, messageID: messageID)
+            await playOutgoing()
             return
         }
         try await parts.sender.sendText(
@@ -122,6 +133,13 @@ actor LiveConversationMessaging: ConversationMessaging {
             linkPreview: outgoingLinkPreview(linkPreview),
             messageID: messageID
         )
+        await playOutgoing()
+    }
+
+    /// MSGR-20.2-IOS: the one outgoing cue of an accepted send. Called only after the send returned, so a refused send
+    /// (a throw) never reaches it; nothing about the message crosses the seam.
+    private func playOutgoing() async {
+        await sounds()?.playOutgoing()
     }
 
     func conversationViewed(conversationID: String) async throws {
@@ -181,6 +199,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         } catch {
             throw Self.refusal(error)
         }
+        await playOutgoing()
     }
 
     /// MSGR-18.2-IOS: Mute notifications is a local flag; nothing is sent.
