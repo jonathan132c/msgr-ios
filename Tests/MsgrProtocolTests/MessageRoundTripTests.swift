@@ -29,7 +29,12 @@ final class MessageRoundTripTests: XCTestCase {
         let conversation = try alice.conversations.openOrCreateDirectConversation(aci: bob.aci)
         // Bob knows Alice: an accepted chat, so his delivery receipt is not held (MSGR-5.7-IOS).
         _ = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
-        let sentID = try await alice.sender.sendText(conversationID: conversation, body: "hello")
+        // MSGR-21.2-IOS: storage and receipt updates keep the identity already displayed by the composer.
+        let pendingID = UUID().uuidString.lowercased()
+        let sentID = try await alice.sender.sendText(
+            conversationID: conversation, body: "hello", messageID: pendingID
+        )
+        XCTAssertEqual(sentID, pendingID)
 
         // The server saw only ciphertext: one prekey message for Bob's one device, without the plaintext bytes.
         let batch = try XCTUnwrap(alice.batches(to: bob.aci).first)

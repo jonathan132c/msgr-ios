@@ -341,11 +341,10 @@ public final class MessageStore: Sendable {
 }
 
 public extension MessageStore {
-    /// `insertOutgoing`, also returning the timer the row was stored with (MSGR-11.25-IOS): read in the inserting
-    /// transaction, so a sender building its document's `expireTimerSeconds` from it sends exactly the timer the row's
-    /// expiry and `exclude_from_backup` came from — no second read, no window for the timer to change. MSGR-5.13-IOS:
-    /// `linkPreview` (url already checked against `body`) is written in the same transaction. MSGR-4.23-IOS: `status`
-    /// is the initial status (nil = pending); Note to Self passes `.sent`, so its row is never committed pending.
+    /// `insertOutgoing`, also returning the timer the row was stored with (MSGR-11.25-IOS), read in the inserting
+    /// transaction so a document's `expireTimerSeconds` is exactly the row's timer. MSGR-5.13-IOS: `linkPreview` (url
+    /// checked against `body`) is written in the same transaction. MSGR-4.23-IOS: `status` is the initial status (nil
+    /// = pending; Note to Self `.sent`). MSGR-21.2-IOS: `messageID` keeps the composer's pending row id (nil: fresh).
     @discardableResult
     func insertOutgoingText(
         conversationID: String,
@@ -353,9 +352,10 @@ public extension MessageStore {
         quote: QuoteReference?,
         timestamp: Int64,
         linkPreview: NewLinkPreview? = nil,
-        status: MessageStatus? = nil
+        status: MessageStatus? = nil,
+        messageID: String? = nil
     ) throws(MsgrStorageError) -> OutgoingInsert {
-        let id = UUID().uuidString.lowercased()
+        let id = messageID ?? UUID().uuidString.lowercased()
         let timer: Int? = try write { db in
             guard try Self.conversationExists(db, conversationID) else { throw MsgrStorageError.conversationNotFound }
             let timer = try Self.timerSeconds(db, conversationID)

@@ -36,8 +36,13 @@ enum MessageLinks {
     /// `text` with every link marked (`.link`, `linkColor`, `ConversationStyle.linkUnderline`); every character of
     /// `text` is kept as is.
     static func attributedBody(_ text: String, linkColor: Color) -> AttributedString {
+        attributedBody(text, links: links(in: text), linkColor: linkColor)
+    }
+
+    /// `attributedBody(_:linkColor:)` over `links`, already found in `text` (`MessageLinkMemo`).
+    static func attributedBody(_ text: String, links: [Match], linkColor: Color) -> AttributedString {
         var body = AttributedString(text)
-        for match in links(in: text) {
+        for match in links {
             guard let range = Range(match.range, in: body) else { continue }
             body[range].link = match.url
             body[range].swiftUI.foregroundColor = linkColor
@@ -50,5 +55,24 @@ enum MessageLinks {
     /// as it appears in `text`, so every link of a body has its own label and action.
     static func accessibilityActionName(for match: Match, in text: String) -> String {
         "Open link \(text[match.range])"
+    }
+}
+
+/// MSGR-21.2-IOS: one bubble's links, found once per body text. A sent bubble's body is re-evaluated every frame of
+/// its entrance (the entrance look changes per frame), so scanning the text each time would put the link scan on the
+/// main thread at display rate. Held by the bubble's own `@State`: it lives exactly as long as that bubble, so no body
+/// text outlives the row that shows it.
+@MainActor
+final class MessageLinkMemo {
+    private var text: String?
+    private var matches: [MessageLinks.Match] = []
+
+    /// The links of `text` (`MessageLinks.links(in:)`), scanned again only when the text changed.
+    func links(in text: String) -> [MessageLinks.Match] {
+        if text != self.text {
+            matches = MessageLinks.links(in: text)
+            self.text = text
+        }
+        return matches
     }
 }

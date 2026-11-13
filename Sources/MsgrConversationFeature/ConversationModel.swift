@@ -51,10 +51,10 @@ public final class ConversationModel {
         isVerified: false,
         subtitle: ""
     )
-    public private(set) var rows: [ConversationRow] = []
+    public internal(set) var rows: [ConversationRow] = []
     /// The gap above each row (`ConversationStyle.topGaps(rows:)`), derived once per snapshot alongside `rows` so the
     /// message list's body never rebuilds the whole-history dictionary on a re-render (MSGR-11.47-IOS).
-    public private(set) var rowTopGaps: [ConversationRow.ID: CGFloat] = [:]
+    public internal(set) var rowTopGaps: [ConversationRow.ID: CGFloat] = [:]
     /// "Mara is typing" while the peer's last `started` is under 15 s old; nil otherwise.
     public private(set) var typingText: String?
     /// The reply the next send quotes (set by swiping a bubble), or nil.
@@ -66,7 +66,7 @@ public final class ConversationModel {
     public private(set) var isSendBlocked = false
     /// The last "Accept new safety number" threw (the blocked banner shows "Could not save. Try again."); cleared by
     /// the next accept and once the snapshot is no longer blocked.
-    public private(set) var acceptFailed = false
+    public internal(set) var acceptFailed = false
     /// What replaces the composer (MSGR-5.7-IOS).
     public private(set) var composerMode = ComposerMode.compose
     /// The pinned banner ("Pinned: <text>", "1 of 3"), or nil without pins (MSGR-5.7-IOS).
@@ -77,6 +77,16 @@ public final class ConversationModel {
     public internal(set) var requestNotice: String?
     /// The last reaction, edit, pin or delete could not be completed.
     public internal(set) var interactionFailed = false
+
+    // MARK: Message motion (MSGR-21.2-IOS, `ConversationModel+Motion`)
+
+    /// The entrance each newly arrived row is running, by row id; a row at rest has none (and no `TimelineView`).
+    var rowEntrances: [ConversationRow.ID: MessageEntrance] = [:]
+    /// The typing row fading out before a received bubble, or nil.
+    var typingFade: TypingFade?
+    @ObservationIgnored var motion = ConversationMotionBookkeeping()
+    /// Rows published by send() before the messaging layer's store observation catches up, reconciled by ID.
+    @ObservationIgnored var pendingTextRows: [ConversationRow] = []
 
     // MARK: Attachments (MSGR-5.5-IOS)
 
@@ -145,7 +155,7 @@ public final class ConversationModel {
     @ObservationIgnored let groups: any GroupManaging
     @ObservationIgnored var rosterLoaded = false
     @ObservationIgnored let now: @Sendable () -> Date
-    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+    @ObservationIgnored let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored let presenter: ConversationPresenter
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private var typingExpiry: Task<Void, Never>?
@@ -198,6 +208,8 @@ public final class ConversationModel {
     /// (MSGR-2.9-IOS; the title then arrives through the same observation). Idempotent while an observation runs.
     public func start() {
         guard observation == nil else { return }
+        // MSGR-21.2-IOS: the first snapshot of an observation is an opening, never an arrival.
+        resetMotion()
         let store: MessageStore
         do {
             store = try makeStore()
@@ -238,6 +250,7 @@ public final class ConversationModel {
         typingExpiry = nil
         idleStop?.cancel()
         idleStop = nil
+        resetMotion()
         persistDraft()
     }
 
@@ -259,6 +272,8 @@ public final class ConversationModel {
         let card = takeLinkPreview(for: body)
         let stop = throttle.messageSent(at: now())
         idleStop?.cancel()
+        let messageID = publishPendingText(body: body, card: card)
+        // No suspension between publishing the row / entrance above and clearing the composer.
         quote = nil
         draft = ""
         clearStoredDraft()
@@ -274,9 +289,11 @@ public final class ConversationModel {
                     conversationID: conversationID,
                     body: body,
                     quoteMessageID: quoteID,
-                    linkPreview: card
+                    linkPreview: card,
+                    messageID: messageID
                 )
             } catch {
+                await self?.removeUnstoredText(messageID)
                 self?.sendFailed = true
             }
         }
@@ -303,10 +320,13 @@ public final class ConversationModel {
     // MARK: - Snapshot
 
     private func apply(_ snapshot: ConversationSnapshot) {
+        // MSGR-21.2-IOS: what the list showed before this snapshot, for the entrance decision at the end.
+        let previousRows = motion.hasBaseline ? rows : nil
+        let typingBefore = typingText
         self.snapshot = snapshot
         timerModel?.timerChanged(snapshot.timerSeconds)
         header = presenter.header(for: snapshot)
-        rows = presenter.rows(for: snapshot)
+        rows = reconcilePendingTexts(with: snapshot)
         rowTopGaps = ConversationStyle.topGaps(rows: rows)
         isSendBlocked = snapshot.safetyNumberChanged
         if !snapshot.safetyNumberChanged {
@@ -323,6 +343,8 @@ public final class ConversationModel {
         reconcileImageViewer()
         phase = .ready
         refreshTyping()
+        // Synchronous with the rows above, so the list's first pass with a new row already draws its start pose.
+        recordEntrances(previous: previousRows, typingBefore: typingBefore)
         reportViewedIfNeeded()
         loadRosterIfNeeded()
     }
@@ -370,29 +392,5 @@ private extension ConversationModel {
         let messaging = messaging
         let conversationID = conversationID
         Task { try? await messaging.conversationViewed(conversationID: conversationID) }
-    }
-}
-
-/// The safety-number change banner and its Accept, kept outside the class body (its length limit).
-public extension ConversationModel {
-    /// "Your safety number with <name> has changed": the blocked composer's banner.
-    var safetyNumberChangedText: String {
-        ConversationPresenter.safetyNumberChangedText(name: header.name)
-    }
-
-    /// "Accept new safety number" (the blocked composer's button), through the safety-number seam: the observed
-    /// snapshot lifts `isSendBlocked` once storage committed it; a write that throws sets `acceptFailed` and leaves the
-    /// banner up. Accepting does not verify the contact.
-    func acceptSafetyNumber() {
-        acceptFailed = false
-        let safetyNumbers = safetyNumbers
-        let conversationID = conversationID
-        Task { [weak self] in
-            do {
-                try await safetyNumbers.acceptSafetyNumberChange(conversationID: conversationID)
-            } catch {
-                self?.acceptFailed = true
-            }
-        }
     }
 }

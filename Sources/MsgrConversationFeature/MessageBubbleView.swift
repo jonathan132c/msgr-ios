@@ -26,8 +26,13 @@ struct MessageBubbleView: View {
     var menu: MessageMenuActions?
 
     @State private var dragOffset: CGFloat = 0
+    /// MSGR-21.2-IOS: the body's links, scanned once per text, not once per entrance frame.
+    @State private var linkMemo = MessageLinkMemo()
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// MSGR-21.2-IOS: while a sent bubble lifts out of the composer, the fill, body ink and corners it cross-fades
+    /// through (`MessageEntranceModifier`); nil at rest.
+    @Environment(\.messageEntranceLook) private var entranceLook
 
     var body: some View {
         if let viewOnce = row.attachments.first(where: \.isViewOnce), row.kind != .system {
@@ -157,10 +162,16 @@ struct MessageBubbleView: View {
             if !row.text.isEmpty || row.attachments.isEmpty {
                 // MSGR-5.11-IOS: http(s) links are tappable spans (each its own accessibility link); the characters
                 // are the body's own, and only a tap opens one (ConversationView's open handler).
-                let linkColor = ConversationStyle.linkColor(outgoing: outgoing)
-                Text(MessageLinks.attributedBody(row.text, linkColor: linkColor))
+                // MSGR-21.2-IOS: a sent bubble's link spans follow the entrance ink too (a span's own colour wins
+                // over `foregroundStyle`, so on the field's fill the accent-bubble link colour would not read).
+                let linkColor = outgoing
+                    ? entranceLook?.ink ?? ConversationStyle.linkColor(outgoing: true)
+                    : ConversationStyle.linkColor(outgoing: false)
+                Text(MessageLinks.attributedBody(row.text, links: linkMemo.links(in: row.text), linkColor: linkColor))
                     .font(ConversationStyle.bodyFont)
-                    .foregroundStyle(outgoing ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
+                    .foregroundStyle(
+                        outgoing ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText
+                    )
                     .tint(linkColor)
                     .accessibilityActions { linkActions }
                     .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
@@ -173,7 +184,10 @@ struct MessageBubbleView: View {
             }
             Text(row.caption)
                 .font(ConversationStyle.statusFont)
-                .foregroundStyle(outgoing ? ConversationStyle.outgoingStatus : ConversationStyle.incomingTime)
+                .foregroundStyle(
+                    outgoing ? entranceLook?.statusInk ?? ConversationStyle.outgoingStatus
+                        : ConversationStyle.incomingTime
+                )
                 .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
                 .layoutValue(key: BubblePart.self, value: .trailing)
                 .accessibilityIdentifier(outgoing ? "message-status-\(row.id)" : "message-time-\(row.id)")
@@ -187,7 +201,10 @@ struct MessageBubbleView: View {
             .horizontal,
             outgoing ? ConversationStyle.outgoingPadding : ConversationStyle.incomingHorizontalPadding
         )
-        .background(outgoing ? ConversationStyle.outgoingFill : ConversationStyle.incomingFill, in: shape(outgoing))
+        .background(
+            outgoing ? entranceLook?.fill ?? ConversationStyle.outgoingFill : ConversationStyle.incomingFill,
+            in: shape(outgoing)
+        )
         .contentShape(shape(outgoing))
         .frame(maxWidth: ConversationStyle.bubbleMaxWidth, alignment: outgoing ? .trailing : .leading)
         .accessibilityElement(children: .contain)
@@ -209,7 +226,7 @@ struct MessageBubbleView: View {
     /// MSGR-5.11-IOS: one named action per link ("Open link …"), so assistive technologies can open each link of the
     /// body on its own. Each goes through the same checks as a tap (`MessageLinkOpening`).
     private var linkActions: some View {
-        let links = MessageLinks.links(in: row.text)
+        let links = linkMemo.links(in: row.text)
         return ForEach(links.indices, id: \.self) { index in
             Button(MessageLinks.accessibilityActionName(for: links[index], in: row.text)) {
                 MessageLinkOpening.open(links[index].url)
@@ -225,22 +242,31 @@ struct MessageBubbleView: View {
                 .font(ConversationStyle.quoteFont)
                 .lineLimit(2)
         }
-        .foregroundStyle(onAccent ? ConversationStyle.outgoingText : ConversationStyle.incomingText)
+        // MSGR-21.2-IOS: a sent bubble's quote takes the entrance ink while it lifts out of the composer.
+        .foregroundStyle(
+            onAccent ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText
+        )
         .padding(.vertical, ConversationStyle.quoteVerticalPadding)
         .padding(.horizontal, ConversationStyle.quoteHorizontalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            onAccent ? ConversationStyle.quoteOnAccentFill : ConversationStyle.quoteOnSurfaceFill,
+            onAccent ? entranceLook?.quoteFill ?? ConversationStyle.quoteOnAccentFill
+                : ConversationStyle.quoteOnSurfaceFill,
             in: RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous)
         )
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("conversation-quote")
     }
 
-    /// 6 pt on the tail corner (top leading incoming, top trailing outgoing), 20 pt elsewhere.
+    /// 6 pt on the tail corner (top leading incoming, top trailing outgoing), 20 pt elsewhere; a sent bubble lifting
+    /// out of the composer (MSGR-21.2-IOS) goes there from the field's 15 pt on every corner.
     private func shape(_ outgoing: Bool) -> UnevenRoundedRectangle {
-        let tail = ConversationStyle.bubbleTailRadius
-        let round = ConversationStyle.bubbleCornerRadius
+        var tail = ConversationStyle.bubbleTailRadius
+        var round = ConversationStyle.bubbleCornerRadius
+        if outgoing, let entranceLook {
+            tail = ConversationStyle.sendEntranceCornerRadius(tail, progress: entranceLook.cornerProgress)
+            round = ConversationStyle.sendEntranceCornerRadius(round, progress: entranceLook.cornerProgress)
+        }
         return UnevenRoundedRectangle(
             topLeadingRadius: outgoing ? round : tail,
             bottomLeadingRadius: round,

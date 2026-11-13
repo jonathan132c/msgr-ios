@@ -75,23 +75,22 @@ public actor MessageSender {
 
     // MARK: - Public API
 
-    /// Stores `body` as a pending outgoing message in `conversationID`, quoting `quoteMessageID` when given, submits it
-    /// to every device of the peer and marks it `sent`. Returns the message id. On a failure the row stays pending.
-    /// With a disappearing-message timer on the conversation (MSGR-5.3-IOS) the document carries it as
-    /// `expireTimerSeconds`, so the peer counts down with the sender's timer, and the row expires `timer` after send.
-    /// MSGR-5.13-IOS: `linkPreview` (the sender's own Generate preview result) goes into the document's `linkPreview`
-    /// and is stored with the row — only when its url is one of the body's links, else the text is sent alone; its
-    /// thumbnail goes through the attachment pipeline, and a thumbnail that cannot be sent leaves a card without one.
-    /// MSGR-4.23-IOS: Note to Self has no peer; its text is stored `sent` locally, never submitted (`+NoteToSelf`).
+    /// Stores `body` as a pending outgoing message (row id `messageID`, the composer's local pending identity, else a
+    /// fresh one — MSGR-21.2-IOS) quoting `quoteMessageID`, submits it to every peer device, marks it `sent`, returns
+    /// the id; on a failure the row stays pending. A conversation timer (MSGR-5.3-IOS) goes as `expireTimerSeconds`
+    /// and the row expires `timer` after send. MSGR-5.13-IOS: `linkPreview` (the sender's own Generate preview) is
+    /// sent and stored only when its url is one of the body's links; a thumbnail that cannot be sent leaves a card
+    /// without one. MSGR-4.23-IOS: Note to Self has no peer; its text is stored `sent`, never submitted.
     @discardableResult
     public func sendText(
         conversationID: String,
         body: String,
         quoteMessageID: String? = nil,
-        linkPreview: OutgoingLinkPreview? = nil
+        linkPreview: OutgoingLinkPreview? = nil,
+        messageID: String? = nil
     ) async throws(MessageSendFailure) -> String {
         if try storage({ try messages.isNoteToSelf(conversationID: conversationID) }) {
-            return try await sendNoteToSelf(conversationID, body, quoteMessageID, linkPreview)
+            return try await sendNoteToSelf(conversationID, body, quoteMessageID, linkPreview, messageID)
         }
         let local = try localAddress()
         let recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
@@ -113,7 +112,8 @@ public actor MessageSender {
             body: body,
             quote: quote,
             timestamp: timestamp,
-            card: card
+            card: card,
+            messageID: messageID
         )
         let document = ContentDocument.text(
             timestamp: timestamp,

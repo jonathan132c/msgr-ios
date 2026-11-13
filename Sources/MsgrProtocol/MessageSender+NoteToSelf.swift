@@ -26,7 +26,8 @@ extension MessageSender {
         _ conversationID: String,
         _ body: String,
         _ quoteMessageID: String?,
-        _ linkPreview: OutgoingLinkPreview?
+        _ linkPreview: OutgoingLinkPreview?,
+        _ messageID: String?
     ) async throws(MessageSendFailure) -> String {
         var quote: QuoteReference?
         if let quoteMessageID {
@@ -46,7 +47,8 @@ extension MessageSender {
             quote: quote,
             timestamp: timestamp,
             card: localLinkPreview(linkPreview, body: body),
-            status: .sent
+            status: .sent,
+            messageID: messageID
         ).id
     }
 }

@@ -10,14 +10,20 @@ import MsgrCore
 /// and never sees the plaintext leave. No method takes an aci: the implementation resolves the peer from the
 /// conversation id, so the screen never holds one.
 public protocol ConversationMessaging: Sendable {
+    /// Reserves the local row identity before send() clears the composer (MSGR-21.2-IOS). Nil means the adapter
+    /// performs an action without an outgoing row (previews and DEBUG fixture commands).
+    func outgoingTextID(for body: String, linkPreview: LinkPreviewDraft?) -> String?
+
     /// Stores and sends `body` (quoting `quoteMessageID` when given) to the conversation's peer, with `linkPreview` —
     /// the draft's generated card (MSGR-5.13-IOS), nil for a text-only send — inside the encrypted document. No
-    /// default: every implementation must decide what it does with a card.
+    /// default: every implementation must decide what it does with a card. When supplied, `messageID` MUST be used
+    /// for the stored row so the composer's pending bubble reconciles by identity, never by matching its body.
     func sendText(
         conversationID: String,
         body: String,
         quoteMessageID: String?,
-        linkPreview: LinkPreviewDraft?
+        linkPreview: LinkPreviewDraft?,
+        messageID: String?
     ) async throws
     /// The conversation is on screen and the app is active: send read receipts (when on) and mark unread rows read.
     func conversationViewed(conversationID: String) async throws
@@ -95,6 +101,26 @@ public protocol ConversationMessaging: Sendable {
 }
 
 public extension ConversationMessaging {
+    func outgoingTextID(for _: String, linkPreview _: LinkPreviewDraft?) -> String? {
+        UUID().uuidString.lowercased()
+    }
+
+    /// Non-composer callers need no pending row; the messaging layer allocates their stored identity as before.
+    func sendText(
+        conversationID: String,
+        body: String,
+        quoteMessageID: String?,
+        linkPreview: LinkPreviewDraft?
+    ) async throws {
+        try await sendText(
+            conversationID: conversationID,
+            body: body,
+            quoteMessageID: quoteMessageID,
+            linkPreview: linkPreview,
+            messageID: nil
+        )
+    }
+
     func conversationOpened(conversationID _: String) async {}
     func retryAttachment(conversationID _: String, messageID _: String, position _: Int) async {}
 }
@@ -163,11 +189,16 @@ public enum AttachmentSendRefusal: Error, Equatable, Sendable {
 public struct NoopConversationMessaging: ConversationMessaging {
     public init() {}
 
+    public func outgoingTextID(for _: String, linkPreview _: LinkPreviewDraft?) -> String? {
+        nil
+    }
+
     public func sendText(
         conversationID _: String,
         body _: String,
         quoteMessageID _: String?,
-        linkPreview _: LinkPreviewDraft?
+        linkPreview _: LinkPreviewDraft?,
+        messageID _: String?
     ) async throws {}
 
     public func conversationViewed(conversationID _: String) async throws {}

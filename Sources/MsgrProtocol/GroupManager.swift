@@ -167,7 +167,11 @@ public actor GroupManager {
     /// the roster cannot be fetched (offline), a group whose sender key still has to be distributed fails with
     /// `.network` and nothing leaves (`MessageSender.sendGroupText`'s `rosterConfirmed`). Returns the message id.
     @discardableResult
-    public func sendText(conversationID: String, body: String) async throws(MessageSendFailure) -> String {
+    public func sendText(
+        conversationID: String,
+        body: String,
+        messageID: String? = nil
+    ) async throws(MessageSendFailure) -> String {
         let stored: GroupRecord?
         do throws(MsgrStorageError) {
             stored = try groups.group(conversationID: conversationID)
@@ -180,7 +184,8 @@ public actor GroupManager {
             conversationID: conversationID,
             body: body,
             groups: groups,
-            rosterConfirmed: refreshed != nil
+            rosterConfirmed: refreshed != nil,
+            messageID: messageID
         )
     }
 

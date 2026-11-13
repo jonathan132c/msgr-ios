@@ -33,6 +33,12 @@ struct ConversationListNotices: View {
             TypingIndicatorView(text: typing)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, ConversationListSlot.typing.gap(in: model))
+        } else if let fade = model.typingFade {
+            // MSGR-21.2-IOS: a received message ended the typing; the row fades out before the bubble rises in. The
+            // 15 s expiry and a peer's stop still remove it at once.
+            TypingFadeOutView(fade: fade)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, ConversationListSlot.typing.gap(in: model))
         }
         if let notice = model.attachmentNotice {
             Text(notice)
@@ -70,7 +76,7 @@ enum ConversationListSlot: Int, CaseIterable {
         switch self {
         case .requestNotice: model.requestNotice != nil
         case .interactionFailed: model.interactionFailed
-        case .typing: model.typingText != nil
+        case .typing: model.typingText != nil || model.typingFade != nil
         case .attachmentNotice: model.attachmentNotice != nil
         case .sendFailed: model.sendFailed
         case .loadFailed: model.phase == .failed

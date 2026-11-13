@@ -110,6 +110,8 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [Call] = []
     private var failNextText = false
+    /// Optional storage side effect for send-to-observation tests (MSGR-21.2-IOS). Other tests only record the call.
+    private let storeSentText: (@Sendable (String, String, String?) async throws -> Void)?
     private var nextAttachmentRefusal: (any Error)?
     /// `fetchPendingAttachments` calls, kept apart from `calls` (every `start()` makes one) so the exact-sequence
     /// assertions on sends and typing stay unaffected.
@@ -119,6 +121,10 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
     /// MSGR-5.13-IOS: the card each `sendText` carried, and the scripted, counting Generate preview.
     private var sentPreviews: [LinkPreviewDraft?] = []
     let linkPreviews = FakeLinkPreviews()
+
+    init(storeSentText: (@Sendable (String, String, String?) async throws -> Void)? = nil) {
+        self.storeSentText = storeSentText
+    }
 
     var calls: [Call] {
         lock.withLock { recorded }
@@ -149,10 +155,11 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
     }
 
     func sendText(
-        conversationID _: String,
+        conversationID: String,
         body: String,
         quoteMessageID: String?,
-        linkPreview: LinkPreviewDraft?
+        linkPreview: LinkPreviewDraft?,
+        messageID: String?
     ) async throws {
         let fails = lock.withLock {
             defer { failNextText = false }
@@ -163,6 +170,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         if fails {
             throw SendFailed()
         }
+        try await storeSentText?(conversationID, body, messageID)
     }
 
     // MARK: Link previews (MSGR-5.13-IOS)

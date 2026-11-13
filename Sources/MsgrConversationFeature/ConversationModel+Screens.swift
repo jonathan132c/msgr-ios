@@ -45,3 +45,28 @@ public extension ConversationModel {
         return model
     }
 }
+
+/// The safety-number change banner and its Accept, kept outside the class body (its length limit; moved out of
+/// ConversationModel.swift by MSGR-21.2-IOS).
+public extension ConversationModel {
+    /// "Your safety number with <name> has changed": the blocked composer's banner.
+    var safetyNumberChangedText: String {
+        ConversationPresenter.safetyNumberChangedText(name: header.name)
+    }
+
+    /// "Accept new safety number" (the blocked composer's button), through the safety-number seam: the observed
+    /// snapshot lifts `isSendBlocked` once storage committed it; a write that throws sets `acceptFailed` and leaves the
+    /// banner up. Accepting does not verify the contact.
+    func acceptSafetyNumber() {
+        acceptFailed = false
+        let safetyNumbers = safetyNumbers
+        let conversationID = conversationID
+        Task { [weak self] in
+            do {
+                try await safetyNumbers.acceptSafetyNumberChange(conversationID: conversationID)
+            } catch {
+                self?.acceptFailed = true
+            }
+        }
+    }
+}

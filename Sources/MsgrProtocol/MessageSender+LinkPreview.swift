@@ -96,7 +96,8 @@ extension MessageSender {
         quote: QuoteReference?,
         timestamp: Int64,
         card: PreparedLinkPreview?,
-        status: MessageStatus? = nil
+        status: MessageStatus? = nil,
+        messageID: String? = nil
     ) throws(MessageSendFailure) -> OutgoingInsert {
         do {
             return try storage {
@@ -106,7 +107,8 @@ extension MessageSender {
                     quote: quote,
                     timestamp: timestamp,
                     linkPreview: card?.row,
-                    status: status
+                    status: status,
+                    messageID: messageID
                 )
             }
         } catch {

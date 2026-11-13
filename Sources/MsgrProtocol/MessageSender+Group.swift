@@ -36,7 +36,8 @@ public extension MessageSender {
         conversationID: String,
         body: String,
         groups: GroupStore,
-        rosterConfirmed: Bool = true
+        rosterConfirmed: Bool = true,
+        messageID: String? = nil
     ) async throws(MessageSendFailure) -> String {
         guard let record = try storage({ try groups.group(conversationID: conversationID) }) else {
             throw .conversationNotFound
@@ -44,7 +45,9 @@ public extension MessageSender {
         let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
         let timestamp = nextTimestamp()
         let id = try storage {
-            try messages.insertOutgoing(conversationID: conversationID, body: body, quote: nil, timestamp: timestamp)
+            try messages.insertOutgoingText(
+                conversationID: conversationID, body: body, quote: nil, timestamp: timestamp, messageID: messageID
+            ).id
         }
         let document = ContentDocument.text(timestamp: timestamp, body: body, quote: nil, expireTimerSeconds: timer)
         guard rosterConfirmed || record.senderKeyDistributed else { throw .network }

@@ -35,6 +35,7 @@ public struct ConversationView: View {
     @State private var followRequest = 0
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// Passed on to the view-once viewer's SecureContainer (MSGR-4.8-IOS's Block screenshots).
     @Environment(\.msgrBlockScreenshots) private var blockScreenshots
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
@@ -63,6 +64,7 @@ public struct ConversationView: View {
         .background(ConversationStyle.screenBackground.ignoresSafeArea())
         .msgrSensitiveScreen(.conversation)
         .onAppear {
+            model.reduceMotionChanged(system: systemReduceMotion)
             model.start()
             model.isAppActive = scenePhase == .active
             model.isVisible = true
@@ -79,6 +81,9 @@ public struct ConversationView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             model.isAppActive = phase == .active
+        }
+        .onChange(of: systemReduceMotion) { _, reduced in
+            model.reduceMotionChanged(system: reduced)
         }
         .sheet(item: $reactionTarget) { target in
             ReactionPickerSheet { emoji in
@@ -273,7 +278,12 @@ public struct ConversationView: View {
     private var messageList: some View {
         ScrollViewReader { proxy in
             messageScrollView
-                .onAppear { scrolling.onFollow = { followRequest += 1 } }
+                .onAppear {
+                    scrolling.onFollow = { followRequest += 1 }
+                    // MSGR-21.2-IOS: a row enters only if the list was at its newest message when it arrived.
+                    let coordinator = scrolling
+                    model.observeListPosition { coordinator.isAtBottom }
+                }
                 .conversationNewMessagesFollow(
                     rows: model.rows,
                     request: followRequest,
@@ -305,6 +315,12 @@ private extension ConversationView {
                     )
                     .id(row.id)
                     .padding(.top, model.rowTopGaps[row.id] ?? 0)
+                    // MSGR-21.2-IOS: a new row's send / receive entrance; a row at rest has no timeline.
+                    .modifier(MessageEntranceModifier(
+                        entrance: model.rowEntrances[row.id],
+                        rowID: row.id,
+                        coordinator: scrolling
+                    ))
                 }
                 ConversationListNotices(model: model)
                 Color.clear

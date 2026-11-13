@@ -179,4 +179,43 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(ConversationStyle.composerBottomPadding, 24)
         XCTAssertEqual(ConversationStyle.statusSize, 12)
     }
+
+    /// MSGR-21.2-IOS (design/msgr/MessageMotion.dc.html `send-in` / `recv-in` / `typing-out`): a sent bubble starts
+    /// in the composer field's own fill, ink and 15 pt radius and settles as the accent bubble; the distances are the
+    /// keyframes'.
+    func testTheMessageEntranceStartsAtTheComposerFieldAndSettlesAsTheBubble() {
+        XCTAssertEqual(ConversationStyle.sendStartOffsetX, -56)
+        XCTAssertEqual(ConversationStyle.sendStartOffsetY, 74)
+        XCTAssertEqual(ConversationStyle.sendStartScaleX, 0.9)
+        XCTAssertEqual(ConversationStyle.sendStartScaleY, 0.82)
+        XCTAssertEqual(ConversationStyle.sendStartOpacity, 0.9)
+        XCTAssertEqual(ConversationStyle.sendAnchor, .bottomTrailing)
+        XCTAssertEqual(ConversationStyle.receiveStartOffsetY, 96)
+        XCTAssertEqual(ConversationStyle.receiveStartScale, 0.94)
+        XCTAssertEqual(ConversationStyle.receiveStartOpacity, 0)
+        XCTAssertEqual(ConversationStyle.receiveAnchor, .bottomLeading)
+        // The scales and opacities are MsgrDesign tokens (Tokens+Motion.swift), not literals in ConversationStyle.
+        XCTAssertEqual(ConversationStyle.sendStartScaleX, MsgrMetric.messageSendStartScaleX)
+        XCTAssertEqual(ConversationStyle.sendStartScaleY, MsgrMetric.messageSendStartScaleY)
+        XCTAssertEqual(ConversationStyle.sendStartOpacity, MsgrMetric.messageSendStartOpacity)
+        XCTAssertEqual(ConversationStyle.receiveStartScale, MsgrMetric.messageReceiveStartScale)
+        XCTAssertEqual(ConversationStyle.receiveStartOpacity, MsgrMetric.messageReceiveStartOpacity)
+        XCTAssertEqual(ConversationStyle.typingFadeRise, 6)
+        XCTAssertEqual(ConversationStyle.sendStartCornerRadius, 15)
+        assertColor(ConversationStyle.sendStartFill, 0x171C1F, "sendStartFill (the field's surface)")
+        assertColor(ConversationStyle.sendStartInk, 0xEEF1EC, "sendStartInk (the field's text)")
+        assertColor(ConversationStyle.sendEntranceFill(progress: 0), 0x171C1F, "the start fill")
+        assertColor(ConversationStyle.sendEntranceFill(progress: 1), 0xC8F169, "the settled fill")
+        assertColor(ConversationStyle.sendEntranceInk(progress: 0), 0xEEF1EC, "the start ink")
+        assertColor(ConversationStyle.sendEntranceInk(progress: 1), 0x111A00, "the settled ink")
+        let halfway = ConversationStyle.sendEntranceFill(progress: 0.5).resolve(in: EnvironmentValues())
+        XCTAssertEqual(halfway.red, 111.5 / 255, accuracy: 1e-6)
+        XCTAssertEqual(halfway.green, 134.5 / 255, accuracy: 1e-6)
+        XCTAssertEqual(halfway.blue, 68 / 255, accuracy: 1e-6)
+        assertColor(ConversationStyle.sendEntranceFill(progress: -1), 0x171C1F, "the fill before start")
+        assertColor(ConversationStyle.sendEntranceInk(progress: 2), 0x111A00, "the ink after rest")
+        XCTAssertEqual(ConversationStyle.sendEntranceCornerRadius(20, progress: 0), 15)
+        XCTAssertEqual(ConversationStyle.sendEntranceCornerRadius(20, progress: 1), 20)
+        XCTAssertEqual(ConversationStyle.sendEntranceCornerRadius(6, progress: 0.5), 10.5)
+    }
 }

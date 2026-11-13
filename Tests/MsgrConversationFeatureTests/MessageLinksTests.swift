@@ -191,4 +191,20 @@ final class MessageLinksTests: XCTestCase {
             XCTAssertNil(other.swiftUI.foregroundColor, "unlinked text is recoloured")
         }
     }
+
+    /// MSGR-21.2-IOS: a bubble's memo answers exactly what a fresh scan does, and scans again once the text changes
+    /// (an edit), so the per-frame entrance body never shows a stale link.
+    @MainActor
+    func testTheLinkMemoMatchesAFreshScanAndFollowsAChangedText() {
+        let memo = MessageLinkMemo()
+        let first = "see https://a.example/x and http://b.example"
+        XCTAssertEqual(memo.links(in: first).map(\.url), MessageLinks.links(in: first).map(\.url))
+        XCTAssertEqual(memo.links(in: first).count, 2)
+        let edited = "now only https://c.example/y"
+        XCTAssertEqual(memo.links(in: edited).map(\.url.absoluteString), ["https://c.example/y"])
+        XCTAssertEqual(memo.links(in: "no links").count, 0)
+        let ink = ConversationStyle.outgoingLink
+        let viaMemo = MessageLinks.attributedBody(edited, links: memo.links(in: edited), linkColor: ink)
+        XCTAssertEqual(viaMemo, MessageLinks.attributedBody(edited, linkColor: ink))
+    }
 }
