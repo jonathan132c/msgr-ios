@@ -351,12 +351,12 @@ final class DeliveryModel {
     /// the extension shows nothing, with no sound, for a message this drain stored first (an Undecryptable or
     /// Unsupported row too: "New message"); one the extension showed itself (`wasExtensionNotified`) gets no banner.
     /// MSGR-20.8-IOS: while the app is active the eligible message plays the in-app incoming cue instead
-    /// (DeliveryModel+Sounds.swift), independent of the banner path below — started, never awaited here, so its
-    /// database read cannot hold the coordinator's ack or the drain.
+    /// (DeliveryModel+Sounds.swift), independent of the banner path below — started, never awaited here, as is the
+    /// banner decision, so neither database read can hold the coordinator's ack or the drain.
     func newText(messageID: String) async {
         if isAppActive {
             startIncomingSound(messageID: messageID)
-            await foregroundMessage(messageID: messageID)
+            foregroundMessage(messageID: messageID)
             return
         }
         await notifyInBackground(messageID: messageID)

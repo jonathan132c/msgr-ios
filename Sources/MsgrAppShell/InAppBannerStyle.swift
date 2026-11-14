@@ -26,8 +26,14 @@ enum InAppBannerStyle {
         MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.timeSize)
     }
 
+    /// Capped: the initials sit in the fixed 40 pt avatar tile.
     static var avatarFont: Font {
-        MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.bodySize)
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.bodySize, maximumSize: Metric.avatarInitialsMaxSize)
+    }
+
+    /// Capped: the close glyph sits in a fixed 14 pt frame inside the 36 pt artwork.
+    static var glyphFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.bodySize, maximumSize: Metric.closeGlyphMaxSize)
     }
 
     static let entry = Animation.timingCurve(

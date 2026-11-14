@@ -20,7 +20,8 @@ final class InAppBannerModelTests: XCTestCase {
             messageID: id, conversationID: conversation, title: title, preview: text,
             isMuted: muted, isGroup: group, mentionsSelf: mention, extensionNotified: extensionNotified
         )
-        await model.receive(messageID: id, lookup: { (message, previews) }, revalidate: { model.context })
+        model.receive(messageID: id, lookup: { (message, previews) }, revalidate: { model.context })
+        await model.settled()
     }
 
     func testGroupsByIDUsesLatestRouteAndReplacesAcrossConversations() async {
@@ -102,7 +103,8 @@ final class InAppBannerModelTests: XCTestCase {
         let model = ready()
         await receive(model, extensionNotified: true)
         XCTAssertNil(model.current)
-        await model.receive(messageID: "gone", lookup: { (nil, true) }, revalidate: { model.context })
+        model.receive(messageID: "gone", lookup: { (nil, true) }, revalidate: { model.context })
+        await model.settled()
         XCTAssertNil(model.current)
     }
 
@@ -162,13 +164,11 @@ final class InAppBannerModelTests: XCTestCase {
         let entered = expectation(description: "metadata lookup entered")
         let gate = BannerLookupGate()
         let message = InAppBannerMessage(messageID: "one", conversationID: "mara", title: "Mara", preview: "secret")
-        let pending = Task {
-            await model.receive(messageID: "one", lookup: {
-                entered.fulfill()
-                await gate.wait()
-                return (message, true)
-            }, revalidate: { model.context })
-        }
+        model.receive(messageID: "one", lookup: {
+            entered.fulfill()
+            await gate.wait()
+            return (message, true)
+        }, revalidate: { model.context })
         await fulfillment(of: [entered], timeout: 2)
         var context = model.context
         context.requiresAuthentication = true
@@ -176,7 +176,7 @@ final class InAppBannerModelTests: XCTestCase {
         context.requiresAuthentication = false
         model.updateContext(context)
         await gate.release()
-        await pending.value
+        await model.settled()
         XCTAssertNil(model.current, "unlock must not replay a lookup that crossed the lock")
     }
 
@@ -186,23 +186,17 @@ final class InAppBannerModelTests: XCTestCase {
         let gate = BannerLookupGate()
         let first = InAppBannerMessage(messageID: "one", conversationID: "mara", title: "Mara", preview: "first")
         let second = InAppBannerMessage(messageID: "two", conversationID: "mara", title: "Mara", preview: "second")
-        let pending = Task {
-            await model.receive(messageID: "one", lookup: {
-                entered.fulfill()
-                await gate.wait()
-                return (first, true)
-            }, revalidate: { model.context })
-        }
+        model.receive(messageID: "one", lookup: {
+            entered.fulfill()
+            await gate.wait()
+            return (first, true)
+        }, revalidate: { model.context })
         await fulfillment(of: [entered], timeout: 2)
-        let followingStarted = expectation(description: "second event entered the main actor receive queue")
-        let following = Task {
-            followingStarted.fulfill()
-            await model.receive(messageID: "two", lookup: { (second, true) }, revalidate: { model.context })
-        }
-        await fulfillment(of: [followingStarted], timeout: 2)
+        // Queued behind the blocked first lookup; receive returns at once and never waits for it.
+        model.receive(messageID: "two", lookup: { (second, true) }, revalidate: { model.context })
+        XCTAssertNil(model.current)
         await gate.release()
-        await pending.value
-        await following.value
+        await model.settled()
         XCTAssertEqual(model.current?.body, "2 new messages · second")
     }
 }

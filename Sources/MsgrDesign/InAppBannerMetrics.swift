@@ -19,6 +19,10 @@ public enum InAppBannerMetric {
     public static let titleSize: CGFloat = 15
     public static let timeSize: CGFloat = 12
     public static let bodySize: CGFloat = 14
+    /// Dynamic Type caps for text drawn inside a fixed frame (the 14 pt close glyph, the 40 pt avatar tile).
+    public static let closeGlyphMaxSize: CGFloat = 16
+    public static let avatarInitialsMaxSize: CGFloat = 17
+    public static let avatarInitialsMinScale: CGFloat = 0.7
     public static let bodyLineSpacing: CGFloat = 2
     public static let bodyLines = 2
     public static let closeArtwork: CGFloat = 36
@@ -37,5 +41,8 @@ public enum InAppBannerMetric {
     public static let entryControlY2: Double = 1.2
     public static let entryOffset: CGFloat = -120
     public static let swipeDistance: CGFloat = 20
+    /// A contact held at least this long (the system long-press default) pauses without opening on release;
+    /// independent of the entry animation's duration.
+    public static let holdSeconds: Double = 0.5
     public static let frameInterval: TimeInterval = 1 / 60
 }

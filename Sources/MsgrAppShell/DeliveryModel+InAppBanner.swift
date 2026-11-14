@@ -23,12 +23,13 @@ extension DeliveryModel {
     }
 
     /// Uses the committed row from the same decrypt outcome as LocalMessageNotifier. No profile wait on this path.
-    func foregroundMessage(messageID: String) async {
+    /// Started, never awaited, like the incoming cue: the decision must not hold the coordinator's ack.
+    func foregroundMessage(messageID: String) {
         guard let messages = parts?.messages else { return }
         inAppBanner.updateContext(bannerContext)
         let previews = messagePreviews
         let localAci = localAci
-        await inAppBanner.receive(messageID: messageID, lookup: {
+        inAppBanner.receive(messageID: messageID, lookup: {
             await Task.detached {
                 let before = previews() == true
                 let message = try? messages.inAppBannerMessage(

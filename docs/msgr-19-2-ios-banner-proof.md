@@ -92,8 +92,10 @@ Target U at `InAppBanner` (shell model/presenter/delivery, storage and encrypted
 the unchanged LocalMessageNotifier, notification/preview/profile-title, notification tap, extension/deduplication,
 delivery, mute and attachment regression suites named in the approved plan. UI selection includes
 `MsgrUITests/InAppBannerUITests` and app-hosted `MsgrAppTests/InAppBannerLayoutTests`, plus affected navigation,
-notification-tap and call-minimize tests. Shell/storage/protocol/design policy changes select the banner suite without
-adding a full-suite fallback. The workflow's complete gate remains separate and authoritative.
+notification-tap and call-minimize tests. The UI policy maps only banner-specific files (`*InAppBanner*` in the shell
+and design, `MessageStore+InAppBanner`, the relay) to the banner suite; shared files such as `ShellView` and
+`DeliveryModel` stay unmapped, so an edit to them still reports an `unmapped-or-shared` coverage gap. The workflow's
+complete gate remains separate and authoritative.
 
 Also include `MessageStoreDeliveryTests` in the targeted regression selection: notification and banner preview
 lookups now share the same SQL helper, and its existing attachment/blank/system/outgoing exclusion tests must run.

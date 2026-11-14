@@ -72,7 +72,7 @@ struct InAppBannerView: View {
 
     private func card(_ banner: InAppBannerPresentation) -> some View {
         Button {
-            let wasHeld = touchStarted.map { Date().timeIntervalSince($0) >= Metric.entrySeconds } ?? false
+            let wasHeld = touchStarted.map { Date().timeIntervalSince($0) >= Metric.holdSeconds } ?? false
             guard !dragged, !wasHeld else {
                 dragged = false
                 touchStarted = nil
@@ -150,7 +150,7 @@ struct InAppBannerView: View {
                 GeometryReader { geometry in
                     Rectangle().fill(Style.accent)
                         .frame(width: geometry.size.width * model.progress, height: Metric.timerHeight)
-                        .inAppBannerFrame("timer")
+                        .modifier(InAppBannerTimerProbe())
                 }
             }
             .frame(height: Metric.timerHeight).accessibilityHidden(true).allowsHitTesting(false)
@@ -160,7 +160,7 @@ struct InAppBannerView: View {
     private var dismissButton: some View {
         Button { model.dismiss() } label: {
             Image(systemName: "xmark")
-                .font(Style.bodyFont)
+                .font(Style.glyphFont)
                 .frame(width: Metric.closeGlyph, height: Metric.closeGlyph)
                 .frame(width: Metric.closeArtwork, height: Metric.closeArtwork)
                 .inAppBannerFrame("close-artwork")
@@ -180,6 +180,7 @@ struct InAppBannerView: View {
             identifierPrefix: "in-app-banner", pictureLabel: "", placeholderLabel: "", accessibilityHidden: true
         ) {
             Text(AvatarMonogram.initials(for: banner.title)).font(Style.avatarFont).foregroundStyle(tint.foreground)
+                .lineLimit(1).minimumScaleFactor(Metric.avatarInitialsMinScale)
                 .frame(width: Metric.avatar, height: Metric.avatar)
                 .background(tint.background, in: RoundedRectangle(cornerRadius: Metric.avatarCorner))
         }
@@ -199,7 +200,7 @@ struct InAppBannerView: View {
                 }
                 // Movement or a held contact must never become an accidental Open on release.
                 let moved = abs(value.translation.height) > Metric.swipeDistance
-                let held = now.timeIntervalSince(touchStarted ?? now) > Metric.entrySeconds
+                let held = now.timeIntervalSince(touchStarted ?? now) >= Metric.holdSeconds
                 if moved || held {
                     dragged = true
                 }
@@ -212,7 +213,7 @@ struct InAppBannerView: View {
             }
             .onEnded { value in
                 let now = Date()
-                if now.timeIntervalSince(touchStarted ?? now) >= Metric.entrySeconds {
+                if now.timeIntervalSince(touchStarted ?? now) >= Metric.holdSeconds {
                     dragged = true
                 }
                 contactActive = false
@@ -221,5 +222,21 @@ struct InAppBannerView: View {
                 }
                 model.setHeld(false)
             }
+    }
+}
+
+/// The per-frame timer width is published only for the DEBUG geometry proof: tagged in production, the 60 fps line
+/// would republish the card's layout preference on every frame of the banner's life.
+private struct InAppBannerTimerProbe: ViewModifier {
+    func body(content: Content) -> some View {
+        #if DEBUG
+            if UITestInAppBanner.isRequested {
+                content.inAppBannerFrame("timer")
+            } else {
+                content
+            }
+        #else
+            content
+        #endif
     }
 }

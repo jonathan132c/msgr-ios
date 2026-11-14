@@ -50,6 +50,7 @@ final class DeliveryModelInAppBannerTests: XCTestCase {
         unlocked(model, lock: lock)
         let id = try stored(fixture)
         await model.newText(messageID: id)
+        await model.inAppBanner.settled()
         XCTAssertEqual(model.inAppBanner.current?.messageID, id)
         XCTAssertEqual(model.inAppBanner.current?.body, "Coffee?")
     }
@@ -62,6 +63,7 @@ final class DeliveryModelInAppBannerTests: XCTestCase {
         let model = delivery(fixture, notifier: sink)
         unlocked(model, lock: lock)
         try await model.newText(messageID: stored(fixture))
+        await model.inAppBanner.settled()
         XCTAssertNotNil(model.inAppBanner.current)
         XCTAssertTrue(sink.messageIDs.isEmpty)
         model.background()
@@ -80,12 +82,14 @@ final class DeliveryModelInAppBannerTests: XCTestCase {
         let model = delivery(fixture, notifier: sink)
         unlocked(model, lock: lock)
         try await model.newText(messageID: stored(fixture))
+        await model.inAppBanner.settled()
         XCTAssertNil(model.inAppBanner.current)
         XCTAssertTrue(sink.messageIDs.isEmpty)
         await lock.unlock()
         let id = try stored(fixture)
         try MessageStore(database: fixture.database).markExtensionNotified(messageIDs: [id])
         await model.newText(messageID: id)
+        await model.inAppBanner.settled()
         XCTAssertNil(model.inAppBanner.current)
     }
 
@@ -96,8 +100,10 @@ final class DeliveryModelInAppBannerTests: XCTestCase {
         let model = delivery(fixture, notifier: nil, previews: { nil })
         unlocked(model, lock: lock)
         await model.newText(messageID: "missing")
+        await model.inAppBanner.settled()
         XCTAssertNil(model.inAppBanner.current)
         try await model.newText(messageID: stored(fixture, text: "secret"))
+        await model.inAppBanner.settled()
         XCTAssertEqual(model.inAppBanner.current?.body, "New message")
         XCTAssertFalse(model.inAppBanner.current?.announcement.contains("secret") ?? true)
     }
@@ -118,6 +124,7 @@ final class DeliveryModelInAppBannerTests: XCTestCase {
         )
         guard case let .storedAttachment(id, _) = outcome else { return XCTFail("attachment was not committed") }
         await model.newText(messageID: id)
+        await model.inAppBanner.settled()
         XCTAssertEqual(model.inAppBanner.current?.body, "New message")
         XCTAssertEqual(try messages.attachments(messageID: id).first?.state, .pending)
         try messages.markFailed(messageID: id, position: 0)
@@ -146,11 +153,12 @@ final class DeliveryModelInAppBannerTests: XCTestCase {
         })
         unlocked(model, lock: lock)
         let id = try stored(fixture, text: "secret")
-        let pending = Task { await model.newText(messageID: id) }
+        // The coordinator awaits newText before it acks: it must return while the banner lookup is still blocked.
+        await model.newText(messageID: id)
         await fulfillment(of: [captured], timeout: 2)
         try cache.saveMessagePreviews(false)
         release.signal()
-        await pending.value
+        await model.inAppBanner.settled()
         XCTAssertEqual(model.inAppBanner.current?.body, "New message")
     }
 
@@ -165,6 +173,7 @@ final class DeliveryModelInAppBannerTests: XCTestCase {
             unlocked(model, lock: lock)
             let id = try stored(fixture, text: secret)
             await model.newText(messageID: id)
+            await model.inAppBanner.settled()
             XCTAssertEqual(model.inAppBanner.current?.body, previews ? secret : "New message")
             model.background()
         }

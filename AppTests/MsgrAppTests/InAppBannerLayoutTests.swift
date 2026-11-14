@@ -19,7 +19,8 @@ final class InAppBannerLayoutTests: XCTestCase {
             messageID: "layout", conversationID: "mara", title: "Mara Okafor with a very long conversation name",
             avatar: Data([0, 1]), preview: "A two line message about coffee and the draft agreement this afternoon"
         )
-        await model.receive(messageID: "layout", lookup: { (message, true) }, revalidate: { model.context })
+        model.receive(messageID: "layout", lookup: { (message, true) }, revalidate: { model.context })
+        await model.settled()
         let settled = expectation(description: "rendered banner has laid out its targets and artwork")
         let protected = expectation(description: "the overlay registered its own sensitive bar")
         var frames: [String: CGRect] = [:]

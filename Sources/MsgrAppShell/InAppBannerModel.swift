@@ -71,12 +71,14 @@ final class InAppBannerModel {
         dismiss()
     }
 
-    /// Awaiting this method means the event finished its lookup and presentation decision, including suppression.
+    /// Starts the event's lookup and presentation decision WITHOUT awaiting it: `DeliveryModel.newText` runs inside
+    /// `DeliveryCoordinator.process`, which awaits it before acking, so the banner must never hold the ack. Events are
+    /// chained here on the main actor, in call order; `settled()` waits for every decision started so far.
     func receive(
         messageID: String,
         lookup: @escaping @Sendable () async -> (InAppBannerMessage?, Bool),
         revalidate: @escaping @MainActor () -> InAppBannerContext
-    ) async {
+    ) {
         let revision = revision
         guard context.allowsPresentation else { return }
         let previous = queue
@@ -98,7 +100,11 @@ final class InAppBannerModel {
             present(message, previewsOn: previewsOn)
         }
         queue = work
-        await work.value
+    }
+
+    /// Waits until every event started so far finished its lookup and decision (tests wait on it, never a sleep).
+    func settled() async {
+        await queue?.value
     }
 
     private func present(_ message: InAppBannerMessage, previewsOn: Bool) {
