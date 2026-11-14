@@ -27,6 +27,18 @@ public actor TypingState {
     private let sleep: @Sendable (TimeInterval) async -> Void
     private var typers: [String: [Typer]] = [:]
     private var observers: [UUID: AsyncStream<Void>.Continuation] = [:]
+    /// One expiry wait per (conversation, aci), rescheduled on refresh and cancelled on `stopped`.
+    private var expiries: [ExpiryKey: Expiry] = [:]
+
+    private struct ExpiryKey: Hashable {
+        let conversationID: String
+        let aci: String
+    }
+
+    private struct Expiry {
+        let token: UUID
+        let task: Task<Void, Never>
+    }
 
     /// `now` is the clock entries expire on; `sleep` waits out an entry's expiry before announcing it.
     public init(
@@ -51,11 +63,7 @@ public actor TypingState {
         }
         typers[conversationID] = list
         announce()
-        let sleep = sleep
-        Task { [weak self] in
-            await sleep(Self.expiry)
-            await self?.expire()
-        }
+        scheduleExpiry(ExpiryKey(conversationID: conversationID, aci: aci))
     }
 
     /// `aci` stopped typing in `conversationID`, or a message from it landed there.
@@ -64,6 +72,7 @@ public actor TypingState {
         let before = typers[conversationID] ?? []
         let list = live(conversationID, at: now()).filter { $0.aci != aci }
         typers[conversationID] = list.isEmpty ? nil : list
+        cancelExpiry(ExpiryKey(conversationID: conversationID, aci: aci))
         if list.count != before.count {
             announce()
         }
@@ -105,6 +114,36 @@ public actor TypingState {
     /// `conversationID`'s typers still visible at `at`.
     private func live(_ conversationID: String, at: Date) -> [Typer] {
         (typers[conversationID] ?? []).filter { TypingThrottle.isIncomingVisible(since: $0.lastStartedAt, now: at) }
+    }
+
+    /// The expiry waits outstanding: at most one per (conversation, aci) entry, however fast it refreshes.
+    var pendingExpiryCount: Int {
+        expiries.count
+    }
+
+    /// Replaces the entry's expiry wait with a fresh one, so a refresh never leaves an extra sleeping task behind.
+    private func scheduleExpiry(_ key: ExpiryKey) {
+        expiries[key]?.task.cancel()
+        let token = UUID()
+        let sleep = sleep
+        let task = Task { [weak self] in
+            await sleep(Self.expiry)
+            guard !Task.isCancelled else { return }
+            await self?.expire(key, token: token)
+        }
+        expiries[key] = Expiry(token: token, task: task)
+    }
+
+    private func cancelExpiry(_ key: ExpiryKey) {
+        expiries.removeValue(forKey: key)?.task.cancel()
+    }
+
+    /// The entry's current wait ended: drop it, then announce any expiry since the last change.
+    private func expire(_ key: ExpiryKey, token: UUID) {
+        if expiries[key]?.token == token {
+            expiries[key] = nil
+        }
+        expire()
     }
 
     /// Announces once when an entry passed its expiry since the last change.

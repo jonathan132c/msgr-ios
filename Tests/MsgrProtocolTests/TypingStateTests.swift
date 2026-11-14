@@ -113,6 +113,24 @@ final class TypingStateTests: XCTestCase {
         XCTAssertEqual(snapshot, [:])
     }
 
+    func testRefreshesKeepOneExpiryWaitPerEntryAndAStopCancelsIt() async {
+        let typing = state(Clock())
+        for _ in 0 ..< 20 {
+            await typing.started(conversationID: "mara", aci: mara)
+        }
+        let afterRefreshes = await typing.pendingExpiryCount
+        XCTAssertEqual(afterRefreshes, 1, "every refresh left its own sleeping expiry task behind")
+
+        await typing.started(conversationID: "group", aci: ines)
+        await typing.started(conversationID: "group", aci: jonas)
+        let threeEntries = await typing.pendingExpiryCount
+        XCTAssertEqual(threeEntries, 3)
+
+        await typing.stopped(conversationID: "group", aci: ines)
+        let afterStop = await typing.pendingExpiryCount
+        XCTAssertEqual(afterStop, 2, "a stop left the cleared entry's expiry wait running")
+    }
+
     func testChangesAreAnnouncedAndAnExpiryIsScheduledPerStart() async {
         let clock = Clock()
         let sleeps = AsyncStream<Void>.makeStream()

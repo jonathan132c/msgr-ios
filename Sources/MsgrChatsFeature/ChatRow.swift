@@ -140,17 +140,13 @@ public struct ChatRowPresenter: Sendable {
     }
 
     /// The typing copy (MSGR-22.4-IOS, design/msgr/ChatListTyping.dc.html): exactly "typing" for a direct row; for a
-    /// group "<First> is typing", "<First> and <First> are typing", then "N people are typing" from three. Nil with
-    /// nobody typing.
+    /// group MsgrCore's shared `GroupTypingCopy` ("<First> is typing", "<First> and <First> are typing", then "N
+    /// people are typing" from three). Nil with nobody typing.
     public static func typingText(kind: ConversationKind, typers: ChatListTypers) -> String? {
         let names = typers.firstNames
-        guard let first = names.first else { return nil }
+        guard !names.isEmpty else { return nil }
         guard kind == .group else { return "typing" }
-        switch names.count {
-        case 1: return "\(first) is typing"
-        case 2: return "\(first) and \(names[1]) are typing"
-        default: return "\(names.count) people are typing"
-        }
+        return GroupTypingCopy.text(firstNames: names)
     }
 
     /// Whether a row may show typing at all (MSGR-22.4-IOS): never a muted or blocked conversation, never Note to Self.

@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 
 /// Who is typing in one conversation (MSGR-22.4-IOS), as the process's ONE typing state holds it — MsgrProtocol's
 /// `TypingState`, the same map the Chats tab reads and live delivery feeds: the typers' first names in start order and
@@ -24,14 +25,9 @@ public protocol ConversationTypingObserving: Sendable {
 }
 
 public extension ConversationPresenter {
-    /// The typing row's copy for a group (MSGR-22.4-IOS), the chat row's rule: "Ines is typing", "Ines and Jonas are
-    /// typing", "3 people are typing"; nil without typers.
+    /// The typing row's copy for a group (MSGR-22.4-IOS): MsgrCore's `GroupTypingCopy`, the one rule the chat row
+    /// reads too — "Ines is typing", "Ines and Jonas are typing", "3 people are typing"; nil without typers.
     static func groupTypingText(firstNames: [String]) -> String? {
-        switch firstNames.count {
-        case 0: nil
-        case 1: "\(firstNames[0]) is typing"
-        case 2: "\(firstNames[0]) and \(firstNames[1]) are typing"
-        default: "\(firstNames.count) people are typing"
-        }
+        GroupTypingCopy.text(firstNames: firstNames)
     }
 }
