@@ -221,6 +221,17 @@
       "tests": [
         "MsgrUITests/NotificationTap*"
       ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/*InAppBanner*.swift",
+        "Sources/MsgrDesign/InAppBanner*.swift",
+        "Sources/MsgrStorage/MessageStore+InAppBanner.swift",
+        "Sources/MsgrProtocol/InAppBannerUITestRelay.swift"
+      ],
+      "tests": [
+        "MsgrUITests/InAppBanner*"
+      ]
     }
   ],
   "safePaths": [

@@ -48,6 +48,8 @@ public enum MsgrColor {
     public static let menuScrim = Color(hex: 0x050708).opacity(0.6)
     /// The menu card's drop shadow (FolderMenu.dc.html, `box-shadow: 0 16px 40px rgba(0,0,0,0.6)`).
     public static let menuShadow = Color(hex: 0x000000).opacity(0.6)
+    /// The in-app banner card's drop shadow (InAppNotification.dc.html phone, `rgba(0,0,0,0.45)`).
+    public static let inAppBannerShadow = Color(hex: 0x000000).opacity(0.45)
     /// The highlight ring around a folder chip while its menu is open: `accent` at 45 % (FolderMenu.dc.html,
     /// `box-shadow: 0 0 0 4px rgba(200,241,105,0.45)`).
     public static let chipRing = Color(hex: 0xC8F169).opacity(0.45)

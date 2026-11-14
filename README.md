@@ -157,7 +157,8 @@ non-`https` value is a fatal error at launch naming the key.
   committed; a transient storage failure is never acked. The APNs push is content-free (`content-available`) and the
   local notification carries the sender's name and "New message" only — never the body. The push token, websocket
   frames, acis and ciphertext never reach a log: `MsgrAPI` has no logging call (`no_logging_in_api`, proved red by
-  `scripts/lint-selftest.sh`). A UI-test launch builds no delivery (no socket, no push registration).
+  `scripts/lint-selftest.sh`). A normal UI-test launch builds no delivery; the explicit encrypted banner fixture
+  substitutes transport and still performs no push registration.
 - Safety numbers (MSGR-2.7-IOS): the 60 digits and the QR payload come only from LibSignalClient's fingerprint over
   the stored identity keys (`docs/safety-numbers.md`). A changed identity key always records a "safety number
   changed" notice, clears the verified flag and blocks sending until the user accepts it; accepting is not
@@ -199,6 +200,11 @@ acceptance. Older app/server versions retain silent wakes and their limitations.
 Historical TestFlight trials remain in `docs/manual-tests.md` and
 `docs/msgr20-attended-proof.md`. They do not prove the new alert path. A production
 APNs acceptance response is not proof that iOS displayed a notification.
+
+While the app is active, one protected in-app message banner opens the latest message's conversation. It follows
+Show message text, mute/own-mention rules, the visible conversation, app lock and call state. Inactive delivery keeps
+the existing local notification path. The encrypted fake relay, injectable timer and pending proof inventory are
+documented in [the foreground banner proof notes](docs/msgr-19-2-ios-banner-proof.md).
 
 No test passes by mocking the permission away. The Notifications screen and the first-foreground request both use
 `AppEnvironment.makeNotificationAuthorizer()`, which is the live `UNUserNotificationCenter` on iOS, even in a UI-test
