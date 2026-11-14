@@ -156,17 +156,37 @@ final class ChatListTypingUITests: XCTestCase {
 
     // MARK: - AC10
 
+    /// Three conversations type at once and TWO of them start off screen: Mara (pinned, on top) plus the two oldest of
+    /// 20 filler conversations below the artboard's seven. Scrolling the fillers on shows their live entries; a filler
+    /// scrolled past with no entry never types, and Mara still types once she is scrolled back.
     @MainActor
     func testThreeConversationsTypeAtOnceAndARowScrolledOnShowsItsLiveEntry() {
-        let app = Self.launch(typing: "three-rows")
-        let priya = app.buttons["chat-row-priya-lal"]
-        app.swipeUp()
-
-        XCTAssertTrue(Self.waitForLabel(of: priya, "Priya Lal, Mon, typing"), "the scrolled-on row lost its entry")
-        XCTAssertTrue(Self.waitForLabel(of: app.buttons["chat-row-jonas-reyes"], "Jonas Reyes, Yesterday, typing"))
-        app.swipeDown()
+        let app = Self.launch(typing: "three-offscreen", extra: ["-msgr-ui-test-typing-filler", "20"])
         let mara = app.buttons["chat-row-mara-okafor"]
-        XCTAssertTrue(Self.waitForLabel(of: mara, "Mara Okafor, 14:06, 2 unread, typing"))
+        let filler18 = app.buttons["chat-row-filler-18"]
+        let filler19 = app.buttons["chat-row-filler-19"]
+        XCTAssertTrue(Self.waitForLabel(of: mara, "Mara Okafor, 14:06, 2 unread, typing"), "Mara's row never typed")
+
+        // The precondition: both other typing rows are off screen at launch.
+        XCTAssertFalse(filler18.exists && filler18.isHittable, "filler-18's typing row is on screen at launch")
+        XCTAssertFalse(filler19.exists && filler19.isHittable, "filler-19's typing row is on screen at launch")
+
+        // Scroll them on (bounded).
+        for _ in 0 ..< 8 where !(filler19.exists && filler19.isHittable) {
+            app.swipeUp()
+        }
+        XCTAssertTrue(filler19.exists && filler19.isHittable, "the list never scrolled filler-19 on screen")
+        XCTAssertTrue(Self.waitForLabel(of: filler19, containing: ", typing"), "filler-19 lost its entry")
+        XCTAssertTrue(Self.waitForLabel(of: filler18, containing: ", typing"), "filler-18 lost its entry")
+        let quiet = app.buttons["chat-row-filler-17"]
+        XCTAssertTrue(quiet.exists, "filler-17 is not on screen beside the typing rows")
+        XCTAssertFalse(quiet.label.contains("typing"), "a filler with no entry types: \(quiet.label)")
+
+        // No cap: Mara's entry is still live once she is scrolled back on.
+        for _ in 0 ..< 8 where !(mara.exists && mara.isHittable) {
+            app.swipeDown()
+        }
+        XCTAssertTrue(Self.waitForLabel(of: mara, "Mara Okafor, 14:06, 2 unread, typing"), "Mara's row lost its entry")
     }
 
     // MARK: - Helpers

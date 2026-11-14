@@ -13,9 +13,10 @@
     /// shell's ChatListTypingWiringTests.
     ///
     /// Scenarios over the `artboard` fixture: `mara` (Mara Okafor's 1:1), `group-1` / `group-2` / `group-3` (Ines, then
-    /// Jonas, then Ama in Tenants Union), `three-rows` (Mara, Jonas Reyes and Priya Lal at once), `request` (the
-    /// pending message request `request-unknown`, with Jonas Reyes as the control). The chat list's probe
-    /// (`UITestChatListTypingProbeView`) lists the rows whose typing timeline runs.
+    /// Jonas, then Ama in Tenants Union), `three-rows` (Mara, Jonas Reyes and Priya Lal at once), `three-offscreen`
+    /// (Mara plus `filler-18` and `filler-19`, which start off screen under `-msgr-ui-test-typing-filler 20`),
+    /// `request` (the pending message request `request-unknown`, with Jonas Reyes as the control). The chat list's
+    /// probe (`UITestChatListTypingProbeView`) lists the rows whose typing timeline runs.
     /// `-msgr-ui-test-typing-filler <n>` appends n older conversations so Mara's row can scroll off screen;
     /// `-msgr-ui-test-typing-indicators off` stores the Typing indicators preference off;
     /// `-msgr-ui-test-typing-flags muted|blocked` marks Mara's conversation. Compiled out of Release.
@@ -35,6 +36,8 @@
         static let jonas = "a0000000-0000-4000-8000-000000000003"
         static let ama = "a0000000-0000-4000-8000-000000000004"
         static let priya = "a0000000-0000-4000-8000-000000000005"
+        static let fillerTyper18 = "a0000000-0000-4000-8000-000000000018"
+        static let fillerTyper19 = "a0000000-0000-4000-8000-000000000019"
 
         /// Which conversation each typer types in, per scenario, in start order.
         static func starts(scenario: String) -> [(conversationID: String, aci: String)] {
@@ -45,6 +48,10 @@
             case "group-2": return [(group, ines), (group, jonas)]
             case "group-3": return [(group, ines), (group, jonas), (group, ama)]
             case "three-rows": return [("mara-okafor", mara), ("jonas-reyes", jonas), ("priya-lal", priya)]
+            // Mara (pinned, on screen) and the two OLDEST filler rows (off screen under `-msgr-ui-test-typing-filler
+            // 20`); a 1:1 row's copy never reads a member name, so the fillers' acis need no name.
+            case "three-offscreen":
+                return [("mara-okafor", mara), ("filler-18", fillerTyper18), ("filler-19", fillerTyper19)]
             // The artboard's pending message request types, with Jonas Reyes as the control.
             case "request": return [(ChatListFixture.requestID, priya), ("jonas-reyes", jonas)]
             default: return []
