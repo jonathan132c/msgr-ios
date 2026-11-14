@@ -11,7 +11,8 @@ import XCTest
 /// MSGR-6.5-IOS: Add members over the REAL seam — `LiveConversationMessaging` on an encrypted store, its
 /// `GroupManager` against a stub server, driven by the production `AddMembersModel` — so the roster flags, the blocked
 /// filter, the handle → aci resolution, the swallowed key fan-out failure, the 403 mapping and the names the group's
-/// system row is written with are pinned where the screen meets the pipeline, not on static helpers.
+/// system row is written with are pinned where the screen meets the pipeline, not on static helpers. MSGR-6.6-IOS
+/// also pins locally remembered usernames reaching both candidate lists without replacing their display names.
 @MainActor
 final class LiveAddMembersSeamTests: XCTestCase {
     func testAContactOnlyPickIsNamedAndTheGroupRowMatchesTheDoneState() async throws {
@@ -57,6 +58,48 @@ final class LiveAddMembersSeamTests: XCTestCase {
         XCTAssertEqual(candidates.recents.map(\.isMember), [false, true, false], "the roster member was not flagged")
         for aci in [seam.mara, seam.bob, seam.untitled, seam.blocked] {
             XCTAssertFalse(candidates.recents.contains { $0.id == aci }, "an aci reached the screen")
+        }
+    }
+
+    func testRememberedUsernamesReachRecentAndContactCandidates() async throws {
+        let seam = try Seam.make()
+        defer { seam.fixture.remove() }
+        let peers = try seam.rememberCandidateUsernames()
+        seam.contacts.found.append(DiscoveredContact(
+            aci: seam.mara,
+            displayName: "Mara from Contacts",
+            contactName: "Mara from Contacts"
+        ))
+        seam.contacts.found.append(DiscoveredContact(
+            aci: seam.mara.uppercased(),
+            displayName: "Duplicate Mara",
+            contactName: "Duplicate Mara"
+        ))
+        seam.contacts.found.append(DiscoveredContact(aci: seam.bob, displayName: "Bob from Contacts", contactName: nil))
+
+        let candidates = try await seam.live.addMemberCandidates(conversationID: Seam.conversationID)
+        let recent = try XCTUnwrap(candidates.recents.first { $0.name == "Mara Okafor" })
+        XCTAssertEqual(recent.username, "mokafor.42")
+        XCTAssertNotEqual(recent.name, recent.username)
+        XCTAssertNil(candidates.recents.first { $0.name == "Bob Lee" }?.username)
+        XCTAssertNil(candidates.recents.first { $0.name == "Unknown" }?.username)
+        XCTAssertNil(try peers.profile(aci: seam.bob), "the no-username peer unexpectedly has a profile")
+
+        let contacts = await seam.live.requestContactsAccess(conversationID: Seam.conversationID)
+        guard case let .matched(found) = contacts else {
+            return XCTFail("Contacts did not match: \(contacts)")
+        }
+        XCTAssertEqual(found.map(\.name), ["Amir Nasser", "Bob Lee", "Mara Okafor"])
+        XCTAssertNil(found.first { $0.name == "Bob Lee" }?.username)
+        let contactOnly = try XCTUnwrap(found.first { $0.name == "Amir Nasser" })
+        XCTAssertEqual(contactOnly.username, "anasser.17")
+        XCTAssertNotEqual(contactOnly.name, contactOnly.username)
+        XCTAssertFalse(candidates.recents.contains { $0.id == contactOnly.id }, "the contact-only peer gained a chat")
+        let shared = try XCTUnwrap(found.first { $0.id == recent.id }, "tabs lost their shared opaque handle")
+        XCTAssertEqual(shared.name, recent.name)
+        XCTAssertEqual(shared.username, recent.username)
+        for aci in [seam.mara, seam.amir, seam.bob, seam.untitled, seam.blocked] {
+            XCTAssertFalse((candidates.recents + found).contains { $0.id == aci }, "an aci reached the screen")
         }
     }
 
@@ -211,6 +254,34 @@ private struct Seam {
             .filter { $0.kind == .system }
             .compactMap(\.body)
             .filter { $0.hasPrefix("You added") }
+    }
+
+    func rememberCandidateUsernames() throws -> PeerProfileStore {
+        let peers = PeerProfileStore(database: fixture.database)
+        try peers.rememberUsername(aci: mara, username: XCTUnwrap(Username("mokafor.42")))
+        try peers.rememberUsername(aci: amir, username: XCTUnwrap(Username("anasser.17")))
+        // Remembering a username also retitles a direct chat. A fetched profile name keeps the recent peer's
+        // display name distinct, so copying the title into `username` cannot satisfy this regression.
+        let key = Data(repeating: 9, count: PeerProfileStore.keyLength)
+        try peers.learnProfileKey(aci: mara, key: key)
+        try peers.learnProfileKey(aci: amir, key: key)
+        XCTAssertTrue(try peers.recordFetch(
+            aci: mara,
+            key: key,
+            profile: FetchedProfile(
+                name: XCTUnwrap(ProfileName("Mara Okafor")),
+                about: nil,
+                avatar: Data(repeating: 7, count: 64 * 1024)
+            ),
+            now: 5000
+        ))
+        XCTAssertTrue(try peers.recordFetch(
+            aci: amir,
+            key: key,
+            profile: FetchedProfile(name: nil, about: nil, avatar: Data(repeating: 8, count: 64 * 1024)),
+            now: 5000
+        ))
+        return peers
     }
 
     private func seed() throws {

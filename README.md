@@ -52,6 +52,13 @@ message-state binding (MSGR-11.108-IOS), so the stored callback does not retain 
 modifier copy. `ConversationNewMessagesFollowTests` covers production callback installation and coordinator release
 after hosted-view teardown, clearing the current count, and avoiding state writes when the count is already zero.
 
+Add members search (MSGR-6.6-IOS) matches either a display name or a locally known username, case-insensitively,
+after trimming the query. The live seam reads `PeerProfileStore`'s remembered username for Recent chats and Contacts
+and passes only optional text alongside each opaque handle. Typing filters the loaded lists in memory without a seam
+call or request; Contacts discovery still follows its existing permission and load flow. `AddMembersModelTests`
+covers username-only matches, zero requests and membership copies; `LiveAddMembersSeamTests` covers propagation
+from the encrypted store.
+
 ## The gate
 
 ```

@@ -177,6 +177,7 @@
             AddMemberCandidate(
                 id: candidate.id,
                 name: candidate.name,
+                username: candidate.username,
                 lastMessagedAt: candidate.lastMessagedAt,
                 isMember: addFixture.memberIDs.contains(candidate.id) || addedIDs.contains(candidate.id)
             )

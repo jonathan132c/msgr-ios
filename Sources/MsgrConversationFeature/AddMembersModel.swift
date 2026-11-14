@@ -102,7 +102,7 @@ public final class AddMembersModel {
         AddMembersPresenter.subtitle(groupName: groupName, memberCount: memberCount)
     }
 
-    /// The current tab's rows, filtered by the search (case-insensitive, on the name).
+    /// The current tab's rows, filtered locally by name or locally known username (case-insensitive).
     public var rows: [AddMembersRow] {
         let picked = Set(selection)
         let source: [(AddMemberCandidate, String)] = switch tab {
@@ -288,6 +288,7 @@ public final class AddMembersModel {
     private func matches(_ candidate: AddMemberCandidate) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty || candidate.name.localizedCaseInsensitiveContains(trimmed)
+            || candidate.username?.localizedCaseInsensitiveContains(trimmed) == true
     }
 
     private func recency(_ candidate: AddMemberCandidate) -> String {
@@ -312,6 +313,7 @@ public final class AddMembersModel {
         return AddMemberCandidate(
             id: candidate.id,
             name: candidate.name,
+            username: candidate.username,
             lastMessagedAt: candidate.lastMessagedAt,
             isMember: true
         )

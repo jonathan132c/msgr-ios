@@ -6,14 +6,23 @@ public struct AddMemberCandidate: Equatable, Sendable, Identifiable {
     public let id: String
     /// The name this device knows ("Unknown" when none), never a number or an aci.
     public let name: String
+    /// The locally known username, as text only, for in-memory search; nil when none is known.
+    public let username: String?
     /// When this account last messaged them (ms-epoch), for Recent chats' "Messaged today" line; nil for a contact.
     public let lastMessagedAt: Int64?
     /// Already in the group: listed checked and disabled with "Already in this group".
     public let isMember: Bool
 
-    public init(id: String, name: String, lastMessagedAt: Int64? = nil, isMember: Bool = false) {
+    public init(
+        id: String,
+        name: String,
+        username: String? = nil,
+        lastMessagedAt: Int64? = nil,
+        isMember: Bool = false
+    ) {
         self.id = id
         self.name = name
+        self.username = username
         self.lastMessagedAt = lastMessagedAt
         self.isMember = isMember
     }
