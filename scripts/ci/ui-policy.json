@@ -18,9 +18,19 @@
   ],
   "always": [
     "MsgrAppTests",
-    "MsgrUITests/RelayoutSettlingTests"
+    "MsgrUITests/RelayoutSettlingTests",
+    "MsgrUITests/LaunchConfigurationTests"
   ],
   "features": [
+    {
+      "paths": [
+        "UITests/MsgrUITests/ConversationTree.swift",
+        "UITests/MsgrUITests/Conversation*Screen.swift"
+      ],
+      "tests": [
+        "MsgrUITests/Conversation*"
+      ]
+    },
     {
       "paths": [
         "App/Sounds/**",
@@ -231,6 +241,9 @@
     "contracts/**",
     "scripts/ci/fixtures/**",
     "scripts/ci/format-portability.py",
+    "scripts/ci/no-direct-launch.py",
+    "scripts/log-volume-evidence.sh",
+    "scripts/log_volume_evidence.py",
     ".gitignore",
     ".github/testflight/test_*.py"
   ],

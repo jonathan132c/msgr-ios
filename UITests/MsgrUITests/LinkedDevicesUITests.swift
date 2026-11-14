@@ -81,9 +81,7 @@ final class LinkedDevicesUITests: XCTestCase {
 
     @MainActor
     private static func openPrivacy() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"])
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]

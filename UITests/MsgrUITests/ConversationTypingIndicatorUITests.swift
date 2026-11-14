@@ -26,9 +26,9 @@ final class ConversationTypingIndicatorUITests: XCTestCase {
 
     @MainActor
     func testTheTypingRowIsOneElementLabelledExactlyWithNoDotElements() throws {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
         row.tap()
@@ -132,27 +132,38 @@ final class ConversationTypingIndicatorUITests: XCTestCase {
 
 @MainActor
 private extension ConversationTypingIndicatorUITests {
-    /// Launches the mixed history (plus `extraArguments`), turns Block screenshots off, opens Mara's chat, raises the
-    /// typing row with `ui-test-event typing` and brings it on screen.
+    /// Launches the mixed history (plus `extraArguments`), turns Block screenshots off, opens Mara's chat, brings the
+    /// newest message on screen, and only THEN raises the typing row with `ui-test-event typing`.
+    ///
+    /// The row lives for the production 15 s expiry from the event. Reaching and settling the list are polling reads
+    /// (several scoped reads each since MSGR-24.2-IOS, `ConversationTree`), so they run before the clock starts; after
+    /// the event only the row's own signals are awaited (existence, then hittable), each bounded.
     static func raiseTypingRow(extraArguments: [String]) -> (ConversationRelayoutScreen, XCUIElement) {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
             "-msgr-ui-test-scroll", "mixed",
-        ] + extraArguments
-        app.launch()
+        ] + extraArguments)
         turnOffBlockScreenshots(in: app)
         let screen = ConversationRelayoutScreen(app: app, scrolling: ConversationScrollingScreen(app: app))
         screen.enterConversation()
-        screen.perform(event: "ui-test-event typing")
-        let typing = app.descendants(matching: .any).matching(identifier: typingID).firstMatch
         var seen = Set<Int>()
         screen.reach(ConversationRelayoutScreen.newest, seen: &seen)
         screen.bounce(atTop: false)
-        _ = screen.settled("the typing row on screen")
+        _ = screen.settled("the newest message on screen")
+        screen.perform(event: "ui-test-event typing")
+        let typing = app.descendants(matching: .any).matching(identifier: typingID).firstMatch
         XCTAssertTrue(typing.waitForExistence(timeout: UIWait.probe), "the typing row never appeared")
-        XCTAssertTrue(typing.isHittable, "the typing row is not on screen")
+        if !waitUntilHittable(typing) {
+            screen.bounce(atTop: false)
+        }
+        XCTAssertTrue(waitUntilHittable(typing), "the typing row is not on screen")
         return (screen, typing)
+    }
+
+    /// Waits (bounded by `UIWait.probe`) for `element` to be on screen; whether it is.
+    static func waitUntilHittable(_ element: XCUIElement) -> Bool {
+        let hittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: element)
+        return XCTWaiter.wait(for: [hittable], timeout: UIWait.probe) == .completed
     }
 
     /// Settings > Privacy > Block screenshots off, then back to the Chats tab (each step waits on its own element).

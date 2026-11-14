@@ -35,11 +35,9 @@ final class ConversationGestureUITests: XCTestCase {
 
     @MainActor
     func testCaptionlessVoiceMessageDoesNotQuoteOnARightwardSwipe() {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation-attachments",
-        ]
-        app.launch()
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()

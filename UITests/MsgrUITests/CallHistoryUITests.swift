@@ -111,15 +111,14 @@ final class CallHistoryUITests: XCTestCase {
 
     @MainActor
     private static func launch(history: Bool, call: Bool = false) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation"]
+        var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation"]
         if history {
-            app.launchArguments += ["-msgr-ui-test-calls", "history"]
+            arguments += ["-msgr-ui-test-calls", "history"]
         }
         if call {
-            app.launchArguments += ["-msgr-ui-test-call", "relay"]
+            arguments += ["-msgr-ui-test-call", "relay"]
         }
-        app.launch()
+        let app = MsgrLaunch.app(arguments: arguments)
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), "the tabs never appeared")
         return app
     }

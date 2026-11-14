@@ -159,11 +159,9 @@ final class PrivacyUITests: XCTestCase {
 
     @MainActor
     func testALockedLaunchHidesTheChatsUntilUnlock() {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty", "-msgr-ui-test-app-lock", "locked",
-        ]
-        app.launch()
+        ])
 
         // The UI-test authenticator refuses the evaluation the lock screen asks for on appear, so it stays up.
         let unlock = app.buttons["app-lock-unlock"]
@@ -179,9 +177,7 @@ final class PrivacyUITests: XCTestCase {
 
     @MainActor
     private static func openPrivacy() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"])
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]
