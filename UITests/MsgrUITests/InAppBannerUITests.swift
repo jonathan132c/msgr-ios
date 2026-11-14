@@ -5,6 +5,8 @@ import XCTest
 @MainActor
 final class InAppBannerUITests: XCTestCase {
     static let text = "Are you still up for coffee at 4?"
+    /// The app `launch` started, read by `wait`'s failure message.
+    private var launched: XCUIApplication?
 
     override func setUp() {
         continueAfterFailure = false
@@ -173,16 +175,17 @@ final class InAppBannerUITests: XCTestCase {
     }
 
     func launch(extra: [String] = [], reduced: Bool = true) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = [
+        var arguments = [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
             "-msgr-ui-test-in-app-banner", "-msgr-ui-test-banner-clock",
             "-msgr-ui-test-banner-screenshots-off",
         ] + extra
         if reduced {
-            app.launchArguments.append("-msgr-ui-test-reduce-motion")
+            arguments.append("-msgr-ui-test-reduce-motion")
         }
-        app.launch()
+        // MSGR-24.2-IOS: every launch goes through MsgrLaunch, which carries the logging mitigation.
+        let app = MsgrLaunch.app(arguments: arguments)
+        launched = app
         let ready = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "label == 'ready'"), object: element("banner-relay-state", in: app)
         )
@@ -260,7 +263,10 @@ final class InAppBannerUITests: XCTestCase {
         let signal = XCTNSPredicateExpectation(predicate: predicate, object: target)
         guard XCTWaiter.wait(for: [signal], timeout: 15) != .completed else { return }
         let observed = target.exists ? target.label : "<missing>"
-        let app = XCUIApplication()
+        guard let app = launched else {
+            XCTFail("\(predicate) never held; observed '\(observed)'")
+            return
+        }
         let state = element("banner-relay-state", in: app).label
         let failure = element("banner-relay-failure", in: app).label
         XCTFail("\(predicate) never held; observed '\(observed)'; relay \(state) '\(failure)'")

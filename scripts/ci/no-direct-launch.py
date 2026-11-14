@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ROOTS = ('UITests',)
-HELPER = 'MsgrLaunch.swift'
+HELPER = 'UITests/MsgrUITests/MsgrLaunch.swift'
 FIXTURES = Path(__file__).resolve().with_name('fixtures') / 'no-direct-launch'
 BUILDS = re.compile(r'\bXCUIApplication\s*\((?!\s*bundleIdentifier:\s*"com\.apple\.)')
 LAUNCHES = re.compile(r'(?<!\bSelf)\.launch\s*\(\s*\)')
@@ -31,9 +31,17 @@ def code_lines(text):
     return [re.sub(r'//.*$', '', line) for line in text.splitlines()]
 
 
+def is_helper(path):
+    """True only for the one helper file, by its path from the repo root (a same-named file elsewhere is scanned)."""
+    try:
+        return Path(path).resolve().relative_to(ROOT).as_posix() == HELPER
+    except ValueError:
+        return False
+
+
 def findings(path, text, helper=None):
     if helper is None:
-        helper = Path(path).name == HELPER
+        helper = is_helper(path)
     if helper:
         return []
     found = []
@@ -59,7 +67,7 @@ def report(found):
     for path, line, reason, text in found:
         print(f'{path}:{line}: {reason}: {text}')
     if found:
-        print(f'  Launch through MsgrLaunch (UITests/MsgrUITests/{HELPER}), which carries the logging mitigation.')
+        print(f'  Launch through MsgrLaunch ({HELPER}), which carries the logging mitigation.')
 
 
 def self_test():
@@ -70,9 +78,13 @@ def self_test():
     good_found = findings(good, good.read_text(encoding='utf-8'), helper=False)
     helper_found = findings(helper, helper.read_text(encoding='utf-8'), helper=True)
     same_as_test = findings(helper, helper.read_text(encoding='utf-8'), helper=False)
+    # The exemption is the one helper PATH: a same-named file elsewhere under UITests/ is scanned like any test.
+    namesake = findings(ROOT / 'UITests' / 'OtherUITests' / 'MsgrLaunch.swift', helper.read_text(encoding='utf-8'))
+    real_helper = findings(ROOT / HELPER, helper.read_text(encoding='utf-8'))
     expected = [(5, 'builds'), (5, 'launches'), (13, 'builds'), (15, 'launches'), (20, 'launches')]
     ok = ([(line, reason.split()[0]) for _, line, reason, _ in bad_found] == expected
-          and not good_found and not helper_found and len(same_as_test) == 2)
+          and not good_found and not helper_found and len(same_as_test) == 2
+          and len(namesake) == 2 and not real_helper)
     if ok:
         print('ok: no-direct-launch flags a direct and a self-built launch and accepts the shared helper')
         return 0

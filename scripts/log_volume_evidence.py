@@ -6,14 +6,17 @@ on the simulator while the same UI suites run, then calls this to write the evid
 
     python3 scripts/log_volume_evidence.py udid NAME OS                     # the simulator's UDID, or exit 1
     python3 scripts/log_volume_evidence.py record --phase before|after --capture LOG --start S --end S \
-        --status N --evidence DIR [--xcresult PATH] [--crash-dir DIR]   # writes DIR/<phase>.json (+ summary.txt)
+        --status N --evidence DIR [--xcresult PATH] [--crash-dir DIR] [--crash-copy-dir DIR]
+                                                                        # writes DIR/<phase>.json (+ summary.txt)
     python3 scripts/log_volume_evidence.py --self-test
 
 A record holds the line count, the mean lines/second over the run's wall time, the peak lines in any one second (the
 burst that trips the firehose quarantine), and the per-subsystem and per-sender-image breakdown (the sender image
 names the library that called os_log, e.g. XCTAutomationSupport inside the app process). Any Msgr crash report
-written during the run is copied beside it, and whether one names the high-logging-volume quarantine is recorded:
-a crash during capture is a receipt, distinct from a run that was only noisy.
+written during the run is copied to --crash-copy-dir (default .build/log-volume-evidence/<phase>/crash-reports,
+gitignored: a host report carries the user's home path, host model and crashReporterKey, so it never lands in the
+committed evidence directory); the record keeps only each report's file name and whether it names the
+high-logging-volume quarantine: a crash during capture is a receipt, distinct from a run that was only noisy.
 """
 import argparse
 import collections
@@ -21,11 +24,15 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 QUARANTINE = '__LIBTRACE_CLIENT_QUARANTINED_DUE_TO_HIGH_LOGGING_VOLUME__'
 TOP = 15
+# The app's own reports only (`Msgr-<date>-<time>.ips`), never another Msgr-prefixed process's.
+CRASH_GLOB = 'Msgr-*.ips'
+RAW_DIR = Path('.build/log-volume-evidence')
 
 
 def udid(name, os_version):
@@ -89,12 +96,13 @@ def analyse(lines, seconds):
 
 
 def crash_reports(directory, start, end, destination):
-    """Msgr crash reports modified inside the run, copied into destination; each says if it names the quarantine."""
+    """Msgr crash reports modified inside the run, copied into destination (never the committed evidence directory);
+    each record holds only the file name and whether it names the quarantine."""
     found = []
     base = Path(directory).expanduser()
     if not base.is_dir():
         return found
-    for path in sorted(base.glob('Msgr*.ips')):
+    for path in sorted(base.glob(CRASH_GLOB)):
         modified = path.stat().st_mtime
         if start <= modified <= end + 60:
             destination.mkdir(parents=True, exist_ok=True)
@@ -155,6 +163,10 @@ def summary(evidence):
     return lines
 
 
+def crash_copy_dir(args):
+    return Path(args.crash_copy_dir) if args.crash_copy_dir else RAW_DIR / args.phase / 'crash-reports'
+
+
 def record(args):
     evidence = Path(args.evidence)
     evidence.mkdir(parents=True, exist_ok=True)
@@ -169,7 +181,7 @@ def record(args):
         'startedAt': datetime.fromtimestamp(args.start, timezone.utc).isoformat(timespec='seconds'),
         'volume': volume,
         'tests': test_summary(args.xcresult),
-        'crashReports': crash_reports(args.crash_dir, args.start, args.end, evidence / f'{args.phase}-crash-reports'),
+        'crashReports': crash_reports(args.crash_dir, args.start, args.end, crash_copy_dir(args)),
     }
     (evidence / f'{args.phase}.json').write_text(json.dumps(result, indent=2) + '\n')
     print('\n'.join(summary(evidence)))
@@ -209,8 +221,30 @@ def self_test():
     if volume != expected:
         print(f'FAIL: log_volume_evidence self-test: {volume}')
         return 1
+    crashes = crash_self_test()
+    if crashes:
+        print(f'FAIL: log_volume_evidence self-test: {crashes}')
+        return 1
     print('ok: log_volume_evidence counts only the Msgr process, its peak second and its producers')
     return 0
+
+
+def crash_self_test():
+    """The app's own report is copied to the raw directory only; another Msgr-prefixed process's is ignored."""
+    with tempfile.TemporaryDirectory() as tmp:
+        reports, copies = Path(tmp) / 'reports', Path(tmp) / 'raw' / 'crash-reports'
+        reports.mkdir()
+        (reports / 'Msgr-2026-11-13-100000.ips').write_text(f'EXC_BAD_ACCESS {QUARANTINE}')
+        (reports / 'MsgrHelper-2026-11-13-100000.ips').write_text('EXC_BAD_ACCESS')
+        found = crash_reports(reports, 0, 4e9, copies)
+        default = crash_copy_dir(argparse.Namespace(crash_copy_dir=None, phase='after'))
+        if found != [{'file': 'Msgr-2026-11-13-100000.ips', 'quarantine': True, 'excBadAccess': True}]:
+            return f'crash records {found}'
+        if sorted(p.name for p in copies.iterdir()) != ['Msgr-2026-11-13-100000.ips']:
+            return f'crash copies {sorted(copies.iterdir())}'
+        if default != RAW_DIR / 'after' / 'crash-reports':
+            return f'default crash copy directory {default}'
+    return None
 
 
 def main():
@@ -233,6 +267,7 @@ def main():
     parser.add_argument('--suite', action='append', default=[])
     parser.add_argument('--xcresult')
     parser.add_argument('--crash-dir', default='~/Library/Logs/DiagnosticReports')
+    parser.add_argument('--crash-copy-dir')
     return record(parser.parse_args())
 
 

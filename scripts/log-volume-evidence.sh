@@ -9,10 +9,11 @@
 # `log stream --style ndjson --level debug --predicate 'process == "Msgr"'` inside it, runs ONLY the large-tree suites
 # (the 84-row `-msgr-ui-test-scroll` / mixed fixtures) with no retries and no parallel clones, stops the stream and
 # hands the capture to scripts/log_volume_evidence.py, which writes docs/evidence/msgr-24-2-ios/<phase>.json (and
-# summary.txt once both phases exist) and copies any Msgr crash report written during the run.
+# summary.txt once both phases exist) and copies any Msgr crash report written during the run to $OUT/crash-reports.
 #
 # The suites are selected here, not through `make uitest-run`: its runner (scripts/ci/ui-tests.py) refuses
-# caller-supplied selectors. Raw captures and the result bundle stay in .build/log-volume-evidence (gitignored).
+# caller-supplied selectors. Raw captures, crash reports and the result bundle stay in .build/log-volume-evidence
+# (gitignored); the committed evidence records only each crash report's name and what it names.
 # Simulator: `make uitest`'s default (iPhone 15, iOS 17.5), or override SIMULATOR / IOS_VERSION.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
@@ -82,4 +83,5 @@ wait "$STREAM" 2>/dev/null
 SUITE_ARGS=()
 for suite in "${SUITES[@]}"; do SUITE_ARGS+=(--suite "$suite"); done
 python3 scripts/log_volume_evidence.py record --phase "$PHASE" --capture "$OUT/log.ndjson" --start "$START" \
-    --end "$END" --status "$STATUS" --evidence "$EVIDENCE" --xcresult "$OUT/ui.xcresult" "${SUITE_ARGS[@]}"
+    --end "$END" --status "$STATUS" --evidence "$EVIDENCE" --xcresult "$OUT/ui.xcresult" \
+    --crash-copy-dir "$OUT/crash-reports" "${SUITE_ARGS[@]}"
