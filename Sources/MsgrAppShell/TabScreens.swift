@@ -74,6 +74,13 @@ public struct ChatsView: View {
                     }
                 }
         }
+        #if DEBUG
+        .overlay(alignment: .bottomLeading) {
+            if UITestChatListTyping.isRequested() {
+                UITestChatListTypingProbeView()
+            }
+        }
+        #endif
     }
 
     private func open(_ conversationID: String) {

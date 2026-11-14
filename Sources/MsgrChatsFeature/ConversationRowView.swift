@@ -15,6 +15,7 @@ struct ConversationRowView: View {
     let onAssign: (String?) -> Void
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
         // MSGR-2.15-IOS: the avatar tile is drawn OVER the row's button, in the slot the button leaves for it. It is
@@ -44,7 +45,8 @@ struct ConversationRowView: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
-        .accessibilityValue(row.preview)
+        // MSGR-22.4-IOS: while typing, the label's trailing phrase is the copy; the hidden preview is not read.
+        .accessibilityValue(row.typingText == nil ? row.preview : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("chat-row-\(row.id)")
         .contextMenu {
@@ -80,11 +82,7 @@ struct ConversationRowView: View {
                     .lineLimit(1)
             }
             HStack(spacing: ChatListStyle.chipSpacing) {
-                Text(row.preview)
-                    .font(ChatListStyle.bodyFont)
-                    .foregroundStyle(ChatListStyle.preview)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                previewLine
                 Spacer(minLength: 0)
                 if let badge = row.badgeText {
                     Text(badge)
@@ -96,6 +94,39 @@ struct ConversationRowView: View {
                 }
             }
         }
+    }
+
+    /// The muted preview, or while someone types the typing line in its place (MSGR-22.4-IOS); the time, badge and
+    /// pinned state never change. Each line swaps in fading up from 3 pt below over 180 ms ease-out, without motion
+    /// under Reduce Motion.
+    @ViewBuilder private var previewLine: some View {
+        let reduced = ChatRowTypingMotion.isReduced(system: systemReduceMotion)
+        ZStack(alignment: .leading) {
+            if let typing = row.typingText {
+                ChatRowTypingView(conversationID: row.id, text: typing)
+                    .transition(Self.swap(reduced: reduced))
+            } else {
+                Text(row.preview)
+                    .font(ChatListStyle.bodyFont)
+                    .foregroundStyle(ChatListStyle.preview)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .transition(Self.swap(reduced: reduced))
+            }
+        }
+        .animation(
+            reduced ? nil : .easeOut(duration: ChatRowTypingAnimation.swapDuration),
+            value: row.typingText != nil
+        )
+    }
+
+    /// The design's `swap-in`: the arriving line fades in from `typingSwapOffset` below; the leaving one goes at once.
+    private static func swap(reduced: Bool) -> AnyTransition {
+        guard !reduced else { return .identity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(y: ChatListStyle.typingSwapOffset)),
+            removal: .identity
+        )
     }
 
     /// The peer's picture when it has one that decodes (MSGR-2.15-IOS), else the initials / Note-to-Self tile on the

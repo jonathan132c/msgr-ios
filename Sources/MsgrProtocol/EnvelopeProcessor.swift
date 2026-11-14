@@ -78,6 +78,9 @@ public actor EnvelopeProcessor {
     var callHandler: (any CallEnvelopeHandling)?
     /// Where an own device's linked-state request goes after its envelope committed (MSGR-7.4-IOS).
     var snapshotHandler: (any SnapshotRequestHandling)?
+    /// The chat list's typing map (MSGR-22.4-IOS: the shell's ONE `TypingState`), updated after each typing envelope
+    /// and each landed message committed. Nil where nothing reads it (the Notification Service Extension).
+    let typing: TypingState?
 
     /// `localAci` / `localDeviceId` are this device's credential identifiers (the address envelopes are encrypted to).
     public init(
@@ -88,7 +91,8 @@ public actor EnvelopeProcessor {
         localDeviceId: Int,
         clock: PreKeyClock = .system,
         callHandler: (any CallEnvelopeHandling)? = nil,
-        snapshotHandler: (any SnapshotRequestHandling)? = nil
+        snapshotHandler: (any SnapshotRequestHandling)? = nil,
+        typing: TypingState? = nil
     ) {
         self.store = store
         self.messages = messages
@@ -98,6 +102,7 @@ public actor EnvelopeProcessor {
         self.clock = clock
         self.callHandler = callHandler
         self.snapshotHandler = snapshotHandler
+        self.typing = typing
     }
 
     /// The own-device sync envelope type (MSGR-7.3-IOS).
@@ -137,9 +142,11 @@ public actor EnvelopeProcessor {
             // Committed (only the guid): the handler acts on it now, and the caller acks once this returns.
             await deliver(handOff, from: envelope)
             return .applied(.ignored)
-        case let .applied(outcome, contentTimestamp):
+        case let .applied(outcome, contentTimestamp, typingUpdate):
             applied = outcome
             timestamp = contentTimestamp
+            // MSGR-22.4-IOS: the chat list's typing map moves only once the envelope committed.
+            await moveTyping(typingUpdate, after: outcome, from: envelope)
         }
         switch applied {
         case .duplicate:
@@ -182,8 +189,9 @@ public actor EnvelopeProcessor {
 
     /// What `applyAtomically` committed: an applied envelope with its text / attachment content timestamp (nil for
     /// every other content), or a blocked sender's envelope recorded without being applied (MSGR-5.7-IOS).
+    /// MSGR-22.4-IOS: `typing` is a typing indicator's change to the chat list's map, applied after commit.
     private enum AtomicApply {
-        case applied(IncomingApplyOutcome, timestamp: Int64?)
+        case applied(IncomingApplyOutcome, timestamp: Int64?, typing: TypingUpdate? = nil)
         case droppedFromBlocked
         /// A call step (MSGR-8.3-IOS) or linked-state request (MSGR-7.4-IOS): guid only, handed off after commit.
         case handOff(HandOff)
@@ -198,30 +206,8 @@ public actor EnvelopeProcessor {
                     return .applied(.duplicate, timestamp: nil)
                 }
                 let receivedAt = Int64(clamping: clock.nowMilliseconds)
-                let content: IncomingContent
-                switch try decryptedContent(envelope, receivedAt: receivedAt, context: context) {
-                case .blocked:
-                    return .droppedFromBlocked
-                case .recordedOnly:
-                    return .applied(.ignored, timestamp: nil)
-                case let .handOff(handOff):
-                    return .handOff(handOff)
-                case let .content(decrypted):
-                    content = decrypted
-                }
-                let applied = try messages.apply(
-                    content,
-                    guid: envelope.guid,
-                    sourceAci: envelope.sourceAci,
-                    sourceDeviceId: envelope.sourceDeviceId,
-                    receivedAt: receivedAt,
-                    context: context
-                )
-                let timestamp: Int64? = switch content {
-                case let .text(value, _, _, _, _, _), let .attachment(value, _, _, _): value
-                default: nil
-                }
-                return .applied(applied, timestamp: timestamp)
+                let decrypted = try decryptedContent(envelope, receivedAt: receivedAt, context: context)
+                return try commit(decrypted, envelope, receivedAt: receivedAt, context: context)
             }
         } catch EnvelopeFailure.decryptionFailed {
             return try recordRefused(envelope)
@@ -271,6 +257,9 @@ public actor EnvelopeProcessor {
         case recordedOnly
         /// A call step (MSGR-8.3-IOS) or own linked-state request (MSGR-7.4-IOS); guid alone recorded, no message row.
         case handOff(HandOff)
+        /// A typing document (MSGR-22.4-IOS): `content` to apply (a 1:1 signal's conversation typing row; nil for a
+        /// group signal, whose guid alone is recorded) and the chat list's map `update` (nil: no conversation).
+        case typing(TypingUpdate?, content: IncomingContent?)
     }
 
     /// Whether `envelope` came from this account's own aci (any of its devices).
@@ -298,6 +287,9 @@ public actor EnvelopeProcessor {
         }
         let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
         if let groupID = envelope.groupId {
+            if case let .typing(action, _, documentGroup) = document {
+                return try groupTyping(action, groupID: groupID, documentGroup: documentGroup, envelope, context)
+            }
             return .content(Self.groupContent(document, groupID: groupID, envelope: envelope))
         }
         // MSGR-11.87-IOS: a `typing` envelope (the relay's no-wake tag) applies only a typing document; anything else
@@ -318,6 +310,9 @@ public actor EnvelopeProcessor {
         }
         if envelope.type == Self.syncType {
             return try syncContent(document, envelope: envelope, receivedAt: receivedAt, context: context)
+        }
+        if case let .typing(action, _, documentGroup) = document {
+            return try directTyping(action, documentGroup: documentGroup, envelope, context)
         }
         return try .content(
             receiveSenderKey(document, from: source, context: context)
@@ -349,5 +344,49 @@ public actor EnvelopeProcessor {
         } catch {
             throw .storage
         }
+    }
+}
+
+/// Kept outside the actor body for its type_body_length (MSGR-22.4-IOS split it out of `applyAtomically`).
+extension EnvelopeProcessor {
+    /// `applyAtomically`'s writes for one decrypted envelope, inside its transaction (`context`).
+    private func commit(
+        _ decrypted: Decrypted,
+        _ envelope: IncomingEnvelope,
+        receivedAt: Int64,
+        context: StoreContext
+    ) throws -> AtomicApply {
+        let content: IncomingContent
+        switch decrypted {
+        case .blocked:
+            return .droppedFromBlocked
+        case .recordedOnly:
+            return .applied(.ignored, timestamp: nil)
+        case let .handOff(handOff):
+            return .handOff(handOff)
+        case let .typing(update, typingContent):
+            let outcome = try applyTypingContent(
+                typingContent,
+                envelope: envelope,
+                receivedAt: receivedAt,
+                context: context
+            )
+            return .applied(outcome, timestamp: nil, typing: update)
+        case let .content(value):
+            content = value
+        }
+        let applied = try messages.apply(
+            content,
+            guid: envelope.guid,
+            sourceAci: envelope.sourceAci,
+            sourceDeviceId: envelope.sourceDeviceId,
+            receivedAt: receivedAt,
+            context: context
+        )
+        let timestamp: Int64? = switch content {
+        case let .text(value, _, _, _, _, _), let .attachment(value, _, _, _): value
+        default: nil
+        }
+        return .applied(applied, timestamp: timestamp)
     }
 }
