@@ -22,11 +22,13 @@ protocol NewMessageNotifying: Sendable {
 ///
 /// Invariants:
 /// - The coordinator is built lazily on the first trigger over the ONE shared database (`LaunchDatabase`); a failure
-///   to open is retried on the next trigger. A DEBUG UI-test launch builds no `DeliveryModel` at all (no network).
+///   to open is retried on the next trigger. Ordinary DEBUG UI-test launches build no delivery; the explicit
+///   foreground-banner fixture substitutes transport and uses this same model and coordinator.
 /// - 4409 (another connection for this device) is terminal for the process: `state` becomes `.signedInElsewhere` and
 ///   nothing reconnects.
 /// - MSGR-20.8-IOS: while the app is active an eligible new message plays the in-app incoming cue (`MessageSounding`,
-///   at most once per second; DeliveryModel+Sounds.swift) — never a banner.
+///   at most once per second; DeliveryModel+Sounds.swift) — never a local notification; MSGR-19.2-IOS shows the
+///   in-app banner (`inAppBanner`, DeliveryModel+InAppBanner.swift) beside it.
 /// - A new text posts a local notification only while the app is not active (checked again after the title lookup,
 ///   which reads the database off the main actor); the notification carries the conversation's title (or "Unknown")
 ///   and, as its body, the literal "New message" unless a preview is allowed. During a push wake a conversation title
@@ -69,17 +71,11 @@ final class DeliveryModel {
         case signedInElsewhere
     }
 
-    /// What `makeCoordinator` built.
-    /// The coordinator's callbacks, routed back to the model.
-    struct Hooks: Sendable {
-        let afterDrain: @Sendable () async -> Void
-        let onNewText: @Sendable (String) async -> Void
-        let onReplaced: @Sendable () async -> Void
-        /// A socket frame's attachment message was acked: its files may be downloaded.
-        let onAttachmentAcked: @Sendable () async -> Void
-    }
-
     private(set) var state: State = .live
+    /// One foreground slot, independent of whether a local notification sink exists on this platform.
+    let inAppBanner: InAppBannerModel
+    @ObservationIgnored weak var calls: CallPresentation?
+    @ObservationIgnored var localAci = ""
 
     /// The prekey lifecycle a drain hands rotation to (one `PreKeyManager` at a time); nil on a background launch.
     @ObservationIgnored weak var preKeySetup: PreKeySetupModel?
@@ -90,7 +86,7 @@ final class DeliveryModel {
     @ObservationIgnored weak var appLock: AppLockController?
 
     @ObservationIgnored private let client: MsgrClient
-    @ObservationIgnored private let messagePreviews: @Sendable () -> Bool?
+    @ObservationIgnored let messagePreviews: @Sendable () -> Bool?
     @ObservationIgnored let storedAppLock: @Sendable () -> Bool?
     @ObservationIgnored private let makeParts: @Sendable (Hooks) throws -> Parts
     @ObservationIgnored private let notifier: (any NewMessageNotifying)?
@@ -149,7 +145,8 @@ final class DeliveryModel {
         storedAppLock: @escaping @Sendable () -> Bool? = { nil },
         sounds: (any MessageSounding)? = nil,
         applicationIsActive: @escaping @MainActor () -> Bool = IncomingSoundCue.liveApplicationIsActive,
-        soundClock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+        soundClock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
+        inAppBanner: InAppBannerModel? = nil
     ) {
         self.client = client
         self.makeParts = makeParts
@@ -160,6 +157,7 @@ final class DeliveryModel {
         self.messagePreviews = messagePreviews
         self.storedAppLock = storedAppLock
         soundCue = IncomingSoundCue(sounds: sounds, applicationIsActive: applicationIsActive, clock: soundClock)
+        self.inAppBanner = inAppBanner ?? InAppBannerModel()
     }
 
     // MARK: - Lifecycle
@@ -170,6 +168,7 @@ final class DeliveryModel {
     func foreground() {
         foregroundRevision &+= 1
         isAppActive = true
+        sceneActivity(true)
         if !askedForNotifications {
             askedForNotifications = true
             registerForPush()
@@ -201,6 +200,7 @@ final class DeliveryModel {
     /// The app entered the background: the socket closes after the 10 s grace.
     func background() {
         isAppActive = false
+        sceneActivity(false)
         guard let coordinator = parts?.coordinator else { return }
         Task { await coordinator.enterBackground() }
     }
@@ -301,6 +301,7 @@ final class DeliveryModel {
 
     /// Signing out (re-registering): unregister the push token (best-effort) and stop delivery for good.
     func signOut() async {
+        endBannerSession()
         try? await client.clearPushToken()
         await parts?.coordinator.disconnect()
         parts = nil
@@ -344,8 +345,8 @@ final class DeliveryModel {
         state = .signedInElsewhere
     }
 
-    /// A text was stored (the coordinator's `onNewText`): post its local notification when the app is not active —
-    /// with the message's text as its body only when `previewAllowed` says so at post time (MSGR-4.10-IOS).
+    /// A text was stored (the coordinator's `onNewText`): show the in-app banner while active (MSGR-19.2-IOS),
+    /// else post its local notification — with the text as its body only when `previewAllowed` says so at post time.
     /// MSGR-4.20/4.24-IOS: during an alert push's drain the banner is posted whether or not a preview is allowed, since
     /// the extension shows nothing, with no sound, for a message this drain stored first (an Undecryptable or
     /// Unsupported row too: "New message"); one the extension showed itself (`wasExtensionNotified`) gets no banner.
@@ -355,11 +356,13 @@ final class DeliveryModel {
     func newText(messageID: String) async {
         if isAppActive {
             startIncomingSound(messageID: messageID)
+            await foregroundMessage(messageID: messageID)
+            return
         }
         await notifyInBackground(messageID: messageID)
     }
 
-    /// The banner path of `newText`: only while the app is not active.
+    /// The local-notification path of `newText`: only while the app is not active.
     private func notifyInBackground(messageID: String) async {
         guard !isAppActive, let notifier, let parts else { return }
         let revision = foregroundRevision

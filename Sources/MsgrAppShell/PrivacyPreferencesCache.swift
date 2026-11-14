@@ -87,12 +87,16 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
 /// "Show message text" (MSGR-4.10-IOS): its own column, read from the store every time (not cached: delivery reads it
 /// off the main actor once per notification, and only the Notifications screen writes it).
 extension PrivacyPreferencesCache: MessagePreviewStoring {
+    /// Content-free invalidation of visible/suspended foreground previews when the owner changes the setting.
+    static let messagePreviewsChanged = Notification.Name("msgr.message-previews-changed")
+
     func loadMessagePreviews() throws -> Bool {
         try PreferencesStore(database: database.database()).readMessagePreviews()
     }
 
     func saveMessagePreviews(_ isOn: Bool) throws {
         try PreferencesStore(database: database.database()).writeMessagePreviews(isOn)
+        NotificationCenter.default.post(name: Self.messagePreviewsChanged, object: nil)
     }
 
     /// The stored choice, or nil while the store cannot be read — which a notification treats as OFF (fail closed:
