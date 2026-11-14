@@ -40,9 +40,13 @@ enum ConversationTree {
               let header = frame(of: app.descendants(matching: .any)["conversation-back"].firstMatch)
         else { return nil }
         let window = app.frame
-        let keyboard = frame(of: app.keyboards.firstMatch).flatMap { frame in
+        // `exists` answers at once; a snapshot of a missing element retries for about two seconds, and the keyboard
+        // is missing in most of these polls, which pushed time-bounded reads (the typing row's 15 s life) past their
+        // bound.
+        let keyboardElement = app.keyboards.firstMatch
+        let keyboard = keyboardElement.exists ? frame(of: keyboardElement).flatMap { frame in
             frame.height > 0 && frame.minY < window.maxY - 1 ? frame : nil
-        }
+        } : nil
         return Chrome(composerBar: composerBar, header: header, keyboard: keyboard, window: window)
     }
 
