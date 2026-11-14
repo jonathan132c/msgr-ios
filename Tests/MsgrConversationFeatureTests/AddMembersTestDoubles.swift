@@ -21,14 +21,14 @@ enum AddMembersPeople {
     static let recents = [
         AddMemberCandidate(id: "mara", name: "Mara Okafor", lastMessagedAt: ms(3600)),
         AddMemberCandidate(id: "dad", name: "Dad", lastMessagedAt: ms(7200)),
-        AddMemberCandidate(id: "jonas", name: "Jonas Reyes", lastMessagedAt: ms(86400)),
+        AddMemberCandidate(id: "jonas", name: "Jonas Reyes", username: "jreyes.42", lastMessagedAt: ms(86400)),
         AddMemberCandidate(id: "priya", name: "Priya Lal", lastMessagedAt: ms(2 * 86400), isMember: true),
         AddMemberCandidate(id: "sofia", name: "Sofia Okafor", lastMessagedAt: ms(9 * 86400)),
     ]
 
     static let contacts = [
         AddMemberCandidate(id: "amir", name: "Amir Nasser"),
-        AddMemberCandidate(id: "jonas", name: "Jonas Reyes"),
+        AddMemberCandidate(id: "jonas", name: "Jonas Reyes", username: "jreyes.42"),
         AddMemberCandidate(id: "mara", name: "Mara Okafor"),
         AddMemberCandidate(id: "priya", name: "Priya Lal", isMember: true),
     ]

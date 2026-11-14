@@ -46,15 +46,19 @@ struct AddMemberHandles {
 /// Contacts from MSGR-2.9-IOS's permission flow and lookup (the only place a match meets its address-book name — the
 /// store keeps hashes and acis only), the roster from `GroupStore`, and the add as ONE `GroupManager.update` (one
 /// PATCH, the key to each new member). Blocked peers, this account and Note to Self are never offered. Acis stay here;
-/// nothing here logs.
+/// each candidate carries only its locally stored username text for search (MSGR-6.6-IOS). Nothing here logs.
 extension LiveConversationMessaging {
     func addMemberCandidates(conversationID: String) async throws -> AddMemberCandidates {
         let parts = try resolve()
         let context = try candidateContext(parts, conversationID: conversationID)
-        let recents = try parts.conversations.recentDirectPeers(excludingAci: credential.aci).compactMap { peer in
-            context.blocked.contains(peer.aci) ? nil : candidate(
+        let peers = try parts.conversations.recentDirectPeers(excludingAci: credential.aci)
+            .filter { !context.blocked.contains($0.aci) }
+        let usernames = (try? parts.peers.usernames(acis: peers.map(\.aci))) ?? [:]
+        let recents = peers.map { peer in
+            candidate(
                 aci: peer.aci,
                 name: peer.title ?? ConversationPresenter.unknownName,
+                username: usernames[peer.aci.lowercased()],
                 lastMessagedAt: peer.lastMessageAt,
                 members: context.members
             )
@@ -80,16 +84,25 @@ extension LiveConversationMessaging {
         }
         let own = credential.aci.lowercased()
         var seen = Set<String>()
-        let matched = found.compactMap { contact -> AddMemberCandidate? in
+        let eligible = found.filter { contact in
             let aci = contact.aci.lowercased()
-            guard aci != own, !context.blocked.contains(aci), seen.insert(aci).inserted else { return nil }
+            return aci != own && !context.blocked.contains(aci) && seen.insert(aci).inserted
+        }
+        let usernames = (try? parts.peers.usernames(acis: eligible.map(\.aci))) ?? [:]
+        let matched = eligible.map { contact in
+            let aci = contact.aci.lowercased()
             if let name = contact.contactName {
                 memberHandles.remember(contactName: name, for: aci)
             }
             // The conversation's title (DisplayNameRule) when there is one, else the address-book name, else the
             // picker-only "Contact on msgr".
             let title = try? parts.conversations.directTitle(aci: aci)
-            return candidate(aci: aci, name: title ?? contact.displayName, members: context.members)
+            return candidate(
+                aci: aci,
+                name: title ?? contact.displayName,
+                username: usernames[aci],
+                members: context.members
+            )
         }
         return Self.contacts(for: access, matched: matched.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
@@ -155,12 +168,14 @@ extension LiveConversationMessaging {
     private func candidate(
         aci: String,
         name: String,
+        username: String?,
         lastMessagedAt: Int64? = nil,
         members: Set<String>
     ) -> AddMemberCandidate {
         AddMemberCandidate(
             id: memberHandles.handle(for: aci),
             name: name,
+            username: username,
             lastMessagedAt: lastMessagedAt,
             isMember: members.contains(aci.lowercased())
         )
