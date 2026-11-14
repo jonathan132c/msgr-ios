@@ -25,6 +25,12 @@ public protocol BackupEnrolling: Sendable {
     func enroll(_ key: RecoveryKey, tier: BackupTier) async throws(BackupEnrollError)
 }
 
+/// Changes an already configured backup's provider without exposing keys or server payloads to Settings.
+public protocol BackupTierChanging: Sendable {
+    /// Returns only the granted tier. A failed activation leaves the previous confirmed provider in place.
+    func changeTier(to tier: BackupTier) async throws(BackupEnrollError) -> BackupTier
+}
+
 /// Why Back up now did not complete (MSGR-9.4-IOS). Payload-free and static: no key, no URL, no server answer.
 public enum BackupNowError: Error, Equatable, Sendable {
     /// The paid tier is selected but not active yet (MSGR-9.5-IOS installs it): nothing was uploaded instead.
@@ -46,6 +52,25 @@ public protocol BackupRunning: Sendable {
     func lastSuccess() async -> Date?
     /// Runs one backup and returns the success time it recorded.
     func runBackup() async throws(BackupNowError) -> Date
+    /// Durable paid media progress, nil for a free or unavailable backup.
+    func mediaProgress() async -> BackupMediaProgress?
+}
+
+/// Counts of currently eligible paid media, kept separate from complete archive success.
+public struct BackupMediaProgress: Equatable, Sendable {
+    public let completed: Int
+    public let required: Int
+
+    public init(completed: Int, required: Int) {
+        self.completed = completed
+        self.required = required
+    }
+}
+
+public extension BackupRunning {
+    func mediaProgress() async -> BackupMediaProgress? {
+        nil
+    }
 }
 
 /// Where Copy recovery key puts the key. The live one is `SystemRecoveryKeyPasteboard`; tests record the call.

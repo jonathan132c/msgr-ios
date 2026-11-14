@@ -120,6 +120,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
             "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
             "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
             "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
+            "v21_backup_paid_media",
         ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
@@ -203,12 +204,13 @@ final class MsgrMigrationV9Tests: XCTestCase {
             // MSGR-2.12-IOS's v16_contact_names, then MSGR-4.19-IOS's v17_onboarding, MSGR-4.21-IOS's
             // v18_extension_notified, MSGR-18.2-IOS's v19_muted and MSGR-9.4-IOS's v19_backup_last_success, are
             // appended after every shipped migration.
-            MsgrMigrations.identifiers.suffix(17),
+            MsgrMigrations.identifiers.suffix(18),
             [
                 "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
                 "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
                 "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
                 "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
+                "v21_backup_paid_media",
             ]
         )
     }
@@ -286,9 +288,10 @@ final class MsgrMigrationV9DisappearingTests: XCTestCase {
         // v9_disappearing's column directly follows v8's `username`; MSGR-2.9-IOS's find_by_number /
         // discoverability_synced and v10 discoverability_chosen follow it, then MSGR-4.10-IOS's v12 message_previews,
         // then MSGR-9.3-IOS's v13 backup_tier_intent / backup_state, then v14 link_previews, then MSGR-4.19-IOS's
-        // v17 onboarding_complete, then MSGR-9.4-IOS's v19 backup_last_success_at, so the table has 19 columns.
+        // v17 onboarding_complete, then MSGR-9.4-IOS's v19 backup_last_success_at, then MSGR-9.5-IOS's v21
+        // backup_active_tier, so the table has 20 columns.
         XCTAssertEqual(preferenceColumns.map(\.name).firstIndex(of: "default_timer_seconds"), 9)
-        XCTAssertEqual(preferenceColumns.count, 19)
+        XCTAssertEqual(preferenceColumns.count, 20)
         XCTAssertTrue(try XCTUnwrap(preferenceColumns.first { $0.name == "default_timer_seconds" }).isNotNull)
     }
 

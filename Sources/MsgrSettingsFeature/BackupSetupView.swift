@@ -184,8 +184,20 @@ public struct BackupSetupView: View {
     @ViewBuilder
     private var doneStep: some View {
         bodyText(BackupSetupPresenter.doneBody(for: model.configuredState), id: "backup-setup-done-body")
+        if let tier = model.activeTier {
+            bodyText(BackupSetupPresenter.activeTierLabel(tier), id: "backup-setup-active-tier")
+        }
+        if model.showsTierSelection {
+            TierCards(selection: $model.tier).disabled(!model.canChangeTier)
+            primaryButton(
+                BackupSetupPresenter.applyTierLabel,
+                enabled: model.canChangeTier,
+                id: "backup-setup-apply-tier"
+            ) { Task { await model.applyTierSelection() } }
+        }
+        failureLine
         if model.showsBackupNow, let backupNow = model.backupNow {
-            BackupNowSection(model: backupNow)
+            BackupNowSection(model: backupNow).disabled(model.isWorking)
         }
         Spacer(minLength: 0)
         primaryButton(BackupSetupPresenter.doneLabel, enabled: true, id: "backup-setup-done", action: onBack)

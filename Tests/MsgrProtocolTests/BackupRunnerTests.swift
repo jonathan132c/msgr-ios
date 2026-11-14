@@ -116,7 +116,7 @@ final class BackupRunnerTests: XCTestCase {
             try keychain.set(keys.archiveKey, for: .backupArchiveKey)
         }
         try PreferencesStore(database: database).writeBackupSetup(
-            StoredBackupSetup(state: .pendingFirstBackup, tierIntent: tier)
+            StoredBackupSetup(state: .pendingFirstBackup, tierIntent: tier, activeTier: tier == .free ? .free : nil)
         )
         return Harness(
             server: RouteStubURLProtocol.makeServer(),
@@ -178,7 +178,10 @@ final class BackupRunnerTests: XCTestCase {
         XCTAssertEqual(lines.filter { $0.hasPrefix(#"{"t":"message""#) }.count, BackupArchiveSeed.archivedMessages)
 
         XCTAssertEqual(try harness.preferences.readBackupLastSuccess(), Self.now)
-        XCTAssertEqual(try harness.preferences.readBackupSetup(), StoredBackupSetup(state: .on, tierIntent: .free))
+        XCTAssertEqual(
+            try harness.preferences.readBackupSetup(),
+            StoredBackupSetup(state: .on, tierIntent: .free, activeTier: .free)
+        )
         XCTAssertEqual(try harness.leftovers(), [], "the protected temp files were not cleaned")
     }
 

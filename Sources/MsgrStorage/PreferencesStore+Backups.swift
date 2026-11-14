@@ -2,15 +2,17 @@ import Foundation
 import GRDB
 import MsgrCore
 
-/// What secure-backup setup stored on this device (MSGR-9.3-IOS, the v13 columns): the state the Privacy row reports
-/// and the tier the user picked (nil until a setup completed).
+/// Secure-backup setup: the Privacy row's state, selected tier intent and separately confirmed provider (v21).
 public struct StoredBackupSetup: Equatable, Sendable {
     public let state: BackupState
     public let tierIntent: BackupTier?
+    /// The last provider confirmed by the tier route, independently of a pending selection.
+    public let activeTier: BackupTier?
 
-    public init(state: BackupState, tierIntent: BackupTier?) {
+    public init(state: BackupState, tierIntent: BackupTier?, activeTier: BackupTier? = nil) {
         self.state = state
         self.tierIntent = tierIntent
+        self.activeTier = activeTier
     }
 }
 
@@ -21,7 +23,9 @@ public extension PreferencesStore {
         let row: Row?
         do {
             row = try database.queue.read { db in
-                try Row.fetchOne(db, sql: "SELECT backup_state, backup_tier_intent FROM preferences WHERE id = 1")
+                try Row.fetchOne(db, sql: """
+                SELECT backup_state, backup_tier_intent, backup_active_tier FROM preferences WHERE id = 1
+                """)
             }
         } catch {
             throw .readFailed
@@ -32,7 +36,10 @@ public extension PreferencesStore {
         let storedTier = row["backup_tier_intent"] as String?
         let tier = storedTier.flatMap(BackupTier.init(rawValue:))
         guard storedTier == nil || tier != nil else { throw .corruptRecord }
-        return StoredBackupSetup(state: state, tierIntent: tier)
+        let storedActive = row["backup_active_tier"] as String?
+        let active = storedActive.flatMap(BackupTier.init(rawValue:))
+        guard storedActive == nil || active != nil else { throw .corruptRecord }
+        return StoredBackupSetup(state: state, tierIntent: tier, activeTier: active)
     }
 
     /// Stores the outcome of a completed setup (or MSGR-9.4-IOS's state change), leaving every other column as it is.
@@ -41,8 +48,10 @@ public extension PreferencesStore {
         do {
             let changed = try database.queue.write { db in
                 try db.execute(
-                    sql: "UPDATE preferences SET backup_state = ?, backup_tier_intent = ? WHERE id = 1",
-                    arguments: [setup.state.rawValue, setup.tierIntent?.rawValue]
+                    sql: """
+                    UPDATE preferences SET backup_state = ?, backup_tier_intent = ?, backup_active_tier = ? WHERE id = 1
+                    """,
+                    arguments: [setup.state.rawValue, setup.tierIntent?.rawValue, setup.activeTier?.rawValue]
                 )
                 return db.changesCount
             }
