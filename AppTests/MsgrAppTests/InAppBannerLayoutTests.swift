@@ -47,7 +47,7 @@ final class InAppBannerLayoutTests: XCTestCase {
                 protected.fulfill()
             }
         }
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let window = try phoneWindow()
         window.overrideUserInterfaceStyle = .dark
         window.traitOverrides.preferredContentSizeCategory = .large
         window.rootViewController = UIHostingController(rootView: view)
@@ -59,6 +59,14 @@ final class InAppBannerLayoutTests: XCTestCase {
         await fulfillment(of: [settled, protected], timeout: 5)
         try verifyFrames(frames)
         try await verifyRenderedTypography(in: window, frames: frames, message: message)
+    }
+
+    /// A window outside the host app's scene is never laid out or rendered on iOS 17: attach it to that scene.
+    private func phoneWindow() throws -> UIWindow {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        return window
     }
 
     private func verifyFrames(_ frames: [String: CGRect]) throws {

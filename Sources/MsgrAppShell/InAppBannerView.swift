@@ -25,10 +25,25 @@ struct InAppBannerView: View {
             card(banner)
                 .offset(y: entered || reduced ? 0 : Metric.entryOffset)
                 .opacity(entered || reduced ? 1 : 0)
+                // The card is hosted in the secure bar's own hosting controller, which a `withAnimation` transaction
+                // from this graph never reaches: the entry is animated here, inside the hosted content.
+                .animation(reduced ? nil : Style.entry, value: entered)
+                // Started from the hosted content's own appearance, so it has drawn the card at its entry offset
+                // before `entered` changes; an outer onAppear could run before that first hosted render.
+                .onAppear {
+                    #if DEBUG
+                        if UITestInAppBanner.isRequested {
+                            UITestInAppBanner.shared.beginEntry()
+                        }
+                    #endif
+                    entered = true
+                }
+                // Inside the secure bar's hosted content, beside Open and Dismiss: attached outside it, the
+                // zero-distance drag became a UIKit recognizer over that hosting view and cancelled their taps.
+                .simultaneousGesture(touch)
                 .msgrSensitiveBar()
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("in-app-banner")
-                .simultaneousGesture(touch)
                 .onChange(of: touching) { _, held in
                     model.setHeld(held)
                     if !held {
@@ -41,18 +56,6 @@ struct InAppBannerView: View {
                     touchStarted = nil
                     dragged = false
                     contactActive = false
-                }
-                .onAppear {
-                    #if DEBUG
-                        if UITestInAppBanner.isRequested {
-                            UITestInAppBanner.shared.beginEntry()
-                        }
-                    #endif
-                    if reduced {
-                        entered = true
-                    } else {
-                        withAnimation(Style.entry) { entered = true }
-                    }
                 }
                 .onChange(of: model.current?.messageID, initial: true) { _, _ in
                     if let current = model.current {
@@ -78,11 +81,12 @@ struct InAppBannerView: View {
             model.open()
         } label: { openContent(banner) }
             .buttonStyle(.plain)
-            .inAppBannerFrame("open")
-            .accessibilityElement(children: .ignore)
+            // On the Button itself: a wrapper element around it is replaced by the Button's own merged node, which
+            // then exposes the children's text and identifiers instead of this label, value and identifier.
             .accessibilityLabel(banner.openLabel)
             .accessibilityValue(banner.body)
             .accessibilityIdentifier("in-app-banner-open")
+            .inAppBannerFrame("open")
             .overlay(alignment: .topTrailing) { dismissButton }
             .overlay(alignment: .bottom) {
                 Capsule().fill(Style.handle).frame(width: Metric.handleWidth, height: Metric.handleHeight)
@@ -122,7 +126,6 @@ struct InAppBannerView: View {
                     Text(banner.title).font(Style.titleFont).foregroundStyle(Style.text)
                         .lineLimit(1).truncationMode(.tail)
                         .inAppBannerFrame("title")
-                        .accessibilityIdentifier("in-app-banner-title")
                     Text("now").font(Style.timeFont).foregroundStyle(Style.muted).fixedSize()
                         .inAppBannerFrame("time")
                 }
@@ -130,7 +133,6 @@ struct InAppBannerView: View {
                     .lineSpacing(Metric.bodyLineSpacing).lineLimit(Metric.bodyLines)
                     .multilineTextAlignment(.leading)
                     .inAppBannerFrame("body")
-                    .accessibilityIdentifier("in-app-banner-body")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -187,14 +189,17 @@ struct InAppBannerView: View {
         DragGesture(minimumDistance: 0)
             .updating($touching) { _, state, _ in state = true }
             .onChanged { value in
+                // One clock for the whole hold check: Open compares against `Date()`, and the gesture's event
+                // `value.time` is on another base, which made every tap read as a held contact and never open.
+                let now = Date()
                 if !contactActive {
-                    touchStarted = value.time
+                    touchStarted = now
                     dragged = false
                     contactActive = true
                 }
                 // Movement or a held contact must never become an accidental Open on release.
                 let moved = abs(value.translation.height) > Metric.swipeDistance
-                let held = value.time.timeIntervalSince(touchStarted ?? value.time) > Metric.entrySeconds
+                let held = now.timeIntervalSince(touchStarted ?? now) > Metric.entrySeconds
                 if moved || held {
                     dragged = true
                 }
@@ -206,7 +211,8 @@ struct InAppBannerView: View {
                 #endif
             }
             .onEnded { value in
-                if value.time.timeIntervalSince(touchStarted ?? value.time) >= Metric.entrySeconds {
+                let now = Date()
+                if now.timeIntervalSince(touchStarted ?? now) >= Metric.entrySeconds {
                     dragged = true
                 }
                 contactActive = false

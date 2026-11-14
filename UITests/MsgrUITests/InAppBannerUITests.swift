@@ -224,8 +224,16 @@ final class InAppBannerUITests: XCTestCase {
 
     func assertNoSecret(in app: XCUIApplication) {
         let banner = element("in-app-banner", in: app)
-        XCTAssertFalse(banner.debugDescription.contains(Self.text))
-        XCTAssertFalse(banner.debugDescription.contains("I can bring the draft"))
+        // Attached first, so a failing assertion below still leaves the exposed tree as evidence.
+        let attachment = XCTAttachment(string: banner.debugDescription)
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        // Only the banner's own attributes and subtree: the description's query chain lists every element of the
+        // app, including the chat list row that legitimately previews the same text below the banner.
+        let exposedTree = banner.debugDescription.components(separatedBy: "Path to element:").first ?? ""
+        XCTAssertTrue(exposedTree.contains("in-app-banner-open"), "the banner's subtree was not described")
+        XCTAssertFalse(exposedTree.contains(Self.text))
+        XCTAssertFalse(exposedTree.contains("I can bring the draft"))
         let announcement = element("banner-announcement", in: app).label
         XCTAssertFalse(announcement.contains(Self.text))
         XCTAssertFalse(announcement.contains("I can bring the draft"))
@@ -234,9 +242,6 @@ final class InAppBannerUITests: XCTestCase {
             XCTAssertFalse(exposed.contains(Self.text))
             XCTAssertFalse(exposed.contains("I can bring the draft"))
         }
-        let attachment = XCTAttachment(string: banner.debugDescription)
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 
     func element(_ id: String, in app: XCUIApplication) -> XCUIElement {

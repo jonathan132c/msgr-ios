@@ -299,22 +299,20 @@ import SwiftUI
         }
 
         private func action(_ label: String, _ id: String, perform: @escaping () -> Void) -> some View {
-            Button(action: perform) {
-                Color.clear.frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).accessibilityLabel(label).accessibilityIdentifier(id)
+            UITestProbeAction(label: label, identifier: id, perform: perform)
         }
 
+        /// `Text(verbatim:)`: a localized interpolation formats a CGFloat as "%lf" ("-1.000000").
         @ViewBuilder
         private var status: some View {
             Text(fixture.state).accessibilityIdentifier("banner-relay-state")
             Text(fixture.failure).accessibilityIdentifier("banner-relay-failure")
-            Text("\(fixture.completed)").accessibilityIdentifier("banner-relay-completed")
-            Text("\(fixture.notificationAttempts)").accessibilityIdentifier("banner-notification-attempts")
-            Text("\(fixture.firstLayout - fixture.ingress)").accessibilityIdentifier("banner-layout-latency")
-            Text("\(fixture.heldFrames)").accessibilityIdentifier("banner-held-frames")
-            Text("\(fixture.timerWidth)").accessibilityIdentifier("banner-timer-width")
-            Text("\(fixture.cardWidth)").accessibilityIdentifier("banner-card-width")
+            Text(verbatim: "\(fixture.completed)").accessibilityIdentifier("banner-relay-completed")
+            Text(verbatim: "\(fixture.notificationAttempts)").accessibilityIdentifier("banner-notification-attempts")
+            Text(verbatim: "\(fixture.firstLayout - fixture.ingress)").accessibilityIdentifier("banner-layout-latency")
+            Text(verbatim: "\(fixture.heldFrames)").accessibilityIdentifier("banner-held-frames")
+            Text(verbatim: "\(fixture.timerWidth)").accessibilityIdentifier("banner-timer-width")
+            Text(verbatim: "\(fixture.cardWidth)").accessibilityIdentifier("banner-card-width")
             Text(fixture.announcement).accessibilityIdentifier("banner-announcement")
             Text(NotificationRoute.shared.pendingMessageID ?? fixture.openedConversation)
                 .accessibilityIdentifier("banner-route")
@@ -341,6 +339,7 @@ import SwiftUI
             action("Advance 2", "banner-clock-2000") { Task { await fixture.advance(.seconds(2)) } }
         }
     }
+
 #endif
 
 extension View {

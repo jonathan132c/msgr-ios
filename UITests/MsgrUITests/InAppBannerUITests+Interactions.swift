@@ -69,9 +69,14 @@ extension InAppBannerUITests {
     func testCallAndMinimizedCallSuppressAndClearBanner() {
         let app = launch(extra: ["-msgr-ui-test-call", "relay", "-msgr-ui-test-banner-during-call"])
         openConversation("mara-okafor", name: "Mara Okafor", in: app)
+        // The banner covers the conversation header, so the call starts from the contact profile's Voice, below it.
+        element("conversation-contact-profile", in: app).tap()
+        let voice = app.buttons["contact-profile-voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 10))
         // A Dad banner is present when the call begins; the full-screen and minimized phases each receive Mara.
         send("dad", in: app)
-        app.buttons["conversation-voice-call"].tap()
+        XCTAssertTrue(element("in-app-banner", in: app).exists)
+        voice.tap()
         XCTAssertTrue(element("call-peer-name", in: app).waitForExistence(timeout: 10))
         wait(element("banner-relay-completed", in: app), label: "2")
         XCTAssertFalse(element("in-app-banner", in: app).exists)
