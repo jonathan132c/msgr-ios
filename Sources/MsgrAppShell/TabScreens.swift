@@ -33,18 +33,24 @@ typealias LinkedDevicesFactory = @MainActor () -> LinkedDevicesModel
 public struct ChatsView: View {
     private let model: ChatListModel?
     private let makeConversation: ConversationFactory?
+    private let onConversationVisibility: @MainActor (String, Bool) -> Void
     /// Owned by `MainTabView`, so a notification tap (MSGR-2.9-IOS `NotificationRoute`) can open a conversation.
     @Binding private var path: [ChatsRoute]
 
     public init() {
         model = nil
         makeConversation = nil
+        onConversationVisibility = { _, _ in }
         _path = .constant([])
     }
 
-    init(model: ChatListModel?, makeConversation: ConversationFactory?, path: Binding<[ChatsRoute]> = .constant([])) {
+    init(
+        model: ChatListModel?, makeConversation: ConversationFactory?, path: Binding<[ChatsRoute]> = .constant([]),
+        onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
+    ) {
         self.model = model
         self.makeConversation = makeConversation
+        self.onConversationVisibility = onConversationVisibility
         _path = path
     }
 
@@ -61,7 +67,10 @@ public struct ChatsView: View {
                     switch route {
                     case let .conversation(conversationID):
                         if let makeConversation {
-                            ConversationScreen(conversationID: conversationID, makeModel: makeConversation, onBack: pop)
+                            ConversationScreen(
+                                conversationID: conversationID, makeModel: makeConversation, onBack: pop,
+                                onVisibility: onConversationVisibility
+                            )
                         }
                     case .requests:
                         if let model {
@@ -161,14 +170,23 @@ private struct RequestsScreen: View {
 private struct ConversationScreen: View {
     @State private var model: ConversationModel
     private let onBack: @MainActor () -> Void
+    private let conversationID: String
+    private let onVisibility: @MainActor (String, Bool) -> Void
 
-    init(conversationID: String, makeModel: ConversationFactory, onBack: @escaping @MainActor () -> Void) {
+    init(
+        conversationID: String, makeModel: ConversationFactory, onBack: @escaping @MainActor () -> Void,
+        onVisibility: @escaping @MainActor (String, Bool) -> Void
+    ) {
         _model = State(initialValue: makeModel(conversationID))
         self.onBack = onBack
+        self.conversationID = conversationID
+        self.onVisibility = onVisibility
     }
 
     var body: some View {
         ConversationView(model: model, onBack: onBack)
+            .onAppear { onVisibility(conversationID, true) }
+            .onDisappear { onVisibility(conversationID, false) }
         #if os(iOS)
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)

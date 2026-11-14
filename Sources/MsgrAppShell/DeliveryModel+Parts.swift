@@ -2,6 +2,16 @@ import MsgrProtocol
 import MsgrStorage
 
 extension DeliveryModel {
+    /// The coordinator's callbacks, routed back to the model.
+    struct Hooks: Sendable {
+        let afterDrain: @Sendable () async -> Void
+        let onNewText: @Sendable (String) async -> Void
+        let onReplaced: @Sendable () async -> Void
+        /// A socket frame's attachment message was acked: its files may be downloaded.
+        let onAttachmentAcked: @Sendable () async -> Void
+    }
+
+    /// What `makeParts` built.
     struct Parts: Sendable {
         let coordinator: DeliveryCoordinator
         let messages: MessageStore

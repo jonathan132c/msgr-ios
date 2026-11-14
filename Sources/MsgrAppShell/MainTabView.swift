@@ -28,6 +28,8 @@ struct MainTabView: View {
     var makeSecureBackups: SecureBackupsFactory?
     /// The Calls tab's call history (MSGR-8.8-IOS); nil shows the empty state.
     var callHistory: CallHistoryModel?
+    var inAppBanner: InAppBannerModel?
+    @State private var appearedConversation: String?
     @State private var selection: MsgrTab = .chats
     @State private var chatPath: [ChatsRoute] = []
 
@@ -44,7 +46,14 @@ struct MainTabView: View {
                     makeNotifications: makeNotifications,
                     makeLinkedDevices: makeLinkedDevices,
                     makeSecureBackups: makeSecureBackups,
-                    callHistory: callHistory
+                    callHistory: callHistory,
+                    onConversationVisibility: { id, visible in
+                        if visible {
+                            appearedConversation = id
+                        } else if appearedConversation == id {
+                            appearedConversation = nil
+                        }
+                    }
                 )
                 .background(TabBarIdentifiers())
                 .tabItem {
@@ -57,6 +66,12 @@ struct MainTabView: View {
             }
         }
         .tint(MsgrColor.accent)
+        .onChange(of: visibleConversationID, initial: true) { _, id in
+            guard let inAppBanner else { return }
+            var context = inAppBanner.context
+            context.visibleConversationID = id
+            inAppBanner.updateContext(context)
+        }
         .task(id: NotificationRoute.shared.pendingInboxRequest) {
             guard NotificationRoute.shared.consumeInboxRequest() else { return }
             selection = .chats
@@ -72,8 +87,19 @@ struct MainTabView: View {
             }) {
                 selection = .chats
                 chatPath = [.conversation(conversation)]
+                #if DEBUG
+                    if UITestInAppBanner.isRequested {
+                        UITestInAppBanner.shared.recordOpenedConversation(conversation)
+                    }
+                #endif
             }
         }
+    }
+
+    private var visibleConversationID: String? {
+        guard selection == .chats, case let .conversation(id) = chatPath.last,
+              id == appearedConversation else { return nil }
+        return id
     }
 }
 
@@ -123,10 +149,15 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         makeNotifications: NotificationsFactory? = nil,
         makeLinkedDevices: LinkedDevicesFactory? = nil,
         makeSecureBackups: SecureBackupsFactory? = nil,
-        callHistory: CallHistoryModel? = nil
+        callHistory: CallHistoryModel? = nil,
+        onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
     ) -> some View {
         switch self {
-        case .chats: ChatsView(model: chatList, makeConversation: makeConversation, path: chatPath)
+        case .chats:
+            ChatsView(
+                model: chatList, makeConversation: makeConversation, path: chatPath,
+                onConversationVisibility: onConversationVisibility
+            )
         case .calls: CallsView(model: callHistory)
         case .stories: StoriesView()
         case .settings:

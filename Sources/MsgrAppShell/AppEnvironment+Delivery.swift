@@ -16,6 +16,9 @@ extension AppEnvironment {
     func makeDelivery(credential: DeviceCredential, preKeySetup: PreKeySetupModel?) -> DeliveryModel? {
         #if DEBUG
             if UITestLaunchMode.isActive() {
+                if UITestInAppBanner.isRequested {
+                    return UITestInAppBanner.shared.makeDelivery(environment: self, credential: credential)
+                }
                 return nil
             }
         #endif
@@ -42,6 +45,7 @@ extension AppEnvironment {
             sounds: Self.makeMessageSounds()
         )
         delivery.preKeySetup = preKeySetup
+        delivery.localAci = credential.aci
         DeliveryHub.current = delivery
         return delivery
     }

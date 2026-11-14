@@ -64,12 +64,14 @@
 
         /// Installs the typing row's reduced-motion override when the launch asks for it
         /// (`TypingIndicatorMotion.uiTestReducesMotion`, and MSGR-22.4-IOS's chat-row twin
-        /// `ChatRowTypingMotion.uiTestReducesMotion`); every other launch leaves them off.
+        /// `ChatRowTypingMotion.uiTestReducesMotion`, and MSGR-19.2-IOS's `InAppBannerMotion.uiTestReducesMotion`);
+        /// every other launch leaves them off.
         @MainActor
         static func installReduceMotionOverride(arguments: [String] = ProcessInfo.processInfo.arguments) {
             let reduced = forcesReduceMotion(arguments: arguments)
             TypingIndicatorMotion.uiTestReducesMotion = reduced
             ChatRowTypingMotion.uiTestReducesMotion = reduced
+            InAppBannerMotion.uiTestReducesMotion = reduced
         }
 
         private static func appLockValue(arguments: [String]) -> String? {
@@ -264,6 +266,8 @@
             try UITestCallHistoryFixture.seedIfRequested(into: database, arguments: arguments)
             // MSGR-4.19-IOS: every seeded store is onboarded unless `-msgr-ui-test-onboarding` asks otherwise.
             try seedOnboarding(into: database, arguments: arguments)
+            // MSGR-19.2-IOS: the banner fixture's visual captures may turn Block screenshots off.
+            try UITestInAppBanner.seedScreenshotPreference(into: database, arguments: arguments)
             return database
         }
 
@@ -284,6 +288,11 @@
                 )
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {
                     preconditionFailure("the UI-test registration could not be seeded")
+                }
+                if arguments.contains("-msgr-ui-test-in-app-banner") {
+                    guard (try? InAppBannerUITestRelay.installIdentity(in: keychain)) != nil else {
+                        preconditionFailure("the encrypted banner fixture identity could not be seeded")
+                    }
                 }
                 // MSGR-5.13-IOS: a pinned throwaway store must reopen across launches, so its (in-memory) keychain
                 // holds the same test-only key every time. DEBUG UI-test launches only; never the real Keychain.
