@@ -3,32 +3,20 @@ import XCTest
 /// The geometry assertions of `ConversationScrollingUITests` (MSGR-4.12-IOS), kept apart so the test class stays within
 /// the type length limit. Each reads one settled `ConversationLayout`, never whether a scroll was requested.
 extension ConversationScrollingUITests {
-    /// Polls the message's geometry until it is fully inside the list and above the composer, for at most
-    /// `UIWait.standard`. One evaluation reads several accessibility snapshots of an 84-message screen, which on a
-    /// loaded host (three simulator clones) can take seconds: an expectation whose clock also ran during a slow
-    /// evaluation timed out with a frame that already satisfied every bound (MSGR-11.64-IOS's `make gate`). So the
-    /// bound is the shared one, and the condition is always evaluated again after the last pause, even past the
-    /// deadline, so the verdict is the screen's state at the end of the wait, never a stale sample from its start.
     @MainActor
     func assertVisible(_ message: XCUIElement, in app: XCUIApplication, note: String) {
         let composer = app.otherElements["conversation-composer-bar"]
         let list = app.scrollViews["conversation-messages"]
-        let isVisible: () -> Bool = {
+        let visible = NSPredicate { _, _ in
             guard message.exists, list.exists, composer.exists else { return false }
             let frame = message.frame
-            let listFrame = list.frame
-            return frame.height > 0 && frame.minY >= listFrame.minY - 1
-                && frame.maxY <= listFrame.maxY + 1
-                && frame.maxY <= composer.frame.minY + 1 && message.isHittable
+            return frame.height > 0 && frame.minY >= list.frame.minY - 1
+                && frame.maxY <= list.frame.maxY + 1 && message.isHittable
+                && frame.maxY <= composer.frame.minY + 1
         }
-        let deadline = Date().addingTimeInterval(UIWait.standard)
-        var visible = isVisible()
-        while !visible, Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
-            visible = isVisible()
-        }
-        XCTAssertTrue(
-            visible,
+        let result = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible, object: nil)], timeout: 8)
+        XCTAssertEqual(
+            result, .completed,
             "latest message is offscreen after \(note): message=\(message.frame), list=\(list.frame), "
                 + "composer=\(composer.exists ? composer.frame : .zero), hittable=\(message.isHittable)"
         )
