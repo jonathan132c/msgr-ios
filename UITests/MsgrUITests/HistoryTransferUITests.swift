@@ -60,11 +60,9 @@ final class HistoryTransferUITests: XCTestCase {
     /// accepts "Link this device?" and waits for the history decision to come up.
     @MainActor
     private static func openLinkedDevicesAndLink() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty", "-msgr-ui-test-history", "fixture",
-        ]
-        app.launch()
+        ])
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]

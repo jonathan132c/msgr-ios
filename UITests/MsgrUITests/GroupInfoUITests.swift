@@ -99,9 +99,7 @@ final class GroupInfoUITests: XCTestCase {
 
     @MainActor
     private static func openGroupInfo() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "group"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "group"])
         let row = app.buttons["chat-row-tenants-union-group"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the group's chat row never appeared")
         row.tap()

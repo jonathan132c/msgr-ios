@@ -8,8 +8,7 @@ final class LiveMessagingUITests: XCTestCase {
             throw XCTSkip("Set MSGR_LIVE_PEER in the test runner to a disposable live peer username")
         }
         continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launch()
+        let app = MsgrLaunch.app()
         let newMessage = app.buttons["chats-new-message"]
         XCTAssertTrue(newMessage.waitForExistence(timeout: 20), "Register and unlock this device before the live test")
         newMessage.tap()

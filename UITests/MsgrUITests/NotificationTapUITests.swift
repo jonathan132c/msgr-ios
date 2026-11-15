@@ -67,17 +67,15 @@ final class NotificationTapUITests: XCTestCase {
 
     @MainActor
     private static func launch(moment: String, appLock: String? = nil) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        var arguments = [
             "-msgr-ui-test-keychain", "registered",
             "-msgr-ui-test-chats", "conversation",
             "-msgr-ui-test-notification-tap", moment,
         ]
         if let appLock {
-            app.launchArguments += ["-msgr-ui-test-app-lock", appLock]
+            arguments += ["-msgr-ui-test-app-lock", appLock]
         }
-        app.launch()
-        return app
+        return MsgrLaunch.app(arguments: arguments)
     }
 
     /// The conversation screen is up on Mara's chat and shows the message the notification named.
