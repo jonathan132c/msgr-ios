@@ -15,7 +15,6 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     func testANewAccountWithoutAUsernameSeesTheUsernameEntryFirst() {
         let app = Self.app(onboarding: "pending")
-        app.launch()
 
         XCTAssertTrue(
             app.textFields["onboarding-username-field"].waitForExistence(timeout: 15),
@@ -33,7 +32,6 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     func testAnAccountWithAUsernameLandsOnTheTabsWithNoOnboarding() {
         let app = Self.app(onboarding: "pending-with-username")
-        app.launch()
 
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "the tabs never appeared")
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 5))
@@ -44,9 +42,7 @@ final class OnboardingUITests: XCTestCase {
     /// registered-launch suite still lands on the tabs.
     @MainActor
     func testARegisteredLaunchWithoutTheArgumentLandsOnTheTabs() {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered"])
 
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "the tabs never appeared")
         XCTAssertFalse(Self.anyOnboarding(in: app).exists)
@@ -57,7 +53,6 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     func testNextIsDisabledUntilAnAvailableUsernameIsEntered() {
         let app = Self.app(onboarding: "pending")
-        app.launch()
         let field = app.textFields["onboarding-username-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         let next = app.buttons["onboarding-next"]
@@ -85,7 +80,6 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     func testSkippingProfileAndFindContactsCompletesOnboarding() {
         let app = Self.app(onboarding: "pending")
-        app.launch()
         Self.completeUsername(in: app)
 
         XCTAssertTrue(app.staticTexts["onboarding-step-profile"].waitForExistence(timeout: 10), "no profile setup")
@@ -113,7 +107,6 @@ final class OnboardingUITests: XCTestCase {
     @MainActor
     func testProfileAndFindContactsShowTheirStepAndGoBack() {
         let app = Self.app(onboarding: "pending")
-        app.launch()
         Self.completeUsername(in: app)
 
         let profileTitle = app.staticTexts["onboarding-step-profile"]
@@ -148,7 +141,6 @@ final class OnboardingUITests: XCTestCase {
     func testACompletedOnboardingIsNotShownAfterARelaunch() {
         let store = UUID().uuidString
         let app = Self.app(onboarding: "pending", store: store)
-        app.launch()
         Self.completeUsername(in: app)
         XCTAssertTrue(app.buttons["onboarding-skip"].waitForExistence(timeout: 10))
         app.buttons["onboarding-skip"].tap()
@@ -159,7 +151,6 @@ final class OnboardingUITests: XCTestCase {
         app.terminate()
         // The same pinned store reopens unseeded: only what the first launch persisted decides the route.
         let relaunched = Self.app(onboarding: "pending", store: store)
-        relaunched.launch()
 
         XCTAssertTrue(
             relaunched.tabBars.firstMatch.waitForExistence(timeout: 15),
@@ -170,14 +161,14 @@ final class OnboardingUITests: XCTestCase {
 
     // MARK: - Helpers
 
+    /// Launches the registered store with the onboarding seed (and the pinned store, when given).
     @MainActor
     private static func app(onboarding: String, store: String? = nil) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-onboarding", onboarding]
+        var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-onboarding", onboarding]
         if let store {
-            app.launchArguments += ["-msgr-ui-test-store", store]
+            arguments += ["-msgr-ui-test-store", store]
         }
-        return app
+        return MsgrLaunch.app(arguments: arguments)
     }
 
     /// Enters an available username and taps Next.

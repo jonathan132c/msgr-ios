@@ -1,0 +1,12 @@
+import XCTest
+
+/// The shared helper itself is the one place that may build and launch the app under test.
+enum MsgrLaunch {
+    @MainActor
+    static func app(arguments: [String]) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = arguments
+        app.launch()
+        return app
+    }
+}

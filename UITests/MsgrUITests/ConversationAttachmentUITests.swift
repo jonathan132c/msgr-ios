@@ -102,12 +102,10 @@ final class ConversationAttachmentUITests: XCTestCase {
     /// the conversation shows the list, not the viewer.
     @MainActor
     func testTheAppLockRemovesAnOpenPhoto() {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation-attachments",
             "-msgr-ui-test-app-lock", "relock",
-        ]
-        app.launch()
+        ])
         let unlock = app.buttons["app-lock-unlock"]
         XCTAssertTrue(unlock.waitForExistence(timeout: 10), "the launch lock screen never appeared")
         unlock.tap()
@@ -199,12 +197,9 @@ final class ConversationAttachmentUITests: XCTestCase {
 
     @MainActor
     private static func openConversation(extraArguments: [String] = []) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += extraArguments
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: extraArguments + [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation-attachments",
-        ]
-        app.launch()
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
         row.tap()

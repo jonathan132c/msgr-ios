@@ -141,10 +141,9 @@ final class BackupSetupUITests: XCTestCase {
     /// `BackupNowUITests`.
     @MainActor
     static func openPrivacy(extraArguments: [String]) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"]
-        app.launchArguments += extraArguments
-        app.launch()
+        let app = MsgrLaunch.app(
+            arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"] + extraArguments
+        )
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]

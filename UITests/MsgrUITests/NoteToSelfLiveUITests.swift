@@ -31,8 +31,7 @@ final class NoteToSelfLiveUITests: XCTestCase {
         else {
             throw XCTSkip("Run scripts/note-to-self-evidence.sh: it sets MSGR_NTS_RELAY and MSGR_NTS_NUMBER")
         }
-        let app = XCUIApplication()
-        app.launch()
+        let app = MsgrLaunch.app()
 
         try register(app, number: number, helper: helper)
         completeOnboarding(app)
@@ -54,7 +53,7 @@ final class NoteToSelfLiveUITests: XCTestCase {
 
         // Persists across an app restart: a real terminate + launch reopens the same encrypted store.
         app.terminate()
-        app.launch()
+        MsgrLaunch.relaunch(app)
         dismissSystemAlerts()
         let relaunchedRow = app.buttons["chat-row-note-to-self"]
         XCTAssertTrue(relaunchedRow.waitForExistence(timeout: Self.liveWait), "no Note to Self row after the relaunch")
