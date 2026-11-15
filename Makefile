@@ -1,4 +1,4 @@
-.PHONY: build test lint lint-selftest format format-check format-portability nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
+.PHONY: build test lint lint-selftest format format-check format-portability no-direct-launch nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
 	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check \
 	extension-check archive-check archive-run
 
@@ -65,6 +65,13 @@ format-check: setup-swiftformat
 format-portability:
 	python3 scripts/ci/format-portability.py --self-test
 	python3 scripts/ci/format-portability.py
+
+# MSGR-24.2-IOS: the app under test crashed when XCTest's in-process logging tripped the unified-logging quarantine.
+# The mitigation is a launch configuration that only UITests/MsgrUITests/MsgrLaunch.swift applies, so no test may build
+# or launch the app any other way; the self-test proves the check flags a direct and a self-built launch.
+no-direct-launch:
+	python3 scripts/ci/no-direct-launch.py --self-test
+	python3 scripts/ci/no-direct-launch.py
 
 # MSGR-17.1-IOS: the full UI nightly stays scheduled, dispatchable and wired to the whole gate in full UI mode with an
 # uploaded producer receipt (.github/testflight/test_ui_nightly.py; each assertion is proven able to go red).
@@ -193,6 +200,7 @@ gate-checks:
 	@bash scripts/lint-selftest.sh
 	@$(MAKE) --no-print-directory format-check
 	@$(MAKE) --no-print-directory format-portability
+	@$(MAKE) --no-print-directory no-direct-launch
 	@$(MAKE) --no-print-directory nightly-check
 	@$(MAKE) --no-print-directory plist-check
 

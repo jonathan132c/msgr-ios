@@ -23,11 +23,9 @@ final class ConversationScrollingUITests: XCTestCase {
 
     @MainActor
     func testOpeningAndRepeatedSendsKeepLatestMessageAboveComposer() {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation", "-msgr-ui-test-scroll",
-        ]
-        app.launch()
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()

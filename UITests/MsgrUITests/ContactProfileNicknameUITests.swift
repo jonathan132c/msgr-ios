@@ -100,13 +100,10 @@ final class ContactProfileNicknameUITests: XCTestCase {
 
     @MainActor
     private static func launch(fixture: String = "known") -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
             "-msgr-ui-test-contact-profile", fixture,
-        ]
-        app.launch()
-        return app
+        ])
     }
 
     /// From the chat list (or the conversation) to the contact profile.

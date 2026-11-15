@@ -25,12 +25,10 @@ struct ConversationRelayoutScreen {
     var reachFailure: RelayoutReachFailure?
 
     static func open(file: StaticString = #filePath, line: UInt = #line) -> ConversationRelayoutScreen {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
             "-msgr-ui-test-scroll", "mixed",
-        ]
-        app.launch()
+        ])
         let screen = ConversationRelayoutScreen(app: app, scrolling: ConversationScrollingScreen(app: app))
         screen.enterConversation(file: file, line: line)
         return screen
@@ -84,42 +82,31 @@ struct ConversationRelayoutScreen {
         return settled
     }
 
+    /// The layout from scoped reads (MSGR-24.2-IOS: the message list's subtree — every bubble, system row and body
+    /// lives in it — plus the chrome around it, never a whole-tree snapshot; `ConversationTree`).
     func snapshot() -> RelayoutLayout? {
-        guard let root = try? app.snapshot() else { return nil }
-        var list: CGRect?
-        var composer: CGRect?
-        var header: CGRect?
-        var keyboard: CGRect?
+        guard let chrome = ConversationTree.chrome(in: app), let root = ConversationTree.messageList(in: app) else {
+            return nil
+        }
+        let list = root.frame
         var frames: [CGRect] = []
         var labelled: [(Int, CGRect)] = []
-        var stack: [any XCUIElementSnapshot] = [root]
-        while let node = stack.popLast() {
-            stack.append(contentsOf: node.children)
+        for node in ConversationTree.nodes(root) {
             let id = node.identifier
-            if id == "conversation-messages", node.elementType == .scrollView {
-                list = node.frame
-            } else if id == "conversation-composer-bar" {
-                composer = node.frame
-            } else if id == "conversation-back" {
-                header = node.frame
-            } else if id.hasPrefix("message-bubble-") || id.hasPrefix("message-system-") {
+            if id.hasPrefix("message-bubble-") || id.hasPrefix("message-system-") {
                 frames.append(node.frame)
-            }
-            if node.elementType == .keyboard, node.frame.height > 0, node.frame.minY < root.frame.maxY - 1 {
-                keyboard = node.frame
             }
             let isMessageText = id.hasPrefix("message-body-") || id.hasPrefix("message-system-")
             if isMessageText, let index = Self.mixedIndex(node.label) {
                 labelled.append((index, node.frame))
             }
         }
-        guard let list, let composer, let header else { return nil }
         let inside = { (frame: CGRect) in frame.width > 0 && frame.height > 0 && frame.intersects(list) }
         return RelayoutLayout(
             list: list,
             messageFrames: frames.filter(inside).map { $0.intersection(list) },
             mixedIndices: labelled.filter { inside($0.1) }.map(\.0),
-            stabilityFrames: [composer, header, keyboard ?? .zero, root.frame]
+            stabilityFrames: [chrome.composerBar, chrome.header, chrome.keyboard ?? .zero, chrome.window]
         )
     }
 

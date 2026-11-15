@@ -10,9 +10,7 @@ final class RegistrationUITests: XCTestCase {
 
     @MainActor
     func testSwissNumberEnablesContinueWhenTypedInInternationalFormat() {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "empty"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "empty"])
 
         let field = app.textFields["registration-number-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -28,9 +26,7 @@ final class RegistrationUITests: XCTestCase {
 
     @MainActor
     func testSwitzerlandPickerSelectionPreservesNationalDigitsAndEnablesContinue() {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "empty"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "empty"])
 
         let field = app.textFields["registration-number-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -45,9 +41,9 @@ final class RegistrationUITests: XCTestCase {
 
     @MainActor
     func testUnreadableExistingAccountRecoversOnForegroundWithoutRelaunchOrRegistration() {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "locked-registered", "-msgr-ui-test-chats", "artboard"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "locked-registered", "-msgr-ui-test-chats", "artboard",
+        ])
 
         XCTAssertTrue(app.staticTexts["Unlock to open msgr"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["launch-retry"].exists)
@@ -82,9 +78,7 @@ final class RegistrationUITests: XCTestCase {
 
     @MainActor
     func testContinueStaysDisabledUntilTheNumberIsValidAndTheFieldShowsItFormatted() {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "empty"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "empty"])
 
         let field = app.textFields["registration-number-field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "number field never appeared")

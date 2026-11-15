@@ -65,9 +65,7 @@ final class ProfileAvatarUITests: XCTestCase {
 
     @MainActor
     private static func launch(fixture: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture])
         XCTAssertTrue(app.buttons[row].waitForExistence(timeout: 10), "no chat row for Mara")
         return app
     }

@@ -1,0 +1,102 @@
+{
+  "phase": "before",
+  "suites": [
+    "MsgrUITests/ConversationScrollingUITests",
+    "MsgrUITests/ConversationRelayoutUITests"
+  ],
+  "status": 0,
+  "startedAt": "2026-11-13T08:44:54+00:00",
+  "volume": {
+    "lines": 1089388,
+    "seconds": 1274.5,
+    "linesPerSecond": 854.8,
+    "peakLinesInOneSecond": 8664,
+    "nonDebugLines": 510709,
+    "nonDebugLinesPerSecond": 400.7,
+    "nonDebugPeakLinesInOneSecond": 4021,
+    "nonDebugBySenderImage": {
+      "XCTAutomationSupport": 342172,
+      "UIKitCore": 122486,
+      "UIAccessibility": 41470,
+      "UIKit": 1836,
+      "RunningBoardServices": 586,
+      "libxpc.dylib": 333,
+      "DataDeliveryServices": 329,
+      "FrontBoardServices": 172,
+      "MobileAsset": 148,
+      "libsystem_containermanager.dylib": 132,
+      "UserActivity": 126,
+      "SoftwareUpdateCoreConnect": 124,
+      "RemoteTextInput": 107,
+      "XCTTargetBootstrap": 99,
+      "Network": 99
+    },
+    "bySubsystem": {
+      "com.apple.defaults": 423210,
+      "com.apple.dt.xctest": 342271,
+      "com.apple.UIKit": 133297,
+      "com.apple.CFBundle": 112329,
+      "com.apple.Accessibility": 46509,
+      "(none)": 25732,
+      "com.apple.inputAnalytics": 1349,
+      "com.apple.runningboard": 708,
+      "com.apple.BacklightServices": 665,
+      "com.apple.DataDeliveryServices": 545,
+      "com.apple.containermanager": 341,
+      "com.apple.xpc": 333,
+      "com.apple.useractivity": 241,
+      "com.apple.BaseBoard": 219,
+      "com.apple.TextInput": 170
+    },
+    "bySenderImage": {
+      "CoreFoundation": 535596,
+      "XCTAutomationSupport": 342172,
+      "UIKitCore": 160018,
+      "UIAccessibility": 41492,
+      "UIKit": 3650,
+      "libAccessibility.dylib": 1290,
+      "RunningBoardServices": 802,
+      "AppleJPEG": 706,
+      "DataDeliveryServices": 545,
+      "libsystem_containermanager.dylib": 385,
+      "libxpc.dylib": 333,
+      "UserActivity": 241,
+      "BaseBoard": 219,
+      "FrontBoardServices": 205,
+      "TextInput": 170
+    },
+    "byMessageType": {
+      "Debug": 578679,
+      "Default": 429694,
+      "Info": 47667,
+      "activityCreateEvent": 25002,
+      "Error": 8345,
+      "Fault": 1
+    },
+    "bySenderImageAndMessageType": {
+      "CoreFoundation Debug": 535550,
+      "XCTAutomationSupport Default": 333857,
+      "UIKitCore Default": 93900,
+      "UIAccessibility Info": 41470,
+      "UIKitCore Debug": 37532,
+      "UIKitCore activityCreateEvent": 24817,
+      "XCTAutomationSupport Error": 8315,
+      "UIKitCore Info": 3769,
+      "UIKit Info": 1836,
+      "UIKit Debug": 1814,
+      "libAccessibility.dylib Debug": 1268,
+      "AppleJPEG Debug": 706,
+      "libxpc.dylib Default": 333,
+      "DataDeliveryServices Default": 329,
+      "libsystem_containermanager.dylib Debug": 253
+    }
+  },
+  "tests": {
+    "result": "Passed",
+    "totalTestCount": 11,
+    "passedTests": 11,
+    "failedTests": 0,
+    "skippedTests": 0
+  },
+  "crashReports": []
+}

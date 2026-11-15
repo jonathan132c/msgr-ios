@@ -10,7 +10,6 @@ final class TabBarUITests: XCTestCase {
     @MainActor
     func testTabBarShowsExactlyChatsCallsStoriesSettingsInOrder() {
         let app = Self.registeredApp()
-        app.launch()
 
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "tab bar never appeared")
@@ -30,7 +29,6 @@ final class TabBarUITests: XCTestCase {
     @MainActor
     func testChatsIsSelectedAtLaunchAndEachTabShowsItsTitle() {
         let app = Self.registeredApp()
-        app.launch()
 
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats title never appeared")
         for tab in ["calls", "stories", "settings", "chats"] {
@@ -49,8 +47,6 @@ final class TabBarUITests: XCTestCase {
 
     @MainActor
     private static func registeredApp() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered"]
-        return app
+        MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered"])
     }
 }
