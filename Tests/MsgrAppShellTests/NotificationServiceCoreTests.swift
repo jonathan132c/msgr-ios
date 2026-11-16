@@ -162,6 +162,42 @@ final class NotificationServiceCoreTests: XCTestCase {
         XCTAssertFalse(notifier.messageIDs.contains(shown))
     }
 
+    /// MSGR-11.86-IOS: a stored but blank title reads "Unknown" in the extension's rewrite — title AND thread — exactly
+    /// as the app's own banner names it (`ConversationPresenter.name`), never a whitespace-only title.
+    func testABlankConversationTitleReadsUnknown() async throws {
+        for blank in ["  ", "\n"] {
+            let fixture = try await VoIPPushFixture()
+            defer { fixture.bob.remove() }
+            let harness = try NotificationServiceHarness(fixture: fixture)
+            try harness.storeSettings(previews: false, appLock: false)
+            _ = try harness.titleConversation(blank)
+            try await fixture.serve([fixture.sealedText("Hidden words")])
+
+            let delivered = try await harness.deliverContent()
+
+            XCTAssertEqual(delivered.title, ConversationPresenter.name(blank), "title for \(blank.debugDescription)")
+            XCTAssertEqual(delivered.title, "Unknown")
+            XCTAssertEqual(delivered.threadIdentifier, "Unknown", "thread for \(blank.debugDescription)")
+            XCTAssertEqual(delivered.body, NotificationPayload.genericBody, "the title rule never opens the preview")
+        }
+    }
+
+    /// MSGR-11.86-IOS: a title with surrounding whitespace is trimmed in the extension's rewrite, as in the app's.
+    func testAPaddedConversationTitleIsTrimmed() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        _ = try harness.titleConversation(" Mara\n")
+        try await fixture.serve([fixture.sealedText("See you")])
+
+        let delivered = try await harness.deliverContent()
+
+        XCTAssertEqual(delivered.title, "Mara")
+        XCTAssertEqual(delivered.threadIdentifier, "Mara")
+        XCTAssertEqual(delivered.body, "See you", "the preview is decided independently of the title")
+    }
+
     // MARK: - MSGR-4.24-IOS: a drain that completes with nothing new completes silently
 
     /// The app's content-available wake already pulled the push's envelope, so the mailbox is empty: the drain

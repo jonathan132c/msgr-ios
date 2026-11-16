@@ -89,10 +89,12 @@ let package = Package(
         .target(name: "MsgrAPI", dependencies: ["MsgrCore"]),
         .testTarget(name: "MsgrAPITests", dependencies: ["MsgrAPI", "MsgrCore"]),
 
-        // The Keychain: MsgrKeychain (SecItem generic passwords, AfterFirstUnlockThisDeviceOnly since MSGR-4.21-IOS so
-        // the Notification Service Extension can decrypt on a locked phone, in the app + extension's shared access
-        // group, never synchronized; KeychainAccessibilityMigration moves older items in place), the KeychainStoring
-        // protocol it shares with InMemoryKeychain, and the KeychainItem account names.
+        // The Keychain: MsgrKeychain (SecItem generic passwords, ThisDeviceOnly, never synchronized).
+        // MSGR-4.21-IOS: only the extension's decryption items use AfterFirstUnlockThisDeviceOnly.
+        // Those items use the app + extension's shared access group.
+        // Secure-backup keys stay WhenUnlockedThisDeviceOnly in the app's own group (MSGR-11.86-IOS).
+        // KeychainAccessibilityMigration moves older shared items in place.
+        // The KeychainStoring protocol is shared with InMemoryKeychain; KeychainItem defines the account names.
         // MSGR-4.8-IOS adds the app lock (AppLockController, 30 s grace, over DeviceOwnerAuthenticating /
         // LAContextAuthenticator) and the app-switcher shield's sequencing (AppSwitcherShieldController over
         // ShieldHosting). Foundation + Security + Observation (+ LocalAuthentication where available) — no package

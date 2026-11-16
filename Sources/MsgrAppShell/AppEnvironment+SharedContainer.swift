@@ -1,4 +1,6 @@
 import Foundation
+import MsgrProtocol
+import MsgrSecurity
 import MsgrStorage
 
 /// MSGR-4.21-IOS: the composition root's App Group parts. The encrypted store lives in the container the app shares
@@ -6,11 +8,41 @@ import MsgrStorage
 /// processes each envelope under the same `CrossProcessLock` the extension takes (`deliveryLock`), and an older
 /// install's files are moved into the container inside the launch open, before anything reads them.
 extension AppEnvironment {
-    /// Moves an older install's `msgr.sqlite` (+ sidecars) and `attachments/` from Application Support into the App
-    /// Group container `root` (`SharedContainerMigrator`: move-if-absent, destination wins, safe to re-run).
-    static func migrateLegacyStore(into root: URL) throws(MsgrStorageError) {
-        guard let legacy = SharedContainerMigrator.applicationSupport() else { return }
-        try SharedContainerMigrator(legacyRoot: legacy, sharedRoot: root).migrate()
+    /// The production launch open over the App Group container `root` (`LaunchDatabase`'s body, kept here so tests can
+    /// drive the real sequence over temporary directories). In order:
+    /// 1. MSGR-4.21-IOS: an older install's `msgr.sqlite` (+ sidecars) and `attachments/` under `legacyRoot` (the app's
+    ///    Application Support; nil skips the move) are moved into the container (`SharedContainerMigrator`:
+    ///    move-if-absent, destination wins, re-run until it succeeds).
+    /// 2. MSGR-11.86-IOS: right after that move the attachment store's decrypted-temp directory is purged AGAIN — the
+    ///    cold-launch purge in `makeAttachmentStore` ran before the move, so a dead older process's plaintext under
+    ///    Application Support's `attachments/tmp` would otherwise survive in the container until the next launch (a
+    ///    move a failed earlier attempt left half done is covered too). Only `tmp/` is cleared; sealed files are never
+    ///    touched. Nothing in this process can be using a temp file yet: none is exported before the database this
+    ///    open returns.
+    /// 3. The database is opened; MSGR-5.3-IOS: what expired while the app was closed is deleted before any consumer
+    ///    (the chat list first) can read it. MSGR-11.86-IOS: the injected clock is sampled AFTER opening, so messages
+    ///    expiring during migration or opening are included; MSGR-11.25-IOS: then orphaned files are swept.
+    /// 4. MSGR-11.86-IOS: `extension_notified` markers whose message is gone (expired above, deleted, reported) are
+    ///    pruned, so the table never outgrows the messages it describes. Best effort: a failed prune leaves the markers
+    ///    for the next launch and never fails the open.
+    static func openSharedStore(
+        root: URL,
+        legacyRoot: URL?,
+        keychain: any KeychainStoring,
+        attachmentStore: EncryptedAttachmentStore,
+        now: @Sendable () -> Date = { Date() }
+    ) throws(MsgrStorageError) -> MsgrDatabase {
+        if let legacyRoot {
+            try SharedContainerMigrator(legacyRoot: legacyRoot, sharedRoot: root).migrate()
+            attachmentStore.purgeTemporary()
+        }
+        let database = try MsgrDatabase.open(at: SharedContainer.databaseURL(in: root), keychain: keychain)
+        let files = EncryptedAttachmentFileRemover(store: attachmentStore)
+        let now = now()
+        ExpiryJob.purge(database, attachmentFiles: files, now: now)
+        files.removeOrphans(in: database, now: now)
+        try? MessageStore(database: database).pruneExtensionNotified()
+        return database
     }
 
     /// The cross-process lock the app's delivery shares with the extension; nil without the App Group container, and

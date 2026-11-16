@@ -7,7 +7,7 @@ import MsgrStorage
 
 /// What the extension shows instead of the relay's generic alert: already gated (MSGR-4.21-IOS).
 public struct NotificationRewrite: Equatable, Sendable {
-    /// The conversation's title ("Unknown" when untitled).
+    /// The conversation's title, trimmed ("Unknown" when untitled or blank; `NotificationPayload.title(from:)`).
     public let title: String
     /// The decrypted text, ONLY when the preview gate allowed it; nil keeps "New message".
     public let preview: String?
@@ -154,9 +154,10 @@ public actor ExtensionDelivery {
         let allowed = NotificationPreviewGate.allows(
             previewsOn: previewsOn, text: text, requiresAuthentication: requiresAuthentication
         )
-        let title = try? messages.notificationTitle(messageID: chosen)
+        // MSGR-11.86-IOS: the app's own title rule (trimmed, "Unknown" when absent or blank), never the raw column.
+        let storedTitle = try? messages.notificationTitle(messageID: chosen)
         return NotificationRewrite(
-            title: title ?? NotificationPayload.untitled,
+            title: NotificationPayload.title(from: storedTitle),
             preview: allowed ? text : nil,
             messageID: chosen
         )
