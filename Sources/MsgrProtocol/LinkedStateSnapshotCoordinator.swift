@@ -17,7 +17,9 @@ import MsgrStorage
 ///   chunk ends the response (the requester re-requests; a partial response never completes).
 /// - The response never runs inside the delivery FIFO gate: `receive` only starts it on its own task and returns, so
 ///   the request is acked and every other envelope (texts, receipts, call offers) keeps flowing while up to
-///   `SnapshotChunk.maxChunks` sends are in flight. At most ONE response per requesting device is in flight; a
+///   `SnapshotChunk.maxChunks` sends are in flight. Nor does the response block this actor: its synchronous read,
+///   encode and chunking run off it (`prepareResponse`, nonisolated), so a concurrent `receive` made inside the
+///   delivery gate is never held behind them. At most ONE response per requesting device is in flight; a
 ///   request from a device whose response is still running is dropped (`Refusal.alreadyResponding`) — the running
 ///   response is the answer, and if it fails the requester asks again.
 /// - Nothing logs; every outcome is payload-free.
@@ -113,16 +115,12 @@ public actor LinkedStateSnapshotCoordinator: SnapshotRequestHandling {
             return .refused(.rosterUnavailable)
         }
         guard roster.contains(request.sourceDeviceId) else { return .refused(.requesterNotLinked) }
-        let bytes: Data
-        do throws(MsgrStorageError) {
-            bytes = try LinkedStateSnapshot(inventory.read()).encoded()
-        } catch {
-            return .refused(.storage)
+        let prepared: PreparedResponse
+        switch await prepareResponse() {
+        case let .success(response): prepared = response
+        case let .failure(refusal): return .refused(refusal)
         }
-        let snapshotId = makeSnapshotId()
-        let timestamp = Int64(clamping: clock.nowMilliseconds)
-        guard let chunks = ContentDocument.snapshotChunks(of: bytes, snapshotId: snapshotId, timestamp: timestamp)
-        else { return .refused(.tooLarge) }
+        let chunks = prepared.chunks
         for chunk in chunks {
             do throws(MessageSendFailure) {
                 try await sender.sendSnapshotChunk(chunk, to: request.sourceDeviceId, roster: roster)
@@ -130,6 +128,30 @@ public actor LinkedStateSnapshotCoordinator: SnapshotRequestHandling {
                 return .failed(error)
             }
         }
-        return .sent(snapshotId: snapshotId, chunks: chunks.count)
+        return .sent(snapshotId: prepared.snapshotId, chunks: chunks.count)
+    }
+
+    /// One response's chunks and the fresh `snapshotId` they carry.
+    private struct PreparedResponse: Sendable {
+        let snapshotId: String
+        let chunks: [ContentDocument.SnapshotChunk]
+    }
+
+    /// The response's synchronous work — the one-transaction read, the encode, a FRESH `snapshotId`, the timestamp and
+    /// the chunking — as one `nonisolated async` step, so it runs on the global concurrent executor (SE-0338), never on
+    /// this actor: a `receive` the delivery gate makes meanwhile is not blocked behind it. Touches only immutable
+    /// Sendable state.
+    private nonisolated func prepareResponse() async -> Result<PreparedResponse, Refusal> {
+        let bytes: Data
+        do throws(MsgrStorageError) {
+            bytes = try LinkedStateSnapshot(inventory.read()).encoded()
+        } catch {
+            return .failure(.storage)
+        }
+        let snapshotId = makeSnapshotId()
+        let timestamp = Int64(clamping: clock.nowMilliseconds)
+        guard let chunks = ContentDocument.snapshotChunks(of: bytes, snapshotId: snapshotId, timestamp: timestamp)
+        else { return .failure(.tooLarge) }
+        return .success(PreparedResponse(snapshotId: snapshotId, chunks: chunks))
     }
 }

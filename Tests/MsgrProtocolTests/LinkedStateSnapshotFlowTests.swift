@@ -288,3 +288,87 @@ final class LinkedStateSnapshotFlowTests: XCTestCase {
         XCTAssertTrue(account.outcomes.all.isEmpty, "the request reached the coordinator", file: file, line: line)
     }
 }
+
+// MARK: - Off the coordinator actor
+
+extension LinkedStateSnapshotFlowTests {
+    /// MSGR-11.64-IOS: the response's synchronous section (the one-transaction read, the encode, the snapshot id, the
+    /// timestamp and the chunking) runs OFF the coordinator actor, so a `receive` the delivery gate makes meanwhile is
+    /// never blocked behind it. The section is parked inside `makeSnapshotId` (its only synchronous seam); a re-request
+    /// from the same device must still reach the actor and be dropped as `.alreadyResponding` while it is parked.
+    func testReceiveReturnsWhileTheSnapshotWorkIsParked() async throws {
+        let park = SnapshotIdPark()
+        defer { park.release() }
+        let account = try await LinkedStateAccount.make(
+            in: XCTUnwrap(directory),
+            makeSnapshotId: { park.next() }
+        )
+        account.phone.server.on(LinkedStateAccount.getDevices, LinkedStateAccount.devices([1, 2]))
+        let parked = expectation(description: "the response's synchronous section is parked")
+        park.onPark = { parked.fulfill() }
+        let request = IncomingSnapshotRequest(sourceDeviceId: 2, timestamp: 77)
+        let coordinator = account.coordinator
+
+        await coordinator.receive(request)
+        await fulfillment(of: [parked], timeout: 10)
+        let received = expectation(description: "a second receive returned while the section is parked")
+        let second = Task {
+            await coordinator.receive(request)
+            received.fulfill()
+        }
+        await fulfillment(of: [received], timeout: 5)
+        XCTAssertEqual(
+            account.outcomes.all,
+            [.refused(.alreadyResponding)],
+            "the re-request did not reach the actor, or the parked response finished early"
+        )
+
+        park.release()
+        await second.value
+        await coordinator.waitUntilIdle()
+        XCTAssertEqual(account.outcomes.all, [
+            .refused(.alreadyResponding),
+            .sent(snapshotId: "00000000-0000-4000-8000-000000000001", chunks: 1),
+        ])
+        XCTAssertEqual(account.phone.server.requests(LinkedStateAccount.getDevices).count, 1)
+        XCTAssertEqual(try account.chunkBatches().count, 1, "one response, one chunk batch")
+    }
+}
+
+/// A `makeSnapshotId` that parks its FIRST call (signalling `onPark`, then blocking until `release()`) so a test can
+/// hold the coordinator's synchronous section open; every call returns a distinct lowercase UUID (call n ends in n).
+/// `release()` is idempotent and is also called from the test's `defer`, so a red run never leaves a thread blocked.
+private final class SnapshotIdPark: @unchecked Sendable {
+    private let lock = NSLock()
+    private let gate = DispatchSemaphore(value: 0)
+    private var calls = 0
+    private var released = false
+    private var parkHandler: (@Sendable () -> Void)?
+
+    var onPark: (@Sendable () -> Void)? {
+        get { lock.withLock { parkHandler } }
+        set { lock.withLock { parkHandler = newValue } }
+    }
+
+    func next() -> String {
+        let call = lock.withLock {
+            calls += 1
+            return calls
+        }
+        if call == 1 {
+            onPark?()
+            gate.wait()
+        }
+        return String(format: "00000000-0000-4000-8000-%012d", call)
+    }
+
+    func release() {
+        let first = lock.withLock {
+            defer { released = true }
+            return !released
+        }
+        if first {
+            gate.signal()
+        }
+    }
+}
