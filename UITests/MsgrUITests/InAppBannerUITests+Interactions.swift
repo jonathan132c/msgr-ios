@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 extension InAppBannerUITests {
@@ -29,6 +30,28 @@ extension InAppBannerUITests {
         ))
         send("second", in: app)
         wait(timer, predicate: NSPredicate(format: "label.doubleValue > %f", fullWidth - 1))
+    }
+
+    /// MSGR-11.160-IOS: layout height alone cannot detect the border painting over half of the timer.
+    func testTimerLineRetainsTwoVisiblePointsAboveBorder() throws {
+        XCTAssertFalse(UIAccessibility.isReduceMotionEnabled, "pixel proof requires system Reduce Motion off")
+        let app = launch(reduced: false)
+        send("mara", in: app)
+        let frames = try entryFrames(in: app)
+        let settled = try XCTUnwrap(frames.last)
+        XCTAssertEqual(settled.y, 54, accuracy: 0.25)
+        XCTAssertEqual(settled.opacity, 1, accuracy: 0.001)
+        let width = element("banner-card-width", in: app)
+        wait(width, predicate: NSPredicate(format: "label.doubleValue > 0"))
+        let fullWidth = try XCTUnwrap(Double(width.label))
+        let timer = element("banner-timer-width", in: app)
+        wait(timer, predicate: NSPredicate(format: "label.doubleValue > %f", fullWidth - 1))
+        try verifyTimerPixels(in: app, progress: 1, name: "full-progress")
+        advance("2000", in: app)
+        wait(timer, predicate: NSPredicate(
+            format: "label.doubleValue BETWEEN {%f, %f}", fullWidth / 2 - 1, fullWidth / 2 + 1
+        ))
+        try verifyTimerPixels(in: app, progress: 0.5, name: "half-progress")
     }
 
     func testReduceMotionRemovesTransitionAndTimerLine() throws {
@@ -106,6 +129,64 @@ extension InAppBannerUITests {
         }
     }
 
+    private func verifyTimerPixels(in app: XCUIApplication, progress: CGFloat, name: String) throws {
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "banner-timer-\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        let frame = element("in-app-banner", in: app).frame
+        let pixels = try BannerTimerPixels(screenshot, screen: app.frame, card: frame)
+        let columns = try [CGFloat(0.2), 0.5, 0.8].map {
+            try pixels.column(at: frame.minX + frame.width * progress * $0)
+        }
+        let corners = try [frame.minX + 1, frame.maxX - 1].map {
+            try pixels.color(at: CGPoint(x: $0, y: frame.maxY - 1.5))
+        }
+        let unfilled = try pixels.color(at: CGPoint(x: frame.minX + frame.width * 0.75, y: frame.maxY - 2))
+        let report: [String: Any] = [
+            "cardBounds": [frame.minX, frame.minY, frame.width, frame.height].map { Double($0) },
+            "scale": Double(pixels.scale), "progress": Double(progress),
+            "accent": pixels.accent, "surface": pixels.surface, "border": pixels.border,
+            "columns": columns, "cornerColors": corners, "unfilledColor": unfilled,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
+        let measurements = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
+        measurements.name = "banner-timer-\(name)-measurements"
+        measurements.lifetime = .keepAlways
+        add(measurements)
+
+        // Reject black/protected captures and a surface/border accidentally used as the accent reference.
+        XCTAssertGreaterThan(pixels.distance(pixels.accent, pixels.surface), 80)
+        XCTAssertGreaterThan(pixels.distance(pixels.accent, pixels.border), 80)
+        XCTAssertGreaterThan(pixels.distance(pixels.border, pixels.surface), 8)
+        XCTAssertGreaterThan(pixels.accent[1], pixels.accent[0])
+        XCTAssertGreaterThan(pixels.accent[0], pixels.accent[2])
+        for column in columns {
+            try verifyTimerColumn(column, scale: pixels.scale)
+        }
+        for color in corners {
+            XCTAssertGreaterThan(pixels.distance(color, pixels.accent), 80, "accent leaked outside rounded card")
+        }
+        if progress < 1 {
+            XCTAssertLessThanOrEqual(pixels.distance(unfilled, pixels.surface), 8, "half-progress tail is filled")
+        }
+    }
+
+    private func verifyTimerColumn(_ column: [String: Any], scale: CGFloat) throws {
+        let accentRows = try XCTUnwrap(column["accentRows"] as? [Int])
+        let borderRows = try XCTUnwrap(column["borderRows"] as? [Int])
+        for (rows, height) in [(accentRows, 2.0), (borderRows, 1.0)] {
+            let first = try XCTUnwrap(rows.first, "missing rendered band: \(column)")
+            let last = try XCTUnwrap(rows.last)
+            XCTAssertEqual(rows, Array(first ... last), "band must be contiguous: \(column)")
+            XCTAssertEqual(Double(rows.count) / Double(scale), height, accuracy: 1 / Double(scale), "\(column)")
+        }
+        let accentBottom = try XCTUnwrap(accentRows.last)
+        let borderTop = try XCTUnwrap(borderRows.first)
+        XCTAssertEqual(Double(borderTop - accentBottom), 1, accuracy: 1, "border must sit directly below timer")
+    }
+
     private func entryFrames(in app: XCUIApplication) throws -> [BannerEntryFrame] {
         let signal = element("banner-entry-frames", in: app)
         wait(signal, label: "complete")
@@ -179,4 +260,57 @@ private struct BannerEntryFrame: Decodable {
     let seconds: Double
     let y: Double
     let opacity: Double
+}
+
+/// Reuses the existing sRGB decoder; normalizes physical pixels against the app's screen bounds, independent of
+/// UIImage.scale. All scan rows are sampled at physical pixel centers, away from the antialiased card corners.
+private struct BannerTimerPixels {
+    let image: CallScreenshot
+    let scale: CGFloat
+    let card: CGRect
+    let accent: [Int]
+    let surface: [Int]
+    let border: [Int]
+
+    init(_ screenshot: XCUIScreenshot, screen: CGRect, card: CGRect) throws {
+        let image = try XCTUnwrap(CallScreenshot(screenshot.image))
+        let scale = CGFloat(image.width) / screen.width
+        XCTAssertGreaterThanOrEqual(scale, 2, "one-pixel tolerance requires a Retina capture")
+        XCTAssertEqual(CGFloat(image.height) / screen.height, scale, accuracy: 0.01)
+        XCTAssertEqual(screen.origin, .zero, "pixel coordinates require fullscreen app bounds")
+        self.image = image
+        self.scale = scale
+        self.card = card
+        let x = card.minX + card.width * 0.1
+        // The -1.5 pt sample is inside the accent both before and after the inset fix.
+        accent = try Self.color(image, scale: scale, at: CGPoint(x: x, y: card.maxY - 1.5))
+        surface = try Self.color(image, scale: scale, at: CGPoint(x: x, y: card.maxY - 4.5))
+        border = try Self.color(image, scale: scale, at: CGPoint(x: x, y: card.maxY - 0.5))
+    }
+
+    func color(at point: CGPoint) throws -> [Int] {
+        try Self.color(image, scale: scale, at: point)
+    }
+
+    func distance(_ left: [Int], _ right: [Int]) -> Int {
+        zip(left, right).map { abs($0 - $1) }.max() ?? 0
+    }
+
+    func column(at x: CGFloat) throws -> [String: Any] {
+        let rows = Int(floor((card.maxY - 5) * scale)) ..< Int(ceil(card.maxY * scale))
+        let colors = try rows.map { try color(at: CGPoint(x: x, y: (CGFloat($0) + 0.5) / scale)) }
+        let accentRows = zip(rows, colors).filter { distance($0.1, accent) <= 8 }.map(\.0)
+        let borderRows = zip(rows, colors).filter { distance($0.1, border) <= 8 }.map(\.0)
+        return [
+            "x": Double(x), "accentRows": accentRows, "borderRows": borderRows,
+            "sampledRows": Array(rows), "sampledColors": colors,
+            "accentRowCount": accentRows.count, "borderRowCount": borderRows.count,
+            "accentHeight": Double(accentRows.count) / Double(scale),
+            "borderHeight": Double(borderRows.count) / Double(scale),
+        ]
+    }
+
+    private static func color(_ image: CallScreenshot, scale: CGFloat, at point: CGPoint) throws -> [Int] {
+        try XCTUnwrap(image.pixel(at: CGPoint(x: point.x * scale / image.scale, y: point.y * scale / image.scale)))
+    }
 }
