@@ -69,4 +69,41 @@ final class NewMessageCoalescerTests: XCTestCase {
         XCTAssertTrue(coalescer.admits("Alice"))
         XCTAssertFalse(coalescer.admits("Alice"), "the extra end did not leave the wake count negative")
     }
+
+    func testPreflightDoesNotReserveATitleOrConsumeSound() {
+        var coalescer = NewMessageCoalescer()
+        coalescer.beginWake()
+
+        XCTAssertTrue(coalescer.wouldAdmit("Alice"))
+        XCTAssertTrue(coalescer.wouldAdmit("Alice"), "a second lookup can prepare the same title")
+        XCTAssertFalse(coalescer.hasNotifiedInWake, "preparing a preview never consumes the first sound")
+        XCTAssertTrue(coalescer.admits("Alice"), "only final admission reserves the title")
+        XCTAssertFalse(coalescer.wouldAdmit("Alice"))
+        XCTAssertFalse(coalescer.admits("Alice"), "final admission rejects a concurrent preview's duplicate")
+        XCTAssertTrue(coalescer.wouldAdmit("Bob"))
+        XCTAssertTrue(coalescer.hasNotifiedInWake, "preflight preserves the earlier admission")
+        coalescer.endWake()
+    }
+
+    func testPreflightRespectsNestedWakesAndReset() {
+        var coalescer = NewMessageCoalescer()
+        XCTAssertTrue(coalescer.wouldAdmit("Alice"))
+        XCTAssertTrue(coalescer.admits("Alice"))
+        XCTAssertTrue(coalescer.wouldAdmit("Alice"), "outside a wake every text notifies")
+        coalescer.beginWake()
+        coalescer.beginWake()
+        XCTAssertTrue(coalescer.wouldAdmit("Alice"))
+        XCTAssertTrue(coalescer.admits("Alice"))
+
+        coalescer.endWake()
+        XCTAssertFalse(coalescer.wouldAdmit("Alice"), "the outer wake retains admission")
+        coalescer.endWake()
+        XCTAssertTrue(coalescer.wouldAdmit("Alice"))
+        XCTAssertFalse(coalescer.hasNotifiedInWake)
+
+        coalescer.beginWake()
+        XCTAssertTrue(coalescer.wouldAdmit("Alice"), "a new wake starts fresh")
+        XCTAssertFalse(coalescer.hasNotifiedInWake)
+        coalescer.endWake()
+    }
 }

@@ -115,6 +115,12 @@ pinned by `SingleNotificationRaceTests`). Envelopes that add no row — a reacti
 sender's envelope — get the original alert only when the extension stores them itself; stored first by the app they add
 no notification, as no message row arrived.
 
+During an app push wake, rows sharing a final display title get one banner (MSGR-11.97-IOS), even across conversations.
+After a title has notified, later rows still check extension-notified state and resolve their titles, but skip preview
+preparation. Every envelope still commits and is acknowledged; the callback stays awaited after the coordinator's FIFO
+gate and cross-process lock are released. The first admitted banner sounds and later distinct titles are silent for an
+alert wake. See [push-alerts.md](push-alerts.md) for the app's coalescing and preview-work boundary.
+
 **Notification Filtering entitlement (UNVERIFIED on a device).** Apple documents that a service extension silences a
 remote notification by handing back empty content only when it holds the
 `com.apple.developer.usernotifications.filtering` entitlement, which Apple grants on request to the team. The

@@ -377,6 +377,8 @@ final class DeliveryModel {
             await Self.waitBriefly(Self.profileWaitBudget, sleep: sleep) { await refresher.refreshPending() }
             title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
         }
+        // MSGR-11.97-IOS: skip coalesced preview reads; admission after preparation remains authoritative.
+        guard coalescer.wouldAdmit(title) else { return }
         let candidate = await Self.previewCandidate(
             messageID: messageID,
             previewsOn: messagePreviews,

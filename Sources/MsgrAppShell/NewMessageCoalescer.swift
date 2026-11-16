@@ -30,6 +30,12 @@ struct NewMessageCoalescer: Sendable {
         wakes > 0 && !notified.isEmpty
     }
 
+    /// Whether `title` could notify now, without reserving it or consuming the wake's first sound. Call `admits`
+    /// again after any suspended preparation: another notification may have admitted the title meanwhile.
+    func wouldAdmit(_ title: String) -> Bool {
+        wakes == 0 || !notified.contains(title)
+    }
+
     /// Whether a notification for `title` should be posted now, recording it when inside a wake.
     mutating func admits(_ title: String) -> Bool {
         guard wakes > 0 else { return true }
