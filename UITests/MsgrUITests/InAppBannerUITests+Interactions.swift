@@ -276,6 +276,7 @@ private struct BannerTimerPixels {
     let surface: [Int]
     let border: [Int]
 
+    @MainActor
     init(_ screenshot: XCUIScreenshot, screen: CGRect, card: CGRect) throws {
         let image = try XCTUnwrap(CallScreenshot(screenshot.image))
         let scale = CGFloat(image.width) / screen.width
