@@ -28,15 +28,10 @@ struct ConversationListNotices: View {
                 .accessibilityIdentifier("conversation-interaction-failed")
                 .padding(.top, ConversationListSlot.interactionFailed.gap(in: model))
         }
-        if let typing = model.typingText {
-            // MSGR-4.17-IOS: the animated row; it leaves the hierarchy (and its timeline stops) with `typingText`.
-            TypingIndicatorView(text: typing)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, ConversationListSlot.typing.gap(in: model))
-        } else if let fade = model.typingFade {
-            // MSGR-21.2-IOS: a received message ended the typing; the row fades out before the bubble rises in. The
-            // 15 s expiry and a peer's stop still remove it at once.
-            TypingFadeOutView(fade: fade)
+        if let typing = model.typingText ?? model.typingFade?.text {
+            // MSGR-11.152-IOS: keep the same row and its animation origin while a receive fades it out. Expiry and
+            // a peer's stop still remove it at once; fade cleanup removes its occupied layout slot.
+            TypingIndicatorView(text: typing, fade: model.typingFade)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, ConversationListSlot.typing.gap(in: model))
         }

@@ -5,33 +5,59 @@ import SwiftUI
 /// baseline. ONE `TimelineView(.animation)` drives the shimmer and all three dots
 /// (`TypingIndicatorAnimation.shimmerOffset(at:)` / `dotPhase(dot:at:)`), so they stay in step.
 ///
-/// The view exists only while `ConversationModel.typingText` is set (`ConversationListNotices`), so the timeline is
-/// torn down — and nothing animates — the moment the indicator is hidden, whether by a peer's stop or the 15 s expiry.
-/// With Reduce Motion on (or `TypingIndicatorMotion`'s DEBUG UI-test override) the timeline is paused and the row is
-/// static: muted text, three dots at 80 %.
+/// One identity spans live typing and its 140 ms receive fade (`ConversationListNotices`), retaining `start` while
+/// opacity and offset advance from the separate `TypingFade.start`. Expiry and a peer's stop remove it immediately.
+/// With Reduce Motion on the shimmer and dots stay static; the timeline pauses only outside a fade so its opacity
+/// can still advance. Removing the row tears down the timeline.
 ///
 /// Accessibility: the whole row is ONE element labelled with the copy (identifier `conversation-typing`); the dots are
 /// hidden from VoiceOver. The appearance announcement is posted by `ConversationView`
 /// (`ConversationPresenter.typingAnnouncement`). Every visual value comes from `ConversationStyle`.
 struct TypingIndicatorView: View {
     let text: String
+    let fade: TypingFade?
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// When this row appeared: the animation's time origin.
-    @State private var start = Date()
+    @State private var start = TypingIndicatorClock.date(fallback: Date())
+
+    init(text: String, fade: TypingFade? = nil) {
+        self.text = text
+        self.fade = fade
+    }
 
     var body: some View {
         let reduced = TypingIndicatorMotion.isReduced(system: systemReduceMotion)
-        TimelineView(.animation(minimumInterval: nil, paused: reduced)) { context in
-            let elapsed = context.date.timeIntervalSince(start)
+        let paused = reduced && fade == nil
+        // Read the DEBUG clock in this body as well, so a controlled clock change invalidates a paused timeline.
+        let controlledDate = TypingIndicatorClock.controlledDate
+        TimelineView(.animation(minimumInterval: nil, paused: paused)) { context in
+            let date = controlledDate ?? context.date
+            let elapsed = date.timeIntervalSince(start)
+            let frame = TypingIndicatorFrame(
+                origin: start,
+                date: date,
+                fadeStart: fade?.start,
+                shimmerOffset: reduced ? nil : TypingIndicatorAnimation.shimmerOffset(at: elapsed),
+                dots: TypingIndicatorAnimation.dots.map { Self.dotPose(dot: $0, elapsed: elapsed, reduced: reduced) },
+                fade: fade.map {
+                    MessageMotion.typingFadePose(elapsed: date.timeIntervalSince($0.start), reduced: reduced)
+                } ?? TypingFadePose(opacity: 1, offsetY: 0),
+                timelinePaused: paused
+            )
             HStack(alignment: .lastTextBaseline, spacing: ConversationStyle.typingDotGap) {
                 Text(text)
                     .font(ConversationStyle.captionFont)
-                    .foregroundStyle(Self.textStyle(elapsed: elapsed, reduced: reduced))
-                dots(elapsed: elapsed, reduced: reduced)
+                    .foregroundStyle(Self.textStyle(shimmerOffset: frame.shimmerOffset))
+                dots(poses: frame.dots)
             }
+            #if DEBUG
+            .modifier(TypingIndicatorFrameObservation(frame: controlledDate == nil ? nil : frame))
+            #endif
+            .opacity(frame.fade.opacity)
+            .offset(y: frame.fade.offsetY)
         }
         // The drawn row's whole accessibility subtree is REPLACED by one text element. `.accessibilityElement(children:
         // .ignore)` (on the timeline or its content, even with the `Text` hidden) still left the shimmering `Text` as a
@@ -46,14 +72,15 @@ struct TypingIndicatorView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .accessibilityIdentifier("conversation-typing")
+        .accessibilityHidden(fade != nil)
     }
 
     /// The three dots, bottom-aligned (so their bottoms sit on the text's baseline in the row's `lastTextBaseline`
     /// stack) and hidden from VoiceOver.
-    private func dots(elapsed: TimeInterval, reduced: Bool) -> some View {
+    private func dots(poses: [TypingDotPhase]) -> some View {
         HStack(alignment: .bottom, spacing: ConversationStyle.typingDotGap) {
             ForEach(TypingIndicatorAnimation.dots, id: \.self) { dot in
-                let pose = Self.dotPose(dot: dot, elapsed: elapsed, reduced: reduced)
+                let pose = poses[dot - 1]
                 Circle()
                     .fill(ConversationStyle.typingDot)
                     .frame(width: ConversationStyle.typingDotSize, height: ConversationStyle.typingDotSize)
@@ -77,8 +104,11 @@ struct TypingIndicatorView: View {
     /// `background-clip: text`, i.e. the gradient masked by the glyphs), its leading edge at
     /// `TypingIndicatorAnimation.shimmerOffset(at:)`.
     static func textStyle(elapsed: TimeInterval, reduced: Bool) -> AnyShapeStyle {
-        guard !reduced else { return AnyShapeStyle(ConversationStyle.typingText) }
-        let leading = TypingIndicatorAnimation.shimmerOffset(at: elapsed)
+        textStyle(shimmerOffset: reduced ? nil : TypingIndicatorAnimation.shimmerOffset(at: elapsed))
+    }
+
+    private static func textStyle(shimmerOffset: Double?) -> AnyShapeStyle {
+        guard let leading = shimmerOffset else { return AnyShapeStyle(ConversationStyle.typingText) }
         let gradient = LinearGradient(
             stops: [
                 .init(color: ConversationStyle.typingText, location: 0),
@@ -105,12 +135,15 @@ public enum TypingIndicatorMotion {
     #if DEBUG
         /// Set by the app shell in a UI-test launch that asks for reduced motion; false in every other launch.
         public static var uiTestReducesMotion = false
+        /// Set by a hosted unit test to stand in for the host Mac's Reduce Motion setting, so a rendered proof does
+        /// not depend on how the CI runner is configured; nil (every app launch) reads the system's setting.
+        static var testSystemReducesMotion: Bool?
     #endif
 
     /// Whether to draw the static row, given the system's Reduce Motion setting.
     static func isReduced(system: Bool) -> Bool {
         #if DEBUG
-            system || uiTestReducesMotion
+            (testSystemReducesMotion ?? system) || uiTestReducesMotion
         #else
             system
         #endif
