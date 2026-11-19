@@ -83,6 +83,16 @@ def instrument_indicator(text):
         '            let date = controlledDate ?? context.date\n'
         '            let elapsed = date.timeIntervalSince(start)',
     )
+    # The copied suite pins the host's Reduce Motion through the same DEBUG seam the fixed tree carries.
+    text = replace_once(
+        text, '        public static var uiTestReducesMotion = false\n',
+        '        public static var uiTestReducesMotion = false\n'
+        '        static var testSystemReducesMotion: Bool?\n',
+    )
+    text = replace_once(
+        text, '            system || uiTestReducesMotion\n',
+        '            (testSystemReducesMotion ?? system) || uiTestReducesMotion\n',
+    )
     # The original textStyle and dots still render from the original elapsed value. Only their input clock and
     # this local layout observer are injected. The separate branches, fresh @State and original effects remain.
     return replace_once(

@@ -135,12 +135,15 @@ public enum TypingIndicatorMotion {
     #if DEBUG
         /// Set by the app shell in a UI-test launch that asks for reduced motion; false in every other launch.
         public static var uiTestReducesMotion = false
+        /// Set by a hosted unit test to stand in for the host Mac's Reduce Motion setting, so a rendered proof does
+        /// not depend on how the CI runner is configured; nil (every app launch) reads the system's setting.
+        static var testSystemReducesMotion: Bool?
     #endif
 
     /// Whether to draw the static row, given the system's Reduce Motion setting.
     static func isReduced(system: Bool) -> Bool {
         #if DEBUG
-            system || uiTestReducesMotion
+            (testSystemReducesMotion ?? system) || uiTestReducesMotion
         #else
             system
         #endif

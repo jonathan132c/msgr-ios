@@ -37,9 +37,10 @@ terminal receipts. Run its lifecycle wrapper from the kit root, passing this wor
 `--cwd`, and use the prepared absolute Swift executable below for SwiftPM commands. Do not change runtime-owned
 cache, SDK, credential, package-root or dependency-resolution options.
 
-Required host: Apple-silicon macOS 14+, Swift 6, AppKit/WindowServer with functioning SwiftUI layout delivery and
-system Reduce Motion **off**. No simulator or server is needed for these regressions. Missing frame delivery,
-timeouts and Reduce Motion mismatches fail; they do not skip or use blank-render fallbacks.
+Required host: Apple-silicon macOS 14+, Swift 6, AppKit/WindowServer with functioning SwiftUI layout delivery. The
+host's Reduce Motion setting does not matter: the suite pins it through the DEBUG-only
+`TypingIndicatorMotion.testSystemReducesMotion` seam. No simulator or server is needed for these regressions.
+Missing frame delivery, timeouts and Reduce Motion mismatches fail; they do not skip or use blank-render fallbacks.
 
 Use the controller-prepared executable for the current worktree and session:
 

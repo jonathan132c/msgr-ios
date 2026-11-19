@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 @testable import MsgrConversationFeature
 import XCTest
@@ -12,10 +11,8 @@ final class TypingIndicatorContinuityTests: XCTestCase {
     private let accuracy = 1e-6
 
     override func setUp() async throws {
-        XCTAssertFalse(
-            NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-            "the continuity proof requires the macOS host's Reduce Motion setting off"
-        )
+        // The hosted runner may have Reduce Motion on; pin the system value so only the tests' override decides.
+        TypingIndicatorMotion.testSystemReducesMotion = false
         TypingIndicatorMotion.uiTestReducesMotion = false
         let host = try TypingIndicatorContinuityTestHost()
         self.host = host
@@ -33,6 +30,7 @@ final class TypingIndicatorContinuityTests: XCTestCase {
         host?.close()
         host = nil
         TypingIndicatorMotion.uiTestReducesMotion = false
+        TypingIndicatorMotion.testSystemReducesMotion = nil
     }
 
     private func rendered(
