@@ -16,50 +16,36 @@ No test passes an animation origin into a replacement indicator.
 
 ## Evidence status
 
-**AC3 requires a controller-owned proof on the final tree and its terminal receipt.**
-This document describes the validation procedure; it is not an execution receipt. Artifacts left in `.build`
-must match the final source hashes and accompany the controller's receipt in the acceptance brief. A focused
-gate selecting other typing suites cannot establish that this regression executed, or that it failed on the
-baseline. The implementation phase leaves setup, builds, tests, lint, formatting and lifecycle execution to the
-controller.
+This document describes the validation procedure; it is not an execution record. Artifacts left in `.build`
+reflect whichever run produced them and carry the source hashes they were produced against. A focused run
+selecting other typing suites cannot establish that this regression executed, or that it failed on the baseline.
 
-The `--prove` command below closes the execution path: one controller-owned command must run all nine continuity
-tests green on this tree, then the named regression red on the instrumented baseline, before reporting success.
-It preserves each test process's arguments, cwd, terminal status, stdout/stderr log, xUnit results and frame trace.
-These local process records supplement the controller's authoritative receipt; they are not engine receipts.
-Neither preparation nor a red-only run establishes the combined proof.
+The `--prove` mode of `scripts/typing-indicator-continuity-proof.py` covers the whole path in one command: it runs
+all nine continuity tests green on this tree, then the named regression red on the instrumented baseline, before
+reporting success. It preserves each test process's arguments, cwd, terminal status, stdout/stderr log, xUnit
+results and frame trace. Neither preparation nor a red-only run establishes the combined proof.
 
-## Controller-owned checks
+## Checks
 
-These commands are reproducible instructions, **not executed evidence**. The implementation step was explicitly
-instructed not to run setup, builds, tests, lint or lifecycle commands. The controller owns those checks and their
-terminal receipts. Run its lifecycle wrapper from the kit root, passing this worktree as both `--workspace` and
-`--cwd`, and use the prepared absolute Swift executable below for SwiftPM commands. Do not change runtime-owned
-cache, SDK, credential, package-root or dependency-resolution options.
+The commands below are reproducible, repo-relative descriptions; this document does not record their results.
+SwiftPM commands use a Swift executable prepared for the checkout they run in. They do not change cache, SDK,
+credential, package-root or dependency-resolution options.
 
 Required host: Apple-silicon macOS 14+, Swift 6, AppKit/WindowServer with functioning SwiftUI layout delivery. The
 host's Reduce Motion setting does not matter: the suite pins it through the DEBUG-only
 `TypingIndicatorMotion.testSystemReducesMotion` seam. No simulator or server is needed for these regressions.
 Missing frame delivery, timeouts and Reduce Motion mismatches fail; they do not skip or use blank-render fallbacks.
 
-Use the controller-prepared executable for the current worktree and session:
-
-```text
-<worktree>/.build/gantry-native-runtime/<session>/bin/swift
-```
-
-Pass these argument lists to that executable through the controller's lifecycle wrapper:
+The SwiftPM argument lists are:
 
 ```text
 build --target MsgrConversationFeatureTests
 test --parallel --num-workers 1 --disable-swift-testing --filter TypingIndicatorContinuityTests --xunit-output .build/msgr-11-152/green.xml
 ```
 
-Also run `swiftlint lint --strict` and `make format-check` through the wrapper. Run the new verifier tests with
+`swiftlint lint --strict` and `make format-check` cover lint and formatting. The verifier's own tests run with
 `python3 -m unittest discover -s scripts/ci -p test_typing_indicator_continuity_proof.py`. They use synthetic
 Swift-process outputs to pin rejection of incomplete evidence; they do not prove the Swift behavior themselves.
-Execute only this ticket's test files during implementation verification; the workflow owns its focused gate
-and post-PR CI owns the full suite.
 The xUnit parent directory must exist before running tests (the proof preparation below creates it).
 
 The nine tests cover continuity after 420 ms and advancement at 490/559 ms, the unchanged fade curve and delayed
@@ -88,7 +74,7 @@ its text has no shimmer, and all three dots retain their resting pose before the
 
 ## Assertion-level pre-fix proof
 
-The approved baseline is `6feefb324eea59700dc6d93c06eb1095374efebe`. The controller first runs, through its wrapper:
+The approved baseline is `6feefb324eea59700dc6d93c06eb1095374efebe`. Preparation is:
 
 ```text
 python3 scripts/typing-indicator-continuity-proof.py --prepare --baseline 6feefb324eea59700dc6d93c06eb1095374efebe
@@ -101,20 +87,17 @@ elapsed-time expression. A DEBUG environment marker identifies the fading frame.
 clock too. No origin is passed across branches. `instrumentation.diff` records these edits, and
 `baseline-manifest.json` records source/input hashes. The script refuses to overwrite an existing copy.
 
-A prepared adapter is bound to its package root. **The main worktree's adapter cannot run the baseline copy.** The
-controller must prepare a separate adapter bound to the baseline tree, using its normal dependency setup. The proof
-never falls back to the system Swift shim or overrides package/cache flags.
-With both adapters prepared, the controller records the combined proof using `verify_feature.py run` from the kit
-root, after the workflow has established its prove stamp for the final tree. This is an instruction for the
-controller, not a command executed by the implementation phase:
+A prepared Swift adapter is bound to its package root, so **this tree's adapter cannot run the baseline copy**; the
+baseline tree needs its own adapter, prepared with its normal dependency setup. The proof never falls back to the
+system Swift shim or overrides package/cache flags. With both adapters prepared, the combined proof is, from the
+repository root:
 
 ```text
-python3 .claude/skills/run-ticket-lane/engine/verify_feature.py run subprojects/boards/MSGR/impl MSGR-11.152-IOS --ac 3 --name prove-typing-continuity --cwd /Users/jonathan/Github/ocm_mobileapps_ecom_forge/subprojects/repos/.worktrees/ios-msgr-11-152-ios --timeout 1900 --resource build -- python3 scripts/typing-indicator-continuity-proof.py --prove --baseline 6feefb324eea59700dc6d93c06eb1095374efebe --swift <worktree-adapter> --baseline-swift <baseline-adapter>
+python3 scripts/typing-indicator-continuity-proof.py --prove --baseline 6feefb324eea59700dc6d93c06eb1095374efebe --swift <adapter> --baseline-swift <baseline-adapter>
 ```
 
-Await that exact controller session until its receipt is terminal. Include the receipt in the next acceptance
-brief. A missing or incomplete receipt leaves AC3 unproven even if artifacts exist. No source may change between
-the proof and acceptance; otherwise the controller must run it again.
+It writes its artifacts under `.build/msgr-11-152`. A change to any input source after the run makes the recorded
+hashes stale, so the proof has to run again.
 
 `--prove` selects exactly `TypingIndicatorContinuityTests` on this tree and exactly
 `TypingIndicatorContinuityTests.testReceivePreservesOriginAndAdvancesPhases` on the baseline. It removes each
@@ -122,26 +105,26 @@ execution's prior XML and continuity trace first. It requires all nine named cur
 the retained origin, equal first-fade/last-live phases, and continued shimmer/dot advancement in five measured frames.
 The baseline must fail the three named origin/shimmer/dot assertions and record the fresh origin and reset phases.
 Only then does `proof.json` contain `verified: true` with `scope: green-and-pre-fix-red`, hashes of the current inputs
-and evidence artifacts, and the validated results for both runs. It prints both selections and exit statuses into
-the controller's captured output. A failed rerun replaces a prior verified result with `verified: false`.
+and evidence artifacts, and the validated results for both runs. It prints both selections and exit statuses to
+its output. A failed rerun replaces a prior verified result with `verified: false`.
 
-Preserve `.build/msgr-11-152/{proof.json,green.xml,green-frame-trace.json,green.log,green-run.json,pre-fix.xml,
-pre-fix-frame-trace.json,pre-fix.log,pre-fix-run.json,instrumentation.diff,baseline-manifest.json}` alongside the
-terminal engine receipt. `*-run.json` records the child process's actual status; a timeout leaves `complete: false`.
+The run writes `.build/msgr-11-152/{proof.json,green.xml,green-frame-trace.json,green.log,green-run.json,pre-fix.xml,
+pre-fix-frame-trace.json,pre-fix.log,pre-fix-run.json,instrumentation.diff,baseline-manifest.json}`.
+`*-run.json` records the child process's actual status; a timeout leaves `complete: false`.
 The two XML documents and traces remain distinct, so neither run overwrites the other's evidence.
 
-For diagnosis, the controller can run only the red half:
+For diagnosis, the red half runs alone with:
 
 ```text
 python3 scripts/typing-indicator-continuity-proof.py --pre-fix-red --baseline 6feefb324eea59700dc6d93c06eb1095374efebe --swift <baseline-tree>/.build/gantry-native-runtime/<session>/bin/swift
 ```
 
-Alternatively the controller can execute just
+Equivalently, the baseline adapter can run just
 `test --parallel --num-workers 1 --disable-swift-testing --filter
 TypingIndicatorContinuityTests.testReceivePreservesOriginAndAdvancesPhases --xunit-output
-.build/msgr-11-152/pre-fix.xml` using that adapter, retain its combined output in the main worktree's
-`.build/msgr-11-152/pre-fix.log`, await its terminal status, and call
-`python3 scripts/typing-indicator-continuity-proof.py --verify-red --exit-code <status>` in the main worktree.
+.build/msgr-11-152/pre-fix.xml`, with its combined output kept in this tree's `.build/msgr-11-152/pre-fix.log`;
+`python3 scripts/typing-indicator-continuity-proof.py --verify-red --exit-code <status>` in this tree then
+validates that terminal status.
 Before each direct execution, remove the baseline copy's old `pre-fix.xml` and `continuity-frame-trace.json`;
 `--pre-fix-red` does this automatically.
 
@@ -153,7 +136,7 @@ It also checks the actual trace shows nonzero live elapsed time, equal live/fade
 reset phases. Compilation failure alone cannot satisfy it. Accepted evidence is copied to `pre-fix.xml` and
 `pre-fix-frame-trace.json`, with `proof.json` reporting `verified: true`. Preparation and failed proof attempts leave
 `verified: false`. A successful red-only run is explicitly labelled `scope: pre-fix-red-only` and cannot stand in
-for the combined proof. Green and red execution and validation of their receipts remain controller-owned.
+for the combined proof.
 
 Existing iOS rendering, VoiceOver announcement and spacing suites remain CI regressions. These macOS measurements
 do not claim executed iOS VoiceOver behavior. The receive fixture enters at the post-decryption store boundary;

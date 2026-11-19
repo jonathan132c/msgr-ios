@@ -122,6 +122,7 @@ final class TypingIndicatorContinuityTestHost {
         window.close()
         sleeper.cancelAll()
         TypingIndicatorClock.now = nil
+        try? FileManager.default.removeItem(at: directory)
     }
 
     /// Controller-readable evidence, generated only by an executed test. Dates and phases, never message content.
