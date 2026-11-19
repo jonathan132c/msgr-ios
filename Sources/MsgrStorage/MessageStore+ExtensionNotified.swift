@@ -29,6 +29,23 @@ public extension MessageStore {
         }
     }
 
+    /// MSGR-11.86-IOS: deletes, in one write, every marker whose message is no longer stored (expired, deleted for me,
+    /// reported, or never stored here), so `extension_notified` — which has no timestamp to age rows by — never grows
+    /// past the messages it describes. A marker of a stored message is kept, compared case-insensitively as it is
+    /// written. The app calls this before its first drain, after the launch expiry purge. The extension marks only
+    /// after its message's transaction committed, so a concurrent marker for a stored message is safe: the delete
+    /// sees committed message rows in one write transaction of the WAL database the extension shares.
+    func pruneExtensionNotified() throws(MsgrStorageError) {
+        try write { db in
+            try db.execute(
+                sql: """
+                DELETE FROM extension_notified
+                WHERE message_id NOT IN (SELECT lower(id) FROM messages WHERE id IS NOT NULL)
+                """
+            )
+        }
+    }
+
     /// Re-runs every live observation of this store's database: the extension (another process) may have stored
     /// messages since (`MsgrDatabase.notifyExternalChanges`).
     func notifyExternalChanges() throws(MsgrStorageError) {
