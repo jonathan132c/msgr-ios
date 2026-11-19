@@ -22,8 +22,10 @@ package library). The extension:
    envelope; it skips a call or own-device sync envelope, unacked (only the
    app can act on those), goes on with the later envelopes, and downloads no
    attachment;
-4. rewrites the alert: title = the conversation's title, body = the newest
-   decrypted text ONLY when "Show message text" is stored on and the stored App
+4. rewrites the alert: title = the conversation's title trimmed of surrounding
+   whitespace and newlines, or "Unknown" when absent or blank (MSGR-11.86-IOS,
+   `NotificationPayload.title(from:)`, pinned equal to the app's title rule);
+   body = the newest decrypted text ONLY when "Show message text" is stored on and the stored App
    lock flag is off (the same fail-closed `NotificationPreviewGate` the app
    uses; an extension has no lock controller, so an enabled lock counts as
    requiring authentication), else "New message"; `threadIdentifier` = the
@@ -31,6 +33,9 @@ package library). The extension:
    that conversation through `NotificationRoute` (after unlock under App lock);
 5. marks the message it announced as extension-notified, so the app never posts
    a second banner for it (a stored message it did not name is never marked).
+   At app launch, after deleting expired messages, markers whose message is no
+   longer stored are pruned in one write; markers for stored messages remain
+   (MSGR-11.86-IOS, `MessageStore.pruneExtensionNotified`).
 
 The lock covers only the duplicate check, decrypt and commit: it is released
 before the delivery receipt goes over the network. With the text hidden (App

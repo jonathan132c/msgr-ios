@@ -70,6 +70,11 @@ At every app launch, until done:
   Support into the container: rename when absent (atomic on one volume; across volumes copy to a `.migrating` name, then
   rename, then delete the source), destination wins when both exist, directories merged entry by entry, a half-written
   staging copy discarded and redone. A second run moves nothing. It runs inside the database open, before anything reads.
+  MSGR-11.86-IOS: the cold-launch plaintext purge runs when the attachment store is built, BEFORE this move, so the
+  launch open (`AppEnvironment.openSharedStore`) purges the store's decrypted-temp `tmp/` again right after the move —
+  a dead older process's plaintext under Application Support's `attachments/tmp` never survives into the container
+  past the launch that moved it. Nothing can be using a temp file then (none is exported before the database is open),
+  and sealed files are never touched by either purge.
 - No App Group container (an unentitled or mis-signed build) is `MsgrStorageError.sharedContainerUnavailable` — the
   database does not open — never a silent fallback to Application Support.
 
@@ -89,6 +94,14 @@ generic alert; it never creates one (an empty database there would hide the real
   queued (never acked).
 - GRDB observes only its own connection's writes: the app re-fetches every live observation on foreground
   (`MsgrDatabase.notifyExternalChanges`).
+- `extension_notified` (v18) holds the local id of each message the extension announced, so the app posts no second
+  banner for it. MSGR-11.86-IOS: the app's launch open prunes every marker whose message is no longer in `messages`
+  (`MessageStore.pruneExtensionNotified`, one `DELETE`, after the expiry purge), so the table never outgrows the
+  messages it describes. Markers for stored messages remain: the extension marks only after the message's transaction
+  committed, and the prune sees committed rows in one write transaction, including another process's writes.
+- The rewrite's title follows the app's own rule (MSGR-11.86-IOS): the conversation title trimmed of surrounding
+  whitespace, "Unknown" when absent or blank (`NotificationPayload.title(from:)`, pinned equal to
+  `ConversationPresenter.name` by `NotificationTitleParityTests`); the thread identifier is the same string.
 - Known risk, not yet mitigated: iOS terminates a SUSPENDED app that holds a file lock in a shared container
   (`0xdead10cc`). The app holds the delivery lock only while processing one envelope and SQLite's locks only inside a
   transaction, both while it is running; a suspension mid-transaction is the residual risk (GRDB's suspension support is
