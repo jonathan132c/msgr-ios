@@ -28,6 +28,31 @@ private final class PreviewInputReads: @unchecked Sendable {
     }
 }
 
+/// Counts the extension-notified reads `DeliveryModel` runs, traced on the store's one connection.
+private final class ExtensionNotifiedReads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var reads = 0
+
+    var count: Int {
+        lock.withLock { reads }
+    }
+
+    /// Installs the trace on `fixture`'s one connection. Nonisolated: the trace runs on the database queue, never
+    /// the main actor a closure formed in a `@MainActor` test would be isolated to.
+    nonisolated static func trace(_ fixture: VoIPPushFixture) -> ExtensionNotifiedReads {
+        let reads = ExtensionNotifiedReads()
+        fixture.bob.database.queue.inDatabase { db in
+            db.trace { event in reads.record(String(describing: event)) }
+        }
+        return reads
+    }
+
+    private func record(_ sql: String) {
+        guard sql.contains("SELECT EXISTS (SELECT 1 FROM extension_notified") else { return }
+        lock.withLock { reads += 1 }
+    }
+}
+
 @MainActor
 private extension DeliveryModelCoalescingTests {
     func makeDelivery(
@@ -102,10 +127,15 @@ private extension DeliveryModelCoalescingTests {
         let reads = PreviewInputReads()
         let notifier = RecordingNotifier()
         let delivery = makeDelivery(fixture, notifier: notifier, reads: reads)
+        let extensionReads = ExtensionNotifiedReads.trace(fixture)
 
         let receivedText = try await delivery.handlePush(presentedRemotely: true)
 
         XCTAssertFalse(receivedText, "system rows retain their drain classification")
+        XCTAssertEqual(
+            extensionReads.count, 1,
+            "a coalesced titled row stops after its title lookup, before the extension-notified read"
+        )
         let rows = try fixture.messages.snapshot(conversationID: conversation).messages
         XCTAssertEqual(rows.count, envelopes.count)
         XCTAssertEqual(rows.compactMap(\.systemType), Array(repeating: type, count: envelopes.count))

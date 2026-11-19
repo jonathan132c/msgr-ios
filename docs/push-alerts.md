@@ -82,8 +82,10 @@ so what the extension stored shows at once, exactly once.
 During a push wake, the app coalesces banners by their final display title
 (MSGR-11.97-IOS). Once a title has notified, later rows with that title skip
 preview preparation, including the stored privacy settings and message-text
-reads. Each row still checks extension-notified state and resolves its title,
-including the bounded profile refresh for an untitled conversation. The early
+reads. A row whose conversation has a title stops right after that title
+lookup, before the extension-notified read. An untitled conversation's row
+still checks extension-notified state and waits the bounded profile refresh,
+because its final title is the coalescing key. The early
 check reserves nothing: final admission after preview preparation handles
 overlapping lookups, and only an admitted banner consumes the wake's first
 sound. Undecryptable, Unsupported and Dropped content backlogs keep their first

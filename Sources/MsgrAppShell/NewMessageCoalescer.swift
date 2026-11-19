@@ -32,6 +32,17 @@ struct NewMessageCoalescer: Sendable {
 
     /// Whether `title` could notify now, without reserving it or consuming the wake's first sound. Call `admits`
     /// again after any suspended preparation: another notification may have admitted the title meanwhile.
+    ///
+    /// MSGR-11.97-IOS (the MSGR-4.24-IOS review nit on `DeliveryModel.notifyInBackground`): the nit says a system row
+    /// runs the whole new-text lookup inside the drain's FIFO gate before the coalescer can drop it. It does not —
+    /// `DeliveryCoordinator.process` releases the envelope lock and the gate before it awaits `onNewText`. A coalesced
+    /// titled row now stops right after its title lookup: no extension-notified read and no preview reads (the
+    /// privacy settings and the message text). Deliberately kept, because skipping either would change which banner
+    /// is posted, and no other behaviour may change:
+    /// - the title lookup: the title IS this key;
+    /// - the bounded profile wait for an untitled conversation: the key is the FINAL title, so skipping the wait
+    ///   would coalesce the row under "Unknown" instead of its sender's name (an untitled row is checked after it).
+    /// `admits`, after those suspensions, remains the one authoritative reservation.
     func wouldAdmit(_ title: String) -> Bool {
         wakes == 0 || !notified.contains(title)
     }
