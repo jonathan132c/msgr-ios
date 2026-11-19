@@ -127,9 +127,13 @@ extension InAppBannerUITests {
             abs($0.y - 54) <= 0.25 && $0.opacity >= 0.999
         }.last, "no rendered final placement")
 
-        // onAppear precedes the render transaction. Allow at most two 60 Hz frames of phase difference,
-        // fitting only that start offset, never duration or easing. Expected values come from the HTML.
-        let delay = try XCTUnwrap((-33 ... 33).map { Double($0) / 1000 }.min { left, right in
+        // onAppear precedes the render transaction, and on a loaded simulator the first animated frame can land
+        // a frame or two later. Fit only that start offset, never duration or easing; expected values come from
+        // the HTML. The upper bound is four 60 Hz frames: a passing run fitted 28 ms and the 2026-11-19 nightly
+        // started near 37 ms, so the old two-frame cap left ~8 ms of headroom and flaked. Four frames still
+        // catches an added start delay of roughly 45 ms or more; testRelayArrivalShowsMaraWithin500msAndTapOpens
+        // bounds only gross ingress-to-frame latency (0.5 s including the relay round trip).
+        let delay = try XCTUnwrap((-33 ... 66).map { Double($0) / 1000 }.min { left, right in
             entryError(frames, delay: left) < entryError(frames, delay: right)
         })
         XCTAssertLessThanOrEqual(sqrt(entryError(frames, delay: delay) / Double(frames.count)), 3)
