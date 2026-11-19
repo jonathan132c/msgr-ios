@@ -18,8 +18,10 @@ public enum BackupEnrollmentFailure: Error, Equatable, Sendable {
 
 /// The one transaction of secure-backup setup (MSGR-9.3-IOS): derive `BackupKeys` from the recovery key, register the
 /// auth public key with `PUT /backups/auth`, and ONLY after a 2xx write `backupId`, `backupAuthKey` and
-/// `backupArchiveKey` to the Keychain (`MsgrKeychain`: WhenUnlockedThisDeviceOnly for app-only backup keys,
-/// non-synchronizable).
+/// `backupArchiveKey` to the Keychain (`MsgrKeychain`: WhenUnlockedThisDeviceOnly, non-synchronizable, in the app's
+/// own default access group — MSGR-11.86-IOS: these items are not `KeychainItem.isSharedWithExtension`, so unlike the
+/// registration items and `dbKey` they were never moved to AfterFirstUnlockThisDeviceOnly or into the group the
+/// Notification Service Extension shares).
 ///
 /// Invariants:
 /// - A failed derivation or registration writes nothing; a failed Keychain write deletes all three items (all or
