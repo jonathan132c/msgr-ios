@@ -193,12 +193,10 @@ final class ChatListTypingUITests: XCTestCase {
 
     @MainActor
     private static func launch(typing scenario: String, extra: [String] = []) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "artboard",
             "-msgr-ui-test-typing", scenario,
-        ] + extra
-        app.launch()
+        ] + extra)
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard), "Chats never appeared")
         XCTAssertTrue(
             app.buttons.matching(rowPredicate).firstMatch.waitForExistence(timeout: UIWait.standard),

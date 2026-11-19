@@ -115,7 +115,9 @@ reaction / pin (the peer) or the receiver itself.
   docs/content-schema.md (`typing-started-group` / `typing-stopped-group`, its producer's key order — `groupId` last,
   not sorted). iOS only receives them (decoding is key-order tolerant; pinned through the production
   `EnvelopeProcessor` by TypingGroupVectorTests). The group SENDER piece must reproduce exactly these bytes;
-  MSGR-22.3-DESKTOP's own vector was not checked in when this was written and is compared when it lands.
+  byte identity with msgr-android is proven (TypingGroupVectorTests). Byte identity with MSGR-22.3-DESKTOP is
+  PENDING, blocked on that ticket: msgr-desktop carries no group typing vector yet, so the Desktop comparison skips
+  by name until one lands, and any other bytes then fail it.
 
 ### Calls (MSGR-8.3-IOS)
 
