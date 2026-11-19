@@ -125,8 +125,6 @@ final class DeliveryModel {
     static let pushDrainBudget: Duration = .seconds(20)
     /// How many times one token upload is tried before waiting for the next foreground.
     static let pushTokenAttempts = 5
-    /// The longest a new-text notification waits for the peer's profile (inside the push wake's budget).
-    static let profileWaitBudget: Duration = .seconds(2)
 
     /// `client` carries the device credential (push token routes); `makeParts` opens the database and builds the
     /// coordinator; `authorizer` reads and requests notification permission; `registerForPush` asks the system for an
