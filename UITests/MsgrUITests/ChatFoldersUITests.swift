@@ -212,12 +212,11 @@ final class ChatFoldersUITests: XCTestCase {
 
     @MainActor
     private static func launch(store: String? = nil) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "folders"]
+        var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "folders"]
         if let store {
-            app.launchArguments += ["-msgr-ui-test-store", store]
+            arguments += ["-msgr-ui-test-store", store]
         }
-        app.launch()
+        let app = MsgrLaunch.app(arguments: arguments)
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         XCTAssertTrue(app.buttons["chip-edit-folders"].waitForExistence(timeout: 10), "no Edit folders button")
         return app

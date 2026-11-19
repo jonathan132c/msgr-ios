@@ -12,9 +12,7 @@ final class NotificationSetupUITests: XCTestCase {
 
     @MainActor
     func testTheSetupEntryRequestsTheRealPromptOrReportsTheDecidedState() {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"])
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         XCTAssertFalse(Self.springboardAlert().waitForExistence(timeout: 2), "launch alone showed a permission prompt")
 

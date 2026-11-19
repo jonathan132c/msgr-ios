@@ -1,0 +1,18 @@
+import XCTest
+
+/// Every launch goes through MsgrLaunch; prose such as `XCUIApplication().launch()` in a doc comment is not code.
+final class HelperLaunchUITests: XCTestCase {
+    @MainActor
+    func testHelper() {
+        let app = Self.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        XCTAssertTrue(springboard.exists || app.exists)
+        app.terminate()
+        MsgrLaunch.relaunch(app)
+    }
+
+    @MainActor
+    private static func launch() -> XCUIApplication {
+        MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered"])
+    }
+}

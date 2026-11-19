@@ -180,10 +180,7 @@ final class AddMembersUITests: XCTestCase {
 
     @MainActor
     private static func launch(_ arguments: [String]) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "group"] + arguments
-        app.launch()
-        return app
+        MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "group"] + arguments)
     }
 
     @MainActor

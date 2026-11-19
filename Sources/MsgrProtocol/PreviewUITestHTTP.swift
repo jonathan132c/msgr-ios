@@ -9,6 +9,13 @@
         private var uploaded: Data?
         private var bundle: Data?
         private var submissions: [String: Data] = [:]
+        private var groupSubmission: Data?
+        private var served: [String] = []
+
+        /// Every answered request as method, path and status (never a body), for a fixture's failure message.
+        var servedRoutes: [String] {
+            lock.withLock { served }
+        }
 
         init() {
             PreviewUITestURLProtocol.register(self, host: host)
@@ -41,7 +48,18 @@
             return try MsgrWire.makeDecoder().decode(OutgoingMessageBatch.self, from: bytes)
         }
 
+        func groupBatch() throws -> GroupMessageBatch {
+            guard let bytes = lock.withLock({ groupSubmission }) else { throw URLError(.cannotDecodeContentData) }
+            return try MsgrWire.makeDecoder().decode(GroupMessageBatch.self, from: bytes)
+        }
+
         func response(_ request: URLRequest, body: Data?) -> (Int, Data) {
+            let result = route(request, body: body)
+            lock.withLock { served.append("\(request.httpMethod ?? "?") \(request.url?.path ?? "") \(result.0)") }
+            return result
+        }
+
+        private func route(_ request: URLRequest, body: Data?) -> (Int, Data) {
             lock.withLock {
                 let path = request.url?.path ?? ""
                 if request.httpMethod == "PUT", path == "/v1/keys" {
@@ -53,6 +71,16 @@
                 }
                 if request.httpMethod == "PUT", path.hasPrefix("/v1/messages/"), let body {
                     submissions[String(path.dropFirst("/v1/messages/".count))] = body
+                    return (204, Data())
+                }
+                if request.httpMethod == "PUT", path.hasPrefix("/v1/groups/"), path.hasSuffix("/messages") {
+                    groupSubmission = body
+                    return (200, Data("{}".utf8))
+                }
+                if request.httpMethod == "GET", path == "/v1/messages" {
+                    return (200, Data(#"{"messages":[],"more":false}"#.utf8))
+                }
+                if request.httpMethod == "DELETE", path.hasPrefix("/v1/messages/") {
                     return (204, Data())
                 }
                 return (404, Data())

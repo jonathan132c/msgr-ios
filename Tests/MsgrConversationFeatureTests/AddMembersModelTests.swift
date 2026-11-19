@@ -5,7 +5,7 @@ import XCTest
 
 /// MSGR-6.5-IOS: Add members' model over a scripted seam — one selection across both tabs (AC4), local search with no
 /// request (AC5), the button's states (AC3), one add for the whole selection (AC6), and a 403 vs an offline failure
-/// that both keep the selection (AC7).
+/// that both keep the selection (AC7). MSGR-6.6-IOS also pins local username search and username preservation.
 @MainActor
 final class AddMembersModelTests: XCTestCase {
     private func makeModel(
@@ -78,6 +78,22 @@ final class AddMembersModelTests: XCTestCase {
         XCTAssertFalse(model.isConfirming)
         XCTAssertEqual(model.selection, ["mara", "jonas"], "Cancel dropped the selection")
     }
+}
+
+extension AddMembersModelTests {
+    func testSearchMatchesARecentPeersUsernameWhenItsNameDoesNotMatch() async throws {
+        let (model, _) = await makeModel()
+        let jonas = try XCTUnwrap(model.recents.first { $0.id == "jonas" })
+        XCTAssertEqual(jonas.username, "jreyes.42")
+        XCTAssertFalse(jonas.name.localizedCaseInsensitiveContains("jreyes"), "the name would mask the regression")
+
+        for query in ["jreyes", "JREYES", " \nJrEyEs\t", ".42"] {
+            model.query = query
+            XCTAssertEqual(model.rows.map(\.id), [jonas.id], "username query: \(query)")
+            XCTAssertEqual(model.rows.map(\.name), ["Jonas Reyes"])
+            XCTAssertNil(model.emptyText)
+        }
+    }
 
     func testSearchFiltersBothListsLocallyAndRecordsZeroRequests() async throws {
         let (model, groups) = await makeModel()
@@ -85,16 +101,33 @@ final class AddMembersModelTests: XCTestCase {
         let recorder = try RequestRecorder.start()
         defer { recorder.stop() }
 
-        for text in ["j", "jo", "jon"] {
-            model.query = text
-            _ = model.rows
+        for tab in [AddMembersModel.Tab.recent, .contacts] {
+            model.tab = tab
+            for (query, expected) in [
+                ("j", ["jonas"]),
+                ("jo", ["jonas"]),
+                ("jon", ["jonas"]),
+                ("jreyes", ["jonas"]),
+                ("JREYES", ["jonas"]),
+                (" \njreyes\t", ["jonas"]),
+                ("MARA", ["mara"]),
+                ("zed", []),
+            ] {
+                model.query = query
+                XCTAssertEqual(model.rows.map(\.id), expected, "query: \(query)")
+                XCTAssertEqual(groups.calls, callsAfterLoad, "searching reached the seam")
+                XCTAssertEqual(recorder.count, 0, "searching made a network request")
+            }
+            XCTAssertEqual(model.emptyText, "No one matches \"zed\"")
+
+            let everyone = tab == .recent ? AddMembersPeople.recents : AddMembersPeople.contacts
+            XCTAssertNil(everyone.first { $0.id == "mara" }?.username, "name matching must work without a username")
+            for query in ["", " \n\t"] {
+                model.query = query
+                XCTAssertEqual(model.rows.map(\.id), everyone.map(\.id), "blank search hid candidates")
+                XCTAssertNil(model.emptyText)
+            }
         }
-        XCTAssertEqual(model.rows.map(\.name), ["Jonas Reyes"])
-        model.tab = .contacts
-        XCTAssertEqual(model.rows.map(\.name), ["Jonas Reyes"])
-        model.query = "zed"
-        XCTAssertEqual(model.rows, [])
-        XCTAssertEqual(model.emptyText, "No one matches \"zed\"")
 
         XCTAssertEqual(groups.calls, callsAfterLoad, "searching reached the seam")
         XCTAssertEqual(recorder.count, 0, "searching made a network request")
@@ -104,6 +137,58 @@ final class AddMembersModelTests: XCTestCase {
         XCTAssertEqual(groups.calls, callsAfterLoad, "searching reached the seam after the first await")
     }
 
+    func testAddingKeepsUsernameSearchAndMemberFlagsInBothTabs() async throws {
+        let (model, _) = await makeModel()
+        let recent = try XCTUnwrap(model.recents.first { $0.id == "jonas" })
+        guard case let .matched(contacts) = model.contacts else {
+            return XCTFail("fixture contacts did not load")
+        }
+        let contact = try XCTUnwrap(contacts.first { $0.id == recent.id })
+        model.query = "jreyes"
+        model.toggle(recent.id)
+        for tab in [AddMembersModel.Tab.recent, .contacts] {
+            model.tab = tab
+            let row = try XCTUnwrap(model.rows.first)
+            XCTAssertEqual(row.id, recent.id)
+            XCTAssertTrue(row.isChecked, "username search lost the shared selection")
+            XCTAssertFalse(row.isMember)
+        }
+
+        let adding = try XCTUnwrap(model.confirm())
+        await adding.value
+        XCTAssertEqual(model.added, ["Jonas Reyes"])
+        XCTAssertEqual(model.selectedPeople.first?.username, "jreyes.42")
+        model.addMore()
+        XCTAssertEqual(model.selection, [])
+        XCTAssertEqual(model.memberCount, 249)
+        model.query = "JREYES"
+        for tab in [AddMembersModel.Tab.recent, .contacts] {
+            model.tab = tab
+            XCTAssertEqual(model.rows.map(\.id), [recent.id], "flagging membership lost the username")
+            let row = try XCTUnwrap(model.rows.first)
+            XCTAssertEqual(row.name, recent.name)
+            XCTAssertEqual(row.line, AddMembersPresenter.alreadyMember)
+            XCTAssertTrue(row.isMember)
+            XCTAssertTrue(row.isChecked)
+        }
+        guard case let .matched(joinedContacts) = model.contacts else {
+            return XCTFail("flagging membership lost Contacts")
+        }
+        let joinedRecent = try XCTUnwrap(model.recents.first { $0.id == recent.id })
+        let joinedContact = try XCTUnwrap(joinedContacts.first { $0.id == contact.id })
+        for (joined, original) in [(joinedRecent, recent), (joinedContact, contact)] {
+            XCTAssertEqual(joined.id, original.id)
+            XCTAssertEqual(joined.name, original.name)
+            XCTAssertEqual(joined.username, original.username)
+            XCTAssertEqual(joined.lastMessagedAt, original.lastMessagedAt)
+            XCTAssertTrue(joined.isMember)
+        }
+        model.toggle(recent.id)
+        XCTAssertEqual(model.selection, [], "the added member could be selected again")
+    }
+}
+
+extension AddMembersModelTests {
     func testTheSubtitleCountsThePeopleJustAdded() async {
         let (model, _) = await makeModel()
         model.toggle("mara")

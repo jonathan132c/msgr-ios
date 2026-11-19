@@ -264,10 +264,12 @@ private struct CallPresentationModifier: ViewModifier {
         #if os(iOS)
             content.fullScreenCover(item: binding) { model in
                 CallScreenView(model: model) { calls?.minimize() }
+                    .uiTestInAppBannerProbe()
             }
         #else
             content.sheet(item: binding) { model in
                 CallScreenView(model: model) { calls?.minimize() }
+                    .uiTestInAppBannerProbe()
             }
         #endif
     }

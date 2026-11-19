@@ -60,9 +60,7 @@ final class ConversationReactionUITests: XCTestCase {
 
     @MainActor
     private func openConversation(fixture: String = "conversation") -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture])
         waitForElement("chat-row-mara-okafor", in: app, hittable: true).tap()
         waitForElement("conversation-title", in: app)
         waitForElement("message-body-\(Self.messageID)", in: app, hittable: true)
