@@ -193,9 +193,7 @@ final class ChatListUITests: XCTestCase {
 
     @MainActor
     private static func launch(fixture: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture])
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         let firstRow = app.buttons.matching(rowPredicate).firstMatch
         XCTAssertTrue(firstRow.waitForExistence(timeout: 10), "no conversation row appeared")

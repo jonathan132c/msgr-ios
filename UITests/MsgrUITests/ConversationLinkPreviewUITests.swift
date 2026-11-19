@@ -129,16 +129,15 @@ final class ConversationLinkPreviewUITests: XCTestCase {
 
     @MainActor
     private static func launch(mode: String, store: String?, chats: String = "conversation-links") -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        var arguments = [
             "-msgr-ui-test-keychain", "registered",
             "-msgr-ui-test-chats", chats,
             "-msgr-ui-test-link-preview", mode,
         ]
         if let store {
-            app.launchArguments += ["-msgr-ui-test-store", store]
+            arguments += ["-msgr-ui-test-store", store]
         }
-        app.launch()
+        let app = MsgrLaunch.app(arguments: arguments)
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
         row.tap()

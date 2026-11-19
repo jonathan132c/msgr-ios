@@ -1,0 +1,31 @@
+{
+  "phase": "after",
+  "suites": [
+    "MsgrUITests/ConversationScrollingUITests",
+    "MsgrUITests/ConversationRelayoutUITests"
+  ],
+  "status": 0,
+  "startedAt": "2026-11-13T09:25:13+00:00",
+  "volume": {
+    "lines": 0,
+    "seconds": 1252.7,
+    "linesPerSecond": 0.0,
+    "peakLinesInOneSecond": 0,
+    "nonDebugLines": 0,
+    "nonDebugLinesPerSecond": 0.0,
+    "nonDebugPeakLinesInOneSecond": 0,
+    "nonDebugBySenderImage": {},
+    "bySubsystem": {},
+    "bySenderImage": {},
+    "byMessageType": {},
+    "bySenderImageAndMessageType": {}
+  },
+  "tests": {
+    "result": "Passed",
+    "totalTestCount": 11,
+    "passedTests": 11,
+    "failedTests": 0,
+    "skippedTests": 0
+  },
+  "crashReports": []
+}

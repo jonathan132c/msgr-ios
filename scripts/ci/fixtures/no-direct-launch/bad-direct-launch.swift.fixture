@@ -1,0 +1,22 @@
+import XCTest
+// A comment naming XCUIApplication().launch() is prose, never a finding.
+final class DirectLaunchUITests: XCTestCase {
+    func testDirect() {
+        XCUIApplication().launch()
+    }
+
+    func testSelfBuilt() {
+        _ = Self.launch()
+    }
+
+    private static func launch() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-msgr-ui-test-keychain", "registered"]
+        app.launch()
+        return app
+    }
+
+    func testRelaunch(app: XCUIApplication) {
+        app.terminate(); app.launch()
+    }
+}

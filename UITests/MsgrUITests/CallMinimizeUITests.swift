@@ -136,12 +136,10 @@ final class CallMinimizeUITests: XCTestCase {
     /// Launches over the call fixture and places the call from the conversation's production action.
     @MainActor
     private static func openCall(video: Bool) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
             "-msgr-ui-test-call", "relay", "-msgr-ui-test-camera", "granted",
-        ]
-        app.launch()
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
         row.tap()

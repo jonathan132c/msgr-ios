@@ -161,9 +161,7 @@ final class ContactProfileUITests: XCTestCase {
     /// AC5's guard: a group's header still opens Group info, never the contact profile.
     @MainActor
     func testAGroupHeaderNeverOpensTheContactProfile() {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "group"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "group"])
         let row = app.buttons["chat-row-tenants-union-group"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the group's chat row never appeared")
         row.tap()
@@ -179,12 +177,10 @@ final class ContactProfileUITests: XCTestCase {
 
     @MainActor
     private static func openProfile(fixture: String = "known") -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
             "-msgr-ui-test-contact-profile", fixture,
-        ]
-        app.launch()
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
         row.tap()

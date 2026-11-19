@@ -161,9 +161,9 @@ final class ConversationLinkUITests: XCTestCase {
 
     @MainActor
     private static func openConversation() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation-links"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation-links",
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
         row.tap()

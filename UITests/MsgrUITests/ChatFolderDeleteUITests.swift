@@ -214,10 +214,10 @@ final class ChatFolderDeleteUITests: XCTestCase {
     private static func launch(
         undoWindowSeconds: Int = ChatFolderDeleteUITests.longUndoWindowSeconds
     ) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "folders"]
-        app.launchArguments += ["-msgr-ui-test-folder-undo-window", String(undoWindowSeconds)]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "folders",
+            "-msgr-ui-test-folder-undo-window", String(undoWindowSeconds),
+        ])
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         XCTAssertTrue(app.buttons["chip-edit-folders"].waitForExistence(timeout: 10), "no Edit folders button")
         XCTAssertTrue(app.buttons["chat-row-note-to-self"].waitForExistence(timeout: 10), "the chats never loaded")

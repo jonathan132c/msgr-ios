@@ -162,11 +162,9 @@ final class ConversationMessageMotionUITests: XCTestCase {
 private extension ConversationMessageMotionUITests {
     /// The scroll fixture opened on Mara's chat, as `ConversationScrollingScreen.open()` does, plus `extraArguments`.
     static func openScrollFixture(extraArguments: [String]) -> ConversationScrollingScreen {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation", "-msgr-ui-test-scroll",
-        ] + extraArguments
-        app.launch()
+        ] + extraArguments)
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), "Mara's chat row never appeared")
         row.tap()
@@ -239,27 +237,22 @@ private extension ConversationMessageMotionUITests {
         return nil
     }
 
-    /// The id and frame of the message body labelled `text`, from one accessibility snapshot (nil while absent or
-    /// while the snapshot fails; a failed snapshot is paced, as `ConversationScrollingScreen.waitForLayout` does).
+    /// The id and frame of the message body labelled `text`, from one snapshot of the message list's own subtree —
+    /// never the whole tree (MSGR-24.2-IOS, `ConversationTree`) — nil while absent or while the snapshot fails; a
+    /// failed snapshot is paced, as `ConversationScrollingScreen.waitForLayout` does.
     static func body(_ text: String, in app: XCUIApplication) -> (id: String, frame: CGRect)? {
-        guard let root = try? app.snapshot() else {
+        guard let root = ConversationTree.messageList(in: app) else {
             RunLoop.current.run(until: Date().addingTimeInterval(ConversationScrollingScreen.failedSnapshotPause))
             return nil
         }
-        var stack: [any XCUIElementSnapshot] = [root]
+        let list = root.frame
         var found: (id: String, frame: CGRect)?
-        var list: CGRect?
-        while let node = stack.popLast() {
-            stack.append(contentsOf: node.children)
-            if node.identifier == "conversation-messages", node.elementType == .scrollView {
-                list = node.frame
-            }
+        for node in ConversationTree.nodes(root) {
             if node.identifier.hasPrefix(bodyPrefix), node.label == text, node.frame.height > 0 {
                 found = (String(node.identifier.dropFirst(bodyPrefix.count)), node.frame)
             }
         }
-        guard let found, let list,
-              found.frame.minY >= list.minY - 1, found.frame.maxY <= list.maxY + 1 else { return nil }
+        guard let found, found.frame.minY >= list.minY - 1, found.frame.maxY <= list.maxY + 1 else { return nil }
         return found
     }
 
