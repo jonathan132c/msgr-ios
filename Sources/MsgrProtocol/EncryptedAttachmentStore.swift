@@ -185,8 +185,8 @@ public final class EncryptedAttachmentStore: Sendable {
 
     /// Deletes every decrypted temp file under `tmp/`, including those a crash, kill or jetsam left behind while a
     /// viewer was open (only `closeTemp` deletes one otherwise, and iOS never purges the container). The shell
-    /// calls it once at cold launch, before any viewer exists; the next `exportProtectedTemp` recreates the directory.
-    /// Sealed files are untouched.
+    /// calls it at cold launch and again after migrating legacy attachments (MSGR-11.86-IOS), before any viewer
+    /// exists; the next `exportProtectedTemp` recreates the directory. Sealed files are untouched.
     public func purgeTemporary() {
         try? FileManager.default.removeItem(at: temporary)
     }

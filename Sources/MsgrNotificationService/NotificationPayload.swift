@@ -17,6 +17,15 @@ public enum NotificationPayload {
     /// The title of a conversation without one (the app's `ConversationPresenter.name(nil)`; pinned equal by tests).
     public static let untitled = "Unknown"
 
+    /// MSGR-11.86-IOS: the title a notification shows for a stored conversation title — trimmed of surrounding
+    /// whitespace and newlines, `untitled` when absent or blank. The app's banner names a conversation by
+    /// `ConversationPresenter.name`, which this module cannot import; NotificationTitleParityTests pins the two equal,
+    /// so the extension's rewrite and the app's own banner can never title (or thread) the same message differently.
+    public static func title(from stored: String?) -> String {
+        let trimmed = stored?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? untitled : trimmed
+    }
+
     /// True for the relay's alert push: the versioned marker AND an OS alert. A silent or control push is not one.
     public static func isRemoteAlert(_ userInfo: [AnyHashable: Any]) -> Bool {
         guard userInfo[remoteAlertMarker] as? Bool == true,
