@@ -107,26 +107,3 @@ struct MessageRowGrow: Layout {
         )
     }
 }
-
-/// MSGR-21.2-IOS: the typing row fading out before a received bubble (`typing-out`: opacity 1 → 0, 6 pt upward, 140 ms
-/// ease-in; under Reduce Motion a fade only). It exists only while `ConversationModel.typingFade` runs, and is hidden
-/// from VoiceOver: the peer is no longer typing, so `conversation-typing` is gone at once.
-struct TypingFadeOutView: View {
-    let fade: TypingFade
-
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-
-    var body: some View {
-        let reduced = MessageMotion.isReduced(system: systemReduceMotion)
-        TimelineView(.animation) { context in
-            let pose = MessageMotion.typingFadePose(
-                elapsed: context.date.timeIntervalSince(fade.start),
-                reduced: reduced
-            )
-            TypingIndicatorView(text: fade.text)
-                .opacity(pose.opacity)
-                .offset(y: pose.offsetY)
-        }
-        .accessibilityHidden(true)
-    }
-}
