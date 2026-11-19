@@ -26,6 +26,8 @@ class GatePlan(unittest.TestCase):
         for required in ['swiftlint lint --strict', 'bash scripts/lint-selftest.sh',
                          'swiftformat" --lint .', 'scripts/ci/format-portability.py --self-test',
                          'scripts/ci/format-portability.py\n', 'scripts/check_info_plist.sh App/Info.plist',
+                         # MSGR-24.2-IOS: a direct XCUIApplication launch fails the gate.
+                         'scripts/ci/no-direct-launch.py --self-test', 'scripts/ci/no-direct-launch.py\n',
                          'scripts/ci/coverage.py --report', 'scripts/ci/coverage.py --self-test']:
             self.assertIn(required, commands)
         self.assertLess(commands.index('rm -rf'), commands.index('xcodebuild build-for-testing'))

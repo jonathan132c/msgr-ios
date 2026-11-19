@@ -355,7 +355,7 @@ public final class PeerProfileStore: Sendable {
         }
     }
 
-    private func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+    func read<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
         do {
             return try database.queue.read(body)
         } catch let error as MsgrStorageError {

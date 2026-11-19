@@ -50,11 +50,9 @@ struct ConversationScrollingScreen {
     let app: XCUIApplication
 
     static func open(file: StaticString = #filePath, line: UInt = #line) -> ConversationScrollingScreen {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation", "-msgr-ui-test-scroll",
-        ]
-        app.launch()
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared", file: file, line: line)
         row.tap()
@@ -110,42 +108,26 @@ struct ConversationScrollingScreen {
         )
     }
 
-    /// One accessibility snapshot's layout, or nil while the screen's elements are not all there.
+    /// The screen's layout from scoped reads (MSGR-24.2-IOS: the message list's subtree plus the chrome around it,
+    /// never a whole-tree snapshot — `ConversationTree`), or nil while the screen's elements are not all there. The
+    /// reads are a few round trips apart, so a layout read mid-motion can mix two instants; every caller already waits
+    /// for agreeing reads (`settled`) or a condition on a resting layout (`waitForLayout`).
     func snapshotLayout() -> ConversationLayout? {
-        guard let root = try? app.snapshot() else { return nil }
-        var list: CGRect?
-        var composerBar: CGRect?
-        var header: CGRect?
-        var keyboard: CGRect?
-        var bodies: [String: CGRect] = [:]
-        var stack: [any XCUIElementSnapshot] = [root]
-        while let node = stack.popLast() {
-            stack.append(contentsOf: node.children)
-            switch node.identifier {
-            case "conversation-messages" where node.elementType == .scrollView:
-                list = node.frame
-            case "conversation-composer-bar":
-                composerBar = node.frame
-            case "conversation-back":
-                header = node.frame
-            default:
-                let prefix = "message-body-"
-                if node.identifier.hasPrefix(prefix) {
-                    bodies[String(node.identifier.dropFirst(prefix.count))] = node.frame
-                }
-            }
-            // Only an ON-SCREEN keyboard: after a dismissal the simulator can keep the keyboard element in the tree,
-            // parked below the window, so `exists` alone does not mean it is up (measured on iOS 17.5).
-            if node.elementType == .keyboard, node.frame.height > 0, node.frame.minY < root.frame.maxY - 1 {
-                keyboard = node.frame
-            }
+        guard let chrome = ConversationTree.chrome(in: app), let root = ConversationTree.messageList(in: app) else {
+            return nil
         }
-        guard let list, let composerBar, let header else { return nil }
+        let list = root.frame
+        var bodies: [String: CGRect] = [:]
+        let prefix = "message-body-"
+        for node in ConversationTree.nodes(root) where node.identifier.hasPrefix(prefix) {
+            bodies[String(node.identifier.dropFirst(prefix.count))] = node.frame
+        }
         let fullyVisible = bodies.filter { _, frame in
             frame.height > 0 && frame.minY >= list.minY - 1 && frame.maxY <= list.maxY + 1
         }
         return ConversationLayout(
-            list: list, composerBar: composerBar, header: header, keyboard: keyboard, window: root.frame,
+            list: list, composerBar: chrome.composerBar, header: chrome.header, keyboard: chrome.keyboard,
+            window: chrome.window,
             visible: Self.history(fullyVisible), bodies: fullyVisible,
             newestFrame: bodies["\(Self.historyPrefix)\(Self.newest)"]
         )

@@ -10,11 +10,9 @@ final class FindContactsUITests: XCTestCase {
 
     @MainActor
     private static func openFindContacts(_ mode: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty", "-msgr-ui-test-contacts", mode,
-        ]
-        app.launch()
+        ])
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.buttons["chats-new-message"].tap()
         let entry = app.buttons["new-message-find-contacts"]

@@ -209,10 +209,10 @@ final class ChatFolderChipMenuUITests: XCTestCase {
 
     @MainActor
     private static func launch() -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "folders"]
-        app.launchArguments += ["-msgr-ui-test-folder-undo-window", String(undoWindowSeconds)]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "folders",
+            "-msgr-ui-test-folder-undo-window", String(undoWindowSeconds),
+        ])
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         XCTAssertTrue(app.buttons["chip-folder-Family"].waitForExistence(timeout: 10), "the folder chips never loaded")
         XCTAssertTrue(app.buttons["chat-row-note-to-self"].waitForExistence(timeout: 10), "the chats never loaded")

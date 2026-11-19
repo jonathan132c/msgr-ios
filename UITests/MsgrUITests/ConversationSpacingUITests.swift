@@ -84,9 +84,7 @@ final class ConversationSpacingUITests: XCTestCase {
 
     @MainActor
     private static func openConversation(fixture: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", fixture])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
         row.tap()
@@ -132,13 +130,13 @@ final class ConversationSpacingUITests: XCTestCase {
         )
     }
 
+    /// From the message list's own subtree (bubbles, system rows and the typing line all live in it), never a
+    /// whole-tree snapshot (MSGR-24.2-IOS, `ConversationTree`).
     @MainActor
     private static func frames(in app: XCUIApplication) -> [String: CGRect]? {
-        guard let root = try? app.snapshot() else { return nil }
+        guard let root = ConversationTree.messageList(in: app) else { return nil }
         var frames: [String: CGRect] = [:]
-        var stack: [any XCUIElementSnapshot] = [root]
-        while let node = stack.popLast() {
-            stack.append(contentsOf: node.children)
+        for node in ConversationTree.nodes(root) {
             let identifier = node.identifier
             let tracked = identifier.hasPrefix("message-bubble-") || identifier.hasPrefix("message-system-")
                 || identifier == typing

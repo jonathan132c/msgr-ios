@@ -1,0 +1,13 @@
+MSGR-24.2-IOS app-process log volume (log stream --level debug, process == "Msgr")
+before: suites MsgrUITests/ConversationScrollingUITests, MsgrUITests/ConversationRelayoutUITests; xcodebuild exit 0; tests {'result': 'Passed', 'totalTestCount': 11, 'passedTests': 11, 'failedTests': 0, 'skippedTests': 0}
+before: all levels 1089388 lines in 1274.5 s = 854.8 lines/s, peak 8664 in one second
+before: without debug 510709 lines = 400.7 lines/s, peak 4021 in one second; producers {'XCTAutomationSupport': 342172, 'UIKitCore': 122486, 'UIAccessibility': 41470, 'UIKit': 1836, 'RunningBoardServices': 586, 'libxpc.dylib': 333, 'DataDeliveryServices': 329, 'FrontBoardServices': 172, 'MobileAsset': 148, 'libsystem_containermanager.dylib': 132, 'UserActivity': 126, 'SoftwareUpdateCoreConnect': 124, 'RemoteTextInput': 107, 'XCTTargetBootstrap': 99, 'Network': 99}
+before: top non-debug producer XCTAutomationSupport; subsystems {'com.apple.defaults': 423210, 'com.apple.dt.xctest': 342271, 'com.apple.UIKit': 133297, 'com.apple.CFBundle': 112329, 'com.apple.Accessibility': 46509}
+before: crash reports during the run: 0 (0 naming the logging-volume quarantine)
+after: suites MsgrUITests/ConversationScrollingUITests, MsgrUITests/ConversationRelayoutUITests; xcodebuild exit 0; tests {'result': 'Passed', 'totalTestCount': 11, 'passedTests': 11, 'failedTests': 0, 'skippedTests': 0}
+after: all levels 0 lines in 1252.7 s = 0.0 lines/s, peak 0 in one second
+after: without debug 0 lines = 0.0 lines/s, peak 0 in one second; producers {}
+after: top non-debug producer none; subsystems {}
+after: crash reports during the run: 0 (0 naming the logging-volume quarantine)
+change: without debug 400.7 -> 0.0 lines/s (peak 4021 -> 0); all levels 854.8 -> 0.0 lines/s
+reproduction: the quarantine crash did not reproduce in the captured runs; the mitigation is applied on the crash reports' reading (MSGR-24.2-IOS Task 2) and the rates above are the measure

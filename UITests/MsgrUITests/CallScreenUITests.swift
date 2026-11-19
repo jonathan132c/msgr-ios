@@ -175,12 +175,10 @@ final class CallScreenUITests: XCTestCase {
 
     @MainActor
     private static func openCall(pair: String, video: Bool = false, camera: String = "granted") -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments += [
+        let app = MsgrLaunch.app(arguments: [
             "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation", "-msgr-ui-test-call", pair,
             "-msgr-ui-test-camera", camera,
-        ]
-        app.launch()
+        ])
         let row = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row never appeared")
         row.tap()

@@ -160,7 +160,8 @@ public struct ShellView: View {
                             makeNotifications: notificationsFactory,
                             makeLinkedDevices: linkedDevicesFactory,
                             makeSecureBackups: secureBackupsFactory,
-                            callHistory: callHistory
+                            callHistory: callHistory,
+                            inAppBanner: delivery?.inAppBanner
                         )
                         .overlay(alignment: .top) {
                             if let groupJoin {
@@ -172,12 +173,17 @@ public struct ShellView: View {
                             }
                         }
                     }
+                    // MSGR-19.2-IOS: the one foreground banner, inside the app-lock gate and above the tabs.
+                    .modifier(InAppBannerHost(
+                        delivery: delivery, calls: calls, requiresAuthentication: appLock?.requiresAuthentication
+                    ))
                     .callPresentation(calls)
                     .task { await calls?.start() }
                 }
             }
         }
         .onChange(of: scenePhase) { _, phase in
+            delivery?.sceneActivity(phase == .active)
             switch phase {
             case .active:
                 retryLaunch()
@@ -300,6 +306,9 @@ public struct ShellView: View {
     /// and the last URL a tapped message link handed to the browser (`UITestOpenURLProbe`, MSGR-5.11-IOS).
     @ViewBuilder private var uiTestProbe: some View {
         #if DEBUG
+            if UITestInAppBanner.isRequested {
+                UITestInAppBannerProbe()
+            }
             if let file = UITestAttachmentProbe.seededViewOncePhoto {
                 UITestAttachmentProbeView(file: file)
             }

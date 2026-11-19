@@ -14,9 +14,9 @@ final class MessageRequestUITests: XCTestCase {
     /// sent to a stranger).
     @MainActor
     func testTheRequestRowOpensTheRequestsListAndTheRequestShowsAcceptBlockReport() {
-        let app = XCUIApplication()
-        app.launchArguments += ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "artboard"]
-        app.launch()
+        let app = MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "artboard",
+        ])
         let requestRow = app.buttons["chats-message-request"]
         XCTAssertTrue(requestRow.waitForExistence(timeout: 10), "the request row is missing")
         XCTAssertTrue(app.buttons["chat-row-mara-okafor"].exists, "the chat list did not load")
