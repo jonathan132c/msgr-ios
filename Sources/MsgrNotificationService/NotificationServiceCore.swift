@@ -49,7 +49,7 @@
             }
             let run = ExtensionDelivery(environment: environment)
             pending.begin(delivery: delivery, run: run)
-            Task {
+            let task = Task {
                 switch await run.run() {
                 case let .rewrite(rewrite):
                     delivery.deliver(rewrite)
@@ -59,14 +59,24 @@
                     delivery.deliverOriginal()
                 }
             }
+            pending.track(task)
         }
 
         override open func serviceExtensionTimeWillExpire() {
-            let (delivery, run) = pending.take()
-            delivery?.deliverOriginal()
-            if let run {
-                Task { await run.stop() }
+            // Reserve atomically BEFORE scheduling: a late rewrite/silent result cannot overtake expiry.
+            let (reserved, run) = pending.takeOriginal()
+            guard let original = reserved else { return }
+            let suspend = environment.suspendDatabase
+            Task {
+                await run?.stop()
+                suspend()
+                original.deliverOriginal()
             }
+        }
+
+        /// Terminal signal for package tests, including a drain released after expiry already delivered its alert.
+        func waitForDelivery() async {
+            await pending.task?.value
         }
     }
 
@@ -75,6 +85,15 @@
         private let lock = NSLock()
         private var delivery: OneShotDelivery?
         private var run: ExtensionDelivery?
+        private var running: Task<Void, Never>?
+
+        var task: Task<Void, Never>? {
+            lock.withLock { running }
+        }
+
+        func track(_ task: Task<Void, Never>) {
+            lock.withLock { running = task }
+        }
 
         func begin(delivery: OneShotDelivery, run: ExtensionDelivery) {
             lock.withLock {
@@ -83,13 +102,13 @@
             }
         }
 
-        func take() -> (OneShotDelivery?, ExtensionDelivery?) {
+        func takeOriginal() -> (OneShotDelivery?, ExtensionDelivery?) {
             lock.withLock {
                 defer {
                     delivery = nil
                     run = nil
                 }
-                return (delivery, run)
+                return (delivery?.reserveOriginal(), run)
             }
         }
     }
@@ -108,6 +127,12 @@
 
         func deliverOriginal() {
             take()?(original)
+        }
+
+        /// Removes the handler from competing completions while retaining it for ordered expiry delivery.
+        func reserveOriginal() -> OneShotDelivery? {
+            guard let reserved = take() else { return nil }
+            return OneShotDelivery(original: original, handler: reserved)
         }
 
         /// MSGR-4.24-IOS: an empty content — no title, body, sound, badge or `userInfo` — which iOS does not display.

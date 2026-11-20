@@ -266,6 +266,7 @@ public final class ConversationStore: Sendable {
                     a.file_name AS latest_file_name
                 FROM (
                     SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
+                        COALESCE(c.muted, 0) AS muted, COALESCE(c.blocked, 0) AS blocked,
                         (SELECT m.id FROM messages m WHERE m.conversation_id = c.id
                          ORDER BY m.timestamp DESC, m.rowid DESC LIMIT 1) AS latest_id,
                         \(MessageStore.verifiedSQL) AS is_verified,
@@ -295,12 +296,29 @@ public final class ConversationStore: Sendable {
                 draft: row["draft"],
                 latestAttachment: latestAttachment(row),
                 isVerified: row["is_verified"],
-                avatar: avatars.resolve(db, row)
+                avatar: avatars.resolve(db, row),
+                isMuted: row["muted"],
+                isBlocked: row["blocked"]
             )
         }
     }
 
-    /// The `WHERE` clause (or "") and its arguments for `query`'s unread, folder and search filters.
+    /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
+    /// `.writeFailed`.
+    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
+        do {
+            return try database.queue.write(body)
+        } catch let error as MsgrStorageError {
+            throw error
+        } catch {
+            throw .writeFailed
+        }
+    }
+}
+
+extension ConversationStore {
+    /// The `WHERE` clause (or "") and its arguments for `query`'s unread, folder and search filters. (Moved out of the
+    /// class body, unchanged, for its type_body_length when MSGR-22.4-IOS added the muted / blocked flags.)
     private static func predicates(for query: ChatListQuery) -> (String, StatementArguments) {
         var predicates: [String] = []
         var arguments: StatementArguments = []
@@ -322,20 +340,6 @@ public final class ConversationStore: Sendable {
         return (predicates.isEmpty ? "" : "WHERE " + predicates.joined(separator: " AND "), arguments)
     }
 
-    /// Runs `body` in one write transaction; a `MsgrStorageError` it throws passes through, anything else is
-    /// `.writeFailed`.
-    func write<T>(_ body: (Database) throws -> T) throws(MsgrStorageError) -> T {
-        do {
-            return try database.queue.write(body)
-        } catch let error as MsgrStorageError {
-            throw error
-        } catch {
-            throw .writeFailed
-        }
-    }
-}
-
-extension ConversationStore {
     /// `text` with LIKE's wildcards and the escape character escaped, so it matches only itself.
     static func escapeLike(_ text: String) -> String {
         var escaped = ""

@@ -1,9 +1,32 @@
 import MsgrAPI
+import MsgrProtocol
 import MsgrSettingsFeature
 
 /// `DeliveryModel`'s stateless foreground and token-retry helpers (moved out of DeliveryModel.swift, unchanged, for its
 /// length limit when MSGR-20.8-IOS added the in-app incoming cue). Nothing here logs.
 extension DeliveryModel {
+    /// How long a push wake's drain may run: headroom inside the ~30 s iOS gives a content-available wake.
+    static let pushDrainBudget: Duration = .seconds(20)
+    /// How many times one token upload is tried before waiting for the next foreground.
+    static let pushTokenAttempts = 5
+
+    /// Awaitable completion, including socket.stop; nil parts need no grace because no socket exists.
+    func finishBackgroundGrace(sleep: @escaping UploadBackoff.Sleeper) async -> Bool {
+        guard let coordinator = parts?.coordinator else { return true }
+        return await coordinator.enterBackground(sleep: sleep)
+    }
+
+    /// Expiry stops further envelopes without waiting for an outstanding network response.
+    func stopBackgroundDelivery() async {
+        guard let coordinator = parts?.coordinator else { return }
+        await coordinator.stopBackgroundWork()
+    }
+
+    /// A wake's expiry must not cancel the scene's independently protected socket grace.
+    func stopProtectedPushDrain() async {
+        await parts?.coordinator.stopDrain()
+    }
+
     /// The first-foreground permission request: only while undetermined, so a decided choice (an upgraded build-8
     /// account's included) is never re-requested.
     nonisolated static func requestIfUndetermined(_ authorizer: any NotificationAuthorizing) async {

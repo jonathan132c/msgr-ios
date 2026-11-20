@@ -58,6 +58,8 @@ struct AppEnvironment: Sendable {
     /// The one in-flight set every `AttachmentDownloader` shares (delivery's and each conversation screen's), so
     /// overlapping download passes fetch each file once.
     let attachmentDownloads = AttachmentDownloadClaims()
+    /// MSGR-22.4-IOS: the ONE typing state, fed by `makeDeliveryParts`, read by the Chats and conversation seams.
+    let typing = TypingState()
     /// The cross-process lock live delivery processes every envelope under (MSGR-4.21-IOS); nil without the container.
     var deliveryLock: CrossProcessLock? = AppEnvironment.makeDeliveryLock()
 
@@ -170,7 +172,8 @@ struct AppEnvironment: Sendable {
                     folderUndoWindow: UITestLaunchMode.folderUndoWindow() ?? FolderStore.undoWindow,
                     usernameResolver: resolver,
                     contactDiscovery: UITestLaunchMode.contactDiscovery(),
-                    openSystemSettings: {}
+                    openSystemSettings: {},
+                    typing: UITestChatListTyping.seam(environment: self)
                 )
             }
         #endif
@@ -180,7 +183,7 @@ struct AppEnvironment: Sendable {
             usernameResolver: resolver,
             contactDiscovery: makeContactDiscovery(credential: credential),
             openSystemSettings: { Self.openSystemSettings() },
-            groupCreator: groups
+            groupCreator: groups, typing: makeChatListTyping()
         )
     }
 
@@ -195,10 +198,8 @@ struct AppEnvironment: Sendable {
     /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use, and
     /// safety numbers come from `LiveSafetyNumbers` (MSGR-2.7-IOS) for the same credential. A DEBUG UI-test launch
     /// gets no-op messaging (it never reaches a server), the fixture's pinned safety number (`FixtureSafetyNumbers`:
-    /// no identity is computed) and, with the conversation fixture, the
-    /// fixture's clock, calendar and a 24-hour locale (en_GB), so times read 13:58 / 14:02 / 14:06 and Mara's typing
-    /// row stays up. Receiving is
-    /// `makeDelivery` (MSGR-4.7-IOS), which writes into the same database the screen observes.
+    /// no identity is computed) and, with the conversation fixture, the fixture's clock, calendar and 24-hour en_GB
+    /// locale (13:58 / 14:02 / 14:06; Mara's stored typing row stays up). Receiving is `makeDelivery` (MSGR-4.7-IOS).
     @MainActor
     func makeConversation(conversationID: String, credential: DeviceCredential) -> ConversationModel {
         let launchDatabase = database
@@ -257,7 +258,7 @@ struct AppEnvironment: Sendable {
             attachments: attachments,
             recorder: Self.makeRecorder(),
             safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential),
-            groups: live
+            groups: live, typing: makeConversationTyping() // MSGR-22.4-IOS: the Chats tab's typing state.
         )
     }
 

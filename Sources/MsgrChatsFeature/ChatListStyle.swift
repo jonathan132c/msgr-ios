@@ -73,6 +73,24 @@ enum ChatListStyle {
     static let verified = MsgrColor.accent
     static let verifiedIconSize = MsgrMetric.verifiedIconSize
 
+    // MARK: Typing in the chat list (design/msgr/ChatListTyping.dc.html, MSGR-22.4-IOS)
+
+    /// The typing line replacing the preview: accent text at 15 pt weight 500 (`.row-typing`).
+    static let typingText = MsgrColor.accent
+    /// The three dots: accent circles, 4 pt, radius 2, 3 pt apart, rising 3 pt on the bounce.
+    static let typingDot = MsgrColor.accent
+    static let typingDotSize = MsgrMetric.chatListTypingDotSize
+    static let typingDotRadius = MsgrMetric.chatListTypingDotRadius
+    static let typingDotGap = MsgrMetric.chatListTypingDotGap
+    static let typingDotRise = MsgrMetric.chatListTypingDotRise
+    /// The preview ↔ typing swap starts this far below its place (`swap-in`).
+    static let typingSwapOffset = MsgrMetric.chatListTypingSwapOffset
+
+    /// The typing line's face (Hanken 500, 15 pt).
+    static var typingFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyMedium, size: bodySize)
+    }
+
     // MARK: Floating New message button
 
     static let fabFill = MsgrColor.accent
