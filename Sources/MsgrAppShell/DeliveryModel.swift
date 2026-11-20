@@ -41,7 +41,7 @@ protocol NewMessageNotifying: Sendable {
 ///   notifies (not yet fetched, a locked first contact) keeps the relay's alert, which the extension shows on failure.
 /// - MSGR-4.21-IOS: a message the Notification Service Extension already announced (`extension_notified`) gets no
 ///   banner here; each foreground re-fetches every live observation, since the extension writes from another process.
-/// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopPushDrain` (background-task expiry) ends it
+/// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopProtectedPushDrain` (task expiry) ends it
 ///   early; either way what was stored is reported and the rest stays queued for the next drain.
 /// - An incoming attachment message is a new message like a text ("New message" only); its files are downloaded by
 ///   `AttachmentDownloader` only after the envelope was acked — after a socket frame's ack frame was sent
@@ -121,13 +121,6 @@ final class DeliveryModel {
     /// The last foreground's re-read of what another process stored (MSGR-4.21-IOS), for callers that must wait for it.
     @ObservationIgnored private(set) var externalRefresh: Task<Void, Never>?
 
-    /// How long a push wake's drain may run: headroom inside the ~30 s iOS gives a content-available wake.
-    static let pushDrainBudget: Duration = .seconds(20)
-    /// How many times one token upload is tried before waiting for the next foreground.
-    static let pushTokenAttempts = 5
-    /// The longest a new-text notification waits for the peer's profile (inside the push wake's budget).
-    static let profileWaitBudget: Duration = .seconds(2)
-
     /// `client` carries the device credential (push token routes); `makeParts` opens the database and builds the
     /// coordinator; `authorizer` reads and requests notification permission; `registerForPush` asks the system for an
     /// APNs token (UIKit only); `sleep` paces the token retry (tests inject one). `messagePreviews` / `storedAppLock`
@@ -197,12 +190,20 @@ final class DeliveryModel {
         profileLifecycle
     }
 
-    /// The app entered the background: the socket closes after the 10 s grace.
-    func background() {
+    /// The shared lifecycle holds background time until the socket has stopped after its one grace timer.
+    func background(lifecycle: BackgroundDatabaseLifecycle? = nil) {
         isAppActive = false
         sceneActivity(false)
-        guard let coordinator = parts?.coordinator else { return }
-        Task { await coordinator.enterBackground() }
+        guard let lifecycle else {
+            if let coordinator = parts?.coordinator {
+                Task { await coordinator.enterBackground() }
+            }
+            return
+        }
+        lifecycle.background(
+            close: { [weak self] sleep in await self?.finishBackgroundGrace(sleep: sleep) ?? true },
+            stop: { [weak self] in await self?.stopBackgroundDelivery() }
+        )
     }
 
     /// A content-available push arrived: run the pull path for at most `pushDrainBudget`, notifying each conversation
@@ -220,12 +221,6 @@ final class DeliveryModel {
         coalescer.beginWake()
         defer { coalescer.endWake() }
         return try await !coordinator.drain(budget: Self.pushDrainBudget).newTexts.isEmpty
-    }
-
-    /// The push wake's background time expired: end its drain at the next envelope boundary.
-    func stopPushDrain() {
-        guard let coordinator = parts?.coordinator else { return }
-        Task { await coordinator.stopDrain() }
     }
 
     /// Registers the APNs `token` with the server (`PUT /accounts/push`, idempotent); called on every launch and token
@@ -367,19 +362,21 @@ final class DeliveryModel {
         guard !isAppActive, let notifier, let parts else { return }
         let revision = foregroundRevision
         let messages = parts.messages
-        // MSGR-4.21-IOS: the Notification Service Extension already showed this message; a banner is a duplicate.
-        let shownByExtension = await Self.extensionNotified(
-            messageID: messageID,
-            lookup: { try? messages.wasExtensionNotified(messageID: $0) }
-        )
-        guard !shownByExtension else { return }
         let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
         var title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
+        // MSGR-11.97-IOS: a coalesced titled row stops here; an untitled one is keyed after the profile wait below.
+        guard title == ConversationPresenter.name(nil) || coalescer.wouldAdmit(title) else { return }
+        // MSGR-4.21-IOS: the Notification Service Extension already showed this message; a banner is a duplicate.
+        let shownByExtension = await Self.extensionNotified(messageID: messageID) {
+            try? messages.wasExtensionNotified(messageID: $0)
+        }
+        guard !shownByExtension else { return }
         if title == ConversationPresenter.name(nil), let refresher = parts.profiles?.refresher {
             // Untitled: the text may just have shared the sender's key. Give the profile fetch a bounded moment.
             await Self.waitBriefly(Self.profileWaitBudget, sleep: sleep) { await refresher.refreshPending() }
             title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
         }
+        guard coalescer.wouldAdmit(title) else { return }
         let candidate = await Self.previewCandidate(
             messageID: messageID,
             previewsOn: messagePreviews,

@@ -1,7 +1,8 @@
 import Foundation
+import GRDB
 import MsgrAPI
 @testable import MsgrAppShell
-import MsgrNotificationService
+@testable import MsgrNotificationService
 import MsgrProtocol
 import MsgrSecurity
 @testable import MsgrStorage
@@ -13,6 +14,10 @@ import XCTest
 /// and acks nothing; a decrypt failure stores an Undecryptable row and acks it, per MSGR-4.7-IOS, yet shows no text).
 @MainActor
 final class ExtensionFailurePathTests: XCTestCase {
+    override func tearDown() {
+        MsgrDatabase.resume()
+    }
+
     private func ready(_ fixture: VoIPPushFixture) throws -> NotificationServiceHarness {
         let harness = try NotificationServiceHarness(fixture: fixture)
         try harness.storeSettings(previews: true, appLock: false)
@@ -21,29 +26,84 @@ final class ExtensionFailurePathTests: XCTestCase {
     }
 
     /// Expiry, not an explicit stop: the drain is parked inside its `GET /messages` when iOS calls
-    /// `serviceExtensionTimeWillExpire`; the original is delivered at once, exactly once.
-    func testTimeExpiryDeliversTheOriginalAlert() async throws {
+    /// `serviceExtensionTimeWillExpire`; the drain stops, storage suspends, then the original is delivered exactly once
+    /// and the drain's late completion (released afterwards) neither replaces it nor stores or acks anything.
+    func testExpiryStopsDrainThenSuspendsThenDeliversOriginalExactlyOnce() async throws {
+        try await exerciseExpiry(repetitions: 1)
+    }
+
+    func testRepeatedExpiryDoesNotDeliverTwice() async throws {
+        try await exerciseExpiry(repetitions: 3)
+    }
+
+    private func exerciseExpiry(repetitions: Int) async throws {
         let fixture = try await VoIPPushFixture()
-        defer { fixture.bob.remove() }
+        defer {
+            MsgrDatabase.resume()
+            fixture.bob.server.release(VoIPPushFixture.getMessages)
+            fixture.bob.remove()
+        }
         let harness = try ready(fixture)
-        try await fixture.serve([fixture.sealedText("Too late")])
+        let envelope = try await fixture.sealedText("Too late")
+        try fixture.serve([envelope])
         let parked = expectation(description: "the drain reached GET /messages")
         fixture.bob.server.hold(VoIPPushFixture.getMessages) { parked.fulfill() }
-        let core = NotificationServiceCore(environment: harness.environment)
+        let trace = ExtensionLifecycleTrace()
+        var environment = harness.environment
+        environment.suspendDatabase = {
+            trace.record("suspend")
+            MsgrDatabase.suspend()
+        }
+        environment.drainStopped = { trace.record("drainStopped") }
+        let core = NotificationServiceCore(environment: environment)
         let delivered = DeliveredContent()
         let handed = expectation(description: "the original was handed back")
+        let mutable = NotificationServiceHarness.request().content.mutableCopy()
+        let original = try XCTUnwrap(mutable as? UNMutableNotificationContent)
+        original.badge = 7
+        original.subtitle = "Preserved subtitle"
+        original.userInfo["untouched"] = "preserved metadata"
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: original, trigger: nil)
 
-        core.didReceive(NotificationServiceHarness.request()) { content in
+        core.didReceive(request) { content in
+            trace.record("original")
             delivered.set(content)
             handed.fulfill()
         }
         await fulfillment(of: [parked], timeout: 30)
-        core.serviceExtensionTimeWillExpire()
+        for _ in 0 ..< repetitions {
+            core.serviceExtensionTimeWillExpire()
+        }
         await fulfillment(of: [handed], timeout: 10)
+        XCTAssertEqual(trace.events, ["drainStopped", "suspend", "original"])
+        // Let writes work again BEFORE releasing the page: absence of storage/ack proves stop, not just suspension.
+        MsgrDatabase.resume()
         fixture.bob.server.release(VoIPPushFixture.getMessages)
+        let finished = expectation(description: "expired extension drain reached its terminal completion")
+        Task {
+            await core.waitForDelivery()
+            finished.fulfill()
+        }
+        await fulfillment(of: [finished], timeout: 10)
 
         XCTAssertEqual(delivered.contents.count, 1)
-        assertIsOriginalAlert(delivered.contents.first)
+        try assertOriginalContent(delivered.contents.first, matches: request.content)
+        XCTAssertFalse(try fixture.messages.isProcessed(guid: envelope.guid))
+        XCTAssertTrue(fixture.bob.server.requests("DELETE /v1/messages/\(envelope.guid)").isEmpty)
+    }
+
+    private func assertOriginalContent(
+        _ content: UNNotificationContent?,
+        matches original: UNNotificationContent
+    ) throws {
+        assertIsOriginalAlert(content)
+        let content = try XCTUnwrap(content)
+        XCTAssertEqual(content.title, original.title)
+        XCTAssertEqual(content.body, original.body)
+        XCTAssertEqual(content.subtitle, original.subtitle)
+        XCTAssertEqual(content.sound, original.sound)
+        XCTAssertEqual(content.badge, original.badge)
+        XCTAssertEqual(content.userInfo as NSDictionary, original.userInfo as NSDictionary)
     }
 
     func testAMissingDatabaseKeyDeliversTheOriginalAlert() async throws {
@@ -103,6 +163,9 @@ final class ExtensionFailurePathTests: XCTestCase {
         await assertIsOriginalAlert(harness.deliver())
         XCTAssertEqual(fixture.bob.server.requests(VoIPPushFixture.getMessages).count, 1)
         XCTAssertEqual(try fixture.undecryptableRows(), 0)
+        XCTAssertEqual(try storedCount(fixture, table: "messages"), 0)
+        XCTAssertEqual(try storedCount(fixture, table: "processed_envelopes"), 0)
+        XCTAssertFalse(fixture.bob.server.requests.contains { $0.httpMethod == "DELETE" })
     }
 
     /// A decrypt failure: the Undecryptable row is stored and acked (poison-proof, MSGR-4.7-IOS), but there is no
@@ -124,6 +187,8 @@ final class ExtensionFailurePathTests: XCTestCase {
         await assertIsOriginalAlert(harness.deliver())
         XCTAssertEqual(fixture.bob.server.requests("DELETE /v1/messages/\(poison.guid)").count, 1)
         XCTAssertEqual(try fixture.undecryptableRows(), 1)
+        XCTAssertEqual(try storedCount(fixture, table: "messages"), 1)
+        XCTAssertEqual(try storedCount(fixture, table: "processed_envelopes"), 1)
     }
 
     /// A call offer must ring through CallKit, which only the app can do: the extension skips it, unacked.
@@ -196,5 +261,21 @@ final class ExtensionFailurePathTests: XCTestCase {
 
         assertIsNotSilent(delivered)
         assertIsOriginalAlert(delivered)
+    }
+
+    private func storedCount(_ fixture: VoIPPushFixture, table: String) throws -> Int {
+        try fixture.bob.database.queue.read { db in try Int.fetchOne(db, sql: "SELECT count(*) FROM \(table)") ?? 0 }
+    }
+}
+
+final class ExtensionLifecycleTrace: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [String] = []
+    var events: [String] {
+        lock.withLock { recorded }
+    }
+
+    func record(_ event: String) {
+        lock.withLock { recorded.append(event) }
     }
 }

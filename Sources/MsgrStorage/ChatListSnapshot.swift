@@ -59,6 +59,11 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     /// The peer's decrypted profile picture (MSGR-2.15-IOS): the JPEG of the last successful profile fetch, for a
     /// direct conversation only; nil when the peer has none, its key is not shared yet, or for groups and note to self.
     public let avatar: Data?
+    /// The contact profile's Mute notifications (`conversations.muted`, v19): the chat list never shows typing for it
+    /// (MSGR-22.4-IOS).
+    public let isMuted: Bool
+    /// The peer is blocked (`conversations.blocked`, MSGR-5.7-IOS): the chat list never shows typing for it.
+    public let isBlocked: Bool
 
     public init(
         id: String,
@@ -72,9 +77,13 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         draft: String?,
         latestAttachment: AttachmentSummary? = nil,
         isVerified: Bool = false,
-        avatar: Data? = nil
+        avatar: Data? = nil,
+        isMuted: Bool = false,
+        isBlocked: Bool = false
     ) {
         self.avatar = avatar
+        self.isMuted = isMuted
+        self.isBlocked = isBlocked
         self.id = id
         self.kind = kind
         self.title = title

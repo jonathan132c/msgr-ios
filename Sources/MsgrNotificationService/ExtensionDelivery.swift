@@ -71,11 +71,14 @@ public actor ExtensionDelivery {
     public func stop() async {
         stopped = true
         await coordinator?.stopDrain()
+        environment.drainStopped()
     }
 
     /// Drains, stores and decides what the push shows: a rewrite, nothing (`.nothingNew`), or the original alert
     /// (`.failed`).
     public func run() async -> ExtensionOutcome {
+        guard !stopped else { return .failed }
+        environment.resumeDatabase()
         guard !stopped,
               let root = try? environment.containerRoot(),
               case let .registered(credential) = CredentialStore(keychain: environment.keychain).launchState(),

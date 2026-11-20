@@ -11,7 +11,8 @@ import MsgrStorage
 ///   it still reads the text; `expireTimerSeconds` absent when the sender's chat has no disappearing-message timer —
 ///   MSGR-5.3-IOS; `linkPreview` absent without a preview card — MSGR-5.13-IOS, `ContentDocument.LinkPreview`);
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
-/// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>}`;
+/// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>,"groupId":"…"}` (`groupId` MSGR-22.4-IOS:
+///   absent on a 1:1 signal, else the sender's group; not a UUID string = Unsupported, never a 1:1 signal);
 /// - `{"v":1,"kind":"timerUpdate","timestamp":<ms>,"expireTimerSeconds":<n>}` (MSGR-5.3-IOS; 0 turns the timer off);
 /// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…","expireTimerSeconds":<n>}`
 ///   (MSGR-5.5-IOS; `body` is the optional caption, see `Attachment`; `expireTimerSeconds` as on a text, absent when
@@ -72,7 +73,8 @@ public enum ContentDocument: Equatable, Sendable {
     /// the sender's disappearing-message timer, nil when it has none (as on a text).
     case attachment(timestamp: Int64, body: String?, attachments: [Attachment], expireTimerSeconds: Int? = nil)
     case receipt(ReceiptType, timestamps: [Int64])
-    case typing(TypingAction, timestamp: Int64)
+    /// The sender started or stopped typing; `groupId` (MSGR-22.4-IOS, lowercased) names its group, nil for 1:1.
+    case typing(TypingAction, timestamp: Int64, groupId: String? = nil)
     /// The sender changed the chat's disappearing-message timer to `expireTimerSeconds` (0 = Off).
     case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
     /// `sender` reacted with `emoji` to the message (`targetTimestamp`, `targetAuthorAci`), or took that reaction back
@@ -197,10 +199,11 @@ extension ContentDocument {
                 kind = "receipt"
                 self.type = type.rawValue
                 self.timestamps = timestamps
-            case let .typing(action, timestamp):
+            case let .typing(action, timestamp, groupId):
                 kind = "typing"
                 self.action = action.rawValue
                 self.timestamp = timestamp
+                self.groupId = groupId
             case let .timerUpdate(timestamp, seconds):
                 kind = "timerUpdate"
                 self.timestamp = timestamp
@@ -299,7 +302,10 @@ extension ContentDocument {
                 return .receipt(type, timestamps: timestamps)
             case "typing":
                 guard let action = action.flatMap(TypingAction.init(rawValue:)), let timestamp else { break }
-                return .typing(action, timestamp: timestamp)
+                // MSGR-22.4-IOS: a present groupId must be one safe id; anything else is never re-read as 1:1.
+                guard let groupId else { return .typing(action, timestamp: timestamp) }
+                guard let group = UUID(uuidString: groupId) else { break }
+                return .typing(action, timestamp: timestamp, groupId: group.uuidString.lowercased())
             case "timerUpdate":
                 guard let timestamp, let expireTimerSeconds, expireTimerSeconds >= 0 else { break }
                 return .timerUpdate(timestamp: timestamp, expireTimerSeconds: expireTimerSeconds)

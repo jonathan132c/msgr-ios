@@ -102,10 +102,20 @@ generic alert; it never creates one (an empty database there would hide the real
 - The rewrite's title follows the app's own rule (MSGR-11.86-IOS): the conversation title trimmed of surrounding
   whitespace, "Unknown" when absent or blank (`NotificationPayload.title(from:)`, pinned equal to
   `ConversationPresenter.name` by `NotificationTitleParityTests`); the thread identifier is the same string.
-- Known risk, not yet mitigated: iOS terminates a SUSPENDED app that holds a file lock in a shared container
-  (`0xdead10cc`). The app holds the delivery lock only while processing one envelope and SQLite's locks only inside a
-  transaction, both while it is running; a suspension mid-transaction is the residual risk (GRDB's suspension support is
-  the follow-up if crash reports show it).
+- MSGR-24.1-IOS: both database opening paths observe GRDB's process-wide suspension notifications. Scene backgrounding
+  holds one background task through the ten-second socket grace. Once socket.stop completes, or on task expiry,
+  storage is suspended before the final task ends. Foreground entry resumes before launch retries or services access
+  storage. Push wakes use the same lifecycle owner, resume before cold resolution, and suspend when the final
+  background lease ends; overlapping wakes and scene grace retain protection until the last one finishes.
+  Registration completed in the background defers service installation until the scene is active, preserving any
+  outstanding background protection. A later CallKit answer, decline, end or reset takes its own lease and resumes
+  before accessing Signal stores, even after the VoIP pull suspended them; expiry cancels the action's work.
+  A suspended write throws and rolls back; delivery releases its CrossProcessLock and never acknowledges that storage
+  failure. The next resumed drain decrypts the redelivered ciphertext and stores it once.
+- Extension expiry reserves the original alert's one completion, stops the drain, suspends storage, then delivers
+  the original unchanged. It does not wait for an outstanding network response; a late drain cannot rewrite or silence
+  that alert. A reused extension process resumes before opening the existing database for its next request. Neither
+  process logs this path. The physical-device crash-report check is in docs/manual-tests.md (MSGR-24.1-IOS).
 
 ## One push, two drains, one notification (MSGR-4.24-IOS)
 
@@ -127,6 +137,13 @@ Undecryptable / Unsupported / Dropped content row as "New message" (`DeliveryCoo
 pinned by `SingleNotificationRaceTests`). Envelopes that add no row — a reaction, edit or pin, poison, a blocked
 sender's envelope — get the original alert only when the extension stores them itself; stored first by the app they add
 no notification, as no message row arrived.
+
+During an app push wake, rows sharing a final display title get one banner (MSGR-11.97-IOS), even across conversations.
+After a title has notified, a later titled row stops after its title lookup (no extension-notified read, no preview
+preparation); an untitled row still checks extension-notified state and resolves its final title, but skips preview
+preparation. Every envelope still commits and is acknowledged; the callback stays awaited after the coordinator's FIFO
+gate and cross-process lock are released. The first admitted banner sounds and later distinct titles are silent for an
+alert wake. See [push-alerts.md](push-alerts.md) for the app's coalescing and preview-work boundary.
 
 **Notification Filtering entitlement (UNVERIFIED on a device).** Apple documents that a service extension silences a
 remote notification by handing back empty content only when it holds the

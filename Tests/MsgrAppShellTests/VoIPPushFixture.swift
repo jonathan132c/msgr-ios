@@ -35,7 +35,10 @@ struct VoIPPushFixture {
     /// `AppEnvironment.callStack` does), writing into Bob's encrypted store with the pinned clock.
     let history: CallHistoryRecorder
 
-    init(clock: TestClock = TestClock()) async throws {
+    init(
+        clock: TestClock = TestClock(),
+        lifecycle: BackgroundDatabaseLifecycle? = nil
+    ) async throws {
         let bob = try ShellFixture()
         self.bob = bob
         self.clock = clock
@@ -52,7 +55,9 @@ struct VoIPPushFixture {
         self.messages = messages
         let sender = MessageSender(store: bobStore, messages: messages, client: bob.server.client)
         bob.server.on("PUT /v1/messages/\(aliceAci)", RouteResponse(status: 204, body: Data()))
-        let signaling = LazyCallSignaling { LazyCallSignaling.Parts(sender: sender, messages: messages) }
+        let signaling = LazyCallSignaling(lifecycle: { lifecycle }, build: {
+            LazyCallSignaling.Parts(sender: sender, messages: messages)
+        })
         self.signaling = signaling
         let peers = InertCallPeers()
         self.peers = peers
@@ -177,6 +182,22 @@ struct VoIPPushFixture {
     /// A real encrypted text for the notification-alert receive path, using the same two device stores.
     func sealedText(_ body: String) async throws -> IncomingEnvelope {
         try await alice.sendText(conversationID: aliceConversationID, body: body)
+        return try latestEnvelope(age: 0)
+    }
+
+    /// An encrypted future content kind this receiver must store as Unsupported.
+    func sealedUnsupported() async throws -> IncomingEnvelope {
+        try await alice.submit(
+            encoded: Data(#"{"v":1,"kind":"future"}"#.utf8),
+            timestamp: clock.milliseconds, to: bob.credential.aci
+        )
+        return try latestEnvelope(age: 0)
+    }
+
+    /// An encrypted edit with no target message: the receiver must store Dropped content.
+    func sealedRejectedEdit() async throws -> IncomingEnvelope {
+        let document = ContentDocument.edit(timestamp: clock.milliseconds, targetTimestamp: 1, body: "No target")
+        try await alice.submit(document, timestamp: clock.milliseconds, to: bob.credential.aci)
         return try latestEnvelope(age: 0)
     }
 

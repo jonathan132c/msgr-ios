@@ -24,15 +24,13 @@ import MsgrProtocol
 /// - Call audio runs only between the system's `didActivate` and `didDeactivate`, and is stopped on every end path.
 @MainActor
 final class CallKitBridge: CallSystemActionHandling {
-    /// What the system shows for a content-free push until its offer is decrypted.
-    nonisolated static let placeholderName = "Incoming call"
-
     let coordinator: CallCoordinator
     private let reporter: any CallSystemReporting
     private let describePeer: @Sendable (_ aci: String) -> CallPresentation.Peer
     private let pull: @MainActor () async throws -> Void
     private let audio: @Sendable () -> (any CallAudioSessionControlling)?
     private let makeUUID: () -> UUID
+    private let lifecycle: BackgroundDatabaseLifecycle?
 
     /// A reported push whose offer is not known yet. `answered` / `declined` record a user action taken before it was.
     private struct Placeholder {
@@ -61,7 +59,8 @@ final class CallKitBridge: CallSystemActionHandling {
         describePeer: @escaping @Sendable (String) -> CallPresentation.Peer,
         pull: @escaping @MainActor () async throws -> Void,
         audio: @escaping @Sendable () -> (any CallAudioSessionControlling)? = { nil },
-        makeUUID: @escaping () -> UUID = { UUID() }
+        makeUUID: @escaping () -> UUID = { UUID() },
+        lifecycle: BackgroundDatabaseLifecycle? = nil
     ) {
         self.coordinator = coordinator
         self.reporter = reporter
@@ -69,6 +68,7 @@ final class CallKitBridge: CallSystemActionHandling {
         self.pull = pull
         self.audio = audio
         self.makeUUID = makeUUID
+        self.lifecycle = lifecycle
     }
 
     deinit { subscription?.cancel() }
@@ -156,14 +156,14 @@ final class CallKitBridge: CallSystemActionHandling {
         if pending.declined {
             // Declined before its offer arrived: the system already removed it; decline the call to the peer.
             unmap(session.callId)
-            run { [coordinator] in await coordinator.hangup(callId: session.callId) }
+            runAction { [coordinator] in await coordinator.hangup(callId: session.callId) }
             return
         }
         let update = update(for: session)
         updates[pending.uuid] = update
         reporter.reportUpdate(pending.uuid, update: update)
         if pending.answered {
-            run { [coordinator] in await coordinator.accept(callId: session.callId) }
+            runAction { [coordinator] in await coordinator.accept(callId: session.callId) }
         }
     }
 
@@ -278,8 +278,7 @@ extension CallKitBridge {
             return callIds[uuid] != nil
         case let .answer(uuid):
             if let callId = callIds[uuid] {
-                run { [coordinator] in await coordinator.accept(callId: callId) }
-                return true
+                return runAction { [coordinator] in await coordinator.accept(callId: callId) }
             }
             guard placeholder?.uuid == uuid else { return false }
             placeholder?.answered = true
@@ -290,7 +289,7 @@ extension CallKitBridge {
             guard let callId = callIds[uuid] else { return false }
             systemMuted[callId] = muted
             if coordinatorMuted[callId, default: false] != muted {
-                run { [coordinator] in await coordinator.setMuted(muted, callId: callId) }
+                return runAction { [coordinator] in await coordinator.setMuted(muted, callId: callId) }
             }
             return true
         }
@@ -300,9 +299,9 @@ extension CallKitBridge {
     /// once, so its `.ended` is not reported back to the system that ended it.
     private func end(_ uuid: UUID) -> Bool {
         if let callId = callIds[uuid] {
+            guard runAction({ [coordinator] in await coordinator.hangup(callId: callId) }) else { return false }
             unmap(callId)
             audio()?.stopCallAudio()
-            run { [coordinator] in await coordinator.hangup(callId: callId) }
             return true
         }
         guard placeholder?.uuid == uuid else { return false }
@@ -315,7 +314,7 @@ extension CallKitBridge {
         let active = Array(uuids.keys)
         for callId in active {
             unmap(callId)
-            run { [coordinator] in await coordinator.hangup(callId: callId) }
+            runAction { [coordinator] in await coordinator.hangup(callId: callId) }
         }
         placeholder?.declined = true
         audio()?.stopCallAudio()
@@ -375,11 +374,26 @@ extension CallKitBridge {
         }
     }
 
-    static func systemReason(_ reason: CallEndReason) -> CallSystemEndReason {
-        switch reason {
-        case .hangup, .busy: .remoteEnded
-        case .failed: .failed
-        case .timeout: .unanswered
+    /// A ringing call outlives the VoIP pull's lease. Each later system action resumes before touching its Signal
+    /// stores and holds its own protection through the operation, sharing scene/push expiry and foreground rules.
+    @discardableResult
+    private func runAction(_ operation: @escaping @MainActor () async -> Void) -> Bool {
+        guard let lifecycle else {
+            run(operation)
+            return true
         }
+        let id = UUID()
+        guard let lease = lifecycle.beginWake(name: "msgr.call.action", stop: { [weak self] in
+            self?.work[id]?.cancel()
+        }) else { return false }
+        work[id] = Task { [weak self] in
+            defer {
+                lifecycle.finish(lease)
+                self?.work[id] = nil
+            }
+            guard !Task.isCancelled else { return }
+            await operation()
+        }
+        return true
     }
 }

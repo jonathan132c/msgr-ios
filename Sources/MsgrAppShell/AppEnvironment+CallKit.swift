@@ -10,7 +10,9 @@ extension AppEnvironment {
     /// (`callStack`), callers named from the local conversation title only, and a VoIP push's pull through the
     /// process's one `DeliveryModel` (`handlePush`, the MSGR-4.7-IOS pull path).
     func makeCallKitBridge(credential: DeviceCredential, reporter: any CallSystemReporting) -> CallKitBridge {
-        Self.callKitBridge(stack: callStack(credential: credential), reporter: reporter)
+        Self.callKitBridge(
+            stack: callStack(credential: credential), reporter: reporter, lifecycle: DeliveryHub.lifecycle
+        )
     }
 
     /// The bridge's composition over `stack` (what `makeCallKitBridge` builds; `swift test` drives it over a fixture
@@ -18,7 +20,8 @@ extension AppEnvironment {
     static func callKitBridge(
         stack: CallStack,
         reporter: any CallSystemReporting,
-        delivery: @escaping @MainActor () -> DeliveryModel? = { DeliveryHub.resolve() }
+        delivery: @escaping @MainActor () -> DeliveryModel? = { DeliveryHub.resolve() },
+        lifecycle: BackgroundDatabaseLifecycle? = nil
     ) -> CallKitBridge {
         let signaling = stack.signaling
         return CallKitBridge(
@@ -26,7 +29,8 @@ extension AppEnvironment {
             reporter: reporter,
             describePeer: { aci in signaling.describe(aci: aci) },
             pull: voipPull(delivery: delivery),
-            audio: { CallMedia.audio }
+            audio: { CallMedia.audio },
+            lifecycle: lifecycle
         )
     }
 

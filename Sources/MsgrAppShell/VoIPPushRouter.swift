@@ -13,15 +13,18 @@ struct VoIPPushRouter {
     private let slot: CallKitBridgeSlot
     private let reporter: any CallSystemReporting
     private let delivery: @MainActor () -> DeliveryModel?
+    private let lifecycle: BackgroundDatabaseLifecycle?
 
     init(
         slot: CallKitBridgeSlot,
         reporter: any CallSystemReporting,
-        delivery: @escaping @MainActor () -> DeliveryModel? = { DeliveryHub.resolve() }
+        delivery: @escaping @MainActor () -> DeliveryModel? = { DeliveryHub.resolve() },
+        lifecycle: BackgroundDatabaseLifecycle? = nil
     ) {
         self.slot = slot
         self.reporter = reporter
         self.delivery = delivery
+        self.lifecycle = lifecycle
     }
 
     /// `pushRegistry(_:didUpdate:for:)`.
@@ -34,10 +37,24 @@ struct VoIPPushRouter {
     func incomingPush(isVoIP: Bool, completion: () -> Void) {
         defer { completion() }
         guard isVoIP else { return }
+        let lease = lifecycle?.beginWake(stop: { [delivery] in await delivery()?.stopProtectedPushDrain() })
+        if lifecycle != nil, lease == nil {
+            reporter.reportUnavailable()
+            return
+        }
         if let bridge = slot.resolve() {
             bridge.receiveVoIPPush()
+            if let lifecycle, let lease {
+                Task {
+                    await bridge.settle()
+                    lifecycle.finish(lease)
+                }
+            }
         } else {
             reporter.reportUnavailable()
+            if let lifecycle, let lease {
+                lifecycle.finish(lease)
+            }
         }
     }
 }

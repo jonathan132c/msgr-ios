@@ -2,16 +2,7 @@ import Foundation
 import MsgrAPI
 import MsgrStorage
 
-/// Why a pull-path drain stopped early. Payload-free, like `EnvelopeFailure`.
-public enum DeliveryFailure: Error, Equatable, Sendable {
-    /// `GET /messages` or `DELETE /messages/{guid}` did not complete (offline, a non-2xx, no credential).
-    case network
-    /// An envelope hit a transient failure (the database could not be written); it stays queued for redelivery.
-    case storage
-}
-
-/// Live delivery (MSGR-4.7-IOS): owns the websocket's lifecycle and the `GET /messages` pull path, and feeds both into
-/// ONE `EnvelopeProcessor`.
+/// Live delivery (MSGR-4.7-IOS): owns the websocket and `GET /messages` pull path, feeding ONE `EnvelopeProcessor`.
 ///
 /// Invariants:
 /// - Every envelope, from the socket or the pull path, goes through `handle`, which a FIFO gate serialises: exactly one
@@ -28,8 +19,7 @@ public enum DeliveryFailure: Error, Equatable, Sendable {
 ///   it stops only BETWEEN pages and envelopes — never between an envelope's commit and its DELETE — returns what it
 ///   stored, and skips `afterDrain`; what it did not delete stays queued for the next drain. The deadline belongs to
 ///   the drain in flight: a joiner can only bring it closer, and a new drain starts without one.
-/// - Profiles (MSGR-2.9-IOS): after an envelope that stored a text — the only kind that shares a profile key — and
-/// after
+/// - Profiles (MSGR-2.9-IOS): after storing a text — the only kind that shares a profile key — and after
 ///   every full drain, `profiles.refreshPending()` runs on a task of its own, OUTSIDE the FIFO gate and after the ack
 ///   decision, so a profile fetch never delays an ack or the next envelope. A fetch that failed earlier is retried
 ///   there once its backoff passed, without the peer sharing the key again.
@@ -81,7 +71,8 @@ public actor DeliveryCoordinator {
     private var connected = false
     /// True once the server closed with 4409.
     public private(set) var isReplaced = false
-    private var grace: Task<Void, Never>?
+    private var grace: Task<Bool, Never>?
+    private var graceGeneration = UUID()
     private var drainInFlight: Task<Result<DrainResult, DeliveryFailure>, Never>?
     /// When the drain in flight must stop; nil runs it to the end. Reset each time a new drain starts.
     private var drainDeadline: Date?
@@ -147,6 +138,7 @@ public actor DeliveryCoordinator {
 
     /// Stops the socket.
     public func disconnect() async {
+        graceGeneration = UUID()
         grace?.cancel()
         grace = nil
         connected = false
@@ -155,30 +147,43 @@ public actor DeliveryCoordinator {
 
     /// The app became active: cancel a pending background disconnect and connect if not connected.
     public func enterForeground() async {
+        graceGeneration = UUID()
         grace?.cancel()
         grace = nil
         await connect()
     }
 
-    /// The app entered the background: disconnect after `backgroundGrace` unless the foreground returns first.
-    public func enterBackground() {
+    /// Disconnects after the single grace timer; true only AFTER the socket stopped. Cancellation or a newer
+    /// foreground returns false, so the background owner never suspends a newer foreground's database users.
+    @discardableResult
+    public func enterBackground(sleep: UploadBackoff.Sleeper? = nil) async -> Bool {
+        guard !Task.isCancelled else { return false }
         grace?.cancel()
-        let sleep = sleep
-        grace = Task { [weak self] in
+        let generation = UUID()
+        graceGeneration = generation
+        let sleep = sleep ?? self.sleep
+        let task = Task { [weak self] in
             do {
                 try await sleep(Self.backgroundGrace)
             } catch {
-                return
+                return false
             }
-            await self?.graceElapsed()
+            return await self?.graceElapsed(generation) ?? false
+        }
+        grace = task
+        return await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
         }
     }
 
-    private func graceElapsed() async {
-        guard grace != nil, !Task.isCancelled else { return }
+    private func graceElapsed(_ generation: UUID) async -> Bool {
+        guard graceGeneration == generation, !Task.isCancelled else { return false }
         grace = nil
         connected = false
         await socket?.stop()
+        return graceGeneration == generation && !Task.isCancelled
     }
 
     private func socketEvent(_ event: MessageSocketEvent) async {
@@ -256,6 +261,9 @@ public actor DeliveryCoordinator {
             } catch {
                 return .failure(.network)
             }
+            // Expiry may have stopped the drain while GET was in flight. An empty page still must not run
+            // afterDrain (prekey rotation and attachment work can access storage after protection has ended).
+            guard !isPastDeadline else { return result(completed: false) }
             do {
                 pass = try await drainPage(page.messages).get()
             } catch {
@@ -264,7 +272,7 @@ public actor DeliveryCoordinator {
             newTexts += pass.newTexts
             deferredAny = deferredAny || pass.deferred
             unannounced = unannounced || pass.storedUnannounced
-            guard !pass.outOfTime else { return result(completed: false) }
+            guard !pass.outOfTime, !isPastDeadline else { return result(completed: false) }
             // The relay has no cursor: a page whose every envelope was skipped would come back unchanged forever.
             guard page.more, !page.messages.isEmpty, pass.progressed else { break }
         }
@@ -283,30 +291,10 @@ public actor DeliveryCoordinator {
         await process(envelope).decision
     }
 
-    /// The socket's frame handler: `handle`, remembering an attachment message's guid until its ack frame was sent.
-    private func socketFrame(_ envelope: IncomingEnvelope) async -> SocketAckDecision {
-        let handled = await process(envelope)
-        if handled.decision == .ack, handled.attachment {
-            attachmentsAwaitingAck.insert(envelope.guid)
-        }
-        return handled.decision
-    }
-
     /// The socket sent `guid`'s ack frame: an attachment message's download may start now.
     private func socketAcked(_ guid: String) async {
         guard attachmentsAwaitingAck.remove(guid) != nil else { return }
         await onAttachmentAcked()
-    }
-
-    /// What one envelope's processing decided: the ack, the stored message to notify, whether it carries files, and
-    /// whether it stored something no new text announces (MSGR-4.24-IOS, `isUnannounced`) — with the id of the
-    /// Undecryptable / Unsupported / Dropped content row it stored, which `onNewText` still announces generically.
-    struct Handled {
-        let decision: SocketAckDecision
-        var newText: String?
-        var attachment = false
-        var unannounced = false
-        var systemRow: String?
     }
 
     func process(_ envelope: IncomingEnvelope) async -> Handled {
@@ -371,8 +359,23 @@ public actor DeliveryCoordinator {
     }
 }
 
-/// The FIFO gate and the drain's time helper, kept outside the actor body for SwiftLint's type_body_length.
+/// Socket lifecycle helpers, bookkeeping, the FIFO gate and the drain's time helper.
 extension DeliveryCoordinator {
+    /// Background-task expiry: mark the drain stopped before awaiting the socket, without a network wait.
+    public func stopBackgroundWork() async {
+        stopDrain()
+        await disconnect()
+    }
+
+    /// The socket's frame handler: `handle`, remembering an attachment message's guid until its ack frame was sent.
+    private func socketFrame(_ envelope: IncomingEnvelope) async -> SocketAckDecision {
+        let handled = await process(envelope)
+        if handled.decision == .ack, handled.attachment {
+            attachmentsAwaitingAck.insert(envelope.guid)
+        }
+        return handled.decision
+    }
+
     private func acquireGate() async {
         guard gateBusy else {
             gateBusy = true
