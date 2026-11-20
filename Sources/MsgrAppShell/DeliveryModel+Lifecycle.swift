@@ -9,8 +9,6 @@ extension DeliveryModel {
     static let pushDrainBudget: Duration = .seconds(20)
     /// How many times one token upload is tried before waiting for the next foreground.
     static let pushTokenAttempts = 5
-    /// The longest a new-text notification waits for the peer's profile (inside the push wake's budget).
-    static let profileWaitBudget: Duration = .seconds(2)
 
     /// Awaitable completion, including socket.stop; nil parts need no grace because no socket exists.
     func finishBackgroundGrace(sleep: @escaping UploadBackoff.Sleeper) async -> Bool {
