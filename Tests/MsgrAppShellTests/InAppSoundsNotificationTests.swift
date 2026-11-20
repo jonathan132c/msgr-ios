@@ -53,7 +53,10 @@ final class InAppSoundsNotificationTests: XCTestCase {
         await delivery.newText(messageID: messageID)
         await delivery.incomingSoundSettled()
 
-        XCTAssertFalse(try setting.loadInAppSounds(), "the setting was not stored off")
+        XCTAssertFalse(
+            try PreferencesStore(database: fixture.database).readInAppSounds(),
+            "the setting was not stored off"
+        )
         XCTAssertEqual(notifier.messageIDs, [messageID], "the background banner was not posted")
         XCTAssertEqual(notifier.silents, [false], "In-app sounds silenced the system notification's sound")
         XCTAssertEqual(sounds.incomingCount, 0, "a backgrounded app played the in-app cue")
@@ -65,7 +68,7 @@ final class InAppSoundsNotificationTests: XCTestCase {
         self.fixture = fixture
         let setting = PrivacyPreferencesCache(database: fixture.launch)
         try setting.saveInAppSounds(false)
-        XCTAssertFalse(try setting.loadInAppSounds())
+        XCTAssertFalse(try PreferencesStore(database: fixture.database).readInAppSounds())
 
         let content = LocalMessageNotifier.content(
             title: "Mara", preview: nil, messageID: UUID().uuidString.lowercased(), silent: false

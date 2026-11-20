@@ -36,6 +36,57 @@ private final class ScriptedInAppSounds: InAppSoundsStoring, @unchecked Sendable
     }
 }
 
+/// A remembering setting whose store read is counted (and must not happen while a choice is remembered).
+private final class RememberedInAppSounds: InAppSoundsRemembering, @unchecked Sendable {
+    private let lock = NSLock()
+    private var choice: Bool
+    private var count = 0
+
+    init(remembered: Bool) {
+        choice = remembered
+    }
+
+    var reads: Int {
+        lock.withLock { count }
+    }
+
+    func set(_ choice: Bool) {
+        lock.withLock { self.choice = choice }
+    }
+
+    func rememberedInAppSounds() -> Bool? {
+        lock.withLock { choice }
+    }
+
+    func loadInAppSounds() throws -> Bool {
+        lock.withLock {
+            count += 1
+            return choice
+        }
+    }
+
+    func saveInAppSounds(_ isOn: Bool) throws {
+        set(isOn)
+    }
+}
+
+/// Hands out ONE `PrivacyPreferencesCache`, built on first use over the rig's database, as the shell shares one.
+private final class SharedCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var built: PrivacyPreferencesCache?
+
+    func cache(_ database: LaunchDatabase) -> PrivacyPreferencesCache {
+        lock.withLock {
+            if let built {
+                return built
+            }
+            let cache = PrivacyPreferencesCache(database: database)
+            built = cache
+            return cache
+        }
+    }
+}
+
 /// MSGR-20.5-IOS AC2: with In-app sounds off, an eligible message arriving while the app is active and an accepted
 /// send both stay silent; turned back on, the next message plays `message_incoming` exactly once — one process,
 /// one delivery model, one player, no relaunch. The incoming cue goes through the PRODUCTION `DeliveryModel.newText`
@@ -57,12 +108,13 @@ final class InAppSoundsToggleTests: XCTestCase {
     // MARK: - AC2 through the production handlers
 
     func testOffSilencesBothCuesAndBackOnPlaysTheIncomingCueOnceWithoutARelaunch() async throws {
+        // The shell shares ONE cache between the Privacy screen and the gate, which remembers the choice per save.
+        let shared = SharedCache()
         let rig = try await OutgoingSoundRig.make(wrapSounds: { me, sounds in
-            InAppSoundGate(inner: sounds, setting: PrivacyPreferencesCache(database: me.launch))
+            InAppSoundGate(inner: sounds, setting: shared.cache(me.launch))
         })
         self.rig = rig
-        // The Privacy screen's store over the same database (the shell shares ONE cache; reads are uncached).
-        let setting = PrivacyPreferencesCache(database: rig.me.launch)
+        let setting = shared.cache(rig.me.launch)
         XCTAssertTrue(try setting.loadInAppSounds(), "a fresh store starts with In-app sounds on")
         let clock = SoundTestClock()
         let delivery = makeDelivery(rig.me, player: rig.player, clock: clock)
@@ -114,7 +166,7 @@ final class InAppSoundsToggleTests: XCTestCase {
         XCTAssertEqual(setting.reads, 2)
     }
 
-    /// Nothing is cached: every cue reads the stored choice, so a change applies to the very next cue.
+    /// A setting that remembers nothing is read at every cue, so a change applies to the very next cue.
     func testTheGateReadsTheSettingAtEveryCue() async {
         let sounds = RecordingMessageSounds()
         let setting = ScriptedInAppSounds(true)
@@ -130,6 +182,23 @@ final class InAppSoundsToggleTests: XCTestCase {
         XCTAssertEqual(sounds.incomingCount, 1)
         XCTAssertEqual(sounds.outgoingCount, 1)
         XCTAssertEqual(setting.reads, 4)
+    }
+
+    /// A remembered choice is answered from memory: the cue never reaches the store (the review nit: an accepted send
+    /// and an admitted incoming cue must not wait on the shared serial database queue).
+    func testARememberedChoiceIsAnsweredWithoutReadingTheStore() async {
+        let sounds = RecordingMessageSounds()
+        let setting = RememberedInAppSounds(remembered: false)
+        let gate = InAppSoundGate(inner: sounds, setting: setting)
+
+        await gate.playIncoming()
+        await gate.playOutgoing()
+        setting.set(true)
+        await gate.playOutgoing()
+
+        XCTAssertEqual(sounds.incomingCount, 0)
+        XCTAssertEqual(sounds.outgoingCount, 1)
+        XCTAssertEqual(setting.reads, 0, "a remembered choice was read from the store")
     }
 
     // MARK: - Helpers

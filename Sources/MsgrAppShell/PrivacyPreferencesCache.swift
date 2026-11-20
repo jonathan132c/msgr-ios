@@ -16,6 +16,8 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
     private let lock = NSLock()
     private let database: LaunchDatabase
     private var cached: PrivacyPreferences?
+    /// The stored "In-app sounds" choice once read or saved (MSGR-20.5-IOS); nil until then.
+    private var cachedInAppSounds: Bool?
 
     /// What `current()` answers while the stored choice cannot be read: `.defaults` with read receipts, typing
     /// indicators and link previews (MSGR-5.13-IOS: no metadata fetch) OFF. All are opt-out privacy settings, so a
@@ -106,15 +108,32 @@ extension PrivacyPreferencesCache: MessagePreviewStoring {
     }
 }
 
-/// "In-app sounds" (MSGR-20.5-IOS): its own column, read from the store every time (not cached: the cue gate reads it
-/// off the main actor at every cue, so a change applies to the next cue without a relaunch, and only the Privacy
-/// screen writes it).
-extension PrivacyPreferencesCache: InAppSoundsStoring {
+/// "In-app sounds" (MSGR-20.5-IOS): its own column, read from the store ONCE and then kept in memory, updated by every
+/// save. The cue gate asks at every cue (an accepted send, an admitted incoming cue), so no cue waits on the shared
+/// serial database queue, and only this cache's `saveInAppSounds` writes the column, so a change still applies to the
+/// very next cue without a relaunch. An unreadable store is never remembered: the next read retries.
+extension PrivacyPreferencesCache: InAppSoundsRemembering {
     func loadInAppSounds() throws -> Bool {
-        try PreferencesStore(database: database.database()).readInAppSounds()
+        lock.lock()
+        defer { lock.unlock() }
+        if let cachedInAppSounds {
+            return cachedInAppSounds
+        }
+        let isOn = try PreferencesStore(database: database.database()).readInAppSounds()
+        cachedInAppSounds = isOn
+        return isOn
     }
 
     func saveInAppSounds(_ isOn: Bool) throws {
+        lock.lock()
+        defer { lock.unlock() }
         try PreferencesStore(database: database.database()).writeInAppSounds(isOn)
+        cachedInAppSounds = isOn
+    }
+
+    func rememberedInAppSounds() -> Bool? {
+        lock.lock()
+        defer { lock.unlock() }
+        return cachedInAppSounds
     }
 }
