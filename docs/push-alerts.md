@@ -79,6 +79,21 @@ background socket delivery keep their local notification path. The app
 re-fetches its live lists on every foreground (`MsgrDatabase.notifyExternalChanges`),
 so what the extension stored shows at once, exactly once.
 
+During a push wake, the app coalesces banners by their final display title
+(MSGR-11.97-IOS). Once a title has notified, later rows with that title skip
+preview preparation, including the stored privacy settings and message-text
+reads. A row whose conversation has a title stops right after that title
+lookup, before the extension-notified read. An untitled conversation's row
+still checks extension-notified state and waits the bounded profile refresh,
+because its final title is the coalescing key. The early
+check reserves nothing: final admission after preview preparation handles
+overlapping lookups, and only an admitted banner consumes the wake's first
+sound. Undecryptable, Unsupported and Dropped content backlogs keep their first
+generic banner and its original message route; every envelope still commits
+and is acknowledged. The coordinator already releases its FIFO gate and the
+cross-process lock before awaiting notification work. The callback remains
+awaited so notification work finishes before the push wake clears its state.
+
 The token request falls back to the legacy body if an older server rejects the
 new capability. Deploy the server before distributing the new TestFlight build.
 Until a phone installs and opens that build, it retains silent-only delivery
