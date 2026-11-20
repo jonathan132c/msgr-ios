@@ -10,9 +10,14 @@ final class InMemoryPreferences: PrivacyPreferencesStoring, @unchecked Sendable 
     private var stored: PrivacyPreferences
     private var saves: [PrivacyPreferences] = []
     private var failing = false
+    private var failingLoads = false
 
     init(_ preferences: PrivacyPreferences = .defaults) {
         stored = preferences
+    }
+
+    func failLoads() {
+        lock.withLock { failingLoads = true }
     }
 
     var current: PrivacyPreferences {
@@ -28,7 +33,12 @@ final class InMemoryPreferences: PrivacyPreferencesStoring, @unchecked Sendable 
     }
 
     func load() throws -> PrivacyPreferences {
-        lock.withLock { stored }
+        try lock.withLock {
+            if failingLoads {
+                throw CocoaError(.fileReadUnknown)
+            }
+            return stored
+        }
     }
 
     func save(_ preferences: PrivacyPreferences) throws {

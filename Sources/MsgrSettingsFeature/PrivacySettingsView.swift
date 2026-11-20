@@ -61,9 +61,9 @@ public struct PrivacySettingsView: View {
                             if row.kind == .stories {
                                 Text("Share and view stories")
                                     .font(PrivacySettingsStyle.font(
-                                        PrivacySettingsStyle.labelFace, MsgrMetric.captionSize
+                                        PrivacySettingsStyle.labelFace, PrivacySettingsStyle.footerSize
                                     ))
-                                    .foregroundStyle(MsgrColor.muted)
+                                    .foregroundStyle(PrivacySettingsStyle.footerForeground)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal, PrivacySettingsStyle.screenPadding)
                                     .accessibilityIdentifier("privacy-stories-footer")

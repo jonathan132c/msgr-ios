@@ -128,12 +128,16 @@ public enum ContentDocument: Equatable, Sendable {
     }
 
     /// The document `data` holds; never throws (see the type's invariants).
+    /// Every other kind is parsed once: the story decoder runs only for `kind == "story"`.
     public static func decode(_ data: Data) -> ContentDocument {
-        if let header = try? JSONDecoder().decode(StoryHeader.self, from: data), header.kind == "story" {
+        guard let wire = try? JSONDecoder().decode(Wire.self, from: data) else {
+            // A story the Wire shape cannot hold still keeps its own timestamp in the unsupported row.
+            guard let header = try? JSONDecoder().decode(StoryHeader.self, from: data), header.kind == "story" else {
+                return .unsupported(timestamp: nil)
+            }
             return decodeStory(data, timestamp: header.timestamp)
         }
-        guard let wire = try? JSONDecoder().decode(Wire.self, from: data) else { return .unsupported(timestamp: nil) }
-        return wire.document
+        return wire.kind == "story" ? decodeStory(data, timestamp: wire.timestamp) : wire.document
     }
 }
 
