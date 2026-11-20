@@ -174,4 +174,45 @@ final class PrivacyRowPresenterTests: XCTestCase {
         XCTAssertEqual(rows.first { $0.kind == .registrationLock }?.valueText, "On")
         XCTAssertEqual(rows.first { $0.kind == .numberVisibility }?.valueText, "My contacts")
     }
+
+    // MARK: MSGR-9.7-IOS: On · last backup <relative>
+
+    private func secureBackupsValue(_ state: BackupState, verified: Date?, now: Date) -> String? {
+        PrivacyRowPresenter.sections(
+            preferences: .defaults,
+            account: AccountSummary(username: nil, linkedDevices: nil, backupState: state),
+            backupLastVerified: verified,
+            now: now
+        ).flatMap(\.rows).first { $0.kind == .secureBackups }?.valueText
+    }
+
+    func testAnOnBackupReadsItsServerVerifiedTimeRelativeToNow() {
+        let now = Date(timeIntervalSince1970: 1_768_478_400)
+        XCTAssertEqual(
+            secureBackupsValue(.on, verified: now.addingTimeInterval(-2 * 3600 - 59), now: now),
+            "On · last backup 2 hours ago"
+        )
+        XCTAssertEqual(secureBackupsValue(.on, verified: nil, now: now), "On", "no verified time read yet")
+    }
+
+    func testTheVerifiedTimeNeverChangesAnOffOrPendingRow() {
+        let now = Date(timeIntervalSince1970: 1_768_478_400)
+        XCTAssertEqual(secureBackupsValue(.off, verified: now, now: now), "Off")
+        XCTAssertEqual(secureBackupsValue(.pendingFirstBackup, verified: now, now: now), "Pending first backup")
+    }
+
+    func testRelativeTimeBoundaries() {
+        let now = Date(timeIntervalSince1970: 1_768_478_400)
+        let ago = { (seconds: TimeInterval) in
+            PrivacyRowPresenter.relativeTime(now.addingTimeInterval(-seconds), now: now)
+        }
+        XCTAssertEqual(ago(-30), "just now", "a time ahead of the clock")
+        XCTAssertEqual(ago(59), "just now")
+        XCTAssertEqual(ago(60), "1 minute ago")
+        XCTAssertEqual(ago(59 * 60), "59 minutes ago")
+        XCTAssertEqual(ago(3600), "1 hour ago")
+        XCTAssertEqual(ago(23 * 3600 + 3599), "23 hours ago")
+        XCTAssertEqual(ago(86400), "yesterday")
+        XCTAssertEqual(ago(2 * 86400), "2 days ago")
+    }
 }

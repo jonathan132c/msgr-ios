@@ -119,6 +119,10 @@ public final class BackupSetupModel {
     @ObservationIgnored private let readTierIntent: @MainActor () -> BackupTier?
     /// Back up now on the configured screen (MSGR-9.4-IOS); nil where no runner is wired (it is then not shown).
     @ObservationIgnored public let backupNow: BackupNowModel?
+    /// Turn off on the configured screen (MSGR-9.7-IOS); nil where no lifecycle is wired (it is then not shown).
+    @ObservationIgnored public let backupOff: BackupOffModel?
+    /// Backups were just turned off on this screen: the first step says the stored copy was deleted.
+    public private(set) var turnedOff = false
 
     /// `makeKey` is `RecoveryKey.generate()` in production; `pickGroups` draws step 3's groups; `onStateChanged` tells
     /// the Privacy row once setup succeeded (with `.pendingFirstBackup`) and once a Back up now upload succeeded
@@ -134,6 +138,7 @@ public final class BackupSetupModel {
         tierChanging: (any BackupTierChanging)? = nil,
         readActiveTier: @escaping @MainActor () -> BackupTier? = { nil },
         readTierIntent: @escaping @MainActor () -> BackupTier? = { nil },
+        backupOff: BackupOffModel? = nil,
         onStateChanged: @escaping @MainActor (BackupState) -> Void
     ) {
         self.enroller = enroller
@@ -147,10 +152,28 @@ public final class BackupSetupModel {
         self.tierChanging = tierChanging
         self.readActiveTier = readActiveTier
         self.readTierIntent = readTierIntent
+        self.backupOff = backupOff
         Self.openSetups.removeAll { $0.model == nil }
         Self.openSetups.append(WeakSetup(self))
         backupNow?.onSucceeded = { [weak self] in self?.backupSucceeded() }
+        backupOff?.onTurnedOff = { [weak self] in self?.backupsTurnedOff() }
         _ = refreshConfiguration()
+    }
+
+    /// Whether the configured screen offers Turn off: a lifecycle is wired and backups are set up.
+    public var showsTurnOff: Bool {
+        backupOff != nil && step == .done && configuredState != .off
+    }
+
+    /// Turn off succeeded (the stored backup is deleted and the keys are gone): Off, back to the first step, and the
+    /// Privacy row says so.
+    func backupsTurnedOff() {
+        configuredState = .off
+        activeTier = nil
+        failure = nil
+        step = .explain
+        turnedOff = true
+        onStateChanged(.off)
     }
 
     /// Whether the configured screen offers Back up now: a runner is wired and backups are set up.

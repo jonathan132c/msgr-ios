@@ -18,6 +18,8 @@
     ///   `BackgroundAttachmentTransport`, which calls it once the session delivered its events.
     /// - launch installs CallKit and the PushKit VoIP registry (MSGR-8.5-IOS, `CallKitSystem`): the VoIP token is
     ///   registered like the APNs one, and a content-free VoIP push is reported to CallKit at once, then pulled.
+    /// - launch registers the daily secure-backup task `app.msgr.backup` (MSGR-9.7-IOS, `BackupTaskRegistration`)
+    ///   before returning, and submits its next 03:00 request.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
     public final class MsgrAppDelegate: NotificationTapDelegate, UIApplicationDelegate {
         public func application(
@@ -36,6 +38,9 @@
             // MSGR-8.5-IOS: CallKit + PushKit, at every launch (a VoIP push must always be reported); never in a
             // UI-test launch.
             CallKitSystem.install()
+            // MSGR-9.7-IOS: the daily secure backup (app.msgr.backup) must be registered before launch finishes;
+            // never in a UI-test launch.
+            BackupTaskRegistration.installAtLaunch()
             return true
         }
 

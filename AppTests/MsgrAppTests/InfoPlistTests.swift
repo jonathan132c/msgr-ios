@@ -25,6 +25,17 @@ final class InfoPlistTests: XCTestCase {
         }
     }
 
+    /// MSGR-9.7-IOS: BGTaskScheduler runs the daily secure backup only with the processing mode and registers only a
+    /// permitted identifier.
+    func testTheAppPermitsTheDailyBackupProcessingTask() throws {
+        let modes = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String])
+        XCTAssertTrue(modes.contains("processing"), "UIBackgroundModes lacks processing")
+        let permitted = try XCTUnwrap(
+            Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String]
+        )
+        XCTAssertEqual(permitted, ["app.msgr.backup"])
+    }
+
     /// MSGR-4.21-IOS: the app that ships embeds the Notification Service Extension, built as one, with the app's
     /// build number (App Store Connect rejects an extension whose version differs from its app's).
     func testTheAppEmbedsTheNotificationServiceExtension() throws {

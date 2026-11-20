@@ -130,6 +130,14 @@ enum BackupSetupStyle {
     /// Back up now is the primary button, never below the 44 pt hit target.
     static let backUpNowHeight = max(MsgrMetric.backupPrimaryHeight, MsgrMetric.minHitTarget)
 
+    // MARK: Turn off (MSGR-9.7-IOS: the key-action button's roles, in the warn color)
+
+    static let turnOffFill = MsgrColor.surface2
+    static let turnOffForeground = MsgrColor.warn
+    static let turnOffFace = MsgrFont.bodySemiBold
+    /// Turn off is a key-action-sized button, never below the 44 pt hit target.
+    static let turnOffHeight = max(MsgrMetric.backupActionHeight, MsgrMetric.minHitTarget)
+
     // MARK: Primary button and footnote
 
     static let primaryHeight = MsgrMetric.backupPrimaryHeight

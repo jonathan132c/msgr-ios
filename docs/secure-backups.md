@@ -243,3 +243,59 @@ Jira Blocks merge prerequisites remain pending until their owning workflow suppl
 guarantee covers durably acknowledged objects: an accepted PUT with a lost acknowledgement, or a crash before local
 accounting, can require another PUT. A lost tier response after a server-side change is likewise an unresolved
 distributed boundary. Restore execution, scheduling, expiry and explicit backup-off lifecycle remain sibling scope.
+
+## Scheduling and turning off (MSGR-9.7-IOS)
+
+**Schedule.** `MsgrAppDelegate.application(_:didFinishLaunchingWithOptions:)` calls
+`BackupTaskRegistration.installAtLaunch()` before it returns (never in a DEBUG UI-test launch): it registers the
+`BGProcessingTask` `app.msgr.backup` (project.yml: `UIBackgroundModes` includes `processing`,
+`BGTaskSchedulerPermittedIdentifiers: [app.msgr.backup]`; `scripts/check_info_plist.sh` and `InfoPlistTests` assert
+both) and submits a request with `requiresNetworkConnectivity = true`, `requiresExternalPower = false` and
+`earliestBeginDate` = 03:00 local on the next calendar day (`BackupSchedule.nextRunDate`; where a DST change skips
+03:00 that night, the next existing time). When the task fires, the handler is resolved from the stored credential
+(`AppEnvironment.makeBackupTaskHandler`), reads one `NWPathMonitor` update and the recorded `backup_last_success_at`,
+and runs only on a satisfied, non-expensive, non-constrained path (Wi-Fi) when the last success is **older than 20 h**
+(or there is none). It ALWAYS re-submits the next 03:00 request — after an upload, a failure or a deferral — before it
+completes the task; only an upload or a rule-based deferral completes it as a success. An expiry cancels the run.
+
+**One coordinator.** The task and Back up now share ONE construction (`AppEnvironment.makeBackupRunning` →
+`LiveBackupRunning.runCoordinator`, BackupRunWiring.swift): the same `BackupRunner`, always with the paid media
+provider, so the tier is re-derived from the stored preferences and a scheduled paid run uploads its media. The runner's
+process-wide single-flight makes a manual and a scheduled run overlap into ONE upload (the loser is `.busy`). A busy
+runner, unconfigured backups, unreadable keys (a locked phone: the keys are WhenUnlockedThisDeviceOnly) and a paid tier
+without its provider are failures, never a successful no-op.
+
+**Privacy row.** While the stored state is On, the Privacy screen signs `GET /v1/backups/info` (no device credential)
+on every appearance and shows `On · last backup <relative>` from its `archiveUpdatedAt` (the server-verified time of the
+last stored archive; `PrivacyRowPresenter.secureBackupsValue` / `relativeTime`: "just now", "N minutes ago",
+"N hours ago", "yesterday", "N days ago"). The row's state still comes only from the recorded success; the server's
+answer never turns Off or Pending first backup into On.
+
+**Turn off.** The configured screen's Turn off backups raises a confirmation naming the consequence ("Turning backups
+off deletes the stored copy. It can't be recovered, and this phone stops backing up.") and only Turn off and delete
+proceeds. `BackupDisabler`, strictly in order:
+
+1. `BackupRunGate.shared.stop()`: new runs are refused (`.busy`), the in-flight run (manual or scheduled) is cancelled,
+   and Turn off waits until it has ENDED. The runner re-checks the gate before the upload-url request, before the PUT
+   and before recording success, so a stopped run sends nothing further and a PUT that answered after the stop never
+   records On (`.recordFailed`) — no late completion can recreate the deleted backup or report it as current.
+2. Signed `DELETE /v1/backups` (no body, no device credential). 204 — or 404, the server no longer has it — is deleted.
+   Any other answer, a transport failure, unreadable keys or setup / a tier change in flight is `.notDeleted`: keys,
+   preferences and the last success are untouched and the screen says "Couldn't delete your stored backup, so backups
+   are still on. Check your connection and try again." (no automatic retry; Turn off stays available).
+3. Only then `backup_state` Off (intent and active tier cleared) and the three derived Keychain items (`backupId`,
+   `backupAuthKey`, `backupArchiveKey`) deleted. If that cleanup fails the server copy is already gone and the screen
+   says so without claiming backups are off (`.cleanupIncomplete`); Turn off again completes it.
+
+The gate is resumed on every exit. Pinned by `BackupRunnerCancelTests` (red against the pre-gate runner),
+`BackupDisablerTests`, `BackupLifecycleRoutesTests`, `BackupScheduleTests`, `BackupTaskHandlerTests`,
+`BackupTaskRegistrationTests`, `BackupLifecycleTests`, `BackupSetupModelOffTests` and `BackupOffUITests`
+(`-msgr-ui-test-backups off-success|off-fail|info-on`).
+
+`contracts/msgr-9-7-ios.yaml` exposes nothing and consumes `msgr-server-backups-info-response-v1`,
+`msgr-server-backups-delete-v1`, `msgr-ios-backup-coordinator-v1` and `msgr-ios-backup-paid-media-v1`, superseding
+MSGR-9.4-IOS's expectation fixture. `scripts/backup_lifecycle_contract_receipts.py` gates each selected upstream record
+against this candidate on isolated store copies, replays producer- and consumer-side breaks and rehearses publish /
+read-back into `docs/evidence/msgr-9-7-ios/contract-receipts.json`, pinned by `BackupLifecycleContractReceiptsTests`.
+The OS actually firing the task on a device, locked-phone Keychain behaviour and a live round trip against the deployed
+server remain in their existing device / post-publication proof classes; no local test claims them.

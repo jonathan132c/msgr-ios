@@ -117,28 +117,10 @@ struct LiveBackupRunning: BackupRunning {
         return BackupMediaProgress(completed: completed.count, required: required.count)
     }
 
+    /// Back up now: the ONE coordinator run (`runCoordinator`, BackupRunWiring.swift) the scheduled task uses too.
     func runBackup() async throws(BackupNowError) -> Date {
-        let opened: MsgrDatabase
-        do {
-            opened = try database.database()
-        } catch {
-            throw .failed
-        }
-        let runner = BackupRunner(
-            database: opened,
-            keychain: keychain,
-            client: client,
-            transport: transport,
-            localAci: localAci,
-            workDirectory: workDirectory,
-            now: now,
-            paidProvider: BackupPaidMediaProvider(
-                database: opened, attachments: attachments, client: client, attachmentClient: attachmentClient,
-                transport: transport, now: now
-            )
-        )
         do throws(BackupRunFailure) {
-            return try await Self.date(runner.run())
+            return try await Self.date(runCoordinator())
         } catch .paidTierNotActive {
             throw .paidTierNotActive
         } catch .tooLarge {
@@ -178,6 +160,42 @@ extension AppEnvironment {
             uiTestBackupsValue(arguments: arguments).flatMap(PrivacySettingsFixture.BackupRunMode.init(rawValue:))
         }
 
+        /// MSGR-9.7-IOS: `off-success|off-fail|info-on` (`PrivacySettingsFixture.BackupLifecycleMode`).
+        static func uiTestBackupLifecycleMode(
+            arguments: [String] = ProcessInfo.processInfo.arguments
+        ) -> PrivacySettingsFixture.BackupLifecycleMode? {
+            uiTestBackupsValue(arguments: arguments).flatMap(PrivacySettingsFixture.BackupLifecycleMode.init(rawValue:))
+        }
+
+        /// The Turn off launch's ONE scripted lifecycle and its configured state (On until a Turn off succeeded),
+        /// shared by every setup model the launch builds, like `uiTestBackupRuns`.
+        private static let uiTestBackupLifecycle = uiTestBackupLifecycleMode().map {
+            PrivacySettingsFixture.BackupLifecycle(fails: $0 == .offFail)
+        }
+
+        @MainActor private static var uiTestBackupTurnedOff = false
+
+        @MainActor
+        private static func scriptedBackupOff(
+            onStateChanged: @escaping @MainActor (BackupState) -> Void
+        ) -> BackupSetupModel? {
+            guard let lifecycle = uiTestBackupLifecycle, uiTestBackupLifecycleMode() != .infoOn else { return nil }
+            return BackupSetupModel(
+                enroller: PrivacySettingsFixture.BackupService(),
+                pasteboard: recoveryKeyPasteboard(), printer: recoveryKeyPrinter(),
+                makeKey: { PrivacySettingsFixture.recoveryKey },
+                pickGroups: { PrivacySettingsFixture.confirmationGroups },
+                readState: { uiTestBackupTurnedOff ? .unconfigured : .configured(.on) },
+                backupOff: BackupOffModel(lifecycle: lifecycle),
+                onStateChanged: { state in
+                    if state == .off {
+                        uiTestBackupTurnedOff = true
+                    }
+                    onStateChanged(state)
+                }
+            )
+        }
+
         private static func uiTestBackupsValue(arguments: [String]) -> String? {
             guard let index = arguments.firstIndex(of: uiTestBackupsArgument), arguments.indices.contains(index + 1)
             else { return nil }
@@ -212,6 +230,9 @@ extension AppEnvironment {
             onStateChanged: @escaping @MainActor (BackupState) -> Void
         ) -> BackupSetupModel? {
             guard UITestLaunchMode.isActive(), !UITestBackupPaidFixture.isActive else { return nil }
+            if let off = scriptedBackupOff(onStateChanged: onStateChanged) {
+                return off
+            }
             if let runs = uiTestBackupRuns {
                 return BackupSetupModel(
                     enroller: PrivacySettingsFixture.BackupService(),
@@ -239,16 +260,9 @@ extension AppEnvironment {
     func makeBackupNow(
         localAci: String, credential: DeviceCredential? = nil, backupClient: MsgrClient? = nil
     ) -> BackupNowModel {
-        BackupNowModel(runner: LiveBackupRunning(
-            database: database,
-            keychain: keychain,
-            client: backupClient ?? backupAPI ?? MsgrClient(baseURL: baseURL),
-            transport: attachmentTransport,
-            localAci: localAci,
-            workDirectory: LiveBackupRunning.defaultWorkDirectory,
-            attachments: attachmentStore,
-            attachmentClient: credential.map { MsgrClient(baseURL: baseURL, credential: $0) }
-        ))
+        BackupNowModel(
+            runner: makeBackupRunning(localAci: localAci, credential: credential, backupClient: backupClient)
+        )
     }
 
     /// The stored secure-backup state for the Privacy row: Off when the store cannot be read (never On), and Off when
@@ -268,10 +282,19 @@ extension AppEnvironment {
 
     /// Positive setup authority, separate from the Privacy row's conservative display fallback.
     func backupSetupAvailability() -> BackupSetupAvailability {
-        guard let state = try? PreferencesStore(database: database.database()).readBackupSetup().state else {
+        guard let opened = try? database.database(),
+              let state = try? PreferencesStore(database: opened).readBackupSetup().state
+        else {
             return .unavailable
         }
-        switch BackupEnroller.setupKeyState(in: keychain) {
+        var keyState = BackupEnroller.setupKeyState(in: keychain)
+        if state == .off, keyState == .configured || keyState == .unavailable {
+            // MSGR-9.7-IOS: a Turn off whose Keychain cleanup stopped after Off was stored left derived keys behind and
+            // the Turn off button is gone; finish the cleanup here so setup is not stuck on them.
+            BackupDisabler.finishInterruptedCleanup(database: opened, keychain: keychain)
+            keyState = BackupEnroller.setupKeyState(in: keychain)
+        }
+        switch keyState {
         case .empty: return state == .off ? .unconfigured : .unavailable
         case .pending: return state == .on ? .unavailable : .unconfigured
         case .configured: return state == .off ? .unavailable : .configured(state)
@@ -319,6 +342,7 @@ extension AppEnvironment {
             ),
             readActiveTier: { try? PreferencesStore(database: database.database()).readBackupSetup().activeTier },
             readTierIntent: { try? PreferencesStore(database: database.database()).readBackupSetup().tierIntent },
+            backupOff: makeBackupOff(backupClient: backupClient),
             onStateChanged: onStateChanged
         )
     }

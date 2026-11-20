@@ -1682,3 +1682,64 @@ second registered device to message from:
 5. Reopen the app, turn In-app sounds back on (no relaunch) and send a message from the second device: `message_incoming`
    plays once.
 6. Turn it off, force-quit and relaunch: Privacy still reads Off and step 2 stays silent.
+
+## MSGR-9.7-IOS — AC3: Privacy's last backup from the live server, one upload for manual + scheduled
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> Given GET /backups/info, Privacy displays On · last backup <relative> from the verified success time;
+> a manual run uses the same coordinator and concurrent manual/scheduled requests produce one upload.
+
+Verified locally (automated, not this step): `BackupLifecycleTests/testThePrivacyRowShowsTheServerVerifiedLastBackup`
+and `testTheServerTimeNeverTurnsAPendingRowOn` (the row over a stubbed `GET /v1/backups/info`),
+`PrivacyRowPresenterTests` (`PrivacyRowPresenter.secureBackupsValue` / `relativeTime`),
+`BackupTaskHandlerTests/testAConcurrentBackUpNowAndScheduledRunUploadOnce` (the production `makeBackupRunning`
+coordinator, one PUT for two overlapping runs) and `BackupOffUITests/testPrivacyShowsTheLastVerifiedBackup`
+(`-msgr-ui-test-backups info-on`, scripted, no server). What only this step can show: the real msgr-server's
+`archiveUpdatedAt` reaching the row, and the OS-launched `app.msgr.backup` task overlapping a real Back up now on a
+signed build.
+
+**Required identity:** a signed Debug build of the MSGR-9.7-IOS commit `<sha>` as pushed (the PR head, or after merge
+the squash commit on `main`) and the msgr-server commit it ran against; a build of any other SHA does not count.
+
+**Actions**
+
+1. Install the build on a physical iPhone on Wi-Fi, register against a local msgr-server (as in
+   "MSGR-4.2-IOS — register against a local server") and set up backups on the free tier (as in "MSGR-9.3-IOS");
+   Privacy reads **Pending first backup**.
+2. Privacy → **Secure backups** → **Back up now**; wait for it to finish. Go back to Privacy.
+3. Read the server's `GET /v1/backups/info` request and answer in its log (note `archiveUpdatedAt`); wait at least two
+   minutes, leave Privacy and open it again.
+4. Turn backups off and set them up again (so no success is recorded and the 20 h rule cannot defer). Attach Xcode's
+   debugger, pause, and run
+   `e -l objc -- (void)[[BGTaskScheduler sharedScheduler] _simulateLaunchForTaskWithIdentifier:@"app.msgr.backup"]`;
+   continue, and within a second tap **Back up now** on the configured screen.
+5. Count the server's `POST /v1/backups/upload-url` requests and object-store PUTs for this backupId during step 4;
+   then reopen Privacy.
+6. Save the server log excerpt, the device console (Msgr process) and a screenshot of Privacy after steps 3 and 5.
+
+**Expected observation**
+
+- Step 2: Privacy reads **On · last backup just now**.
+- Step 3: the logged request carries `X-Backup-Id` / `X-Backup-Signature` and NO `Authorization` header; after the
+  wait the row reads **On · last backup 2 minutes ago** (or more), i.e. derived from the server's `archiveUpdatedAt`,
+  not from the tap.
+- Step 4: exactly one of the two runs uploads; the other ends `.busy` (Back up now shows its failure copy, or the task
+  completes and re-submits its next 03:00 request) — never a second archive.
+- Step 5: ONE `upload-url` and ONE PUT; Privacy reads **On · last backup just now**.
+- No recovery key, derived key or presigned URL appears in the device console.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-9-7-ios/ac3-manual/`; a blank field means not observed, never
+passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| iOS commit SHA built / msgr-server commit | |
+| Device / iOS version | |
+| Step 2: Privacy row | |
+| Step 3: `archiveUpdatedAt` / Privacy row after the wait | |
+| Step 4: which run uploaded / the other's outcome | |
+| Step 5: `upload-url` count / PUT count / Privacy row | |
+| Artifacts saved (log excerpt, console, screenshots) | |

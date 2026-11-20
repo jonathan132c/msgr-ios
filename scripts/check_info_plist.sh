@@ -8,7 +8,8 @@
 # MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
 # or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when
 # Face ID, camera, microphone or Contacts usage strings are missing or empty (first use would fail), or when
-# UIBackgroundModes lacks remote-notification or voip (MSGR-8.5-IOS: the push would never wake the app).
+# UIBackgroundModes lacks remote-notification or voip (MSGR-8.5-IOS: the push would never wake the app), or lacks
+# processing / BGTaskSchedulerPermittedIdentifiers lacks app.msgr.backup (MSGR-9.7-IOS: the daily backup never runs).
 # A `$(SETTING)` MSGR_BASE_URL is resolved through xcodebuild unless the second argument supplies it.
 set -eu
 
@@ -81,5 +82,19 @@ for mode in remote-notification voip; do
     esac
 done
 
+# MSGR-9.7-IOS: BGTaskScheduler runs the daily secure backup (a BGProcessingTask) only with the processing mode, and
+# registers its launch handler only for an identifier listed in BGTaskSchedulerPermittedIdentifiers.
+case $modes in
+*"<string>processing</string>"*) ;;
+*) fail "UIBackgroundModes lacks processing; the daily secure backup (app.msgr.backup) would never run" ;;
+esac
+permitted=$(plutil -extract BGTaskSchedulerPermittedIdentifiers xml1 -o - "$plist" 2>/dev/null) ||
+    fail "$plist has no BGTaskSchedulerPermittedIdentifiers; registering app.msgr.backup would fail"
+case $permitted in
+*"<string>app.msgr.backup</string>"*) ;;
+*) fail "BGTaskSchedulerPermittedIdentifiers lacks app.msgr.backup; registering the backup task would fail" ;;
+esac
+
 echo "plist-check: ok (no ATS exceptions, MSGR_BASE_URL=$url, orientations set, build number from the build setting," \
-    "Face ID, camera, microphone and Contacts usage strings set, remote-notification and voip background modes)"
+    "Face ID, camera, microphone and Contacts usage strings set, remote-notification, voip and processing background" \
+    "modes, app.msgr.backup permitted)"

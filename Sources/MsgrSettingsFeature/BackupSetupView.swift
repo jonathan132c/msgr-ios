@@ -122,6 +122,9 @@ public struct BackupSetupView: View {
 
     @ViewBuilder
     private var explainStep: some View {
+        if model.turnedOff {
+            bodyText(BackupSetupPresenter.turnedOffBody, id: "backup-turned-off")
+        }
         bodyText(BackupSetupPresenter.explainBody, id: "backup-setup-explain")
         ForEach(Array(BackupSetupPresenter.explainPoints.enumerated()), id: \.offset) { offset, point in
             Text("\(offset + 1). \(point)")
@@ -197,7 +200,11 @@ public struct BackupSetupView: View {
         }
         failureLine
         if model.showsBackupNow, let backupNow = model.backupNow {
-            BackupNowSection(model: backupNow).disabled(model.isWorking)
+            BackupNowSection(model: backupNow).disabled(model.isWorking || model.backupOff?.isWorking == true)
+        }
+        if model.showsTurnOff, let backupOff = model.backupOff {
+            // Turn off stays live during Back up now: it is how an in-progress run is cancelled (AC4).
+            BackupOffSection(model: backupOff).disabled(model.isWorking)
         }
         Spacer(minLength: 0)
         primaryButton(BackupSetupPresenter.doneLabel, enabled: true, id: "backup-setup-done", action: onBack)

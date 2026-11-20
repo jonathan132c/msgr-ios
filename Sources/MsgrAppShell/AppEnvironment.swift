@@ -293,13 +293,30 @@ struct AppEnvironment: Sendable {
     func makePrivacySettings(credential: DeviceCredential, appLock: AppLockController) -> PrivacySettingsModel {
         #if DEBUG
             if UITestLaunchMode.isActive() {
+                // MSGR-9.7-IOS: `-msgr-ui-test-backups info-on` shows an On backup verified 2 hours before the
+                // fixture's clock.
+                let infoOn = Self.uiTestBackupLifecycleMode() == .infoOn
+                let fixture = PrivacySettingsFixture.account
+                let account = AccountSummary(
+                    username: fixture.username,
+                    linkedDevices: fixture.linkedDevices,
+                    backupState: infoOn ? .on : fixture.backupState
+                )
+                var info: (any BackupInfoReading)?
+                var now: @Sendable () -> Date = { Date() }
+                if infoOn {
+                    info = PrivacySettingsFixture.BackupInfo()
+                    now = { PrivacySettingsFixture.now }
+                }
                 return PrivacySettingsModel(
                     store: preferences,
                     registrationLock: UITestLaunchMode.RegistrationLock(),
                     appLock: appLock,
-                    account: PrivacySettingsFixture.account,
+                    account: account,
                     deviceListing: makeDeviceListing(credential: credential),
-                    inAppSounds: preferences
+                    inAppSounds: preferences,
+                    backupInfo: info,
+                    now: now
                 )
             }
         #endif
@@ -312,7 +329,8 @@ struct AppEnvironment: Sendable {
             account: AccountSummary(username: username?.value, linkedDevices: nil, backupState: storedBackupState()),
             discoverability: LiveDiscoverability(hub: profiles, credential: credential),
             deviceListing: makeDeviceListing(credential: credential),
-            inAppSounds: preferences
+            inAppSounds: preferences,
+            backupInfo: makeBackupInfo()
         )
     }
 

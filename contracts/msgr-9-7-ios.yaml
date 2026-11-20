@@ -1,0 +1,141 @@
+# MSGR-9.7-IOS (secure-backup scheduling / off lifecycle): consumer only — it exposes no new handoff.
+#
+# Every requirement below is re-derived from the production code of this round, not copied from the MSGR-9.4-IOS
+# expectation fixture (docs/evidence/msgr-9-4-ios/expectation-fixture-msgr-9-7-ios.yaml), which it supersedes:
+# - msgr-server-backups-info-response-v1: Sources/MsgrAPI/WireTypes+BackupLifecycle.swift `BackupInfoResponse`
+#   (Codable through MsgrWire's decoder; Swift `Optional` decodes an absent key AND null, so the three archive fields
+#   are optional + nullable on this side; `tier` is `BackupServiceTier`, exactly free | paid), read by
+#   `MsgrClient.backupInfo` (GET /v1/backups/info) for the Privacy row's "On · last backup <relative>".
+# - msgr-server-backups-delete-v1: `MsgrClient.deleteBackup` (DELETE /v1/backups, no body) signed through
+#   `signedBackupRequest` with the three `BackupHeader` names. HTTP field names are case-insensitive (RFC 9110 §5.1)
+#   and travel lowercased over HTTP/2, so they are declared in the server record's lowercase spelling.
+# - msgr-ios-backup-coordinator-v1: the scheduled task and Turn off drive MSGR-9.4-IOS's `BackupRunner.run`
+#   (`LiveBackupRunning.runCoordinator`, the same construction Back up now's `runBackup` uses) and switch on its
+#   `BackupRunFailure` (unchanged: a Turn-off stop ends a run as `.busy` / `.uploadFailed` / `.recordFailed`), and keep
+#   Back up now on `runBackup` / `BackupNowError`.
+# - msgr-ios-backup-paid-media-v1: a scheduled paid run reaches MSGR-9.5-IOS's `BackupPaidMediaProvider.prepare` /
+#   `pointers` through the same coordinator (BackupRunWiring.swift always installs the provider).
+# Runtime behaviour (signatures, cancel-before-delete, single-flight, scheduling) is pinned by BackupLifecycleRoutesTests,
+# BackupDisablerTests, BackupRunnerCancelTests, BackupTaskHandlerTests and BackupLifecycleTests, not by this record.
+key: MSGR-9.7-IOS
+exposes: []
+dependsOn:
+- name: msgr-server-backups-info-response-v1
+  requires:
+    fields:
+    - tier
+    - createdAt
+    - lastUsedAt
+    - archiveBytes
+    - archiveUpdatedAt
+    - archiveDownloadUrl
+    - mediaCount
+    - mediaBytes
+    wire:
+      tier:
+        name: tier
+        nullable: false
+        optional: false
+        enum:
+        - free
+        - paid
+      createdAt:
+        name: createdAt
+        nullable: false
+        optional: false
+      lastUsedAt:
+        name: lastUsedAt
+        nullable: false
+        optional: false
+      archiveBytes:
+        name: archiveBytes
+        nullable: true
+        optional: true
+      archiveUpdatedAt:
+        name: archiveUpdatedAt
+        nullable: true
+        optional: true
+      archiveDownloadUrl:
+        name: archiveDownloadUrl
+        nullable: true
+        optional: true
+      mediaCount:
+        name: mediaCount
+        nullable: false
+        optional: false
+      mediaBytes:
+        name: mediaBytes
+        nullable: false
+        optional: false
+- name: msgr-server-backups-delete-v1
+  requires:
+    fields:
+    - x-backup-id
+    - x-backup-timestamp
+    - x-backup-signature
+    wire:
+      x-backup-id:
+        name: x-backup-id
+        nullable: false
+        optional: false
+      x-backup-timestamp:
+        name: x-backup-timestamp
+        nullable: false
+        optional: false
+      x-backup-signature:
+        name: x-backup-signature
+        nullable: false
+        optional: false
+- name: msgr-ios-backup-coordinator-v1
+  requires:
+    fields:
+    - run
+    - failure
+    - runBackup
+    - nowError
+    wire:
+      run:
+        name: run
+        nullable: false
+        optional: false
+      failure:
+        name: BackupRunFailure
+        nullable: false
+        optional: false
+        enum:
+        - notConfigured
+        - paidTierNotActive
+        - keysUnavailable
+        - storeUnavailable
+        - archiveFailed
+        - tooLarge
+        - uploadFailed
+        - recordFailed
+        - busy
+      runBackup:
+        name: runBackup
+        nullable: false
+        optional: false
+      nowError:
+        name: BackupNowError
+        nullable: false
+        optional: false
+        enum:
+        - paidTierNotActive
+        - tooLarge
+        - notConfigured
+        - failed
+- name: msgr-ios-backup-paid-media-v1
+  requires:
+    fields:
+    - prepare
+    - pointers
+    wire:
+      prepare:
+        name: prepare
+        nullable: false
+        optional: false
+      pointers:
+        name: pointers
+        nullable: false
+        optional: false
