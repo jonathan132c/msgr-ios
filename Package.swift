@@ -41,6 +41,7 @@ let package = Package(
         .library(name: "MsgrStorage", targets: ["MsgrStorage"]),
         .library(name: "MsgrProtocol", targets: ["MsgrProtocol"]),
         .library(name: "MsgrChatsFeature", targets: ["MsgrChatsFeature"]),
+        .library(name: "MsgrStoriesFeature", targets: ["MsgrStoriesFeature"]),
         .library(name: "MsgrConversationFeature", targets: ["MsgrConversationFeature"]),
         .library(name: "MsgrSettingsFeature", targets: ["MsgrSettingsFeature"]),
         .library(name: "MsgrCallFeature", targets: ["MsgrCallFeature"]),
@@ -229,6 +230,12 @@ let package = Package(
             ]
         ),
 
+        // Stories list (MSGR-23.3-IOS): storage observation and pure presentation, without network/protocol imports.
+        .target(name: "MsgrStoriesFeature", dependencies: ["MsgrCore", "MsgrDesign", "MsgrStorage"]),
+        .testTarget(name: "MsgrStoriesFeatureTests", dependencies: [
+            "MsgrStoriesFeature", "MsgrCore", "MsgrDesign", "MsgrStorage", "MsgrSecurity",
+        ]),
+
         // The conversation screen (MSGR-4.6-IOS): ConversationModel (@Observable, macOS-buildable) over MessageStore's
         // live observation, the pure ConversationPresenter, ConversationStyle (every visual value, mapped to MsgrDesign
         // tokens) and the header / bubble / composer views. Sending, receipts and typing go through the
@@ -356,6 +363,7 @@ let package = Package(
                 "MsgrStorage",
                 "MsgrProtocol",
                 "MsgrChatsFeature",
+                "MsgrStoriesFeature",
                 "MsgrConversationFeature",
                 "MsgrSettingsFeature",
                 "MsgrCallFeature",
@@ -370,6 +378,7 @@ let package = Package(
             dependencies: [
                 "MsgrAppShell", "MsgrProtocol", "MsgrStorage", "MsgrSecurity", "MsgrAPI", "MsgrConversationFeature",
                 "MsgrCore", "MsgrChatsFeature", "MsgrSettingsFeature", "MsgrCallFeature", "MsgrNotificationService",
+                "MsgrStoriesFeature",
                 "MsgrRegistration",
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]

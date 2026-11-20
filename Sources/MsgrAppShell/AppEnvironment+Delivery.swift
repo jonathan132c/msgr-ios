@@ -113,13 +113,12 @@ extension AppEnvironment {
             // MSGR-7.4-IOS: an own linked device's initial-state request is answered from the production stores
             // (the coordinator itself refuses on any device but the primary and for any requester not on the roster).
             snapshotHandler: LinkedStateSnapshotCoordinator(
-                sender: sender,
-                inventory: LinkedStateInventoryStore(database: database),
-                client: client
+                sender: sender, inventory: LinkedStateInventoryStore(database: database), client: client
             ),
             // MSGR-22.4-IOS: typing documents move the process's ONE typing state, which the Chats tab and the
             // conversation screen both read.
-            typing: typing
+            typing: typing,
+            onStoryDiscard: StoryDiscardReporter.report
         )
         let request = try client.webSocketRequest()
         let coordinator = DeliveryCoordinator(

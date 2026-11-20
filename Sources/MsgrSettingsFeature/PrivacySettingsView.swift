@@ -58,6 +58,16 @@ public struct PrivacySettingsView: View {
                         PrivacySectionHeader(section: section)
                         ForEach(section.rows) { row in
                             rowView(row)
+                            if row.kind == .stories {
+                                Text("Share and view stories")
+                                    .font(PrivacySettingsStyle.font(
+                                        PrivacySettingsStyle.labelFace, MsgrMetric.captionSize
+                                    ))
+                                    .foregroundStyle(MsgrColor.muted)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, PrivacySettingsStyle.screenPadding)
+                                    .accessibilityIdentifier("privacy-stories-footer")
+                            }
                         }
                     }
                 }
@@ -166,6 +176,8 @@ public struct PrivacySettingsView: View {
             return Binding(get: { model.preferences.typingIndicators }, set: { model.setTypingIndicators($0) })
         case .linkPreviews:
             return Binding(get: { model.preferences.linkPreviews }, set: { model.setLinkPreviews($0) })
+        case .stories:
+            return Binding(get: { model.preferences.stories }, set: { model.setStories($0) })
         case .appLock:
             return Binding(
                 get: { model.preferences.appLock },

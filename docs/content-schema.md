@@ -538,3 +538,65 @@ Padded length: 160 bytes.
 (64 bytes before padding.)
 
 Reaction emoji validation: exactly one emoji grapheme, at most 64 UTF-8 bytes. Emoji presentation, skin tones, ZWJ sequences, regional-indicator flags and keycaps are accepted; free text, control characters and oversized sequences are unsupported. The same validation protects local and received reaction writes.
+
+## Stories (MSGR-23.3-IOS)
+
+Envelope type `story` carries either LibSignal PreKeySignalMessage or SignalMessage bytes, distinguished by parsing.
+Its decrypted document has exactly one of `text` or `attachment` (one existing attachment pointer).
+`text` requires `body`, `background` and `font`. Backgrounds are #3E6B14, #1F5F8B, #6B3FA0, #B4532A,
+#1C2226 and #A8325E; fonts are display/body/mono. Optional caption, HTTPS link.url and UUID groupId are omitted
+when absent, never null. A mistyped present field invalidates the whole story. Receipt stores the pointer only;
+it never downloads media or follows links.
+
+Unlike the older sorted-key kinds, stories use the committed Android vector order: v, kind, timestamp, text
+(body, background, font) OR attachment (attachmentId, key, nonce, digest, size, contentType, viewOnce,
+width, height, duration, fileName), caption, link (url), groupId. Missing pointer metadata is omitted.
+JSON remains compact UTF-8 with unescaped slashes and the existing 160-byte zero padding. These literal bytes
+are copied from Android's MSGR-23.2-ANDROID producer.
+Tests/Fixtures/story-vectors.json retains the four shared vector identifiers.
+
+Cross-client parity: the four vector lines below are byte-identical to msgr-desktop's `docs/content-schema.md`
+(MSGR-23.4-DESKTOP, commit `7d06d2969d3b00ac04e54f2f74c522c62c9f55d5` on its main, itself a verbatim copy of
+msgr-android's MSGR-23.2-ANDROID vectors), compared line for line (`rg -x -F` of the desktop file against this
+one), including the 189 / 406 unpadded and 320 / 480 padded lengths desktop records.
+
+### Story text (story-text)
+
+Padded length: 320 bytes.
+
+```json
+{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"Rally at noon","background":"#3E6B14","font":"display"},"caption":"See you there","link":{"url":"https://example.org/rally"}}
+```
+
+(189 bytes before padding.)
+
+### Story group photo (story-photo-group)
+
+Padded length: 480 bytes.
+
+```json
+{"v":1,"kind":"story","timestamp":1767225600000,"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false,"width":1080,"height":1920},"caption":"Tonight","groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+```
+
+(406 bytes before padding.)
+
+### Rejected story-text-and-attachment
+
+```json vector=story-text-and-attachment decode=unsupported kind=story
+{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"attachment":{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false}}
+```
+
+### Rejected story-http-link
+
+```json vector=story-http-link decode=unsupported kind=story
+{"v":1,"kind":"story","timestamp":1767225600000,"text":{"body":"x","background":"#3E6B14","font":"body"},"link":{"url":"http://example.org"}}
+```
+
+Invalid/refused/disabled/unauthorized stories commit guid-only and are acknowledged, never Unsupported system rows.
+Accepted direct stories require an accepted unblocked conversation; groupId requires a confirmed group, current
+local membership and a current non-pending sender on its roster (direct acceptance cannot bypass this).
+Story rows and protocol state commit with the guid; storage failures roll back and remain retryable.
+Identity changes still become changedUnverified; story callbacks do not create conversation notices.
+`expiresAt = min(timestamp, receivedAt) + 86400000`, with checked integer addition.
+Privacy's default-on stories column and clearing its rows share one transaction with the receive gate.
+The later compose/viewer tickets own sending, downloading and playback.

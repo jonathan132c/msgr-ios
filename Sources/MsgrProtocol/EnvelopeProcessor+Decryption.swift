@@ -22,7 +22,7 @@ extension EnvelopeProcessor {
                 let sync = try syncCiphertext(envelope, context: context)
                 type = sync.type
                 ownIdentity = sync.ownIdentity
-            } else if type == CallEnvelope.type || type == TypingEnvelope.type {
+            } else if [CallEnvelope.type, TypingEnvelope.type, Self.storyType].contains(type) {
                 // MSGR-8.3-IOS `call` / MSGR-4.22-IOS `typing`: like `sync`, the type does not say which ciphertext
                 // it carries. This only picks the ciphertext form; `decryptedContent` applies nothing but a typing
                 // document from a `typing` envelope (MSGR-11.87-IOS), after the ratchet advanced here.

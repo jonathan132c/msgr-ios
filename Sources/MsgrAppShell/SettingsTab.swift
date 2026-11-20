@@ -19,7 +19,9 @@ public struct SettingsView: View {
     private let makeNotifications: NotificationsFactory?
     private let makeLinkedDevices: LinkedDevicesFactory?
     private let makeSecureBackups: SecureBackupsFactory?
-    @State private var path: [SettingsRoute] = []
+    /// Owned by `MainTabView` (MSGR-23.3-IOS): turning Stories off or on changes the tab set, which rebuilds the
+    /// TabView, so a tab-local `@State` path would drop the Privacy screen the switch was flipped on.
+    @Binding private var path: [SettingsRoute]
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init() {
@@ -29,6 +31,7 @@ public struct SettingsView: View {
         makeNotifications = nil
         makeLinkedDevices = nil
         makeSecureBackups = nil
+        _path = .constant([])
     }
 
     init(
@@ -37,7 +40,8 @@ public struct SettingsView: View {
         makeProfile: ProfileFactory? = nil,
         makeNotifications: NotificationsFactory? = nil,
         makeLinkedDevices: LinkedDevicesFactory? = nil,
-        makeSecureBackups: SecureBackupsFactory? = nil
+        makeSecureBackups: SecureBackupsFactory? = nil,
+        path: Binding<[SettingsRoute]> = .constant([])
     ) {
         self.privacy = privacy
         self.makeUsername = makeUsername
@@ -45,6 +49,7 @@ public struct SettingsView: View {
         self.makeNotifications = makeNotifications
         self.makeLinkedDevices = makeLinkedDevices
         self.makeSecureBackups = makeSecureBackups
+        _path = path
     }
 
     public var body: some View {

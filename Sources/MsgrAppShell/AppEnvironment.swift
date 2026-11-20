@@ -72,11 +72,12 @@ struct AppEnvironment: Sendable {
         let baseURL = MsgrBaseURL.requireFromMainBundle()
         let attachmentStore = makeAttachmentStore()
         let database = makeDatabase(keychain: keychain, attachmentStore: attachmentStore)
+        let files = EncryptedAttachmentFileRemover(store: attachmentStore)
         return AppEnvironment(
             baseURL: baseURL,
             keychain: keychain,
             database: database,
-            preferences: PrivacyPreferencesCache(database: database),
+            preferences: PrivacyPreferencesCache(database: database, attachmentFiles: files),
             profiles: ProfileHub(database: database, baseURL: baseURL),
             attachmentStore: attachmentStore,
             attachmentTransport: makeAttachmentTransport()
@@ -348,17 +349,16 @@ extension AppEnvironment {
                         attachmentStore: attachmentStore
                     )
                     ExpiryJob.purge(database, attachmentFiles: files, now: Date())
+                    StoryExpiryJob.purge(database, attachmentFiles: files, now: storyNow())
                     files.removeOrphans(in: database, now: Date())
                     try? MessageStore(database: database).pruneExtensionNotified()
                     return database
                 }
             }
         #endif
-        // MSGR-4.21-IOS: the store lives in the App Group container, and no container is a loud failure, never a
-        // fallback. `openSharedStore` (AppEnvironment+SharedContainer.swift) moves an older install's files in, purges
-        // any plaintext temp file that move carried (MSGR-11.86-IOS), opens the database, deletes what expired while
-        // the app was closed (MSGR-5.3-IOS), sweeps orphaned attachment files (MSGR-11.25-IOS) and prunes stale
-        // extension-notified markers (MSGR-11.86-IOS) — all inside the one open, before any consumer reads.
+        // MSGR-4.21-IOS: the store lives in the App Group container; no container is a loud failure, never a fallback.
+        // `openSharedStore` (AppEnvironment+SharedContainer.swift) migrates, purges legacy plaintext, opens, deletes
+        // expired messages and stories (MSGR-5.3-IOS, MSGR-23.3-IOS), sweeps orphans and prunes stale markers.
         return LaunchDatabase { () throws(MsgrStorageError) in
             try openSharedStore(
                 root: SharedContainer.url(),

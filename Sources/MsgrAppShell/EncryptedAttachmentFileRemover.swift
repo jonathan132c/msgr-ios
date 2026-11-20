@@ -28,8 +28,10 @@ struct EncryptedAttachmentFileRemover: AttachmentFileRemoving {
     func removeOrphans(in database: MsgrDatabase, now: Date) -> [String] {
         let candidates = store.sealedFileIDs(modifiedBefore: now.addingTimeInterval(-Self.orphanGrace))
         guard !candidates.isEmpty,
-              let referenced = try? MessageStore(database: database).referencedLocalFileIDs()
+              let messages = try? MessageStore(database: database).referencedLocalFileIDs(),
+              let stories = try? StoryStore(database: database).referencedLocalFileIDs()
         else { return [] }
+        let referenced = messages.union(stories)
         let orphans = candidates.filter { !referenced.contains($0) }
         return orphans.filter { (try? store.delete(fileID: $0)) != nil }
     }

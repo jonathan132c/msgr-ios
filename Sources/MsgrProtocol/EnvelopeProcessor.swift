@@ -1,6 +1,7 @@
 import Foundation
 import LibSignalClient
 import MsgrAPI
+import MsgrCore
 import MsgrStorage
 
 /// What happened to the delivery receipt for a stored text.
@@ -30,6 +31,8 @@ public enum EnvelopeOutcome: Equatable, Sendable {
     /// The sender is blocked (MSGR-5.7-IOS): the envelope was decrypted only to keep the session in step, its content
     /// was NOT applied, and its guid was recorded, so the caller acks it and no row exists for it.
     case droppedFromBlocked
+    /// A story was stored (nil), or discarded guid-only. It never triggers a message receipt/download/notification.
+    case story(StoryDiscardReason?)
 }
 
 /// Decrypts and applies incoming envelopes (MSGR-4.6-IOS). It takes an `IncomingEnvelope` however it was fetched;
@@ -74,6 +77,8 @@ public actor EnvelopeProcessor {
     let clock: PreKeyClock
     let localAci: String
     let localDeviceId: Int
+    let stories: StoryStore
+    let onStoryDiscard: @Sendable (StoryDiscardReason) -> Void
     /// Where decrypted call signaling goes after its envelope committed (MSGR-8.3-IOS: the shell's `CallCoordinator`).
     var callHandler: (any CallEnvelopeHandling)?
     /// Where an own device's linked-state request goes after its envelope committed (MSGR-7.4-IOS).
@@ -92,7 +97,9 @@ public actor EnvelopeProcessor {
         clock: PreKeyClock = .system,
         callHandler: (any CallEnvelopeHandling)? = nil,
         snapshotHandler: (any SnapshotRequestHandling)? = nil,
-        typing: TypingState? = nil
+        typing: TypingState? = nil,
+        stories: StoryStore? = nil,
+        onStoryDiscard: @escaping @Sendable (StoryDiscardReason) -> Void = { _ in }
     ) {
         self.store = store
         self.messages = messages
@@ -103,6 +110,8 @@ public actor EnvelopeProcessor {
         self.callHandler = callHandler
         self.snapshotHandler = snapshotHandler
         self.typing = typing
+        self.stories = stories ?? messages.storyStore
+        self.onStoryDiscard = onStoryDiscard
     }
 
     /// The own-device sync envelope type (MSGR-7.3-IOS).
@@ -131,11 +140,15 @@ public actor EnvelopeProcessor {
         if envelope.type == Self.syncType, !isOwnAccount(envelope) {
             throw .unsupportedEnvelopeType
         }
-        let applied: IncomingApplyOutcome
-        let timestamp: Int64?
         let atomic = try applyAtomically(envelope)
         committed()
         switch atomic {
+        case let .story(reason):
+            // Content-free diagnostics run only after the guid-only or stored story committed.
+            if let reason {
+                onStoryDiscard(reason)
+            }
+            return .story(reason)
         case .droppedFromBlocked:
             return .droppedFromBlocked
         case let .handOff(handOff):
@@ -143,48 +156,10 @@ public actor EnvelopeProcessor {
             await deliver(handOff, from: envelope)
             return .applied(.ignored)
         case let .applied(outcome, contentTimestamp, typingUpdate):
-            applied = outcome
-            timestamp = contentTimestamp
             // MSGR-22.4-IOS: the chat list's typing map moves only once the envelope committed.
             await moveTyping(typingUpdate, after: outcome, from: envelope)
+            return try await finish(outcome, timestamp: contentTimestamp, envelope: envelope)
         }
-        switch applied {
-        case .duplicate:
-            return .duplicate
-        case let .storedText(messageID, conversationID):
-            // A group text (MSGR-6.3-IOS) carries no 1:1 content timestamp here: no delivery receipt is sent for it.
-            guard let timestamp else { return .storedText(messageID: messageID, deliveryReceipt: .failed) }
-            let receipt = try await deliveryReceipt(
-                messageID: messageID,
-                conversationID: conversationID,
-                timestamp: timestamp,
-                to: envelope.sourceAci
-            )
-            return .storedText(messageID: messageID, deliveryReceipt: receipt)
-        case let .storedAttachment(messageID, conversationID):
-            guard let timestamp else { return .applied(applied) }
-            let receipt = try await deliveryReceipt(
-                messageID: messageID,
-                conversationID: conversationID,
-                timestamp: timestamp,
-                to: envelope.sourceAci
-            )
-            return .storedAttachment(messageID: messageID, deliveryReceipt: receipt)
-        default:
-            return .applied(applied)
-        }
-    }
-
-    /// Holds the delivery receipt for a pending request or blocked peer (MSGR-5.7-IOS); otherwise sends it.
-    private func deliveryReceipt(
-        messageID: String,
-        conversationID: String,
-        timestamp: Int64,
-        to aci: String
-    ) async throws(EnvelopeFailure) -> DeliveryReceiptOutcome {
-        let access = try storage { try messages.access(conversationID: conversationID) }
-        guard access.allowsReceiptsAndTyping else { return .held }
-        return await acknowledge(messageID: messageID, timestamp: timestamp, to: aci) ? .sent : .failed
     }
 
     /// What `applyAtomically` committed: an applied envelope with its text / attachment content timestamp (nil for
@@ -195,6 +170,7 @@ public actor EnvelopeProcessor {
         case droppedFromBlocked
         /// A call step (MSGR-8.3-IOS) or linked-state request (MSGR-7.4-IOS): guid only, handed off after commit.
         case handOff(HandOff)
+        case story(StoryDiscardReason?)
     }
 
     /// No await or network work inside this boundary: every protocol callback and message write uses its context.
@@ -225,6 +201,10 @@ public actor EnvelopeProcessor {
     private func recordRefused(_ envelope: IncomingEnvelope) throws(EnvelopeFailure) -> AtomicApply {
         try storage {
             let receivedAt = Int64(clamping: clock.nowMilliseconds)
+            if envelope.type == Self.storyType {
+                let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
+                return recorded ? .story(.decryptionRefused) : .applied(.duplicate, timestamp: nil)
+            }
             if [Self.syncType, CallEnvelope.type, TypingEnvelope.type].contains(envelope.type) {
                 let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
                 return .applied(recorded ? .ignored : .duplicate, timestamp: nil)
@@ -248,6 +228,7 @@ public actor EnvelopeProcessor {
 
     /// What `decryptedContent` found in one decrypted envelope.
     enum Decrypted {
+        case story(StoryDiscardReason?)
         /// Apply this content.
         case content(IncomingContent)
         /// A blocked sender's envelope; its guid alone was recorded (MSGR-5.7-IOS).
@@ -276,16 +257,17 @@ public actor EnvelopeProcessor {
     ) throws -> Decrypted {
         let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
         let local = try address(localAci, localDeviceId)
-        let plaintext = if envelope.groupId != nil {
+        let plaintext = if envelope.groupId != nil, envelope.type != Self.storyType {
             try decryptGroup(envelope, from: source, context: context)
         } else {
             try decrypt(envelope, from: source, to: local, context: context)
         }
-        if try messages.isBlocked(aci: envelope.sourceAci, context: context) {
-            try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
-            return .blocked
-        }
         let document = ContentDocument.decode(ContentPadding.unpad(plaintext))
+        if let settled = try settledBeforeRouting(
+            document, envelope: envelope, receivedAt: receivedAt, context: context
+        ) {
+            return settled
+        }
         if let groupID = envelope.groupId {
             if case let .typing(action, _, documentGroup) = document {
                 return try groupTyping(action, groupID: groupID, documentGroup: documentGroup, envelope, context)
@@ -320,17 +302,6 @@ public actor EnvelopeProcessor {
         )
     }
 
-    /// Sends the delivery receipt for one stored text and marks the row delivered; false when either step failed.
-    private func acknowledge(messageID: String, timestamp: Int64, to aci: String) async -> Bool {
-        do {
-            try await sender.sendReceipt(.delivery, timestamps: [timestamp], to: aci)
-            try messages.markIncomingDelivered(messageIDs: [messageID])
-            return true
-        } catch {
-            return false
-        }
-    }
-
     private func address(_ name: String, _ deviceId: Int) throws(EnvelopeFailure) -> ProtocolAddress {
         guard let id = UInt32(exactly: deviceId), let address = try? ProtocolAddress(name: name, deviceId: id) else {
             throw .invalidEnvelope
@@ -338,7 +309,7 @@ public actor EnvelopeProcessor {
         return address
     }
 
-    private func storage<T>(_ body: () throws -> T) throws(EnvelopeFailure) -> T {
+    func storage<T>(_ body: () throws -> T) throws(EnvelopeFailure) -> T {
         do {
             return try body()
         } catch {
@@ -358,6 +329,8 @@ extension EnvelopeProcessor {
     ) throws -> AtomicApply {
         let content: IncomingContent
         switch decrypted {
+        case let .story(reason):
+            return .story(reason)
         case .blocked:
             return .droppedFromBlocked
         case .recordedOnly:

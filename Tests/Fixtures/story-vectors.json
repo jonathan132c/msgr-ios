@@ -1,0 +1,26 @@
+[
+  {
+    "id": "story-text",
+    "json": "{\"v\":1,\"kind\":\"story\",\"timestamp\":1767225600000,\"text\":{\"body\":\"Rally at noon\",\"background\":\"#3E6B14\",\"font\":\"display\"},\"caption\":\"See you there\",\"link\":{\"url\":\"https://example.org/rally\"}}",
+    "bytes": 189,
+    "padded": 320,
+    "valid": true
+  },
+  {
+    "id": "story-photo-group",
+    "json": "{\"v\":1,\"kind\":\"story\",\"timestamp\":1767225600000,\"attachment\":{\"attachmentId\":\"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c\",\"key\":\"ERERERERERERERERERERERERERERERERERERERERERE=\",\"nonce\":\"IiIiIiIiIiIiIiIi\",\"digest\":\"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=\",\"size\":48213,\"contentType\":\"image/jpeg\",\"viewOnce\":false,\"width\":1080,\"height\":1920},\"caption\":\"Tonight\",\"groupId\":\"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e\"}",
+    "bytes": 406,
+    "padded": 480,
+    "valid": true
+  },
+  {
+    "id": "story-text-and-attachment",
+    "json": "{\"v\":1,\"kind\":\"story\",\"timestamp\":1767225600000,\"text\":{\"body\":\"x\",\"background\":\"#3E6B14\",\"font\":\"body\"},\"attachment\":{\"attachmentId\":\"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c\",\"key\":\"ERERERERERERERERERERERERERERERERERERERERERE=\",\"nonce\":\"IiIiIiIiIiIiIiIi\",\"digest\":\"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=\",\"size\":48213,\"contentType\":\"image/jpeg\",\"viewOnce\":false}}",
+    "valid": false
+  },
+  {
+    "id": "story-http-link",
+    "json": "{\"v\":1,\"kind\":\"story\",\"timestamp\":1767225600000,\"text\":{\"body\":\"x\",\"background\":\"#3E6B14\",\"font\":\"body\"},\"link\":{\"url\":\"http://example.org\"}}",
+    "valid": false
+  }
+]

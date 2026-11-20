@@ -19,6 +19,7 @@ final class PrivacyUITests: XCTestCase {
         ("privacy-row-typing-indicators", "Typing indicators"),
         ("privacy-row-link-previews", "Generate link previews"),
         ("privacy-row-default-timer", "Default timer for new chats"),
+        ("privacy-row-stories", "Stories"),
         ("privacy-row-app-lock", "App lock"),
         ("privacy-row-block-screenshots", "Block screenshots"),
         ("privacy-row-relay-calls", "Always relay calls"),
@@ -34,7 +35,7 @@ final class PrivacyUITests: XCTestCase {
     // MARK: - AC1
 
     @MainActor
-    func testFourSectionsAndThirteenRowsRenderInArtboardOrderAtLeast44PointsTall() {
+    func testFourSectionsAndFourteenRowsRenderInArtboardOrderAtLeast44PointsTall() {
         let app = Self.openPrivacy()
 
         // Each element is compared with the previous one's frame read AFTER any scroll `element` made, so a swipe
@@ -43,7 +44,7 @@ final class PrivacyUITests: XCTestCase {
         var headerIndex = 0
         var rowIndex = 0
         // MSGR-5.13-IOS: Messages gains Generate link previews.
-        let sectionSizes = [3, 4, 3, 3]
+        let sectionSizes = [3, 5, 3, 3]
         for (sectionIndex, size) in sectionSizes.enumerated() {
             let (headerID, headerLabel) = Self.sectionHeaders[sectionIndex]
             let header = Self.element(headerID, in: app)
@@ -67,7 +68,7 @@ final class PrivacyUITests: XCTestCase {
             }
         }
         XCTAssertEqual(headerIndex, 4)
-        XCTAssertEqual(rowIndex, 13)
+        XCTAssertEqual(rowIndex, 14)
     }
 
     // MARK: - Generate link previews (MSGR-5.13-IOS)

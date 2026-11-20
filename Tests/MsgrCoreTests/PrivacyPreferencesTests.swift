@@ -8,6 +8,7 @@ final class PrivacyPreferencesTests: XCTestCase {
         let defaults = PrivacyPreferences.defaults
         XCTAssertTrue(defaults.readReceipts)
         XCTAssertTrue(defaults.typingIndicators)
+        XCTAssertTrue(defaults.stories)
         XCTAssertEqual(defaults.numberVisibility, .nobody)
         XCTAssertFalse(defaults.appLock, "a fresh install must never lock")
         XCTAssertTrue(defaults.blockScreenshots, "screenshots are blocked unless the user turns it off")

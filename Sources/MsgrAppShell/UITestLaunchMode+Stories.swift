@@ -1,0 +1,81 @@
+#if DEBUG
+    import Foundation
+    import MsgrStorage
+
+    extension UITestLaunchMode {
+        static var storiesRequested: Bool {
+            isActive() && ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-stories")
+        }
+
+        static var storiesState: String? {
+            let arguments = ProcessInfo.processInfo.arguments
+            guard storiesRequested, let index = arguments.firstIndex(of: "-msgr-ui-test-stories-state"),
+                  arguments.indices.contains(index + 1) else { return nil }
+            return arguments[index + 1]
+        }
+    }
+
+    /// Explicit UI-test signals hold the first snapshot or fail a live observation; retry uses the real store.
+    @MainActor
+    final class UITestStoriesSource {
+        static let shared = UITestStoriesSource()
+        private var attempted = false
+        private var resumed = false
+        private var generation = UUID()
+        private var continuation: AsyncThrowingStream<[StoryListRow], any Error>.Continuation?
+        private var forwarding: Task<Void, Never>?
+        private var pending: (@MainActor () -> Void)?
+
+        func updates(_ store: StoryStore) -> AsyncThrowingStream<[StoryListRow], any Error> {
+            forwarding?.cancel()
+            let token = UUID()
+            generation = token
+            let first = !attempted
+            attempted = true
+            if UITestLaunchMode.storiesState == "initial-failure", first {
+                return AsyncThrowingStream { $0.finish(throwing: MsgrStorageError.readFailed) }
+            }
+            let pair = AsyncThrowingStream<[StoryListRow], any Error>.makeStream()
+            continuation = pair.continuation
+            pair.continuation.onTermination = { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let self, generation == token else { return }
+                    forwarding?.cancel()
+                    continuation = nil
+                    pending = nil
+                }
+            }
+            let start: @MainActor () -> Void = { [weak self] in
+                guard let self, generation == token else { return }
+                let stream = store.updates()
+                forwarding = Task {
+                    do {
+                        for try await rows in stream {
+                            guard !Task.isCancelled else { return }
+                            pair.continuation.yield(rows)
+                        }
+                        pair.continuation.finish()
+                    } catch {
+                        pair.continuation.finish(throwing: error)
+                    }
+                }
+            }
+            if UITestLaunchMode.storiesState == "loading", !resumed {
+                pending = start
+            } else {
+                start()
+            }
+            return pair.stream
+        }
+
+        func resume() {
+            resumed = true
+            pending?()
+            pending = nil
+        }
+
+        func fail() {
+            continuation?.finish(throwing: MsgrStorageError.readFailed)
+        }
+    }
+#endif

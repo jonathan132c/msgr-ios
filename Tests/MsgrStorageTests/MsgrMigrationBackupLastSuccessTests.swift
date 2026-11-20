@@ -42,7 +42,9 @@ final class MsgrMigrationBackupLastSuccessTests: XCTestCase {
             XCTAssertNil(row["backup_last_success_at"] as Int64?)
         }
         // MSGR-18.5-IOS's v20_nicknames is appended right after it.
-        XCTAssertEqual(MsgrMigrations.identifiers.suffix(2), ["v19_backup_last_success", "v20_nicknames"])
+        XCTAssertEqual(MsgrMigrations.identifiers.suffix(3), [
+            "v19_backup_last_success", "v20_nicknames", "v21_stories",
+        ])
     }
 
     func testRecordingASuccessMovesToOnWithItsTimeInOneWrite() throws {

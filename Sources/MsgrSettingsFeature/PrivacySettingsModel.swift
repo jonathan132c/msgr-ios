@@ -95,11 +95,12 @@ public final class PrivacySettingsModel {
             hasDiscoverabilityChoice = try store.loadDiscoverabilityChoice() != nil
         } catch {
             preferences = .defaults
+            preferences.stories = false
             failure = .couldNotLoad
         }
     }
 
-    /// The four sections and thirteen rows the screen draws.
+    /// The four sections and fourteen rows the screen draws.
     public var sections: [PrivacySection] {
         PrivacyRowPresenter.sections(
             preferences: preferences, account: account, hasDiscoverabilityChoice: hasDiscoverabilityChoice
@@ -124,6 +125,10 @@ public final class PrivacySettingsModel {
     /// "Generate link previews" (MSGR-5.13-IOS): whether the composer offers Generate preview at all.
     public func setLinkPreviews(_ isOn: Bool) {
         update { $0.linkPreviews = isOn }
+    }
+
+    public func setStories(_ isOn: Bool) {
+        update { $0.stories = isOn }
     }
 
     public func setBlockScreenshots(_ isOn: Bool) {

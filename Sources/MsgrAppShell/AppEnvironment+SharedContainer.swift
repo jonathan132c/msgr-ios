@@ -21,7 +21,8 @@ extension AppEnvironment {
     ///    open returns.
     /// 3. The database is opened; MSGR-5.3-IOS: what expired while the app was closed is deleted before any consumer
     ///    (the chat list first) can read it. MSGR-11.86-IOS: the injected clock is sampled AFTER opening, so messages
-    ///    expiring during migration or opening are included; MSGR-11.25-IOS: then orphaned files are swept.
+    ///    expiring during migration or opening are included; MSGR-23.3-IOS: stories past their 24 h expiry are deleted
+    ///    on the stories clock (`storyNow`); MSGR-11.25-IOS: then orphaned files are swept.
     /// 4. MSGR-11.86-IOS: `extension_notified` markers whose message is gone (expired above, deleted, reported) are
     ///    pruned, so the table never outgrows the messages it describes. Best effort: a failed prune leaves the markers
     ///    for the next launch and never fails the open.
@@ -30,7 +31,8 @@ extension AppEnvironment {
         legacyRoot: URL?,
         keychain: any KeychainStoring,
         attachmentStore: EncryptedAttachmentStore,
-        now: @Sendable () -> Date = { Date() }
+        now: @Sendable () -> Date = { Date() },
+        storyNow: @Sendable () -> Int64 = { AppEnvironment.storyNow() }
     ) throws(MsgrStorageError) -> MsgrDatabase {
         if let legacyRoot {
             try SharedContainerMigrator(legacyRoot: legacyRoot, sharedRoot: root).migrate()
@@ -40,6 +42,7 @@ extension AppEnvironment {
         let files = EncryptedAttachmentFileRemover(store: attachmentStore)
         let now = now()
         ExpiryJob.purge(database, attachmentFiles: files, now: now)
+        StoryExpiryJob.purge(database, attachmentFiles: files, now: storyNow())
         files.removeOrphans(in: database, now: now)
         try? MessageStore(database: database).pruneExtensionNotified()
         return database

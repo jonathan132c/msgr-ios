@@ -27,12 +27,16 @@ import MsgrCore
 ///   `PrivacyPreferences.linkPreviews`; a missing or mistyped value is `.corruptRecord` (callers then fall back OFF).
 /// - Onboarding completion (`onboarding_complete`, v17, MSGR-4.19-IOS) is written only by `writeOnboardingComplete`
 ///   (PreferencesStore+Onboarding), so `write` and `writeUsername` never touch it.
+/// - Stories (`stories`, v21) defaults on. Saving Off clears rows in the same write transaction that closes receipt;
+///   associated files are removed only after that transaction commits.
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class PreferencesStore: Sendable {
     let database: MsgrDatabase
+    private let attachmentFiles: any AttachmentFileRemoving
 
-    public init(database: MsgrDatabase) {
+    public init(database: MsgrDatabase, attachmentFiles: any AttachmentFileRemoving = NoAttachmentFiles()) {
         self.database = database
+        self.attachmentFiles = attachmentFiles
     }
 
     /// The stored preferences. Throws `.readFailed` when the database cannot be read and `.corruptRecord` when the row
@@ -57,7 +61,8 @@ public final class PreferencesStore: Sendable {
               let findByNumber = (row["find_by_number"] as String?).flatMap(FindByNumber.init(rawValue:)),
               let defaultTimerSeconds = row["default_timer_seconds"] as Int?,
               defaultTimerSeconds >= 0,
-              let linkPreviews = row["link_previews"] as Bool?
+              let linkPreviews = row["link_previews"] as Bool?,
+              let stories = row["stories"] as Bool?
         else {
             throw .corruptRecord
         }
@@ -71,7 +76,8 @@ public final class PreferencesStore: Sendable {
             registrationLockOn: registrationLockOn,
             findByNumber: findByNumber,
             defaultTimerSeconds: defaultTimerSeconds,
-            linkPreviews: linkPreviews
+            linkPreviews: linkPreviews,
+            stories: stories
         )
     }
 
@@ -79,14 +85,15 @@ public final class PreferencesStore: Sendable {
     /// `.writeFailed` on failure; the previous row is kept.
     public func write(_ preferences: PrivacyPreferences) throws(MsgrStorageError) {
         do {
-            try database.queue.write { db in
+            let removed = try database.queue.write { db in
                 try db.execute(
                     sql: """
                     INSERT INTO preferences (
                         id, read_receipts, typing_indicators, number_visibility, app_lock, block_screenshots,
-                        always_relay_calls, registration_lock, find_by_number, default_timer_seconds, link_previews
+                        always_relay_calls, registration_lock, find_by_number, default_timer_seconds, link_previews,
+                        stories
                     )
-                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET
                         read_receipts = excluded.read_receipts,
                         typing_indicators = excluded.typing_indicators,
@@ -103,7 +110,8 @@ public final class PreferencesStore: Sendable {
                         END,
                         find_by_number = excluded.find_by_number,
                         default_timer_seconds = excluded.default_timer_seconds,
-                        link_previews = excluded.link_previews
+                        link_previews = excluded.link_previews,
+                        stories = excluded.stories
                     """,
                     arguments: [
                         preferences.readReceipts,
@@ -116,9 +124,12 @@ public final class PreferencesStore: Sendable {
                         preferences.findByNumber.rawValue,
                         DisappearingTimer.normalized(preferences.defaultTimerSeconds),
                         preferences.linkPreviews,
+                        preferences.stories,
                     ]
                 )
+                return preferences.stories ? [] : try StoryStore.clear(db)
             }
+            attachmentFiles.removeAttachmentFiles(messageID: "story", fileIDs: removed)
         } catch {
             throw .writeFailed
         }

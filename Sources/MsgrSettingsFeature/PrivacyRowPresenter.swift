@@ -10,6 +10,7 @@ public enum PrivacyRowKind: String, CaseIterable, Sendable {
     /// MSGR-5.13-IOS: "Generate link previews".
     case linkPreviews = "link-previews"
     case defaultTimer = "default-timer"
+    case stories
     case appLock = "app-lock"
     case blockScreenshots = "block-screenshots"
     case relayCalls = "relay-calls"
@@ -62,7 +63,7 @@ public struct PrivacySection: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Turns the preferences and the account facts into the Privacy screen's four sections and thirteen rows, in the
+/// Turns the preferences and the account facts into the Privacy screen's four sections and fourteen rows, in the
 /// artboard's order and with its labels (plus MSGR-5.13-IOS's Generate link previews after Typing indicators, which
 /// the artboard predates). Pure, so the order, labels, values and which rows are inert are pinned by
 /// `swift test` without a simulator.
@@ -133,6 +134,7 @@ public enum PrivacyRowPresenter {
                 showsChevron: true,
                 isInteractive: true
             ),
+            toggle(.stories, "Stories", preferences.stories),
         ])
     }
 

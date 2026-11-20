@@ -50,6 +50,7 @@ private let shippedMigrationOrder = [
     "v19_backup_last_success",
     // MSGR-18.5-IOS: contact nicknames + the outbox's nickname kind, appended after every shipped migration.
     "v20_nicknames",
+    "v21_stories",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

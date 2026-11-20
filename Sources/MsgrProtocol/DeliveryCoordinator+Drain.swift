@@ -65,7 +65,7 @@ extension DeliveryCoordinator {
     /// extension. Exhaustive on purpose, with no `default`: a new outcome must decide here.
     static func isUnannounced(_ outcome: EnvelopeOutcome) -> Bool {
         switch outcome {
-        case .duplicate, .storedText, .storedAttachment:
+        case .duplicate, .storedText, .storedAttachment, .story:
             false
         case let .applied(applied):
             isUnannounced(applied)

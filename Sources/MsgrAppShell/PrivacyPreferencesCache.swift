@@ -15,6 +15,7 @@ import MsgrStorage
 final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Sendable {
     private let lock = NSLock()
     private let database: LaunchDatabase
+    private let attachmentFiles: any AttachmentFileRemoving
     private var cached: PrivacyPreferences?
 
     /// What `current()` answers while the stored choice cannot be read: `.defaults` with read receipts, typing
@@ -25,11 +26,13 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
         fallback.readReceipts = false
         fallback.typingIndicators = false
         fallback.linkPreviews = false
+        fallback.stories = false
         return fallback
     }()
 
-    init(database: LaunchDatabase) {
+    init(database: LaunchDatabase, attachmentFiles: any AttachmentFileRemoving = NoAttachmentFiles()) {
         self.database = database
+        self.attachmentFiles = attachmentFiles
     }
 
     /// The preferences the messaging layer obeys; `unreadableFallback` while the store cannot be read.
@@ -58,7 +61,7 @@ final class PrivacyPreferencesCache: PrivacyPreferencesStoring, @unchecked Senda
     func save(_ preferences: PrivacyPreferences) throws {
         lock.lock()
         defer { lock.unlock() }
-        try PreferencesStore(database: database.database()).write(preferences)
+        try PreferencesStore(database: database.database(), attachmentFiles: attachmentFiles).write(preferences)
         cached = preferences
     }
 

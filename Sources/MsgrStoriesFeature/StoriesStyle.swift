@@ -1,0 +1,72 @@
+import MsgrDesign
+import SwiftUI
+
+/// All Stories.dc.html styling flows through design tokens.
+enum StoriesStyle {
+    static let background = MsgrColor.background
+    static let surface = MsgrColor.surface
+    static let foreground = MsgrColor.text
+    static let muted = MsgrColor.muted
+    static let accent = MsgrColor.accent
+    static let onAccent = MsgrColor.onAccent
+    /// The artboard's lineStrong ring is the palette's existing `#4A565B` inactive-ring token.
+    static let lineStrong = MsgrColor.timerInactiveRing
+    static let screenPadding = MsgrMetric.screenPadding
+    static let headerHeight = MsgrMetric.headerHeight
+    static let buttonSize = MsgrMetric.minHitTarget
+    static let buttonRadius = MsgrMetric.headerButtonCornerRadius
+    static let buttonGap = MsgrMetric.headerButtonSpacing
+    static let iconSize = MsgrMetric.iconSize
+    static let avatarSize = MsgrStoryMetric.avatarSize
+    static let ringRadius = MsgrStoryMetric.ringRadius
+    static let avatarInset = MsgrStoryMetric.avatarInset
+    static let avatarRadius = MsgrStoryMetric.avatarRadius
+    static let newRingWidth = MsgrStoryMetric.newRingWidth
+    static let viewedRingWidth = MsgrStoryMetric.viewedRingWidth
+    static let ownRingWidth = MsgrStoryMetric.ownRingWidth
+    static let ownDash = MsgrStoryMetric.ownDash
+    static let viewedOpacity = MsgrStoryMetric.viewedOpacity
+    static let rowHeight = MsgrStoryMetric.rowHeight
+    static let rowGap = MsgrStoryMetric.rowGap
+    static let textGap = MsgrStoryMetric.textGap
+    static let cardRadius = MsgrStoryMetric.cardRadius
+    static let cardInset = MsgrStoryMetric.cardInset
+    static let cardHorizontalPadding = MsgrStoryMetric.cardHorizontalPadding
+    static let cardVerticalPadding = MsgrStoryMetric.cardVerticalPadding
+    static let cardTop = MsgrStoryMetric.cardTop
+    static let cardBottom = MsgrStoryMetric.cardBottom
+    static let badgeSize = MsgrStoryMetric.badgeSize
+    static let badgeRadius = MsgrStoryMetric.badgeRadius
+    static let badgeBorder = MsgrStoryMetric.badgeBorder
+    static let badgeOffset = MsgrStoryMetric.badgeOffset
+    static let plusSize = MsgrStoryMetric.plusSize
+    static let sectionTop = MsgrStoryMetric.sectionTop
+    static let sectionBottom = MsgrStoryMetric.sectionBottom
+    static let sectionTracking = MsgrStoryMetric.sectionTracking
+    static let footerTop = MsgrStoryMetric.footerTop
+    static let footerGap = MsgrStoryMetric.footerGap
+    static let footerIcon = MsgrStoryMetric.footerIcon
+    static let footerLineSpacing = MsgrStoryMetric.footerLineSpacing
+    static let titleSize = MsgrMetric.titleSize
+    static let nameSize = MsgrMetric.rowNameSize
+    static let captionSize = MsgrMetric.captionSize
+    static var nameFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: nameSize)
+    }
+
+    static var captionFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: captionSize)
+    }
+
+    static var sectionFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: captionSize)
+    }
+
+    static func tint(_ index: Int) -> MsgrAvatarTint {
+        let tints = MsgrColor.avatarTints
+        if index == 1 {
+            return MsgrAvatarTint(background: MsgrColor.surface2, foreground: foreground)
+        }
+        return tints[max(0, index) % tints.count]
+    }
+}
