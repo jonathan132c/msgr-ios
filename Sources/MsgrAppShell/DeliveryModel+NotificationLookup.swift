@@ -3,6 +3,9 @@ import MsgrConversationFeature
 import MsgrProtocol
 
 extension DeliveryModel {
+    /// The longest a new-text notification waits for the peer's profile (inside the push wake's budget).
+    static let profileWaitBudget: Duration = .seconds(2)
+
     /// Runs `work` on its own task and waits for it at most `budget`: whichever finishes first — the work or the
     /// budget — ends the wait. The work itself is never cancelled by the wait running out (a cancelled fetch would be
     /// recorded as a failure), and the wait never outlasts the budget (a task group would, since it waits for every
