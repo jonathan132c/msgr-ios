@@ -180,6 +180,22 @@ struct VoIPPushFixture {
         return try latestEnvelope(age: 0)
     }
 
+    /// An encrypted future content kind this receiver must store as Unsupported.
+    func sealedUnsupported() async throws -> IncomingEnvelope {
+        try await alice.submit(
+            encoded: Data(#"{"v":1,"kind":"future"}"#.utf8),
+            timestamp: clock.milliseconds, to: bob.credential.aci
+        )
+        return try latestEnvelope(age: 0)
+    }
+
+    /// An encrypted edit with no target message: the receiver must store Dropped content.
+    func sealedRejectedEdit() async throws -> IncomingEnvelope {
+        let document = ContentDocument.edit(timestamp: clock.milliseconds, targetTimestamp: 1, body: "No target")
+        try await alice.submit(document, timestamp: clock.milliseconds, to: bob.credential.aci)
+        return try latestEnvelope(age: 0)
+    }
+
     /// A real typing indicator (MSGR-4.22-IOS: envelope type `typing`) through the production send path.
     func sealedTyping(_ action: TypingAction) async throws -> IncomingEnvelope {
         try await alice.sendTyping(action, to: bob.credential.aci)
