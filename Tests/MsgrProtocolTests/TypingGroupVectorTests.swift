@@ -86,6 +86,8 @@ final class TypingGroupVectorTests: XCTestCase {
         )
     }
 
+    /// MSGR-22.2-IOS: a group typing is written in the contract's key order (`v, kind, action, timestamp, groupId`,
+    /// the vectors' — not sorted), its `groupId` lowercased; decoding still lowercases and accepts any key order.
     func testAGroupIdIsLowercasedAndEncodedOnlyWhenPresent() {
         let upper = Data(
             (#"{"action":"started","groupId":"5E1B8A3C-0D2F-4B6A-9C7E-1F2A3B4C5D6E","#
@@ -97,11 +99,26 @@ final class TypingGroupVectorTests: XCTestCase {
         )
         XCTAssertEqual(
             String(
-                bytes: ContentDocument.typing(.started, timestamp: 1, groupId: TypingGroupVectors.groupID).encoded(),
+                bytes: ContentDocument.typing(.started, timestamp: 1, groupId: TypingGroupVectors.groupID.uppercased())
+                    .encoded(),
                 encoding: .utf8
             ),
-            #"{"action":"started","groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e","#
-                + #""kind":"typing","timestamp":1,"v":1}"#
+            #"{"v":1,"kind":"typing","action":"started","timestamp":1,"#
+                + #""groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}"#
+        )
+    }
+
+    /// MSGR-22.2-IOS AC1 (encoder half): the group SENDER's documents are byte for byte the doc's two vectors.
+    func testTheProducedGroupDocumentsMatchTheDocVectorsByteForByte() throws {
+        XCTAssertEqual(
+            ContentDocument.typing(.started, timestamp: 1_700_000_000_000, groupId: TypingGroupVectors.groupID)
+                .encoded(),
+            try TypingGroupVectors.started()
+        )
+        XCTAssertEqual(
+            ContentDocument.typing(.stopped, timestamp: 1_700_000_002_000, groupId: TypingGroupVectors.groupID)
+                .encoded(),
+            try TypingGroupVectors.stopped()
         )
     }
 
