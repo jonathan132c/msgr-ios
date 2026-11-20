@@ -57,8 +57,9 @@ extension AppEnvironment {
             credential: credential,
             preferences: { [preferences] in preferences.current() },
             linkMetadata: linkMetadata,
-            // MSGR-20.2-IOS: an accepted send's outgoing cue, on the process's ONE player (nil on macOS).
-            sounds: { Self.makeMessageSounds() },
+            // MSGR-20.2-IOS: an accepted send's outgoing cue, on the process's ONE player (nil on macOS), behind the
+            // stored In-app sounds switch (MSGR-20.5-IOS).
+            sounds: { [preferences] in Self.makeMessageSounds(setting: preferences) },
             profiles: profiles,
             transport: attachmentTransport,
             attachmentStore: attachmentStore,

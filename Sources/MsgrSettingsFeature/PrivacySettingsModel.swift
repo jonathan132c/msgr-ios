@@ -18,6 +18,9 @@ import Observation
 ///   acknowledged by the shared shell coordinator only after the server answered 2xx. A
 ///   failed send keeps the local choice and says it will be sent later — the shell re-sends an unsynced choice on the
 ///   next foreground. It never touches Who can see my number.
+/// - In-app sounds (MSGR-20.5-IOS) saves through its own `InAppSoundsStoring` the moment it changes, like a switch: a
+///   failed save reverts it and sets `.couldNotSave`. An unreadable stored choice reads Off (the cue gate is silent
+///   then too) without failing the screen's load. Without the seam the row is not shown.
 @MainActor
 @Observable
 public final class PrivacySettingsModel {
@@ -66,6 +69,8 @@ public final class PrivacySettingsModel {
     public var pinConfirmation = ""
     /// Whether a registration-lock request is in flight.
     public private(set) var isSubmittingPin = false
+    /// MSGR-20.5-IOS: whether the in-app message cues play ("In-app sounds").
+    public private(set) var inAppSoundsOn = true
 
     @ObservationIgnored private let store: any PrivacyPreferencesStoring
     @ObservationIgnored private let registrationLock: any RegistrationLockSetting
@@ -75,17 +80,20 @@ public final class PrivacySettingsModel {
     /// The stored preferences could not be read: `preferences` is the fail-closed fallback (Stories Off), which must
     /// never be written back — a whole-struct save would store Stories Off and clear every story.
     @ObservationIgnored private var loadFailed = false
+    @ObservationIgnored private let inAppSounds: (any InAppSoundsStoring)?
 
     /// `appLock` is the shell's one controller (nil: the switch just stores the preference, as in previews);
     /// `discoverability` sends Who can find me by number (nil: stored only, as in previews and UI tests);
-    /// `deviceListing` (MSGR-7.3-IOS) is where the Linked devices row reads its count (nil: the row keeps `account`'s).
+    /// `deviceListing` (MSGR-7.3-IOS) is where the Linked devices row reads its count (nil: the row keeps `account`'s);
+    /// `inAppSounds` (MSGR-20.5-IOS) stores In-app sounds (nil: the row is not shown).
     public init(
         store: any PrivacyPreferencesStoring,
         registrationLock: any RegistrationLockSetting,
         appLock: AppLockController?,
         account: AccountSummary = .unknown,
         discoverability: (any DiscoverabilitySetting)? = nil,
-        deviceListing: (any DeviceListing)? = nil
+        deviceListing: (any DeviceListing)? = nil,
+        inAppSounds: (any InAppSoundsStoring)? = nil
     ) {
         self.store = store
         self.registrationLock = registrationLock
@@ -93,6 +101,10 @@ public final class PrivacySettingsModel {
         self.discoverability = discoverability
         self.account = account
         self.deviceListing = deviceListing
+        self.inAppSounds = inAppSounds
+        if let inAppSounds {
+            inAppSoundsOn = (try? inAppSounds.loadInAppSounds()) ?? false
+        }
         do {
             preferences = try store.load()
             hasDiscoverabilityChoice = try store.loadDiscoverabilityChoice() != nil
@@ -327,6 +339,35 @@ public final class PrivacySettingsModel {
             }
         } catch {
             preferences = previous
+            failure = .couldNotSave
+        }
+    }
+}
+
+/// MSGR-20.5-IOS: the In-app sounds switch, kept in this file so it can set the model's private state.
+public extension PrivacySettingsModel {
+    /// Whether the In-app sounds row is shown: only where a store was wired.
+    var showsInAppSounds: Bool {
+        inAppSounds != nil
+    }
+
+    /// The In-app sounds row the screen draws after the Messages section.
+    var inAppSoundsRow: InAppSoundsRow {
+        PrivacyRowPresenter.inAppSounds(isOn: inAppSoundsOn)
+    }
+
+    /// Stored at once through its own seam; a failed save reverts the switch and sets `.couldNotSave`.
+    func setInAppSounds(_ isOn: Bool) {
+        guard let inAppSounds, isOn != inAppSoundsOn else { return }
+        let previous = inAppSoundsOn
+        inAppSoundsOn = isOn
+        do {
+            try inAppSounds.saveInAppSounds(isOn)
+            if failure == .couldNotSave {
+                failure = nil
+            }
+        } catch {
+            inAppSoundsOn = previous
             failure = .couldNotSave
         }
     }

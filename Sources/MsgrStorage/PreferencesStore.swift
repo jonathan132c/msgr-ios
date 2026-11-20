@@ -29,6 +29,8 @@ import MsgrCore
 ///   (PreferencesStore+Onboarding), so `write` and `writeUsername` never touch it.
 /// - Stories (`stories`, v21) defaults on. Saving Off clears rows in the same write transaction that closes receipt;
 ///   associated files are removed only after that transaction commits.
+/// - "In-app sounds" (`in_app_sounds`, v21, MSGR-20.5-IOS) is written only by `writeInAppSounds`, like "Show message
+///   text", so `write` never touches it; a missing or mistyped value is `.corruptRecord` (callers then stay silent).
 /// - Nothing here logs; errors are payload-free `MsgrStorageError`s.
 public final class PreferencesStore: Sendable {
     let database: MsgrDatabase
@@ -189,6 +191,37 @@ public final class PreferencesStore: Sendable {
         do {
             let changed = try database.queue.write { db in
                 try db.execute(sql: "UPDATE preferences SET message_previews = ? WHERE id = 1", arguments: [isOn])
+                return db.changesCount
+            }
+            guard changed == 1 else { throw MsgrStorageError.writeFailed }
+        } catch {
+            throw .writeFailed
+        }
+    }
+
+    /// Whether the in-app message cues play while the app is open ("In-app sounds", MSGR-20.5-IOS; the `in_app_sounds`
+    /// column, v21, on by default). Throws `.readFailed` when the database cannot be read and `.corruptRecord` when
+    /// the row is missing or the value mistyped — a caller must treat either as OFF (silent), never as the default.
+    public func readInAppSounds() throws(MsgrStorageError) -> Bool {
+        let row: Row?
+        do {
+            row = try database.queue.read { db in
+                try Row.fetchOne(db, sql: "SELECT in_app_sounds FROM preferences WHERE id = 1")
+            }
+        } catch {
+            throw .readFailed
+        }
+        guard let row, let isOn = row["in_app_sounds"] as Bool? else { throw .corruptRecord }
+        return isOn
+    }
+
+    /// Stores "In-app sounds", leaving every other column as it is (a Privacy screen `write` of its own columns can
+    /// never put back a stale value). Throws `.writeFailed` on failure or when the row is missing; the previous value
+    /// is kept.
+    public func writeInAppSounds(_ isOn: Bool) throws(MsgrStorageError) {
+        do {
+            let changed = try database.queue.write { db in
+                try db.execute(sql: "UPDATE preferences SET in_app_sounds = ? WHERE id = 1", arguments: [isOn])
                 return db.changesCount
             }
             guard changed == 1 else { throw MsgrStorageError.writeFailed }

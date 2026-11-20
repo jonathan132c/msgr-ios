@@ -1666,3 +1666,19 @@ Record the build, device and OS; reproduce on the reported iPhone 17 Pro / iOS 2
 4. Compare report identities and timestamps against the baseline: no **new** Msgr report may contain
    `0xdead10cc`. Retain both exports, the build/device/OS record and the twenty-cycle checklist.
    Pre-existing reports do not indicate a regression. Simulator tests cannot establish this device result.
+
+## MSGR-20.5-IOS: In-app sounds toggle (device)
+
+On a real iPhone (the simulator's audio routing hides the difference), with the ring/silent switch on ring and a
+second registered device to message from:
+
+1. Fresh install, register, open Settings → Privacy. Under Messages, "In-app sounds" reads On and its footer reads
+   "Play a sound for messages you send and receive while the app is open".
+2. With the app open on the chat list, send a message from the second device: `message_incoming` plays. Send a text
+   from this phone: `message_outgoing` plays.
+3. Turn In-app sounds off. Without relaunching, repeat step 2: nothing plays for either message.
+4. Background the app (Home), send a message from the second device: the notification banner arrives WITH its
+   `notification.wav` sound — the switch never silences system notifications.
+5. Reopen the app, turn In-app sounds back on (no relaunch) and send a message from the second device: `message_incoming`
+   plays once.
+6. Turn it off, force-quit and relaunch: Privacy still reads Off and step 2 stays silent.

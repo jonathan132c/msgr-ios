@@ -2,6 +2,7 @@ import Foundation
 import MsgrAPI
 import MsgrProtocol
 import MsgrSecurity
+import MsgrSettingsFeature
 import MsgrStorage
 #if canImport(UIKit)
     import UIKit
@@ -41,8 +42,9 @@ extension AppEnvironment {
             // app lock is attached by the shell (`appLock`) once it builds one.
             messagePreviews: { preferences.storedMessagePreviews() },
             storedAppLock: { preferences.stored()?.appLock },
-            // MSGR-20.8-IOS: the in-app incoming cue (iOS only), gated on UIApplication's own active state.
-            sounds: Self.makeMessageSounds()
+            // MSGR-20.8-IOS: the in-app incoming cue (iOS only), gated on UIApplication's own active state and
+            // (MSGR-20.5-IOS) on the stored In-app sounds switch.
+            sounds: Self.makeMessageSounds(setting: preferences)
         )
         delivery.preKeySetup = preKeySetup
         delivery.localAci = credential.aci
@@ -60,11 +62,12 @@ extension AppEnvironment {
 
     /// MSGR-20.8-IOS: the live in-app cues (`MessageSounds`, iOS only); macOS builds get none. MSGR-20.2-IOS: always
     /// the ONE shared player, so the incoming cue (`DeliveryModel`) and the outgoing cue (`LiveConversationMessaging`)
-    /// never build a second player or session.
+    /// never build a second player or session. MSGR-20.5-IOS: behind `InAppSoundGate`, which reads the stored
+    /// In-app sounds choice (`setting`) at every cue, so off silences both cues without touching the player.
     @MainActor
-    static func makeMessageSounds() -> (any MessageSounding)? {
+    static func makeMessageSounds(setting: any InAppSoundsStoring) -> (any MessageSounding)? {
         #if os(iOS)
-            MessageSounds.shared
+            InAppSoundGate(inner: MessageSounds.shared, setting: setting)
         #else
             nil
         #endif

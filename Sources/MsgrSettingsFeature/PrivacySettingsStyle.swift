@@ -53,6 +53,14 @@ enum PrivacySettingsStyle {
     static let footerSize = MsgrMetric.captionSize
     static let footerForeground = MsgrColor.muted
 
+    // MARK: Row footer (MSGR-20.5-IOS: In-app sounds)
+
+    static let footerFace = MsgrFont.bodyRegular
+    static let footerSize = MsgrMetric.captionSize
+    static let footerForeground = MsgrColor.muted
+    /// Space under the footer, so it reads as the row's and not the next section header's.
+    static let footerBottomPadding = MsgrMetric.settingsRowGap
+
     // MARK: Switch
 
     static let switchTrackWidth = MsgrMetric.switchTrackWidth

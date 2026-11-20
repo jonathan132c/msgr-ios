@@ -5,7 +5,8 @@ import SwiftUI
 /// The Privacy screen (MSGR-4.8-IOS), laid out as design/msgr/Privacy.dc.html top to bottom: a 52 pt header (a 44 pt
 /// Back to chats chevron and the 26 pt "Privacy" title), then four sections — How people reach you, Messages, This
 /// device, Account — of 52 pt rows, scrolling on the background. Every color, face and size comes from
-/// `PrivacySettingsStyle`; every row's text and state from `PrivacyRowPresenter` through the model.
+/// `PrivacySettingsStyle`; every row's text and state from `PrivacyRowPresenter` through the model. MSGR-20.5-IOS:
+/// where the model has an In-app sounds store, its switch and footer follow the Messages section, outside `sections`.
 public struct PrivacySettingsView: View {
     @Bindable private var model: PrivacySettingsModel
     private let onBack: @MainActor () -> Void
@@ -68,6 +69,9 @@ public struct PrivacySettingsView: View {
                                     .padding(.horizontal, PrivacySettingsStyle.screenPadding)
                                     .accessibilityIdentifier("privacy-stories-footer")
                             }
+                        }
+                        if section.id == InAppSoundsRow.followsSection, model.showsInAppSounds {
+                            InAppSoundsRowView(row: model.inAppSoundsRow, isOn: inAppSoundsBinding)
                         }
                     }
                 }
@@ -165,6 +169,11 @@ public struct PrivacySettingsView: View {
         case .registrationLock: model.registrationLockTapped()
         default: break
         }
+    }
+
+    private var inAppSoundsBinding: Binding<Bool> {
+        let model = model
+        return Binding(get: { model.inAppSoundsOn }, set: { model.setInAppSounds($0) })
     }
 
     private func binding(for kind: PrivacyRowKind) -> Binding<Bool> {

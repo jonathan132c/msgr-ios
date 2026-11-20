@@ -63,6 +63,30 @@ public struct PrivacySection: Identifiable, Equatable, Sendable {
     }
 }
 
+/// MSGR-20.5-IOS: the Privacy screen's "In-app sounds" switch and its footer, drawn right after the Messages section.
+/// Deliberately NOT a `PrivacyRowKind` nor a row of `PrivacyRowPresenter.sections`, which hold the screen's
+/// fourteen rows: it exists only where the shell wires an `InAppSoundsStoring`. The footer says what the switch covers
+/// — the in-app cues only, never the system notification's sound.
+public struct InAppSoundsRow: Equatable, Sendable {
+    /// The section it follows (`PrivacySection.id`).
+    public static let followsSection = "messages"
+
+    public let isOn: Bool
+    public let label = "In-app sounds"
+    public let footer = "Play a sound for messages you send and receive while the app is open"
+    public let accessibilityIdentifier = "privacy-row-in-app-sounds"
+    public let footerAccessibilityIdentifier = "privacy-row-in-app-sounds-footer"
+
+    public init(isOn: Bool) {
+        self.isOn = isOn
+    }
+
+    /// "On" / "Off", as a switch row reads.
+    public var valueText: String {
+        isOn ? "On" : "Off"
+    }
+}
+
 /// Turns the preferences and the account facts into the Privacy screen's four sections and fourteen rows, in the
 /// artboard's order and with its labels (plus MSGR-5.13-IOS's Generate link previews after Typing indicators, which
 /// the artboard predates). Pure, so the order, labels, values and which rows are inert are pinned by
@@ -89,6 +113,11 @@ public enum PrivacyRowPresenter {
             deviceSection(preferences: preferences),
             accountSection(preferences: preferences, account: account),
         ]
+    }
+
+    /// MSGR-20.5-IOS: the In-app sounds row, outside `sections`.
+    public static func inAppSounds(isOn: Bool) -> InAppSoundsRow {
+        InAppSoundsRow(isOn: isOn)
     }
 
     private static func reachSection(

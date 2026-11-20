@@ -146,6 +146,42 @@ final class PrivacyPreferencesCacheTests: XCTestCase {
         XCTAssertFalse(cache.current().linkPreviews)
         XCTAssertFalse(try PreferencesStore(database: database).read().linkPreviews, "the Off was not stored")
     }
+
+    /// MSGR-20.5-IOS (review nits): the cue gate reads "In-app sounds" at every cue, so after the first read the choice
+    /// is answered from memory — no cue (an accepted send, an admitted incoming cue) waits on the shared serial
+    /// database queue — and a save updates that memory, so the next cue still follows the switch without a relaunch.
+    func testInAppSoundsIsReadFromTheStoreOnceThenFromMemory() throws {
+        let database = try openDatabase()
+        let cache = PrivacyPreferencesCache(database: LaunchDatabase { database })
+        // A write behind the cache's back (only the cache writes in production) shows whether a read went to the store.
+        let behindTheCache = PreferencesStore(database: database)
+
+        XCTAssertTrue(try cache.loadInAppSounds(), "a fresh store starts with In-app sounds on")
+        try behindTheCache.writeInAppSounds(false)
+        XCTAssertTrue(try cache.loadInAppSounds(), "a repeated In-app sounds read went back to the store")
+
+        try cache.saveInAppSounds(false)
+        try behindTheCache.writeInAppSounds(true)
+        XCTAssertFalse(try cache.loadInAppSounds(), "the read after a save went back to the store")
+        try cache.saveInAppSounds(true)
+        XCTAssertTrue(try cache.loadInAppSounds(), "a save did not reach the remembered choice")
+        XCTAssertTrue(try behindTheCache.readInAppSounds(), "the On was not stored")
+    }
+
+    /// An unreadable In-app sounds choice is never remembered: the next read retries the store.
+    func testAnUnreadableInAppSoundsChoiceIsNotRemembered() throws {
+        let database = try openDatabase()
+        let attempts = OpenAttempts()
+        let cache = PrivacyPreferencesCache(
+            database: LaunchDatabase { () throws(MsgrStorageError) -> MsgrDatabase in
+                guard attempts.next() > 1 else { throw MsgrStorageError.keychainUnavailable }
+                return database
+            }
+        )
+
+        XCTAssertThrowsError(try cache.loadInAppSounds())
+        XCTAssertTrue(try cache.loadInAppSounds(), "the failure was remembered instead of retrying the store")
+    }
 }
 
 /// Counts `LaunchDatabase.open` calls; lock-guarded because the closure is `@Sendable`.

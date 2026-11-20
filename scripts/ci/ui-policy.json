@@ -144,7 +144,17 @@
         "Sources/MsgrSettingsFeature/Privacy*.swift"
       ],
       "tests": [
-        "MsgrUITests/PrivacyUITests"
+        "MsgrUITests/PrivacyUITests",
+        "MsgrUITests/InAppSoundsUITests"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/MessageSounds+Setting.swift",
+        "Sources/MsgrStorage/MsgrMigrations+InAppSounds.swift"
+      ],
+      "tests": [
+        "MsgrUITests/InAppSoundsUITests"
       ]
     },
     {
