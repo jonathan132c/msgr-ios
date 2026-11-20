@@ -24,6 +24,7 @@
             _ application: UIApplication,
             didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
         ) -> Bool {
+            DeliveryHub.prepareScene()
             UNUserNotificationCenter.current().delegate = self
             AppSwitcherShield.install()
             #if DEBUG
@@ -84,38 +85,32 @@
         /// would complete UIKit's handler on a cooperative thread. The payload is parsed here, on UIKit's main-thread
         /// call, and the drain runs in a main-actor task that completes the handler on the main thread.
         public func application(
-            _ application: UIApplication,
+            _: UIApplication,
             didReceiveRemoteNotification userInfo: [AnyHashable: Any],
             fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
         ) {
             let presentedRemotely = RemoteMessageAlert.isPresent(in: userInfo)
             let completion = UncheckedFetchCompletion(run: completionHandler)
             Task { @MainActor in
-                await completion.run(Self.drainPush(application: application, presentedRemotely: presentedRemotely))
+                await completion.run(Self.drainPush(presentedRemotely: presentedRemotely))
             }
         }
 
         /// The push's pull path inside a background task, mapped to `.newData` / `.noData` / `.failed`.
         @MainActor
-        private static func drainPush(
-            application: UIApplication,
-            presentedRemotely: Bool
-        ) async -> UIBackgroundFetchResult {
+        private static func drainPush(presentedRemotely: Bool) async -> UIBackgroundFetchResult {
             // When the Keychain cannot be read (a phone not unlocked since boot, or items still WhenUnlocked before
             // their MSGR-4.21-IOS migration) a cold launch resolves no model and returns .noData; nothing is acked,
             // and the next foreground drain delivers. MSGR-4.21-IOS: an alert push is rewritten by the Notification
             // Service Extension when it can; when its drain fails the OS shows the relay's generic alert unchanged.
             // MSGR-4.24-IOS: when THIS drain stores the push's message first, the extension finds nothing new and
             // shows nothing (no sound either), so the banner this drain posts is that message's one notification.
-            guard let delivery = DeliveryHub.resolve() else { return .noData }
-            let backgroundTask = BackgroundTask(application: application) { [weak delivery] in
-                delivery?.stopPushDrain()
-            }
-            defer { backgroundTask.end() }
-            do {
-                return try await delivery.handlePush(presentedRemotely: presentedRemotely) ? .newData : .noData
-            } catch {
-                return .failed
+            switch await PushDatabaseDelivery.drain(
+                lifecycle: DeliveryHub.lifecycle, presentedRemotely: presentedRemotely
+            ) {
+            case .newData: .newData
+            case .noData: .noData
+            case .failed: .failed
             }
         }
     }
@@ -123,29 +118,5 @@
     /// UIKit's fetch completion handler, called back by the main-actor drain (UIKit asks for the main thread).
     private struct UncheckedFetchCompletion: @unchecked Sendable {
         let run: (UIBackgroundFetchResult) -> Void
-    }
-
-    /// One `beginBackgroundTask` / `endBackgroundTask` pair, ended exactly once (by the caller or by expiry); on
-    /// expiry `onExpiry` runs first, to stop the work the task covers.
-    @MainActor
-    private final class BackgroundTask {
-        private let application: UIApplication
-        private var identifier: UIBackgroundTaskIdentifier = .invalid
-
-        init(application: UIApplication, onExpiry: @escaping @MainActor () -> Void) {
-            self.application = application
-            identifier = application.beginBackgroundTask(withName: "msgr.delivery.push") { [weak self] in
-                MainActor.assumeIsolated {
-                    onExpiry()
-                    self?.end()
-                }
-            }
-        }
-
-        func end() {
-            guard identifier != .invalid else { return }
-            application.endBackgroundTask(identifier)
-            identifier = .invalid
-        }
     }
 #endif
