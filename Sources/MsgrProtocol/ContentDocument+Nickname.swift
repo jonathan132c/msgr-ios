@@ -23,8 +23,9 @@ extension ContentDocument {
         return Data(json.utf8)
     }
 
-    /// `value` as a JSON string literal, escaped exactly as the canonical encoder escapes (no `/` escaping).
-    private static func jsonString(_ value: String) -> String {
+    /// `value` as a JSON string literal, escaped exactly as the canonical encoder escapes (no `/` escaping). Shared by
+    /// the other hand-ordered document, the group `typing` (ContentDocument+GroupTyping.swift).
+    static func jsonString(_ value: String) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.withoutEscapingSlashes]
         guard let data = try? encoder.encode(value), let literal = String(bytes: data, encoding: .utf8) else {

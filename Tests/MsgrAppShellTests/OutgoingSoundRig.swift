@@ -35,7 +35,9 @@ struct OutgoingSoundRig {
         "PUT /v1/messages/\(peer.credential.aci)"
     }
 
+    /// `typingIndicators` (MSGR-22.2-IOS's wiring tests turn it on) is off by default, keeping the sound tests quiet.
     static func make(
+        typingIndicators: Bool = false,
         wrapSounds: (ShellFixture, RecordingMessageSounds) -> any MessageSounding = { _, sounds in sounds }
     ) async throws -> OutgoingSoundRig {
         let me = try ShellFixture()
@@ -44,7 +46,7 @@ struct OutgoingSoundRig {
         configuration.protocolClasses = [RouteStubURLProtocol.self]
         let session = URLSession(configuration: configuration)
         var quiet = PrivacyPreferences.defaults
-        quiet.typingIndicators = false
+        quiet.typingIndicators = typingIndicators
         let preferences = quiet
         let sounds = RecordingMessageSounds()
         let player = wrapSounds(me, sounds)

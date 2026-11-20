@@ -27,7 +27,8 @@ import MsgrStorage
 ///
 /// MSGR-6.3-IOS: the same actor is the conversation's `GroupManaging` (LiveConversationMessaging+Groups), so a group's
 /// sends, key distribution and roster changes share ONE `MessageSender`; a group conversation's texts and timer go
-/// through the group path (`GroupManager.sendText`, `GroupManager.update`).
+/// through the group path (`GroupManager.sendText`, `GroupManager.update`); MSGR-22.2-IOS: so does its typing
+/// (`MessageSender.sendGroupTyping`, no roster refresh per signal).
 ///
 /// MSGR-20.2-IOS: a composer send that was ACCEPTED — `sendText` (1:1, Note to Self or group) or `sendAttachment`
 /// returned without throwing — plays the outgoing cue exactly once through `sounds` (the process's ONE
@@ -147,8 +148,15 @@ actor LiveConversationMessaging: ConversationMessaging {
         try await resolve().receipts.conversationViewed(conversationID: conversationID)
     }
 
+    /// MSGR-22.2-IOS: a group conversation's typing goes through the group send path (`sendGroupTyping`, carrying the
+    /// group's id), the same branch as its texts; a direct one stays 1:1. Typing never plays a cue.
     func sendTyping(_ action: TypingAction, conversationID: String) async throws {
-        try await resolve().sender.sendTyping(action, conversationID: conversationID)
+        let parts = try resolve()
+        if try parts.groups.group(conversationID: conversationID) != nil {
+            try await parts.sender.sendGroupTyping(action, conversationID: conversationID, groups: parts.groups)
+            return
+        }
+        try await parts.sender.sendTyping(action, conversationID: conversationID)
     }
 
     func resetSecureSession(conversationID: String) async throws {
