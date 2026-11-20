@@ -43,6 +43,8 @@ public enum BackupRunFailure: Error, Equatable, Sendable {
 /// - The run directory and everything in it are deleted on every exit, success or failure; a run also sweeps any
 ///   `backup-*` directory a killed earlier run left behind.
 /// - One run at a time per process (`.busy`). Nothing here logs.
+/// - MSGR-9.7-IOS: every run is registered on `BackupRunGate`; Turn off's `stop()` cancels it and waits for it to end,
+///   and a stopped run never sends another request or records success.
 public struct BackupRunner: Sendable {
     /// The free tier's largest sealed archive (the server's free cap): 100 MiB.
     public static let freeTierLimit: Int64 = AttachmentLimits.maxCiphertextBytes
@@ -76,6 +78,8 @@ public struct BackupRunner: Sendable {
     private let makeNonce: @Sendable () -> Data
     private let measuredSize: @Sendable (Int64) -> Int64
     private let paidProvider: BackupPaidMediaProvider?
+    /// The stop switch Turn off uses (MSGR-9.7-IOS); production shares `BackupRunGate.shared`.
+    let gate: BackupRunGate
 
     /// `client` needs no credential (backup routes never carry one). `workDirectory` holds each run's protected temp
     /// directory. `now` is the ms clock for the archive header, the request signatures and the recorded success;
@@ -91,7 +95,8 @@ public struct BackupRunner: Sendable {
         now: @escaping BackupRequestSigner.Clock = BackupRequestSigner.systemClock,
         makeNonce: @escaping @Sendable () -> Data = { AttachmentCipher.generateNonce() },
         measuredSize: @escaping @Sendable (Int64) -> Int64 = { $0 },
-        paidProvider: BackupPaidMediaProvider? = nil
+        paidProvider: BackupPaidMediaProvider? = nil,
+        gate: BackupRunGate = .shared
     ) {
         self.database = database
         self.keychain = keychain
@@ -103,11 +108,19 @@ public struct BackupRunner: Sendable {
         self.makeNonce = makeNonce
         self.measuredSize = measuredSize
         self.paidProvider = paidProvider
+        self.gate = gate
     }
 
     /// Runs the confirmed provider's backup; returns success only after required media and archive acknowledgements.
+    /// MSGR-9.7-IOS: the whole run is registered on `gate`, so Turn off can cancel it and wait for it to settle; a
+    /// stopped gate refuses the run (`.busy`), and a stop mid-run ends it before the upload-url request or the PUT
+    /// (`.uploadFailed`) or, once the PUT answered, before success is recorded (`.recordFailed`).
     @discardableResult
     public func run() async throws(BackupRunFailure) -> Int64 {
+        try await gated { () async throws(BackupRunFailure) -> Int64 in try await runOwned() }
+    }
+
+    private func runOwned() async throws(BackupRunFailure) -> Int64 {
         guard Self.running.acquire() else { throw .busy }
         defer { Self.running.release() }
         guard BackupOperationOwnership.acquire() else { throw .busy }
@@ -120,6 +133,7 @@ public struct BackupRunner: Sendable {
         defer { try? FileManager.default.removeItem(at: runDirectory) }
         let archive = runDirectory.appendingPathComponent("archive", isDirectory: false)
         if tier == .paid, let paidProvider {
+            try checkpoint(.uploadFailed)
             do { try await paidProvider.prepare(keys: keys, directory: runDirectory) } catch { throw .uploadFailed }
         }
         let size = try build(keys: keys, tier: tier, to: archive)
@@ -127,6 +141,8 @@ public struct BackupRunner: Sendable {
             throw .tooLarge
         }
         try await upload(archive, size: size, tier: tier, keys: keys)
+        // A run stopped while its PUT was on the wire never reports On: Turn off deletes what it uploaded.
+        try checkpoint(.recordFailed)
         let completedAt = now()
         do {
             try preferences.recordBackupSuccess(at: completedAt)
@@ -153,6 +169,7 @@ public struct BackupRunner: Sendable {
     private func upload(
         _ archive: URL, size: Int64, tier: BackupTier, keys: BackupKeys
     ) async throws(BackupRunFailure) {
+        try checkpoint(.uploadFailed)
         let target: BackupUploadTarget
         do throws(MsgrAPIError) {
             target = try await client.requestBackupUpload(
@@ -164,6 +181,7 @@ public struct BackupRunner: Sendable {
         } catch {
             throw .uploadFailed
         }
+        try checkpoint(.uploadFailed)
         do {
             try await transport.put(fileAt: archive, to: target.url, headers: target.headers)
         } catch {

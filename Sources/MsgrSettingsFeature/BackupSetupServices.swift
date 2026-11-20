@@ -56,6 +56,27 @@ public protocol BackupRunning: Sendable {
     func mediaProgress() async -> BackupMediaProgress?
 }
 
+/// Why Turn off did not finish (MSGR-9.7-IOS). Payload-free and static: no key, no server answer.
+public enum BackupOffError: Error, Equatable, Sendable {
+    /// The stored backup was NOT deleted; backups stay on with their keys.
+    case notDeleted
+    /// The server deleted the backup, but this phone could not finish clearing its state; Turn off again completes it.
+    case cleanupIncomplete
+}
+
+/// Turns secure backups off (MSGR-9.7-IOS). The app shell fills it with MsgrProtocol's `BackupDisabler`: cancel and
+/// settle any running backup, `DELETE /backups`, and only after the server deleted it store Off and delete the
+/// Keychain-held derived keys. Data-only: the feature gets back success or a payload-free error.
+public protocol BackupLifecycleManaging: Sendable {
+    func turnOff() async throws(BackupOffError)
+}
+
+/// Reads the server-verified time of the last stored backup (`GET /backups/info`) for the Privacy row (MSGR-9.7-IOS);
+/// nil when there is none or it cannot be read. Data-only.
+public protocol BackupInfoReading: Sendable {
+    func lastVerifiedBackup() async -> Date?
+}
+
 /// Counts of currently eligible paid media, kept separate from complete archive success.
 public struct BackupMediaProgress: Equatable, Sendable {
     public let completed: Int

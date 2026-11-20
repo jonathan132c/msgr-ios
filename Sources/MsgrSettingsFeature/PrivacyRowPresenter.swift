@@ -1,3 +1,4 @@
+import Foundation
 import MsgrCore
 
 /// One row of the Privacy screen, in the artboard's order (design/msgr/Privacy.dc.html).
@@ -100,8 +101,14 @@ public struct InAppSoundsRow: Equatable, Sendable {
 /// opens recovery-key setup and reads the stored `BackupState` — "Off", "Pending first backup" after a setup that has
 /// not uploaded yet, "On" only after MSGR-9.4-IOS's first upload — never a timestamp.
 public enum PrivacyRowPresenter {
+    /// MSGR-9.7-IOS: `backupLastVerified` (the server-verified last backup, `GET /backups/info`) and `now` fill the
+    /// Secure backups row's "On · last backup <relative>" (`secureBackupsValue`).
     public static func sections(
-        preferences: PrivacyPreferences, account: AccountSummary, hasDiscoverabilityChoice: Bool = true
+        preferences: PrivacyPreferences,
+        account: AccountSummary,
+        hasDiscoverabilityChoice: Bool = true,
+        backupLastVerified: Date? = nil,
+        now: Date = Date()
     ) -> [PrivacySection] {
         [
             reachSection(
@@ -111,7 +118,11 @@ public enum PrivacyRowPresenter {
             ),
             messagesSection(preferences: preferences),
             deviceSection(preferences: preferences),
-            accountSection(preferences: preferences, account: account),
+            accountSection(
+                preferences: preferences,
+                account: account,
+                backupValue: secureBackupsValue(state: account.backupState, lastVerified: backupLastVerified, now: now)
+            ),
         ]
     }
 
@@ -175,7 +186,9 @@ public enum PrivacyRowPresenter {
         ])
     }
 
-    private static func accountSection(preferences: PrivacyPreferences, account: AccountSummary) -> PrivacySection {
+    private static func accountSection(
+        preferences: PrivacyPreferences, account: AccountSummary, backupValue: String
+    ) -> PrivacySection {
         PrivacySection(id: "account", title: "Account", rows: [
             PrivacyRow(
                 kind: .registrationLock,
@@ -197,7 +210,7 @@ public enum PrivacyRowPresenter {
             PrivacyRow(
                 kind: .secureBackups,
                 label: "Secure backups",
-                content: .value(account.backupState.displayName, isUsername: false),
+                content: .value(backupValue, isUsername: false),
                 showsChevron: true,
                 isInteractive: true
             ),

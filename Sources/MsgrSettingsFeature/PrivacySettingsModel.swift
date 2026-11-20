@@ -71,21 +71,27 @@ public final class PrivacySettingsModel {
     public private(set) var isSubmittingPin = false
     /// MSGR-20.5-IOS: whether the in-app message cues play ("In-app sounds").
     public private(set) var inAppSoundsOn = true
+    /// MSGR-9.7-IOS: the server-verified time of the last stored backup (`GET /backups/info`), nil until read
+    /// (`refreshBackupInfo`, PrivacySettingsModel+Refresh.swift).
+    public internal(set) var backupLastVerified: Date?
 
     @ObservationIgnored private let store: any PrivacyPreferencesStoring
     @ObservationIgnored private let registrationLock: any RegistrationLockSetting
     @ObservationIgnored private let appLock: AppLockController?
     @ObservationIgnored private let discoverability: (any DiscoverabilitySetting)?
-    @ObservationIgnored private let deviceListing: (any DeviceListing)?
+    @ObservationIgnored let deviceListing: (any DeviceListing)?
     /// The stored preferences could not be read: `preferences` is the fail-closed fallback (Stories Off), which must
     /// never be written back — a whole-struct save would store Stories Off and clear every story.
     @ObservationIgnored private var loadFailed = false
     @ObservationIgnored private let inAppSounds: (any InAppSoundsStoring)?
+    @ObservationIgnored let backupInfo: (any BackupInfoReading)?
+    @ObservationIgnored private let now: @Sendable () -> Date
 
     /// `appLock` is the shell's one controller (nil: the switch just stores the preference, as in previews);
     /// `discoverability` sends Who can find me by number (nil: stored only, as in previews and UI tests);
     /// `deviceListing` (MSGR-7.3-IOS) is where the Linked devices row reads its count (nil: the row keeps `account`'s);
-    /// `inAppSounds` (MSGR-20.5-IOS) stores In-app sounds (nil: the row is not shown).
+    /// `inAppSounds` (MSGR-20.5-IOS) stores In-app sounds (nil: the row is not shown); `backupInfo` (MSGR-9.7-IOS)
+    /// reads the last verified backup for the Secure backups row, its relative time measured from `now`.
     public init(
         store: any PrivacyPreferencesStoring,
         registrationLock: any RegistrationLockSetting,
@@ -93,8 +99,12 @@ public final class PrivacySettingsModel {
         account: AccountSummary = .unknown,
         discoverability: (any DiscoverabilitySetting)? = nil,
         deviceListing: (any DeviceListing)? = nil,
-        inAppSounds: (any InAppSoundsStoring)? = nil
+        inAppSounds: (any InAppSoundsStoring)? = nil,
+        backupInfo: (any BackupInfoReading)? = nil,
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.backupInfo = backupInfo
+        self.now = now
         self.store = store
         self.registrationLock = registrationLock
         self.appLock = appLock
@@ -119,7 +129,8 @@ public final class PrivacySettingsModel {
     /// The four sections and fourteen rows the screen draws.
     public var sections: [PrivacySection] {
         PrivacyRowPresenter.sections(
-            preferences: preferences, account: account, hasDiscoverabilityChoice: hasDiscoverabilityChoice
+            preferences: preferences, account: account, hasDiscoverabilityChoice: hasDiscoverabilityChoice,
+            backupLastVerified: backupLastVerified, now: now()
         )
     }
 
@@ -216,6 +227,9 @@ public final class PrivacySettingsModel {
     /// Secure-backup setup (MSGR-9.3-IOS) finished as `state`: the Secure backups row follows. Setup reports only
     /// `.pendingFirstBackup`; `.on` comes from MSGR-9.4-IOS's first upload.
     public func setBackupState(_ state: BackupState) {
+        if state != .on {
+            backupLastVerified = nil
+        }
         account = AccountSummary(
             username: account.username,
             linkedDevices: account.linkedDevices,
@@ -231,13 +245,6 @@ public final class PrivacySettingsModel {
             linkedDevices: LinkedDeviceCount(linked: count, limit: LinkedDevicesModel.limit),
             backupState: account.backupState
         )
-    }
-
-    /// Re-reads the device count from `GET /devices` for the Linked devices row; a failed read leaves the row as it
-    /// was.
-    public func refreshLinkedDevices() async {
-        guard let deviceListing, let devices = try? await deviceListing.devices() else { return }
-        setLinkedDevices(count: devices.count)
     }
 
     // MARK: Registration lock

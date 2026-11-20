@@ -80,6 +80,8 @@ public struct PrivacySettingsView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(PrivacySettingsStyle.screenBackground.ignoresSafeArea())
         .task { await model.refreshLinkedDevices() }
+        // MSGR-9.7-IOS: every appearance (also coming back from Secure backups) re-reads GET /backups/info.
+        .onAppear { Task { await model.refreshBackupInfo() } }
         .confirmationDialog(
             "Who can see my number",
             isPresented: $model.isPickingVisibility,

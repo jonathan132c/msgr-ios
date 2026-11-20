@@ -75,6 +75,42 @@
             }
         }
 
+        /// MSGR-9.7-IOS: the UI-test lifecycle modes (`-msgr-ui-test-backups <raw value>`): the configured screen of an
+        /// On backup whose Turn off succeeds or fails, and a Privacy screen whose backup is On and was verified
+        /// `infoAge` before `now`.
+        public enum BackupLifecycleMode: String, Sendable {
+            case offSuccess = "off-success"
+            case offFail = "off-fail"
+            case infoOn = "info-on"
+        }
+
+        /// How long before `now` the `info-on` backup was verified: the row reads "On · last backup 2 hours ago".
+        public static let infoAge: TimeInterval = 2 * 3600
+
+        /// The UI-test Turn off service: no server, no Keychain. `fails` refuses like a DELETE that did not go through.
+        public actor BackupLifecycle: BackupLifecycleManaging {
+            private let fails: Bool
+            public private(set) var turnOffs = 0
+
+            public init(fails: Bool) {
+                self.fails = fails
+            }
+
+            public func turnOff() async throws(BackupOffError) {
+                turnOffs += 1
+                guard !fails else { throw .notDeleted }
+            }
+        }
+
+        /// The UI-test `GET /backups/info`: verified `infoAge` before `now`.
+        public struct BackupInfo: BackupInfoReading {
+            public init() {}
+
+            public func lastVerifiedBackup() async -> Date? {
+                PrivacySettingsFixture.now.addingTimeInterval(-PrivacySettingsFixture.infoAge)
+            }
+        }
+
         /// Read receipts, typing indicators, App lock and Block screenshots on; relay off; number hidden; PIN on; new
         /// chats disappear after 1 week.
         public static let preferences = PrivacyPreferences(
