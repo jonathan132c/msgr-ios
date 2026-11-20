@@ -1640,3 +1640,29 @@ ring/silent switch on ring.
 | Step 6: cues heard | |
 | Step 7: cues heard | |
 | Step 8: music interrupted? (yes / no) | |
+
+## MSGR-24.1-IOS — background database locks
+
+Requires a signed build with App Group and Notification Service Extension capabilities,
+a physical iPhone trusted by `devicectl`, a second registered device, and working relay/APNs.
+Record the build, device and OS; reproduce on the reported iPhone 17 Pro / iOS 27.3 when available.
+
+1. Export a baseline before starting (from the repository root):
+
+   ```sh
+   xcrun devicectl device copy from --device 'iPhone 17 Pro' --domain-type systemCrashLogs --source . --destination .build/msgr-24-1-ios-crashlogs-before
+   ```
+
+2. Open msgr, then background it while the second device sends messages. Reopen and confirm
+   every message arrives once. Repeat **20 times**, recording each cycle and any failure.
+   Include returns before and after the ten-second grace, and push wakes while it stays backgrounded.
+3. Export again:
+
+   ```sh
+   xcrun devicectl device copy from --device 'iPhone 17 Pro' --domain-type systemCrashLogs --source . --destination .build/msgr-24-1-ios-crashlogs-after
+   rg -n --glob 'Msgr-*.ips' '0xdead10cc' .build/msgr-24-1-ios-crashlogs-before .build/msgr-24-1-ios-crashlogs-after
+   ```
+
+4. Compare report identities and timestamps against the baseline: no **new** Msgr report may contain
+   `0xdead10cc`. Retain both exports, the build/device/OS record and the twenty-cycle checklist.
+   Pre-existing reports do not indicate a regression. Simulator tests cannot establish this device result.

@@ -156,9 +156,14 @@ final class LazyCallSignaling: CallSignaling, @unchecked Sendable {
 
     private let lock = NSLock()
     private var parts: Parts?
+    private let lifecycle: @MainActor @Sendable () -> BackgroundDatabaseLifecycle?
     private let build: @Sendable () throws -> Parts
 
-    init(build: @escaping @Sendable () throws -> Parts) {
+    init(
+        lifecycle: @escaping @MainActor @Sendable () -> BackgroundDatabaseLifecycle? = { nil },
+        build: @escaping @Sendable () throws -> Parts
+    ) {
+        self.lifecycle = lifecycle
         self.build = build
     }
 
@@ -174,6 +179,13 @@ final class LazyCallSignaling: CallSignaling, @unchecked Sendable {
     }
 
     func sendCall(_ call: CallContent, to aci: String) async throws(MessageSendFailure) {
+        guard !Task.isCancelled else { throw .network }
+        if let lifecycle = await lifecycle() {
+            try await CallDatabaseSignaling.send(call, to: aci, lifecycle: lifecycle) {
+                try self.resolve().sender
+            }
+            return
+        }
         let sender: MessageSender
         do {
             sender = try resolve().sender
@@ -289,7 +301,7 @@ extension AppEnvironment {
             let transport = attachmentTransport
             let attachmentStore = attachmentStore
             let client = MsgrClient(baseURL: baseURL, credential: credential)
-            let signaling = LazyCallSignaling {
+            let signaling = LazyCallSignaling(lifecycle: { DeliveryHub.lifecycle }, build: {
                 let opened = try launchDatabase.database()
                 let messages = MessageStore(database: opened)
                 let sender = MessageSender(
@@ -302,7 +314,7 @@ extension AppEnvironment {
                     attachmentStore: attachmentStore
                 )
                 return LazyCallSignaling.Parts(sender: sender, messages: messages)
-            }
+            })
             let configuration = Self.callConfiguration(
                 turn: TurnCredentialCache(client: client),
                 preferences: preferences

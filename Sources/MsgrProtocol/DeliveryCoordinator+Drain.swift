@@ -2,6 +2,14 @@ import Foundation
 import MsgrAPI
 import MsgrStorage
 
+/// Why a pull-path drain stopped early. Payload-free, like `EnvelopeFailure`.
+public enum DeliveryFailure: Error, Equatable, Sendable {
+    /// `GET /messages` or `DELETE /messages/{guid}` did not complete (offline, a non-2xx, no credential).
+    case network
+    /// An envelope hit a transient failure (the database could not be written); it stays queued for redelivery.
+    case storage
+}
+
 /// What one drain applied (kept beside the drain's page pass for SwiftLint's file_length).
 ///
 /// MSGR-4.24-IOS: "stored no new text" alone cannot tell the Notification Service Extension that the push it serves
@@ -30,6 +38,17 @@ public struct DrainResult: Equatable, Sendable {
 
 /// One page of the pull path's drain (MSGR-4.21-IOS), kept beside the actor body for SwiftLint's file_length.
 extension DeliveryCoordinator {
+    /// What one envelope's processing decided: the ack, the stored message to notify, whether it carries files, and
+    /// whether it stored something no new text announces (MSGR-4.24-IOS, `isUnannounced`) — with the id of the
+    /// Undecryptable / Unsupported / Dropped content row it stored, which `onNewText` still announces generically.
+    struct Handled {
+        let decision: SocketAckDecision
+        var newText: String?
+        var attachment = false
+        var unannounced = false
+        var systemRow: String?
+    }
+
     /// What one page of a drain did: the texts it stored, whether it acked anything, skipped a deferred envelope, ran
     /// out of time before its end, or stored something no new text announces (MSGR-4.24-IOS).
     struct PagePass {

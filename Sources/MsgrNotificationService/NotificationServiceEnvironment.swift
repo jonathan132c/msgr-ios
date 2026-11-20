@@ -17,19 +17,31 @@ public struct NotificationServiceEnvironment: Sendable {
     public var drainBudget: Duration
     /// How long to wait for the app's envelope in progress before giving up (the original alert shows).
     public var lockTimeout: Duration
+    /// Process-wide storage lifecycle, injected so expiry ordering can be proven without UIKit.
+    public var suspendDatabase: @Sendable () -> Void
+    public var resumeDatabase: @Sendable () -> Void
+    /// Called once an expiring run's drain has stopped (after `DeliveryCoordinator.stopDrain` returned), so the
+    /// stop → suspend → original order is observable; production does nothing here.
+    public var drainStopped: @Sendable () -> Void
 
     public init(
         containerRoot: @escaping @Sendable () throws -> URL,
         keychain: any KeychainStoring,
         makeClient: @escaping @Sendable (DeviceCredential) -> MsgrClient?,
         drainBudget: Duration = NotificationServiceEnvironment.defaultDrainBudget,
-        lockTimeout: Duration = NotificationServiceEnvironment.defaultLockTimeout
+        lockTimeout: Duration = NotificationServiceEnvironment.defaultLockTimeout,
+        suspendDatabase: @escaping @Sendable () -> Void = MsgrDatabase.suspend,
+        resumeDatabase: @escaping @Sendable () -> Void = MsgrDatabase.resume,
+        drainStopped: @escaping @Sendable () -> Void = {}
     ) {
+        self.drainStopped = drainStopped
         self.containerRoot = containerRoot
         self.keychain = keychain
         self.makeClient = makeClient
         self.drainBudget = drainBudget
         self.lockTimeout = lockTimeout
+        self.suspendDatabase = suspendDatabase
+        self.resumeDatabase = resumeDatabase
     }
 
     /// The drain budget: 20 s of the extension's ~30 s.
