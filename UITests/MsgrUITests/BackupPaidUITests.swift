@@ -79,7 +79,7 @@ final class BackupPaidUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         app.terminate()
-        app.launch()
+        MsgrLaunch.relaunch(app)
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard))
         app.tabBars.buttons["tab-settings"].tap()
         app.buttons["settings-row-privacy"].tap()
