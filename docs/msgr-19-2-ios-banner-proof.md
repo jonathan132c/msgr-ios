@@ -31,10 +31,6 @@ indistinguishable reference colors, checks the rounded corners for accent leakag
 surface color. Screenshot scale is derived from physical image width and app bounds. Screenshots and JSON with card
 bounds, scale, per-column sampled colors, row indices/counts and measured heights are retained as xcresult attachments.
 
-The implementation step did not execute preparation, the pre-fix RED proof, compilation, lint, formatting or simulator
-tests: the controller owns those commands in this sandbox. RED/GREEN rendering evidence and the changed-file
-regressions remain pending controller execution on iPhone 15 / iOS 17.5; no execution result is claimed here.
-
 ## Automated proof inputs
 
 The DEBUG-only `-msgr-ui-test-in-app-banner` launch opts into real Signal identities/sessions and sender-key group
