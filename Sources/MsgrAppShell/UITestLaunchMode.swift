@@ -63,11 +63,15 @@
         }
 
         /// Installs the typing row's reduced-motion override when the launch asks for it
-        /// (`TypingIndicatorMotion.uiTestReducesMotion`); every other launch leaves it off.
+        /// (`TypingIndicatorMotion.uiTestReducesMotion`, and MSGR-22.4-IOS's chat-row twin
+        /// `ChatRowTypingMotion.uiTestReducesMotion`, and MSGR-19.2-IOS's `InAppBannerMotion.uiTestReducesMotion`);
+        /// every other launch leaves them off.
         @MainActor
         static func installReduceMotionOverride(arguments: [String] = ProcessInfo.processInfo.arguments) {
-            TypingIndicatorMotion.uiTestReducesMotion = forcesReduceMotion(arguments: arguments)
-            InAppBannerMotion.uiTestReducesMotion = forcesReduceMotion(arguments: arguments)
+            let reduced = forcesReduceMotion(arguments: arguments)
+            TypingIndicatorMotion.uiTestReducesMotion = reduced
+            ChatRowTypingMotion.uiTestReducesMotion = reduced
+            InAppBannerMotion.uiTestReducesMotion = reduced
         }
 
         private static func appLockValue(arguments: [String]) -> String? {

@@ -32,7 +32,7 @@ public final class ChatListModel {
         case failed
     }
 
-    public private(set) var rows: [ChatRow] = []
+    public internal(set) var rows: [ChatRow] = []
     public private(set) var folders: [ChatFolder] = []
     /// Pending message requests (never in `rows`).
     public private(set) var requestCount = 0
@@ -41,7 +41,7 @@ public final class ChatListModel {
     /// store, so the screen tells the user instead of silently snapping back (MSGR-11.50-IOS). Set by
     /// `attemptMoveFolders` / `attemptMoveFolder`; cleared by the next one that succeeds or by
     /// `dismissFolderReorderFailure()`.
-    public private(set) var folderReorderFailed = false
+    public internal(set) var folderReorderFailed = false
 
     /// The chip selection. Setting it restarts the observation at once (with the current search text).
     public var filter: ChatFilter = .all {
@@ -69,9 +69,9 @@ public final class ChatListModel {
     }
 
     @ObservationIgnored private let makeStore: @Sendable () throws(MsgrStorageError) -> ConversationStore
-    @ObservationIgnored private let now: @Sendable () -> Date
-    @ObservationIgnored private let calendar: Calendar
-    @ObservationIgnored private let locale: Locale
+    @ObservationIgnored let now: @Sendable () -> Date
+    @ObservationIgnored let calendar: Calendar
+    @ObservationIgnored let locale: Locale
     @ObservationIgnored private let searchDebounce: Duration
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var store: ConversationStore?
@@ -82,6 +82,12 @@ public final class ChatListModel {
     @ObservationIgnored private let contactDiscovery: (any ContactDiscovering)?
     @ObservationIgnored private let openSystemSettings: @MainActor () -> Void
     @ObservationIgnored let groupCreator: (any GroupCreating)?
+    /// Who is typing where (MSGR-22.4-IOS; nil: no row ever shows typing), its observation, the latest entries and
+    /// typers the rows are built from (ChatListModel+Typing.swift).
+    @ObservationIgnored let typing: (any ChatListTypingObserving)?
+    @ObservationIgnored var typingObservation: Task<Void, Never>?
+    @ObservationIgnored var entries: [ChatListEntry] = []
+    @ObservationIgnored var typers: [String: ChatListTypers] = [:]
     /// Folder deletion and its Undo (MSGR-4.15-IOS) over the same store factory and sleeper. After a deletion of the
     /// selected folder the list falls back to All (`folderDeleted`). It is handed the store `start()` opens
     /// (`FolderStore.adopt`, MSGR-11.51-IOS), so a delete never opens a second one on the main actor.
@@ -95,6 +101,7 @@ public final class ChatListModel {
     /// lookup (nil: Find stays disabled); `groupCreator` is New group (MSGR-6.3-IOS; nil: not offered).
     /// `folderUndoWindow` is how long `folderStore` offers Undo (production: `FolderStore.undoWindow`; a DEBUG UI-test
     /// launch injects its own so the UI tests never race the real 5 s, MSGR-11.51-IOS), waited out by `sleep`.
+    /// `typing` is who is typing where (MSGR-22.4-IOS; nil: no row shows typing).
     public init(
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> ConversationStore,
         now: @escaping @Sendable () -> Date = { Date() },
@@ -106,8 +113,10 @@ public final class ChatListModel {
         usernameResolver: (any UsernameResolving)? = nil,
         contactDiscovery: (any ContactDiscovering)? = nil,
         openSystemSettings: @escaping @MainActor () -> Void = {},
-        groupCreator: (any GroupCreating)? = nil
+        groupCreator: (any GroupCreating)? = nil,
+        typing: (any ChatListTypingObserving)? = nil
     ) {
+        self.typing = typing
         self.makeStore = makeStore
         self.now = now
         self.calendar = calendar
@@ -125,6 +134,7 @@ public final class ChatListModel {
     /// Starts observing the current query, first opening the store off the main actor when it is not open yet (a
     /// failed open is `.failed`). Idempotent while an observation runs or an open is in flight.
     public func start() {
+        startTyping()
         guard observation == nil, opening == nil else { return }
         guard store == nil else {
             restartObservation()
@@ -163,6 +173,7 @@ public final class ChatListModel {
         pendingSearch = nil
         observation?.cancel()
         observation = nil
+        stopTyping()
     }
 
     /// Selects a chip.
@@ -335,8 +346,8 @@ public final class ChatListModel {
     }
 
     private func apply(_ snapshot: ChatListSnapshot) {
-        let presenter = ChatRowPresenter(now: now(), calendar: calendar, locale: locale)
-        rows = snapshot.entries.map(presenter.row(for:))
+        entries = snapshot.entries
+        rebuildRows()
         folders = snapshot.folders
         requestCount = snapshot.requestCount
         phase = .ready
@@ -355,40 +366,5 @@ public final class ChatListModel {
     private func requireStore() throws(MsgrStorageError) -> ConversationStore {
         guard let store = resolveStore() else { throw .couldNotOpenDatabase }
         return store
-    }
-}
-
-// MARK: - Reorder failures (MSGR-11.50-IOS)
-
-/// Kept outside the class body so the model stays within SwiftLint's type_body_length.
-public extension ChatListModel {
-    /// The Chat folders screen's drag (`onMove`): `moveFolders`, with a refusal (a stale folder list, bad offsets, an
-    /// unopenable store) recorded in `folderReorderFailed` for the screen to show rather than swallowed. Nothing is
-    /// written and `folders` is unchanged when it fails.
-    func attemptMoveFolders(fromOffsets source: IndexSet, toOffset destination: Int) {
-        recordReorder { () throws(MsgrStorageError) in
-            try moveFolders(fromOffsets: source, toOffset: destination)
-        }
-    }
-
-    /// The reorder handle's Move up / Move down actions: `moveFolder`, recording a refusal like `attemptMoveFolders`.
-    func attemptMoveFolder(id: String, by step: Int) {
-        recordReorder { () throws(MsgrStorageError) in
-            try moveFolder(id: id, by: step)
-        }
-    }
-
-    /// Hides the reorder failure (the screen went away).
-    func dismissFolderReorderFailure() {
-        folderReorderFailed = false
-    }
-
-    private func recordReorder(_ move: () throws(MsgrStorageError) -> Void) {
-        do throws(MsgrStorageError) {
-            try move()
-            folderReorderFailed = false
-        } catch {
-            folderReorderFailed = true
-        }
     }
 }

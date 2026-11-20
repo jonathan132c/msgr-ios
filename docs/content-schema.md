@@ -22,7 +22,7 @@ in this document keeps its bytes.
 | `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds`, optional `linkPreview` (MSGR-5.13-IOS, see "Link previews") | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
 | `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
 | `timerUpdate` | `v`, `kind`, `timestamp`, `expireTimerSeconds` | MSGR-5.3-IOS: the sender changed the chat's disappearing-message timer to `expireTimerSeconds` seconds (`0` = off; the Timer screen offers 30, 300, 3600, 28800, 86400, 604800, 2419200 or a custom 1 – 2419200). The receiver stores it on the conversation and shows "<Name> set disappearing messages to <label>" (or "<Name> turned off disappearing messages"). A missing or negative `expireTimerSeconds` makes it Unsupported. |
-| `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. |
+| `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp`, optional `groupId` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. `groupId` (MSGR-22.4-IOS) names the group the sender types in; see "Typing in a group". |
 | `reaction` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `emoji`, `remove` | The sender reacted with `emoji` (non-empty) to the message whose content `timestamp` is `targetTimestamp` and whose author is `targetAuthorAci`. One reaction per sender per message: a new one replaces the sender's previous one; `remove: true` clears it. `timestamp` is the reaction's own send time. |
 | `edit` | `v`, `kind`, `timestamp`, `targetTimestamp`, `body` | The sender replaced the body of ITS OWN message at `targetTimestamp` with `body`. A receiver accepts it only from that message's author and only when `timestamp` is no more than 24 h (86 400 000 ms) after `targetTimestamp`; anything else is dropped and shown as a "dropped content" system row. The previous body is kept locally for the Edited history. |
 | `pin` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `unpin` | The sender pinned (`unpin: false`) or unpinned (`unpin: true`) the message (`targetTimestamp`, `targetAuthorAci`) for both sides of the 1:1 chat. At most 3 messages are pinned per chat: a fourth pin releases the oldest. |
@@ -96,6 +96,29 @@ reaction / pin (the peer) or the receiver itself.
   processed (and acked): an ephemeral signal never becomes an Undecryptable row.
 - Rollout: a client that predates the tag records a `typing` envelope as an unsupported envelope type and shows no
   indicator until it updates; no message is ever lost, because texts keep their `prekey` / `ciphertext` type.
+
+### Typing in a group: `groupId` (MSGR-22.4-IOS)
+
+- `typing` carries an optional `groupId` (MSGR-22.1-ANDROID's field, MSGR-22.3-DESKTOP reads and writes the same):
+  the group conversation the sender is typing in. A `typing` without it is a 1:1 signal, byte for byte the document
+  it always was (the two vectors above are unchanged). A `groupId` that is present but not one UUID string (the
+  `groupKey` rule) makes the whole document Unsupported; it is never re-read as a 1:1 signal.
+- A receiver applies a `typing` with a `groupId` to THAT group's entry, only when it holds the group and the sender is
+  an active member (`admin` / `member`); an unknown `groupId` (or a stranger, a pending or removed member) changes
+  nothing. Without one it goes to the sender's 1:1 conversation. A `typing` with a `groupId` is NEVER applied to a 1:1
+  conversation. It may arrive through the group send path (sender-key encrypted, `PUT /groups/{id}/messages`, envelope
+  `groupId`-tagged: a document naming another group is ignored) or 1:1; either way only the guid is recorded — no row.
+- An entry clears on that member's `stopped`, when a message from that member lands in that conversation, or 15 s after
+  its last `started` (`TypingThrottle.incomingDisplay`). iOS keeps it in memory only (`TypingState`) and shows it in
+  the chat list (MSGR-22.4-IOS), hidden while Typing indicators is off and for blocked, muted or request chats.
+- The two group vectors below are the normative sender bytes, copied byte for byte from msgr-android's
+  docs/content-schema.md (`typing-started-group` / `typing-stopped-group`, its producer's key order — `groupId` last,
+  not sorted). iOS only receives them (decoding is key-order tolerant; pinned through the production
+  `EnvelopeProcessor` by TypingGroupVectorTests). The group SENDER piece must reproduce exactly these bytes;
+  byte identity with msgr-android is proven (TypingGroupVectorTests). Byte identity with MSGR-22.3-DESKTOP is NOT
+  proven: it is an open dependency on that ticket, which has not landed its vector (msgr-desktop's main carries no
+  group typing document), so the Desktop comparison skips by name — a skip, never a pass — until one lands, and any
+  other bytes then fail it.
 
 ### Calls (MSGR-8.3-IOS)
 
@@ -296,6 +319,22 @@ Padded length: 160 bytes.
 ```
 
 (68 bytes before padding.)
+
+### Typing started in a group (MSGR-22.4-IOS)
+
+Android's `typing-started-group`, byte for byte: 117 bytes of JSON, padded to 160 bytes.
+
+```json vector=typing-started-group bytes=117 padded=160
+{"v":1,"kind":"typing","action":"started","timestamp":1700000000000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+```
+
+### Typing stopped in a group (MSGR-22.4-IOS)
+
+Android's `typing-stopped-group`, byte for byte: 117 bytes of JSON, padded to 160 bytes.
+
+```json vector=typing-stopped-group bytes=117 padded=160
+{"v":1,"kind":"typing","action":"stopped","timestamp":1700000002000,"groupId":"5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"}
+```
 
 ### Reaction
 

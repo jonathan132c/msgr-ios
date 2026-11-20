@@ -41,6 +41,10 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// The peer's decrypted profile picture (MSGR-2.15-IOS), drawn instead of the initials when it decodes; nil (the
     /// initials placeholder) when the peer has none, its key is not shared yet, a group or note to self.
     public let avatar: Data?
+    /// While someone types in the conversation (MSGR-22.4-IOS): "typing" for a direct row, "<First> is typing" /
+    /// "<First> and <First> are typing" / "N people are typing" for a group. It replaces the preview line; nil while
+    /// nobody types or the row never shows typing (muted, blocked, note to self).
+    public internal(set) var typingText: String?
 
     /// Whether the row shows the unread treatment (accent time, badge).
     public var isUnread: Bool {
@@ -128,9 +132,36 @@ public struct ChatRowPresenter: Sendable {
 
     /// The row's ONE VoiceOver label (MSGR-2.15-IOS): `row.accessibilityLabel`, plus ", profile picture" while the tile
     /// actually draws the picture (`avatar` is the tile's decoded state, so bytes that do not decode add nothing). The
-    /// tile itself is hidden from VoiceOver, so the row is still a single stop.
+    /// tile itself is hidden from VoiceOver, so the row is still a single stop. MSGR-22.4-IOS: while someone types, the
+    /// typing copy is the trailing phrase (`<name>, <time>, <n> unread, typing`); nothing is announced.
     public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
-        avatar == .image ? "\(row.accessibilityLabel), profile picture" : row.accessibilityLabel
+        let label = avatar == .image ? "\(row.accessibilityLabel), profile picture" : row.accessibilityLabel
+        return row.typingText.map { "\(label), \($0)" } ?? label
+    }
+
+    /// The typing copy (MSGR-22.4-IOS, design/msgr/ChatListTyping.dc.html): exactly "typing" for a direct row; for a
+    /// group MsgrCore's shared `GroupTypingCopy` ("<First> is typing", "<First> and <First> are typing", then "N
+    /// people are typing" from three). Nil with nobody typing.
+    public static func typingText(kind: ConversationKind, typers: ChatListTypers) -> String? {
+        let names = typers.firstNames
+        guard !names.isEmpty else { return nil }
+        guard kind == .group else { return "typing" }
+        return GroupTypingCopy.text(firstNames: names)
+    }
+
+    /// Whether a row may show typing at all (MSGR-22.4-IOS): never a muted or blocked conversation, never Note to Self.
+    /// Message requests are never rows; the Typing indicators preference is applied by the seam.
+    public static func showsTyping(_ entry: ChatListEntry) -> Bool {
+        !entry.isMuted && !entry.isBlocked && entry.kind != .noteToSelf
+    }
+
+    /// `row(for:)` with the conversation's typers applied (MSGR-22.4-IOS).
+    public func row(for entry: ChatListEntry, typers: ChatListTypers?) -> ChatRow {
+        var row = row(for: entry)
+        if let typers, Self.showsTyping(entry) {
+            row.typingText = Self.typingText(kind: entry.kind, typers: typers)
+        }
+        return row
     }
 
     /// The trimmed title, or "Unknown". Reads only the title: a row has no other name source, so it can never fall

@@ -1,0 +1,102 @@
+# MSGR-22.4-IOS: typing in the chat list, and the shared content document's optional `typing.groupId`.
+#
+# The ONE content-document change this ticket makes: `typing` gains the optional `groupId` (MSGR-22.1-ANDROID's
+# field; MSGR-22.3-DESKTOP reads and writes the same). Every other kind is byte-unchanged, and a `typing` without
+# `groupId` is byte for byte the pre-22.4 document (docs/content-schema.md "Typing started" / "Typing stopped",
+# pinned by ContentDocumentVectorTests and TypingGroupVectorTests.testAOneToOneTypingKeepsItsPre224Bytes).
+#
+# Producer / consumer truth (this ticket's code):
+# - Sources/MsgrProtocol/ContentDocument.swift: `.typing(action, timestamp:, groupId:)`; decode accepts `groupId` only
+#   as one UUID string (lowercased), anything else present makes the whole document Unsupported — never a 1:1 signal;
+#   encode writes `groupId` only when non-nil.
+# - Sources/MsgrProtocol/EnvelopeProcessor+Typing.swift: with `groupId` the signal goes to THAT group's entry, only for
+#   a held group and a sender on its active roster (MessageStore.typingConversation); an unknown group changes nothing;
+#   without it, the sender's 1:1 conversation; a `groupId` document is never applied to a 1:1 conversation. Accepted 1:1
+#   (envelope types prekey / ciphertext / typing) and through the group send path (sender-key, groupId-tagged envelope:
+#   a document naming another group is ignored).
+# Vectors: docs/content-schema.md "Typing started in a group" / "Typing stopped in a group" — msgr-android's
+# `typing-started-group` / `typing-stopped-group` copied byte for byte (TypingGroupVectorTests compares them with the
+# msgr-android sibling checkout), fed through the production EnvelopeProcessor by TypingGroupRoutingTests.
+# TypingGroupVectorTests.testTheGroupVectorsAreByteIdenticalToDesktops compares them with every group typing document
+# in the msgr-desktop sibling checkout's docs/content-schema.md (MSGR-22.3-DESKTOP's vector); it skips by name only
+# while that checkout, its doc or a group typing document in it is absent, and fails on any differing bytes.
+#
+# dependsOn: MSGR-22.1-ANDROID's published `content-document-typing-group-id` (the producer this receiver reads).
+key: MSGR-22.4-IOS
+exposes:
+- name: content-document-typing-group-id
+  type: mock
+  spec:
+    fields:
+    - v
+    - kind
+    - action
+    - timestamp
+    - groupId
+    kinds:
+      typing:
+      - action
+      - timestamp
+      - groupId
+    vectors:
+    - typing-started-group
+    - typing-stopped-group
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum:
+        - typing
+      action:
+        name: action
+        nullable: false
+        optional: false
+        enum:
+        - started
+        - stopped
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      groupId:
+        name: groupId
+        nullable: false
+        optional: true
+dependsOn:
+- name: content-document-typing-group-id
+  requires:
+    fields:
+    - v
+    - kind
+    - action
+    - timestamp
+    - groupId
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+      action:
+        name: action
+        nullable: false
+        optional: false
+        enum:
+        - started
+        - stopped
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      groupId:
+        name: groupId
+        nullable: false
+        optional: true

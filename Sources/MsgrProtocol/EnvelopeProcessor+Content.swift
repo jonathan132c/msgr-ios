@@ -32,7 +32,8 @@ extension EnvelopeProcessor {
             .timerUpdate(timestamp: timestamp, expireTimerSeconds: seconds)
         case let .receipt(type, timestamps):
             .receipt(type, timestamps: timestamps)
-        case let .typing(action, _):
+        case let .typing(action, _, _):
+            // Unreached for a typing document (`directTyping` routes it, MSGR-22.4-IOS); kept total.
             .typing(started: action == .started)
         case let .groupKey(groupID, key, revision):
             .groupKey(groupID: groupID, key: key, revision: revision)

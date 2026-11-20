@@ -116,7 +116,10 @@ extension AppEnvironment {
                 sender: sender,
                 inventory: LinkedStateInventoryStore(database: database),
                 client: client
-            )
+            ),
+            // MSGR-22.4-IOS: typing documents move the process's ONE typing state, which the Chats tab and the
+            // conversation screen both read.
+            typing: typing
         )
         let request = try client.webSocketRequest()
         let coordinator = DeliveryCoordinator(
@@ -133,8 +136,7 @@ extension AppEnvironment {
             onAttachmentAcked: hooks.onAttachmentAcked, envelopeLock: deliveryLock
         )
         return DeliveryModel.Parts(
-            coordinator: coordinator, messages: messages,
-            profiles: profileParts,
+            coordinator: coordinator, messages: messages, profiles: profileParts,
             downloader: AttachmentDownloader(
                 messages: messages, client: client, transport: attachmentTransport,
                 store: attachmentStore, claims: attachmentDownloads

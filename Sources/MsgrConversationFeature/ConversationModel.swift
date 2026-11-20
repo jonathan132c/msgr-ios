@@ -10,7 +10,8 @@ import Observation
 /// - Read receipts: while the screen is visible AND the app is active, every change to the set of unread incoming
 ///   texts calls `messaging.conversationViewed` once (the messaging layer applies the Read receipts preference).
 /// - Typing: composer changes run through `TypingThrottle` (started at most every 10 s, stopped after 5 s idle, on send
-///   and when the draft is cleared); an incoming `started` shows for 15 s, then clears even without a `stopped`.
+///   and when the draft is cleared); an incoming `started` shows for 15 s, then clears even without a `stopped`. With
+///   the shared typing state installed (MSGR-22.4-IOS, `ConversationModel+SharedTyping`) the row reads only it.
 /// - Safety numbers (MSGR-2.7-IOS): while the peer's identity key changed and the user has not accepted it
 ///   (`ConversationSnapshot.safetyNumberChanged`), `isSendBlocked` is true and `send()` sends nothing and keeps the
 ///   draft; `acceptSafetyNumber()` accepts through the `SafetyNumberVerifying` seam, and the next snapshot unblocks.
@@ -56,7 +57,7 @@ public final class ConversationModel {
     /// message list's body never rebuilds the whole-history dictionary on a re-render (MSGR-11.47-IOS).
     public internal(set) var rowTopGaps: [ConversationRow.ID: CGFloat] = [:]
     /// "Mara is typing" while the peer's last `started` is under 15 s old; nil otherwise.
-    public private(set) var typingText: String?
+    public internal(set) var typingText: String?
     /// The reply the next send quotes (set by swiping a bubble), or nil.
     public internal(set) var quote: QuoteDraft?
     /// The last send threw (the screen shows "Message not sent."); cleared by the next send.
@@ -158,11 +159,16 @@ public final class ConversationModel {
     @ObservationIgnored let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored let presenter: ConversationPresenter
     @ObservationIgnored private var observation: Task<Void, Never>?
-    @ObservationIgnored private var typingExpiry: Task<Void, Never>?
+    @ObservationIgnored var typingExpiry: Task<Void, Never>?
     @ObservationIgnored private var idleStop: Task<Void, Never>?
     @ObservationIgnored private var throttle = TypingThrottle()
     @ObservationIgnored private(set) var snapshot: ConversationSnapshot?
-    @ObservationIgnored private var reportedUnread: Set<String> = []
+    @ObservationIgnored var reportedUnread: Set<String> = []
+    /// MSGR-22.4-IOS: the process's ONE typing state (nil: the stored `typingSince`), its latest value and reader.
+    @ObservationIgnored let typingSource: (any ConversationTypingObserving)?
+    @ObservationIgnored var sharedTyping: ConversationTyping?
+    @ObservationIgnored var sharedTypingClearedAt: Date?
+    @ObservationIgnored var sharedTypingObservation: Task<Void, Never>?
     /// The opened store (Delete for me writes through it).
     @ObservationIgnored private(set) var store: MessageStore?
     /// Which pin the banner shows (advanced by each tap).
@@ -176,7 +182,7 @@ public final class ConversationModel {
     /// `makeStore` opens the encrypted store; `messaging` sends; `attachments` decrypts stored files locally;
     /// `recorder` records voice messages (nil: recording is unavailable); `safetyNumbers` backs the Verify screen and
     /// Accept; `now`, `calendar` and `locale` format times and drive the typing schedule; `sleep` waits out the 5 s
-    /// idle and 15 s incoming-typing windows (tests inject one).
+    /// idle and 15 s incoming-typing windows (tests inject one); `typing` is the shared typing state (MSGR-22.4-IOS).
     public init(
         conversationID: String,
         makeStore: @escaping @Sendable () throws(MsgrStorageError) -> MessageStore,
@@ -188,9 +194,11 @@ public final class ConversationModel {
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
-        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        typing: (any ConversationTypingObserving)? = nil
     ) {
         self.conversationID = conversationID
+        typingSource = typing
         self.makeStore = makeStore
         self.messaging = messaging
         attachmentAccess = attachments
@@ -225,6 +233,7 @@ public final class ConversationModel {
         let stream = store.conversation(conversationID)
         fetchPendingAttachments()
         refreshLinkPreviewsEnabled()
+        startSharedTyping()
         observation = Task { [weak self] in
             do {
                 for try await snapshot in stream {
@@ -250,6 +259,7 @@ public final class ConversationModel {
         typingExpiry = nil
         idleStop?.cancel()
         idleStop = nil
+        stopSharedTyping()
         resetMotion()
         persistDraft()
     }
@@ -323,6 +333,7 @@ public final class ConversationModel {
         // MSGR-21.2-IOS: what the list showed before this snapshot, for the entrance decision at the end.
         let previousRows = motion.hasBaseline ? rows : nil
         let typingBefore = typingText
+        clearSharedTypingForLandedMessage(previous: self.snapshot, snapshot: snapshot)
         self.snapshot = snapshot
         timerModel?.timerChanged(snapshot.timerSeconds)
         header = presenter.header(for: snapshot)
@@ -347,50 +358,5 @@ public final class ConversationModel {
         recordEntrances(previous: previousRows, typingBefore: typingBefore)
         reportViewedIfNeeded()
         loadRosterIfNeeded()
-    }
-
-    /// Shows or clears the typing row for the latest snapshot, and schedules the 15 s expiry.
-    private func refreshTyping() {
-        typingExpiry?.cancel()
-        typingExpiry = nil
-        guard let since = snapshot?.typingSince else {
-            typingText = nil
-            return
-        }
-        let start = Date(timeIntervalSince1970: TimeInterval(since) / 1000)
-        let current = now()
-        guard TypingThrottle.isIncomingVisible(since: start, now: current) else {
-            typingText = nil
-            return
-        }
-        typingText = ConversationPresenter.typingText(name: header.name)
-        let remaining = max(TypingThrottle.incomingDisplay - current.timeIntervalSince(start), 0)
-        let sleep = sleep
-        typingExpiry = Task { [weak self] in
-            guard await (try? sleep(.milliseconds(Int64((remaining * 1000).rounded(.up))))) != nil,
-                  !Task.isCancelled
-            else { return }
-            self?.refreshTyping()
-        }
-    }
-}
-
-/// The read-receipt report, kept outside the class body (its length limit).
-private extension ConversationModel {
-    /// Calls `conversationViewed` when visible, active and the unread set changed since the last call.
-    func reportViewedIfNeeded() {
-        guard isVisible, isAppActive, let snapshot,
-              snapshot.requestState == .accepted, !snapshot.isBlocked
-        else { return }
-        let unread = Set(
-            snapshot.messages
-                .filter { $0.direction == .incoming && $0.kind == .text && $0.status != .read }
-                .map(\.id)
-        )
-        guard !unread.isEmpty, unread != reportedUnread else { return }
-        reportedUnread = unread
-        let messaging = messaging
-        let conversationID = conversationID
-        Task { try? await messaging.conversationViewed(conversationID: conversationID) }
     }
 }
