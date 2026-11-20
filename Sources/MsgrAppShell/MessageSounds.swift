@@ -34,7 +34,8 @@ enum MessageSoundFile {
     @MainActor
     final class MessageSounds: MessageSounding {
         /// The process's one player (MSGR-20.2-IOS), shared by the incoming and the outgoing cue
-        /// (`AppEnvironment.makeMessageSounds()`); built on first use, on the main actor.
+        /// (`AppEnvironment.makeMessageSounds(setting:)`, behind MSGR-20.5-IOS's `InAppSoundGate`); built on first use,
+        /// on the main actor.
         static let shared = MessageSounds()
 
         private let incoming: AVAudioPlayer?

@@ -23,6 +23,9 @@ struct OutgoingSoundRig {
     let me: ShellFixture
     let peer: ShellFixture
     let sounds: RecordingMessageSounds
+    /// What `live` and `delivery()` play through: `sounds` itself unless `make(wrapSounds:)` wrapped it (MSGR-20.5-IOS:
+    /// the In-app sounds gate).
+    let player: any MessageSounding
     let live: LiveConversationMessaging
     let session: URLSession
     /// `me`'s accepted direct conversation with `peer`.
@@ -32,7 +35,9 @@ struct OutgoingSoundRig {
         "PUT /v1/messages/\(peer.credential.aci)"
     }
 
-    static func make() async throws -> OutgoingSoundRig {
+    static func make(
+        wrapSounds: (ShellFixture, RecordingMessageSounds) -> any MessageSounding = { _, sounds in sounds }
+    ) async throws -> OutgoingSoundRig {
         let me = try ShellFixture()
         let peer = try ShellFixture()
         let configuration = URLSessionConfiguration.ephemeral
@@ -42,6 +47,7 @@ struct OutgoingSoundRig {
         quiet.typingIndicators = false
         let preferences = quiet
         let sounds = RecordingMessageSounds()
+        let player = wrapSounds(me, sounds)
         let live = LiveConversationMessaging(
             database: me.launch,
             keychain: me.keychain,
@@ -49,7 +55,7 @@ struct OutgoingSoundRig {
             credential: me.credential,
             preferences: { preferences },
             linkMetadata: LinkPreviewFetcher(),
-            sounds: { sounds },
+            sounds: { player },
             transport: URLSessionAttachmentTransport(session: session),
             attachmentStore: EncryptedAttachmentStore(root: me.directory.appendingPathComponent("attachments")),
             downloadClaims: AttachmentDownloadClaims(now: { Date(timeIntervalSince1970: 1) }),
@@ -62,7 +68,7 @@ struct OutgoingSoundRig {
         // The peer started the chat too, so its delivery receipt is sent rather than held for a message request.
         _ = try ConversationStore(database: peer.database).openOrCreateDirectConversation(aci: me.credential.aci)
         return OutgoingSoundRig(
-            me: me, peer: peer, sounds: sounds, live: live, session: session, directID: directID
+            me: me, peer: peer, sounds: sounds, player: player, live: live, session: session, directID: directID
         )
     }
 
@@ -218,7 +224,7 @@ struct OutgoingSoundRig {
             notifier: nil,
             sleep: { _ in },
             storedAppLock: { false },
-            sounds: sounds,
+            sounds: player,
             applicationIsActive: { true }
         )
     }

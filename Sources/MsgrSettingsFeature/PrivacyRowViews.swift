@@ -90,14 +90,26 @@ struct PrivacyValueRow: View {
 /// A switch row: the whole row is the toggle, so its label is the switch's accessibility label and tapping anywhere
 /// on the row flips it.
 struct PrivacyToggleRow: View {
-    let row: PrivacyRow
+    let label: String
+    let accessibilityIdentifier: String
     let isOn: Binding<Bool>
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    init(row: PrivacyRow, isOn: Binding<Bool>) {
+        self.init(label: row.label, accessibilityIdentifier: row.accessibilityIdentifier, isOn: isOn)
+    }
+
+    /// A switch row outside `PrivacyRowPresenter.sections` (MSGR-20.5-IOS's In-app sounds).
+    init(label: String, accessibilityIdentifier: String, isOn: Binding<Bool>) {
+        self.label = label
+        self.accessibilityIdentifier = accessibilityIdentifier
+        self.isOn = isOn
+    }
+
     var body: some View {
         Toggle(isOn: isOn) {
-            Text(row.label)
+            Text(label)
                 .font(PrivacySettingsStyle.font(PrivacySettingsStyle.labelFace, PrivacySettingsStyle.labelSize))
                 .foregroundStyle(PrivacySettingsStyle.labelForeground)
         }
@@ -106,11 +118,34 @@ struct PrivacyToggleRow: View {
         .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.rowHeight)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(row.label)
+        .accessibilityLabel(label)
         .accessibilityValue(isOn.wrappedValue ? "1" : "0")
         .accessibilityAddTraits(.isToggle)
         .accessibilityAction { isOn.wrappedValue.toggle() }
-        .accessibilityIdentifier(row.accessibilityIdentifier)
+        .accessibilityIdentifier(accessibilityIdentifier)
+    }
+}
+
+/// MSGR-20.5-IOS: the In-app sounds switch — the same 52 pt `PrivacyToggleRow` and artboard switch as every Privacy
+/// switch, labelled for VoiceOver — with its footer underneath as its own static text, in the caption face.
+struct InAppSoundsRowView: View {
+    let row: InAppSoundsRow
+    let isOn: Binding<Bool>
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            PrivacyToggleRow(label: row.label, accessibilityIdentifier: row.accessibilityIdentifier, isOn: isOn)
+            Text(row.footer)
+                .font(PrivacySettingsStyle.font(PrivacySettingsStyle.footerFace, PrivacySettingsStyle.footerSize))
+                .foregroundStyle(PrivacySettingsStyle.footerForeground)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, PrivacySettingsStyle.screenPadding)
+                .padding(.bottom, PrivacySettingsStyle.footerBottomPadding)
+                .accessibilityIdentifier(row.footerAccessibilityIdentifier)
+        }
     }
 }
 

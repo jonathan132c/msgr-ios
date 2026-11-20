@@ -105,3 +105,16 @@ extension PrivacyPreferencesCache: MessagePreviewStoring {
         try? loadMessagePreviews()
     }
 }
+
+/// "In-app sounds" (MSGR-20.5-IOS): its own column, read from the store every time (not cached: the cue gate reads it
+/// off the main actor at every cue, so a change applies to the next cue without a relaunch, and only the Privacy
+/// screen writes it).
+extension PrivacyPreferencesCache: InAppSoundsStoring {
+    func loadInAppSounds() throws -> Bool {
+        try PreferencesStore(database: database.database()).readInAppSounds()
+    }
+
+    func saveInAppSounds(_ isOn: Bool) throws {
+        try PreferencesStore(database: database.database()).writeInAppSounds(isOn)
+    }
+}

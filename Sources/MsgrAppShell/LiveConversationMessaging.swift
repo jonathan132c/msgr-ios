@@ -31,7 +31,8 @@ import MsgrStorage
 ///
 /// MSGR-20.2-IOS: a composer send that was ACCEPTED — `sendText` (1:1, Note to Self or group) or `sendAttachment`
 /// returned without throwing — plays the outgoing cue exactly once through `sounds` (the process's ONE
-/// `MessageSounds`, `AppEnvironment.makeMessageSounds()`). A refused send, an edit, a reaction, a pin, typing, a timer
+/// `MessageSounds`, `AppEnvironment.makeMessageSounds(setting:)`, silent while MSGR-20.5-IOS's In-app sounds is off).
+/// A refused send, an edit, a reaction, a pin, typing, a timer
 /// change and every later delivery or read receipt play nothing. The cue carries no message data and nothing logs.
 actor LiveConversationMessaging: ConversationMessaging {
     struct Parts {
