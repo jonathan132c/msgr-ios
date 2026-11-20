@@ -49,11 +49,8 @@ enum PrivacySettingsStyle {
     static let valueGap = MsgrMetric.settingsValueGap
     static let chevronSize = MsgrMetric.settingsChevronSize
     static let chevronForeground = MsgrColor.muted
-    /// The caption under a row (MSGR-23.3-IOS: Stories' "Share and view stories").
-    static let footerSize = MsgrMetric.captionSize
-    static let footerForeground = MsgrColor.muted
 
-    // MARK: Row footer (MSGR-20.5-IOS: In-app sounds)
+    // MARK: Row footer (MSGR-20.5-IOS: In-app sounds; MSGR-23.3-IOS: Stories' "Share and view stories")
 
     static let footerFace = MsgrFont.bodyRegular
     static let footerSize = MsgrMetric.captionSize

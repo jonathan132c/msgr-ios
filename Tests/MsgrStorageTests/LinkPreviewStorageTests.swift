@@ -228,11 +228,7 @@ final class LinkPreviewStorageTests: XCTestCase {
         XCTAssertTrue(try messages.markStored(
             messageID: id,
             position: 0,
-            file: AttachmentLocalFile(
-                fileID: "edited-thumb",
-                key: Data(count: 32),
-                nonce: Data(count: 12)
-            )
+            file: AttachmentLocalFile(fileID: "edited-thumb", key: Data(count: 32), nonce: Data(count: 12))
         ))
         let edited = try messages.apply(
             .edit(targetTimestamp: 1000, body: "Link removed", timestamp: 1001),

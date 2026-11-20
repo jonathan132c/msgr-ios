@@ -64,9 +64,6 @@ enum StoriesStyle {
 
     static func tint(_ index: Int) -> MsgrAvatarTint {
         let tints = MsgrColor.avatarTints
-        if index == 1 {
-            return MsgrAvatarTint(background: MsgrColor.surface2, foreground: foreground)
-        }
         return tints[max(0, index) % tints.count]
     }
 }

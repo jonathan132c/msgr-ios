@@ -46,7 +46,7 @@ private final class InMemoryInAppSounds: InAppSoundsStoring, @unchecked Sendable
 }
 
 /// MSGR-20.5-IOS: the Privacy screen's In-app sounds switch — its own row (label, exact footer, stable
-/// identifiers) outside the thirteen `sections`, loaded from and saved through its own `InAppSoundsStoring`, reverted
+/// identifiers) outside the screen's section rows, loaded from and saved through its own `InAppSoundsStoring`, reverted
 /// with `.couldNotSave` when a save fails, and hidden where the shell wired no store.
 @MainActor
 final class InAppSoundsSettingTests: XCTestCase {
@@ -75,12 +75,13 @@ final class InAppSoundsSettingTests: XCTestCase {
         XCTAssertEqual(PrivacyRowPresenter.inAppSounds(isOn: false).valueText, "Off")
     }
 
-    /// The row is drawn after an existing section and is never one of the artboard's thirteen rows.
-    func testTheThirteenSectionRowsAreUnchanged() {
+    /// The row is drawn after an existing section and is never one of the screen's fourteen section rows (the
+    /// artboard's thirteen plus MSGR-23.3-IOS's Stories).
+    func testTheFourteenSectionRowsAreUnchanged() {
         let sections = PrivacyRowPresenter.sections(preferences: .defaults, account: .unknown)
         let identifiers = sections.flatMap(\.rows).map(\.accessibilityIdentifier)
 
-        XCTAssertEqual(identifiers.count, 13)
+        XCTAssertEqual(identifiers.count, 14)
         XCTAssertFalse(identifiers.contains("privacy-row-in-app-sounds"))
         XCTAssertTrue(sections.map(\.id).contains(InAppSoundsRow.followsSection))
     }
