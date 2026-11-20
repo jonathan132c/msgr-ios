@@ -1,24 +1,29 @@
 import Foundation
+import MsgrAPI
 import MsgrCore
 import MsgrStorage
 import MsgrStoriesFeature
+import SwiftUI
 
 extension AppEnvironment {
     /// A single clock is used by fixture seeding, launch purge, list rendering, receipt, and the expiry timer.
+    /// The story viewer's timer, expiry re-check and subtitle ages read it too (MSGR-23.12-IOS); a UI test steps it
+    /// through `UITestStoryClock`.
     static func storyNow() -> Int64 {
         #if DEBUG
             if UITestLaunchMode.storiesRequested {
-                return StoriesFixture.now
+                return StoriesFixture.now + UITestStoryClock.elapsed
             }
         #endif
         return Int64(Date().timeIntervalSince1970 * 1000)
     }
 
+    /// The Stories tab and its viewer; `credential` authenticates the viewer's photo / video downloads.
     @MainActor
-    func makeStories() -> StoriesModel {
+    func makeStories(credential: DeviceCredential? = nil) -> StoriesModel {
         let database = database
         let files = attachmentFiles
-        return StoriesModel(makeStore: {
+        let stories = StoriesModel(makeStore: {
             try StoryStore(database: database.database(), attachmentFiles: files, now: Self.storyNow)
         }, now: Self.storyNow, loadOwnInitials: {
             #if DEBUG
@@ -36,7 +41,13 @@ extension AppEnvironment {
                 }
             #endif
             return store.updates()
-        })
+        }, viewerSeams: makeStoryViewerSeams(credential: credential))
+        #if DEBUG
+            if UITestLaunchMode.storiesRequested {
+                stories.viewerAccessory = { AnyView(UITestStoryViewerProbe(model: $0)) }
+            }
+        #endif
+        return stories
     }
 
     @MainActor

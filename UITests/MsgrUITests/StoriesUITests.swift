@@ -18,7 +18,8 @@ final class StoriesUITests: XCTestCase {
         ]
         var previousY: CGFloat = 0
         for label in labels {
-            let row = app.otherElements.matching(NSPredicate(format: "label == %@", label)).firstMatch
+            // MSGR-23.12-IOS: a row is a button now (it opens the story viewer).
+            let row = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard), label)
             XCTAssertGreaterThan(row.frame.minY, previousY, label)
             previousY = row.frame.minY
@@ -26,13 +27,13 @@ final class StoriesUITests: XCTestCase {
         }
         let fresh = app.staticTexts["stories-section-new"]
         let viewed = app.staticTexts["stories-section-viewed"]
-        XCTAssertLessThan(fresh.frame.minY, app.otherElements.matching(
+        XCTAssertLessThan(fresh.frame.minY, app.buttons.matching(
             NSPredicate(format: "label == %@", labels[0])
         ).firstMatch.frame.minY)
-        XCTAssertGreaterThan(viewed.frame.minY, app.otherElements.matching(
+        XCTAssertGreaterThan(viewed.frame.minY, app.buttons.matching(
             NSPredicate(format: "label == %@", labels[2])
         ).firstMatch.frame.minY)
-        XCTAssertLessThan(viewed.frame.minY, app.otherElements.matching(
+        XCTAssertLessThan(viewed.frame.minY, app.buttons.matching(
             NSPredicate(format: "label == %@", labels[3])
         ).firstMatch.frame.minY)
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "story-ring").count, 0)
@@ -140,7 +141,7 @@ final class StoriesUITests: XCTestCase {
 
     @MainActor
     private func maraRow(in app: XCUIApplication) -> XCUIElement {
-        app.otherElements.matching(NSPredicate(
+        app.buttons.matching(NSPredicate(
             format: "label == %@", "View Mara Okafor’s story, 3 updates · 2 h ago"
         )).firstMatch
     }

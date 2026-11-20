@@ -16,4 +16,6 @@ public enum SensitiveScreen: String, CaseIterable, Sendable {
     case recoveryKey
     /// A 1:1 call in progress (MSGR-8.3-IOS): the peer's name, the call state and its relay / direct status.
     case call
+    /// The full-screen story viewer (MSGR-23.12-IOS): a contact's decrypted story text, photo or video and its caption.
+    case storyViewer
 }

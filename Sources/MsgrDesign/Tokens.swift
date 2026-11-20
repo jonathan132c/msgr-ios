@@ -64,18 +64,15 @@ public enum MsgrColor {
         MsgrAvatarTint(background: Color(hex: 0x1C2F3A), foreground: Color(hex: 0x9BD3F5)),
         MsgrAvatarTint(background: Color(hex: 0x2E1F3A), foreground: Color(hex: 0xD8B4F5)),
     ]
-}
 
-/// One avatar tint: the tile `background` and the initials / icon `foreground` drawn on it. Values live only in
-/// `MsgrColor.avatarTints`.
-public struct MsgrAvatarTint: Sendable {
-    public let background: Color
-    public let foreground: Color
-
-    public init(background: Color, foreground: Color) {
-        self.background = background
-        self.foreground = foreground
-    }
+    /// The story viewer is always dark (design/msgr/StoryViewer.dc.html, `background: #000; color: #fff`).
+    public static let storyStage = Color(hex: 0x000000)
+    public static let storyChrome = Color(hex: 0xFFFFFF)
+    /// Text-story backgrounds keyed by their wire id (MsgrCore `StoryRules.backgrounds`; StoryCompose.dc.html).
+    public static let storyBackgrounds: [String: Color] = [
+        "#3E6B14": Color(hex: 0x3E6B14), "#1F5F8B": Color(hex: 0x1F5F8B), "#6B3FA0": Color(hex: 0x6B3FA0),
+        "#B4532A": Color(hex: 0xB4532A), "#1C2226": Color(hex: 0x1C2226), "#A8325E": Color(hex: 0xA8325E),
+    ]
 }
 
 /// Font family names and the PostScript names of the bundled faces. The OFL files ship in the app target
