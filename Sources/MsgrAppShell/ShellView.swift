@@ -69,6 +69,7 @@ public struct ShellView: View {
     @State private var privacy: PrivacySettingsModel?
     @State private var expiryJob: ExpiryJob?
     @State private var foregroundStarted = false
+    @State private var registrationInstallation = RegistrationInstallation()
     /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
     @State private var groupJoin: GroupJoinState?
     /// The active-call presentation (MSGR-8.3-IOS): the call screen over the tabs while a call is up.
@@ -83,6 +84,7 @@ public struct ShellView: View {
     /// a call cannot create its peer connection. `callVideo` is the same stack's video renderers (MSGR-8.4-IOS);
     /// without them a video call's tiles draw initials only.
     public init(callMedia: (any PeerConnectionFactory)? = nil, callVideo: CallVideoSurface? = nil) {
+        DeliveryHub.prepareScene()
         CallMedia.install(callMedia)
         CallMedia.install(video: callVideo)
         let environment = AppEnvironment.launch
@@ -91,7 +93,7 @@ public struct ShellView: View {
             UITestOpenURLProbe.installIfUITestLaunch()
             UITestLaunchMode.installReduceMotionOverride()
         #endif
-        let route = environment.launchState()
+        let route = DeliveryHub.lifecycle.isForeground ? environment.launchState() : .unavailable
         _route = State(initialValue: route)
         if case let .registered(credential) = route {
             environment.prepareProfiles(credential: credential)
@@ -186,12 +188,17 @@ public struct ShellView: View {
             delivery?.sceneActivity(phase == .active)
             switch phase {
             case .active:
+                DeliveryHub.lifecycle.active()
+                installPendingRegistration()
                 retryLaunch()
                 activateServices()
             case .background:
                 foregroundStarted = false
                 appLock?.didEnterBackground()
-                delivery?.background()
+                delivery?.background(lifecycle: DeliveryHub.lifecycle)
+                if delivery == nil {
+                    DeliveryHub.lifecycle.background(close: { _ in true }, stop: {})
+                }
                 expiryJob?.deactivate()
             default:
                 break
@@ -203,8 +210,14 @@ public struct ShellView: View {
             }
         }
         .task {
+            if scenePhase == .active {
+                DeliveryHub.lifecycle.active()
+            }
+            installPendingRegistration()
             retryLaunch()
-            preKeySetup?.start()
+            if scenePhase == .active {
+                preKeySetup?.start()
+            }
             activateServices()
         }
         .modifier(ProtectedDataRecovery(onAvailable: retryLaunch))
@@ -219,7 +232,8 @@ public struct ShellView: View {
 
     /// Retry only an unreadable launch, never replace a live account or interrupt registration.
     private func retryLaunch() {
-        guard route == .unavailable else { return }
+        guard route == .unavailable, scenePhase == .active else { return }
+        DeliveryHub.lifecycle.active()
         let next = AppEnvironment.launch.launchState()
         if case let .registered(credential) = next {
             installRegistration(credential)
@@ -255,6 +269,17 @@ public struct ShellView: View {
     }
 
     private func installRegistration(_ credential: DeviceCredential) {
+        registrationInstallation.complete(credential)
+        installPendingRegistration()
+    }
+
+    private func installPendingRegistration() {
+        registrationInstallation.installIfActive(
+            scenePhase == .active, lifecycle: DeliveryHub.lifecycle, install: buildRegistration
+        )
+    }
+
+    private func buildRegistration(_ credential: DeviceCredential) {
         let environment = AppEnvironment.launch
         environment.prepareProfiles(credential: credential)
         let setup = environment.makePreKeySetup(credential: credential)
@@ -283,10 +308,12 @@ public struct ShellView: View {
     private func activateServices() {
         guard scenePhase == .active, case .registered = route, !foregroundStarted else { return }
         foregroundStarted = true
-        appLock?.willEnterForeground()
-        preKeySetup?.rotateIfNeeded()
-        delivery?.foreground()
-        expiryJob?.activate()
+        DeliveryHub.lifecycle.activate(services: [
+            { appLock?.willEnterForeground() },
+            { preKeySetup?.rotateIfNeeded() },
+            { delivery?.foreground() },
+            { expiryJob?.activate() },
+        ])
     }
 
     /// Invite links (MSGR-6.3-IOS): `<base>/g/<linkId>` joins the group (`POST /groups/join/{linkId}`) for the
@@ -300,32 +327,6 @@ public struct ShellView: View {
         Task {
             groupJoin = await environment.joinGroup(linkId: linkId, credential: credential)
         }
-    }
-
-    /// DEBUG UI-test launches only: whether the seeded view-once photo's file still exists (`UITestAttachmentProbe`),
-    /// and the last URL a tapped message link handed to the browser (`UITestOpenURLProbe`, MSGR-5.11-IOS).
-    @ViewBuilder private var uiTestProbe: some View {
-        #if DEBUG
-            if UITestInAppBanner.isRequested {
-                UITestInAppBannerProbe()
-            }
-            if let file = UITestAttachmentProbe.seededViewOncePhoto {
-                UITestAttachmentProbeView(file: file)
-            }
-            if UITestLaunchMode.chatsFixture() == .conversationLinks {
-                UITestOpenURLProbeView()
-            }
-        #endif
-    }
-
-    /// DEBUG UI-test launches with the call fixture only (MSGR-8.6-IOS): the peer-connection count and the scripted
-    /// remote hangup (`UITestCallProbeView`), at the leading edge so they cover no tab or header control.
-    @ViewBuilder private var uiTestCallProbe: some View {
-        #if DEBUG
-            if UITestCallFixture.isRequested {
-                UITestCallProbeView()
-            }
-        #endif
     }
 }
 

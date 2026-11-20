@@ -62,6 +62,41 @@ not the sender (docs/notification-extension.md).
 Nothing is dropped (what was not acked stays queued for the app) and nothing in
 the extension logs (SwiftLint `no_logging_in_notification_service`).
 
+## Suspension and retry (MSGR-24.1-IOS)
+
+Scene backgrounding holds a background task until the ten-second delivery grace
+has closed the socket. Storage is suspended before that task ends, including
+expiry. Foreground entry resumes storage before launch recovery or database-using
+services run. A background push acquires protection and resumes before resolving
+the delivery stack, even before a scene exists; it suspends before its final
+background task ends. Overlapping wakes and scene grace share this lifecycle,
+and a foreground arrival prevents an old completion from suspending active services.
+Cancelling the scene grace also cancels its socket timer. An expired drain ignores
+a late response, including an empty page, and skips post-drain database work.
+PushKit uses the same protection before resolving its call bridge and keeps it
+through the pull; reporting the call and completing PushKit remain synchronous.
+If registration finishes while its scene is backgrounded, service installation
+waits for the next active scene and its storage resume; completion does not
+discard any scene or push lease. A call can keep ringing after its VoIP pull
+ends. Later CallKit answer, decline, end and reset work acquires its own lease
+and resumes before accessing Signal stores, then suspends before the final
+background lease ends. An action's expiry cancels its work, and a foreground
+arrival invalidates the old expiry without suspending active services.
+Every encrypted call step also acquires protection before resolving its sender
+and resumes storage before the Signal write. This includes trickled ICE arriving
+after Answer returns or after the call connects. Each send releases its lease
+on completion or expiry; overlapping scene, push and action leases still prevent
+premature suspension, and foreground completion keeps active storage resumed.
+
+Both app and extension database connections observe suspension notifications.
+An interrupted write rolls back, releases the delivery lock, and is never acked;
+the next resumed drain stores its redelivery exactly once. Extension expiry
+reserves its one original-alert completion, stops the drain, suspends storage,
+then delivers that original with its title, body, sound, badge and metadata
+unchanged. A late drain cannot replace it, and the next extension request resumes
+before opening storage. Nothing in these paths logs. The twenty-cycle physical
+device check and crash-log exports are in docs/manual-tests.md (MSGR-24.1-IOS).
+
 ## The app's own banner
 
 The relay's push carries `mutable-content` AND `content-available`, so the same

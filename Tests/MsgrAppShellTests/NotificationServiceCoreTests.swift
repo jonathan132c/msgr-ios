@@ -2,7 +2,7 @@ import Foundation
 import MsgrAPI
 @testable import MsgrAppShell
 import MsgrConversationFeature
-import MsgrNotificationService
+@testable import MsgrNotificationService
 import MsgrProtocol
 @testable import MsgrStorage
 import UserNotifications
@@ -13,6 +13,40 @@ import XCTest
 /// extension's own connection, and the relay's generic alert is rewritten.
 @MainActor
 final class NotificationServiceCoreTests: XCTestCase {
+    func testNextRequestResumesBeforeOpeningExistingDatabase() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer {
+            MsgrDatabase.resume()
+            fixture.bob.remove()
+        }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try fixture.serve([])
+        let trace = ExtensionLifecycleTrace()
+        var environment = harness.environment
+        let containerRoot = environment.containerRoot
+        environment.resumeDatabase = {
+            trace.record("resume")
+            MsgrDatabase.resume()
+        }
+        environment.containerRoot = {
+            trace.record("open")
+            return try containerRoot()
+        }
+        let core = NotificationServiceCore(environment: environment)
+        for _ in 0 ..< 2 {
+            MsgrDatabase.suspend()
+            let content = await harness.deliver(to: core)
+            assertIsSilent(content)
+            let finished = expectation(description: "extension request completed before process reuse")
+            Task {
+                await core.waitForDelivery()
+                finished.fulfill()
+            }
+            await fulfillment(of: [finished], timeout: 10)
+        }
+        XCTAssertEqual(trace.events, ["resume", "open", "resume", "open"])
+    }
+
     /// AC1: previews on, no app lock — the body is the decrypted text, the title the conversation's title.
     func testDidReceiveRewritesBodyAndTitle() async throws {
         let fixture = try await VoIPPushFixture()

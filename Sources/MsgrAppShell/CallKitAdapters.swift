@@ -197,8 +197,13 @@
             self.adapter = adapter
             CallKitHub.reporter = adapter
             CallMedia.useSystemAudioActivation()
-            pushes = VoIPPushCoordinator(router: VoIPPushRouter(slot: CallKitHub.slot, reporter: adapter))
-            _ = CallKitHub.resolve()
+            pushes = VoIPPushCoordinator(router: VoIPPushRouter(
+                slot: CallKitHub.slot, reporter: adapter, lifecycle: DeliveryHub.lifecycle
+            ))
+            // Background-only launches resolve inside the protected push, before any scene services exist.
+            if UIApplication.shared.applicationState != .background {
+                _ = CallKitHub.resolve()
+            }
         }
     }
 #endif

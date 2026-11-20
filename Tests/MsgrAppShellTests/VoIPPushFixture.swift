@@ -35,7 +35,10 @@ struct VoIPPushFixture {
     /// `AppEnvironment.callStack` does), writing into Bob's encrypted store with the pinned clock.
     let history: CallHistoryRecorder
 
-    init(clock: TestClock = TestClock()) async throws {
+    init(
+        clock: TestClock = TestClock(),
+        lifecycle: BackgroundDatabaseLifecycle? = nil
+    ) async throws {
         let bob = try ShellFixture()
         self.bob = bob
         self.clock = clock
@@ -52,7 +55,9 @@ struct VoIPPushFixture {
         self.messages = messages
         let sender = MessageSender(store: bobStore, messages: messages, client: bob.server.client)
         bob.server.on("PUT /v1/messages/\(aliceAci)", RouteResponse(status: 204, body: Data()))
-        let signaling = LazyCallSignaling { LazyCallSignaling.Parts(sender: sender, messages: messages) }
+        let signaling = LazyCallSignaling(lifecycle: { lifecycle }, build: {
+            LazyCallSignaling.Parts(sender: sender, messages: messages)
+        })
         self.signaling = signaling
         let peers = InertCallPeers()
         self.peers = peers

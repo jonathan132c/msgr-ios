@@ -31,6 +31,17 @@ public final class MsgrDatabase: Sendable {
     /// How long a connection waits for the other process's write before failing with SQLITE_BUSY.
     public static let busyTimeoutMilliseconds = 5000
 
+    /// Interrupts writes and rolls back open transactions before this process relinquishes background time.
+    /// Suspension is process-wide; a later foreground or push wake must resume before using any store.
+    public static func suspend() {
+        NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
+    }
+
+    /// Allows database access again at the start of a foreground visit or a protected background wake.
+    public static func resume() {
+        NotificationCenter.default.post(name: Database.resumeNotification, object: nil)
+    }
+
     /// The serialized connection. LibSignal inside a transaction must use protocolTransaction and its scoped context,
     /// so every callback reuses this connection instead of re-entering the queue.
     let queue: DatabaseQueue
@@ -94,6 +105,7 @@ public final class MsgrDatabase: Sendable {
         let key = try databaseKey(keychain: keychain, fileExists: fileExisted)
 
         var configuration = Configuration()
+        configuration.observesSuspensionNotifications = true
         configuration.busyMode = .timeout(TimeInterval(busyTimeoutMilliseconds) / 1000)
         configuration.prepareDatabase { db in
             try db.usePassphrase(key)
@@ -154,9 +166,12 @@ public final class MsgrDatabase: Sendable {
         try queue.read { db in try String.fetchOne(db, sql: "PRAGMA cipher_version") }
     }
 
-    /// Closes the connection; later use of this instance throws.
+    /// Tests only: ends this instance's use by checkpointing the WAL into the main file, so a reopen or a raw read of
+    /// the file sees every committed write. MSGR-24.1-IOS: the SQLite connection itself is closed by GRDB only when
+    /// the last reference goes, because a closed `DatabaseQueue` still observes the process-wide suspension
+    /// notifications and GRDB would interrupt its nil connection (SIGSEGV) on the next `suspend()`.
     func close() throws {
-        try queue.close()
+        try queue.writeWithoutTransaction { db in _ = try db.checkpoint(.truncate) }
     }
 
     private static func migrate(_ queue: DatabaseQueue) throws -> [String] {
