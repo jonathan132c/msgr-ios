@@ -40,6 +40,16 @@ public protocol MessagePreviewStoring: Sendable {
     func saveMessagePreviews(_ isOn: Bool) throws
 }
 
+/// Where the Privacy screen loads and saves "In-app sounds" (MSGR-20.5-IOS). The app shell fills it with the encrypted
+/// store's `preferences.in_app_sounds` column, which only this setting writes (so the Privacy screen's own saves can
+/// never put back a stale value) and which the shell's cue gate reads at every cue; tests use an in-memory fake.
+public protocol InAppSoundsStoring: Sendable {
+    /// Whether the in-app message cues play while the app is open.
+    func loadInAppSounds() throws -> Bool
+    /// Stores the choice.
+    func saveInAppSounds(_ isOn: Bool) throws
+}
+
 /// Tells the server whether contact discovery may match this account by its number (`PUT /accounts/discoverability
 /// {byNumber}`, MSGR-2.3-SERVER; MSGR-2.9-IOS). The live shell serializes this with foreground retries. It never sends
 /// a number.

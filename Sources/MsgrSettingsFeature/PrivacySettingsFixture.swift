@@ -88,6 +88,24 @@
             defaultTimerSeconds: 604_800
         )
 
+        /// MSGR-20.5-IOS: an in-memory In-app sounds store for previews, on like a fresh install.
+        public final class InAppSounds: InAppSoundsStoring, @unchecked Sendable {
+            private let lock = NSLock()
+            private var isOn: Bool
+
+            public init(isOn: Bool = true) {
+                self.isOn = isOn
+            }
+
+            public func loadInAppSounds() throws -> Bool {
+                lock.withLock { isOn }
+            }
+
+            public func saveInAppSounds(_ isOn: Bool) throws {
+                lock.withLock { self.isOn = isOn }
+            }
+        }
+
         /// MSGR-7.3-IOS: a full account — this phone (device 1) and four linked devices (2-5), so the Privacy row
         /// reads "5 of 5" and Link new device is at the limit. Fixed dates, so the rows read the same every launch.
         public static let devices: [LinkedDeviceInfo] = [
