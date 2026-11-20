@@ -73,9 +73,10 @@ extension ConversationModel {
         sharedTypingClearedAt = now()
     }
 
-    /// The typing row's copy from the shared state, or nil (also before the first snapshot named the conversation).
+    /// The typing row's copy from the shared state, or nil (also before the first snapshot named the conversation, and
+    /// while it is blocked: Report leaves the state's entry until its expiry).
     func sharedTypingText() -> String? {
-        guard let sharedTyping, let snapshot else { return nil }
+        guard let sharedTyping, let snapshot, !snapshot.isBlocked else { return nil }
         if snapshot.isGroup {
             return ConversationPresenter.groupTypingText(firstNames: sharedTyping.firstNames)
         }

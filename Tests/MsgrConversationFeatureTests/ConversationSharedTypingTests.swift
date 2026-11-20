@@ -32,6 +32,7 @@ final class ConversationSharedTypingTests: XCTestCase {
 
     private var directory: URL?
     private var messages: MessageStore?
+    private var conversations: ConversationStore?
     private var model: ConversationModel?
     private let typing = ScriptedTyping()
     private let clock = TestNow(ConversationFixture.artboardNow(calendar: calendar))
@@ -46,12 +47,14 @@ final class ConversationSharedTypingTests: XCTestCase {
             keychain: InMemoryKeychain()
         )
         let messages = MessageStore(database: database)
+        let conversations = ConversationStore(database: database)
         try ConversationFixture.seed(
-            conversations: ConversationStore(database: database),
+            conversations: conversations,
             messages: messages,
             calendar: Self.calendar
         )
         self.messages = messages
+        self.conversations = conversations
         let clock = clock
         model = ConversationModel(
             conversationID: ConversationFixture.conversationID,
@@ -147,6 +150,23 @@ final class ConversationSharedTypingTests: XCTestCase {
         typing.continuation.yield(mara(startedAt: 1))
 
         await waitUntil("a start after the message shows") { model.typingText == "Mara is typing" }
+    }
+
+    /// Report blocks the chat and wipes it but leaves the in-memory typing entry until its 15 s expiry; the row reads
+    /// the snapshot's block flag (like `reportViewedIfNeeded`), so it hides in the snapshot that carries the block.
+    func testReportHidesTheSharedTypingRowInTheBlockingSnapshot() async throws {
+        let model = try await started()
+        let conversations = try XCTUnwrap(conversations)
+        typing.continuation.yield(mara())
+        await waitUntil("Mara types") { model.typingText == "Mara is typing" }
+
+        try await Task.detached {
+            try conversations.report(conversationID: ConversationFixture.conversationID, reportedAt: 3)
+        }.value
+        // `rows` is observed; the snapshot that empties them is the one carrying the block flag.
+        await waitUntil("the Report snapshot arrives") { model.rows.isEmpty && model.snapshot?.isBlocked == true }
+
+        XCTAssertNil(model.typingText, "a reported (blocked) chat kept showing the peer's typing")
     }
 
     func testTheGroupCopyFollowsTheChatRowsRule() {
