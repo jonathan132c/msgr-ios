@@ -56,7 +56,13 @@ public struct BackupDisabler: Sendable {
         } catch {
             throw .notDeleted
         }
-        guard let keys = stored else { throw .notDeleted }
+        guard let keys = stored else {
+            // Off is stored only after the server deleted the backup, so a stored Off without a full key set is an
+            // earlier Turn off whose Keychain cleanup stopped part-way: finish it instead of reporting "still on".
+            guard Self.storedOff(in: database) else { throw .notDeleted }
+            guard Self.deleteDerivedKeys(in: keychain) else { throw .cleanupIncomplete }
+            return
+        }
         do throws(MsgrAPIError) {
             try await client.deleteBackup(signer: BackupRequestSigner(keys: keys, now: now))
         } catch .http(status: 404, body: _) {
@@ -68,11 +74,37 @@ public struct BackupDisabler: Sendable {
             try PreferencesStore(database: database).writeBackupSetup(
                 StoredBackupSetup(state: .off, tierIntent: nil, activeTier: nil)
             )
-            for item in BackupEnroller.items {
-                try keychain.delete(item)
-            }
         } catch {
             throw .cleanupIncomplete
         }
+        guard Self.deleteDerivedKeys(in: keychain) else { throw .cleanupIncomplete }
+    }
+
+    /// Finishes an earlier Turn off whose Keychain cleanup did not complete: with `backup_state` Off (stored only after
+    /// the server deleted the backup), every derived key still in the Keychain is deleted. Nothing is sent. False when
+    /// an enrollment or run holds the backup keys, or an item could not be deleted (the next call tries again).
+    @discardableResult
+    public static func finishInterruptedCleanup(database: MsgrDatabase, keychain: any KeychainStoring) -> Bool {
+        guard BackupOperationOwnership.acquire() else { return false }
+        defer { BackupOperationOwnership.release() }
+        guard storedOff(in: database) else { return true }
+        return deleteDerivedKeys(in: keychain)
+    }
+
+    private static func storedOff(in database: MsgrDatabase) -> Bool {
+        (try? PreferencesStore(database: database).readBackupSetup().state) == .off
+    }
+
+    /// Deletes every derived key, attempting each one even after another failed (an absent item counts as deleted).
+    private static func deleteDerivedKeys(in keychain: any KeychainStoring) -> Bool {
+        var deletedAll = true
+        for item in BackupEnroller.items {
+            do {
+                try keychain.delete(item)
+            } catch {
+                deletedAll = false
+            }
+        }
+        return deletedAll
     }
 }

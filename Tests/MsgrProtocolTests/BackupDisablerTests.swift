@@ -134,6 +134,89 @@ final class BackupDisablerTests: XCTestCase {
         XCTAssertEqual(try harness.preferences.readBackupSetup().state, .off)
     }
 
+    /// A Turn off whose DELETE succeeded but whose Keychain cleanup stopped part-way (Off stored, one item gone) is
+    /// finished by the retry: no false "still on", nothing sent, and the remaining derived keys removed.
+    func testRetryAfterAPartialCleanupFinishesIt() async throws {
+        let harness = try makeHarness()
+        try harness.preferences.writeBackupSetup(StoredBackupSetup(state: .off, tierIntent: nil, activeTier: nil))
+        try harness.keychain.delete(.backupId)
+
+        try await harness.disabler.turnOff()
+
+        XCTAssertEqual(harness.server.requests.count, 0, "the server copy is already gone")
+        XCTAssertEqual(try harness.storedItems(), [])
+        XCTAssertEqual(try harness.preferences.readBackupSetup().state, .off)
+    }
+
+    /// One Keychain delete failing does not leave the other derived keys behind.
+    func testEveryKeyDeleteIsAttemptedEvenAfterOneFails() async throws {
+        let harness = try makeHarness()
+        harness.server.on(Self.deleteRoute, RouteResponse(status: 204, body: Data()))
+        let keychain = RefusingDeleteKeychain(base: harness.keychain, refused: .backupId)
+        let disabler = BackupDisabler(
+            database: harness.database, keychain: keychain, client: harness.server.client, gate: harness.gate,
+            now: { 1_760_000_000_000 }
+        )
+        do {
+            try await disabler.turnOff()
+            XCTFail("a refused delete must not report success")
+        } catch {
+            XCTAssertEqual(error, .cleanupIncomplete)
+        }
+        XCTAssertEqual(try harness.storedItems(), [.backupId])
+
+        keychain.refuses = false
+        try await disabler.turnOff()
+        XCTAssertEqual(try harness.storedItems(), [])
+        XCTAssertEqual(harness.server.requests(Self.deleteRoute).count, 1, "the retry must not DELETE again")
+    }
+
+    /// Setup's availability check finishes a cleanup left behind once Off is stored (the Turn off button is gone by
+    /// then), and never touches the keys of backups that are still on.
+    func testAnInterruptedCleanupIsFinishedOnlyOnceOffIsStored() throws {
+        let harness = try makeHarness()
+        XCTAssertTrue(BackupDisabler.finishInterruptedCleanup(database: harness.database, keychain: harness.keychain))
+        XCTAssertEqual(try harness.storedItems().count, 3, "keys of backups that are on were deleted")
+
+        try harness.preferences.writeBackupSetup(StoredBackupSetup(state: .off, tierIntent: nil, activeTier: nil))
+        XCTAssertTrue(BackupDisabler.finishInterruptedCleanup(database: harness.database, keychain: harness.keychain))
+        XCTAssertEqual(try harness.storedItems(), [])
+        XCTAssertEqual(harness.server.requests.count, 0)
+    }
+
+    /// A Keychain whose delete of one item fails while `refuses` is set.
+    private final class RefusingDeleteKeychain: KeychainStoring, @unchecked Sendable {
+        private let base: InMemoryKeychain
+        private let refused: KeychainItem
+        private let lock = NSLock()
+        private var refusing = true
+
+        init(base: InMemoryKeychain, refused: KeychainItem) {
+            self.base = base
+            self.refused = refused
+        }
+
+        var refuses: Bool {
+            get { lock.withLock { refusing } }
+            set { lock.withLock { refusing = newValue } }
+        }
+
+        func set(_ data: Data, account: String) throws(KeychainError) {
+            try base.set(data, account: account)
+        }
+
+        func get(account: String) throws(KeychainError) -> Data? {
+            try base.get(account: account)
+        }
+
+        func delete(account: String) throws(KeychainError) {
+            if refuses, account == refused.rawValue {
+                throw .unexpectedStatus(-25300)
+            }
+            try base.delete(account: account)
+        }
+    }
+
     func testNoStoredKeysSendsNothing() async throws {
         let harness = try makeHarness()
         for item in BackupEnroller.items {

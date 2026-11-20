@@ -200,9 +200,10 @@ public struct BackupSetupView: View {
         }
         failureLine
         if model.showsBackupNow, let backupNow = model.backupNow {
-            BackupNowSection(model: backupNow).disabled(model.isWorking)
+            BackupNowSection(model: backupNow).disabled(model.isWorking || model.backupOff?.isWorking == true)
         }
         if model.showsTurnOff, let backupOff = model.backupOff {
+            // Turn off stays live during Back up now: it is how an in-progress run is cancelled (AC4).
             BackupOffSection(model: backupOff).disabled(model.isWorking)
         }
         Spacer(minLength: 0)

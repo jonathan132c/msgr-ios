@@ -14,7 +14,7 @@ public extension PrivacySettingsModel {
     /// leaves the row as it was. The verified time only adds "· last backup <relative>"; it never changes the state.
     func refreshBackupInfo() async {
         guard let backupInfo, account.backupState == .on,
-              let verified = await backupInfo.lastVerifiedBackup() else { return }
+              let verified = await backupInfo.lastVerifiedBackup(), !Task.isCancelled else { return }
         backupLastVerified = verified
     }
 }

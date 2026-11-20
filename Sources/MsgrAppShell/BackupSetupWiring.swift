@@ -282,10 +282,19 @@ extension AppEnvironment {
 
     /// Positive setup authority, separate from the Privacy row's conservative display fallback.
     func backupSetupAvailability() -> BackupSetupAvailability {
-        guard let state = try? PreferencesStore(database: database.database()).readBackupSetup().state else {
+        guard let opened = try? database.database(),
+              let state = try? PreferencesStore(database: opened).readBackupSetup().state
+        else {
             return .unavailable
         }
-        switch BackupEnroller.setupKeyState(in: keychain) {
+        var keyState = BackupEnroller.setupKeyState(in: keychain)
+        if state == .off, keyState == .configured || keyState == .unavailable {
+            // MSGR-9.7-IOS: a Turn off whose Keychain cleanup stopped after Off was stored left derived keys behind and
+            // the Turn off button is gone; finish the cleanup here so setup is not stuck on them.
+            BackupDisabler.finishInterruptedCleanup(database: opened, keychain: keychain)
+            keyState = BackupEnroller.setupKeyState(in: keychain)
+        }
+        switch keyState {
         case .empty: return state == .off ? .unconfigured : .unavailable
         case .pending: return state == .on ? .unavailable : .unconfigured
         case .configured: return state == .off ? .unavailable : .configured(state)

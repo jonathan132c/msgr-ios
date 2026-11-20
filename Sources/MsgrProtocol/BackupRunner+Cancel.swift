@@ -82,6 +82,7 @@ public final class BackupRunGate: @unchecked Sendable {
 
 extension BackupRunner {
     /// Runs `work` registered on `gate` in a child task the gate's `stop()` cancels; a refused registration is `.busy`.
+    /// Cancelling the task awaiting this (the scheduled task's expiry) cancels the work too.
     func gated(
         _ work: @escaping @Sendable () async throws(BackupRunFailure) -> Int64
     ) async throws(BackupRunFailure) -> Int64 {
@@ -90,7 +91,12 @@ extension BackupRunner {
         defer { gate.end(id) }
         let task = Task { () async throws -> Int64 in try await work() }
         handle.attach(task)
-        switch await task.result {
+        let result = await withTaskCancellationHandler {
+            await task.result
+        } onCancel: {
+            handle.cancel()
+        }
+        switch result {
         case let .success(value):
             return value
         case let .failure(error):

@@ -80,10 +80,16 @@
             return true
         }
 
+        /// A cancelled caller (Turn off stopping a backup run, MSGR-9.7-IOS) cancels the URLSession task, which then
+        /// completes through the delegate as a `.transport` failure instead of being waited out.
         private func run(_ task: URLSessionTask) async -> Result<URL?, MsgrAPIError> {
-            await withCheckedContinuation { continuation in
-                lock.withLock { waiting[task.taskIdentifier] = continuation }
-                task.resume()
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    lock.withLock { waiting[task.taskIdentifier] = continuation }
+                    task.resume()
+                }
+            } onCancel: {
+                task.cancel()
             }
         }
 

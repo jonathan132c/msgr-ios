@@ -143,6 +143,30 @@ final class BackupRunnerCancelTests: XCTestCase {
         XCTAssertEqual(try harness.preferences.readBackupSetup().state, .pendingFirstBackup)
     }
 
+    /// The scheduled task's expiry cancels the task awaiting `run()`; that cancel must reach the gated work, so the run
+    /// ends before the PUT instead of uploading and recording success past the OS deadline.
+    func testCancellingTheAwaitingTaskCancelsTheRun() async throws {
+        let harness = try makeHarness()
+        harness.server.on(Self.route, .json(200, Self.uploadResponse))
+        let requested = expectation(description: "the upload-url request reached the server")
+        harness.server.hold(Self.route) { requested.fulfill() }
+        let transport = ParkedTransport(arrived: expectation(description: "no PUT"), blocks: false)
+        transport.arrived.isInverted = true
+        let runner = harness.runner(transport: transport)
+        let run = Task { await Self.failure(of: runner) }
+        await fulfillment(of: [requested], timeout: 10)
+
+        run.cancel()
+        harness.server.release(Self.route)
+        let failure = await run.value
+
+        XCTAssertEqual(failure, .uploadFailed, "a cancelled run must not complete")
+        await fulfillment(of: [transport.arrived], timeout: 0.5)
+        XCTAssertEqual(transport.puts, 0, "a PUT was sent after the run was cancelled")
+        XCTAssertNil(try harness.preferences.readBackupLastSuccess())
+        XCTAssertEqual(harness.gate.runningCount, 0)
+    }
+
     func testAPutOnTheWireWhenTurnedOffNeverRecordsSuccess() async throws {
         let harness = try makeHarness()
         harness.server.on(Self.route, .json(200, Self.uploadResponse))
