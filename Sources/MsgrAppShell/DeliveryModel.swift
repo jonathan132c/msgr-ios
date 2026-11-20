@@ -125,8 +125,6 @@ final class DeliveryModel {
     static let pushDrainBudget: Duration = .seconds(20)
     /// How many times one token upload is tried before waiting for the next foreground.
     static let pushTokenAttempts = 5
-    /// The longest a new-text notification waits for the peer's profile (inside the push wake's budget).
-    static let profileWaitBudget: Duration = .seconds(2)
 
     /// `client` carries the device credential (push token routes); `makeParts` opens the database and builds the
     /// coordinator; `authorizer` reads and requests notification permission; `registerForPush` asks the system for an
@@ -367,19 +365,21 @@ final class DeliveryModel {
         guard !isAppActive, let notifier, let parts else { return }
         let revision = foregroundRevision
         let messages = parts.messages
-        // MSGR-4.21-IOS: the Notification Service Extension already showed this message; a banner is a duplicate.
-        let shownByExtension = await Self.extensionNotified(
-            messageID: messageID,
-            lookup: { try? messages.wasExtensionNotified(messageID: $0) }
-        )
-        guard !shownByExtension else { return }
         let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
         var title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
+        // MSGR-11.97-IOS: a coalesced titled row stops here; an untitled one is keyed after the profile wait below.
+        guard title == ConversationPresenter.name(nil) || coalescer.wouldAdmit(title) else { return }
+        // MSGR-4.21-IOS: the Notification Service Extension already showed this message; a banner is a duplicate.
+        let shownByExtension = await Self.extensionNotified(messageID: messageID) {
+            try? messages.wasExtensionNotified(messageID: $0)
+        }
+        guard !shownByExtension else { return }
         if title == ConversationPresenter.name(nil), let refresher = parts.profiles?.refresher {
             // Untitled: the text may just have shared the sender's key. Give the profile fetch a bounded moment.
             await Self.waitBriefly(Self.profileWaitBudget, sleep: sleep) { await refresher.refreshPending() }
             title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
         }
+        guard coalescer.wouldAdmit(title) else { return }
         let candidate = await Self.previewCandidate(
             messageID: messageID,
             previewsOn: messagePreviews,
