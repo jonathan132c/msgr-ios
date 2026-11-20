@@ -7,7 +7,7 @@ other. The vector below is pinned by `RecoveryKeyTests` (MsgrCore), `BackupKeysV
 
 MSGR-9.4-IOS adds the archive, its sealed object and the free-tier upload ("Archive" and "Upload" below, pinned by
 `BackupArchiveFixtureTests`, `BackupArchiveSealerTests`, `BackupArchiveEligibilityTests` and `BackupRunnerTests`).
-Paid-tier media, restore and scheduling belong to MSGR-9.5-IOS … MSGR-9.7-IOS.
+MSGR-9.5-IOS adds paid media and provider activation below. Restore and scheduling remain MSGR-9.6-IOS / MSGR-9.7-IOS.
 
 ## Recovery key
 
@@ -100,7 +100,7 @@ What is archived (`MessageStore+Backup`, `BackupArchiveWriter`):
 - settings, sessions, prekeys, identities and keys never: the adapters select no such column.
 
 iOS specifics: msgr-ios keeps no per-conversation mute, so `muted` is always `false`; an untitled conversation's
-`title` is `""`; a group conversation's `groupId` is its `groups.id`. A file is archived as a pointer only while its
+`title` is `""`; a group conversation's `groupId` is its `groups.id`. In the free tier, a file has a pointer only while its
 row still holds the full pointer material (object id, transport key and nonce): once a received file is stored its
 transport key is dropped (MSGR-5.5-IOS) and this device's own sent files never keep it, so such a file cannot be
 restored from the relay and its message is archived without the pointer. The free tier's pointers restore only while
@@ -123,7 +123,7 @@ schema and re-encodes it byte for byte.
 
 ## Sealed object
 
-Archive (and, in MSGR-9.5-IOS, media) objects are the 12-byte random base nonce followed by the chunked AEAD of
+Archive objects are the 12-byte random base nonce followed by the chunked AEAD of
 `docs/content-schema.md` (AES-256-GCM, 1 MiB chunks, nonce XOR chunk index, AAD = index ‖ final flag) under
 `archiveKey`: `object = nonce ‖ AttachmentCipher.seal(gzip(lines))`. There is no separate digest; every chunk's tag is
 the check, so a flipped bit, a dropped chunk or another key fails before anything is read. iOS writes it with
@@ -152,7 +152,7 @@ files as they are.
 
 `BackupRunner` (the production coordinator behind Back up now):
 
-1. re-derives the tier from `preferences.backup_tier_intent`; a paid intent with no paid provider (MSGR-9.5-IOS)
+1. re-derives the provider from `preferences.backup_active_tier`; an unactivated paid intent or missing paid provider
    refuses "paid tier not active" before anything is built or sent — no free archive is uploaded in its place;
 2. reads `backupId`, `backupAuthKey` and `backupArchiveKey` from the Keychain (no recovery key needed);
 3. writes the sealed archive into a protected temporary file in a fresh run directory;
@@ -165,3 +165,81 @@ files as they are.
 7. ONLY after the PUT answered 2xx records `backup_state = 'on'` and `backup_last_success_at` (v19) in one statement.
 
 The run directory is deleted on every exit, success or failure. The free tier makes no media upload.
+
+## Paid media and activation (MSGR-9.5-IOS)
+
+Setup registers auth, then signs `PUT /v1/backups/tier {"tier":"free|paid"}`. No absent receipt is serialized,
+and there is no billing UI. The returned `tier` selects the active provider, even when it differs from the request.
+`BackupEnroller` holds its existing setup ownership across registration, activation and commit. Failed activation
+commits no new keys or setup. Configured-tier changes use the stored keys and preserve the previous confirmed tier
+on failure; changing tier never starts an upload. Activation and backup runs share process-wide ownership.
+
+The forward-only `v21_backup_paid_media` migration (appended after `v20_nicknames`) adds `backup_active_tier` separately from `backup_tier_intent`.
+It backfills only established free setups. Legacy paid intent is unconfirmed until explicitly activated.
+The settings screen shows the confirmed tier and static errors, reusing the existing cards and sensitive recovery
+screen. Pending first backup remains pending until a complete run succeeds.
+
+`AppEnvironment.makeBackupNow` registers `BackupPaidMediaProvider` on the existing `BackupRunner`. The provider pages
+`BackupMediaStore.eligible` using the archive's exact message eligibility and ordinary-file role. It checks durable
+acknowledgements **before** opening a source. Otherwise it authenticates local encrypted-file chunks and feeds each
+verified plaintext chunk directly into `BackupObjectSealer` under
+`BackupKeys.mediaKey(attachmentId:)` (canonical lowercase UUID). There is no plaintext media or recovery-key file.
+A relay-only source uses the separate device-auth attachment client, verifies the downloaded ciphertext digest
+before decryption, and removes its ciphertext download on every exit. Missing files, wrong keys, size mismatches,
+digest mismatches and failed tags fail the paid run and discard partial output.
+
+Media is **not gzipped**: `object = randomNonce[12] || chunked-aead-v1(originalBytes, mediaKey, randomNonce)`.
+`POST /v1/backups/media/upload-url {"mediaId":attachmentId,"contentLength":sealedLength}` is backup-signed and
+requests an HTTPS object target. The exact signed object headers accompany PUT; device Authorization does not.
+The media target must include exactly one case-insensitive `content-length` header matching the requested sealed
+length; missing, ambiguous or mismatched lengths are refused before any object PUT.
+Successful PUT acknowledgements are stored in SQLCipher's `backup_media_uploads`, keyed by `(backup_id, attachment_id)`,
+with nonce, whole-object SHA-256 digest, sealed/plaintext lengths and completion time. No key is stored in this table.
+They survive retry, service recreation and application restart, including a later archive failure.
+Duplicate acknowledgements preserve the original metadata; a database constraint failure is a write failure,
+not an ignored successful acknowledgement (`BackupMediaStoreTests`).
+
+Paid archive pointers retain the content-document shape and original metadata. Their `key` is the derived media
+key, `nonce` matches the object's prefix, `digest` is SHA-256 of the **entire nonce-prefixed object**, `size` is the
+original plaintext size and `viewOnce` is false. Optional metadata is omitted, never emitted as null. A restore reader
+must verify that digest and nonce before opening. The archive header says `paid`. Every required pointer must have
+a durable completion; a newly encountered or unverifiable file aborts archive creation instead of disappearing.
+Only after all required media **and the archive** answer successfully does the runner record On and Last backup.
+Partial progress is shown separately as Media saved; retry uploads only missing media.
+The displayed completed count applies the provider's plaintext-length check, so incompatible accounting cannot
+appear as saved media while the run refuses its pointer.
+
+`Tests/Fixtures/backup-paid-media-v1.json` retains independent HKDF vectors. Production codec tests also calculate
+them with CryptoKit, round-trip chunk boundaries, pin the normative AEAD digest and reject tampering. The identical
+contract vector is `contracts/vectors/backup-paid-media-v1.json`; the pointer schema is
+`contracts/schemas/backup-paid-media-v1.json`. `backup-paid-archive-v1.jsonl` is a structural counterpart fixture with
+illustrative digest/nonce values, not evidence of a decryptable media object. Runner/wiring tests verify real objects
+and archive pointers against a signature-, timestamp-, header- and length-verifying stub.
+`BackupPaidSourceTests` also drives relay download transport, digest and AEAD failures through the production runner;
+`BackupPaidRunnerTests` covers corrupt local files and holds media/archive acknowledgements before checking durable
+accounting and completion. `BackupTierActivatorTests` holds responses to verify activation and runs cannot interleave.
+
+The DEBUG-only `-msgr-ui-test-paid-backups ready|partial|deny` launch requires a unique `-msgr-ui-test-store <name>`.
+It uses the production setup and run factories, persistent SQLCipher and encrypted attachments, a dedicated test
+Keychain service, and a verifying HTTP/object stub with persistent request counts. `BackupPaidUITests` exercises
+actual terminate/relaunch, partial retry, denied activation, selected accessibility traits and measured control frames.
+The stub acknowledges an archive only after strict record decoding and comparison with its persisted granted tier.
+Every paid pointer must identify a persisted object whose derived key, nonce, digest and plaintext match the fixture,
+including after restart; decrypting the archive alone is insufficient for this proof.
+It does not use the older scripted BackupRuns. Execution status is recorded honestly in
+`docs/evidence/msgr-9-5-ios/proof-index.json`; source fixtures alone establish no runtime acceptance result.
+
+`contracts/msgr-9-5-ios.yaml` exposes the paid codec/provider and consumes exactly the six assigned handoffs.
+`scripts/backup_paid_contract_receipts.py` runs the Lane gate on isolated stores below `.build`, traces the actual
+producer/name/consumer pairs passed to registered checkers, binds exact record/schema/vector/engine hashes, mutates
+producer and consumer assertions, rejects no-op greens and rehearses publish/read-back. Run it before the receipt
+XCTest; a missing, pending or stale receipt deliberately fails that test. Mock checks only field/wire facts.
+Proposal worktrees contain the exact schema/vector files, and the fresh publication rehearsal requires the gate's
+referenced-file copy as well as byte-identical read-back. Reference resolution does not establish schema validity.
+The MSGR-9.6-IOS / MSGR-9.7-IOS expectation fixtures represent expected compatibility, never live implementations.
+
+Runtime checks, actual workflow publication/read-back, live downstream registration, Android restore execution and
+Jira Blocks merge prerequisites remain pending until their owning workflow supplies evidence. The upload-once
+guarantee covers durably acknowledged objects: an accepted PUT with a lost acknowledgement, or a crash before local
+accounting, can require another PUT. A lost tier response after a server-side change is likewise an unresolved
+distributed boundary. Restore execution, scheduling, expiry and explicit backup-off lifecycle remain sibling scope.

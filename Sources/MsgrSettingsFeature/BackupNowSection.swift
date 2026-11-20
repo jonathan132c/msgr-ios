@@ -12,6 +12,12 @@ struct BackupNowSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BackupSetupStyle.screenGap) {
             lastBackupCard
+            if let progress = model.mediaProgress {
+                Text(BackupSetupPresenter.mediaProgress(progress))
+                    .font(BackupSetupStyle.font(BackupSetupStyle.bodyFace, BackupSetupStyle.bodySize))
+                    .foregroundStyle(BackupSetupStyle.bodyForeground)
+                    .accessibilityIdentifier("backup-media-progress")
+            }
             if let failure = model.failure {
                 Text(BackupSetupPresenter.backUpNowFailure(failure))
                     .font(BackupSetupStyle.font(BackupSetupStyle.bodyFace, BackupSetupStyle.footnoteSize))

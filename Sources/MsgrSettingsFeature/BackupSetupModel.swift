@@ -35,6 +35,7 @@ public final class BackupSetupModel {
         case confirmationMismatch
         case couldNotTurnOn
         case configurationUnavailable
+        case couldNotChangeTier
 
         public var message: String {
             switch self {
@@ -42,6 +43,8 @@ public final class BackupSetupModel {
             case .confirmationMismatch: "Those groups don't match your recovery key. Check it and try again."
             case .configurationUnavailable: "Backup settings are unavailable. Unlock this phone and try again."
             case .couldNotTurnOn: "Could not turn on backups. Check your connection and try again."
+            case .couldNotChangeTier:
+                "Could not change your backup tier. Your previous tier is still selected. Try again."
             }
         }
     }
@@ -89,6 +92,8 @@ public final class BackupSetupModel {
     public private(set) var recoveryKey: RecoveryKey?
     /// The tier card picked on step 2 (Free unless the user picks the paid card); stored as an intent only.
     public var tier: BackupTier = .free
+    /// Confirmed provider, independent of the tier card's pending selection.
+    public private(set) var activeTier: BackupTier?
     /// "I understand that if I lose this key…": gates Turn on backups.
     public var acknowledged = false
     /// The group indexes step 3 asks for.
@@ -109,6 +114,9 @@ public final class BackupSetupModel {
     @ObservationIgnored private let pickGroups: GroupPicker
     @ObservationIgnored private let readState: @MainActor () -> BackupSetupAvailability
     @ObservationIgnored private let onStateChanged: @MainActor (BackupState) -> Void
+    @ObservationIgnored private let tierChanging: (any BackupTierChanging)?
+    @ObservationIgnored private let readActiveTier: @MainActor () -> BackupTier?
+    @ObservationIgnored private let readTierIntent: @MainActor () -> BackupTier?
     /// Back up now on the configured screen (MSGR-9.4-IOS); nil where no runner is wired (it is then not shown).
     @ObservationIgnored public let backupNow: BackupNowModel?
 
@@ -123,6 +131,9 @@ public final class BackupSetupModel {
         pickGroups: @escaping GroupPicker = { BackupSetupModel.randomGroups() },
         readState: @escaping @MainActor () -> BackupSetupAvailability = { .unconfigured },
         backupNow: BackupNowModel? = nil,
+        tierChanging: (any BackupTierChanging)? = nil,
+        readActiveTier: @escaping @MainActor () -> BackupTier? = { nil },
+        readTierIntent: @escaping @MainActor () -> BackupTier? = { nil },
         onStateChanged: @escaping @MainActor (BackupState) -> Void
     ) {
         self.enroller = enroller
@@ -133,6 +144,9 @@ public final class BackupSetupModel {
         self.onStateChanged = onStateChanged
         self.readState = readState
         self.backupNow = backupNow
+        self.tierChanging = tierChanging
+        self.readActiveTier = readActiveTier
+        self.readTierIntent = readTierIntent
         Self.openSetups.removeAll { $0.model == nil }
         Self.openSetups.append(WeakSetup(self))
         backupNow?.onSucceeded = { [weak self] in self?.backupSucceeded() }
@@ -230,6 +244,10 @@ public final class BackupSetupModel {
             return false
         }
         failure = nil
+        activeTier = readActiveTier()
+        if let activeTier {
+            tier = activeTier
+        }
         configuredState = .pendingFirstBackup
         step = .done
         discardKey()
@@ -250,6 +268,8 @@ public final class BackupSetupModel {
             return configuredState == .off && step != .done
         case let .configured(state):
             configuredState = state
+            activeTier = readActiveTier()
+            tier = activeTier ?? readTierIntent() ?? tier
             step = .done
             failure = nil
             discardKey()
@@ -295,5 +315,39 @@ public final class BackupSetupModel {
         recoveryKey = nil
         isSharing = false
         confirmationEntries = Array(repeating: "", count: confirmationEntries.count)
+    }
+}
+
+public extension BackupSetupModel {
+    /// An unactivated legacy intent can also explicitly choose and activate a provider.
+    var showsTierSelection: Bool {
+        tierChanging != nil && step == .done
+    }
+
+    /// The configured screen can explicitly apply a new selection. It never starts a backup as a side effect.
+    var canChangeTier: Bool {
+        showsTierSelection && !isWorking && backupNow?.isWorking != true
+    }
+
+    @discardableResult
+    func applyTierSelection() async -> Bool {
+        guard canChangeTier, let tierChanging else { return false }
+        let selected = tier
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            let granted = try await tierChanging.changeTier(to: selected)
+            activeTier = granted
+            tier = granted
+            failure = nil
+            await backupNow?.load()
+            return true
+        } catch {
+            if let activeTier {
+                tier = activeTier
+            }
+            failure = .couldNotChangeTier
+            return false
+        }
     }
 }

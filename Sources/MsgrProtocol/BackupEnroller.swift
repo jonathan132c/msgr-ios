@@ -65,8 +65,30 @@ public struct BackupEnroller: Sendable {
     @discardableResult
     public func enroll(
         _ recoveryKey: RecoveryKey,
-        persist: @Sendable () throws -> Void = {}
+        persist: @escaping @Sendable () throws -> Void = {}
     ) async throws(BackupEnrollmentFailure) -> BackupKeys {
+        try await enroll(recoveryKey, beforeCommit: { _ in persist })
+    }
+
+    /// Registration and tier activation share enrollment ownership. Nothing reads as configured until both succeed.
+    @discardableResult
+    public func enroll(
+        _ recoveryKey: RecoveryKey,
+        tier: BackupTier,
+        persist: @escaping @Sendable (BackupTier) throws -> Void
+    ) async throws(BackupEnrollmentFailure) -> BackupKeys {
+        try await enroll(recoveryKey, beforeCommit: { keys in
+            let granted = try await BackupTierActivator(client: client).activate(tier, keys: keys)
+            return { try persist(granted) }
+        })
+    }
+
+    private func enroll(
+        _ recoveryKey: RecoveryKey,
+        beforeCommit: @Sendable (BackupKeys) async throws -> (@Sendable () throws -> Void)
+    ) async throws(BackupEnrollmentFailure) -> BackupKeys {
+        guard BackupOperationOwnership.acquire() else { throw .refused }
+        defer { BackupOperationOwnership.release() }
         guard Self.enrollment.acquire() else { throw .refused }
         defer { Self.enrollment.release() }
         let recovering = try prepareKeychain()
@@ -84,8 +106,32 @@ public struct BackupEnroller: Sendable {
             throw .network
         }
         guard !Task.isCancelled else { throw .network }
-        try store(keys, persist: persist, recovering: recovering)
+        let commit: @Sendable () throws -> Void
+        do {
+            commit = try await beforeCommit(keys)
+        } catch { throw .network }
+        guard !Task.isCancelled else { throw .network }
+        try store(keys, persist: commit, recovering: recovering)
         return keys
+    }
+
+    /// Changes a configured provider without replacing recovery material; a failed request preserves prior state.
+    public func activateTier(
+        _ tier: BackupTier,
+        persist: @Sendable (BackupTier) throws -> Void
+    ) async throws(BackupEnrollmentFailure) -> BackupTier {
+        guard BackupOperationOwnership.acquire() else { throw .refused }
+        defer { BackupOperationOwnership.release() }
+        guard Self.enrollment.acquire() else { throw .refused }
+        defer { Self.enrollment.release() }
+        let keys: BackupKeys
+        do {
+            guard let stored = try Self.readStoredKeys(in: keychain) else { throw BackupEnrollmentFailure.refused }
+            keys = stored
+        } catch { throw .keysUnavailable }
+        let granted = try await BackupTierActivator(client: client).activate(tier, keys: keys)
+        do { try persist(granted) } catch { throw .keychainUnavailable }
+        return granted
     }
 
     private func prepareKeychain() throws(BackupEnrollmentFailure) -> Bool {
@@ -176,6 +222,10 @@ public struct BackupEnroller: Sendable {
     public static func storedKeys(in keychain: any KeychainStoring) throws(BackupKeyError) -> BackupKeys? {
         guard enrollment.acquire() else { return nil }
         defer { Self.enrollment.release() }
+        return try readStoredKeys(in: keychain)
+    }
+
+    private static func readStoredKeys(in keychain: any KeychainStoring) throws(BackupKeyError) -> BackupKeys? {
         let id: Data?
         let auth: Data?
         let archive: Data?

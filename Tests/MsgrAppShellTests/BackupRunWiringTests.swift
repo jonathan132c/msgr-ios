@@ -66,7 +66,9 @@ final class BackupRunWiringTests: XCTestCase {
         // A non-nil prior success, then the state this test starts from.
         try preferences.writeBackupSetup(StoredBackupSetup(state: .pendingFirstBackup, tierIntent: .free))
         try preferences.recordBackupSuccess(at: Self.prior)
-        try preferences.writeBackupSetup(StoredBackupSetup(state: .pendingFirstBackup, tierIntent: tier))
+        try preferences.writeBackupSetup(StoredBackupSetup(
+            state: .pendingFirstBackup, tierIntent: tier, activeTier: tier == .free ? .free : nil
+        ))
 
         let server = RouteStubURLProtocol.makeServer()
         let configuration = URLSessionConfiguration.ephemeral

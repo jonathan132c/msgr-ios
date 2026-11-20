@@ -1,0 +1,84 @@
+{
+  "ticket": "MSGR-9.5-IOS",
+  "status": "implementation-verified-targeted",
+  "runtimeAcceptance": "pending-workflow-gate-and-acceptance",
+  "reads": [
+    {"name": "effective-story", "exit": 0},
+    {"name": "repair-feedback (plan_context.py read)", "exit": 0, "feedback": "empty"},
+    {"name": "primary-playbook-and-specialists", "status": "read"},
+    {"name": "scopeForbidden.IOS", "status": "absent; no additional forbidden scope"},
+    {"name": "design", "status": "read"}
+  ],
+  "checks": [
+    {
+      "name": "compile-tests",
+      "phase": "msgr-9-5-ios-build-tests",
+      "argv": ["swift", "build", "--build-tests"],
+      "result": "Build complete"
+    },
+    {
+      "name": "targeted-unit",
+      "phase": "msgr-9-5-ios-targeted",
+      "argv": ["swift", "test", "--skip-build", "--filter",
+        "MsgrStorageTests|BackupPaid.*Tests|BackupTierActivatorTests|BackupRunnerTests|BackupRunWiringTests|BackupSetup.*Tests|BackupNow.*Tests|BackupKeysVectorTests|BackupArchive.*Tests|AttachmentCipherTests|BackupEnrollmentConcurrencyTests|BackupEnrollerTests|BackupMediaStoreTests|BackupContractReceiptsTests"],
+      "result": "every selected xctest bundle passed",
+      "namedSuites": {
+        "MsgrAPITests.BackupPaidRoutesTests": 4,
+        "MsgrAppShellTests.BackupPaidRunWiringTests": 3,
+        "MsgrProtocolTests.BackupPaidContractFixtureTests": 1,
+        "MsgrProtocolTests.BackupPaidContractReceiptsTests": 4,
+        "MsgrProtocolTests.BackupPaidMediaTests": 3,
+        "MsgrProtocolTests.BackupPaidPagingTests": 2,
+        "MsgrProtocolTests.BackupPaidRunnerTests": 9,
+        "MsgrProtocolTests.BackupPaidSourceTests": 4,
+        "MsgrProtocolTests.BackupTierActivatorTests": 4,
+        "MsgrSettingsFeatureTests.BackupPaidPresentationTests": 2,
+        "MsgrStorageTests.BackupMediaStoreTests": 5
+      }
+    },
+    {
+      "name": "contract-receipts",
+      "phase": "msgr-9-5-ios-contracts",
+      "argv": ["python3", "scripts/backup_paid_contract_receipts.py", "--kit", "<kit>", "--instance", "<kit>/subprojects/boards/MSGR"],
+      "exit": 0,
+      "result": "allPass true; 332 scenarios; publication rehearsal pass; every no-op rejected",
+      "artifact": "docs/evidence/msgr-9-5-ios/contract-receipts.json"
+    },
+    {
+      "name": "lint",
+      "phase": "msgr-9-5-ios-build-lint",
+      "argv": ["swiftlint", "lint", "--strict", "--quiet", "&&", "swiftformat", "Sources", "Tests", "UITests", "--lint"],
+      "result": "clean"
+    },
+    {
+      "name": "ui",
+      "phase": "msgr-9-5-ios-ui",
+      "argv": ["xcodebuild", "test", "-workspace", "xcode/Msgr.xcworkspace", "-scheme", "Msgr",
+        "-destination", "platform=iOS Simulator,name=iPhone 15,OS=17.5",
+        "-only-testing:MsgrUITests/BackupPaidUITests", "-only-testing:MsgrUITests/BackupSetupUITests",
+        "-only-testing:MsgrUITests/BackupNowUITests"],
+      "result": "TEST SUCCEEDED; 10 tests, 0 failures",
+      "namedCases": [
+        "BackupPaidUITests/testPartialFailureKeepsLastBackupAndRetriesOnlyMissingMedia",
+        "BackupPaidUITests/testProviderDenialPreservesConfirmedFreeTierAndShowsFailure",
+        "BackupPaidUITests/testRelaunchSkipsCompletedMedia",
+        "BackupNowUITests (3 cases)",
+        "BackupSetupUITests (4 cases)"
+      ],
+      "xcresult": "kept out of the tree (.build/backup-paid-ui-2.xcresult, local only)"
+    }
+  ],
+  "pending": [
+    "Baseline-compatible runtime RED on 315f66880d1607ab909a94691d45a471d7140806 (production edits predate this round)",
+    "Workflow full gate and acceptance verification",
+    "Workflow publication and stored record/reference read-back",
+    "Live downstream restore/lifecycle registration",
+    "Android restore execution",
+    "Jira Blocks merge-order prerequisites"
+  ],
+  "limitations": [
+    "Upload-once covers durable successful acknowledgements; ambiguous lost acknowledgements can require another PUT",
+    "Expectation fixtures represent expected compatibility and cannot establish implemented consumers",
+    "Mock contract checks prove field/wire facts only"
+  ]
+}
