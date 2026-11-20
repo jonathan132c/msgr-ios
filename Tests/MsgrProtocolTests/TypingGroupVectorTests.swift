@@ -46,19 +46,24 @@ final class TypingGroupVectorTests: XCTestCase {
     /// its vectors out in its own fence, so every single-line group typing document in it is compared on the bytes:
     /// each one naming this vector's group must be one of ours and both of ours must be there. Skipped by name only
     /// where the checkout or its doc is missing, or where the doc carries no group typing document yet (22.3 not
-    /// landed); a group typing document with any other bytes is a failure, never a skip.
+    /// landed); a group typing document with any other bytes is a failure, never a skip. A skip proves NOTHING about
+    /// Desktop: byte identity with Desktop stays an open dependency on MSGR-22.3-DESKTOP until this test runs.
     func testTheGroupVectorsAreByteIdenticalToDesktops() throws {
         guard let desktop = TypingGroupVectors.siblingDoc(repo: "msgr-desktop") else {
-            throw XCTSkip("msgr-desktop's docs/content-schema.md is not checked out beside this repo or its ancestors")
+            throw XCTSkip(Self.desktopPending("msgr-desktop's docs/content-schema.md is not checked out"))
         }
         let documents = try TypingGroupVectors.groupTypingDocuments(in: desktop)
         guard !documents.isEmpty else {
-            throw XCTSkip("msgr-desktop's docs/content-schema.md has no group typing vector yet (MSGR-22.3-DESKTOP)")
+            throw XCTSkip(Self.desktopPending("msgr-desktop's docs/content-schema.md has no group typing vector"))
         }
         let theirs = documents.filter { $0.contains(TypingGroupVectors.groupID) }
         let ours = try TypingGroupVectors.vectorTexts()
         XCTAssertEqual(ours.count, 2)
         XCTAssertEqual(Set(theirs), Set(ours), "the iOS copy of the group vectors drifted from msgr-desktop's")
+    }
+
+    private static func desktopPending(_ reason: String) -> String {
+        "\(reason): MSGR-22.3-DESKTOP has not landed its vector, so Desktop byte identity is UNPROVEN, not passed"
     }
 
     /// The desktop comparison's reader, pinned against this repo's own doc so it can never quietly find nothing: it
