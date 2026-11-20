@@ -56,6 +56,37 @@ public extension MessageSender {
         return id
     }
 
+    /// MSGR-22.2-IOS: a typing indicator for the group conversation `conversationID`, through the SAME group send path
+    /// as its texts (`submitGroup`: sender-key encrypted once, `PUT /groups/{id}/messages`, one 409 / 410 retry),
+    /// carrying the group's id as `groupId` (the vectors' bytes, ContentDocument+GroupTyping.swift). False, with
+    /// nothing sent, while Typing indicators is off (the 1:1 `sendTyping`'s gate). No row is stored and nothing is
+    /// marked sent: typing is an ephemeral signal.
+    ///
+    /// - The roster is the stored one: unlike `GroupManager.sendText`, no `GET /groups/{id}` precedes a signal sent at
+    ///   most every 10 s, and a stale roster costs nothing here (a receiver applies a group typing only from an active
+    ///   member of a group it holds). Because that roster is unconfirmed, a group whose sender key still has to be
+    ///   distributed (before this device's first text, or after a rotation) fails with `.network` before anything
+    ///   leaves — no sender key is ever handed out off an unconfirmed roster; the caller drops the signal.
+    /// - The batch items are envelope type `ciphertext`, like every group batch: it is the one type a receiver's group
+    ///   decrypt admits (iOS's `decryptGroup`, msgr-android's `GroupSender`), so a `typing` tag here would make the
+    ///   signal undeliverable to every member.
+    @discardableResult
+    func sendGroupTyping(
+        _ action: TypingAction,
+        conversationID: String,
+        groups: GroupStore
+    ) async throws(MessageSendFailure) -> Bool {
+        guard preferences().typingIndicators else { return false }
+        guard let record = try storage({ try groups.group(conversationID: conversationID) }) else {
+            throw .conversationNotFound
+        }
+        guard record.senderKeyDistributed else { throw .network }
+        let timestamp = nextTimestamp()
+        let document = ContentDocument.typing(action, timestamp: timestamp, groupId: record.id)
+        try await submitGroup(document, timestamp: timestamp, record: record, groups: groups)
+        return true
+    }
+
     /// Sends `groupID`'s `key` at `revision` 1:1 to every device of each of `acis` (a `groupKey` document),
     /// concurrently and bounded. The members are recorded as owed the key first and cleared as their sends succeed, so
     /// whoever a failure (or a crash) left out is re-sent the key before the next group send; throws the first

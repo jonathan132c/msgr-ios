@@ -113,8 +113,11 @@ reaction / pin (the peer) or the receiver itself.
   the chat list (MSGR-22.4-IOS), hidden while Typing indicators is off and for blocked, muted or request chats.
 - The two group vectors below are the normative sender bytes, copied byte for byte from msgr-android's
   docs/content-schema.md (`typing-started-group` / `typing-stopped-group`, its producer's key order — `groupId` last,
-  not sorted). iOS only receives them (decoding is key-order tolerant; pinned through the production
-  `EnvelopeProcessor` by TypingGroupVectorTests). The group SENDER piece must reproduce exactly these bytes;
+  not sorted). iOS receives them (decoding is key-order tolerant; pinned through the production
+  `EnvelopeProcessor` by TypingGroupVectorTests) and, since MSGR-22.2-IOS, sends them: a group composer's typing goes
+  through the group send path (`MessageSender.sendGroupTyping`, batch items envelope type `ciphertext` like every group
+  batch, the one type a member's group decrypt admits), encoded in exactly this key order (GroupTypingSendTests
+  decrypts the batch and compares it with these vectors). The group SENDER piece must reproduce exactly these bytes;
   byte identity with msgr-android is proven (TypingGroupVectorTests). Byte identity with MSGR-22.3-DESKTOP is NOT
   proven: it is an open dependency on that ticket, which has not landed its vector (msgr-desktop's main carries no
   group typing document), so the Desktop comparison skips by name — a skip, never a pass — until one lands, and any
@@ -203,7 +206,9 @@ The parameters and vectors are also machine-readable in `contracts/schemas/chunk
 
 - UTF-8 JSON with **no whitespace** anywhere (no spaces after `:` or `,`, no newlines).
 - Object keys **sorted** in ascending byte order at every level (so `quote`'s keys are `authorAci`, `text`,
-  `timestamp`). An absent optional field is omitted, never `null`.
+  `timestamp`). An absent optional field is omitted, never `null`. Exceptions with a fixed contract order:
+  `nicknameSync`, stories, and a `typing` WITH `groupId` (`v, kind, action, timestamp, groupId`, the group vectors'
+  bytes — "Typing in a group"); a 1:1 `typing` stays sorted.
 - Strings escape only what JSON requires: `"` as `\"`, `\` as `\\`, and U+0000–U+001F as `\b`, `\f`, `\n`, `\r`,
   `\t` or `\u00XX` (lowercase hex digits). `/` is **not** escaped, and every other character (including non-ASCII and
   emoji) is written as raw UTF-8, never `\uXXXX`.

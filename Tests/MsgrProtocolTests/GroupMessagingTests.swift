@@ -234,13 +234,13 @@ struct GroupScenario {
         "PATCH /v1/groups/\(id)"
     }
 
-    static func make(in root: URL) async throws -> GroupScenario {
+    /// `id` is the server's group id (MSGR-22.2-IOS pins it to the typing vectors' group).
+    static func make(in root: URL, id: String = UUID().uuidString.lowercased()) async throws -> GroupScenario {
         let alice = try MessagingFixture.party("alice", in: root)
         let bob = try MessagingFixture.party("bob", in: root)
         let carol = try MessagingFixture.party("carol", in: root)
         try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
         try await MessagingFixture.connect(alice, to: carol, upload: MessagingFixture.publish(carol))
-        let id = UUID().uuidString.lowercased()
         alice.server.on(postGroups, .json(200, #"{"id":"\#(id)","revision":1}"#))
         alice.server.on("PUT /v1/groups/\(id)/messages", .json(200, "{}"))
         let groups = GroupStore(database: alice.database)

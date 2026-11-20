@@ -40,8 +40,10 @@ import MsgrStorage
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
-///   produce the same bytes for the same document. One exception: `nicknameSync` (MSGR-18.5-IOS) is written in its
-///   contract's own key order `v, kind, timestamp, peerAci, nickname` (ContentDocument+Nickname.swift).
+///   produce the same bytes for the same document. Two exceptions: `nicknameSync` (MSGR-18.5-IOS) is written in its
+///   contract's own key order `v, kind, timestamp, peerAci, nickname` (ContentDocument+Nickname.swift), and a GROUP
+///   `typing` (MSGR-22.2-IOS) in its vectors' order `v, kind, action, timestamp, groupId`
+///   (ContentDocument+GroupTyping.swift); a 1:1 `typing` stays sorted.
 ///   Stories also preserve Android's committed field order (ContentDocument+Story.swift).
 /// - Decoding is tolerant: any key order, unknown fields ignored. It never throws: a document that is not valid JSON,
 ///   has `v != 1`, an unknown `kind`, or a known kind with a missing / mistyped field decodes to `.unsupported`, which
@@ -116,6 +118,11 @@ public enum ContentDocument: Equatable, Sendable {
         // MSGR-18.5-IOS: the one kind whose contract fixes its key order (ContentDocument+Nickname.swift).
         if case let .accountState(.nicknameSync(timestamp, peerAci, nickname)) = self {
             return Self.nicknameSyncBytes(timestamp: timestamp, peerAci: peerAci, nickname: nickname)
+        }
+        // MSGR-22.2-IOS: a GROUP typing keeps its vectors' key order (ContentDocument+GroupTyping.swift); a 1:1 typing
+        // stays on the sorted path below, byte for byte the document it always was.
+        if case let .typing(action, timestamp, groupId?) = self {
+            return Self.groupTypingBytes(action, timestamp: timestamp, groupId: groupId)
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]

@@ -192,7 +192,15 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         record(.viewed)
     }
 
-    func sendTyping(_ action: TypingAction, conversationID _: String) async throws {
+    /// The conversation each `sendTyping` named, in order (MSGR-22.2-IOS: a group composer's typing names its group).
+    private var typingTargets: [String] = []
+
+    var typingConversationIDs: [String] {
+        lock.withLock { typingTargets }
+    }
+
+    func sendTyping(_ action: TypingAction, conversationID: String) async throws {
+        lock.withLock { typingTargets.append(conversationID) }
         record(.typing(action))
     }
 
