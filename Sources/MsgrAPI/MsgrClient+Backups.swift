@@ -8,6 +8,49 @@ import Foundation
 /// `BackupRequestSigning` headers over the exact path, query and body that go on the wire. Like every route here they
 /// never log: the backupId, the public key and the signature are headers or body bytes only.
 public extension MsgrClient {
+    /// Activates the requested provider through the server stub. The response, rather than the intent, is authority.
+    func setBackupTier(
+        _ tier: BackupServiceTier,
+        receipt: String? = nil,
+        signer: some BackupRequestSigning
+    ) async throws(MsgrAPIError) -> BackupServiceTier {
+        let body: Data
+        do {
+            body = try MsgrWire.makeEncoder().encode(SetBackupTierRequest(tier: tier, receipt: receipt))
+        } catch {
+            preconditionFailure("MsgrAPI request body failed to encode")
+        }
+        let request = try signedBackupRequest(.put, ["backups", "tier"], body: body, signer: signer)
+        let response: BackupTierResponse = try await perform(request)
+        return response.tier
+    }
+
+    /// Requests a paid media PUT target. All signed object headers are preserved except device Authorization.
+    func requestBackupMediaUpload(
+        mediaId: String,
+        contentLength: Int64,
+        signer: some BackupRequestSigning
+    ) async throws(MsgrAPIError) -> BackupUploadTarget {
+        guard UUID(uuidString: mediaId) != nil else { throw .invalidAttachmentID }
+        let body: Data
+        do {
+            body = try MsgrWire.makeEncoder().encode(
+                BackupMediaUploadURLRequest(mediaId: mediaId, contentLength: contentLength)
+            )
+        } catch {
+            preconditionFailure("MsgrAPI request body failed to encode")
+        }
+        let request = try signedBackupRequest(.post, ["backups", "media", "upload-url"], body: body, signer: signer)
+        let response: BackupUploadURLResponse = try await perform(request)
+        let lengths = response.uploadHeaders.filter { $0.key.lowercased() == "content-length" }
+        guard lengths.count == 1, let length = lengths.first?.value,
+              Int64(length) == contentLength else { throw .undecodableResponse(status: 200) }
+        return try BackupUploadTarget(
+            url: Self.objectURL(response.uploadUrl),
+            headers: response.uploadHeaders.filter { $0.key.lowercased() != "authorization" }
+        )
+    }
+
     /// `PUT /backups/auth` `{publicKey}` with `X-Backup-Id`: registers the auth public key (204). Idempotent for the
     /// same key; a backupId already registered under ANOTHER key answers 409 (`.http(status: 409, …)`).
     func registerBackupAuth(backupId: Data, publicKey: Data) async throws(MsgrAPIError) {

@@ -386,7 +386,7 @@ extension ShellView {
     private var secureBackupsFactory: SecureBackupsFactory? {
         guard case let .registered(credential) = route, let privacy else { return nil }
         return {
-            AppEnvironment.launch.makeBackupSetup(privacy: privacy, localAci: credential.aci)
+            AppEnvironment.launch.makeBackupSetup(privacy: privacy, localAci: credential.aci, credential: credential)
         }
     }
 

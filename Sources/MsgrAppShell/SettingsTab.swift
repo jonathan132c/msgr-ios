@@ -316,6 +316,13 @@ private struct SecureBackupsScreen: View {
     var body: some View {
         BackupSetupView(model: model, onBack: onBack)
             .pushedEdgeToEdge()
+        #if DEBUG
+            .overlay(alignment: .topLeading) {
+                if UITestBackupPaidFixture.isActive {
+                    UITestBackupPaidProbeView(isWorking: model.backupNow?.isWorking ?? false)
+                }
+            }
+        #endif
     }
 }
 

@@ -87,7 +87,9 @@ final class BackupSetupWiringTests: XCTestCase {
 
         XCTAssertTrue(succeeded)
         let requests = BackupAuthStub.requests(host: harness.host)
-        XCTAssertEqual(requests.map { "\($0.httpMethod ?? "") \($0.url?.path() ?? "")" }, ["PUT /v1/backups/auth"])
+        XCTAssertEqual(requests.map { "\($0.httpMethod ?? "") \($0.url?.path() ?? "")" }, [
+            "PUT /v1/backups/auth", "PUT /v1/backups/tier",
+        ])
         XCTAssertNil(requests.first?.value(forHTTPHeaderField: "Authorization"))
         let derived = try BackupKeys(recoveryKey: PrivacySettingsFixture.recoveryKey)
         XCTAssertEqual(try harness.keychain.get(.backupId), derived.backupId)
@@ -96,7 +98,7 @@ final class BackupSetupWiringTests: XCTestCase {
         XCTAssertFalse(harness.keychain.accounts.contains { $0.lowercased().contains("recovery") })
         XCTAssertEqual(
             try PreferencesStore(database: harness.database).readBackupSetup(),
-            StoredBackupSetup(state: .pendingFirstBackup, tierIntent: .paid)
+            StoredBackupSetup(state: .pendingFirstBackup, tierIntent: .paid, activeTier: .paid)
         )
         XCTAssertEqual(secureBackupsValue(privacy), "Pending first backup")
     }
@@ -175,7 +177,7 @@ final class BackupSetupWiringTests: XCTestCase {
             }
             XCTAssertEqual(secureBackupsValue(privacy), state.displayName)
         }
-        XCTAssertEqual(BackupAuthStub.requests(host: harness.host).count, 1)
+        XCTAssertEqual(BackupAuthStub.requests(host: harness.host).count, 2)
     }
 
     private func environment(_ harness: Harness) -> AppEnvironment {
@@ -286,13 +288,17 @@ final class BackupAuthStub: URLProtocol {
         }
         guard let status,
               let url = request.url,
-              let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: [:])
+              let response = HTTPURLResponse(
+                  url: url, statusCode: url.path().hasSuffix("/tier") && status == 204 ? 200 : status,
+                  httpVersion: "HTTP/1.1", headerFields: [:]
+              )
         else {
             client?.urlProtocol(self, didFailWithError: URLError(.cannotFindHost))
             return
         }
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data("{}".utf8))
+        let body = request.url?.path().hasSuffix("/tier") == true ? #"{"tier":"paid"}"# : "{}"
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }
 

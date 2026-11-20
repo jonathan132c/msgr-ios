@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "archiveKeyHex": "3e052c884616801865e10b43e26b18f2c32d3c4ee3fa1ef2b6a5b36de2089d7d",
+  "derivation": "HKDF-SHA256; empty salt; UTF-8 msgr-backup-media:<attachmentId>; 32 bytes",
+  "object": "nonce[12] || chunked-aead-v1(plaintext)",
+  "digest": "SHA-256 of entire nonce-prefixed object",
+  "vectors": [
+    {
+      "attachmentId": "5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c",
+      "mediaKeyHex": "beac9e09dd85850d271dd9e14379f8b693f54cac9aaf97349bdad69d98e8775f"
+    },
+    {
+      "attachmentId": "6c1f5d2b-3a4e-4f7b-8c9d-8e2f1a3b4c5d",
+      "mediaKeyHex": "b99277e93063c7c0f7a041dbed97f34676b19da7371831bd65ad2745a728e3fc"
+    }
+  ],
+  "chunkedVectorSHA256": "2692b291c6c5b0079c360ea89925b29d1f16a6d56a636b93fd013b72dc0ddefa"
+}

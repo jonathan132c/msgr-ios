@@ -21,17 +21,27 @@ public enum BackupArchiveError: Error, Equatable, Sendable {
 /// What is archived is decided by `MessageStore+Backup`'s adapters (eligibility, the excluded-quote scrub, pointer
 /// material); this type only reads those adapters, which never touch preferences, sessions, prekeys or keys.
 public struct BackupArchiveWriter: Sendable {
+    /// Replaces relay pointers with paid pointers for one page. An absent message entry means it has no files.
+    public typealias AttachmentResolver = @Sendable ([String]) throws -> [String: [ContentDocument.Attachment]]
+
     /// Messages per page.
     public static let defaultPageSize = 500
 
     private let store: MessageStore
     private let localAci: String
     private let pageSize: Int
+    private let attachmentResolver: AttachmentResolver?
 
-    public init(store: MessageStore, localAci: String, pageSize: Int = defaultPageSize) {
+    public init(
+        store: MessageStore,
+        localAci: String,
+        pageSize: Int = defaultPageSize,
+        attachmentResolver: AttachmentResolver? = nil
+    ) {
         self.store = store
         self.localAci = localAci.lowercased()
         self.pageSize = max(pageSize, 1)
+        self.attachmentResolver = attachmentResolver
     }
 
     /// Emits every line (each ending in `\n`) of the archive created at `createdAt` (ms) for `tier`. A store that
@@ -78,6 +88,7 @@ public struct BackupArchiveWriter: Sendable {
         repeat {
             let page: [BackupMessageRow]
             let reactions: [BackupReactionRow]
+            let attachments: [String: [ContentDocument.Attachment]]?
             do {
                 page = try store.backupMessages(
                     conversationID: conversationID,
@@ -86,11 +97,17 @@ public struct BackupArchiveWriter: Sendable {
                     limit: pageSize
                 )
                 reactions = try store.backupReactions(messageIDs: page.map(\.messageID), localAci: localAci)
+                if !page.isEmpty, let attachmentResolver {
+                    attachments = try attachmentResolver(page.map(\.messageID))
+                } else {
+                    attachments = nil
+                }
             } catch {
                 throw .storeUnreadable
             }
             for message in page {
-                try emit(BackupArchiveRecord.message(Self.record(message)).line + "\n")
+                let pointers = attachments.map { $0[message.messageID] ?? [] }
+                try emit(BackupArchiveRecord.message(Self.record(message, attachments: pointers)).line + "\n")
             }
             for reaction in reactions {
                 let record = BackupArchiveRecord.reaction(.init(
@@ -119,7 +136,9 @@ public struct BackupArchiveWriter: Sendable {
         )
     }
 
-    static func record(_ row: BackupMessageRow) -> BackupArchiveRecord.Message {
+    static func record(
+        _ row: BackupMessageRow, attachments: [ContentDocument.Attachment]? = nil
+    ) -> BackupArchiveRecord.Message {
         BackupArchiveRecord.Message(
             conversationId: row.conversationID,
             senderAci: row.senderAci,
@@ -128,7 +147,7 @@ public struct BackupArchiveWriter: Sendable {
             quote: row.quote.map { .init(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
             status: row.status,
             expireTimerSeconds: row.expireTimerSeconds,
-            attachments: row.attachments.map {
+            attachments: attachments ?? row.attachments.map {
                 ContentDocument.Attachment(
                     attachmentId: $0.attachmentId,
                     contentType: $0.contentType,
