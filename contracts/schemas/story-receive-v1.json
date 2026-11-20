@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "msgr story receive v1",
+  "type": "object",
+  "required": [
+    "v",
+    "kind",
+    "timestamp"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "kind": {
+      "const": "story"
+    },
+    "timestamp": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "text": {
+      "type": "object",
+      "required": [
+        "body",
+        "background",
+        "font"
+      ],
+      "properties": {
+        "body": {
+          "type": "string"
+        },
+        "background": {
+          "enum": [
+            "#3E6B14",
+            "#1F5F8B",
+            "#6B3FA0",
+            "#B4532A",
+            "#1C2226",
+            "#A8325E"
+          ]
+        },
+        "font": {
+          "enum": [
+            "display",
+            "body",
+            "mono"
+          ]
+        }
+      }
+    },
+    "attachment": {
+      "type": "object",
+      "required": [
+        "attachmentId",
+        "key",
+        "nonce",
+        "digest",
+        "size",
+        "contentType",
+        "viewOnce"
+      ],
+      "properties": {
+        "attachmentId": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "key": {
+          "type": "string",
+          "minLength": 44,
+          "maxLength": 44
+        },
+        "nonce": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 16
+        },
+        "digest": {
+          "type": "string",
+          "minLength": 44,
+          "maxLength": 44
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contentType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "viewOnce": {
+          "type": "boolean"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "duration": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fileName": {
+          "type": "string"
+        }
+      }
+    },
+    "caption": {
+      "type": "string"
+    },
+    "link": {
+      "type": "object",
+      "required": [
+        "url"
+      ],
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https://[^/]+"
+        }
+      }
+    },
+    "groupId": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "text"
+      ],
+      "not": {
+        "required": [
+          "attachment"
+        ]
+      }
+    },
+    {
+      "required": [
+        "attachment"
+      ],
+      "not": {
+        "required": [
+          "text"
+        ]
+      }
+    }
+  ]
+}

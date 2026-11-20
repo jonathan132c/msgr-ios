@@ -79,11 +79,12 @@ struct AppEnvironment: Sendable {
         let baseURL = MsgrBaseURL.requireFromMainBundle()
         let attachmentStore = makeAttachmentStore()
         let database = makeDatabase(keychain: keychain, attachmentStore: attachmentStore)
+        let files = EncryptedAttachmentFileRemover(store: attachmentStore)
         return AppEnvironment(
             baseURL: baseURL,
             keychain: keychain,
             database: database,
-            preferences: PrivacyPreferencesCache(database: database),
+            preferences: PrivacyPreferencesCache(database: database, attachmentFiles: files),
             profiles: ProfileHub(database: database, baseURL: baseURL),
             attachmentStore: attachmentStore,
             attachmentTransport: makeAttachmentTransport()

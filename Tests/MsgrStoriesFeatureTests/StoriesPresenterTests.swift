@@ -1,0 +1,42 @@
+import MsgrStorage
+@testable import MsgrStoriesFeature
+import XCTest
+
+final class StoriesPresenterTests: XCTestCase {
+    func testMixedViewedGroupAndDeterministicEqualTimestampOrdering() {
+        let rows = [
+            row("b", group: true, updates: [update(100, viewed: true), update(90)]),
+            row("a", updates: [update(100)]),
+            row("c", updates: [update(110, viewed: true)]),
+        ]
+        let sections = StoriesPresenter.sections(rows, now: 200)
+        XCTAssertEqual(sections.new.map(\.id), ["a", "b"])
+        XCTAssertEqual(sections.viewed.map(\.id), ["c"])
+        XCTAssertEqual(sections.new.last?.meta, "Group story · 0 min ago")
+        XCTAssertEqual(sections.new.first?.accessibilityLabel, "View a’s story, 1 update · 0 min ago")
+    }
+
+    func testIndividualExpiryChangesCountAndViewedSectionBeforeDeletingLastRow() {
+        let rows = [row("Mara Okafor", updates: [
+            StoryUpdate(timestamp: 1, expiresAt: 100, viewed: false),
+            StoryUpdate(timestamp: 2, expiresAt: 200, viewed: true),
+        ])]
+        XCTAssertEqual(StoriesPresenter.sections(rows, now: 99).new.first?.meta, "2 updates · 0 min ago")
+        XCTAssertEqual(StoriesPresenter.sections(rows, now: 100).viewed.first?.meta, "1 update · 0 min ago")
+        XCTAssertTrue(StoriesPresenter.sections(rows, now: 200).isEmpty)
+    }
+
+    func testMinuteHourBoundaryAndFutureTimestamp() {
+        XCTAssertEqual(StoriesPresenter.age(timestamp: 0, now: 3_599_999), "59 min ago")
+        XCTAssertEqual(StoriesPresenter.age(timestamp: 0, now: 3_600_000), "1 h ago")
+        XCTAssertEqual(StoriesPresenter.age(timestamp: 1, now: 0), "0 min ago")
+    }
+
+    private func update(_ timestamp: Int64, viewed: Bool = false) -> StoryUpdate {
+        StoryUpdate(timestamp: timestamp, expiresAt: 1000, viewed: viewed)
+    }
+
+    private func row(_ id: String, group: Bool = false, updates: [StoryUpdate]) -> StoryListRow {
+        StoryListRow(id: id, name: id, isGroup: group, tintIndex: 0, updates: updates)
+    }
+}

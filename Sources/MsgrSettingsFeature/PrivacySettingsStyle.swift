@@ -50,7 +50,7 @@ enum PrivacySettingsStyle {
     static let chevronSize = MsgrMetric.settingsChevronSize
     static let chevronForeground = MsgrColor.muted
 
-    // MARK: Row footer (MSGR-20.5-IOS: In-app sounds)
+    // MARK: Row footer (MSGR-20.5-IOS: In-app sounds; MSGR-23.3-IOS: Stories' "Share and view stories")
 
     static let footerFace = MsgrFont.bodyRegular
     static let footerSize = MsgrMetric.captionSize

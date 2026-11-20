@@ -24,7 +24,7 @@ XCODE_PACKAGE_FLAGS = -disableAutomaticPackageResolution -onlyUsePackageVersions
 # MsgrDesign.swiftmodule built hours before they landed. `uitest` removes them first; the build re-emits whichever
 # this configuration really produces there.
 PACKAGE_MODULES := MsgrCore MsgrDesign MsgrAPI MsgrSecurity MsgrRegistration MsgrStorage MsgrProtocol \
-	MsgrChatsFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrNotificationService MsgrAppShell
+	MsgrChatsFeature MsgrStoriesFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrNotificationService MsgrAppShell
 SIM_PRODUCTS = $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator
 # Extra `xcodebuild test-without-building` arguments for `make uitest-run`, e.g. an -only-testing selection
 # (scripts/call-history-evidence.sh). Empty for the gate: every test runs. The result bundle is UITEST_RESULT

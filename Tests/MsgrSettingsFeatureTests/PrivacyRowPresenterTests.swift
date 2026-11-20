@@ -18,8 +18,8 @@ final class PrivacyRowPresenterTests: XCTestCase {
         ])
     }
 
-    /// MSGR-5.13-IOS adds Generate link previews after Typing indicators (thirteen rows).
-    func testThirteenRowsInArtboardOrder() {
+    /// MSGR-5.13-IOS adds Generate link previews; MSGR-23.3-IOS adds Stories after Default timer (fourteen rows).
+    func testFourteenRowsInArtboardOrder() {
         let rows = sections.flatMap(\.rows)
         XCTAssertEqual(rows.map(\.label), [
             "Username",
@@ -29,6 +29,7 @@ final class PrivacyRowPresenterTests: XCTestCase {
             "Typing indicators",
             "Generate link previews",
             "Default timer for new chats",
+            "Stories",
             "App lock",
             "Block screenshots",
             "Always relay calls",
@@ -38,7 +39,7 @@ final class PrivacyRowPresenterTests: XCTestCase {
         ])
         let expectedIdentifiers = PrivacyRowKind.allCases.map { "privacy-row-\($0.rawValue)" }
         XCTAssertEqual(rows.map(\.accessibilityIdentifier), expectedIdentifiers)
-        XCTAssertEqual(sections.map(\.rows.count), [3, 4, 3, 3])
+        XCTAssertEqual(sections.map(\.rows.count), [3, 5, 3, 3])
     }
 
     /// MSGR-5.13-IOS: the switch reads the stored choice, on by default.
@@ -62,7 +63,7 @@ final class PrivacyRowPresenterTests: XCTestCase {
         }.map(\.kind)
         XCTAssertEqual(
             toggles,
-            [.readReceipts, .typingIndicators, .linkPreviews, .appLock, .blockScreenshots, .relayCalls]
+            [.readReceipts, .typingIndicators, .linkPreviews, .stories, .appLock, .blockScreenshots, .relayCalls]
         )
         XCTAssertEqual(
             rows.filter(\.showsChevron).map(\.kind),

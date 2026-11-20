@@ -1,5 +1,11 @@
 # msgr-ios
 
+MSGR-23.3-IOS adds `MsgrStoriesFeature`: the live Stories list over encrypted storage, with shared design tokens,
+individual 24-hour expiry, and a default-on Privacy switch. It depends only on Core, Design and Storage;
+Signal receipt remains in Protocol and lifecycle composition in AppShell. Compose and viewer actions are disabled
+until their follow-up tickets. See [the wire contract](docs/content-schema.md#stories-msgr-233-ios) and
+[the proof map](docs/msgr-23-3-ios-stories-proof.md) for the storage/privacy boundaries and focused checks.
+
 The native iOS app for **msgr**, a Signal-style end-to-end-encrypted private messenger. Swift 6,
 SwiftUI, Observation, Swift Concurrency; all message cryptography via LibSignalClient (the
 `jonathan132c/libsignal-client-swift` wrapper, pinned `exact: "0.105.0"`); the local database is encrypted at rest

@@ -77,6 +77,9 @@ public final class PrivacySettingsModel {
     @ObservationIgnored private let appLock: AppLockController?
     @ObservationIgnored private let discoverability: (any DiscoverabilitySetting)?
     @ObservationIgnored private let deviceListing: (any DeviceListing)?
+    /// The stored preferences could not be read: `preferences` is the fail-closed fallback (Stories Off), which must
+    /// never be written back — a whole-struct save would store Stories Off and clear every story.
+    @ObservationIgnored private var loadFailed = false
     @ObservationIgnored private let inAppSounds: (any InAppSoundsStoring)?
 
     /// `appLock` is the shell's one controller (nil: the switch just stores the preference, as in previews);
@@ -107,11 +110,13 @@ public final class PrivacySettingsModel {
             hasDiscoverabilityChoice = try store.loadDiscoverabilityChoice() != nil
         } catch {
             preferences = .defaults
+            preferences.stories = false
             failure = .couldNotLoad
+            loadFailed = true
         }
     }
 
-    /// The four sections and thirteen rows the screen draws.
+    /// The four sections and fourteen rows the screen draws.
     public var sections: [PrivacySection] {
         PrivacyRowPresenter.sections(
             preferences: preferences, account: account, hasDiscoverabilityChoice: hasDiscoverabilityChoice
@@ -136,6 +141,10 @@ public final class PrivacySettingsModel {
     /// "Generate link previews" (MSGR-5.13-IOS): whether the composer offers Generate preview at all.
     public func setLinkPreviews(_ isOn: Bool) {
         update { $0.linkPreviews = isOn }
+    }
+
+    public func setStories(_ isOn: Bool) {
+        update { $0.stories = isOn }
     }
 
     public func setBlockScreenshots(_ isOn: Bool) {
@@ -311,12 +320,17 @@ public final class PrivacySettingsModel {
         pinConfirmation = ""
     }
 
-    /// Applies `change`, saves, and reverts on a failed save.
+    /// Applies `change`, saves, and reverts on a failed save. After a failed load nothing is saved: the fallback is not
+    /// what is stored, so the change is refused and the screen keeps saying it could not read the settings.
     private func update(_ change: (inout PrivacyPreferences) -> Void) {
         let previous = preferences
         var next = preferences
         change(&next)
         guard next != previous else { return }
+        guard !loadFailed else {
+            failure = .couldNotLoad
+            return
+        }
         preferences = next
         do {
             try store.save(next)

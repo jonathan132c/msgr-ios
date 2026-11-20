@@ -9,6 +9,7 @@
     import MsgrSecurity
     import MsgrSettingsFeature
     import MsgrStorage
+    import MsgrStoriesFeature
 
     /// DEBUG builds only: lets a UI test pick the app's keychain with a launch argument, so it can show registration
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
@@ -268,6 +269,9 @@
             try seedOnboarding(into: database, arguments: arguments)
             // MSGR-19.2-IOS: the banner fixture's visual captures may turn Block screenshots off.
             try UITestInAppBanner.seedScreenshotPreference(into: database, arguments: arguments)
+            if isActive(arguments: arguments), arguments.contains("-msgr-ui-test-stories") {
+                try StoriesFixture.seed(into: database)
+            }
             return database
         }
 
@@ -289,7 +293,7 @@
                 guard (try? CredentialStore(keychain: keychain).saveForUITests(credential: credential)) != nil else {
                     preconditionFailure("the UI-test registration could not be seeded")
                 }
-                if arguments.contains("-msgr-ui-test-in-app-banner") {
+                if arguments.contains("-msgr-ui-test-in-app-banner") || arguments.contains("-msgr-ui-test-stories") {
                     guard (try? InAppBannerUITestRelay.installIdentity(in: keychain)) != nil else {
                         preconditionFailure("the encrypted banner fixture identity could not be seeded")
                     }

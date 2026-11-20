@@ -6,6 +6,7 @@ import MsgrProtocol
 import MsgrRegistration
 import MsgrSecurity
 import MsgrSettingsFeature
+import MsgrStoriesFeature
 import SwiftUI
 
 /// The app shell's root view and launch router: registration while the Keychain holds no complete registration, the
@@ -68,6 +69,8 @@ public struct ShellView: View {
     @State private var appLock: AppLockController?
     @State private var privacy: PrivacySettingsModel?
     @State private var expiryJob: ExpiryJob?
+    @State private var stories: StoriesModel?
+    @State private var storyExpiryJob: StoryExpiryJob?
     @State private var foregroundStarted = false
     @State private var registrationInstallation = RegistrationInstallation()
     /// An invite link being joined (MSGR-6.3-IOS), shown as a banner over the tabs.
@@ -79,6 +82,9 @@ public struct ShellView: View {
     /// The onboarding gate (MSGR-4.19-IOS): while it blocks, onboarding shows instead of the tabs.
     @State private var onboarding: OnboardingGate?
     @Environment(\.scenePhase) private var scenePhase
+    var uiTestStoriesEnabled: Bool { // Privacy's Stories toggle (MSGR-23.3-IOS), for ShellView+UITest's probe.
+        privacy?.preferences.stories ?? false
+    }
 
     /// `callMedia` is the app target's WebRTC peer-connection factory (MsgrCalls, iOS only, MSGR-8.3-IOS); without one
     /// a call cannot create its peer connection. `callVideo` is the same stack's video renderers (MSGR-8.4-IOS);
@@ -114,6 +120,9 @@ public struct ShellView: View {
             _expiryJob = State(initialValue: expiry)
             _calls = State(initialValue: environment.makeCalls(credential: credential))
             _callHistory = State(initialValue: environment.makeCallHistory())
+            let stories = environment.makeStories()
+            _stories = State(initialValue: stories)
+            _storyExpiryJob = State(initialValue: environment.makeStoryExpiryJob(stories: stories))
         }
     }
 
@@ -163,7 +172,8 @@ public struct ShellView: View {
                             makeLinkedDevices: linkedDevicesFactory,
                             makeSecureBackups: secureBackupsFactory,
                             callHistory: callHistory,
-                            inAppBanner: delivery?.inAppBanner
+                            inAppBanner: delivery?.inAppBanner,
+                            stories: stories
                         )
                         .overlay(alignment: .top) {
                             if let groupJoin {
@@ -200,6 +210,7 @@ public struct ShellView: View {
                     DeliveryHub.lifecycle.background(close: { _ in true }, stop: {})
                 }
                 expiryJob?.deactivate()
+                storyExpiryJob?.deactivate()
             default:
                 break
             }
@@ -258,6 +269,10 @@ public struct ShellView: View {
         chatList = nil
         expiryJob?.deactivate()
         expiryJob = nil
+        stories?.stop()
+        stories = nil
+        storyExpiryJob?.deactivate()
+        storyExpiryJob = nil
         appLock = nil
         privacy = nil
         calls = nil
@@ -299,6 +314,8 @@ public struct ShellView: View {
         expiryJob = expiry
         calls = environment.makeCalls(credential: credential)
         callHistory = environment.makeCallHistory()
+        stories = environment.makeStories()
+        storyExpiryJob = environment.makeStoryExpiryJob(stories: stories)
         route = .registered(credential)
         setup?.start()
         activateServices()
@@ -313,9 +330,13 @@ public struct ShellView: View {
             { preKeySetup?.rotateIfNeeded() },
             { delivery?.foreground() },
             { expiryJob?.activate() },
+            { storyExpiryJob?.activate() },
         ])
     }
+}
 
+/// The registered screens' factories, kept outside the struct body so it stays within SwiftLint's type_body_length.
+extension ShellView {
     /// Invite links (MSGR-6.3-IOS): `<base>/g/<linkId>` joins the group (`POST /groups/join/{linkId}`) for the
     /// registered credential; a pending answer shows "Waiting for an admin to approve". Other URLs are ignored.
     private func openInviteLink(_ url: URL) {
@@ -328,10 +349,7 @@ public struct ShellView: View {
             groupJoin = await environment.joinGroup(linkId: linkId, credential: credential)
         }
     }
-}
 
-/// The registered screens' factories, kept outside the struct body so it stays within SwiftLint's type_body_length.
-extension ShellView {
     /// The Username screen (MSGR-4.9-IOS) for the registered credential, tied to the Privacy screen's model so its
     /// Username row follows; nil before registration.
     private var usernameFactory: UsernameFactory? {

@@ -42,7 +42,7 @@ targets:
     dependencies:
       - package: Msgr
         products:
-          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrConversationFeature, MsgrCallFeature, MsgrNotificationService, MsgrAppShell]
+          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrStoriesFeature, MsgrConversationFeature, MsgrCallFeature, MsgrNotificationService, MsgrAppShell]
       # MSGR-8.3-IOS: the WebRTC peer connections the shell's call coordinator drives (ShellView(callMedia:)).
       - target: MsgrCalls
       # MsgrCalls loads this dynamic runtime; the application must embed and sign it itself.
@@ -211,7 +211,7 @@ targets:
         # MsgrStorage / MsgrProtocol / MsgrCore: AttachmentFileProtectionTests (MSGR-5.5-IOS) reads back the iOS file
         # protection and backup exclusion of a received attachment. MsgrAPI: BackgroundAttachmentTransportTests pins
         # the iOS-only background session's bounded timeouts.
-        products: [MsgrAppShell, MsgrDesign, MsgrSecurity, MsgrStorage, MsgrProtocol, MsgrCore, MsgrAPI, MsgrSettingsFeature]
+        products: [MsgrAppShell, MsgrDesign, MsgrSecurity, MsgrStorage, MsgrProtocol, MsgrCore, MsgrAPI, MsgrSettingsFeature, MsgrStoriesFeature]
     settings:
       base:
         SWIFT_VERSION: "6.0"

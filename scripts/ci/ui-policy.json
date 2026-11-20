@@ -24,6 +24,15 @@
   "features": [
     {
       "paths": [
+        "Sources/MsgrStoriesFeature/**",
+        "Sources/MsgrDesign/StoryMetrics.swift",
+        "Sources/MsgrAppShell/*Stories*.swift",
+        "Sources/MsgrAppShell/Story*.swift"
+      ],
+      "tests": ["MsgrUITests/StoriesUITests", "MsgrUITests/PrivacyUITests", "MsgrAppTests/StoriesRenderTests"]
+    },
+    {
+      "paths": [
         "UITests/MsgrUITests/ConversationTree.swift",
         "UITests/MsgrUITests/Conversation*Screen.swift"
       ],

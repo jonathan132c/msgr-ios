@@ -42,6 +42,7 @@ import MsgrStorage
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
 ///   produce the same bytes for the same document. One exception: `nicknameSync` (MSGR-18.5-IOS) is written in its
 ///   contract's own key order `v, kind, timestamp, peerAci, nickname` (ContentDocument+Nickname.swift).
+///   Stories also preserve Android's committed field order (ContentDocument+Story.swift).
 /// - Decoding is tolerant: any key order, unknown fields ignored. It never throws: a document that is not valid JSON,
 ///   has `v != 1`, an unknown `kind`, or a known kind with a missing / mistyped field decodes to `.unsupported`, which
 ///   the receiver stores as an Unsupported system row instead of dropping it.
@@ -96,6 +97,8 @@ public enum ContentDocument: Equatable, Sendable {
     indirect case sentSync(destinationAci: String, timestamp: Int64, content: ContentDocument)
     /// One call-signaling step (MSGR-8.3-IOS): handed to the call coordinator, never stored as a message.
     case call(CallContent)
+    /// A receive-only story, never applied as a conversation message.
+    case story(Story)
     /// A linked device asks the primary for the initial linked-device state (MSGR-7.4-IOS).
     case snapshotRequest(timestamp: Int64)
     /// One consecutive byte range of the initial linked-device state (MSGR-7.4-IOS), see `SnapshotChunk`.
@@ -107,6 +110,9 @@ public enum ContentDocument: Equatable, Sendable {
 
     /// The canonical bytes (see the type's invariants). `.unsupported` is never sent; it encodes as `{"v":1}`.
     public func encoded() -> Data {
+        if case let .story(story) = self {
+            return story.encoded()
+        }
         // MSGR-18.5-IOS: the one kind whose contract fixes its key order (ContentDocument+Nickname.swift).
         if case let .accountState(.nicknameSync(timestamp, peerAci, nickname)) = self {
             return Self.nicknameSyncBytes(timestamp: timestamp, peerAci: peerAci, nickname: nickname)
@@ -122,9 +128,16 @@ public enum ContentDocument: Equatable, Sendable {
     }
 
     /// The document `data` holds; never throws (see the type's invariants).
+    /// Every other kind is parsed once: the story decoder runs only for `kind == "story"`.
     public static func decode(_ data: Data) -> ContentDocument {
-        guard let wire = try? JSONDecoder().decode(Wire.self, from: data) else { return .unsupported(timestamp: nil) }
-        return wire.document
+        guard let wire = try? JSONDecoder().decode(Wire.self, from: data) else {
+            // A story the Wire shape cannot hold still keeps its own timestamp in the unsupported row.
+            guard let header = try? JSONDecoder().decode(StoryHeader.self, from: data), header.kind == "story" else {
+                return .unsupported(timestamp: nil)
+            }
+            return decodeStory(data, timestamp: header.timestamp)
+        }
+        return wire.kind == "story" ? decodeStory(data, timestamp: wire.timestamp) : wire.document
     }
 }
 
@@ -208,7 +221,7 @@ extension ContentDocument {
                 kind = "timerUpdate"
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
-            case .reaction, .edit, .pin, .sentSync, .snapshotRequest, .snapshotChunk, .accountState:
+            case .reaction, .edit, .pin, .sentSync, .snapshotRequest, .snapshotChunk, .accountState, .story:
                 setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
@@ -257,6 +270,9 @@ extension ContentDocument {
                 ContentDocument.setLinkedState(document, on: &self)
             case let .accountState(state):
                 ContentDocument.setAccountState(state, on: &self)
+            case .story:
+                // Stories have their own strict decoder and ordered writer; they cannot be nested in sentSync.
+                kind = "story"
             default:
                 break
             }
@@ -367,33 +383,6 @@ extension ContentDocument {
                   key.count == ContentDocument.profileKeyLength
             else { return nil }
             return key
-        }
-    }
-}
-
-/// The quote and target value types, kept out of the enum body for its length limit (MSGR-7.4-IOS moved them).
-public extension ContentDocument {
-    /// The quoted message a text refers to.
-    struct Quote: Codable, Equatable, Sendable {
-        public let timestamp: Int64
-        public let authorAci: String
-        public let text: String
-
-        public init(timestamp: Int64, authorAci: String, text: String) {
-            self.timestamp = timestamp
-            self.authorAci = authorAci
-            self.text = text
-        }
-    }
-
-    /// The message a reaction or pin refers to: its content timestamp and its author's aci (lowercase UUID).
-    struct Target: Equatable, Sendable {
-        public let timestamp: Int64
-        public let authorAci: String
-
-        public init(timestamp: Int64, authorAci: String) {
-            self.timestamp = timestamp
-            self.authorAci = authorAci
         }
     }
 }

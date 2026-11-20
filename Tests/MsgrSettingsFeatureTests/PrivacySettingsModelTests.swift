@@ -15,6 +15,19 @@ final class PrivacySettingsModelTests: XCTestCase {
         PrivacySettingsModel(store: store, registrationLock: lock, appLock: appLock)
     }
 
+    func testStoriesSavesAndFailedSaveKeepsPreviousTabChoice() {
+        let store = InMemoryPreferences()
+        let model = makeModel(store: store)
+        XCTAssertTrue(model.preferences.stories)
+        model.setStories(false)
+        XCTAssertFalse(store.current.stories)
+        XCTAssertEqual(model.sections.flatMap(\.rows).first { $0.kind == .stories }?.valueText, "Off")
+        store.failSaves()
+        model.setStories(true)
+        XCTAssertFalse(model.preferences.stories)
+        XCTAssertEqual(model.failure, .couldNotSave)
+    }
+
     func testEachSwitchSavesImmediately() {
         let store = InMemoryPreferences()
         let model = makeModel(store: store)

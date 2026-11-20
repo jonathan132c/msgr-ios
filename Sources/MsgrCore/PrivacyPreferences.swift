@@ -35,6 +35,8 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
     /// explicit Generate preview tap is the per-message consent to fetch, and nothing is ever fetched without it. A
     /// reader that cannot read the stored choice treats it as OFF (no fetch).
     public var linkPreviews: Bool
+    /// Share and view stories. Off also clears stories atomically with the persisted receive gate.
+    public var stories: Bool
 
     public init(
         readReceipts: Bool,
@@ -46,8 +48,10 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
         registrationLockOn: Bool = false,
         findByNumber: FindByNumber = .everyone,
         defaultTimerSeconds: Int = DisappearingTimer.off,
-        linkPreviews: Bool = true
+        linkPreviews: Bool = true,
+        stories: Bool = true
     ) {
+        self.stories = stories
         self.linkPreviews = linkPreviews
         self.readReceipts = readReceipts
         self.typingIndicators = typingIndicators

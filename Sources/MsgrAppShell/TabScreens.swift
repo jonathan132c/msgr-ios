@@ -2,6 +2,7 @@ import MsgrChatsFeature
 import MsgrConversationFeature
 import MsgrDesign
 import MsgrSettingsFeature
+import MsgrStoriesFeature
 import SwiftUI
 
 /// Builds the conversation screen's model for a conversation id (`AppEnvironment.makeConversation`).
@@ -214,12 +215,16 @@ public struct CallsView: View {
     }
 }
 
-/// The Stories tab. Placeholder until the MSGR-10.4-XREPO spike decides stories.
+/// Source-compatible shell export; the implementation lives in MsgrStoriesFeature.
 public struct StoriesView: View {
-    public init() {}
+    private let model: StoriesModel?
+
+    public init(model: StoriesModel? = nil) {
+        self.model = model
+    }
 
     public var body: some View {
-        PlaceholderScreen(title: "Stories", identifier: "stories")
+        MsgrStoriesFeature.StoriesView(model: model)
     }
 }
 

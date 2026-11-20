@@ -2,6 +2,7 @@ import MsgrChatsFeature
 import MsgrDesign
 import MsgrSettingsFeature
 import MsgrStorage
+import MsgrStoriesFeature
 import SwiftUI
 
 /// The four-tab navigation the Main artboard's bottom bar shows (design/msgr/Main.dc.html) — Chats, Calls, Stories,
@@ -29,16 +30,20 @@ struct MainTabView: View {
     /// The Calls tab's call history (MSGR-8.8-IOS); nil shows the empty state.
     var callHistory: CallHistoryModel?
     var inAppBanner: InAppBannerModel?
+    var stories: StoriesModel?
     @State private var appearedConversation: String?
     @State private var selection: MsgrTab = .chats
     @State private var chatPath: [ChatsRoute] = []
+    /// Held here, not in the tab: the Stories switch changes `visibleTabs`, which rebuilds the TabView (`.id`).
+    @State private var settingsPath: [SettingsRoute] = []
 
     var body: some View {
         TabView(selection: $selection) {
-            ForEach(MsgrTab.allCases) { tab in
+            ForEach(visibleTabs) { tab in
                 tab.screen(
                     chatList: chatList,
                     chatPath: $chatPath,
+                    settingsPath: $settingsPath,
                     makeConversation: makeConversation,
                     privacy: privacy,
                     makeUsername: makeUsername,
@@ -47,6 +52,7 @@ struct MainTabView: View {
                     makeLinkedDevices: makeLinkedDevices,
                     makeSecureBackups: makeSecureBackups,
                     callHistory: callHistory,
+                    stories: stories,
                     onConversationVisibility: { id, visible in
                         if visible {
                             appearedConversation = id
@@ -55,7 +61,7 @@ struct MainTabView: View {
                         }
                     }
                 )
-                .background(TabBarIdentifiers())
+                .background(TabBarIdentifiers(tabs: visibleTabs))
                 .tabItem {
                     // SwiftUI re-applies each tab's accessibility properties after launch (iOS 26), replacing a
                     // `TabBarIdentifiers` stamp with the symbol name unless the label carries the identifier itself.
@@ -65,7 +71,14 @@ struct MainTabView: View {
                 .tag(tab)
             }
         }
+        // MSGR-23.3-IOS: changing the ForEach's tab set in place leaves the surviving selected tab's content blank
+        // (the Privacy screen the Stories switch sits on disappeared). A new tab set is a new TabView instead; the
+        // selection and both navigation paths live here, so it reopens exactly where the user was.
+        .id(visibleTabs)
         .tint(MsgrColor.accent)
+        .onChange(of: visibleTabs, initial: true) { _, tabs in
+            selection = MsgrTab.repairedSelection(selection, visible: tabs)
+        }
         .onChange(of: visibleConversationID, initial: true) { _, id in
             guard let inAppBanner else { return }
             var context = inAppBanner.context
@@ -101,6 +114,10 @@ struct MainTabView: View {
               id == appearedConversation else { return nil }
         return id
     }
+
+    private var visibleTabs: [MsgrTab] {
+        MsgrTab.visible(storiesEnabled: privacy?.preferences.stories ?? true)
+    }
 }
 
 /// The bottom bar's tabs, in the design's order. `accessibilityIdentifier` is stable for UI tests; it reaches
@@ -110,6 +127,14 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     case calls
     case stories
     case settings
+
+    static func visible(storiesEnabled: Bool) -> [MsgrTab] {
+        allCases.filter { storiesEnabled || $0 != .stories }
+    }
+
+    static func repairedSelection(_ selection: MsgrTab, visible: [MsgrTab]) -> MsgrTab {
+        visible.contains(selection) ? selection : .chats
+    }
 
     var id: String {
         rawValue
@@ -142,6 +167,7 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
     func screen(
         chatList: ChatListModel?,
         chatPath: Binding<[ChatsRoute]> = .constant([]),
+        settingsPath: Binding<[SettingsRoute]> = .constant([]),
         makeConversation: ConversationFactory?,
         privacy: PrivacySettingsModel?,
         makeUsername: UsernameFactory?,
@@ -150,6 +176,7 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         makeLinkedDevices: LinkedDevicesFactory? = nil,
         makeSecureBackups: SecureBackupsFactory? = nil,
         callHistory: CallHistoryModel? = nil,
+        stories: StoriesModel? = nil,
         onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
     ) -> some View {
         switch self {
@@ -159,7 +186,7 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
                 onConversationVisibility: onConversationVisibility
             )
         case .calls: CallsView(model: callHistory)
-        case .stories: StoriesView()
+        case .stories: StoriesView(model: stories)
         case .settings:
             SettingsView(
                 privacy: privacy,
@@ -167,7 +194,8 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
                 makeProfile: makeProfile,
                 makeNotifications: makeNotifications,
                 makeLinkedDevices: makeLinkedDevices,
-                makeSecureBackups: makeSecureBackups
+                makeSecureBackups: makeSecureBackups,
+                path: settingsPath
             )
         }
     }
