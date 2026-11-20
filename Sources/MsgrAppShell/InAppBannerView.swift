@@ -93,7 +93,7 @@ struct InAppBannerView: View {
                     .inAppBannerFrame("handle")
                     .padding(.bottom, Metric.handleBottom).accessibilityHidden(true).allowsHitTesting(false)
             }
-            .overlay(alignment: .bottomLeading) { timerLine }
+            .overlay(alignment: .bottomLeading) { timerLine.padding(.bottom, Metric.border) }
             .background(Style.surface)
             .clipShape(RoundedRectangle(cornerRadius: Metric.corner))
             .overlay {
