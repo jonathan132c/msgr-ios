@@ -135,6 +135,11 @@ public enum BackupSetupPresenter {
     }
 
     public static let doneLabel = "Done"
+    public static let applyTierLabel = "Apply backup tier"
+
+    public static func activeTierLabel(_ tier: BackupTier) -> String {
+        tier == .paid ? "Current tier: All media" : "Current tier: Free"
+    }
 
     // MARK: Back up now (MSGR-9.4-IOS)
 
@@ -142,6 +147,10 @@ public enum BackupSetupPresenter {
     public static let backingUpLabel = "Backing up…"
     public static let lastBackupLabel = "Last backup"
     public static let neverBackedUp = "Never"
+
+    public static func mediaProgress(_ progress: BackupMediaProgress) -> String {
+        "Media saved: \(progress.completed) of \(progress.required)"
+    }
 
     /// The Last backup row's value: the formatted time, or "Never" before the first backup.
     public static func lastBackupValue(_ formatted: String?) -> String {

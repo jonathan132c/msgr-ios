@@ -19,6 +19,7 @@ public final class BackupNowModel {
     public private(set) var failure: BackupNowError?
     /// Whether a run is in flight.
     public private(set) var isWorking = false
+    public private(set) var mediaProgress: BackupMediaProgress?
 
     /// Called after a successful run (set by `BackupSetupModel`).
     @ObservationIgnored var onSucceeded: @MainActor () -> Void = {}
@@ -47,6 +48,7 @@ public final class BackupNowModel {
     /// Reads the recorded last success (on appear).
     public func load() async {
         lastSuccess = await runner.lastSuccess()
+        mediaProgress = await runner.mediaProgress()
     }
 
     /// Runs one backup: success updates Last backup and tells the setup model; a failure keeps Last backup as it was.
@@ -60,8 +62,10 @@ public final class BackupNowModel {
             lastSuccess = try await runner.runBackup()
         } catch {
             failure = error
+            mediaProgress = await runner.mediaProgress()
             return false
         }
+        mediaProgress = await runner.mediaProgress()
         onSucceeded()
         return true
     }

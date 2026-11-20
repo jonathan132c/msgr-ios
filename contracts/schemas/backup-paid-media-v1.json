@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Paid backup content-document attachment pointer",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "attachmentId",
+    "key",
+    "nonce",
+    "digest",
+    "size",
+    "contentType",
+    "viewOnce"
+  ],
+  "properties": {
+    "attachmentId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "key": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "x-decodedBytes": 32
+    },
+    "nonce": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "x-decodedBytes": 12
+    },
+    "digest": {
+      "type": "string",
+      "contentEncoding": "base64",
+      "x-decodedBytes": 32
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "contentType": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fileName": {
+      "type": "string"
+    },
+    "duration": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "viewOnce": {
+      "const": false
+    },
+    "width": {
+      "type": "integer"
+    },
+    "height": {
+      "type": "integer"
+    }
+  },
+  "x-objectFormat": "12-byte nonce || chunked-aead-v1(plaintext)",
+  "x-digest": "SHA-256 of whole nonce-prefixed object",
+  "x-keyDerivation": "HKDF-SHA256(archiveKey, empty salt, UTF-8 msgr-backup-media:<attachmentId>, 32 bytes)",
+  "x-vectors": "../vectors/backup-paid-media-v1.json"
+}

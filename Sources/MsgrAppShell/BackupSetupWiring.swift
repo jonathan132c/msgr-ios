@@ -11,8 +11,8 @@ typealias SecureBackupsFactory = @MainActor () -> BackupSetupModel
 
 /// Secure-backup enrollment (MSGR-9.3-IOS) over MsgrProtocol's `BackupEnroller`: derive the keys from the confirmed
 /// recovery key, `PUT /backups/auth` (no device credential — a backup belongs to the recovery key, not the account),
-/// write `backupId` / `backupAuthKey` / `backupArchiveKey` to the Keychain only after a 2xx, then store the tier intent
-/// and `pendingFirstBackup` on the encrypted preferences row. If that last write fails the three Keychain items are
+/// activate the tier, write derived keys only after both requests succeed, then store intent, confirmed tier and
+/// `pendingFirstBackup` on the encrypted preferences row. If that last write fails the three Keychain items are
 /// deleted again, so a setup that reports failure leaves nothing that reads as enabled. The Settings feature sees only
 /// the recovery key it showed and a payload-free error; this shell never touches a derived key.
 struct LiveBackupEnrolling: BackupEnrolling {
@@ -28,13 +28,39 @@ struct LiveBackupEnrolling: BackupEnrolling {
             throw .failed
         }
         do throws(BackupEnrollmentFailure) {
-            try await BackupEnroller(client: client, keychain: keychain).enroll(key) {
-                try preferences.writeBackupSetup(StoredBackupSetup(state: .pendingFirstBackup, tierIntent: tier))
+            try await BackupEnroller(client: client, keychain: keychain).enroll(key, tier: tier) { granted in
+                try preferences.writeBackupSetup(StoredBackupSetup(
+                    state: .pendingFirstBackup, tierIntent: tier, activeTier: granted
+                ))
             }
         } catch {
             throw .failed
         }
         await BackupSetupModel.configurationChanged()
+    }
+}
+
+/// Configured-tier activation uses enrollment's serialization without replacing the stored recovery material.
+struct LiveBackupTierChanging: BackupTierChanging {
+    let database: LaunchDatabase
+    let keychain: any KeychainStoring
+    let client: MsgrClient
+
+    func changeTier(to tier: BackupTier) async throws(BackupEnrollError) -> BackupTier {
+        do {
+            let preferences = try PreferencesStore(database: database.database())
+            let prior = try preferences.readBackupSetup()
+            guard prior.state != .off else { throw BackupEnrollError.failed }
+            let granted = try await BackupEnroller(client: client, keychain: keychain).activateTier(tier) { granted in
+                let current = try preferences.readBackupSetup()
+                guard current.state != .off else { throw BackupEnrollError.failed }
+                try preferences.writeBackupSetup(StoredBackupSetup(
+                    state: current.state, tierIntent: tier, activeTier: granted
+                ))
+            }
+            await BackupSetupModel.configurationChanged()
+            return granted
+        } catch { throw .failed }
     }
 }
 
@@ -52,12 +78,43 @@ struct LiveBackupRunning: BackupRunning {
     /// Where each run's protected temp directory is made (and deleted again).
     let workDirectory: URL
     var now: BackupRequestSigner.Clock = BackupRequestSigner.systemClock
+    var attachments = EncryptedAttachmentStore()
+    var attachmentClient: MsgrClient?
 
     func lastSuccess() async -> Date? {
         guard let opened = try? database.database(),
               let milliseconds = try? PreferencesStore(database: opened).readBackupLastSuccess()
         else { return nil }
         return Self.date(milliseconds)
+    }
+
+    func mediaProgress() async -> BackupMediaProgress? {
+        guard let opened = try? database.database(),
+              let setup = try? PreferencesStore(database: opened).readBackupSetup(), setup.activeTier == .paid,
+              let keys = try? BackupEnroller.storedKeys(in: keychain) else { return nil }
+        let store = BackupMediaStore(database: opened)
+        var cursor: Int64 = 0
+        var required = Set<String>()
+        var completed = Set<String>()
+        do {
+            while true {
+                // One read per page: the page carries each row's acknowledgement joined in, as `prepare` reads it.
+                let page = try store.eligible(after: cursor, backupID: keys.backupId)
+                if page.isEmpty {
+                    break
+                }
+                for row in page {
+                    let uuid = row.attachmentID.flatMap { UUID(uuidString: $0)?.uuidString.lowercased() }
+                    let id = uuid ?? "missing-\(row.rowID)"
+                    required.insert(id)
+                    if uuid != nil, row.completion?.plaintextLength == row.size {
+                        completed.insert(id)
+                    }
+                    cursor = row.rowID
+                }
+            }
+        } catch { return nil }
+        return BackupMediaProgress(completed: completed.count, required: required.count)
     }
 
     func runBackup() async throws(BackupNowError) -> Date {
@@ -74,7 +131,11 @@ struct LiveBackupRunning: BackupRunning {
             transport: transport,
             localAci: localAci,
             workDirectory: workDirectory,
-            now: now
+            now: now,
+            paidProvider: BackupPaidMediaProvider(
+                database: opened, attachments: attachments, client: client, attachmentClient: attachmentClient,
+                transport: transport, now: now
+            )
         )
         do throws(BackupRunFailure) {
             return try await Self.date(runner.run())
@@ -145,18 +206,48 @@ extension AppEnvironment {
             formatter.dateFormat = "d MMM yyyy, HH:mm"
             return formatter.string(from: date)
         }
+
+        @MainActor
+        private static func scriptedBackupSetup(
+            onStateChanged: @escaping @MainActor (BackupState) -> Void
+        ) -> BackupSetupModel? {
+            guard UITestLaunchMode.isActive(), !UITestBackupPaidFixture.isActive else { return nil }
+            if let runs = uiTestBackupRuns {
+                return BackupSetupModel(
+                    enroller: PrivacySettingsFixture.BackupService(),
+                    pasteboard: recoveryKeyPasteboard(), printer: recoveryKeyPrinter(),
+                    readState: { .configured(uiTestBackupState) },
+                    backupNow: BackupNowModel(runner: runs, formatDate: { uiTestBackupDate($0) }),
+                    onStateChanged: { state in
+                        uiTestBackupState = state
+                        onStateChanged(state)
+                    }
+                )
+            }
+            return BackupSetupModel(
+                enroller: PrivacySettingsFixture.BackupService(fails: uiTestBackupsFails()),
+                pasteboard: recoveryKeyPasteboard(), printer: recoveryKeyPrinter(),
+                makeKey: { PrivacySettingsFixture.recoveryKey },
+                pickGroups: { PrivacySettingsFixture.confirmationGroups },
+                onStateChanged: onStateChanged
+            )
+        }
     #endif
 
     /// Back up now's model for `localAci`'s account (MSGR-9.4-IOS) over `LiveBackupRunning`.
     @MainActor
-    func makeBackupNow(localAci: String) -> BackupNowModel {
+    func makeBackupNow(
+        localAci: String, credential: DeviceCredential? = nil, backupClient: MsgrClient? = nil
+    ) -> BackupNowModel {
         BackupNowModel(runner: LiveBackupRunning(
             database: database,
             keychain: keychain,
-            client: MsgrClient(baseURL: baseURL),
+            client: backupClient ?? backupAPI ?? MsgrClient(baseURL: baseURL),
             transport: attachmentTransport,
             localAci: localAci,
-            workDirectory: LiveBackupRunning.defaultWorkDirectory
+            workDirectory: LiveBackupRunning.defaultWorkDirectory,
+            attachments: attachmentStore,
+            attachmentClient: credential.map { MsgrClient(baseURL: baseURL, credential: $0) }
         ))
     }
 
@@ -195,43 +286,60 @@ extension AppEnvironment {
     /// MSGR-9.4-IOS: with the registered `localAci` the configured screen offers Back up now (`makeBackupNow`); a
     /// Back up now UI-test launch shows the configured screen over the scripted runs.
     @MainActor
-    func makeBackupSetup(privacy: PrivacySettingsModel, localAci: String? = nil) -> BackupSetupModel {
+    func makeBackupSetup(
+        privacy: PrivacySettingsModel,
+        localAci: String? = nil,
+        credential: DeviceCredential? = nil,
+        backupClient: MsgrClient? = nil
+    ) -> BackupSetupModel {
         let onStateChanged: @MainActor (BackupState) -> Void = { [weak privacy] state in
             privacy?.setBackupState(state)
         }
         #if DEBUG
-            if UITestLaunchMode.isActive(), let runs = Self.uiTestBackupRuns {
-                return BackupSetupModel(
-                    enroller: PrivacySettingsFixture.BackupService(),
-                    pasteboard: Self.recoveryKeyPasteboard(),
-                    printer: Self.recoveryKeyPrinter(),
-                    readState: { .configured(Self.uiTestBackupState) },
-                    backupNow: BackupNowModel(runner: runs, formatDate: { Self.uiTestBackupDate($0) }),
-                    onStateChanged: { state in
-                        Self.uiTestBackupState = state
-                        onStateChanged(state)
-                    }
-                )
-            }
-            if UITestLaunchMode.isActive() {
-                return BackupSetupModel(
-                    enroller: PrivacySettingsFixture.BackupService(fails: Self.uiTestBackupsFails()),
-                    pasteboard: Self.recoveryKeyPasteboard(),
-                    printer: Self.recoveryKeyPrinter(),
-                    makeKey: { PrivacySettingsFixture.recoveryKey },
-                    pickGroups: { PrivacySettingsFixture.confirmationGroups },
-                    onStateChanged: onStateChanged
-                )
+            if let scripted = Self.scriptedBackupSetup(onStateChanged: onStateChanged) {
+                return scripted
             }
         #endif
         return BackupSetupModel(
-            enroller: LiveBackupEnrolling(database: database, keychain: keychain, client: MsgrClient(baseURL: baseURL)),
+            enroller: LiveBackupEnrolling(
+                database: database, keychain: keychain,
+                client: backupClient ?? backupAPI ?? MsgrClient(baseURL: baseURL)
+            ),
             pasteboard: Self.recoveryKeyPasteboard(),
             printer: Self.recoveryKeyPrinter(),
+            makeKey: Self.backupRecoveryKey,
+            pickGroups: Self.backupConfirmationGroups,
             readState: { backupSetupAvailability() },
-            backupNow: localAci.map { makeBackupNow(localAci: $0) },
+            backupNow: localAci.map {
+                makeBackupNow(localAci: $0, credential: credential, backupClient: backupClient)
+            },
+            tierChanging: LiveBackupTierChanging(
+                database: database, keychain: keychain,
+                client: backupClient ?? backupAPI ?? MsgrClient(baseURL: baseURL)
+            ),
+            readActiveTier: { try? PreferencesStore(database: database.database()).readBackupSetup().activeTier },
+            readTierIntent: { try? PreferencesStore(database: database.database()).readBackupSetup().tierIntent },
             onStateChanged: onStateChanged
         )
+    }
+
+    private static func backupRecoveryKey() throws -> RecoveryKey {
+        #if DEBUG
+            if UITestBackupPaidFixture.isActive {
+                return PrivacySettingsFixture.recoveryKey
+            }
+        #endif
+        return try RecoveryKey.generate()
+    }
+
+    @MainActor
+    private static func backupConfirmationGroups() -> [Int] {
+        #if DEBUG
+            if UITestBackupPaidFixture.isActive {
+                return PrivacySettingsFixture.confirmationGroups
+            }
+        #endif
+        return BackupSetupModel.randomGroups()
     }
 
     private static func recoveryKeyPasteboard() -> any RecoveryKeyPasteboard {

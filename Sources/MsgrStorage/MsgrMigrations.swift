@@ -339,6 +339,9 @@ extension MsgrMigrations {
         // MSGR-20.5-IOS: the In-app sounds switch, appended after every shipped migration (so after
         // v20_nicknames).
         registerInAppSounds(&migrator)
+        // MSGR-9.5-IOS: the confirmed backup provider + paid media upload accounting, appended after every shipped
+        // migration (so after v20_nicknames).
+        registerBackupPaidMedia(&migrator)
     }
 }
 
@@ -377,5 +380,6 @@ extension MsgrMigrations {
         "v19_backup_last_success",
         "v20_nicknames",
         "v21_in_app_sounds",
+        "v21_backup_paid_media",
     ]
 }

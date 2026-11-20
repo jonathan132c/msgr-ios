@@ -19,6 +19,18 @@ presenter. The low-priority announcement requests polite speech. Actual VoiceOve
 The card follows the left phone pane of `design/msgr/InAppNotification.dc.html`, through additive `MsgrDesign` tokens.
 The close artwork remains 36 pt in a 44 pt target. The overlay has its own `msgrSensitiveBar` registration.
 
+## Timer border follow-up — MSGR-11.160-IOS
+
+The bottom-leading timer overlay is inset vertically by `Metric.border` (1 pt). Its full 2 pt accent band sits above
+the opaque inside border; its horizontal progress width and the card's rounded clipping are preserved.
+`testTimerLineRetainsTwoVisiblePointsAboveBorder` uses the existing encrypted relay and stationary hand clock with
+system Reduce Motion off and screenshot blocking off. It waits for relay completion, measured entry completion and
+full/half timer-width geometry before capturing each phase. At three interior columns it checks contiguous accent
+rows for 2 pt of visible thickness (within one physical pixel), followed by a distinct 1 pt border. It also rejects
+indistinguishable reference colors, checks the rounded corners for accent leakage and the half-progress tail for
+surface color. Screenshot scale is derived from physical image width and app bounds. Screenshots and JSON with card
+bounds, scale, per-column sampled colors, row indices/counts and measured heights are retained as xcresult attachments.
+
 ## Automated proof inputs
 
 The DEBUG-only `-msgr-ui-test-in-app-banner` launch opts into real Signal identities/sessions and sender-key group

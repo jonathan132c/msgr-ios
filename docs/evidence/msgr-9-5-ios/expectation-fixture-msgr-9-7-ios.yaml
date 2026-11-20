@@ -1,0 +1,94 @@
+# Expectation fixture only: MSGR-9.7-IOS has no implemented downstream registration.
+key: MSGR-9.7-IOS
+exposes: []
+dependsOn:
+- name: msgr-ios-backup-paid-media-v1
+  requires:
+    fields:
+    - reencrypt
+    - open
+    - prepare
+    - pointers
+    - mediaKey
+    - failure
+    - attachment.attachmentId
+    - attachment.key
+    - attachment.nonce
+    - attachment.digest
+    - attachment.size
+    - attachment.contentType
+    - attachment.fileName
+    - attachment.duration
+    - attachment.viewOnce
+    - attachment.width
+    - attachment.height
+    wire:
+      reencrypt:
+        name: reencrypt
+        nullable: false
+        optional: false
+      open:
+        name: open
+        nullable: false
+        optional: false
+      prepare:
+        name: prepare
+        nullable: false
+        optional: false
+      pointers:
+        name: pointers
+        nullable: false
+        optional: false
+      mediaKey:
+        name: mediaKey
+        nullable: false
+        optional: false
+      failure:
+        name: BackupPaidMediaFailure
+        nullable: false
+        optional: false
+        enum: [sourceUnavailable, downloadFailed, digestMismatch, authenticationFailed, uploadFailed, accountingFailed]
+      attachment.attachmentId:
+        name: attachmentId
+        nullable: false
+        optional: false
+      attachment.key:
+        name: key
+        nullable: false
+        optional: false
+      attachment.nonce:
+        name: nonce
+        nullable: false
+        optional: false
+      attachment.digest:
+        name: digest
+        nullable: false
+        optional: false
+      attachment.size:
+        name: size
+        nullable: false
+        optional: false
+      attachment.contentType:
+        name: contentType
+        nullable: false
+        optional: false
+      attachment.fileName:
+        name: fileName
+        nullable: false
+        optional: true
+      attachment.duration:
+        name: duration
+        nullable: false
+        optional: true
+      attachment.viewOnce:
+        name: viewOnce
+        nullable: false
+        optional: false
+      attachment.width:
+        name: width
+        nullable: false
+        optional: true
+      attachment.height:
+        name: height
+        nullable: false
+        optional: true

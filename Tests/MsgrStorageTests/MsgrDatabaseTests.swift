@@ -52,6 +52,8 @@ private let shippedMigrationOrder = [
     "v20_nicknames",
     // MSGR-20.5-IOS: the In-app sounds switch, appended after every shipped migration.
     "v21_in_app_sounds",
+    // MSGR-9.5-IOS: the confirmed backup provider + paid media accounting, appended after every shipped migration.
+    "v21_backup_paid_media",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {
