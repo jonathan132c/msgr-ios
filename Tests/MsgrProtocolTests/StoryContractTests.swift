@@ -33,4 +33,23 @@ final class StoryContractTests: XCTestCase {
             }
         }
     }
+
+    /// MSGR-23.14-IOS: the send side is declared — the interface MSGR-23.3-IOS depends on, envelope type `story`, and
+    /// every shared vector the one serializer reproduces byte for byte.
+    func testDeclaredSendContractExposesTheStoryDocumentTheReceiveSideRequires() throws {
+        let root = StoryFixture.root
+        let send = try String(contentsOf: root.appendingPathComponent("contracts/msgr-23-14-ios.yaml"), encoding: .utf8)
+        let receive = try String(
+            contentsOf: root.appendingPathComponent("contracts/msgr-23-3-ios.yaml"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(send.contains("key: MSGR-23.14-IOS"))
+        XCTAssertTrue(send.contains("exposes:\n- name: content-document-story"))
+        XCTAssertTrue(receive.contains("- name: content-document-story"), "the receive side depends on it")
+        XCTAssertTrue(send.contains("envelopeType: story"))
+        XCTAssertTrue(send.contains("MessageSender+StoryPost.swift"))
+        for vector in try StoryFixture.vectors() {
+            XCTAssertTrue(send.contains(vector.id), vector.id)
+        }
+    }
 }

@@ -114,33 +114,7 @@ extension AppEnvironment {
     }
 
     private func makeStoryReplies(credential: DeviceCredential?, client: MsgrClient?) -> StoryReplySender {
-        #if DEBUG
-            if UITestLaunchMode.isActive() {
-                return StoryReplySender(resolve: nil)
-            }
-        #endif
-        guard let credential else { return StoryReplySender(resolve: nil) }
-        let database = database
-        let keychain = keychain
-        let baseURL = baseURL
-        let preferences = preferences
-        let profiles = profiles
-        let transport = attachmentTransport
-        let attachmentStore = attachmentStore
-        return StoryReplySender {
-            let opened = try database.database()
-            return MessageSender(
-                store: MsgrSignalProtocolStore(database: opened, keychain: keychain),
-                messages: MessageStore(
-                    database: opened, attachmentFiles: EncryptedAttachmentFileRemover(store: attachmentStore)
-                ),
-                client: client ?? MsgrClient(baseURL: baseURL, credential: credential),
-                preferences: { preferences.current() },
-                localProfileKey: { profiles.localProfileKey(for: credential) },
-                transport: transport,
-                attachmentStore: attachmentStore
-            )
-        }
+        StoryReplySender(resolve: storyMessageSender(credential: credential, client: client))
     }
 
     private func makeStoryMedia(credential: DeviceCredential?, client: MsgrClient?) -> StoryMediaSource {
