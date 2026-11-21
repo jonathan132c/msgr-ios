@@ -48,6 +48,8 @@ enum BackupTaskRegistration {
                     return
                 }
                 let run = Task { await handler.handle() }
+                // MSGR-11.169-IOS: the cancel reaches the runner's archive build too (the writer checks it at
+                // every page boundary), so `setTaskCompleted` follows the expiry promptly, not after the build.
                 task.setExpirationHandler { run.cancel() }
                 let outcome = await run.value
                 task.setTaskCompleted(success: outcome.completedSuccessfully)
