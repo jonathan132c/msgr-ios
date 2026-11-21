@@ -14,7 +14,9 @@ protocol BackupRestoring: Sendable {
 /// `MsgrClient` for the signed backup routes (a fresh install restores the recovery key's backup, never an account's),
 /// the process's attachment object transport for the presigned GETs, the encrypted attachment store, and — for the free
 /// tier's relay pointers only — the newly registered device's credential. `localAci` is that credential's aci, so the
-/// archive's own messages are restored as outgoing. Nothing here touches the Keychain, a session or a prekey.
+/// archive's own messages are restored as outgoing. `claims` are the process's ONE attachment download claims
+/// (`AppEnvironment.attachmentDownloads`), so the shell's downloader skips the pointers the media pass reserved.
+/// Nothing here touches the Keychain, a session or a prekey.
 struct LiveBackupRestoring: BackupRestoring {
     let database: LaunchDatabase
     let client: MsgrClient
@@ -23,6 +25,7 @@ struct LiveBackupRestoring: BackupRestoring {
     let relayClient: MsgrClient?
     let localAci: String
     let workDirectory: URL
+    let claims: AttachmentDownloadClaims
 
     func restore(_ key: RecoveryKey) async throws(BackupRestoreFailure) -> BackupMediaRestore? {
         let opened: MsgrDatabase
@@ -33,9 +36,13 @@ struct LiveBackupRestoring: BackupRestoring {
         }
         let outcome = try await BackupRestorer(
             database: opened, client: client, transport: transport, attachments: attachments,
-            relayClient: relayClient, workDirectory: workDirectory
+            relayClient: relayClient, workDirectory: workDirectory, claims: claims
         ).restore(recoveryKey: key, localAci: localAci)
-        return outcome.pointers > 0 ? outcome.media : nil
+        guard outcome.pointers > 0 else {
+            outcome.media.releaseReservation()
+            return nil
+        }
+        return outcome.media
     }
 }
 
@@ -49,7 +56,8 @@ extension AppEnvironment {
             attachments: attachmentStore,
             relayClient: MsgrClient(baseURL: baseURL, credential: credential),
             localAci: credential.aci,
-            workDirectory: LiveBackupRunning.defaultWorkDirectory
+            workDirectory: LiveBackupRunning.defaultWorkDirectory,
+            claims: attachmentDownloads
         )
     }
 

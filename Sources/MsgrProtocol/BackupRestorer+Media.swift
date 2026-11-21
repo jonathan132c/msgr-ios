@@ -34,7 +34,14 @@ public struct BackupMediaRestoreReport: Equatable, Sendable {
 ///   is fetched like a received file (`EncryptedAttachmentStore.ingest`, digest verified before decrypting); a 404 —
 ///   the relay no longer holds it — marks it unavailable. Without one, or on a transient failure, it stays `pending`.
 /// - A file that cannot come back is `failed`, never deleted with its message: restored text is never lost to media.
-/// - Cancellation stops the pass; what it did not reach stays `pending`. Nothing here logs.
+/// - The restored rows are also what the regular `AttachmentDownloader` selects (pending, incoming, with a transport
+///   key), so the pass shares the process's `AttachmentDownloadClaims`: `BackupRestorer.restore` RESERVES every
+///   restored pointer (`reserve()`) before it returns — before registration continues and the shell's downloader can
+///   start — and the pass releases each one once it decided it. The downloader therefore never fetches a paid backup
+///   object as a relay attachment (whose 404 would fail the row), nor a free one a second time.
+/// - Cancellation stops the pass; what it did not reach stays `pending` and every reservation is released, so the
+///   downloader picks it up. A pass that is never run releases its reservation in `releaseReservation()` (or when the
+///   last copy is dropped). Nothing here logs.
 public struct BackupMediaRestore: Sendable {
     let tier: BackupTier
     let keys: BackupKeys
@@ -44,17 +51,54 @@ public struct BackupMediaRestore: Sendable {
     let attachments: EncryptedAttachmentStore
     let relayClient: MsgrClient?
     let now: BackupRequestSigner.Clock
+    let reservation: BackupMediaReservation
 
-    /// Restores every pending pointer, oldest message first.
+    init(
+        tier: BackupTier,
+        keys: BackupKeys,
+        database: MsgrDatabase,
+        client: MsgrClient,
+        transport: any AttachmentObjectTransport,
+        attachments: EncryptedAttachmentStore,
+        relayClient: MsgrClient?,
+        now: @escaping BackupRequestSigner.Clock,
+        claims: AttachmentDownloadClaims
+    ) {
+        self.tier = tier
+        self.keys = keys
+        self.database = database
+        self.client = client
+        self.transport = transport
+        self.attachments = attachments
+        self.relayClient = relayClient
+        self.now = now
+        reservation = BackupMediaReservation(claims: claims)
+    }
+
+    /// Claims every restored pointer still pending in the shared download claims, synchronously; the pass works on
+    /// exactly these. Called by `BackupRestorer.restore` right after the import.
+    func reserve() {
+        guard let pending = try? MessageStore(database: database).pendingRestoredPointers() else { return }
+        reservation.reserve(pending)
+    }
+
+    /// Releases every pointer this pass still holds without fetching anything (the pass will not run).
+    public func releaseReservation() {
+        reservation.releaseAll()
+    }
+
+    /// Restores every reserved pointer, oldest message first.
     @discardableResult
     public func run() async -> BackupMediaRestoreReport {
         let store = MessageStore(database: database)
         var report = BackupMediaRestoreReport()
-        guard let pending = try? store.pendingRestoredPointers() else { return report }
+        let pending = reservation.take()
+        defer { reservation.releaseAll() }
         for record in pending {
             if Task.isCancelled {
                 break
             }
+            defer { reservation.release(record) }
             let outcome = switch tier {
             case .paid: await paid(record)
             case .free: await free(record)
@@ -180,6 +224,68 @@ public struct BackupMediaRestore: Sendable {
             return .unavailable
         } catch {
             return .deferred
+        }
+    }
+}
+
+/// The restored pointers one media pass holds in the shared `AttachmentDownloadClaims`. A lock, not an actor: the
+/// reservation is taken synchronously inside `restore`. Whatever is still held when the last copy goes is released.
+final class BackupMediaReservation: @unchecked Sendable {
+    private let lock = NSLock()
+    private let claims: AttachmentDownloadClaims
+    private var records: [AttachmentRecord] = []
+    private var held: Set<String> = []
+
+    init(claims: AttachmentDownloadClaims) {
+        self.claims = claims
+    }
+
+    deinit {
+        for key in held {
+            claims.release(key)
+        }
+    }
+
+    private static func key(_ record: AttachmentRecord) -> String {
+        AttachmentDownloadClaims.key(messageID: record.messageID, position: record.position)
+    }
+
+    /// Claims each of `pending` (a pointer another pass holds right now is left to it).
+    func reserve(_ pending: [AttachmentRecord]) {
+        lock.withLock {
+            for record in pending {
+                let key = Self.key(record)
+                guard !held.contains(key), claims.claim(key, ignoringCooldown: true) else { continue }
+                held.insert(key)
+                records.append(record)
+            }
+        }
+    }
+
+    /// The reserved records, handed out once.
+    func take() -> [AttachmentRecord] {
+        lock.withLock {
+            defer { records = [] }
+            return records
+        }
+    }
+
+    func release(_ record: AttachmentRecord) {
+        let key = Self.key(record)
+        lock.withLock {
+            if held.remove(key) != nil {
+                claims.release(key)
+            }
+        }
+    }
+
+    func releaseAll() {
+        lock.withLock {
+            for key in held {
+                claims.release(key)
+            }
+            held = []
+            records = []
         }
     }
 }

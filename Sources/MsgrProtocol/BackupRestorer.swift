@@ -65,10 +65,12 @@ public struct BackupRestorer: Sendable {
     private let relayClient: MsgrClient?
     private let workDirectory: URL
     private let now: BackupRequestSigner.Clock
+    private let claims: AttachmentDownloadClaims
 
     /// `client` needs no credential (backup routes never carry one). `relayClient` is the device-authenticated client
     /// the free tier's pointers are fetched through (nil: they stay `pending` for the regular attachment downloader).
-    /// `workDirectory` holds each restore's protected run directory.
+    /// `workDirectory` holds each restore's protected run directory. `claims` are the process's shared attachment
+    /// download claims, in which the media pass reserves the restored pointers before `restore` returns.
     public init(
         database: MsgrDatabase,
         client: MsgrClient,
@@ -76,7 +78,8 @@ public struct BackupRestorer: Sendable {
         attachments: EncryptedAttachmentStore,
         relayClient: MsgrClient? = nil,
         workDirectory: URL,
-        now: @escaping BackupRequestSigner.Clock = BackupRequestSigner.systemClock
+        now: @escaping BackupRequestSigner.Clock = BackupRequestSigner.systemClock,
+        claims: AttachmentDownloadClaims = AttachmentDownloadClaims()
     ) {
         self.database = database
         self.client = client
@@ -85,6 +88,7 @@ public struct BackupRestorer: Sendable {
         self.relayClient = relayClient
         self.workDirectory = workDirectory
         self.now = now
+        self.claims = claims
     }
 
     /// Restores the backup `recoveryKey` opens into this store; `localAci` is this account's aci, so the archive's
@@ -119,15 +123,18 @@ public struct BackupRestorer: Sendable {
         let staging = runDirectory.appendingPathComponent("records", isDirectory: false)
         let summary = try stage(downloaded, archiveKey: keys.archiveKey, to: staging)
         let counts = try importStaged(staging, summary: summary, localAci: localAci.lowercased())
+        let media = BackupMediaRestore(
+            tier: summary.tier, keys: keys, database: database, client: client, transport: transport,
+            attachments: attachments, relayClient: relayClient, now: now, claims: claims
+        )
+        // Before returning, so before registration continues and the shell's attachment downloader can start.
+        media.reserve()
         return BackupRestoreOutcome(
             tier: summary.tier,
             conversations: counts.conversations,
             messages: counts.messages,
             pointers: counts.pointers,
-            media: BackupMediaRestore(
-                tier: summary.tier, keys: keys, database: database, client: client, transport: transport,
-                attachments: attachments, relayClient: relayClient, now: now
-            )
+            media: media
         )
     }
 

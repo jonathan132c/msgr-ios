@@ -356,8 +356,16 @@ refused (`.busy`) attempt sweeps nothing.
   checked — streamed from the downloaded file one chunk at a time, never the whole object in memory; any failure is
   `failed` (unavailable), never lost text.
 
+The restored rows are also what the regular `AttachmentDownloader` selects, so the pass shares the process's ONE
+`AttachmentDownloadClaims` (`AppEnvironment.attachmentDownloads`): `restore` reserves every restored pointer before it
+returns — before registration continues and the shell's downloader can start — and the pass releases each one once it
+decided it (all of them when it stops or is cancelled; a pass that never runs releases its reservation). The downloader
+never fetches a paid object as a relay attachment, whose 404 would fail the row, nor a free one twice; a free pointer the
+pass left `pending` is the downloader's once released.
+
 Pinned by `BackupReaderTests`, `BackupAndroidFixtureTests`, `BackupRestorerTests`, `BackupRestoreRoundTripTests`
-(archives from the production free and paid coordinators), `BackupRestorePaidMediaTests`, `MessageStoreRestoreTests`,
+(archives from the production free and paid coordinators), `BackupRestorePaidMediaTests`,
+`BackupRestoreMediaClaimsTests`, `MessageStoreRestoreTests`,
 `BackupRestoreRoutesTests`, `RegistrationRestoreWiringTests`, `RegistrationRestorePresenterTests` and
 `RegistrationRestoreUITests` (`-msgr-ui-test-backups restore-success|restore-wrong-key`, a scripted service that accepts
 only the vector key). `Tests/Fixtures/backup-archive-android-v1.bin` + `.jsonl` is the Android-shape twin of the iOS
