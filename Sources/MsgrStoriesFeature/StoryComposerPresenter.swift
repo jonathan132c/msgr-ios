@@ -43,6 +43,27 @@ enum StoryComposerPresenter {
         "story-composer-audience-group-\(groupID)"
     }
 
+    // MARK: MSGR-23.16-IOS: custom lists
+
+    static let newList = "New custom list"
+    static let newListSubtitle = "Choose exactly who sees it"
+    static let listNameLabel = "List name"
+    static let listNamePlaceholder = "Close friends"
+    static let listPeople = "People"
+    static let listSave = "Save"
+    static let listNoPeople = "No one to add yet. Stories reach people you have a chat with."
+    static let listSaveFailed = "Couldn't save this list."
+
+    /// A custom list row's subtitle: "Custom list · 2 people" ("1 person" for one).
+    static func listSubtitle(memberCount: Int) -> String {
+        "Custom list · \(memberCount == 1 ? "1 person" : "\(memberCount) people")"
+    }
+
+    /// A custom list row's identifier: `story-composer-audience-list-<list id>`.
+    static func listIdentifier(_ listID: String) -> String {
+        "story-composer-audience-list-\(listID)"
+    }
+
     /// The chip's text: the link without its scheme.
     static func linkChip(_ link: String) -> String {
         link.hasPrefix("https://") ? String(link.dropFirst("https://".count)) : link

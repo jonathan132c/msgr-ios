@@ -34,6 +34,16 @@ final class StoryComposerPresenterTests: XCTestCase {
         )
     }
 
+    /// MSGR-23.16-IOS: a custom list row's subtitle (the artboard's "Custom list · 8 people") and identifier, and the
+    /// New custom list row's copy.
+    func testACustomListRowReadsCustomListAndItsPeopleCount() {
+        XCTAssertEqual(StoryComposerPresenter.listSubtitle(memberCount: 8), "Custom list · 8 people")
+        XCTAssertEqual(StoryComposerPresenter.listSubtitle(memberCount: 2), "Custom list · 2 people")
+        XCTAssertEqual(StoryComposerPresenter.listSubtitle(memberCount: 1), "Custom list · 1 person")
+        XCTAssertEqual(StoryComposerPresenter.listIdentifier("l1"), "story-composer-audience-list-l1")
+        XCTAssertEqual(StoryComposerPresenter.newList, "New custom list")
+    }
+
     func testTheSixBackgroundsAreTheArtboardsInOrderAndTheSharedVocabulary() {
         XCTAssertEqual(StoryComposerPresenter.swatches.map(\.name), ["Moss", "Ocean", "Plum", "Clay", "Ink", "Rose"])
         XCTAssertEqual(

@@ -139,7 +139,8 @@ struct StoryComposerSwatches: View {
 
 /// The Send to card: a radio group of My story / Everyone you have a chat with (the default) and, MSGR-23.15-IOS, one
 /// row per group, "<group name>" / "Group story · N members", each under a 1 pt line like the artboard's
-/// `border-top`. The custom-list rows are added by their own piece on this same card.
+/// `border-top`. MSGR-23.16-IOS: one row per custom list, "<list name>" / "Custom list · N people", between My story
+/// and the groups (the artboard's My story, Close friends, Tenants Union order), and a closing New custom list row.
 struct StoryComposerSendTo: View {
     let model: StoryComposerModel
 
@@ -155,6 +156,15 @@ struct StoryComposerSendTo: View {
             separator
             row(StoryComposerPresenter.myStory, subtitle: StoryComposerPresenter.myStorySubtitle, audience: .myStory)
                 .accessibilityIdentifier("story-composer-audience-my-story")
+            ForEach(model.lists) { list in
+                separator
+                row(
+                    list.name,
+                    subtitle: StoryComposerPresenter.listSubtitle(memberCount: list.memberCount),
+                    audience: .list(id: list.id)
+                )
+                .accessibilityIdentifier(StoryComposerPresenter.listIdentifier(list.id))
+            }
             ForEach(model.groups) { group in
                 separator
                 row(
@@ -164,6 +174,8 @@ struct StoryComposerSendTo: View {
                 )
                 .accessibilityIdentifier(StoryComposerPresenter.groupIdentifier(group.id))
             }
+            separator
+            newListRow
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Style.surface, in: RoundedRectangle(cornerRadius: Metric.cardRadius))
@@ -174,6 +186,34 @@ struct StoryComposerSendTo: View {
 
     private var separator: some View {
         Rectangle().fill(Style.line).frame(height: Metric.separator).accessibilityHidden(true)
+    }
+
+    /// MSGR-23.16-IOS: New custom list, the card's last row in the same row styling, a plus in the radio's place; it
+    /// opens the list editor and never changes the selection.
+    private var newListRow: some View {
+        Button { model.beginNewList() } label: {
+            HStack(spacing: Metric.rowGap) {
+                Image(systemName: "plus").resizable().scaledToFit()
+                    .frame(width: Metric.radioDot, height: Metric.radioDot)
+                    .foregroundStyle(Style.accent)
+                    .frame(width: Metric.radioSize, height: Metric.radioSize)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(StoryComposerPresenter.newList).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
+                    Text(StoryComposerPresenter.newListSubtitle).font(Style.rowSubtitleFont)
+                        .foregroundStyle(Style.muted)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Metric.cardPadding)
+            .frame(minHeight: Metric.rowMinHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(StoryComposerPresenter.newList)
+        .accessibilityHint(StoryComposerPresenter.newListSubtitle)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("story-composer-new-list")
     }
 
     /// One radio row; a tap selects `audience`.

@@ -2,10 +2,10 @@ import MsgrDesign
 import SwiftUI
 
 /// The "New text story" sheet (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS): Cancel and the Text segment, the
-/// canvas with Font style and Add link, the six backgrounds, Send to (My story and one row per group, MSGR-23.15-IOS),
-/// and the footer with Post. Every visual value goes through `StoryComposerStyle`, every string through
-/// `StoryComposerPresenter`. The Photo and Video segments and the custom-list rows are added, fully wired, by their own
-/// pieces.
+/// canvas with Font style and Add link, the six backgrounds, Send to (My story, one row per custom list and New custom
+/// list, MSGR-23.16-IOS, and one row per group, MSGR-23.15-IOS), and the footer with Post. Every visual value goes
+/// through `StoryComposerStyle`, every string through `StoryComposerPresenter`. The Photo and Video segments are added,
+/// fully wired, by their own piece.
 public struct StoryComposerView: View {
     @Bindable private var model: StoryComposerModel
     /// What the field shows; cut back to `StoryRules.maxBodyLength` as it is typed (a capped binding alone can leave
@@ -33,7 +33,15 @@ public struct StoryComposerView: View {
         }
         .background(StoryComposerStyle.background.ignoresSafeArea())
         .onAppear { draft = model.text }
-        .task { await model.loadGroups() }
+        .task {
+            await model.loadGroups()
+            await model.loadLists()
+        }
+        .sheet(
+            item: $model.listEditor,
+            onDismiss: { model.cancelNewList() },
+            content: { editor in StoryListEditorView(model: editor, onCancel: { model.cancelNewList() }) }
+        )
         .onChange(of: draft) { _, typed in
             let kept = model.updateText(typed)
             if kept != typed {

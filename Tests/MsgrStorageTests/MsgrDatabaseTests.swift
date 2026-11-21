@@ -58,6 +58,8 @@ private let shippedMigrationOrder = [
     "v21_stories",
     // MSGR-23.6-IOS: story replies and reactions, appended after every shipped migration.
     "v22_story_replies",
+    // MSGR-23.16-IOS: custom story lists, appended after every shipped migration.
+    "v23_story_lists",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {
