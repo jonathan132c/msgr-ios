@@ -300,3 +300,24 @@ final class StoryViewerUITests: XCTestCase {
         viewer.expectProbe("story-viewer-probe-fill", "0.50")
     }
 }
+
+// MARK: AC7 — the stage's VoiceOver actions
+
+@MainActor
+extension StoryViewerUITests {
+    /// The stage element itself carries the Previous story / Next story VoiceOver actions, and performing them (as
+    /// VoiceOver does, through the app's accessibility tree) moves the story like the taps.
+    func testThePreviousAndNextStoryActionsAreExposedOnTheStageAndMoveTheStory() {
+        let app = StoryViewerScreen.openStoriesTab(media: true)
+        let viewer = StoryViewerScreen(app: app)
+        viewer.open("Sam Ito")
+        viewer.expectStageLabel("Garden map")
+        viewer.performStageAction("Next story")
+        viewer.expectProbe("story-viewer-probe-actions", "Next story,Previous story")
+        viewer.expectStageLabel("Photo, Plot 14 at dawn")
+        viewer.performStageAction("Next story")
+        viewer.expectStageLabel("Video")
+        viewer.performStageAction("Previous story")
+        viewer.expectStageLabel("Photo, Plot 14 at dawn")
+    }
+}

@@ -55,6 +55,16 @@ struct StoryViewerScreen {
         button.tap()
     }
 
+    /// Performs the stage's VoiceOver custom action `name` ("Previous story" / "Next story") through the probe, which
+    /// walks the app's UIKit accessibility tree (XCUITest cannot perform a custom action), and waits for its outcome.
+    func performStageAction(_ name: String) {
+        let id = name == "Previous story" ? "story-viewer-probe-action-previous" : "story-viewer-probe-action-next"
+        let button = app.buttons[id]
+        XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard))
+        button.tap()
+        expectProbe("story-viewer-probe-action", "performed \(name)")
+    }
+
     func expectName(_ name: String) {
         expectLabel(element("story-viewer-name"), name)
     }

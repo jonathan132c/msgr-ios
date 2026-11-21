@@ -54,8 +54,40 @@
         let model: StoryViewerModel
         static let steps: [Int64] = [2000, 5000, 21000, 60001, 86_400_000]
         @State private var stepOnHold = false
+        @State private var stageActions = "none"
+        @State private var stageAction = "none"
 
         var body: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                actionControls
+                controls
+            }
+        }
+
+        /// AC7: performs the stage's Previous story / Next story VoiceOver action through UIKit's accessibility tree
+        /// (`UITestStoryStageActions`) and reads back the stage's action names and the outcome.
+        private var actionControls: some View {
+            HStack(spacing: 0) {
+                actionButton("prev", name: StoryViewerPresenter.previousStory, id: "story-viewer-probe-action-previous")
+                actionButton("next", name: StoryViewerPresenter.nextStory, id: "story-viewer-probe-action-next")
+                value(stageActions, id: "story-viewer-probe-actions")
+                value(stageAction, id: "story-viewer-probe-action")
+            }
+        }
+
+        private func actionButton(_ title: String, name: String, id: String) -> some View {
+            Button {
+                stageActions = UITestStoryStageActions.names()
+                stageAction = UITestStoryStageActions.perform(name)
+            } label: {
+                Text(title)
+                    .font(MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.captionSize))
+                    .frame(minWidth: MsgrMetric.minHitTarget, minHeight: MsgrMetric.minHitTarget)
+            }
+            .accessibilityIdentifier(id)
+        }
+
+        private var controls: some View {
             HStack(spacing: 0) {
                 Button { stepOnHold = true } label: {
                     Text("hold")
