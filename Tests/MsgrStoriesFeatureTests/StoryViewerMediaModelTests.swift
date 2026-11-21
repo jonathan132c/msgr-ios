@@ -81,8 +81,36 @@ final class StoryViewerMediaModelTests: XCTestCase {
         model.setConfirmingLink(false)
         XCTAssertTrue(rig.seams.openedLinks.isEmpty, "cancel hands nothing over")
         model.setConfirmingLink(true)
-        model.openLink()
+        model.openLink(url)
         XCTAssertEqual(rig.seams.openedLinks, [url])
         XCTAssertEqual(url.absoluteString, StoriesFixture.link)
+    }
+
+    /// MSGR-11.173-IOS: the story behind Open <host>? expires while the prompt is up, so the viewer moves on to the
+    /// photo; confirming still opens exactly the URL the prompt named, never one re-read from the new story.
+    func testConfirmingOpensThePromptedURLEvenAfterTheStoryMovedOn() async throws {
+        let rig = try XCTUnwrap(rig)
+        let model = try await rig.viewer(at: "Sam Ito")
+        let shown = try XCTUnwrap(model.current)
+        let prompted = try XCTUnwrap(StoryViewerPresenter.link(shown))
+        model.setConfirmingLink(true)
+        await rig.advance(shown.expiresAt - rig.clock.value, model)
+        XCTAssertNotEqual(model.current?.timestamp, shown.timestamp, "the linked story expired under the prompt")
+        XCTAssertNil(try StoryViewerPresenter.link(XCTUnwrap(model.current)))
+        model.openLink(prompted)
+        XCTAssertEqual(rig.seams.openedLinks, [prompted])
+        XCTAssertFalse(model.isConfirmingLink)
+    }
+
+    /// The https-only rule lives in the model too: a URL that is not https with a host opens nothing.
+    func testOpenLinkRefusesANonHTTPSURL() async throws {
+        let rig = try XCTUnwrap(rig)
+        let model = try await rig.viewer(at: "Sam Ito")
+        for raw in ["http://example.org/rally", "tel:+15551234567", "msgr://link", "https:///nohost"] {
+            model.setConfirmingLink(true)
+            try model.openLink(XCTUnwrap(URL(string: raw)))
+            XCTAssertFalse(model.isConfirmingLink, raw)
+        }
+        XCTAssertTrue(rig.seams.openedLinks.isEmpty, "no non-https URL reaches the browser seam")
     }
 }
