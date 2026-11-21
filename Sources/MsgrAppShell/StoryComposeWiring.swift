@@ -11,15 +11,27 @@ extension AppEnvironment {
     /// fail`) and never reaches the network; without a credential nothing is posted. The Send to card's groups are read
     /// from the shared database (`GroupStore.storyAudiences`), the same one the sender writes. `client` replaces the
     /// authenticated relay client (tests).
+    ///
+    /// MSGR-23.16-IOS: the custom lists live in the same database (`StoryListStore`): `lists` reads them, `listPeople`
+    /// / `createList` go through `StoryListPeople` (opaque handles), and a list post is `MessageSender.sendListStory`.
     func makeStoryComposeSeams(credential: DeviceCredential?, client: MsgrClient? = nil) -> StoryComposeSeams {
         let database = database
+        let makeLists: @Sendable () throws -> StoryListStore = { try StoryListStore(database: database.database()) }
+        let ownAci = credential?.aci ?? ""
         let sender = StoryPostSender(
             resolve: storyMessageSender(credential: credential, client: client),
-            makeGroups: { try GroupStore(database: database.database()) }
+            makeGroups: { try GroupStore(database: database.database()) },
+            makeLists: makeLists,
+            makeMessages: { try MessageStore(database: database.database()) },
+            ownAci: ownAci
         )
+        let people = StoryListPeople(ownAci: ownAci, makeLists: makeLists)
         return StoryComposeSeams(
             post: { payload in try await sender.post(payload) },
-            groups: { try await sender.groups() }
+            groups: { try await sender.groups() },
+            lists: { try await sender.lists() },
+            listPeople: { try await people.people() },
+            createList: { name, handles in try await people.createList(name: name, handles: handles) }
         )
     }
 
@@ -60,23 +72,42 @@ extension AppEnvironment {
 
 /// The composer's Post (MSGR-23.14-IOS) over ONE lazily built `MessageSender`: the payload becomes one text story,
 /// sent to My story by `MessageSender.sendStory` or — MSGR-23.15-IOS — to its group by `MessageSender.sendGroupStory`
-/// (one group send, never a 1:1 story envelope). With no sender (no credential) it throws; in a DEBUG UI-test launch it
-/// records (or scripts the failure of) the post in `UITestStoryPosts` and never reaches the network. It also answers
-/// the Send to card's groups off the main actor. Nothing here logs.
+/// (one group send, never a 1:1 story envelope) or — MSGR-23.16-IOS — to its custom list by
+/// `MessageSender.sendListStory` (the list's members still accepted and unblocked at post time). With no sender (no
+/// credential) it throws; in a DEBUG UI-test launch it records (or scripts the failure of) the post in
+/// `UITestStoryPosts` and never reaches the network. It also answers the Send to card's groups and lists off the main
+/// actor. Nothing here logs.
 actor StoryPostSender {
     private let resolve: (@Sendable () throws -> MessageSender)?
     private let makeGroups: @Sendable () throws -> GroupStore
+    private let makeLists: @Sendable () throws -> StoryListStore
+    private let makeMessages: @Sendable () throws -> MessageStore
+    private let ownAci: String
     private var sender: MessageSender?
 
-    init(resolve: (@Sendable () throws -> MessageSender)?, makeGroups: @escaping @Sendable () throws -> GroupStore) {
+    init(
+        resolve: (@Sendable () throws -> MessageSender)?,
+        makeGroups: @escaping @Sendable () throws -> GroupStore,
+        makeLists: @escaping @Sendable () throws -> StoryListStore,
+        makeMessages: @escaping @Sendable () throws -> MessageStore,
+        ownAci: String
+    ) {
         self.resolve = resolve
         self.makeGroups = makeGroups
+        self.makeLists = makeLists
+        self.makeMessages = makeMessages
+        self.ownAci = ownAci
     }
 
     func post(_ payload: StoryComposePayload) async throws {
         #if DEBUG
             if resolve == nil, UITestLaunchMode.isActive() {
-                try UITestStoryPosts.post(payload)
+                var recipients: [String]?
+                if case let .list(id) = payload.audience {
+                    guard let resolved = try listRecipients(id) else { throw StoryPostFailure.unavailable }
+                    recipients = resolved
+                }
+                try UITestStoryPosts.post(payload, listRecipients: recipients)
                 return
             }
         #endif
@@ -87,6 +118,9 @@ actor StoryPostSender {
         case let .group(id):
             let sender = try current()
             try await sender.sendGroupStory(text: text, link: payload.link, groupID: id, groups: makeGroups())
+        case let .list(id):
+            let sender = try current()
+            try await sender.sendListStory(text: text, link: payload.link, listID: id, lists: makeLists())
         }
     }
 
@@ -94,6 +128,21 @@ actor StoryPostSender {
     func groups() throws -> [StoryGroupAudience] {
         try makeGroups().storyAudiences()
     }
+
+    /// The stored custom lists (`StoryListStore.lists`).
+    func lists() throws -> [StoryListAudience] {
+        try makeLists().lists()
+    }
+
+    #if DEBUG
+        /// Who a post to `listID` reaches, resolved exactly as `MessageSender.sendListStory` does — the stored members,
+        /// then `MessageStore.storyAudience(limitedTo:excludingAci:)` — for the DEBUG UI-test recorder; nil for an
+        /// unknown list.
+        private func listRecipients(_ listID: String) throws -> [String]? {
+            guard let members = try makeLists().members(listID: listID) else { return nil }
+            return try makeMessages().storyAudience(limitedTo: members, excludingAci: ownAci)
+        }
+    #endif
 
     private func current() throws -> MessageSender {
         if let sender {

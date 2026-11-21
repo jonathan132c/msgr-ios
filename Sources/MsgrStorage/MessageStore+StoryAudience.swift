@@ -20,4 +20,13 @@ public extension MessageStore {
             )
         }
     }
+
+    /// MSGR-23.16-IOS: who a custom-list post goes to — `storyAudience(excludingAci:)`, the SAME accepted / unblocked
+    /// direct-conversation filter, intersected with the list's stored `acis` (any case). A member since blocked, now a
+    /// pending request, without a direct conversation, or this account itself is dropped here, at send time.
+    func storyAudience(limitedTo acis: [String], excludingAci ownAci: String) throws(MsgrStorageError) -> [String] {
+        let members = Set(acis.map { $0.lowercased() })
+        guard !members.isEmpty else { return [] }
+        return try storyAudience(excludingAci: ownAci).filter { members.contains($0) }
+    }
 }

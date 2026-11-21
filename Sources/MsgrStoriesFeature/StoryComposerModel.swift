@@ -4,8 +4,9 @@ import MsgrStorage
 import Observation
 
 /// The text-story composer (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS): what is typed, the font, background
-/// and optional link, the Send to selection (My story or one group, MSGR-23.15-IOS), and the post / discard flow. It
-/// posts ONLY through `StoryComposeSeams.post` and lists groups ONLY through `StoryComposeSeams.groups`.
+/// and optional link, the Send to selection (My story, one group, MSGR-23.15-IOS, or one custom list, MSGR-23.16-IOS),
+/// and the post / discard flow. It posts ONLY through `StoryComposeSeams.post` and lists groups and custom lists ONLY
+/// through `StoryComposeSeams.groups` / `lists`.
 ///
 /// Invariants: the text never holds more than `StoryRules.maxBodyLength` characters; Post is possible only while the
 /// text is not blank and no post is in flight; a failed post keeps text, font, background and link and shows
@@ -33,10 +34,14 @@ public final class StoryComposerModel: Identifiable {
     /// The Add link entry is up.
     public var isEnteringLink = false
     /// The Send to card's radio selection (MSGR-23.15-IOS): My story until a group row is chosen.
-    public private(set) var audience: StoryAudience = .myStory
+    public internal(set) var audience: StoryAudience = .myStory
     /// The groups the Send to card lists, one row each (MSGR-23.15-IOS); empty until `loadGroups` answers.
     public private(set) var groups: [StoryGroupAudience] = []
-    @ObservationIgnored private let seams: StoryComposeSeams
+    /// The custom lists the Send to card lists, one row each (MSGR-23.16-IOS); empty until `loadLists` answers.
+    public internal(set) var lists: [StoryListAudience] = []
+    /// The New custom list editor while it is up (MSGR-23.16-IOS, StoryComposerModel+Lists.swift).
+    public var listEditor: StoryListEditorModel?
+    @ObservationIgnored let seams: StoryComposeSeams
     @ObservationIgnored private let onClose: @MainActor () -> Void
 
     public init(seams: StoryComposeSeams, onClose: @escaping @MainActor () -> Void = {}) {
@@ -91,11 +96,16 @@ public final class StoryComposerModel: Identifiable {
         }
     }
 
-    /// Selects a Send to row: My story, or one of the listed groups (anything else is ignored). Radio semantics: the
-    /// selection is exactly one row.
+    /// Selects a Send to row: My story, or one of the listed groups or custom lists (anything else is ignored). Radio
+    /// semantics: the selection is exactly one row.
     public func selectAudience(_ selected: StoryAudience) {
-        if case let .group(id) = selected, !groups.contains(where: { $0.id == id }) {
-            return
+        switch selected {
+        case .myStory:
+            break
+        case let .group(id):
+            guard groups.contains(where: { $0.id == id }) else { return }
+        case let .list(id):
+            guard lists.contains(where: { $0.id == id }) else { return }
         }
         audience = selected
     }
