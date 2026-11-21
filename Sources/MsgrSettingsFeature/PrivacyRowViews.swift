@@ -137,15 +137,29 @@ struct InAppSoundsRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             PrivacyToggleRow(label: row.label, accessibilityIdentifier: row.accessibilityIdentifier, isOn: isOn)
-            Text(row.footer)
-                .font(PrivacySettingsStyle.font(PrivacySettingsStyle.footerFace, PrivacySettingsStyle.footerSize))
-                .foregroundStyle(PrivacySettingsStyle.footerForeground)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, PrivacySettingsStyle.screenPadding)
-                .padding(.bottom, PrivacySettingsStyle.footerBottomPadding)
-                .accessibilityIdentifier(row.footerAccessibilityIdentifier)
+            PrivacyRowFooter(text: row.footer, accessibilityIdentifier: row.footerAccessibilityIdentifier)
         }
+    }
+}
+
+/// A Privacy row's footer: static caption-face text under its row that wraps onto as many lines as it needs and
+/// keeps `footerBottomPadding` below it before the next row. The ONE footer drawing, shared by the In-app sounds
+/// row (MSGR-20.5-IOS) and the Stories row (MSGR-11.166-IOS), so the two can never drift apart again.
+struct PrivacyRowFooter: View {
+    let text: String
+    let accessibilityIdentifier: String
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Text(text)
+            .font(PrivacySettingsStyle.font(PrivacySettingsStyle.footerFace, PrivacySettingsStyle.footerSize))
+            .foregroundStyle(PrivacySettingsStyle.footerForeground)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, PrivacySettingsStyle.screenPadding)
+            .padding(.bottom, PrivacySettingsStyle.footerBottomPadding)
+            .accessibilityIdentifier(accessibilityIdentifier)
     }
 }
 

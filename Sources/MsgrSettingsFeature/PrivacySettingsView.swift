@@ -60,14 +60,7 @@ public struct PrivacySettingsView: View {
                         ForEach(section.rows) { row in
                             rowView(row)
                             if row.kind == .stories {
-                                Text("Share and view stories")
-                                    .font(PrivacySettingsStyle.font(
-                                        PrivacySettingsStyle.labelFace, PrivacySettingsStyle.footerSize
-                                    ))
-                                    .foregroundStyle(PrivacySettingsStyle.footerForeground)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.horizontal, PrivacySettingsStyle.screenPadding)
-                                    .accessibilityIdentifier("privacy-stories-footer")
+                                Self.storiesFooter
                             }
                         }
                         if section.id == InAppSoundsRow.followsSection, model.showsInAppSounds {
@@ -123,6 +116,12 @@ public struct PrivacySettingsView: View {
             onDismiss: { model.endPinEntry() },
             content: { RegistrationLockPinSheet(model: model) }
         )
+    }
+
+    /// The Stories row's footer, drawn by the same `PrivacyRowFooter` as the In-app sounds one (MSGR-11.166-IOS:
+    /// its earlier inline copy lacked that footer's wrapping and bottom padding).
+    static var storiesFooter: some View {
+        PrivacyRowFooter(text: "Share and view stories", accessibilityIdentifier: "privacy-stories-footer")
     }
 
     private var header: some View {
