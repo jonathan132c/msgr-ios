@@ -46,7 +46,7 @@ struct StoryAvatar: View {
             RoundedRectangle(cornerRadius: StoriesStyle.avatarRadius)
                 .fill(tint.background)
                 .padding(StoriesStyle.avatarInset)
-            Text(initials).font(StoriesStyle.nameFont).foregroundStyle(tint.foreground)
+            Text(initials).font(StoriesStyle.initialsFont).foregroundStyle(tint.foreground)
         }
         .frame(width: StoriesStyle.avatarSize, height: StoriesStyle.avatarSize)
     }
