@@ -32,4 +32,7 @@ public enum MsgrStoryMetric {
     public static let footerGap: CGFloat = 8
     public static let footerIcon: CGFloat = 16
     public static let footerLineSpacing: CGFloat = 3
+    /// MSGR-11.166-IOS: the largest point size the avatar tile's initials reach under Dynamic Type — the row-name
+    /// size they are drawn at, since the 56 pt tile cannot grow with them.
+    public static let initialsMaxSize: CGFloat = 16
 }

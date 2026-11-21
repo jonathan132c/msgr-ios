@@ -54,6 +54,13 @@ enum StoriesStyle {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: nameSize)
     }
 
+    static let initialsMaxSize = MsgrStoryMetric.initialsMaxSize
+    /// The avatar tile's initials: the row-name face, capped at `initialsMaxSize` so they stay inside the fixed tile
+    /// at every Dynamic Type size (MSGR-11.166-IOS). The row name itself keeps `nameFont` and scales freely.
+    static var initialsFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: nameSize, maximumSize: initialsMaxSize)
+    }
+
     static var captionFont: Font {
         MsgrFont.scaled(MsgrFont.bodyRegular, size: captionSize)
     }
