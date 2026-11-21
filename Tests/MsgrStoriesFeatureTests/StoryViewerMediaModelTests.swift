@@ -101,4 +101,16 @@ final class StoryViewerMediaModelTests: XCTestCase {
         XCTAssertEqual(rig.seams.openedLinks, [prompted])
         XCTAssertFalse(model.isConfirmingLink)
     }
+
+    /// The https-only rule lives in the model too: a URL that is not https with a host opens nothing.
+    func testOpenLinkRefusesANonHTTPSURL() async throws {
+        let rig = try XCTUnwrap(rig)
+        let model = try await rig.viewer(at: "Sam Ito")
+        for raw in ["http://example.org/rally", "tel:+15551234567", "msgr://link", "https:///nohost"] {
+            model.setConfirmingLink(true)
+            try model.openLink(XCTUnwrap(URL(string: raw)))
+            XCTAssertFalse(model.isConfirmingLink, raw)
+        }
+        XCTAssertTrue(rig.seams.openedLinks.isEmpty, "no non-https URL reaches the browser seam")
+    }
 }

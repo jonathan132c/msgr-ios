@@ -82,6 +82,11 @@ public enum StoryViewerPresenter {
         return URL(string: raw)
     }
 
+    /// Whether `url` may leave the app: the same https-with-a-host rule as `link(_:)`, re-checked at open time.
+    public static func isOpenable(_ url: URL) -> Bool {
+        StoryRules.isSecureLink(url.absoluteString)
+    }
+
     /// The confirmation before a link leaves the app: "Open <host>?".
     public static func openPrompt(for url: URL) -> String {
         "Open \(url.host() ?? url.absoluteString)?"
