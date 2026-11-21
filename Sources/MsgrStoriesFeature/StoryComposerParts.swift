@@ -1,0 +1,184 @@
+import MsgrDesign
+import SwiftUI
+
+private typealias Style = StoryComposerStyle
+private typealias Metric = MsgrStoryComposerMetric
+
+/// The 440 pt canvas: the centred text in the story's font on the selected background, Font style and Add link at the
+/// top right, and the link chip (or "Use an https link") under the text.
+struct StoryComposerCanvas: View {
+    let model: StoryComposerModel
+    @Binding var draft: String
+    let onAddLink: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            RoundedRectangle(cornerRadius: Metric.canvasRadius)
+                .fill(Style.canvasFill(model.background))
+                .accessibilityElement()
+                .accessibilityLabel(StoryComposerPresenter.canvasBackground)
+                .accessibilityValue(model.background)
+                .accessibilityIdentifier("story-composer-canvas")
+            VStack(spacing: Metric.linkChipTop) {
+                TextField(
+                    StoryComposerPresenter.canvas,
+                    text: $draft,
+                    prompt: Text(StoryComposerPresenter.placeholder).foregroundStyle(Style.placeholder),
+                    axis: .vertical
+                )
+                .font(Style.canvasFont(model.font))
+                .foregroundStyle(Style.canvasText)
+                .tint(Style.canvasText)
+                .lineSpacing(Style.canvasLineSpacing)
+                .multilineTextAlignment(.center)
+                .textFieldStyle(.plain)
+                .accessibilityLabel(StoryComposerPresenter.canvas)
+                .accessibilityIdentifier("story-composer-text")
+                linkLine
+            }
+            .padding(Metric.canvasPadding)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            tools.padding(Metric.toolInset)
+        }
+        .frame(height: Metric.canvasHeight)
+        .padding(.horizontal, Metric.canvasSideMargin)
+        .padding(.top, Metric.canvasTop)
+    }
+
+    @ViewBuilder private var linkLine: some View {
+        if let error = model.linkError {
+            Text(error)
+                .font(Style.chipFont).foregroundStyle(Style.canvasText)
+                .padding(.horizontal, Metric.linkChipPadding)
+                .frame(minHeight: Metric.linkChipHeight)
+                .background(Style.toolFill, in: Capsule())
+                .accessibilityIdentifier("story-composer-link-error")
+        } else if let link = model.link {
+            HStack(spacing: Metric.toolGap) {
+                Image(systemName: "link").resizable().scaledToFit()
+                    .frame(width: Metric.linkChipTextSize, height: Metric.linkChipTextSize)
+                    .accessibilityHidden(true)
+                Text(StoryComposerPresenter.linkChip(link)).lineLimit(1).truncationMode(.middle)
+            }
+            .font(Style.chipFont).foregroundStyle(Style.canvasText)
+            .padding(.horizontal, Metric.linkChipPadding)
+            .frame(minHeight: Metric.linkChipHeight)
+            .background(Style.toolFill, in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(link)
+            .accessibilityIdentifier("story-composer-link-chip")
+        }
+    }
+
+    private var tools: some View {
+        HStack(spacing: Metric.toolGap) {
+            Button { model.cycleFont() } label: {
+                Text(StoryComposerPresenter.fontGlyph)
+                    .font(Style.toolFont).foregroundStyle(Style.canvasText)
+                    .frame(width: Metric.toolSize, height: Metric.toolSize)
+                    .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(StoryComposerPresenter.fontStyle)
+            .accessibilityValue(model.font)
+            .accessibilityIdentifier("story-composer-font")
+            Button(action: onAddLink) {
+                Image(systemName: "link").resizable().scaledToFit()
+                    .frame(width: Metric.toolIconSize, height: Metric.toolIconSize)
+                    .foregroundStyle(Style.canvasText)
+                    .frame(width: Metric.toolSize, height: Metric.toolSize)
+                    .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(StoryComposerPresenter.addLink)
+            .accessibilityIdentifier("story-composer-add-link")
+        }
+    }
+}
+
+/// The Background colour radio group: six 32 pt swatches 12 pt apart, the selected one ringed.
+struct StoryComposerSwatches: View {
+    let model: StoryComposerModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(StoryComposerPresenter.swatches, id: \.id) { swatch in
+                swatchButton(swatch.id, name: swatch.name)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Metric.swatchesTop - (Style.swatchHitSize - Metric.swatchSize) / 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(StoryComposerPresenter.backgrounds)
+        .accessibilityIdentifier("story-composer-backgrounds")
+    }
+
+    private func swatchButton(_ id: String, name: String) -> some View {
+        let selected = model.background == id
+        return Button { model.selectBackground(id) } label: {
+            RoundedRectangle(cornerRadius: Metric.swatchRadius)
+                .fill(Style.canvasFill(id))
+                .frame(width: Metric.swatchSize, height: Metric.swatchSize)
+                .overlay {
+                    if selected {
+                        RoundedRectangle(cornerRadius: Style.swatchRingRadius)
+                            .strokeBorder(Style.accent, lineWidth: Metric.swatchRingWidth)
+                            .padding(-Style.swatchRingOutset)
+                    }
+                }
+                .frame(width: Style.swatchHitSize, height: Style.swatchHitSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("story-composer-background-\(name.lowercased())")
+    }
+}
+
+/// The Send to card. This piece ships only My story / Everyone you have a chat with, selected; the group and
+/// custom-list rows are added by their own pieces on this same card.
+struct StoryComposerSendTo: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(StoryComposerPresenter.sendTo.uppercased())
+                .font(Style.cardHeaderFont).tracking(Metric.cardHeaderTracking)
+                .foregroundStyle(Style.muted)
+                .padding(.horizontal, Metric.cardPadding)
+                .padding(.top, Metric.cardHeaderTop).padding(.bottom, Metric.cardHeaderBottom)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("story-composer-send-to")
+            Rectangle().fill(Style.line).frame(height: Metric.separator).accessibilityHidden(true)
+            row(StoryComposerPresenter.myStory, subtitle: StoryComposerPresenter.myStorySubtitle, selected: true)
+                .accessibilityIdentifier("story-composer-audience-my-story")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Style.surface, in: RoundedRectangle(cornerRadius: Metric.cardRadius))
+        .clipShape(RoundedRectangle(cornerRadius: Metric.cardRadius))
+        .padding(.horizontal, Metric.canvasSideMargin)
+        .padding(.top, Metric.cardTop)
+    }
+
+    private func row(_ title: String, subtitle: String, selected: Bool) -> some View {
+        HStack(spacing: Metric.rowGap) {
+            Circle()
+                .strokeBorder(selected ? Style.accent : Style.lineStrong, lineWidth: Metric.radioBorder)
+                .frame(width: Metric.radioSize, height: Metric.radioSize)
+                .overlay {
+                    if selected {
+                        Circle().fill(Style.accent).frame(width: Metric.radioDot, height: Metric.radioDot)
+                    }
+                }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
+                Text(subtitle).font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Metric.cardPadding)
+        .frame(minHeight: Metric.rowMinHeight)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title), \(subtitle)")
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+}

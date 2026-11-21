@@ -33,6 +33,9 @@ public enum MessageSendFailure: Error, Equatable, Sendable {
     /// The attachment could not be prepared (an undecodable image, an unreadable file) or its ciphertext was not
     /// accepted by the object store; the message was not sent.
     case attachmentUploadFailed
+    /// MSGR-23.14-IOS: the story is not a valid story document (a background or font outside the shared vocabulary,
+    /// a link that is not https); nothing was sent.
+    case invalidStory
 }
 
 /// Why an incoming envelope could not be applied. Payload-free, like `MessageSendFailure`. A thrown envelope is NOT

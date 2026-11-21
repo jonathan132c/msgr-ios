@@ -7,6 +7,8 @@ public enum StoryRules {
         "#3E6B14", "#1F5F8B", "#6B3FA0", "#B4532A", "#1C2226", "#A8325E",
     ]
     public static let fonts: Set<String> = ["display", "body", "mono"]
+    /// The longest text-story body the composer accepts, in characters (MSGR-23.14-IOS, StoryCompose.dc.html).
+    public static let maxBodyLength = 700
 
     public static func expiry(timestamp: Int64, receivedAt: Int64) -> Int64? {
         guard timestamp >= 0, receivedAt >= 0 else { return nil }

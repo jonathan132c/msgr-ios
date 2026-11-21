@@ -1,0 +1,91 @@
+# MSGR-23.14-IOS declares the SEND side of the v1 `story` content kind: it is the single executable owner of the story
+# send path. Producer truth: ContentDocument+Story.swift (`ContentDocument.Story.encoded()`, the cross-client fixed
+# field order) and MessageSender+StoryPost.swift (`sendStory` / `postStory`: one document encoded once, envelope type
+# `story` on every item, `submit`'s single 409 / 410 retry, the first failure thrown). My story goes to every aci with
+# an accepted, unblocked direct conversation (MessageStore+StoryAudience.swift). Consumers: MSGR-23.3-IOS's receive
+# side (EnvelopeProcessor+Story.swift, StoryStore; contracts/msgr-23-3-ios.yaml depends on content-document-story) and
+# the Android / desktop story receivers. Vectors: docs/content-schema.md "story-text" (byte-identical across the
+# repos) and the rest of the shared story vectors, pinned by StoryCodecTests / StoryContractTests; the composer path's
+# own bytes are pinned by MessageSenderStoryPostTests. The group, custom-list and media pieces reuse this path.
+key: MSGR-23.14-IOS
+exposes:
+- name: content-document-story
+  type: mock
+  spec:
+    envelopeType: story
+    fields:
+    - v
+    - kind
+    - timestamp
+    - text
+    - text.body
+    - text.background
+    - text.font
+    - attachment
+    - caption
+    - link
+    - link.url
+    - groupId
+    vectors: [story-text, story-photo-group, story-text-and-attachment, story-http-link]
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum: [story]
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      text:
+        name: text
+        nullable: false
+        optional: true
+      text.body:
+        name: body
+        nullable: false
+        optional: false
+      text.background:
+        name: background
+        nullable: false
+        optional: false
+        enum: ['#3E6B14', '#1F5F8B', '#6B3FA0', '#B4532A', '#1C2226', '#A8325E']
+      text.font:
+        name: font
+        nullable: false
+        optional: false
+        enum: [display, body, mono]
+      attachment:
+        name: attachment
+        nullable: false
+        optional: true
+      caption:
+        name: caption
+        nullable: false
+        optional: true
+      link:
+        name: link
+        nullable: false
+        optional: true
+      link.url:
+        name: url
+        nullable: false
+        optional: false
+      groupId:
+        name: groupId
+        nullable: false
+        optional: true
+dependsOn:
+- name: msgr-server-envelope-type-v1
+  requires:
+    fields: [type]
+    wire:
+      type:
+        name: type
+        nullable: false
+        optional: false
+        enum: [story]

@@ -27,7 +27,11 @@
         "Sources/MsgrStoriesFeature/**",
         "Sources/MsgrDesign/StoryMetrics.swift",
         "Sources/MsgrDesign/StoryViewerMetrics.swift",
+        "Sources/MsgrDesign/StoryComposerMetrics.swift",
+        "Sources/MsgrCore/Story.swift",
         "Sources/MsgrStorage/StoryStore+Viewer.swift",
+        "Sources/MsgrStorage/MessageStore+StoryAudience.swift",
+        "Sources/MsgrProtocol/MessageSender+StoryPost.swift",
         "Sources/MsgrAppShell/*Stories*.swift",
         "Sources/MsgrAppShell/Story*.swift",
         "Sources/MsgrAppShell/UITestStory*.swift",
@@ -36,6 +40,7 @@
       "tests": [
         "MsgrUITests/StoriesUITests",
         "MsgrUITests/StoryViewerUITests",
+        "MsgrUITests/StoryComposerUITests",
         "MsgrUITests/PrivacyUITests",
         "MsgrAppTests/StoriesRenderTests"
       ]
