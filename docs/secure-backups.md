@@ -339,7 +339,10 @@ pins (in archive order). A reaction or pin naming a message the archive does not
 rolls the whole transaction back. Corruption, a wrong key, an invalid record, a failed download or a cancellation
 therefore import NOTHING, and a preexisting store stays row-for-row as it was. Sessions, prekeys, identity keys,
 preferences and Keychain items are never written. The run directory and the downloaded object are deleted on every
-exit; one backup operation runs at a time (`.busy`).
+exit; one backup operation runs at a time (`.busy`). A process killed mid-restore never reaches that cleanup, so every
+restore and every backup run, once it holds the one-operation ownership and before anything else, sweeps the
+`restore-*` and `backup-*` directories an earlier killed run left in the work directory (`BackupWorkDirectory`); a
+refused (`.busy`) attempt sweeps nothing.
 
 **Media.** After Continue, the media pass (`BackupMediaRestore.run`) fetches the restored pointers:
 

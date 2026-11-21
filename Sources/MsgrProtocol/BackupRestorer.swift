@@ -53,7 +53,9 @@ public struct BackupRestoreOutcome: Sendable {
 /// - Sessions, prekeys, identity keys, preferences and Keychain items are never written: registration regenerates the
 ///   protocol material afterwards (MSGR-4.4-IOS's `PreKeySetupModel`).
 /// - Working memory is bounded: the archive streams from disk to the staging file and from there into the database.
-/// - The run directory (staged plaintext lines included) and the downloaded object are deleted on every exit.
+/// - The run directory (staged plaintext lines included) and the downloaded object are deleted on every exit; a
+///   process killed mid-restore skips that `defer`, so every restore first sweeps the `restore-*` / `backup-*`
+///   directories an earlier killed run left behind (`BackupWorkDirectory`, while holding the ownership).
 /// - One backup operation at a time per process (`BackupOperationOwnership`, `.busy`). Nothing here logs.
 public struct BackupRestorer: Sendable {
     let database: MsgrDatabase
@@ -93,6 +95,8 @@ public struct BackupRestorer: Sendable {
     ) async throws(BackupRestoreFailure) -> BackupRestoreOutcome {
         guard BackupOperationOwnership.acquire() else { throw .busy }
         defer { BackupOperationOwnership.release() }
+        // Holding the ownership, no live run exists: a killed earlier run's staged plaintext goes before anything else.
+        BackupWorkDirectory.sweepAbandonedRuns(in: workDirectory)
         let keys: BackupKeys
         do {
             keys = try BackupKeys(recoveryKey: recoveryKey)
