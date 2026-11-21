@@ -1,5 +1,5 @@
 import Foundation
-import MsgrConversationFeature
+@testable import MsgrConversationFeature
 import MsgrDesign
 import MsgrStorage
 import XCTest
@@ -144,7 +144,7 @@ final class ContactProfileStyleTests: XCTestCase {
         XCTAssertEqual(ContactProfileStyle.rowLabelColor(isDisabled: true), MsgrColor.muted)
     }
 
-    func testTheAvatarIsALargeRoundedSquareOnTheAccentDimFill() {
+    func testTheAvatarIsALargeRoundedSquare() {
         XCTAssertEqual(ContactProfileStyle.avatarSize, MsgrMetric.contactProfileAvatarSize)
         XCTAssertGreaterThan(ContactProfileStyle.avatarSize, MsgrMetric.groupAvatarSize, "not a large avatar")
         XCTAssertLessThan(
@@ -152,7 +152,29 @@ final class ContactProfileStyleTests: XCTestCase {
             ContactProfileStyle.avatarSize / 2,
             "a circle, not a rounded square"
         )
-        XCTAssertEqual(ContactProfileStyle.initialsTint.background, MsgrColor.avatarTints[0].background)
-        XCTAssertEqual(ContactProfileStyle.initialsTint.foreground, MsgrColor.accent)
+    }
+
+    /// MSGR-11.93-IOS: both initials colors follow the header, including wrapped and negative indices.
+    func testTheInitialsTileUsesTheConversationsOwnTint() {
+        let tints = MsgrColor.avatarTints
+        let count = tints.count
+        XCTAssertGreaterThan(count, 1, "a single tint cannot tell a fixed tile from the conversation's own")
+        for (index, expectedIndex) in [
+            (0, 0),
+            (1, 1),
+            (count - 1, count - 1),
+            (count, 0),
+            (count + 1, 1),
+            (-1, count - 1),
+        ] {
+            let profile = ContactProfileStyle.initialsTint(index: index)
+            let header = ConversationStyle.tint(index: index)
+            XCTAssertEqual(profile.background, header.background, "index \(index): fill differs from the header's")
+            XCTAssertEqual(profile.foreground, header.foreground, "index \(index): ink differs from the header's")
+            XCTAssertEqual(profile.background, tints[expectedIndex].background, "index \(index): incorrect fill")
+            XCTAssertEqual(profile.foreground, tints[expectedIndex].foreground, "index \(index): incorrect ink")
+        }
+        // Index 0 keeps the existing accent foreground.
+        XCTAssertEqual(ContactProfileStyle.initialsTint(index: 0).foreground, MsgrColor.accent)
     }
 }
