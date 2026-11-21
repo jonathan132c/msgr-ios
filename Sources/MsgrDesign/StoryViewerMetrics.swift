@@ -75,4 +75,29 @@ public enum MsgrStoryViewerMetric {
     public static let linkChipHeight: CGFloat = 44
     public static let linkChipPadding: CGFloat = 16
     public static let linkChipOpacity: Double = 0.12
+
+    // MARK: Reply bar (MSGR-23.6-IOS)
+
+    /// The bar's side insets (`left: 12px; right: 12px`), its distance from the bottom (`bottom: 30px`) and the gap
+    /// between the field and the buttons (`gap: 8px`).
+    public static let replyBarInset: CGFloat = 12
+    public static let replyBarBottom: CGFloat = 30
+    public static let replyBarSpacing: CGFloat = 8
+    /// The field (`height: 48px; border-radius: 24px; border: 1px solid rgba(255,255,255,.35); padding: 0 18px`).
+    public static let replyFieldHeight: CGFloat = 48
+    public static let replyFieldRadius: CGFloat = 24
+    public static let replyFieldBorder: CGFloat = 1
+    public static let replyFieldBorderOpacity: Double = 0.35
+    public static let replyFieldPadding: CGFloat = 18
+    /// The field's text and placeholder (`font-size: 15px; color: rgba(255,255,255,.7)`).
+    public static let replyTextSize: CGFloat = 15
+    /// The largest Dynamic Type size of that text: one line of it still fits inside the fixed 48 pt capsule.
+    public static let replyTextMaxSize: CGFloat = 26
+    public static let replyPlaceholderOpacity: Double = 0.7
+    /// A React button (`width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,.12)`) and its
+    /// emoji (`font-size: 20px`).
+    public static let reactButtonSize: CGFloat = 44
+    public static let reactButtonRadius: CGFloat = 22
+    public static let reactButtonOpacity: Double = 0.12
+    public static let reactEmojiSize: CGFloat = 20
 }

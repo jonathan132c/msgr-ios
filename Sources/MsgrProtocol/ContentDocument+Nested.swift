@@ -23,3 +23,18 @@ extension ContentDocument {
         }
     }
 }
+
+/// Moved here unchanged from ContentDocument.swift for its length limit (MSGR-23.6-IOS).
+extension ContentDocument.Wire {
+    /// A `sentSync` (MSGR-7.3-IOS) with its timestamp, destination and a readable nested document that is not
+    /// itself a `sentSync`; nil otherwise, so the whole document is Unsupported.
+    var sentSync: ContentDocument? {
+        guard let timestamp, let destinationAci, let inner = content?.wire.document else { return nil }
+        switch inner {
+        case .unsupported, .sentSync:
+            return nil
+        default:
+            return .sentSync(destinationAci: destinationAci, timestamp: timestamp, content: inner)
+        }
+    }
+}

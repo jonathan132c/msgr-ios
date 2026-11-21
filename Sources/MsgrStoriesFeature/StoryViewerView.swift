@@ -23,8 +23,8 @@ public enum StoryViewerMotion {
 /// MsgrStoryViewer (MSGR-23.12-IOS, design/msgr/StoryViewer.dc.html's "Story viewer" artboard): the full-screen,
 /// always-dark viewer a Stories row opens. The stage stops 96 pt above the bottom (the reply bar's place) with 24 pt
 /// bottom corners; three-pt progress bars, the author header with Pause / More options / Close, and the story itself.
-/// A tap on the left third goes back, the right two thirds forward; a long press holds; a swipe down closes. The whole
-/// screen is the sensitive `.storyViewer` screen.
+/// A tap on the left third goes back, the right two thirds forward; a long press holds; a swipe down closes. Below the
+/// stage, the reply bar (MSGR-23.6-IOS, `StoryReplyBar`). The whole screen is the sensitive `.storyViewer` screen.
 public struct StoryViewerView: View {
     private let model: StoryViewerModel
     private let accessory: AnyView?
@@ -42,7 +42,8 @@ public struct StoryViewerView: View {
             // The environment above darkens only SwiftUI's content; the status bar over the black stage takes its
             // style from the presentation's trait collection, which this sets dark in either system appearance.
             .preferredColorScheme(.dark)
-            .overlay(alignment: .bottomLeading) { accessory }
+            // Above the reply bar's area (MSGR-23.6-IOS), so a UI-test probe never covers the field or the buttons.
+            .overlay(alignment: .bottomLeading) { accessory?.padding(.bottom, StoryViewerStyle.replyBarGap) }
             .confirmationDialog(
                 pendingLink.map(StoryViewerPresenter.openPrompt(for:)) ?? "",
                 isPresented: Binding(
@@ -105,6 +106,11 @@ public struct StoryViewerView: View {
             ))
             .padding(.bottom, StoryViewerStyle.replyBarGap)
             .ignoresSafeArea(edges: .top)
+            // MSGR-23.6-IOS: the reply bar in the reserved area, measured from the bottom safe-area edge like the
+            // stage's 96 pt reserve above it, so the artboard's 18 pt gap holds and the bar stays clear of the home
+            // indicator; the keyboard still lifts it.
+            StoryReplyBar(model: model)
+                .frame(maxHeight: .infinity, alignment: .bottom)
         }
         .foregroundStyle(StoryViewerStyle.chrome)
         .environment(\.colorScheme, .dark)

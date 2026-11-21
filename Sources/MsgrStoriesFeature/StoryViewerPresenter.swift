@@ -21,6 +21,18 @@ public enum StoryViewerPresenter {
     public static let openLink = "Open"
     public static let cancel = "Cancel"
 
+    /// The reply field's placeholder (MSGR-23.6-IOS): "Reply to <first word of the author's name>…" (the artboard's
+    /// "Reply to Mara…"), "Reply…" when no name is known.
+    public static func replyPlaceholder(name: String?) -> String {
+        guard let first = name?.split(whereSeparator: \.isWhitespace).first else { return "Reply…" }
+        return "Reply to \(first)…"
+    }
+
+    /// A React button's label (MSGR-23.6-IOS): "React ❤️".
+    public static func reactLabel(_ emoji: String) -> String {
+        "React \(emoji)"
+    }
+
     /// `<age> · <i> of <n>` (the artboard's "2 h ago · 2 of 3").
     public static func subtitle(timestamp: Int64, now: Int64, index: Int, count: Int) -> String {
         "\(StoriesPresenter.age(timestamp: timestamp, now: now)) · \(index + 1) of \(count)"

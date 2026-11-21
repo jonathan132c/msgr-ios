@@ -1,0 +1,130 @@
+# MSGR-23.6-IOS is the single send-side owner of two optional fields on existing v1 content kinds:
+# text.storyContext {authorAci, timestamp} and reaction.story (written only when true).
+# Producer truth: ContentDocument+StoryReply.swift / ContentDocument.swift (Wire) and MessageSender+Stories.swift
+# (one 1:1 envelope to the story's author only, never the group path). Consumers: EnvelopeProcessor+Content.swift
+# (kept only when they name this account as the author), MessageStore+StoryReply.swift (v22_story_replies) and
+# ConversationPresenter. Vectors: docs/content-schema.md "Story reply (story-reply)" / "Story reaction
+# (story-reaction)", pinned by StoryReplyVectorTests / MessageSenderStoryTests; MSGR-23.5-ANDROID and
+# MSGR-23.7-DESKTOP copy these bytes and verify cross-repo byte identity when they land.
+key: MSGR-23.6-IOS
+exposes:
+- name: content-document-text-story-context
+  type: mock
+  spec:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - body
+    - quote
+    - expireTimerSeconds
+    - linkPreview
+    - profileKey
+    - storyContext
+    - storyContext.authorAci
+    - storyContext.timestamp
+    vectors: [story-reply]
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum: [text]
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      body:
+        name: body
+        nullable: false
+        optional: false
+      quote:
+        name: quote
+        nullable: false
+        optional: true
+      expireTimerSeconds:
+        name: expireTimerSeconds
+        nullable: false
+        optional: true
+      linkPreview:
+        name: linkPreview
+        nullable: false
+        optional: true
+      profileKey:
+        name: profileKey
+        nullable: false
+        optional: true
+      storyContext:
+        name: storyContext
+        nullable: false
+        optional: true
+      storyContext.authorAci:
+        name: authorAci
+        nullable: false
+        optional: false
+      storyContext.timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+- name: content-document-reaction-story
+  type: mock
+  spec:
+    fields:
+    - v
+    - kind
+    - timestamp
+    - targetTimestamp
+    - targetAuthorAci
+    - emoji
+    - remove
+    - story
+    vectors: [story-reaction]
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      kind:
+        name: kind
+        nullable: false
+        optional: false
+        enum: [reaction]
+      timestamp:
+        name: timestamp
+        nullable: false
+        optional: false
+      targetTimestamp:
+        name: targetTimestamp
+        nullable: false
+        optional: false
+      targetAuthorAci:
+        name: targetAuthorAci
+        nullable: false
+        optional: false
+      emoji:
+        name: emoji
+        nullable: false
+        optional: false
+      remove:
+        name: remove
+        nullable: false
+        optional: false
+      story:
+        name: story
+        nullable: false
+        optional: true
+- name: msgr-story-reply-storage-v1
+  type: mock
+  spec:
+    migration: v22_story_replies
+    fields: [story_author_aci, story_timestamp, story_kind, story_excerpt, story_expires_at]
+    systemTypes: [storyReaction]
+    storyKinds: [text, photo, video]
+dependsOn:
+- name: msgr-story-storage-v1
+  requires:
+    fields: [authorAci, timestamp, body, attachmentJSON, expiresAt]

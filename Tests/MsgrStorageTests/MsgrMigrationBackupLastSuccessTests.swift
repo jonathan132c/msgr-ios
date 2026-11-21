@@ -42,10 +42,13 @@ final class MsgrMigrationBackupLastSuccessTests: XCTestCase {
             XCTAssertNil(row["backup_last_success_at"] as Int64?)
         }
         // MSGR-18.5-IOS's v20_nicknames is appended right after it, then MSGR-20.5-IOS's v21_in_app_sounds and
-        // MSGR-9.5-IOS's v21_backup_paid_media, then MSGR-23.3-IOS's v21_stories.
+        // MSGR-9.5-IOS's v21_backup_paid_media, then MSGR-23.3-IOS's v21_stories and MSGR-23.6-IOS's v22_story_replies.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(5)),
-            ["v19_backup_last_success", "v20_nicknames", "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories"]
+            Array(MsgrMigrations.identifiers.suffix(6)),
+            [
+                "v19_backup_last_success", "v20_nicknames", "v21_in_app_sounds", "v21_backup_paid_media",
+                "v21_stories", "v22_story_replies",
+            ]
         )
     }
 

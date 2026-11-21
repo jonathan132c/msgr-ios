@@ -9,7 +9,8 @@ import MsgrStorage
 ///   "profileKey":"<base64>","expireTimerSeconds":<n>}` (`quote` absent when the text quotes nothing; `profileKey`,
 ///   MSGR-2.9-IOS, absent when the sender shares none — an optional FIELD, not a new kind, so a client that predates
 ///   it still reads the text; `expireTimerSeconds` absent when the sender's chat has no disappearing-message timer —
-///   MSGR-5.3-IOS; `linkPreview` absent without a preview card — MSGR-5.13-IOS, `ContentDocument.LinkPreview`);
+///   MSGR-5.3-IOS; `linkPreview` absent without a preview card — MSGR-5.13-IOS, `ContentDocument.LinkPreview`;
+///   `storyContext` absent unless the text replies to a story — MSGR-23.6-IOS, `ContentDocument.StoryContext`);
 /// - `{"v":1,"kind":"receipt","type":"delivery"|"read","timestamps":[<ms>, …]}`;
 /// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>,"groupId":"…"}` (`groupId` MSGR-22.4-IOS:
 ///   absent on a 1:1 signal, else the sender's group; not a UUID string = Unsupported, never a 1:1 signal);
@@ -18,7 +19,8 @@ import MsgrStorage
 ///   (MSGR-5.5-IOS; `body` is the optional caption, see `Attachment`; `expireTimerSeconds` as on a text, absent when
 ///   the sender's chat has no disappearing-message timer);
 /// - `{"v":1,"kind":"reaction","timestamp":<ms>,"targetTimestamp":<ms>,"targetAuthorAci":"…","emoji":"…",
-///   "remove":<bool>}` (MSGR-5.7-IOS: one reaction per sender per message, replaced on change, `remove` clears it);
+///   "remove":<bool>}` (MSGR-5.7-IOS: one reaction per sender per message, replaced on change, `remove` clears it;
+///   MSGR-23.6-IOS: `"story":true`, written only when true, makes the target a story);
 /// - `{"v":1,"kind":"edit","timestamp":<ms>,"targetTimestamp":<ms>,"body":"…"}` (MSGR-5.7-IOS: only the original
 ///   sender's, within 24 h of the original);
 /// - `{"v":1,"kind":"pin","timestamp":<ms>,"targetTimestamp":<ms>,"targetAuthorAci":"…","unpin":<bool>}`
@@ -63,14 +65,16 @@ public enum ContentDocument: Equatable, Sendable {
     public static let profileKeyLength = 32
 
     /// A text; `profileKey` is the sender's shared profile key (nil when it shares none), `expireTimerSeconds` the
-    /// sender's disappearing-message timer, nil when it has none; `linkPreview` its optional card (MSGR-5.13-IOS).
+    /// sender's disappearing-message timer, nil when it has none; `linkPreview` its optional card (MSGR-5.13-IOS);
+    /// `storyContext` the story it privately replies to (MSGR-23.6-IOS, ContentDocument+StoryReply.swift).
     case text(
         timestamp: Int64,
         body: String,
         quote: Quote?,
         profileKey: Data? = nil,
         expireTimerSeconds: Int? = nil,
-        linkPreview: LinkPreview? = nil
+        linkPreview: LinkPreview? = nil,
+        storyContext: StoryContext? = nil
     )
     /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file. `expireTimerSeconds` is
     /// the sender's disappearing-message timer, nil when it has none (as on a text).
@@ -81,8 +85,8 @@ public enum ContentDocument: Equatable, Sendable {
     /// The sender changed the chat's disappearing-message timer to `expireTimerSeconds` (0 = Off).
     case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
     /// `sender` reacted with `emoji` to the message (`targetTimestamp`, `targetAuthorAci`), or took that reaction back
-    /// (`remove`). `timestamp` is the reaction's own send time.
-    case reaction(timestamp: Int64, target: Target, emoji: String, remove: Bool)
+    /// (`remove`). `timestamp` is the reaction's own send time. `story` (MSGR-23.6-IOS) makes `target` a story.
+    case reaction(timestamp: Int64, target: Target, emoji: String, remove: Bool, story: Bool = false)
     /// The sender replaced the body of its own message at `targetTimestamp` with `body`; `timestamp` is the edit's own
     /// send time (the 24 h window is measured from the original to it).
     case edit(timestamp: Int64, targetTimestamp: Int64, body: String)
@@ -195,11 +199,14 @@ extension ContentDocument {
         var linkPreviews: Bool?
         var defaultTimerSeconds: Int?
         var nickname: String?
+        var storyContext: StoryContext?
+        var story: Bool?
 
         init(_ document: ContentDocument) {
             v = ContentDocument.version
             switch document {
-            case let .text(timestamp, body, quote, profileKey, timer, preview):
+            case let .text(timestamp, body, quote, profileKey, timer, preview, storyContext):
+                self.storyContext = storyContext
                 kind = "text"
                 self.timestamp = timestamp
                 self.body = body
@@ -255,13 +262,14 @@ extension ContentDocument {
                 self.destinationAci = destinationAci
                 self.timestamp = timestamp
                 self.content = Nested(Wire(content))
-            case let .reaction(timestamp, target, emoji, remove):
+            case let .reaction(timestamp, target, emoji, remove, story):
                 kind = "reaction"
                 self.timestamp = timestamp
                 targetTimestamp = target.timestamp
                 targetAuthorAci = target.authorAci
                 self.emoji = emoji
                 self.remove = remove
+                self.story = story ? true : nil // MSGR-23.6-IOS: only when true; message reactions keep their bytes.
             case let .edit(timestamp, targetTimestamp, body):
                 kind = "edit"
                 self.timestamp = timestamp
@@ -299,13 +307,16 @@ extension ContentDocument {
                 if let expireTimerSeconds, expireTimerSeconds < 0 {
                     break
                 }
+                // MSGR-23.6-IOS: a present storyContext must name a UUID author (ContentDocument+StoryReply.swift).
+                guard storyContext == nil || storyContext?.validated != nil else { break }
                 return .text(
                     timestamp: timestamp,
                     body: body,
                     quote: quote,
                     profileKey: decodedProfileKey,
                     expireTimerSeconds: expireTimerSeconds,
-                    linkPreview: linkPreview?.wire?.preview
+                    linkPreview: linkPreview?.wire?.preview,
+                    storyContext: storyContext?.validated
                 )
             case "attachment":
                 guard let timestamp, let wires = attachments, !wires.isEmpty else { break }
@@ -334,7 +345,9 @@ extension ContentDocument {
                 return .timerUpdate(timestamp: timestamp, expireTimerSeconds: expireTimerSeconds)
             case "reaction":
                 guard let timestamp, let target, let emoji, ReactionEmoji.isValid(emoji) else { break }
-                return .reaction(timestamp: timestamp, target: target, emoji: emoji, remove: remove ?? false)
+                return .reaction(
+                    timestamp: timestamp, target: target, emoji: emoji, remove: remove ?? false, story: story ?? false
+                )
             case "edit":
                 guard let timestamp, let targetTimestamp, let body else { break }
                 return .edit(timestamp: timestamp, targetTimestamp: targetTimestamp, body: body)
@@ -369,18 +382,6 @@ extension ContentDocument {
                 break
             }
             return .unsupported(timestamp: timestamp)
-        }
-
-        /// A `sentSync` (MSGR-7.3-IOS) with its timestamp, destination and a readable nested document that is not
-        /// itself a `sentSync`; nil otherwise, so the whole document is Unsupported.
-        private var sentSync: ContentDocument? {
-            guard let timestamp, let destinationAci, let inner = content?.wire.document else { return nil }
-            switch inner {
-            case .unsupported, .sentSync:
-                return nil
-            default:
-                return .sentSync(destinationAci: destinationAci, timestamp: timestamp, content: inner)
-            }
         }
 
         /// The text's profile key when it is base64 of exactly 32 bytes, else nil.
