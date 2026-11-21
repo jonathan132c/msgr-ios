@@ -153,7 +153,9 @@ actor LiveConversationMessaging: ConversationMessaging {
     ///
     /// MSGR-11.167-IOS: a group text no longer waits for this path — `ConversationModel.send()` starts the send's
     /// `stopped` on its own task and hands the text to `sendText` at once — and a group typing hands out no key
-    /// material (`sendGroupTyping`), so a stop in flight costs the text nothing.
+    /// material ahead of its batch (`sendGroupTyping`; only its single 409 / 410 retry, like a text's, gives
+    /// the devices the relay named a session and this device's distribution message), so a stop in flight costs
+    /// the text nothing.
     func sendTyping(_ action: TypingAction, conversationID: String) async throws {
         let parts = try resolve()
         if try parts.groups.group(conversationID: conversationID) != nil {
