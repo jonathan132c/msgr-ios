@@ -144,13 +144,18 @@ final class RegistrationRestoreWiringTests: XCTestCase {
         XCTAssertTrue(server.requests.isEmpty)
     }
 
-    func testAPastedKeySpreadsOverTheGroups() throws {
+    /// A paste spreads over the empty groups; a character inserted into a full group never overwrites the next one.
+    func testAPastedKeySpreadsOverTheGroupsButAnInsertionNeverOverwritesTheNext() throws {
         let rig = try rig(BackupRestoreStub.Server())
         let model = rig.environment.makeRegistrationRestore(credential: Self.credential) { _ in }
         model.chooseRestore()
         model.setGroup(0, Self.vectorKey.grouped.uppercased())
         XCTAssertEqual(model.groups, Self.vectorKey.groups)
         XCTAssertEqual(model.key, Self.vectorKey)
+        let groups = Self.vectorKey.groups
+        model.setGroup(3, "a" + groups[3])
+        XCTAssertEqual(model.groups[3], String(("a" + groups[3]).prefix(4)))
+        XCTAssertEqual(Array(model.groups[4...]), Array(groups[4...]), "a following group was overwritten")
     }
 
     func testThePaidCoordinatorsBackupRestoresItsMediaThroughTheRegistrationFactory() async throws {

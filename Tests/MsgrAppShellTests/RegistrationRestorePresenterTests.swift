@@ -38,4 +38,9 @@ final class RegistrationRestorePresenterTests: XCTestCase {
         XCTAssertEqual(RegistrationRestorePresenter.groupLabel(0), "Group 1 of 16")
         XCTAssertEqual(RegistrationRestorePresenter.groupLabel(15), "Group 16 of 16")
     }
+
+    func testTheRestoredBodyPromisesDownloadsOnlyWhenAMediaPassFollows() {
+        XCTAssertTrue(RegistrationRestorePresenter.body(.restored, restoresMedia: true).contains("download next"))
+        XCTAssertFalse(RegistrationRestorePresenter.body(.restored, restoresMedia: false).contains("download"))
+    }
 }

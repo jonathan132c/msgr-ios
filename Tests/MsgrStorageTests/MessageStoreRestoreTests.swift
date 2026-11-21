@@ -11,6 +11,7 @@ import XCTest
 final class MessageStoreRestoreTests: XCTestCase {
     private static let local = "7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d"
     private static let ana = "2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f"
+    private static let stranger = "9d8c7b6a-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
 
     private var directory: URL?
 
@@ -107,6 +108,35 @@ final class MessageStoreRestoreTests: XCTestCase {
             }
         }
         XCTAssertEqual(try store.pendingRestoredPointers().map(\.remoteID), [Self.pointer.remoteID])
+    }
+
+    func testADirectConversationWithoutAnOutgoingMessageIsRestoredAsAMessageRequest() throws {
+        let database = try database()
+        try MessageStore(database: database).importRestoredBackup(orderBase: 0) { writer in
+            try writer.conversation(Self.direct)
+            try writer.conversation(RestoredConversation(
+                id: "c2", kind: .direct, peerAci: Self.stranger, groupId: nil, title: "Stranger", pinned: false,
+                muted: false, timerSeconds: 0
+            ))
+            try writer.conversation(RestoredConversation(
+                id: "g1", kind: .group, peerAci: nil, groupId: "g1", title: "Team", pinned: false, muted: false,
+                timerSeconds: 0
+            ))
+            try writer.message(Self.message(1, own: false))
+            try writer.message(Self.message(2, own: true))
+            try writer.message(RestoredMessage(
+                conversationID: "c2", senderAci: Self.stranger, direction: .incoming, timestamp: 3, body: "hi",
+                quoteTimestamp: nil, quoteAuthorAci: nil, quoteText: nil, status: .read, expireTimerSeconds: nil,
+                expiresAt: nil, attachments: []
+            ))
+        }
+        try database.queue.read { db in
+            XCTAssertEqual(
+                try Row.fetchAll(db, sql: "SELECT id, request_state FROM conversations ORDER BY id")
+                    .map { "\($0["id"] as String):\($0["request_state"] as String)" },
+                ["c1:accepted", "c2:pending", "g1:accepted"]
+            )
+        }
     }
 
     func testALaterRecordThatCannotBePlacedRollsBackEveryRow() throws {

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import MsgrAPI
 import MsgrCore
@@ -24,10 +25,11 @@ public struct BackupMediaRestoreReport: Equatable, Sendable {
 /// The restore's media pass (MSGR-9.6-IOS; docs/secure-backups.md "Restore"), run after the archive was imported.
 ///
 /// - Paid tier: every pointer is a backup media object. `GET /backups/media/{id}/download-url` (signed with the derived
-///   auth key), the presigned GET, then `BackupPaidMedia.open` under the CONTRACT-DERIVED media key
-///   (`BackupKeys.mediaKey(attachmentId:)` — never the key the pointer carries): the object's digest and nonce prefix
-///   are checked against the pointer before anything is decrypted, and the plaintext must be the pointer's size. The
-///   bytes are sealed into the encrypted attachment store under a fresh per-file key (`storeOutgoing`).
+///   auth key), the presigned GET, then — streamed, one chunk in memory — `BackupPaidMedia.open`'s checks under the
+///   CONTRACT-DERIVED media key (`BackupKeys.mediaKey(attachmentId:)` — never the key the pointer carries): the
+///   object's digest and nonce prefix are checked against the pointer before anything is decrypted, and the plaintext
+///   must be the pointer's size. The bytes are re-sealed into the encrypted attachment store under a fresh per-file key
+///   (`ingest`).
 /// - Free tier: every pointer is a relay attachment that lives 45 days. With the device credential (`relayClient`) it
 ///   is fetched like a received file (`EncryptedAttachmentStore.ingest`, digest verified before decrypting); a 404 —
 ///   the relay no longer holds it — marks it unavailable. Without one, or on a transient failure, it stays `pending`.
@@ -98,12 +100,62 @@ public struct BackupMediaRestore: Sendable {
             return Task.isCancelled ? .deferred : .unavailable
         }
         defer { try? FileManager.default.removeItem(at: downloaded) }
-        guard let object = try? Data(contentsOf: downloaded),
-              let plaintext = try? BackupPaidMedia.open(object, key: mediaKey, nonce: nonce, digest: record.digest),
-              Int64(plaintext.count) == record.size,
-              let file = try? attachments.storeOutgoing(plaintext: plaintext)
+        // Streamed, one chunk in memory: the object's nonce and digest are verified while its ciphertext body is copied
+        // out (ciphertext only), then `ingest` decrypts and re-seals that body chunk by chunk.
+        let body = downloaded.appendingPathExtension("body")
+        defer { try? FileManager.default.removeItem(at: body) }
+        let sealedLength = try? Self.verifiedBody(
+            ofObjectAt: downloaded, nonce: nonce, digest: record.digest, to: body
+        )
+        guard let sealedLength, Self.plaintextLength(ofSealedLength: sealedLength) == record.size,
+              let bodyDigest = try? AttachmentCipher.digest(ofFileAt: body)
         else { return .unavailable }
-        return .stored(file)
+        let file = try? attachments.ingest(
+            transportCiphertextAt: body, transportKey: mediaKey, transportNonce: nonce, digest: bodyDigest
+        )
+        return file.map(Outcome.stored) ?? .unavailable
+    }
+
+    /// Copies the paid object at `object` minus its nonce prefix to `destination`, window by window, requiring the
+    /// prefix to equal `nonce` and the SHA-256 of the WHOLE object to equal `digest` (`BackupPaidMedia.open`'s checks).
+    /// Returns the copied length; on any failure `destination` is removed.
+    static func verifiedBody(
+        ofObjectAt object: URL, nonce: Data, digest: Data, to destination: URL
+    ) throws(AttachmentCipherError) -> Int64 {
+        var hasher = SHA256()
+        var prefix = Data()
+        var length: Int64 = 0
+        var verified = false
+        let output = try ProtectedFile.create(at: destination)
+        defer {
+            try? output.close()
+            if !verified {
+                try? FileManager.default.removeItem(at: destination)
+            }
+        }
+        try AttachmentCipher.forEachWindow(
+            of: object, size: AttachmentCipher.sealedChunkSize
+        ) { window, _ throws(AttachmentCipherError) in
+            hasher.update(data: window)
+            var rest = window[...]
+            if prefix.count < AttachmentCipher.nonceSize {
+                let take = rest.prefix(AttachmentCipher.nonceSize - prefix.count)
+                prefix.append(take)
+                rest = rest.dropFirst(take.count)
+            }
+            length += Int64(rest.count)
+            try ProtectedFile.write(Data(rest), to: output)
+        }
+        guard prefix == nonce, Data(hasher.finalize()) == digest else { throw .authenticationFailed }
+        verified = true
+        return length
+    }
+
+    /// The plaintext length a chunked-AEAD body of `sealedLength` bytes carries (one tag per chunk, at least one).
+    static func plaintextLength(ofSealedLength sealedLength: Int64) -> Int64 {
+        let sealedChunk = Int64(AttachmentCipher.sealedChunkSize)
+        let chunks = max(1, (sealedLength + sealedChunk - 1) / sealedChunk)
+        return sealedLength - chunks * Int64(AttachmentCipher.tagSize)
     }
 
     private func free(_ record: AttachmentRecord) async -> Outcome {

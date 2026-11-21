@@ -309,7 +309,7 @@ after the device is registered and BEFORE the shell installs its services: Skip,
 from, hands the credential to `ShellView.installRegistration`, whose `makePreKeySetup` makes this device's prekeys new
 (MSGR-4.4-IOS). The step is the sensitive `.recoveryKey` screen. The key is typed as 16 groups of 4 (case-insensitive,
 spaces ignored, characters outside the alphabet refused, a full group moves focus on, a pasted key spreads over the
-groups); it lives only in the model's memory and is cleared on success, Skip and Continue. The restored messages from
+empty groups, never over a filled one); it lives only in the model's memory and is cleared on success, Skip and Continue. The restored messages from
 the registered account's aci become outgoing rows, so restore assumes re-registration keeps the aci.
 
 **Download.** `BackupRestorer` derives the keys from the typed key (`BackupKeys`), signs `GET /v1/backups/info` with
@@ -330,7 +330,8 @@ included, or a dropped / truncated one — is a damaged backup; an invalid line 
 
 **Atomic import.** Only after the whole archive verified is the staging file streamed into ONE GRDB write transaction
 (`MessageStore.importRestoredBackup`, `BackupImportWriter`): conversations (archive ids kept; `self` onto the
-note-to-self row; a group also gets a placeholder `groups` row — no key, `server_confirmed` 0 — so the next member's
+note-to-self row; a direct conversation with no outgoing message stays a message request — `request_state` `pending`,
+the envelope path's rule — so a restore never accepts a stranger's request; a group also gets a placeholder `groups` row — no key, `server_confirmed` 0 — so the next member's
 `groupKey` fills it), messages (the local aci's are outgoing: `sending` / `failed` → pending, else as archived;
 others incoming: `read` stays read, else delivered; a timer of a day or more expires `timer` after the timestamp once
 sent or read), attachment pointer rows (`pending`, holding the pointer's id, key, base nonce and digest), reactions and
@@ -347,9 +348,10 @@ exit; one backup operation runs at a time (`.busy`).
   holds it — marks it `failed`, the explicit unavailable-media state; the message text stays. Offline / 5xx leaves it
   `pending`;
 - paid tier — each pointer is a backup media object: signed `GET /v1/backups/media/{id}/download-url`, the presigned
-  GET, then `BackupPaidMedia.open` under the CONTRACT-DERIVED `mediaKey(attachmentId:)` (never the key the pointer
-  carries), with the object's digest and nonce prefix checked before decrypting and the plaintext length checked; any
-  failure is `failed` (unavailable), never lost text.
+  GET, then `BackupPaidMedia.open`'s checks under the CONTRACT-DERIVED `mediaKey(attachmentId:)` (never the key the
+  pointer carries), with the object's digest and nonce prefix checked before decrypting and the plaintext length
+  checked — streamed from the downloaded file one chunk at a time, never the whole object in memory; any failure is
+  `failed` (unavailable), never lost text.
 
 Pinned by `BackupReaderTests`, `BackupAndroidFixtureTests`, `BackupRestorerTests`, `BackupRestoreRoundTripTests`
 (archives from the production free and paid coordinators), `BackupRestorePaidMediaTests`, `MessageStoreRestoreTests`,

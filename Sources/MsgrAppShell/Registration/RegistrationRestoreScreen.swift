@@ -18,6 +18,7 @@ struct RegistrationRestoreScreen: View {
         screen
             .msgrSensitiveScreen(.recoveryKey)
             .onChange(of: model.focusedGroup) { _, group in focus = group }
+            .onChange(of: focus) { _, group in model.focusedGroup = group }
     }
 
     private var screen: some View {
@@ -25,7 +26,7 @@ struct RegistrationRestoreScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: RegistrationRestoreStyle.screenGap) {
                     header
-                    Text(RegistrationRestorePresenter.body(model.phase))
+                    Text(RegistrationRestorePresenter.body(model.phase, restoresMedia: model.restoresMedia))
                         .font(RegistrationRestoreStyle.font(
                             RegistrationRestoreStyle.bodyFace, RegistrationRestoreStyle.bodySize
                         ))

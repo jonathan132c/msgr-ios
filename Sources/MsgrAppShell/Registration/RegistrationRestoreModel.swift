@@ -39,7 +39,7 @@ final class RegistrationRestoreModel {
     @ObservationIgnored private let credential: DeviceCredential
     @ObservationIgnored private let restoring: any BackupRestoring
     @ObservationIgnored private let onFinished: @MainActor (DeviceCredential) -> Void
-    @ObservationIgnored private var media: BackupMediaRestore?
+    private var media: BackupMediaRestore?
     @ObservationIgnored private var running: Task<Result<BackupMediaRestore?, BackupRestoreFailure>, Never>?
     @ObservationIgnored private var finished = false
 
@@ -58,6 +58,11 @@ final class RegistrationRestoreModel {
         RecoveryKey(groups.joined())
     }
 
+    /// Whether Continue starts a media pass (the archive held attachment pointers).
+    var restoresMedia: Bool {
+        media != nil
+    }
+
     var canRestore: Bool {
         phase == .entering && key != nil
     }
@@ -69,7 +74,8 @@ final class RegistrationRestoreModel {
     }
 
     /// Stores what was typed into group `index`, keeping only alphabet characters; overflow (a pasted key) continues
-    /// into the following groups. Focus moves on once the group is full.
+    /// into the following EMPTY groups only, so a character inserted into a full group never overwrites the next one —
+    /// what does not fit is dropped. Focus moves on once the group is full.
     func setGroup(_ index: Int, _ typed: String) {
         guard groups.indices.contains(index), phase == .entering else { return }
         let alphabet = Set(RecoveryKey.alphabet)
@@ -80,7 +86,7 @@ final class RegistrationRestoreModel {
             groups[position] = String(take)
             characters.removeFirst(take.count)
             position += 1
-        } while !characters.isEmpty && position < groups.count
+        } while !characters.isEmpty && position < groups.count && groups[position].isEmpty
         failure = nil
         let last = position - 1
         if groups[last].count == RecoveryKey.groupLength, last + 1 < groups.count {

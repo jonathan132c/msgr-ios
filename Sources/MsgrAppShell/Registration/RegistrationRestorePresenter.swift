@@ -16,7 +16,8 @@ enum RegistrationRestorePresenter {
         }
     }
 
-    static func body(_ phase: RegistrationRestorePhase) -> String {
+    /// `restoresMedia`: whether a media pass follows the restore — only then does the restored body promise downloads.
+    static func body(_ phase: RegistrationRestorePhase, restoresMedia: Bool) -> String {
         switch phase {
         case .offer:
             "If you turned on secure backups on another phone, your 64-character recovery key brings your chats back "
@@ -25,8 +26,10 @@ enum RegistrationRestorePresenter {
             "Type the 64 characters of your recovery key. Capitals and spaces don't matter."
         case .restoring:
             "Downloading and checking your backup. Nothing is added until all of it checks out."
-        case .restored:
+        case .restored where restoresMedia:
             "Your conversations and messages are on this phone. Photos and files download next."
+        case .restored:
+            "Your conversations and messages are on this phone."
         }
     }
 
