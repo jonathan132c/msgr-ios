@@ -45,6 +45,14 @@ public struct BackupDisabler: Sendable {
     }
 
     public func turnOff() async throws(BackupDisableFailure) {
+        // MSGR-11.169-IOS (review nit, declined): `stop()` covers only this process's runs, not an archive PUT
+        // an earlier process left on the background session. Cancelling those would mean tagging backup PUTs on
+        // the shared `com.jonathanecole.msgr.attachments` session (it also carries message attachments, so a
+        // blanket cancel is wrong) behind a new cross-module seam: a `BackupUploadCancelling` on
+        // `AttachmentObjectTransport`, wired in BackupLifecycleWiring.swift, over taskDescription-tagged PUTs.
+        // The harm is already bounded: On and `backup_last_success_at` are recorded only by the run that saw
+        // the PUT's 2xx (that process is gone), and `DELETE /backups` below removes the server's record, so a
+        // stray PUT that still lands leaves an orphaned object, never a re-created backup.
         await gate.stop()
         defer { gate.resume() }
         // Enrollment and tier changes cannot run under the deletion.

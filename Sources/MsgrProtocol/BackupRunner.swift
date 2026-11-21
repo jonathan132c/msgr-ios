@@ -114,7 +114,8 @@ public struct BackupRunner: Sendable {
     /// Runs the confirmed provider's backup; returns success only after required media and archive acknowledgements.
     /// MSGR-9.7-IOS: the whole run is registered on `gate`, so Turn off can cancel it and wait for it to settle; a
     /// stopped gate refuses the run (`.busy`), and a stop mid-run ends it before the upload-url request or the PUT
-    /// (`.uploadFailed`) or, once the PUT answered, before success is recorded (`.recordFailed`).
+    /// (`.uploadFailed`) or, once the PUT answered, before success is recorded (`.recordFailed`). MSGR-11.169-IOS: a
+    /// stop or cancel during the archive build ends it at the next page boundary, also as `.uploadFailed`.
     @discardableResult
     public func run() async throws(BackupRunFailure) -> Int64 {
         try await gated { () async throws(BackupRunFailure) -> Int64 in try await runOwned() }
@@ -229,7 +230,8 @@ public struct BackupRunner: Sendable {
         do throws(BackupArchiveError) {
             return try BackupArchive.build(
                 writer: BackupArchiveWriter(
-                    store: MessageStore(database: database), localAci: localAci, attachmentResolver: resolver
+                    store: MessageStore(database: database), localAci: localAci, attachmentResolver: resolver,
+                    shouldContinue: { [gate] in !gate.isStopped && !Task.isCancelled }
                 ),
                 createdAt: now(),
                 tier: tier,
@@ -238,6 +240,9 @@ public struct BackupRunner: Sendable {
             )
         } catch .storeUnreadable {
             throw .storeUnavailable
+        } catch .cancelled {
+            // The failure the upload checkpoint gives a stopped run, reached without waiting out the build.
+            throw .uploadFailed
         } catch {
             throw .archiveFailed
         }
