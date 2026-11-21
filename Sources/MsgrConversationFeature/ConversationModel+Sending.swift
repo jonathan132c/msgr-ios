@@ -71,7 +71,7 @@ extension ConversationModel {
     /// pending row, so repeated bodies and concurrent sends cannot consume one another. Never sort stored display
     /// rows (system rows have no display timestamp): interleave pending sends using the snapshot's real timestamps.
     func reconcilePendingTexts(with snapshot: ConversationSnapshot) -> [ConversationRow] {
-        let stored = presenter.rows(for: snapshot)
+        let stored = presenter.rows(for: snapshot, now: Int64(now().timeIntervalSince1970 * 1000))
         let ids = Set(stored.map(\.id))
         pendingTextRows.removeAll { ids.contains($0.id) }
         guard !pendingTextRows.isEmpty else { return stored }

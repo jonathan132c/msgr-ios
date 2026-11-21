@@ -83,8 +83,12 @@ extension AppEnvironment {
     /// generated media instead and never reaches the network), Go to chat through `StoryChatRoute`, and links through
     /// the system browser (a UI-test launch records them in `UITestOpenURLProbe`).
     /// `client` replaces the authenticated relay client (tests inject a stubbed one).
+    /// MSGR-23.6-IOS: Send and React go through `StoryReplySender` (MsgrProtocol's `sendStoryReply` /
+    /// `sendStoryReaction`, one 1:1 document to the author); a UI-test launch records them in `UITestStoryReplies`
+    /// instead and never reaches the network; without a credential nothing is sent.
     func makeStoryViewerSeams(credential: DeviceCredential?, client: MsgrClient? = nil) -> StoryViewerSeams {
         let media = makeStoryMedia(credential: credential, client: client)
+        let replies = makeStoryReplies(credential: credential, client: client)
         let database = database
         return StoryViewerSeams(
             loadMedia: { request in try await media.load(request) },
@@ -99,8 +103,18 @@ extension AppEnvironment {
                     }
                 }
             },
-            openExternalURL: { url in Self.openStoryLink(url) }
+            openExternalURL: { url in Self.openStoryLink(url) },
+            sendReply: { author, timestamp, body in
+                try await replies.reply(authorAci: author, storyTimestamp: timestamp, body: body)
+            },
+            sendReaction: { author, timestamp, emoji in
+                try await replies.react(authorAci: author, storyTimestamp: timestamp, emoji: emoji)
+            }
         )
+    }
+
+    private func makeStoryReplies(credential: DeviceCredential?, client: MsgrClient?) -> StoryReplySender {
+        StoryReplySender(resolve: storyMessageSender(credential: credential, client: client))
     }
 
     private func makeStoryMedia(credential: DeviceCredential?, client: MsgrClient?) -> StoryMediaSource {
@@ -129,6 +143,49 @@ extension AppEnvironment {
         #if canImport(UIKit)
             UIApplication.shared.open(url)
         #endif
+    }
+}
+
+/// The viewer's Send / React (MSGR-23.6-IOS) over ONE lazily built `MessageSender`: a reply is one 1:1 text with
+/// `storyContext`, a reaction one `story: true` reaction, each to the story's author only (`MessageSender+Stories`).
+/// With no sender (no credential) it throws; in a DEBUG UI-test launch it records the send in `UITestStoryReplies` and
+/// never reaches the network. Nothing here logs.
+actor StoryReplySender {
+    private let resolve: (@Sendable () throws -> MessageSender)?
+    private var sender: MessageSender?
+
+    init(resolve: (@Sendable () throws -> MessageSender)?) {
+        self.resolve = resolve
+    }
+
+    func reply(authorAci: String, storyTimestamp: Int64, body: String) async throws {
+        #if DEBUG
+            if resolve == nil, UITestLaunchMode.isActive() {
+                UITestStoryReplies.record("reply:\(body)")
+                return
+            }
+        #endif
+        try await current().sendStoryReply(authorAci: authorAci, storyTimestamp: storyTimestamp, body: body)
+    }
+
+    func react(authorAci: String, storyTimestamp: Int64, emoji: String) async throws {
+        #if DEBUG
+            if resolve == nil, UITestLaunchMode.isActive() {
+                UITestStoryReplies.record("react:\(emoji)")
+                return
+            }
+        #endif
+        try await current().sendStoryReaction(authorAci: authorAci, storyTimestamp: storyTimestamp, emoji: emoji)
+    }
+
+    private func current() throws -> MessageSender {
+        if let sender {
+            return sender
+        }
+        guard let resolve else { throw StoryReplyFailure.unavailable }
+        let built = try resolve()
+        sender = built
+        return built
     }
 }
 

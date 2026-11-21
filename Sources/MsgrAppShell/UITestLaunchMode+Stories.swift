@@ -40,6 +40,46 @@
         }
     }
 
+    /// DEBUG builds only (MSGR-23.14-IOS): the composer's Post in a UI-test launch, recorded instead of sent — a
+    /// UI-test
+    /// launch never reaches the network. `-msgr-ui-test-story-post fail` scripts every post to fail (the composer
+    /// keeps its content and says "Couldn't post"); anything else, or nothing, succeeds and records the payload as
+    /// `<body>|<background>|<font>|<link or none>|<audience>` for the Stories probe to show, the audience being
+    /// `my-story` or `group:<group id>` (MSGR-23.15-IOS).
+    enum UITestStoryPosts {
+        static let argument = "-msgr-ui-test-story-post"
+        static let nothingPosted = "none"
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var last = nothingPosted
+
+        static var lastPosted: String {
+            lock.withLock { last }
+        }
+
+        static func fails(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1) else {
+                return false
+            }
+            return arguments[index + 1] == "fail"
+        }
+
+        static func post(
+            _ payload: StoryComposePayload, arguments: [String] = ProcessInfo.processInfo.arguments
+        ) throws(StoryPostFailure) {
+            guard !fails(arguments: arguments) else { throw .unavailable }
+            let link = payload.link ?? nothingPosted
+            let recorded = [payload.body, payload.background, payload.font, link, audience(payload.audience)]
+            lock.withLock { last = recorded.joined(separator: "|") }
+        }
+
+        static func audience(_ audience: StoryAudience) -> String {
+            switch audience {
+            case .myStory: "my-story"
+            case let .group(id): "group:\(id)"
+            }
+        }
+    }
+
     /// Explicit UI-test signals hold the first snapshot or fail a live observation; retry uses the real store.
     @MainActor
     final class UITestStoriesSource {

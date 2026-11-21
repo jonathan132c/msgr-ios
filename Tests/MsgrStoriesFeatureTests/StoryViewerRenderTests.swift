@@ -71,6 +71,44 @@ final class StoryViewerRenderTests: XCTestCase {
         }
     }
 
+    /// MSGR-23.6-IOS: the reply bar in the reserved area — the third React button's 12 % white disc 12 pt from the
+    /// right and 30 pt from the bottom, the black stage between the field and the buttons.
+    func testTheReplyBarDrawsItsReactButtonsInTheReservedArea() async throws {
+        let rig = try XCTUnwrap(rig)
+        let model = try await rig.viewer(at: "Mara Okafor")
+        let bitmap = try draw(model, scheme: .dark, published: nil)
+        let size = MsgrStoryViewerMetric.reactButtonSize
+        let centerX = Self.size.width - MsgrStoryViewerMetric.replyBarInset - size / 2
+        let centerY = Self.size.height - MsgrStoryViewerMetric.replyBarBottom - size / 2
+        // Inside the disc, clear of its 20 pt emoji.
+        let disc = try color(in: bitmap, x: centerX, y: centerY - 17)
+        XCTAssertGreaterThan(disc.brightnessComponent, 0.06, "the React button's fill is missing")
+        XCTAssertLessThan(disc.brightnessComponent, 0.25, "the React button's fill is not 12 % white")
+        let gap = try color(in: bitmap, x: centerX, y: centerY - size / 2 - 6)
+        XCTAssertLessThan(gap.brightnessComponent, 0.05, "above the bar the stage stays black")
+    }
+
+    func testTheReplyBarMapsTheArtboardsValues() {
+        XCTAssertEqual(StoryViewerStyle.replyBarInset, 12)
+        XCTAssertEqual(StoryViewerStyle.replyBarBottom, 30)
+        XCTAssertEqual(StoryViewerStyle.replyBarSpacing, 8)
+        XCTAssertEqual(StoryViewerStyle.replyFieldHeight, 48)
+        XCTAssertEqual(StoryViewerStyle.replyFieldRadius, 24)
+        XCTAssertEqual(StoryViewerStyle.replyFieldBorder, 1)
+        XCTAssertEqual(StoryViewerStyle.replyFieldPadding, 18)
+        XCTAssertEqual(StoryViewerStyle.replyFieldStroke, MsgrColor.storyChrome.opacity(0.35))
+        XCTAssertEqual(StoryViewerStyle.replyPlaceholder, MsgrColor.storyChrome.opacity(0.7))
+        XCTAssertEqual(StoryViewerStyle.reactButtonSize, 44)
+        XCTAssertEqual(StoryViewerStyle.reactButtonRadius, 22)
+        XCTAssertEqual(StoryViewerStyle.reactButtonFill, MsgrColor.storyChrome.opacity(0.12))
+        XCTAssertEqual(MsgrStoryViewerMetric.replyTextSize, 15)
+        XCTAssertLessThan(
+            MsgrStoryViewerMetric.replyTextMaxSize * 1.5, MsgrStoryViewerMetric.replyFieldHeight,
+            "the capped reply text's line fits the fixed 48 pt capsule"
+        )
+        XCTAssertEqual(MsgrStoryViewerMetric.reactEmojiSize, 20)
+    }
+
     func testOneBarPerStoryFourPointsApartAcrossTheInsetWidth() {
         let bars = StoryProgressBars.bars(count: 3, width: 366)
         XCTAssertEqual(bars.count, 3)

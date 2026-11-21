@@ -38,14 +38,16 @@ final class MsgrMigrationCallHistoryTests: XCTestCase {
 
     func testTheUpgradeKeepsEveryMessageRowidReactionAndPin() throws {
         let queue = try upgradedQueue()
+        // The v12 columns by name: MSGR-23.6-IOS's v22_story_replies later appends its own (NULL) story columns.
+        let columns = try queue.read { db in try db.columns(in: "messages").map(\.name) }.joined(separator: ", ")
         let before = try queue.read { db in
-            try Row.fetchAll(db, sql: "SELECT rowid, * FROM messages ORDER BY rowid")
+            try Row.fetchAll(db, sql: "SELECT rowid, \(columns) FROM messages ORDER BY rowid")
         }
 
         try MsgrMigrations.migrator.migrate(queue)
 
         try queue.read { db in
-            XCTAssertEqual(try Row.fetchAll(db, sql: "SELECT rowid, * FROM messages ORDER BY rowid"), before)
+            XCTAssertEqual(try Row.fetchAll(db, sql: "SELECT rowid, \(columns) FROM messages ORDER BY rowid"), before)
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM reactions"), 1)
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT count(*) FROM pins"), 1)
             let indexes = try String.fetchAll(
@@ -141,13 +143,13 @@ final class MsgrMigrationCallHistoryTests: XCTestCase {
         // appended after it, then MSGR-4.21-IOS's v18_extension_notified, MSGR-18.2-IOS's v19_muted and MSGR-9.4-IOS's
         // v19_backup_last_success.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(17)),
+            Array(MsgrMigrations.identifiers.suffix(18)),
             [
                 "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
                 "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
                 "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
                 "v21_in_app_sounds",
-                "v21_backup_paid_media", "v21_stories", "v21_notification_lookup",
+                "v21_backup_paid_media", "v21_stories", "v22_story_replies", "v21_notification_lookup",
             ]
         )
     }

@@ -34,6 +34,25 @@ final class StoryViewerPresenterTests: XCTestCase {
         XCTAssertEqual(StoryViewerPresenter.kind(of: item(body: "x")), .text)
     }
 
+    /// MSGR-11.173-IOS: the stage is one element ignoring its children, so the failure text must be in its label.
+    func testAFailedPhotoOrVideoAnnouncesCouldNotLoadInTheStageLabel() {
+        let photo = item(pointer: #"{"contentType":"image/jpeg"}"#, caption: "Plot 14")
+        let video = item(pointer: #"{"contentType":"video/mp4"}"#)
+        XCTAssertEqual(
+            StoryViewerPresenter.stageLabel(photo, kind: .photo, media: .failed(.decrypt)),
+            "Photo, Couldn't load this story, Plot 14"
+        )
+        XCTAssertEqual(
+            StoryViewerPresenter.stageLabel(video, kind: .video, media: .failed(.download)),
+            "Video, Couldn't load this story"
+        )
+        XCTAssertEqual(StoryViewerPresenter.stageLabel(photo, kind: .photo, media: .loading), "Photo, Plot 14")
+        XCTAssertEqual(
+            StoryViewerPresenter.stageLabel(photo, kind: .photo, media: .ready(URL(fileURLWithPath: "/tmp/p.jpg"))),
+            "Photo, Plot 14"
+        )
+    }
+
     func testOnlyAnHttpsLinkBecomesAChipAndItsPromptNamesTheHost() throws {
         let url = try XCTUnwrap(StoryViewerPresenter.link(item(body: "x", link: "https://garden.example/map?a=1")))
         XCTAssertEqual(url.absoluteString, "https://garden.example/map?a=1", "the URL is handed over unchanged")

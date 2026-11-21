@@ -16,8 +16,18 @@ final class TestClock: @unchecked Sendable {
         lock.withLock { current }
     }
 
+    /// Starts at an integer millisecond epoch (the story clock's unit, MSGR-11.173-IOS).
+    convenience init(milliseconds: Int64) {
+        self.init(Date(timeIntervalSince1970: Double(milliseconds) / 1000))
+    }
+
+    /// Rounded, so a clock started or moved in whole milliseconds reads back exactly what it was given.
     var milliseconds: Int64 {
-        Int64(now.timeIntervalSince1970 * 1000)
+        Int64((now.timeIntervalSince1970 * 1000).rounded())
+    }
+
+    func advance(milliseconds: Int64) {
+        advance(seconds: Double(milliseconds) / 1000)
     }
 
     func advance(hours: Double) {

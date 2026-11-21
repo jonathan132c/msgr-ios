@@ -15,6 +15,10 @@
             VStack {
                 Text(count).accessibilityIdentifier("stories-probe-count")
                 Text(receipt).accessibilityIdentifier("stories-probe-receipt")
+                // MSGR-23.14-IOS: the composer's last recorded post (`UITestStoryPosts`).
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    Text(UITestStoryPosts.lastPosted).accessibilityIdentifier("stories-probe-posted")
+                }
                 if UITestLaunchMode.storiesState != nil {
                     HStack {
                         Button { UITestStoriesSource.shared.resume() } label: {

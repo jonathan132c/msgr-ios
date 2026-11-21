@@ -44,16 +44,42 @@ enum StoryViewerStyle {
     /// CSS `line-height: 1.12` at 34 pt, as the extra leading SwiftUI adds between lines.
     static let displayLineSpacing = Metric.displaySize * (Metric.displayLineHeight - 1)
 
+    // MSGR-23.6-IOS: the reply bar.
+    static let replyBarInset = Metric.replyBarInset
+    static let replyBarBottom = Metric.replyBarBottom
+    static let replyBarSpacing = Metric.replyBarSpacing
+    static let replyFieldHeight = Metric.replyFieldHeight
+    static let replyFieldRadius = Metric.replyFieldRadius
+    static let replyFieldBorder = Metric.replyFieldBorder
+    static let replyFieldStroke = MsgrColor.storyChrome.opacity(Metric.replyFieldBorderOpacity)
+    static let replyFieldPadding = Metric.replyFieldPadding
+    static let replyPlaceholder = MsgrColor.storyChrome.opacity(Metric.replyPlaceholderOpacity)
+    static let reactButtonSize = Metric.reactButtonSize
+    static let reactButtonRadius = Metric.reactButtonRadius
+    static let reactButtonFill = MsgrColor.storyChrome.opacity(Metric.reactButtonOpacity)
+
+    static var replyFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.replyTextSize, maximumSize: Metric.replyTextMaxSize)
+    }
+
+    static var reactEmojiFont: Font {
+        .system(size: Metric.reactEmojiSize)
+    }
+
     static var avatarFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.avatarTextSize, maximumSize: Metric.avatarTextSize)
     }
 
+    /// Capped so both header lines stay inside the fixed `headerHeight` at every Dynamic Type size (MSGR-11.173-IOS).
+    static let nameMaxSize = Metric.nameMaxSize
+    static let subtitleMaxSize = Metric.subtitleMaxSize
+
     static var nameFont: Font {
-        MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.nameSize)
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.nameSize, maximumSize: nameMaxSize)
     }
 
     static var subtitleFont: Font {
-        MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.subtitleSize)
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.subtitleSize, maximumSize: subtitleMaxSize)
     }
 
     static var captionFont: Font {
@@ -70,8 +96,13 @@ enum StoryViewerStyle {
         }
     }
 
+    /// A text story's body grows with Dynamic Type up to `displayMaxSize`; one still too long for the stage shrinks
+    /// down to `displayMinimumScale` rather than being clipped (MSGR-11.173-IOS).
+    static let displayMaxSize = Metric.displayMaxSize
+    static let displayMinimumScale = Metric.displayMinimumScale
+
     static func storyFont(_ font: String?) -> Font {
-        MsgrFont.scaled(storyFontName(font), size: Metric.displaySize)
+        MsgrFont.scaled(storyFontName(font), size: Metric.displaySize, maximumSize: displayMaxSize)
     }
 
     /// A text story's background from its wire id; the black stage for anything unknown.

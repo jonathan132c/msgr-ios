@@ -158,13 +158,14 @@ final class MsgrMigrationMutedTests: XCTestCase {
     func testItFollowsEveryShippedMigration() {
         // MSGR-9.4-IOS's v19_backup_last_success is appended after it, then MSGR-18.5-IOS's v20_nicknames, then
         // MSGR-20.5-IOS's v21_in_app_sounds and MSGR-9.5-IOS's v21_backup_paid_media, then MSGR-23.3-IOS's
-        // v21_stories, then MSGR-4.27-IOS's v21_notification_lookup.
+        // v21_stories, then MSGR-23.6-IOS's v22_story_replies, then MSGR-4.27-IOS's v21_notification_lookup.
         XCTAssertEqual(MsgrMigrations.identifiers.last, "v21_notification_lookup")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(9)),
+            Array(MsgrMigrations.identifiers.suffix(10)),
             [
                 "v17_onboarding", "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
-                "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v21_notification_lookup",
+                "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies",
+                "v21_notification_lookup",
             ]
         )
     }

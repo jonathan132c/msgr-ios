@@ -257,7 +257,8 @@ public actor EnvelopeProcessor {
     ) throws -> Decrypted {
         let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
         let local = try address(localAci, localDeviceId)
-        let plaintext = if envelope.groupId != nil, envelope.type != Self.storyType {
+        // MSGR-23.15-IOS: a group story (`story`, groupId-tagged) is a sender-key batch item like a group text.
+        let plaintext = if envelope.groupId != nil {
             try decryptGroup(envelope, from: source, context: context)
         } else {
             try decrypt(envelope, from: source, to: local, context: context)
@@ -298,7 +299,7 @@ public actor EnvelopeProcessor {
         }
         return try .content(
             receiveSenderKey(document, from: source, context: context)
-                ?? Self.content(document, envelope: envelope)
+                ?? Self.content(document, envelope: envelope, localAci: localAci)
         )
     }
 
@@ -357,7 +358,7 @@ extension EnvelopeProcessor {
             context: context
         )
         let timestamp: Int64? = switch content {
-        case let .text(value, _, _, _, _, _), let .attachment(value, _, _, _): value
+        case let .text(value, _, _, _, _, _, _), let .attachment(value, _, _, _): value
         default: nil
         }
         return .applied(applied, timestamp: timestamp)

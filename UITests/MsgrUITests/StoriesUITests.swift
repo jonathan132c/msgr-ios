@@ -51,15 +51,17 @@ final class StoriesUITests: XCTestCase {
             app.staticTexts["stories-encryption-footer"].label,
             "Stories are end-to-end encrypted and disappear after 24 hours."
         )
-        for label in ["New text story", "New photo story"] {
+        // MSGR-23.14-IOS: New text story and the My story card open the composer; New photo story stays disabled until
+        // the photo-and-video piece enables it (the regression guard against a dormant control shipping live).
+        for (label, enabled) in [("New text story", true), ("New photo story", false)] {
             let button = app.buttons[label]
             XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard))
             let laidOut = NSPredicate { _, _ in button.frame.width >= 44 && button.frame.height >= 44 }
             expectation(for: laidOut, evaluatedWith: button)
             waitForExpectations(timeout: UIWait.standard)
-            XCTAssertFalse(button.isEnabled)
+            XCTAssertEqual(button.isEnabled, enabled, label)
         }
-        XCTAssertFalse(app.buttons["stories-my-card"].isEnabled)
+        XCTAssertTrue(app.buttons["stories-my-card"].isEnabled)
     }
 
     @MainActor

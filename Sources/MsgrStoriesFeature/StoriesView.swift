@@ -2,7 +2,8 @@ import MsgrDesign
 import SwiftUI
 
 /// Stories.dc.html, backed by the same encrypted store live receipt writes. A row opens the full-screen story viewer
-/// (MSGR-23.12-IOS); the composer is a future ticket.
+/// (MSGR-23.12-IOS); New text story and the My story card open the text-story composer (MSGR-23.14-IOS). New photo
+/// story stays disabled until the photo-and-video piece enables it, opening on Photo.
 public struct StoriesView: View {
     private let model: StoriesModel?
 
@@ -15,7 +16,7 @@ public struct StoriesView: View {
             header
             ScrollView {
                 VStack(spacing: 0) {
-                    MyStoryCard(initials: model?.ownInitials ?? "ME")
+                    MyStoryCard(initials: model?.ownInitials ?? "ME") { model?.openComposer() }
                     content
                     footer
                 }
@@ -24,13 +25,15 @@ public struct StoriesView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(StoriesStyle.background.ignoresSafeArea())
         .task { await model?.appear() }
-        // On iOS presenting the viewer's cover fires this too; the list keeps observing underneath it.
+        // On iOS presenting the viewer's cover fires this too; the list keeps observing underneath it, and the `.task`
+        // that runs again once the cover closes reuses that observation instead of restarting it (MSGR-11.173-IOS).
         .onDisappear {
-            if model?.viewer == nil {
+            if model?.viewer == nil, model?.composer == nil {
                 model?.stop()
             }
         }
         .storyViewerPresentation(model)
+        .storyComposerPresentation(model)
     }
 
     @ViewBuilder private var content: some View {
@@ -74,23 +77,24 @@ public struct StoriesView: View {
             MsgrScreenTitle(text: "Stories", identifier: "title-stories")
             Spacer(minLength: 0)
             HStack(spacing: StoriesStyle.buttonGap) {
-                composeButton("New text story", symbol: "textformat")
-                composeButton("New photo story", symbol: "camera")
+                composeButton("New text story", symbol: "textformat") { model?.openComposer() }
+                composeButton("New photo story", symbol: "camera", action: nil)
             }
         }
         .padding(.horizontal, StoriesStyle.screenPadding)
         .frame(minHeight: StoriesStyle.headerHeight)
     }
 
-    private func composeButton(_ label: String, symbol: String) -> some View {
-        Button {} label: {
+    /// A nil `action` draws the button disabled.
+    private func composeButton(_ label: String, symbol: String, action: (() -> Void)?) -> some View {
+        Button { action?() } label: {
             Image(systemName: symbol).resizable().scaledToFit()
                 .frame(width: StoriesStyle.iconSize, height: StoriesStyle.iconSize)
                 .foregroundStyle(StoriesStyle.foreground)
                 .frame(width: StoriesStyle.buttonSize, height: StoriesStyle.buttonSize)
                 .background(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
         }
-        .buttonStyle(.plain).disabled(true)
+        .buttonStyle(.plain).disabled(action == nil)
         .accessibilityLabel(label)
     }
 
@@ -153,5 +157,32 @@ private struct StoryViewerPresentation: ViewModifier {
 
     private func viewer(_ viewer: StoryViewerModel) -> some View {
         StoryViewerView(model: viewer, accessory: model?.viewerAccessory?(viewer))
+    }
+}
+
+extension View {
+    /// Presents `model`'s text-story composer full screen (a sheet where full-screen covers do not exist).
+    func storyComposerPresentation(_ model: StoriesModel?) -> some View {
+        modifier(StoryComposerPresentation(model: model))
+    }
+}
+
+private struct StoryComposerPresentation: ViewModifier {
+    let model: StoriesModel?
+
+    private var binding: Binding<StoryComposerModel?> {
+        Binding(get: { model?.composer }, set: { presented in
+            if presented == nil {
+                model?.closeComposer()
+            }
+        })
+    }
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+            content.fullScreenCover(item: binding) { StoryComposerView(model: $0) }
+        #else
+            content.sheet(item: binding) { StoryComposerView(model: $0) }
+        #endif
     }
 }

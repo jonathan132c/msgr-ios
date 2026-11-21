@@ -24,7 +24,9 @@ struct StoryViewerStage: View {
                     visual(item)
                         .allowsHitTesting(false)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(StoryViewerPresenter.stageLabel(item, kind: model.kind(of: item)))
+                        .accessibilityLabel(
+                            StoryViewerPresenter.stageLabel(item, kind: model.kind(of: item), media: model.media)
+                        )
                         .accessibilityAction(named: StoryViewerPresenter.previousStory) { model.previous() }
                         .accessibilityAction(named: StoryViewerPresenter.nextStory) { model.next() }
                         .accessibilityIdentifier("story-viewer-stage")
@@ -49,6 +51,7 @@ struct StoryViewerStage: View {
                     .tracking(StoryViewerStyle.displayTracking)
                     .lineSpacing(StoryViewerStyle.displayLineSpacing)
                     .multilineTextAlignment(.center)
+                    .minimumScaleFactor(StoryViewerStyle.displayMinimumScale)
                 caption(item)
             }
         case .photo, .video:

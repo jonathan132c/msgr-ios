@@ -7,19 +7,27 @@ import MsgrStorage
 /// within the type and file length limits; pure mapping, no I/O.
 extension EnvelopeProcessor {
     /// What `document` means for storage; an unsupported document without a timestamp of its own takes the envelope's.
-    static func content(_ document: ContentDocument, envelope: IncomingEnvelope) -> IncomingContent {
-        if let interaction = interactionContent(document) {
+    /// MSGR-23.6-IOS: a text's `storyContext` and a `story: true` reaction are kept only when they name THIS account
+    /// (`localAci`) as the story's author — a reply is private to the author, so anything else is a plain text and a
+    /// message reaction (which then names no message here and is only recorded).
+    static func content(
+        _ document: ContentDocument,
+        envelope: IncomingEnvelope,
+        localAci: String? = nil
+    ) -> IncomingContent {
+        if let interaction = storyReaction(document, localAci: localAci) ?? interactionContent(document) {
             return interaction
         }
         return switch document {
-        case let .text(timestamp, body, quote, profileKey, timer, preview):
+        case let .text(timestamp, body, quote, profileKey, timer, preview, storyContext):
             .text(
                 timestamp: timestamp,
                 body: body,
                 quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
                 profileKey: profileKey,
                 expireTimerSeconds: timer,
-                linkPreview: incomingLinkPreview(preview, body: body)
+                linkPreview: incomingLinkPreview(preview, body: body),
+                story: ownStory(storyContext, localAci: localAci)
             )
         case let .attachment(timestamp, body, attachments, timer):
             .attachment(
@@ -52,7 +60,7 @@ extension EnvelopeProcessor {
     /// checked the envelope came from this account's own aci. The nested text's profile key is not learned: it is ours.
     static func sentSyncContent(_ document: ContentDocument) -> IncomingContent? {
         guard case let .sentSync(destinationAci, timestamp, inner) = document,
-              case let .text(_, body, quote, _, timer, preview) = inner
+              case let .text(_, body, quote, _, timer, preview, _) = inner
         else { return nil }
         return .sentText(
             destinationAci: destinationAci,
@@ -79,10 +87,29 @@ extension EnvelopeProcessor {
         )
     }
 
+    /// A text's `storyContext` when it names this account's own story (MSGR-23.6-IOS); nil for any other author.
+    private static func ownStory(_ context: ContentDocument.StoryContext?, localAci: String?) -> InteractionTarget? {
+        guard let context, let localAci, context.authorAci == localAci.lowercased() else { return nil }
+        return InteractionTarget(timestamp: context.timestamp, authorAci: context.authorAci)
+    }
+
+    /// A reaction to this account's story (MSGR-23.6-IOS): `story: true`, not a removal, its target authored by
+    /// `localAci`; nil for anything else.
+    private static func storyReaction(_ document: ContentDocument, localAci: String?) -> IncomingContent? {
+        guard case let .reaction(timestamp, target, emoji, false, true) = document,
+              let localAci, target.authorAci.lowercased() == localAci.lowercased()
+        else { return nil }
+        return .storyReaction(
+            story: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci.lowercased()),
+            emoji: emoji,
+            timestamp: timestamp
+        )
+    }
+
     /// A reaction, edit or pin (MSGR-5.7-IOS) as storage applies it; nil for every other kind.
     private static func interactionContent(_ document: ContentDocument) -> IncomingContent? {
         switch document {
-        case let .reaction(timestamp, target, emoji, remove):
+        case let .reaction(timestamp, target, emoji, remove, _):
             .reaction(
                 target: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci),
                 emoji: emoji,

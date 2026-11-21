@@ -54,6 +54,10 @@ public enum MsgrStoryViewerMetric {
     /// The subtitle `<age> · <i> of <n>` (`font-size: 12px; opacity: .75`).
     public static let subtitleSize: CGFloat = 12
     public static let subtitleOpacity: Double = 0.75
+    /// The largest Dynamic Type sizes of the name and subtitle (MSGR-11.173-IOS, the `replyTextMaxSize` precedent):
+    /// both lines at a 1.25 line height still fit the fixed 48 pt header, (20 + 16) × 1.25 = 45 pt.
+    public static let nameMaxSize: CGFloat = 20
+    public static let subtitleMaxSize: CGFloat = 16
     /// The header buttons (`44px`) and their glyphs (`20px`, Close `22px`).
     public static let buttonSize: CGFloat = 44
     public static let iconSize: CGFloat = 20
@@ -67,6 +71,10 @@ public enum MsgrStoryViewerMetric {
     public static let displaySize: CGFloat = 34
     public static let displayLineHeight: CGFloat = 1.12
     public static let displayTracking: CGFloat = -0.4
+    /// The largest Dynamic Type size of a text story's body (MSGR-11.173-IOS): it grows from 34 pt to at most 44 pt,
+    /// and a body still too long for the stage shrinks to as little as half that size instead of being clipped.
+    public static let displayMaxSize: CGFloat = 44
+    public static let displayMinimumScale: CGFloat = 0.5
     /// The caption (`margin-top: 18px; font-size: 14px; opacity: .7`).
     public static let captionGap: CGFloat = 18
     public static let captionSize: CGFloat = 14
@@ -75,4 +83,29 @@ public enum MsgrStoryViewerMetric {
     public static let linkChipHeight: CGFloat = 44
     public static let linkChipPadding: CGFloat = 16
     public static let linkChipOpacity: Double = 0.12
+
+    // MARK: Reply bar (MSGR-23.6-IOS)
+
+    /// The bar's side insets (`left: 12px; right: 12px`), its distance from the bottom (`bottom: 30px`) and the gap
+    /// between the field and the buttons (`gap: 8px`).
+    public static let replyBarInset: CGFloat = 12
+    public static let replyBarBottom: CGFloat = 30
+    public static let replyBarSpacing: CGFloat = 8
+    /// The field (`height: 48px; border-radius: 24px; border: 1px solid rgba(255,255,255,.35); padding: 0 18px`).
+    public static let replyFieldHeight: CGFloat = 48
+    public static let replyFieldRadius: CGFloat = 24
+    public static let replyFieldBorder: CGFloat = 1
+    public static let replyFieldBorderOpacity: Double = 0.35
+    public static let replyFieldPadding: CGFloat = 18
+    /// The field's text and placeholder (`font-size: 15px; color: rgba(255,255,255,.7)`).
+    public static let replyTextSize: CGFloat = 15
+    /// The largest Dynamic Type size of that text: one line of it still fits inside the fixed 48 pt capsule.
+    public static let replyTextMaxSize: CGFloat = 26
+    public static let replyPlaceholderOpacity: Double = 0.7
+    /// A React button (`width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,.12)`) and its
+    /// emoji (`font-size: 20px`).
+    public static let reactButtonSize: CGFloat = 44
+    public static let reactButtonRadius: CGFloat = 22
+    public static let reactButtonOpacity: Double = 0.12
+    public static let reactEmojiSize: CGFloat = 20
 }

@@ -8,8 +8,9 @@ import MsgrStorage
 /// The group half of `EnvelopeProcessor`: sender-key decryption and the 1:1 sender-key hand-off. Kept apart so the
 /// actor's file stays within the length limit; every call still runs inside the envelope's one transaction.
 extension EnvelopeProcessor {
-    /// `groupDecrypt` of a group fan-out envelope (type `ciphertext`) through the sender-key store; a refusal (no
-    /// sender key from that sender yet, a key that was rotated away) is `.decryptionFailed`, recorded as Undecryptable.
+    /// `groupDecrypt` of a group fan-out envelope (type `ciphertext`, or `story` for a group story — MSGR-23.15-IOS)
+    /// through the sender-key store; a refusal (no sender key from that sender yet, a key that was rotated away) is
+    /// `.decryptionFailed`, recorded as Undecryptable (a story's guid alone, `.story(.decryptionRefused)`).
     ///
     /// The relay's `groupId` tag is untrusted: the SenderKeyMessage's own distribution id (the group it was encrypted
     /// for) must equal it, checked BEFORE decrypting, or a relay could re-tag group A's ciphertext into group B's
@@ -19,7 +20,9 @@ extension EnvelopeProcessor {
         from source: ProtocolAddress,
         context: StoreContext
     ) throws(EnvelopeFailure) -> Data {
-        guard envelope.type == "ciphertext" else { throw .unsupportedEnvelopeType }
+        guard [MessageSender.groupEnvelopeType, Self.storyType].contains(envelope.type) else {
+            throw .unsupportedEnvelopeType
+        }
         guard let tagged = envelope.groupId.flatMap(UUID.init(uuidString:)),
               let message = try? SenderKeyMessage(bytes: envelope.content),
               message.distributionId == tagged
@@ -69,7 +72,7 @@ extension EnvelopeProcessor {
         envelope: IncomingEnvelope
     ) -> IncomingContent {
         switch document {
-        case let .text(timestamp, body, quote, _, timer, _):
+        case let .text(timestamp, body, quote, _, timer, _, _):
             .groupText(
                 groupID: groupID.lowercased(),
                 timestamp: timestamp,

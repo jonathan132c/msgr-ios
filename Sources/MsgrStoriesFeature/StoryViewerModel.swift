@@ -5,7 +5,8 @@ import Observation
 
 /// The full-screen story viewer's state (MSGR-23.12-IOS). Every time — the bar, the 5 s advance, the expiry re-check,
 /// the subtitle's age — reads the ONE injected `now`, which the view samples with `tick()`. Viewing marks a story
-/// viewed locally (`StoryStore.markViewed`); nothing here can send anything to its author.
+/// viewed locally (`StoryStore.markViewed`) and sends nothing; only an explicit Send or React (MSGR-23.6-IOS,
+/// StoryViewerModel+Reply) reaches the author, through the seams, as one 1:1 document.
 ///
 /// The rows are the Stories tab's order snapshotted when the viewer opened (New, then Viewed): a row's stories play
 /// oldest first from its first unviewed one (its first when all are viewed); after a row's last story the next row
@@ -24,6 +25,11 @@ public final class StoryViewerModel: Identifiable {
     public private(set) var isConfirmingLink = false
     public private(set) var isLoadingRow = false
     public private(set) var isDismissed = false
+    /// MSGR-23.6-IOS (StoryViewerModel+Reply): the reply field has focus (the story holds until focus ends), its
+    /// text (Send clears it once the reply went out), and whether a Send or React is in flight.
+    public internal(set) var isReplyFocused = false
+    public var replyText = ""
+    public internal(set) var isSendingReply = false
     /// The current bar's fill, 0…1, as of the last `tick()`.
     public private(set) var progress: Double = 0
     /// The current video's length once its player knows it.
@@ -84,10 +90,10 @@ public final class StoryViewerModel: Identifiable {
         reducesMotion ? MsgrStoryViewerMetric.reducedMotionFill : progress
     }
 
-    /// Whether the current story's time runs: shown, not paused or held, not waiting for its file or its row.
+    /// Whether the current story's time runs: shown, not paused, held or replied to, not waiting for its file or row.
     public var isRunning: Bool {
-        !isPaused && !isHeld && !isConfirmingLink && !isDismissed && !isLoadingRow && current != nil
-            && media != .loading
+        !isPaused && !isHeld && !isConfirmingLink && !isReplyFocused && !isDismissed && !isLoadingRow
+            && current != nil && media != .loading
     }
 
     /// The current story's length: a video's own once known, 5 s for text, photos and failed media.
@@ -172,7 +178,7 @@ public final class StoryViewerModel: Identifiable {
     // MARK: Internals
 
     /// Folds the running time into `accumulated` when `change` stops the clock, and restarts it when it resumes.
-    fileprivate func changeRunning(_ change: () -> Void) {
+    func changeRunning(_ change: () -> Void) {
         let time = now()
         let wasRunning = isRunning
         change()
@@ -335,10 +341,10 @@ public extension StoryViewerModel {
         changeRunning { isConfirmingLink = confirming }
     }
 
-    /// Hands the current story's https link to the browser seam (after Open <host>? was confirmed).
-    func openLink() {
+    /// Opens the prompted chip URL once confirmed, https-only, never re-read from the current story (MSGR-11.173-IOS).
+    func openLink(_ url: URL) {
         setConfirmingLink(false)
-        guard let current, let url = StoryViewerPresenter.link(current) else { return }
+        guard StoryViewerPresenter.isOpenable(url) else { return }
         seams.openExternalURL(url)
     }
 

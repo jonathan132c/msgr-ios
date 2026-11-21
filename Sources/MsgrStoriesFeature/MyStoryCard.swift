@@ -1,10 +1,12 @@
 import SwiftUI
 
+/// The My story card: a tap opens the text-story composer (MSGR-23.14-IOS).
 struct MyStoryCard: View {
     let initials: String
+    var action: () -> Void = {}
 
     var body: some View {
-        Button {} label: {
+        Button(action: action) {
             HStack(spacing: StoriesStyle.rowGap) {
                 StoryAvatar(initials: initials, tintIndex: 0, own: true)
                     .overlay(alignment: .bottomTrailing) {
@@ -37,7 +39,6 @@ struct MyStoryCard: View {
             .background(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.cardRadius))
         }
         .buttonStyle(.plain)
-        .disabled(true)
         .accessibilityIdentifier("stories-my-card")
         .accessibilityElement(children: .contain)
         .padding(.horizontal, StoriesStyle.cardInset)

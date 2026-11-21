@@ -10,6 +10,9 @@ public enum BackupArchiveError: Error, Equatable, Sendable {
     case compressionFailed
     /// The sealed file could not be written (or the cipher refused its key / nonce).
     case sealFailed
+    /// The writer's `shouldContinue` answered false at a page boundary (MSGR-11.169-IOS: the run was stopped or
+    /// cancelled mid-build).
+    case cancelled
 }
 
 /// Streams the secure-backup archive's lines out of the encrypted store (MSGR-9.4-IOS, docs/secure-backups.md).
@@ -27,30 +30,40 @@ public struct BackupArchiveWriter: Sendable {
     /// Messages per page.
     public static let defaultPageSize = 500
 
+    /// Asked before the archive starts and before every message page; false ends the write with `.cancelled`.
+    public typealias Continuation = @Sendable () -> Bool
+
     private let store: MessageStore
     private let localAci: String
     private let pageSize: Int
     private let attachmentResolver: AttachmentResolver?
+    private let shouldContinue: Continuation
 
+    /// MSGR-11.169-IOS: `shouldContinue` lets a stopped or cancelled backup run end a long synchronous build at the
+    /// next page boundary instead of waiting it out (the default never stops).
     public init(
         store: MessageStore,
         localAci: String,
         pageSize: Int = defaultPageSize,
-        attachmentResolver: AttachmentResolver? = nil
+        attachmentResolver: AttachmentResolver? = nil,
+        shouldContinue: @escaping Continuation = { true }
     ) {
         self.store = store
         self.localAci = localAci.lowercased()
         self.pageSize = max(pageSize, 1)
         self.attachmentResolver = attachmentResolver
+        self.shouldContinue = shouldContinue
     }
 
     /// Emits every line (each ending in `\n`) of the archive created at `createdAt` (ms) for `tier`. A store that
-    /// cannot be read is `.storeUnreadable`; whatever `emit` throws passes through.
+    /// cannot be read is `.storeUnreadable`; whatever `emit` throws passes through. `shouldContinue` answering false
+    /// before the archive or before a message page is `.cancelled`.
     public func write(
         createdAt: Int64,
         tier: BackupTier,
         emit: (String) throws(BackupArchiveError) -> Void
     ) throws(BackupArchiveError) {
+        try checkpoint()
         let conversations: [BackupConversationRow]
         do {
             conversations = try store.backupConversations()
@@ -86,6 +99,7 @@ public struct BackupArchiveWriter: Sendable {
     ) throws(BackupArchiveError) {
         var cursor: BackupMessageCursor?
         repeat {
+            try checkpoint()
             let page: [BackupMessageRow]
             let reactions: [BackupReactionRow]
             let attachments: [String: [ContentDocument.Attachment]]?
@@ -121,6 +135,10 @@ public struct BackupArchiveWriter: Sendable {
             }
             cursor = page.count < pageSize ? nil : page.last?.cursor
         } while cursor != nil
+    }
+
+    private func checkpoint() throws(BackupArchiveError) {
+        guard shouldContinue() else { throw .cancelled }
     }
 
     static func record(_ row: BackupConversationRow) -> BackupArchiveRecord.Conversation {

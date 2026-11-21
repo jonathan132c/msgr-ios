@@ -10,6 +10,9 @@
         public static let now: Int64 = 1_767_312_000_000
         public static let mara = "00000000-0000-4000-8000-000000000011"
         public static let group = "5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"
+        public static let groupName = "Tenants Union"
+        /// The seeded group's roster size (MSGR-23.15-IOS).
+        public static let groupMemberCount = 5
         /// The media launch's author (`seedMedia`): a link story, a photo and a video.
         public static let sam = "00000000-0000-4000-8000-000000000016"
         public static let tomatoes = "First tomatoes of the year. Bring a bag Saturday."
@@ -39,10 +42,12 @@
                 try add(person, conversations: conversations, stories: stories)
             }
             let author = "00000000-0000-4000-8000-000000000015"
+            // MSGR-23.15-IOS: five members, so the composer's Send to card reads "Group story · 5 members".
+            let others = (21 ... 24).map { GroupMember(aci: "00000000-0000-4000-8000-0000000000\($0)", role: .member) }
             _ = try GroupStore(database: database).save(GroupRecord(
-                id: group, key: nil, revision: 1, name: "Tenants Union",
-                members: [GroupMember(aci: author, role: .member)]
-            ), conversationID: handle("Tenants Union", tint: 2))
+                id: group, key: nil, revision: 1, name: groupName,
+                members: [GroupMember(aci: author, role: .member)] + others
+            ), conversationID: handle(groupName, tint: 2))
             try insert(into: stories, author: author, entry: Entry(age: 4 * 3_600_000), groupId: group)
         }
 

@@ -26,7 +26,8 @@ extension EnvelopeProcessor {
     /// A nested `sentSync` document as this account's own change in its 1:1 chat with `peerAci`.
     private static func sentInteraction(_ inner: ContentDocument, peerAci: String) -> AccountStateEvent? {
         switch inner {
-        case let .reaction(timestamp, target, emoji, remove):
+        // MSGR-23.6-IOS: a story reaction names no message, so its own-device copy is only recorded.
+        case let .reaction(timestamp, target, emoji, remove, false):
             .reaction(
                 peerAci: peerAci,
                 target: InteractionTarget(timestamp: target.timestamp, authorAci: target.authorAci),

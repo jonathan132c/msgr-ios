@@ -58,6 +58,8 @@ private let shippedMigrationOrder = [
     "v21_stories",
     // MSGR-4.27-IOS: the extension's recent-envelope lookup index, appended after every shipped migration.
     "v21_notification_lookup",
+    // MSGR-23.6-IOS: story replies and reactions, appended after every shipped migration.
+    "v22_story_replies",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

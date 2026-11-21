@@ -23,6 +23,9 @@ public final class StoriesModel {
     @ObservationIgnored private let viewerSeams: StoryViewerSeams
     /// DEBUG UI-test controls the shell lays over an open viewer; nil in every other launch.
     @ObservationIgnored public var viewerAccessory: (@MainActor (StoryViewerModel) -> AnyView)?
+    /// The open text-story composer (MSGR-23.14-IOS), presented full screen over the tab while set.
+    public private(set) var composer: StoryComposerModel?
+    @ObservationIgnored private let composerSeams: StoryComposeSeams
 
     public init(
         makeStore: @escaping @Sendable () throws -> StoryStore,
@@ -30,7 +33,8 @@ public final class StoriesModel {
         now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
         loadOwnInitials: @escaping @Sendable () -> String? = { nil },
         observe: @escaping @MainActor (StoryStore) -> AsyncThrowingStream<[StoryListRow], any Error> = { $0.updates() },
-        viewerSeams: StoryViewerSeams = .unavailable
+        viewerSeams: StoryViewerSeams = .unavailable,
+        composerSeams: StoryComposeSeams = .unavailable
     ) {
         self.makeStore = makeStore
         self.ownInitials = ownInitials
@@ -38,6 +42,18 @@ public final class StoriesModel {
         self.loadOwnInitials = loadOwnInitials
         self.observe = observe
         self.viewerSeams = viewerSeams
+        self.composerSeams = composerSeams
+    }
+
+    /// New text story and the My story card: opens the composer on its Text tab (once; a second tap is ignored).
+    public func openComposer() {
+        guard composer == nil, viewer == nil else { return }
+        composer = StoryComposerModel(seams: composerSeams, onClose: { [weak self] in self?.composer = nil })
+    }
+
+    /// The composer's cover was dismissed from outside it (the system, a binding reset): nothing is posted.
+    public func closeComposer() {
+        composer = nil
     }
 
     /// Opens the viewer at `rowID`'s first unviewed story, over the tab's current order (New, then Viewed) snapshotted
@@ -47,7 +63,7 @@ public final class StoriesModel {
         let rows = (sections.new + sections.viewed).map {
             StoryViewerModel.Row(id: $0.id, name: $0.name, initials: $0.initials, tintIndex: $0.tintIndex)
         }
-        guard viewer == nil, let start = rows.firstIndex(where: { $0.id == rowID }) else { return }
+        guard viewer == nil, composer == nil, let start = rows.firstIndex(where: { $0.id == rowID }) else { return }
         isViewerOnScreen = true
         viewer = StoryViewerModel(
             rows: rows, startRow: start, makeStore: makeStore, now: now, seams: viewerSeams,
@@ -74,23 +90,19 @@ public final class StoriesModel {
         return StoriesPresenter.sections(rows, now: now())
     }
 
-    /// Every tab appearance purges again, even when the model already owns an observation.
+    /// Every tab appearance purges again, even when the model already owns an observation. A live observation is kept
+    /// (MSGR-11.173-IOS): closing the viewer re-runs the list's `.task`, and the observation StoriesView's onDisappear
+    /// left running under the cover is reused — never stopped, cleared to `.loading` and restarted.
     public func appear() async {
-        stop()
-        let token = generation
-        let makeStore = makeStore
-        let now = now
-        let loadOwnInitials = loadOwnInitials
-        let opened = await Task.detached { () -> (StoryStore?, String?) in
-            guard let store = try? makeStore() else { return (nil, nil) }
-            _ = try? store.deleteExpired(now: now())
-            return (store, loadOwnInitials())
-        }.value
-        guard !Task.isCancelled, generation == token else { return }
-        revision += 1
-        if let initials = opened.1, !initials.isEmpty {
-            ownInitials = initials
+        let reusesObservation = observation != nil && phase != .failed
+        if !reusesObservation {
+            stop()
         }
+        let token = generation
+        let opened = await openAndPurge()
+        guard !Task.isCancelled, generation == token else { return }
+        applyPurged(opened)
+        guard !reusesObservation else { return }
         guard let store = opened.0 else { phase = .failed; return }
         let stream = observe(store)
         observation = Task { [weak self] in
@@ -105,6 +117,26 @@ public final class StoriesModel {
                 rows = []
                 phase = .failed
             }
+        }
+    }
+
+    /// Opens a store and purges expired stories off the main actor, reading the own initials alongside.
+    private func openAndPurge() async -> (StoryStore?, String?) {
+        let makeStore = makeStore
+        let now = now
+        let loadOwnInitials = loadOwnInitials
+        return await Task.detached { () -> (StoryStore?, String?) in
+            guard let store = try? makeStore() else { return (nil, nil) }
+            _ = try? store.deleteExpired(now: now())
+            return (store, loadOwnInitials())
+        }.value
+    }
+
+    /// A purge invalidates presentation even when SQLite emitted no change.
+    private func applyPurged(_ opened: (StoryStore?, String?)) {
+        revision += 1
+        if let initials = opened.1, !initials.isEmpty {
+            ownInitials = initials
         }
     }
 

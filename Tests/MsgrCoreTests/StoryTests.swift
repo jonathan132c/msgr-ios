@@ -9,6 +9,10 @@ final class StoryTests: XCTestCase {
         XCTAssertNil(StoryRules.expiry(timestamp: -1, receivedAt: 0))
     }
 
+    func testATextStoryBodyIsCappedAtSevenHundredCharacters() {
+        XCTAssertEqual(StoryRules.maxBodyLength, 700)
+    }
+
     func testLinksRequireHTTPSAndAHost() {
         XCTAssertTrue(StoryRules.isSecureLink("https://example.org/rally"))
         for raw in ["http://example.org", "https:", "file:///tmp/x", "https://user:pw@example.org"] {
