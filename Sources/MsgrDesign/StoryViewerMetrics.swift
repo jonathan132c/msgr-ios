@@ -54,6 +54,10 @@ public enum MsgrStoryViewerMetric {
     /// The subtitle `<age> · <i> of <n>` (`font-size: 12px; opacity: .75`).
     public static let subtitleSize: CGFloat = 12
     public static let subtitleOpacity: Double = 0.75
+    /// The largest Dynamic Type sizes of the name and subtitle (MSGR-11.173-IOS, the `replyTextMaxSize` precedent):
+    /// both lines at a 1.25 line height still fit the fixed 48 pt header, (20 + 16) × 1.25 = 45 pt.
+    public static let nameMaxSize: CGFloat = 20
+    public static let subtitleMaxSize: CGFloat = 16
     /// The header buttons (`44px`) and their glyphs (`20px`, Close `22px`).
     public static let buttonSize: CGFloat = 44
     public static let iconSize: CGFloat = 20
@@ -67,6 +71,10 @@ public enum MsgrStoryViewerMetric {
     public static let displaySize: CGFloat = 34
     public static let displayLineHeight: CGFloat = 1.12
     public static let displayTracking: CGFloat = -0.4
+    /// The largest Dynamic Type size of a text story's body (MSGR-11.173-IOS): it grows from 34 pt to at most 44 pt,
+    /// and a body still too long for the stage shrinks to as little as half that size instead of being clipped.
+    public static let displayMaxSize: CGFloat = 44
+    public static let displayMinimumScale: CGFloat = 0.5
     /// The caption (`margin-top: 18px; font-size: 14px; opacity: .7`).
     public static let captionGap: CGFloat = 18
     public static let captionSize: CGFloat = 14

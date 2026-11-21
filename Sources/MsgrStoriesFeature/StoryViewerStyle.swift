@@ -70,12 +70,16 @@ enum StoryViewerStyle {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.avatarTextSize, maximumSize: Metric.avatarTextSize)
     }
 
+    /// Capped so both header lines stay inside the fixed `headerHeight` at every Dynamic Type size (MSGR-11.173-IOS).
+    static let nameMaxSize = Metric.nameMaxSize
+    static let subtitleMaxSize = Metric.subtitleMaxSize
+
     static var nameFont: Font {
-        MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.nameSize)
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.nameSize, maximumSize: nameMaxSize)
     }
 
     static var subtitleFont: Font {
-        MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.subtitleSize)
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.subtitleSize, maximumSize: subtitleMaxSize)
     }
 
     static var captionFont: Font {
@@ -92,8 +96,13 @@ enum StoryViewerStyle {
         }
     }
 
+    /// A text story's body grows with Dynamic Type up to `displayMaxSize`; one still too long for the stage shrinks
+    /// down to `displayMinimumScale` rather than being clipped (MSGR-11.173-IOS).
+    static let displayMaxSize = Metric.displayMaxSize
+    static let displayMinimumScale = Metric.displayMinimumScale
+
     static func storyFont(_ font: String?) -> Font {
-        MsgrFont.scaled(storyFontName(font), size: Metric.displaySize)
+        MsgrFont.scaled(storyFontName(font), size: Metric.displaySize, maximumSize: displayMaxSize)
     }
 
     /// A text story's background from its wire id; the black stage for anything unknown.
