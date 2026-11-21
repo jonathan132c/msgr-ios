@@ -59,7 +59,7 @@ enum StoryViewerStyle {
     static let reactButtonFill = MsgrColor.storyChrome.opacity(Metric.reactButtonOpacity)
 
     static var replyFont: Font {
-        MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.replyTextSize)
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: Metric.replyTextSize, maximumSize: Metric.replyTextMaxSize)
     }
 
     static var reactEmojiFont: Font {

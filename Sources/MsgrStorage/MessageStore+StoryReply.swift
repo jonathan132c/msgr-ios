@@ -119,13 +119,19 @@ extension MessageStore {
         senderDeviceId: Int?
     ) throws -> String {
         let id = UUID().uuidString.lowercased()
+        // The row disappears like the reply beside it, under the chat's timer. A system row is never marked read
+        // (`unreadIncoming` lists texts only), so both directions count from the reaction's own timestamp.
+        let timer = try timerSeconds(db, conversationID)
+        let expiresAt = ExpiryRule.outgoingExpiry(sentAt: date(timestamp), timerSeconds: timer).map(milliseconds)
         try insert(
             db,
             NewMessage(
                 id: id, conversationID: conversationID, timestamp: timestamp, body: emoji, kind: .system,
-                senderAci: senderAci, direction: direction, guid: guid, systemType: .storyReaction
+                senderAci: senderAci, direction: direction, guid: guid, systemType: .storyReaction,
+                expireTimerSeconds: timer, expiresAt: expiresAt
             ),
-            senderDeviceId: senderDeviceId
+            senderDeviceId: senderDeviceId,
+            conversationTimer: timer
         )
         try setStory(db, messageID: id, story)
         return id

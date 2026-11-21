@@ -151,6 +151,43 @@ final class MessageStoreStoryReplyTests: XCTestCase {
         ))
     }
 
+    /// A Story reaction row disappears like the reply beside it: the chat's timer is stored on both directions, an own
+    /// one expires `timer` after it was sent and an incoming one `timer` after it is read.
+    func testStoryReactionRowsCarryTheConversationsDisappearingTimer() throws {
+        try seed(body: "Seedlings are in.")
+        let messages = try store()
+        let conversation = try messages.storyConversation(authorAci: Self.mara)
+        try messages.setLocalTimer(conversationID: conversation, seconds: 30, timestamp: 1)
+        let story = InteractionTarget(timestamp: Self.story, authorAci: Self.mara)
+        let own = try messages.recordOwnStoryReaction(
+            conversationID: conversation, story: story, emoji: "🔥", timestamp: 20000
+        )
+        let incoming = try messages.apply(
+            .storyReaction(story: story, emoji: "❤️", timestamp: 21000),
+            guid: "g-timer", sourceAci: Self.mara, sourceDeviceId: 1, receivedAt: 21001
+        )
+        guard case let .storedStoryReaction(incomingID, incomingConversation) = incoming else {
+            return XCTFail("unexpected \(incoming)")
+        }
+        XCTAssertEqual(incomingConversation, conversation)
+        let expiry = { (id: String) throws -> [Int64?] in
+            try XCTUnwrap(self.database).queue.read { db in
+                let row = try XCTUnwrap(Row.fetchOne(
+                    db, sql: "SELECT expire_timer_seconds, expires_at FROM messages WHERE id = ?", arguments: [id]
+                ))
+                return [row["expire_timer_seconds"], row["expires_at"]]
+            }
+        }
+        XCTAssertEqual(try expiry(own), [30, 50000], "an own reaction expires 30 s after it was sent")
+        XCTAssertEqual(try expiry(incomingID), [30, 51000], "a system row is never read: 30 s after its timestamp")
+        let unread = try messages.unreadIncoming(conversationID: conversation).map(\.id)
+        XCTAssertFalse(unread.contains(incomingID), "no read receipt is ever sent for a Story reaction row")
+        _ = try messages.deleteExpired(now: Date(timeIntervalSince1970: 51))
+        let left = try messages.snapshot(conversationID: conversation).messages.map(\.id)
+        XCTAssertFalse(left.contains(own), "the expiry sweep removes the own reaction")
+        XCTAssertFalse(left.contains(incomingID), "and the incoming one")
+    }
+
     /// The reply field's "Reply to <First name>…": a group story's item names its author, not the group.
     func testAGroupStoryItemNamesItsAuthor() throws {
         let database = try XCTUnwrap(database)

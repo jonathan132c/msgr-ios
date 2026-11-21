@@ -30,6 +30,9 @@ struct StoryReplyBar: View {
                 RoundedRectangle(cornerRadius: StoryViewerStyle.replyFieldRadius)
                     .strokeBorder(StoryViewerStyle.replyFieldStroke, lineWidth: StoryViewerStyle.replyFieldBorder)
             )
+            // The whole drawn capsule focuses the field, its side insets and the space around the line included.
+            .contentShape(RoundedRectangle(cornerRadius: StoryViewerStyle.replyFieldRadius))
+            .onTapGesture { isFocused = true }
             .accessibilityLabel(model.replyPlaceholder)
             .accessibilityIdentifier("story-viewer-reply-field")
             ForEach(Array(zip(StoryViewerModel.reactions, ["heart", "laugh", "fire"])), id: \.0) { emoji, name in

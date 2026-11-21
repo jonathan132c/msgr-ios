@@ -106,11 +106,11 @@ public struct StoryViewerView: View {
             ))
             .padding(.bottom, StoryViewerStyle.replyBarGap)
             .ignoresSafeArea(edges: .top)
-            // MSGR-23.6-IOS: the reply bar in the reserved area, measured from the screen's bottom edge like the
-            // artboard; the keyboard still lifts it.
+            // MSGR-23.6-IOS: the reply bar in the reserved area, measured from the bottom safe-area edge like the
+            // stage's 96 pt reserve above it, so the artboard's 18 pt gap holds and the bar stays clear of the home
+            // indicator; the keyboard still lifts it.
             StoryReplyBar(model: model)
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .ignoresSafeArea(.container, edges: .bottom)
         }
         .foregroundStyle(StoryViewerStyle.chrome)
         .environment(\.colorScheme, .dark)

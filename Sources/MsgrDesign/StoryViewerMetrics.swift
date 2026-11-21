@@ -91,6 +91,8 @@ public enum MsgrStoryViewerMetric {
     public static let replyFieldPadding: CGFloat = 18
     /// The field's text and placeholder (`font-size: 15px; color: rgba(255,255,255,.7)`).
     public static let replyTextSize: CGFloat = 15
+    /// The largest Dynamic Type size of that text: one line of it still fits inside the fixed 48 pt capsule.
+    public static let replyTextMaxSize: CGFloat = 26
     public static let replyPlaceholderOpacity: Double = 0.7
     /// A React button (`width: 44px; height: 44px; border-radius: 22px; background: rgba(255,255,255,.12)`) and its
     /// emoji (`font-size: 20px`).

@@ -65,9 +65,19 @@ public extension StoryStore {
             } else {
                 return []
             }
+            // One name lookup per author (a row's stories share one or a few), not per story.
+            var names: [String: String?] = [:]
             return try Row.fetchAll(db, sql: sql, arguments: [handle, now]).map { row in
                 let groupID: String? = row["groupId"]
-                let name = try GroupStore.memberName(db, groupID: groupID?.lowercased() ?? "", aci: row["authorAci"])
+                let aci: String = row["authorAci"]
+                let key = "\(groupID ?? "")|\(aci)"
+                let name: String?
+                if let known = names[key] {
+                    name = known
+                } else {
+                    name = try GroupStore.memberName(db, groupID: groupID?.lowercased() ?? "", aci: aci)
+                    names[key] = .some(name)
+                }
                 return Self.viewerItem(row, authorName: name)
             }
         }

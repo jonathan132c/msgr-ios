@@ -102,6 +102,10 @@ final class StoryViewerRenderTests: XCTestCase {
         XCTAssertEqual(StoryViewerStyle.reactButtonRadius, 22)
         XCTAssertEqual(StoryViewerStyle.reactButtonFill, MsgrColor.storyChrome.opacity(0.12))
         XCTAssertEqual(MsgrStoryViewerMetric.replyTextSize, 15)
+        XCTAssertLessThan(
+            MsgrStoryViewerMetric.replyTextMaxSize * 1.5, MsgrStoryViewerMetric.replyFieldHeight,
+            "the capped reply text's line fits the fixed 48 pt capsule"
+        )
         XCTAssertEqual(MsgrStoryViewerMetric.reactEmojiSize, 20)
     }
 
