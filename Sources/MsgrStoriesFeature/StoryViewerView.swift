@@ -39,6 +39,9 @@ public struct StoryViewerView: View {
     public var body: some View {
         content
             .msgrSensitiveScreen(.storyViewer)
+            // The environment above darkens only SwiftUI's content; the status bar over the black stage takes its
+            // style from the presentation's trait collection, which this sets dark in either system appearance.
+            .preferredColorScheme(.dark)
             .overlay(alignment: .bottomLeading) { accessory }
             .confirmationDialog(
                 pendingLink.map(StoryViewerPresenter.openPrompt(for:)) ?? "",
@@ -71,7 +74,7 @@ public struct StoryViewerView: View {
                 model.start()
                 while !Task.isCancelled {
                     model.tick()
-                    try? await Task.sleep(for: .milliseconds(33))
+                    try? await Task.sleep(for: model.tickInterval)
                 }
             }
     }
@@ -81,7 +84,7 @@ public struct StoryViewerView: View {
             StoryViewerStyle.stage.ignoresSafeArea()
             ZStack(alignment: .top) {
                 StoryViewerStyle.background(model.current.flatMap {
-                    StoryViewerPresenter.kind(of: $0) == .text ? $0.background : nil
+                    model.kind(of: $0) == .text ? $0.background : nil
                 })
                 StoryViewerGestures(model: model)
                     .padding(.top, StoryViewerStyle.tapZoneTop)

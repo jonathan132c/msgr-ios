@@ -6,14 +6,20 @@ import XCTest
 struct StoryViewerScreen {
     let app: XCUIApplication
 
-    /// Launches registered with the Stories fixture (plus Sam Ito's media row, or reduced motion) on the Stories tab.
-    static func openStoriesTab(media: Bool = false, reduceMotion: Bool = false) -> XCUIApplication {
+    /// Launches registered with the Stories fixture (plus Sam Ito's media row, reduced motion, or Block screenshots
+    /// off so a screenshot shows the viewer's own pixels) on the Stories tab.
+    static func openStoriesTab(
+        media: Bool = false, reduceMotion: Bool = false, screenshotsOff: Bool = false
+    ) -> XCUIApplication {
         var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-stories"]
         if media {
             arguments.append("-msgr-ui-test-stories-media")
         }
         if reduceMotion {
             arguments.append("-msgr-ui-test-reduce-motion")
+        }
+        if screenshotsOff {
+            arguments.append("-msgr-ui-test-stories-screenshots-off")
         }
         let app = MsgrLaunch.app(arguments: arguments)
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard))

@@ -39,8 +39,13 @@ public enum StoryViewerPresenter {
 
     /// The stage's VoiceOver label: the story's text, or Photo / Video plus the caption.
     public static func stageLabel(_ item: StoryViewerItem) -> String {
+        stageLabel(item, kind: kind(of: item))
+    }
+
+    /// The same label for an item whose kind is already known (the model remembers it per story).
+    static func stageLabel(_ item: StoryViewerItem, kind: Kind) -> String {
         let base: String
-        switch kind(of: item) {
+        switch kind {
         case .text:
             return item.body ?? ""
         case .photo:
@@ -71,4 +76,10 @@ public enum StoryViewerPresenter {
         }
         return object["contentType"] as? String
     }
+}
+
+/// A story's identity, under which `StoryViewerModel.kind(of:)` remembers the kind it parsed.
+struct StoryKindKey: Hashable {
+    let authorAci: String
+    let timestamp: Int64
 }

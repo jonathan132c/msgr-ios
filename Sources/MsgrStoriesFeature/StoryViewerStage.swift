@@ -24,7 +24,7 @@ struct StoryViewerStage: View {
                     visual(item)
                         .allowsHitTesting(false)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(StoryViewerPresenter.stageLabel(item))
+                        .accessibilityLabel(StoryViewerPresenter.stageLabel(item, kind: model.kind(of: item)))
                         .accessibilityAction(named: StoryViewerPresenter.previousStory) { model.previous() }
                         .accessibilityAction(named: StoryViewerPresenter.nextStory) { model.next() }
                         .accessibilityIdentifier("story-viewer-stage")
@@ -32,7 +32,7 @@ struct StoryViewerStage: View {
                         linkChip(url)
                     }
                 }
-                .padding(.horizontal, StoryViewerPresenter.kind(of: item) == .text ? StoryViewerStyle.textInset : 0)
+                .padding(.horizontal, model.kind(of: item) == .text ? StoryViewerStyle.textInset : 0)
             } else {
                 ProgressView().tint(StoryViewerStyle.chrome).allowsHitTesting(false)
             }
@@ -41,7 +41,7 @@ struct StoryViewerStage: View {
     }
 
     @ViewBuilder private func visual(_ item: StoryViewerItem) -> some View {
-        switch StoryViewerPresenter.kind(of: item) {
+        switch model.kind(of: item) {
         case .text:
             VStack(spacing: StoryViewerStyle.captionGap) {
                 Text(item.body ?? "")
@@ -69,7 +69,7 @@ struct StoryViewerStage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("story-viewer-load-failed")
         case let .ready(url):
-            if StoryViewerPresenter.kind(of: item) == .video {
+            if model.kind(of: item) == .video {
                 StoryVideoStage(url: url, model: model)
             } else {
                 StoryPhotoStage(url: url)
@@ -100,7 +100,8 @@ struct StoryViewerStage: View {
     }
 }
 
-/// A decrypted photo, read into memory from its protected temp file and drawn aspect-fit.
+/// A decrypted photo, decoded OFF the main actor from its protected temp file — bounded and downscaled by
+/// `StoryPhotoDecoder` — and drawn aspect-fit. An undecodable or oversized photo stays blank.
 struct StoryPhotoStage: View {
     let url: URL
     @State private var image: Image?
@@ -115,17 +116,11 @@ struct StoryPhotoStage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: url) {
-            image = Self.load(url)
+            image = nil
+            let decoded = await Task.detached(priority: .userInitiated) { StoryPhotoDecoder.decode(url) }.value
+            guard !Task.isCancelled else { return }
+            image = decoded.map { Image(decorative: $0.image, scale: 1) }
         }
-    }
-
-    static func load(_ url: URL) -> Image? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        #if canImport(UIKit)
-            return UIImage(data: data).map { Image(uiImage: $0) }
-        #else
-            return NSImage(data: data).map { Image(nsImage: $0) }
-        #endif
     }
 }
 

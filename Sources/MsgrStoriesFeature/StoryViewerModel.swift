@@ -41,6 +41,7 @@ public final class StoryViewerModel: Identifiable {
     @ObservationIgnored private var resumedAt: Int64 = 0
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var kinds: [StoryKindKey: StoryViewerPresenter.Kind] = [:]
     @ObservationIgnored private(set) var rowLoad: Task<Void, Never>?
     @ObservationIgnored private(set) var mediaLoad: Task<Void, Never>?
     @ObservationIgnored private(set) var viewedWrite: Task<Void, Never>?
@@ -92,7 +93,7 @@ public final class StoryViewerModel: Identifiable {
     /// The current story's length: a video's own once known, 5 s for text, photos and failed media.
     var duration: Int64? {
         guard let current else { return nil }
-        if StoryViewerPresenter.kind(of: current) == .video, case .ready = media {
+        if kind(of: current) == .video, case .ready = media {
             return videoMilliseconds
         }
         return MsgrStoryViewerMetric.storyMilliseconds
@@ -259,6 +260,9 @@ public final class StoryViewerModel: Identifiable {
         }
         releaseMedia()
         changeRunning { isLoadingRow = true }
+        // The header draws `row` at once: drop the old row's stories so no author's name sits over another's story.
+        items = []
+        index = 0
         rowIndex = target
         let token = generation
         let rowID = rows[target].id
@@ -285,6 +289,31 @@ public final class StoryViewerModel: Identifiable {
             }
             show(startAtLast ? items.count - 1 : items.firstIndex { !$0.viewed } ?? 0)
         }
+    }
+}
+
+// MARK: - Pacing
+
+public extension StoryViewerModel {
+    static let runningTickInterval = Duration.milliseconds(33)
+    static let idleTickInterval = Duration.milliseconds(250)
+
+    /// How often the view samples the clock: every frame-ish while the bar moves, far less while nothing advances
+    /// (paused, held, loading, confirming a link, Reduce Motion) — still often enough for the expiry re-check.
+    var tickInterval: Duration {
+        isRunning && !reducesMotion ? Self.runningTickInterval : Self.idleTickInterval
+    }
+
+    /// What `item` shows, parsed from its pointer once per story and then remembered: the tick loop and every render
+    /// ask for it, and the pointer never changes.
+    func kind(of item: StoryViewerItem) -> StoryViewerPresenter.Kind {
+        let key = StoryKindKey(authorAci: item.authorAci, timestamp: item.timestamp)
+        if let known = kinds[key] {
+            return known
+        }
+        let kind = StoryViewerPresenter.kind(of: item)
+        kinds[key] = kind
+        return kind
     }
 }
 

@@ -118,6 +118,31 @@ final class StoryViewerModelTests: XCTestCase {
         XCTAssertFalse(model.isDismissed)
     }
 
+    func testWhileTheNextRowLoadsNoStoryOfThePreviousRowShowsUnderTheNewAuthor() async throws {
+        let (rig, model) = try await viewer()
+        model.next()
+        await rig.settle(model)
+        XCTAssertEqual(model.subtitle, "2 h ago · 3 of 3")
+        model.next()
+        XCTAssertTrue(model.isLoadingRow)
+        XCTAssertEqual(model.row?.name, "Tenants Union")
+        XCTAssertNil(model.current, "Mara's last story is still on the stage under Tenants Union's name")
+        XCTAssertTrue(model.items.isEmpty, "Mara's bars are still drawn under Tenants Union's name")
+        XCTAssertEqual(model.subtitle, "")
+        await rig.settle(model)
+        XCTAssertEqual(model.subtitle, "4 h ago · 1 of 1")
+    }
+
+    func testTheTickLoopSlowsDownWhileNothingAdvances() async throws {
+        let (_, model) = try await viewer()
+        XCTAssertEqual(model.tickInterval, StoryViewerModel.runningTickInterval)
+        model.togglePause()
+        XCTAssertEqual(model.tickInterval, StoryViewerModel.idleTickInterval)
+        model.togglePause()
+        model.reducesMotion = true
+        XCTAssertEqual(model.tickInterval, StoryViewerModel.idleTickInterval)
+    }
+
     func testTheViewerDismissesAfterTheLastRow() async throws {
         let rig = try XCTUnwrap(rig)
         let dismissed = expectation(description: "the viewer reported its dismissal")

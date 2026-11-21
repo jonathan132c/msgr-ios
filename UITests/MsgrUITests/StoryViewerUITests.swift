@@ -44,6 +44,72 @@ final class StoryViewerUITests: XCTestCase {
         viewer.expectSubtitle("21 h ago · 1 of 2")
     }
 
+    /// AC8, always dark: with the SYSTEM appearance set to light and then dark, the viewer opened from the Stories tab
+    /// is a black stage with white chrome. Block screenshots is off in this store, so the screenshot shows the
+    /// viewer's own pixels: below the story (the reply bar's place) is black, and the brightest pixel of the author's
+    /// name and of Close is white — over the story's green, so dark chrome could not pass.
+    @MainActor
+    func testTheViewerIsABlackStageWithWhiteChromeInLightAndDarkAppearance() throws {
+        let device = XCUIDevice.shared
+        let original = device.appearance
+        defer { device.appearance = original }
+        for appearance in [XCUIDevice.Appearance.light, .dark] {
+            device.appearance = appearance
+            let app = StoryViewerScreen.openStoriesTab(screenshotsOff: true)
+            let viewer = StoryViewerScreen(app: app)
+            viewer.open("Mara Okafor")
+            viewer.expectSubtitle("2 h ago · 2 of 3")
+            let screenshot = try XCTUnwrap(CallScreenshot(XCUIScreen.main.screenshot().image), "no screenshot")
+            let window = app.windows.firstMatch.frame
+            let below = CGPoint(x: window.maxX - 12, y: window.maxY - 60)
+            let stage = try XCTUnwrap(screenshot.pixel(at: below), "no pixel at \(below)")
+            XCTAssertTrue(stage.allSatisfy { $0 <= 4 }, "\(appearance): the stage is \(stage), not black")
+            for identifier in ["story-viewer-name", "story-viewer-close"] {
+                let frame = viewer.element(identifier).frame
+                let brightest = try XCTUnwrap(Self.brightest(in: frame, of: screenshot), "\(identifier): no pixels")
+                XCTAssertTrue(
+                    brightest.allSatisfy { $0 >= 240 }, "\(appearance): \(identifier) is \(brightest), not white"
+                )
+            }
+            app.terminate()
+        }
+    }
+
+    /// AC8, registered sensitive: Block screenshots defaults on (MSGR-4.8-IOS), and while the viewer is presented a
+    /// screenshot is black over the author's name, Close and the story's own white text — the pixels the test above
+    /// proves are white when the protection is off.
+    @MainActor
+    func testTheOpenViewerIsBlackInAScreenshotWhileBlockScreenshotsIsOn() throws {
+        let app = StoryViewerScreen.openStoriesTab()
+        let viewer = StoryViewerScreen(app: app)
+        viewer.open("Mara Okafor")
+        viewer.expectSubtitle("2 h ago · 2 of 3")
+        let screenshot = try XCTUnwrap(CallScreenshot(XCUIScreen.main.screenshot().image), "no screenshot")
+        for identifier in ["story-viewer-name", "story-viewer-close", "story-viewer-stage"] {
+            let frame = viewer.element(identifier).frame
+            let brightest = try XCTUnwrap(Self.brightest(in: frame, of: screenshot), "\(identifier): no pixels")
+            XCTAssertTrue(
+                brightest.allSatisfy { $0 <= 4 },
+                "\(identifier) is visible in a screenshot (\(brightest)): the viewer is not protected"
+            )
+        }
+    }
+
+    /// The brightest pixel (highest channel sum) inside `rect`, in points.
+    private static func brightest(in rect: CGRect, of screenshot: CallScreenshot) -> [Int]? {
+        var brightest: [Int]?
+        let step = 1 / screenshot.scale
+        for y in stride(from: rect.minY, to: rect.maxY, by: step) {
+            for x in stride(from: rect.minX, to: rect.maxX, by: step) {
+                guard let rgb = screenshot.pixel(at: CGPoint(x: x, y: y)) else { continue }
+                if brightest.map({ rgb.reduce(0, +) > $0.reduce(0, +) }) ?? true {
+                    brightest = rgb
+                }
+            }
+        }
+        return brightest
+    }
+
     // MARK: AC2
 
     @MainActor
