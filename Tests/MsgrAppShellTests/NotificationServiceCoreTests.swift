@@ -232,12 +232,12 @@ final class NotificationServiceCoreTests: XCTestCase {
         XCTAssertEqual(delivered.body, "See you", "the preview is decided independently of the title")
     }
 
-    // MARK: - MSGR-4.24-IOS: a drain that completes with nothing new completes silently
+    // MARK: - MSGR-4.27-IOS: empty content only when no stored message or app banner needs presentation
 
-    /// The app's content-available wake already pulled the push's envelope, so the mailbox is empty: the drain
-    /// completes with nothing new and the extension hands back an EMPTY content (no alert, sound or route) — iOS shows
-    /// nothing beside the app's own banner. Red before MSGR-4.24-IOS: the original generic alert came back.
-    func testADrainThatCompletesWithNothingNewHandsBackAnEmptyContent() async throws {
+    /// An empty mailbox with no unannounced message and no app banner hands back empty content (no alert, sound or
+    /// route). App-stored messages are covered separately by SingleNotificationRaceTests; suppression on a device
+    /// without the Notification Filtering entitlement remains unverified.
+    func testAnEmptyDrainWithNoStoredMessageHandsBackAnEmptyContent() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
         let harness = try NotificationServiceHarness(fixture: fixture)
@@ -253,9 +253,9 @@ final class NotificationServiceCoreTests: XCTestCase {
         XCTAssertEqual(fixture.bob.server.requests(VoIPPushFixture.getMessages).count, 1, "the drain did run")
     }
 
-    /// The relay serves the extension an envelope the app already processed (the app's DELETE had not landed yet): a
-    /// duplicate, acked again and nothing new — silent. Red before MSGR-4.24-IOS: the original generic alert.
-    func testADrainOfOnlyAlreadyProcessedEnvelopesHandsBackAnEmptyContent() async throws {
+    /// A duplicate envelope recorded guid-only (as for a receipt) has no message row to announce: ack it again and
+    /// hand back empty content. A duplicate with an unannounced message row must instead rewrite the push.
+    func testADrainOfAlreadyProcessedEnvelopesWithoutAMessageRowHandsBackAnEmptyContent() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
         let harness = try NotificationServiceHarness(fixture: fixture)

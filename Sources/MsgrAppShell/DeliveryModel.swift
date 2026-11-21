@@ -12,8 +12,13 @@ import Observation
 /// no default, so each must decide) and an opaque local message id — never an aci or a number.
 protocol NewMessageNotifying: Sendable {
     /// Shows `preview` — or "New message" when it is nil — under `title`, routing a tap by `messageID`. `silent`
-    /// posts it without a sound: a later banner of an alert push whose first banner already sounded (MSGR-4.24-IOS).
-    func notify(title: String, preview: String?, messageID: String, silent: Bool) async
+    /// posts it without a sound (MSGR-4.24-IOS; since MSGR-4.27-IOS `DeliveryModel` posts no alert-push banner, so it
+    /// always asks for the sound).
+    /// True only when the notification center accepted the request. A refused post must remain unannounced.
+    @discardableResult
+    func notify(title: String, preview: String?, messageID: String, silent: Bool) async -> Bool
+    /// MSGR-4.27-IOS: withdraw a pending post whose ownership expiry handed to the original alert.
+    func withdraw(messageID: String)
 }
 
 /// Live delivery from the shell (MSGR-4.7-IOS): owns the registered device's `DeliveryCoordinator` — the websocket
@@ -35,12 +40,11 @@ protocol NewMessageNotifying: Sendable {
 ///   is notified at most once (`NewMessageCoalescer`), so a backlog drain does not post one banner per stored text.
 /// - MSGR-4.10-IOS: the body is the locally decrypted text ONLY while "Show message text" is on and the app lock does
 ///   not require authentication, decided at post time and failing CLOSED (DeliveryModel+Preview.swift).
-/// - MSGR-4.20/4.24-IOS: an alert push's drain (`handlePush(presentedRemotely: true)`) posts each stored message's
-///   banner (also an Undecryptable / Unsupported row's) as its ONE notification; the extension, finding those envelopes
-///   stored, completes the push with no alert and no sound, so the wake's first banner sounds. What this drain never
-///   notifies (not yet fetched, a locked first contact) keeps the relay's alert, which the extension shows on failure.
-/// - MSGR-4.21-IOS: a message the Notification Service Extension already announced (`extension_notified`) gets no
-///   banner here; each foreground re-fetches every live observation, since the extension writes from another process.
+/// - MSGR-4.27-IOS: an alert push's drain (`handlePush(presentedRemotely: true)`) posts NO banner — the push's own
+///   presentation (the extension's toggle-honoring rewrite, or the original on failure) is the message's one
+///   notification. A message the extension announced (`extension_notified`) gets no banner either, and what this model
+///   announces (a banner, the active app's cue) is marked there. Each foreground re-fetches every live observation,
+///   since the extension writes from another process.
 /// - A push wake's drain is time-limited (`pushDrainBudget`) and `stopProtectedPushDrain` (task expiry) ends it
 ///   early; either way what was stored is reported and the rest stays queued for the next drain.
 /// - An incoming attachment message is a new message like a text ("New message" only); its files are downloaded by
@@ -64,13 +68,6 @@ protocol NewMessageNotifying: Sendable {
 @Observable
 @MainActor
 final class DeliveryModel {
-    enum State: Equatable {
-        /// Connected, connecting or backing off; nothing to show.
-        case live
-        /// The server closed with 4409: this account is connected on another device. Shown as a banner.
-        case signedInElsewhere
-    }
-
     private(set) var state: State = .live
     /// One foreground slot, independent of whether a local notification sink exists on this platform.
     let inAppBanner: InAppBannerModel
@@ -89,10 +86,17 @@ final class DeliveryModel {
     @ObservationIgnored let messagePreviews: @Sendable () -> Bool?
     @ObservationIgnored let storedAppLock: @Sendable () -> Bool?
     @ObservationIgnored private let makeParts: @Sendable (Hooks) throws -> Parts
-    @ObservationIgnored private let notifier: (any NewMessageNotifying)?
+    @ObservationIgnored let notifier: (any NewMessageNotifying)?
+    /// MSGR-4.27-IOS: the final off-main notified lookup, injectable to reproduce suspension before registration.
+    @ObservationIgnored var finalNotificationLookup: @Sendable (String, MessageStore) async -> Bool = { id, messages in
+        await DeliveryModel.extensionNotified(
+            messageID: id, lookup: { try? messages.wasExtensionNotified(messageID: $0) }
+        )
+    }
+
     @ObservationIgnored private let authorizer: (any NotificationAuthorizing)?
     @ObservationIgnored private let registerForPush: @MainActor () -> Void
-    @ObservationIgnored private let sleep: UploadBackoff.Sleeper
+    @ObservationIgnored let sleep: UploadBackoff.Sleeper
     @ObservationIgnored private(set) var parts: Parts?
     /// Live delivery's download passes, one at a time; nil until `parts` has a downloader.
     @ObservationIgnored private var downloads: DownloadPassCoalescer?
@@ -100,12 +104,12 @@ final class DeliveryModel {
     /// MSGR-20.8-IOS: the in-app incoming cue's player, application state and coalescing (DeliveryModel+Sounds.swift).
     @ObservationIgnored let soundCue: IncomingSoundCue
     /// A foreground visit can change privacy settings while a notification lookup is suspended.
-    @ObservationIgnored private var foregroundRevision: UInt64 = 0
+    @ObservationIgnored private(set) var foregroundRevision: UInt64 = 0
     @ObservationIgnored private var askedForNotifications = false
-    @ObservationIgnored private var coalescer = NewMessageCoalescer()
-    /// Alert drains in flight (MSGR-4.20/4.24-IOS): the extension completes their push silently once the app stored
-    /// its message, so only the first banner of the wake sounds.
-    @ObservationIgnored private var remoteAlertDrains = 0
+    /// One banner per conversation per wake (DeliveryModel+Banner.swift admits and cancels).
+    @ObservationIgnored var coalescer = NewMessageCoalescer()
+    /// Alert drains in flight (MSGR-4.27-IOS): while one runs, a stored message gets no banner here.
+    @ObservationIgnored private(set) var remoteAlertDrains = 0
     /// The latest APNs token and whether the server confirmed it (re-sent on foreground until it has).
     @ObservationIgnored private var pushToken: Data?
     @ObservationIgnored private var confirmedPushToken: Data?
@@ -342,9 +346,8 @@ final class DeliveryModel {
 
     /// A text was stored (the coordinator's `onNewText`): show the in-app banner while active (MSGR-19.2-IOS),
     /// else post its local notification — with the text as its body only when `previewAllowed` says so at post time.
-    /// MSGR-4.20/4.24-IOS: during an alert push's drain the banner is posted whether or not a preview is allowed, since
-    /// the extension shows nothing, with no sound, for a message this drain stored first (an Undecryptable or
-    /// Unsupported row too: "New message"); one the extension showed itself (`wasExtensionNotified`) gets no banner.
+    /// MSGR-4.27-IOS: never during an alert push's drain, never for a message the extension showed; what it announces
+    /// (the local notification, or while active the in-app banner / cue) is marked, so the extension never repeats it.
     /// MSGR-20.8-IOS: while the app is active the eligible message plays the in-app incoming cue instead
     /// (DeliveryModel+Sounds.swift), independent of the banner path below — started, never awaited here, as is the
     /// banner decision, so neither database read can hold the coordinator's ack or the drain.
@@ -352,46 +355,18 @@ final class DeliveryModel {
         if isAppActive {
             startIncomingSound(messageID: messageID)
             foregroundMessage(messageID: messageID)
+            // MSGR-4.27-IOS: seen in the running app — its one presentation (marked, never awaited here). Marked
+            // only once the in-app banner decided, whose lookup suppresses an already-marked message.
+            if let messages = parts?.messages {
+                let banner = inAppBanner
+                Task {
+                    await banner.settled()
+                    await Self.markAnnounced(messageID, in: messages)
+                }
+            }
             return
         }
+        // The local-notification path (DeliveryModel+Banner.swift).
         await notifyInBackground(messageID: messageID)
-    }
-
-    /// The local-notification path of `newText`: only while the app is not active.
-    private func notifyInBackground(messageID: String) async {
-        guard !isAppActive, let notifier, let parts else { return }
-        let revision = foregroundRevision
-        let messages = parts.messages
-        let lookup: @Sendable (String) -> String? = { try? messages.notificationTitle(messageID: $0) }
-        var title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
-        // MSGR-11.97-IOS: a coalesced titled row stops here; an untitled one is keyed after the profile wait below.
-        guard title == ConversationPresenter.name(nil) || coalescer.wouldAdmit(title) else { return }
-        // MSGR-4.21-IOS: the Notification Service Extension already showed this message; a banner is a duplicate.
-        let shownByExtension = await Self.extensionNotified(messageID: messageID) {
-            try? messages.wasExtensionNotified(messageID: $0)
-        }
-        guard !shownByExtension else { return }
-        if title == ConversationPresenter.name(nil), let refresher = parts.profiles?.refresher {
-            // Untitled: the text may just have shared the sender's key. Give the profile fetch a bounded moment.
-            await Self.waitBriefly(Self.profileWaitBudget, sleep: sleep) { await refresher.refreshPending() }
-            title = await Self.notificationTitle(messageID: messageID, lookup: lookup)
-        }
-        guard coalescer.wouldAdmit(title) else { return }
-        let candidate = await Self.previewCandidate(
-            messageID: messageID,
-            previewsOn: messagePreviews,
-            storedAppLock: storedAppLock,
-            lookup: { try? messages.notificationPreview(messageID: $0) }
-        )
-        // The lookups suspended: the app may have become active meanwhile.
-        guard !isAppActive else { return }
-        // A foreground visit may have disabled previews since the off-main snapshot was read.
-        // Keep the notification and its route, but never publish text from that stale snapshot.
-        let preview = revision == foregroundRevision && previewAllowed(candidate) ? candidate.text : nil
-        // An alert drain (MSGR-4.24-IOS): the extension completes the push with no sound, so the wake's FIRST banner
-        // plays the push's one sound and any later banner of the same wake is silent.
-        let silent = remoteAlertDrains > 0 && coalescer.hasNotifiedInWake
-        guard coalescer.admits(title) else { return }
-        await notifier.notify(title: title, preview: preview, messageID: messageID, silent: silent)
     }
 }

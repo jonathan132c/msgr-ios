@@ -95,7 +95,7 @@ generic alert; it never creates one (an empty database there would hide the real
 - GRDB observes only its own connection's writes: the app re-fetches every live observation on foreground
   (`MsgrDatabase.notifyExternalChanges`).
 - `extension_notified` (v18) holds the local id of each message the extension announced, so the app posts no second
-  banner for it. MSGR-11.86-IOS: the app's launch open prunes every marker whose message is no longer in `messages`
+  banner for it (since MSGR-4.27-IOS, also each message the app announced). MSGR-11.86-IOS: the app's launch open prunes every marker whose message is no longer in `messages`
   (`MessageStore.pruneExtensionNotified`, one `DELETE`, after the expiry purge), so the table never outgrows the
   messages it describes. Markers for stored messages remain: the extension marks only after the message's transaction
   committed, and the prune sees committed rows in one write transaction, including another process's writes.
@@ -116,27 +116,126 @@ generic alert; it never creates one (an empty database there would hide the real
   the original unchanged. It does not wait for an outstanding network response; a late drain cannot rewrite or silence
   that alert. A reused extension process resumes before opening the existing database for its next request. Neither
   process logs this path. The physical-device crash-report check is in docs/manual-tests.md (MSGR-24.1-IOS).
+  MSGR-4.27-IOS: the drain's stop also revokes the app's pending post for this push and withdraws its known request
+  before storage is suspended.
+- MSGR-4.27-IOS: final announcement decisions use a separate `CrossProcessLock` on
+  `msgr.sqlite.notifications.lock` beside the database. After its profile and preview lookups, the app takes it,
+  rechecks the message's `extension_notified` mark and the active alert drains, then holds it through the async
+  banner post and mark. The extension takes the same lock after its drain, through selection / marking or app-banner
+  replacement. A suspended socket callback therefore sees an extension rewrite even after the app's alert drain
+  has finished, and an in-flight app banner finishes posting before the extension can replace it. These decisions
+  never hold the envelope lock. Notification ownership waits for the current announcement to finish, without the
+  envelope lock's timeout: an app post taking over 3 s must still finish before the extension replaces it, and a silent
+  or legacy wake waiting over 5 s must retain its only banner attempt. The app's callback stays pending (before its
+  envelope's ack); after ownership is acquired it rechecks the notification mark and foreground / alert-drain state.
+  Stopping the extension cancels its ownership wait; expiry still delivers the original alert, revoking any pending
+  app post as described below. If opening or locking
+  the notification file fails, the app keeps its sole-banner attempt: it performs the final notified / foreground /
+  alert-drain checks and posts and marks without this lock, rather than acknowledging a stored message without its
+  notification. The extension retains its original-alert fallback on a lock-file error.
+  Profile fetches, app preview lookups and receipt sends stay outside this lock.
 
-## One push, two drains, one notification (MSGR-4.24-IOS)
+## One push, two drains, one notification (MSGR-4.24-IOS, MSGR-4.27-IOS)
 
 The relay's alert push carries `mutable-content` AND `content-available`, so iOS starts this extension AND wakes a
 running app for the same push, and both drain the same mailbox under the lock above. Exactly one of them stores each
-envelope, so the extension's run answers one of THREE outcomes (`ExtensionOutcome`) instead of an optional:
+envelope, so the extension's run answers one of four outcomes (`ExtensionOutcome`) instead of an optional:
 
 | Outcome | When | What the push shows |
 |---|---|---|
-| `rewrite` | the extension stored a text | the rewrite (title, gated text, route) |
-| `nothingNew` | the drain ran to its end (`DrainResult.completed`) and stored no text and nothing unannounced — the app stored the push's envelopes first (duplicates here, or already gone), or the push carried only receipts / typing | nothing: an empty `UNMutableNotificationContent` (no alert, sound or `userInfo`); the app's banner is the message's one notification, and the wake's first banner plays the push's one sound |
-| `failed` | no container / registration / key / database, the lock held past the wait, a network or storage error, a run stopped by expiry, a drain cut short or one that left a call / sync envelope for the app, or one that stored something no text announces (`DrainResult.storedUnannounced`: an Undecryptable or Unsupported row, a reaction, poison, a blocked sender's envelope) | the ORIGINAL generic alert, so no message is ever left without a notification |
+| `rewrite` | the extension stored a text; or (MSGR-4.27-IOS) the drain ran to its end with nothing new and the app had stored a message nobody announced yet (`MessageStore.newestUnannouncedIncomingMessageID`, bounded by `ExtensionDelivery.appStoredLookback`) | the rewrite (title, gated text, route) — the message's ONE notification; the app's alert drain posts no banner |
+| `replaceAppBanner` | (MSGR-4.27-IOS) as `nothingNew`, but the APP's own banner for a recent incoming message is still on screen, even if read (`AppBannerReplacing`: a delivered notification without a push trigger, routed by `NotificationPayload.localMessageIDKey`) — the app's socket / silent-wake banner came first | that banner is removed and the same message's rewrite shown in its place, without a sound — one notification, never an empty content beside the banner |
+| `nothingNew` | the drain ran to its end (`DrainResult.completed`), stored no text and nothing unannounced, no stored message is left unannounced and no app banner is on screen to replace — the push carried only receipts / typing, or the message's notification was already dismissed | an empty `UNMutableNotificationContent` (no alert, sound or `userInfo`) |
+| `failed` | no container / registration / key / database, the envelope lock held past the wait, a network or storage error, a run stopped by expiry, a drain cut short or one that left a call / sync envelope for the app, or one that stored something no text announces (`DrainResult.storedUnannounced`: an Undecryptable or Unsupported row, a reaction, poison, a blocked sender's envelope) | the ORIGINAL generic alert, so no message is ever left without a notification |
 
 `serviceExtensionTimeWillExpire` still hands back the original. Which stored outcomes are announce-free is one
 exhaustive switch with no `default` (`DeliveryCoordinator.isUnannounced`): only a duplicate, a receipt and a typing
-indicator. When the APP stores an envelope first, the extension sees a duplicate (or an emptied mailbox) and is silent,
-so the app announces every message ROW it stores while in the background: a text or attachment as before, and an
-Undecryptable / Unsupported / Dropped content row as "New message" (`DeliveryCoordinator` hands its id to `onNewText`;
-pinned by `SingleNotificationRaceTests`). Envelopes that add no row — a reaction, edit or pin, poison, a blocked
-sender's envelope — get the original alert only when the extension stores them itself; stored first by the app they add
-no notification, as no message row arrived.
+indicator. The app-banner replacement path also preserves this failure rule after its asynchronous notification-center
+lookup: a stopped run or an unreadable per-banner store check removes the candidate app banner before returning
+`failed`, so the original alert replaces that banner rather than standing beside it. Only that candidate's local
+notifications are removed. A stop during removal still returns `failed` rather than a successful replacement.
+Expiry claims the content handler immediately and stops the run. It never joins a notification-center lookup, removal
+or app-post callback: any of these may outlive the extension. Instead, app posts use the stable LOCAL request id
+`msgr.message.<local-message-id>` and register their message id before posting in `NotificationBannerHandoff`, beside
+the notification lock. Its atomically written `.banner` sidecar contains only that opaque id and registration time;
+empty per-message markers in `.revoked` keep concurrent expiries from overwriting each other's revocations. Both use
+the database's file protection. The app runs handoff writes, marker reads and cleanup off the main actor while retaining
+notification ownership, then rechecks foreground state, alert-drain ownership and preview privacy before posting.
+Before starting the mailbox drain, the extension records the committed `processed_envelopes` rowid checkpoint.
+If expiry or failure occurs before successful announcement selection, it reads arrivals after that checkpoint through
+its already-open store, including notified and read incoming rows. This finds a message the app stored and bannered
+while `GET /messages` was held, even though no message existed when the extension started and the app has marked it.
+The rowid range excludes pre-existing banners and handles tied or decreasing processing timestamps. An unfetched
+alert B cannot withdraw an older message A's sole banner merely because A registered recently: until the drain returns,
+that registration cannot associate A with B's alert. A completed drain selects its message before waiting on ownership;
+only then may a recent, validated completed app registration supply the fallback replacement candidate.
+
+When a replacement withdraws that banner, it retires the matching `.banner` registration under notification
+ownership, before awaiting removal. A later empty drain can then select an older app banner still on screen instead
+of selecting the removed banner again and returning `nothingNew`. Retirement preserves other messages' registrations
+and all revocations. `SingleNotificationRaceTests.testSuccessiveAlertsReplaceTwoExistingAppBannersInBothToggleStates`
+covers two already-announced app banners followed by two alerts, with previews on and off;
+`NotificationBannerHandoffTests` covers retirement across reopening and independent revocations.
+
+**Unresolved MSGR-4.27-IOS source-readiness finding (ac-1):** if the app bannered the SAME message before the extension
+started and its mailbox request then fails or expires, the checkpoint finds no arrival and the original alert can
+duplicate that banner. The alert payload intentionally has no message identifier. At this failure boundary, the
+extension cannot distinguish that case from an alert for a DIFFERENT, unfetched message B while A's sole app banner
+is still visible. Revoking the latest registration would drop A's notification in the latter case; the two-message
+interruption regressions require preserving it. Resolving both cases needs an approved correlation or notification
+ownership contract; it cannot be inferred from the checkpoint or registration timestamp. This finding and device
+acceptance remain open.
+
+Normal failures claim the handler and run the same callback-free withdrawal as expiry.
+Expiry revokes that selected message even if the app is still suspended in its final notified lookup and has not
+registered yet. Registration preserves an existing revocation; only the callback that consumes it cleans up its own
+marker. Registering or finishing unrelated message A cannot erase message B's handoff, and expiry for B never revokes
+A merely because A registered last. Expiry writes the marker without taking the app's lock or reopening the database, and
+issues callback-free removal of that request from both pending and delivered notifications. It also withdraws any
+already selected replacement candidate, releases its notification ownership and hands back the original alert.
+The app rechecks the durable revocation after its post returns and withdraws a late result before marking and acking.
+A post rejected by Notification Center is not marked as announced unless expiry's original alert took over. Its
+conversation's banner slot is released for a later message in the same wake, and its row remains eligible for the
+extension's store-backed rewrite (`NotificationPostingFailureTests`, both preview states).
+A stopped replacement cannot resume its decision after expiry. Thus neither the fallback nor ownership release waits
+for a held notification-center callback or mailbox request. A silent / legacy wake without revocation keeps its banner.
+`AppBannerInterruptionTests` holds lookup and removal callbacks until AFTER the original content is delivered and
+ownership released, in both preview states. It also posts and marks a new app banner DURING a held mailbox request,
+then checks failure and expiry withdraw it before the original alert is delivered. Separate two-message cases preserve
+an existing A banner when B's unfetched download fails or expires, before any post-drain selection, in both states.
+`MessageStoreUnannouncedTests` pins checkpoint selection across notified/read rows, tied timestamps, clock rollback,
+and receipt / outgoing / timer exclusions.
+`NotificationAnnouncementContentionTests` also expires the extension while
+the app owns notification posting, then releases the late post and checks it is withdrawn in both states. It also
+parks the app before registration, inside the final notified lookup, and verifies expiry prevents the resumed post;
+a two-message case keeps silent message A's pending banner when unrelated alert B expires, in both preview states.
+These host tests exercise the handoff; SpringBoard presentation and notification-center cancellation still need the
+MSGR-4.27-IOS device run in `manual-tests.md`.
+`NotificationAnnouncementFileFailureTests` makes the actual notification-lock path unopenable while storage succeeds,
+then checks a silent wake and a registered legacy-token wake each post and mark their sole banner before finishing
+their drain and ack.
+Read state does not imply that Notification Center dismissed a banner: a recent read message with a delivered app
+banner uses `replaceAppBanner`, through the same preview gate. The replacement reads that gate after awaiting banner
+removal, so turning previews off, enabling App lock or making settings unreadable during removal hides the text while
+keeping the removed banner's message route (`AppBannerReplacementTests`). `NotificationAnnouncementContentionTests`
+runs the extension while an app post outlasts the three-second envelope wait, with both preview states, and a silent
+wake while the extension's notification lookup holds ownership past five seconds. Presentation counts include even empty push
+content, since no filtering entitlement is assumed.
+MSGR-4.27-IOS: when the APP stores an envelope first, the extension sees a duplicate (or an emptied
+mailbox) and announces the row the app stored instead — a text or attachment message with its gated text, an
+Undecryptable / Unsupported / Dropped content row as "New message" — and the app's alert drain
+(`handlePush(presentedRemotely: true)`) posts no banner at all, so the push's presentation is the message's one,
+toggle-honoring notification in either ordering (pinned by `SingleNotificationRaceTests`, `RemoteAlertDeliveryTests`).
+The `extension_notified` table now means "already had its one notification": the app's silent-wake / socket banners
+and its in-app cue mark what they announced, and the store-backed lookup takes only incoming, unread rows processed
+within `appStoredLookback` (10 minutes), so neither an app-bannered message nor an old row from before this ticket is
+ever announced again. The appended `v21_notification_lookup` migration adds the covering
+`processed_envelopes_processed_at(processed_at DESC, guid)` index. The lookup starts at this indexed time range and
+probes each envelope's message by its unique guid, preserving the processing-time / message-rowid ordering without
+scanning historical messages (`MsgrMigrationNotificationLookupTests` pins the query plan and upgrade preservation).
+Envelopes that add no row — a reaction, edit or pin, poison, a blocked sender's envelope — get the
+original alert only when the extension stores them itself; stored first by the app they add no notification, as no
+message row arrived.
 
 During an app push wake, rows sharing a final display title get one banner (MSGR-11.97-IOS), even across conversations.
 After a title has notified, a later titled row stops after its title lookup (no extension-notified read, no preview
@@ -150,9 +249,14 @@ remote notification by handing back empty content only when it holds the
 `com.apple.developer.usernotifications.filtering` entitlement, which Apple grants on request to the team. The
 `NotificationService` target does not declare it yet (project.yml lists only the App Group and keychain group): adding it
 before Apple granted it to this team makes the automatic provisioning profile, and so every signed build, fail. Without
-it a device may still show the relay's original alert (or an empty banner) for a `nothingNew` push — the duplicate this
-ticket removes. The MSGR-4.24-IOS two-phone step in docs/manual-tests.md must check this; once Apple grants the
-entitlement, add it under the target's `entitlements.properties` in project.yml.
+it a device may still show the relay's original alert (or an empty banner) for a `nothingNew` push. Beside the app's
+own banner that was the MSGR-4.27-IOS duplicate (the first, toggle-ignoring notification); MSGR-4.27-IOS removes it by
+never relying on that suppression for a message — the app no longer banners an alert push, and the extension announces
+what the app stored, and replaces (removes, then re-presents silently) a banner the app already posted for it — so
+`nothingNew` remains only for a push with no notification of its message on screen (receipts / typing, which the relay
+does not alert for, or a banner the user already dismissed), where a displayed empty content duplicates nothing.
+The entitlement stays undeclared deliberately; once Apple grants it, add it under the target's
+`entitlements.properties` in project.yml. The device check is docs/manual-tests.md's MSGR-4.27-IOS section.
 
 ## Notification sound (MSGR-20.7-IOS)
 

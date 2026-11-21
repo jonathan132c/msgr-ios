@@ -1,0 +1,109 @@
+import Foundation
+@testable import MsgrStorage
+import XCTest
+
+/// MSGR-4.27-IOS: expiry must revoke an app post even while the app holds notification ownership, and the app must
+/// observe that decision after suspension / reopening. No database or notification-center callback may be needed.
+@MainActor
+final class NotificationBannerHandoffTests: XCTestCase {
+    func testExpiryRevocationSurvivesReopeningWithoutTakingTheAppsNotificationLock() async throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let appLock = CrossProcessLock(url: url)
+        defer { appLock.release() }
+        let acquired = await appLock.acquire(timeout: .zero)
+        XCTAssertTrue(acquired)
+        let app = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(app.register(messageID: "pending-message"))
+
+        let service = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(service.revoke(messageID: "pending-message"))
+
+        let resumedApp = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(appLock.isHeld, "expiry must not require the pending post's owner to release")
+        XCTAssertTrue(resumedApp.isRevoked(messageID: "pending-message"))
+        XCTAssertTrue(app.register(messageID: "next-message"))
+        XCTAssertFalse(resumedApp.isRevoked(messageID: "next-message"), "a silent wake must keep its sole new banner")
+    }
+
+    func testABannerOutsideTheRecentMessageWindowCannotSupplyAReplacementCandidate() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let postedAt = Date(timeIntervalSince1970: 1000)
+        let app = NotificationBannerHandoff(lockURL: url, now: { postedAt })
+        XCTAssertTrue(app.register(messageID: "old-message"))
+        let service = NotificationBannerHandoff(lockURL: url, now: { postedAt.addingTimeInterval(601) })
+
+        XCTAssertNil(service.registeredMessageID(recentWithin: .seconds(600)))
+        XCTAssertFalse(app.isRevoked(messageID: "old-message"), "an unrelated old banner must remain untouched")
+    }
+
+    func testExpiryBeforeRegistrationSurvivesTheLateRegistrationAndReopening() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let service = NotificationBannerHandoff(lockURL: url)
+        XCTAssertNil(service.registeredMessageID(recentWithin: .seconds(600)))
+
+        XCTAssertTrue(service.revoke(messageID: "selected-message"))
+        let app = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(app.register(messageID: "SELECTED-MESSAGE"))
+
+        let resumed = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(resumed.isRevoked(messageID: "selected-message"), "registration erased expiry's handoff")
+        resumed.finish(messageID: "selected-message")
+        XCTAssertFalse(app.isRevoked(messageID: "selected-message"))
+    }
+
+    func testExpiryForAnotherMessagePreservesThePendingBannerAndItsOwnHandoff() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let app = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(app.register(messageID: "silent-message-a"))
+        let service = NotificationBannerHandoff(lockURL: url)
+
+        XCTAssertTrue(service.revoke(messageID: "alert-message-b"))
+
+        XCTAssertFalse(app.isRevoked(messageID: "silent-message-a"), "B's original alert cannot cover A's banner")
+        XCTAssertTrue(app.isRevoked(messageID: "alert-message-b"))
+        app.finish(messageID: "silent-message-a")
+        XCTAssertTrue(app.register(messageID: "another-silent-message"))
+        XCTAssertTrue(app.isRevoked(messageID: "alert-message-b"), "an unrelated post pruned B's pending handoff")
+        XCTAssertTrue(app.register(messageID: "alert-message-b"))
+        XCTAssertTrue(app.isRevoked(messageID: "alert-message-b"), "B registered after its extension expired")
+    }
+
+    func testRetiringAReplacedBannerDoesNotSelectItAgainOrEraseItsRevocation() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let app = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(app.register(messageID: "banner-b"))
+        XCTAssertTrue(app.revoke(messageID: "banner-b"))
+
+        let service = NotificationBannerHandoff(lockURL: url)
+        service.retireRegistration(messageID: "BANNER-B")
+
+        let reopened = NotificationBannerHandoff(lockURL: url)
+        XCTAssertNil(reopened.registeredMessageID(recentWithin: .seconds(600)))
+        XCTAssertTrue(reopened.isRevoked(messageID: "banner-b"), "retirement cannot undo a late-post withdrawal")
+    }
+
+    func testRetiringAnOlderBannerPreservesAnotherMessagesRegistration() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let app = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(app.register(messageID: "banner-a"))
+        XCTAssertTrue(app.register(messageID: "banner-b"))
+
+        let service = NotificationBannerHandoff(lockURL: url)
+        service.retireRegistration(messageID: "banner-a")
+
+        XCTAssertEqual(service.registeredMessageID(recentWithin: .seconds(600)), "banner-b")
+        XCTAssertFalse(service.isRevoked(messageID: "banner-b"))
+    }
+}

@@ -27,7 +27,8 @@ final class MsgrMigrationStoriesTests: XCTestCase {
             XCTAssertEqual(try Bool.fetchOne(db, sql: "SELECT stories FROM preferences"), true)
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM stories"), 0)
         }
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v21_stories")
+        // MSGR-4.27-IOS's v21_notification_lookup is appended right after it.
+        XCTAssertEqual(MsgrMigrations.identifiers.suffix(2), ["v21_stories", "v21_notification_lookup"])
     }
 
     func testFreshSchemaHasCompositeKeyExpiryIndexAndSeparateFileAssociations() throws {

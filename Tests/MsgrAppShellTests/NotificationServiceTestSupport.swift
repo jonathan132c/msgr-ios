@@ -33,6 +33,8 @@ struct NotificationServiceHarness {
     let fixture: VoIPPushFixture
     var lockTimeout: Duration = .seconds(5)
     var containerAvailable = true
+    /// MSGR-4.27-IOS: the app's banners the extension sees on screen (none unless a test puts some there).
+    var appBanners: any AppBannerReplacing = NoAppBanners()
 
     init(fixture: VoIPPushFixture) throws {
         self.fixture = fixture
@@ -74,13 +76,24 @@ struct NotificationServiceHarness {
             keychain: fixture.bob.keychain,
             makeClient: { _ in client },
             drainBudget: .seconds(20),
-            lockTimeout: lockTimeout
+            lockTimeout: lockTimeout,
+            // The harness runs the app and the extension in ONE test process, while GRDB's suspension is
+            // process-wide: the extension's expiry must not suspend the simulated app's still-running wake.
+            // ExtensionFailurePathTests pins the real stop → suspend → original order with its own recorder.
+            suspendDatabase: {},
+            resumeDatabase: {},
+            appBanners: appBanners
         )
     }
 
     /// MSGR-4.24-IOS: Bob's backgrounded APP over the same store and relay — the other half of the race — with the
     /// production pull path, `newText` and the given stored settings.
-    func appDelivery(notifier: RecordingNotifier, previews: Bool, appLock: Bool) -> DeliveryModel {
+    func appDelivery(
+        notifier: any NewMessageNotifying,
+        previews: Bool,
+        appLock: Bool,
+        onStored: @escaping @Sendable () -> Void = {}
+    ) -> DeliveryModel {
         let bob = fixture.bob
         return DeliveryModel(
             client: bob.server.client,
@@ -94,7 +107,11 @@ struct NotificationServiceHarness {
                 )
                 return DeliveryModel.Parts(coordinator: DeliveryCoordinator(
                     processor: processor, messages: messages, client: bob.server.client,
-                    afterDrain: hooks.afterDrain, onNewText: hooks.onNewText
+                    afterDrain: hooks.afterDrain,
+                    onNewText: { id in
+                        onStored()
+                        await hooks.onNewText(id)
+                    }
                 ), messages: messages)
             },
             notifier: notifier,
@@ -157,6 +174,41 @@ final class DeliveredContent: @unchecked Sendable {
     }
 }
 
+/// MSGR-4.27-IOS: the notification center as the extension sees it — the app's banners (`post`, as the app's notifier
+/// posted them) and what the extension removed. `onScreen` is what the user still sees of the app's banners.
+final class ScreenAppBanners: AppBannerReplacing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var posted: [String] = []
+    private var removedIDs: [String] = []
+
+    func post(_ messageIDs: [String]) {
+        lock.withLock { posted.append(contentsOf: messageIDs) }
+    }
+
+    var onScreen: [String] {
+        lock.withLock { posted }
+    }
+
+    var removed: [String] {
+        lock.withLock { removedIDs }
+    }
+
+    func deliveredAppBannerMessageIDs() async -> [String] {
+        lock.withLock { Array(posted.reversed()) }
+    }
+
+    func removeAppBanners(messageID: String) async {
+        discardAppBanner(messageID: messageID)
+    }
+
+    func discardAppBanner(messageID: String) {
+        lock.withLock {
+            posted.removeAll { $0.lowercased() == messageID.lowercased() }
+            removedIDs.append(messageID)
+        }
+    }
+}
+
 /// The original generic alert, unchanged: the relay's title and body, its marker, and no route of the extension's.
 func assertIsOriginalAlert(
     _ content: UNNotificationContent?,
@@ -173,8 +225,8 @@ func assertIsOriginalAlert(
     XCTAssertNil(content.userInfo[NotificationPayload.localMessageIDKey], file: file, line: line)
 }
 
-/// MSGR-4.24-IOS: the silent completion — an empty content with no alert, no sound and no metadata, which iOS does not
-/// display (and whose missing route can open nothing).
+/// MSGR-4.24-IOS: empty content with no alert, sound or metadata. This checks the handler's result, not whether iOS
+/// suppresses it without the Notification Filtering entitlement (MSGR-4.27-IOS's device check).
 func assertIsSilent(
     _ content: UNNotificationContent?,
     file: StaticString = #filePath,
