@@ -288,12 +288,15 @@ public final class ConversationModel {
         draft = ""
         clearStoredDraft()
         sendFailed = false
+        // MSGR-11.167-IOS: the send's typing stop is best effort and goes on its own task, never ahead of the text in
+        // this one — a group's stop runs the whole group send path, and a receiver clears the typing anyway once the
+        // text lands (TypingState's landed-message rule).
+        if let stop {
+            sendTyping(stop)
+        }
         let messaging = messaging
         let conversationID = conversationID
         Task { [weak self] in
-            if let stop {
-                try? await messaging.sendTyping(stop, conversationID: conversationID)
-            }
             do {
                 try await messaging.sendText(
                     conversationID: conversationID,

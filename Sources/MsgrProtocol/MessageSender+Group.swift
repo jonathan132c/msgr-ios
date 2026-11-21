@@ -51,7 +51,7 @@ public extension MessageSender {
         }
         let document = ContentDocument.text(timestamp: timestamp, body: body, quote: nil, expireTimerSeconds: timer)
         guard rosterConfirmed || record.senderKeyDistributed else { throw .network }
-        try await submitGroup(document, timestamp: timestamp, record: record, groups: groups)
+        try await submitGroup(document, timestamp: timestamp, record: record, groups: groups, keys: .distribute)
         try storage { try messages.markSent(messageID: id) }
         return id
     }
@@ -65,8 +65,13 @@ public extension MessageSender {
     /// - The roster is the stored one: unlike `GroupManager.sendText`, no `GET /groups/{id}` precedes a signal sent at
     ///   most every 10 s, and a stale roster costs nothing here (a receiver applies a group typing only from an active
     ///   member of a group it holds). Because that roster is unconfirmed, a group whose sender key still has to be
-    ///   distributed (before this device's first text, or after a rotation) fails with `.network` before anything
-    ///   leaves — no sender key is ever handed out off an unconfirmed roster; the caller drops the signal.
+    ///   distributed (before this device's first text, or after a rotation: `senderKeyDistributed` is false) fails
+    ///   with `.network` before anything leaves; the caller drops the signal.
+    /// - MSGR-11.167-IOS: a typing hands out no key material of its own (`GroupKeyDelivery.skip`): no owed group key is
+    ///   redelivered (members still owed it stay owed until the next text) and a member without a session gets no
+    ///   session or distribution message — that member simply misses this ephemeral signal. The one exception is the
+    ///   batch's single 409 / 410 retry, which, exactly as for a text, gives the devices the relay named a session and
+    ///   this device's distribution message, since the relay has just confirmed them as members' devices.
     /// - The batch items are envelope type `ciphertext`, like every group batch: it is the one type a receiver's group
     ///   decrypt admits (iOS's `decryptGroup`, msgr-android's `GroupSender`), so a `typing` tag here would make the
     ///   signal undeliverable to every member.
@@ -83,7 +88,7 @@ public extension MessageSender {
         guard record.senderKeyDistributed else { throw .network }
         let timestamp = nextTimestamp()
         let document = ContentDocument.typing(action, timestamp: timestamp, groupId: record.id)
-        try await submitGroup(document, timestamp: timestamp, record: record, groups: groups)
+        try await submitGroup(document, timestamp: timestamp, record: record, groups: groups, keys: .skip)
         return true
     }
 
@@ -112,30 +117,40 @@ public extension MessageSender {
     }
 }
 
+/// MSGR-11.167-IOS: whether a group submission may hand out key material ahead of its batch. Every `submitGroup`
+/// caller names it (no default): a text `distribute`s, a typing signal `skip`s.
+enum GroupKeyDelivery {
+    /// Redeliver an owed group key, distribute the sender key when the group needs it, and give every member without
+    /// a session one plus this device's distribution message.
+    case distribute
+    /// None of that: the content goes only to the member devices that already hold a session.
+    case skip
+}
+
 extension MessageSender {
-    /// Distributes this device's sender key when the group needs it, then group-encrypts `document` once and submits
-    /// it to every member device with the single 409 / 410 retry.
+    /// Hands out key material first when `keys` is `.distribute` (an owed group key, this device's sender key when the
+    /// group needs it, sessions for members without one), then group-encrypts `document` once and submits it to every
+    /// member device with the single 409 / 410 retry.
     func submitGroup(
         _ document: ContentDocument,
         timestamp: Int64,
         record: GroupRecord,
-        groups: GroupStore
+        groups: GroupStore,
+        keys: GroupKeyDelivery
     ) async throws(MessageSendFailure) {
         let local = try localAddress()
         guard let distributionId = UUID(uuidString: record.id) else { throw .conversationNotFound }
         let recipients = record.recipients(excluding: local.name)
         guard !recipients.isEmpty else { return }
-        try await redeliverGroupKey(record, to: recipients, groups: groups)
-        if !record.senderKeyDistributed {
-            let distribution = try distributionDocument(
-                groupID: record.id,
+        if case .distribute = keys {
+            try await distributeKeys(
+                record,
+                to: recipients,
+                groups: groups,
                 distributionId: distributionId,
                 local: local
             )
-            try await fanOutOrThrow(distribution, to: recipients)
-            try storage { try groups.setSenderKeyDistributed(groupID: record.id, true) }
         }
-        try await ensureSessions(recipients, groupID: record.id, distributionId: distributionId, local: local)
         let content: Data
         do {
             content = try store.withTransaction { context in
@@ -164,6 +179,28 @@ extension MessageSender {
                 local: local
             )
         }
+    }
+
+    /// The key material a `.distribute` submission hands out before its batch: the owed group key, this device's
+    /// sender key when the group needs it, and sessions (plus the distribution message) for members without one.
+    private func distributeKeys(
+        _ record: GroupRecord,
+        to recipients: [String],
+        groups: GroupStore,
+        distributionId: UUID,
+        local: ProtocolAddress
+    ) async throws(MessageSendFailure) {
+        try await redeliverGroupKey(record, to: recipients, groups: groups)
+        if !record.senderKeyDistributed {
+            let distribution = try distributionDocument(
+                groupID: record.id,
+                distributionId: distributionId,
+                local: local
+            )
+            try await fanOutOrThrow(distribution, to: recipients)
+            try storage { try groups.setSenderKeyDistributed(groupID: record.id, true) }
+        }
+        try await ensureSessions(recipients, groupID: record.id, distributionId: distributionId, local: local)
     }
 
     /// This device's `senderKeyDistribution` document for the group (LibSignalClient creates the sender-key record on
