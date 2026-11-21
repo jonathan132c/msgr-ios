@@ -643,5 +643,9 @@ local membership and a current non-pending sender on its roster (direct acceptan
 Story rows and protocol state commit with the guid; storage failures roll back and remain retryable.
 Identity changes still become changedUnverified; story callbacks do not create conversation notices.
 `expiresAt = min(timestamp, receivedAt) + 86400000`, with checked integer addition.
+Group stories (MSGR-23.15-IOS): the same document with `groupId` (the bytes above, nothing new) is sent once through
+the group send path — sender-key encrypted, one `PUT /groups/{id}/messages`, every item envelope type `story` — never
+as 1:1 story envelopes. The relay delivers each copy `groupId`-tagged; a receiver group-decrypts it (as msgr-android's
+`GroupReceiver` does for any tagged envelope) and admits it only when the document's `groupId` names that same group.
 Privacy's default-on stories column and clearing its rows share one transaction with the receive gate.
 The later compose/viewer tickets own sending, downloading and playback.

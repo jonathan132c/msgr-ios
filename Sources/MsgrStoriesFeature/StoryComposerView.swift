@@ -2,9 +2,10 @@ import MsgrDesign
 import SwiftUI
 
 /// The "New text story" sheet (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS): Cancel and the Text segment, the
-/// canvas with Font style and Add link, the six backgrounds, Send to › My story, and the footer with Post. Every visual
-/// value goes through `StoryComposerStyle`, every string through `StoryComposerPresenter`. The Photo and Video segments
-/// and the group / custom-list rows are added, fully wired, by their own pieces.
+/// canvas with Font style and Add link, the six backgrounds, Send to (My story and one row per group, MSGR-23.15-IOS),
+/// and the footer with Post. Every visual value goes through `StoryComposerStyle`, every string through
+/// `StoryComposerPresenter`. The Photo and Video segments and the custom-list rows are added, fully wired, by their own
+/// pieces.
 public struct StoryComposerView: View {
     @Bindable private var model: StoryComposerModel
     /// What the field shows; cut back to `StoryRules.maxBodyLength` as it is typed (a capped binding alone can leave
@@ -24,7 +25,7 @@ public struct StoryComposerView: View {
                 VStack(spacing: 0) {
                     StoryComposerCanvas(model: model, draft: $draft, onAddLink: beginLink)
                     StoryComposerSwatches(model: model)
-                    StoryComposerSendTo()
+                    StoryComposerSendTo(model: model)
                 }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -32,6 +33,7 @@ public struct StoryComposerView: View {
         }
         .background(StoryComposerStyle.background.ignoresSafeArea())
         .onAppear { draft = model.text }
+        .task { await model.loadGroups() }
         .onChange(of: draft) { _, typed in
             let kept = model.updateText(typed)
             if kept != typed {

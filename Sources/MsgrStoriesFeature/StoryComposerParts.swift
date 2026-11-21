@@ -1,4 +1,5 @@
 import MsgrDesign
+import MsgrStorage
 import SwiftUI
 
 private typealias Style = StoryComposerStyle
@@ -136,9 +137,12 @@ struct StoryComposerSwatches: View {
     }
 }
 
-/// The Send to card. This piece ships only My story / Everyone you have a chat with, selected; the group and
-/// custom-list rows are added by their own pieces on this same card.
+/// The Send to card: a radio group of My story / Everyone you have a chat with (the default) and, MSGR-23.15-IOS, one
+/// row per group, "<group name>" / "Group story · N members", each under a 1 pt line like the artboard's
+/// `border-top`. The custom-list rows are added by their own piece on this same card.
 struct StoryComposerSendTo: View {
+    let model: StoryComposerModel
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(StoryComposerPresenter.sendTo.uppercased())
@@ -148,9 +152,18 @@ struct StoryComposerSendTo: View {
                 .padding(.top, Metric.cardHeaderTop).padding(.bottom, Metric.cardHeaderBottom)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("story-composer-send-to")
-            Rectangle().fill(Style.line).frame(height: Metric.separator).accessibilityHidden(true)
-            row(StoryComposerPresenter.myStory, subtitle: StoryComposerPresenter.myStorySubtitle, selected: true)
+            separator
+            row(StoryComposerPresenter.myStory, subtitle: StoryComposerPresenter.myStorySubtitle, audience: .myStory)
                 .accessibilityIdentifier("story-composer-audience-my-story")
+            ForEach(model.groups) { group in
+                separator
+                row(
+                    group.name,
+                    subtitle: StoryComposerPresenter.groupSubtitle(memberCount: group.memberCount),
+                    audience: .group(id: group.id)
+                )
+                .accessibilityIdentifier(StoryComposerPresenter.groupIdentifier(group.id))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Style.surface, in: RoundedRectangle(cornerRadius: Metric.cardRadius))
@@ -159,24 +172,34 @@ struct StoryComposerSendTo: View {
         .padding(.top, Metric.cardTop)
     }
 
-    private func row(_ title: String, subtitle: String, selected: Bool) -> some View {
-        HStack(spacing: Metric.rowGap) {
-            Circle()
-                .strokeBorder(selected ? Style.accent : Style.lineStrong, lineWidth: Metric.radioBorder)
-                .frame(width: Metric.radioSize, height: Metric.radioSize)
-                .overlay {
-                    if selected {
-                        Circle().fill(Style.accent).frame(width: Metric.radioDot, height: Metric.radioDot)
+    private var separator: some View {
+        Rectangle().fill(Style.line).frame(height: Metric.separator).accessibilityHidden(true)
+    }
+
+    /// One radio row; a tap selects `audience`.
+    private func row(_ title: String, subtitle: String, audience: StoryAudience) -> some View {
+        let selected = model.audience == audience
+        return Button { model.selectAudience(audience) } label: {
+            HStack(spacing: Metric.rowGap) {
+                Circle()
+                    .strokeBorder(selected ? Style.accent : Style.lineStrong, lineWidth: Metric.radioBorder)
+                    .frame(width: Metric.radioSize, height: Metric.radioSize)
+                    .overlay {
+                        if selected {
+                            Circle().fill(Style.accent).frame(width: Metric.radioDot, height: Metric.radioDot)
+                        }
                     }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
+                    Text(subtitle).font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
                 }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
-                Text(subtitle).font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, Metric.cardPadding)
+            .frame(minHeight: Metric.rowMinHeight)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, Metric.cardPadding)
-        .frame(minHeight: Metric.rowMinHeight)
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(subtitle)")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

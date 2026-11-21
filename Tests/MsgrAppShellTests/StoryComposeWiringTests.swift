@@ -102,6 +102,84 @@ final class StoryComposeWiringTests: XCTestCase {
         XCTAssertEqual(shell.fixture.server.requests(maraRoute).count, 1)
     }
 
+    // MARK: - MSGR-23.15-IOS: a group story through the production seam
+
+    private var groupRoute: String {
+        "PUT /v1/groups/\(StoriesFixture.group)/messages"
+    }
+
+    /// An accepted 1:1 with Mara and Tenants Union, a confirmed group whose other member is Mara.
+    private func groupShell() throws -> StoryViewerShell {
+        try StoryViewerShell { database in
+            _ = try ConversationStore(database: database).openOrCreateDirectConversation(aci: Self.mara)
+            _ = try GroupStore(database: database).save(GroupRecord(
+                id: StoriesFixture.group, key: Data(repeating: 7, count: 32), revision: 1, name: "Tenants Union",
+                members: [GroupMember(aci: Self.mara, role: .member)]
+            ))
+        }
+    }
+
+    /// The composer lists Tenants Union from the shared store and selects it.
+    private func groupComposer(
+        _ shell: StoryViewerShell,
+        closed: @escaping @MainActor () -> Void
+    ) async -> StoryComposerModel {
+        let model = composer(shell, closed: closed)
+        await model.loadGroups()
+        let listed = StoryGroupAudience(id: StoriesFixture.group, name: "Tenants Union", memberCount: 1)
+        XCTAssertEqual(model.groups, [listed])
+        model.selectAudience(.group(id: StoriesFixture.group))
+        XCTAssertEqual(model.audience, .group(id: StoriesFixture.group))
+        return model
+    }
+
+    /// AC1: Tenants Union selected → exactly ONE group send naming its id, every item envelope type `story`, and no
+    /// 1:1 story envelope (Mara's 1:1 traffic is the sender-key hand-off only).
+    func testAGroupPostIsOneStoryGroupSendAndNoOneToOneStory() async throws {
+        let shell = try groupShell()
+        defer { shell.remove() }
+        try await serveMaraKeys(on: shell)
+        shell.fixture.server.on(maraRoute, RouteResponse(status: 200, body: Data("{}".utf8)))
+        shell.fixture.server.on(groupRoute, RouteResponse(status: 200, body: Data("{}".utf8)))
+        var closed = false
+        let model = await groupComposer(shell) { closed = true }
+        model.updateText("Moving day is Sunday. Pizza for anyone with a dolly.")
+
+        await model.post()
+
+        XCTAssertTrue(closed, "success dismisses to the Stories tab")
+        XCTAssertFalse(model.postFailed)
+        let sends = shell.fixture.server.requests(groupRoute)
+        XCTAssertEqual(sends.count, 1, "exactly one group send, to Tenants Union's id")
+        let batch = try MsgrWire.makeDecoder().decode(GroupMessageBatch.self, from: XCTUnwrap(sends.first?.httpBody))
+        XCTAssertEqual(batch.messages.map(\.type), ["story"])
+        XCTAssertEqual(batch.messages.map(\.destinationAci), [Self.mara])
+        let oneToOne = try shell.fixture.server.requests(maraRoute).map {
+            try MsgrWire.makeDecoder().decode(OutgoingMessageBatch.self, from: XCTUnwrap($0.httpBody))
+        }
+        XCTAssertFalse(oneToOne.flatMap { $0.messages.map(\.type) }.contains("story"), "a 1:1 story envelope left")
+    }
+
+    /// A relay that refuses the group send keeps the composer open with its content and its group selection.
+    func testARefusedGroupPostKeepsTheContentAndTheSelection() async throws {
+        let shell = try groupShell()
+        defer { shell.remove() }
+        try await serveMaraKeys(on: shell)
+        shell.fixture.server.on(maraRoute, RouteResponse(status: 200, body: Data("{}".utf8)))
+        shell.fixture.server.on(groupRoute, RouteResponse(status: 500, body: Data("{}".utf8)))
+        var closed = false
+        let model = await groupComposer(shell) { closed = true }
+        model.updateText("Moving day")
+
+        await model.post()
+
+        XCTAssertFalse(closed, "a failure never dismisses")
+        XCTAssertTrue(model.postFailed)
+        XCTAssertEqual(model.text, "Moving day")
+        XCTAssertEqual(model.audience, .group(id: StoriesFixture.group))
+        XCTAssertEqual(shell.fixture.server.requests(groupRoute).count, 1)
+    }
+
     func testWithoutACredentialNothingIsPosted() async throws {
         let shell = try shell()
         defer { shell.remove() }
@@ -121,7 +199,12 @@ final class StoryComposeWiringTests: XCTestCase {
         let payload = StoryComposePayload(body: "Hi", background: "#1F5F8B", font: "mono", link: "https://example.com")
 
         try UITestStoryPosts.post(payload, arguments: [])
-        XCTAssertEqual(UITestStoryPosts.lastPosted, "Hi|#1F5F8B|mono|https://example.com")
+        XCTAssertEqual(UITestStoryPosts.lastPosted, "Hi|#1F5F8B|mono|https://example.com|my-story")
+        let group = StoryComposePayload(
+            body: "Hi", background: "#1F5F8B", font: "mono", link: nil, audience: .group(id: StoriesFixture.group)
+        )
+        try UITestStoryPosts.post(group, arguments: [])
+        XCTAssertEqual(UITestStoryPosts.lastPosted, "Hi|#1F5F8B|mono|none|group:\(StoriesFixture.group)")
 
         XCTAssertThrowsError(try UITestStoryPosts.post(payload, arguments: [UITestStoryPosts.argument, "fail"]))
         XCTAssertTrue(UITestStoryPosts.fails(arguments: [UITestStoryPosts.argument, "fail"]))

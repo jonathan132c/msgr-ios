@@ -33,6 +33,16 @@ enum StoryComposerPresenter {
         ("#B4532A", "Clay"), ("#1C2226", "Ink"), ("#A8325E", "Rose"),
     ]
 
+    /// A group row's subtitle (MSGR-23.15-IOS): "Group story · 5 members" ("1 member" for one).
+    static func groupSubtitle(memberCount: Int) -> String {
+        "Group story · \(memberCount == 1 ? "1 member" : "\(memberCount) members")"
+    }
+
+    /// A group row's identifier: `story-composer-audience-group-<group id>`.
+    static func groupIdentifier(_ groupID: String) -> String {
+        "story-composer-audience-group-\(groupID)"
+    }
+
     /// The chip's text: the link without its scheme.
     static func linkChip(_ link: String) -> String {
         link.hasPrefix("https://") ? String(link.dropFirst("https://".count)) : link
