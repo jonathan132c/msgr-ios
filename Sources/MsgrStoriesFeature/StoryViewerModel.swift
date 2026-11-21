@@ -341,10 +341,10 @@ public extension StoryViewerModel {
         changeRunning { isConfirmingLink = confirming }
     }
 
-    /// Hands the current story's https link to the browser seam (after Open <host>? was confirmed).
-    func openLink() {
+    /// Opens the prompted chip URL once confirmed, https-only, never re-read from the current story (MSGR-11.173-IOS).
+    func openLink(_ url: URL) {
         setConfirmingLink(false)
-        guard let current, let url = StoryViewerPresenter.link(current) else { return }
+        guard StoryViewerPresenter.isOpenable(url) else { return }
         seams.openExternalURL(url)
     }
 

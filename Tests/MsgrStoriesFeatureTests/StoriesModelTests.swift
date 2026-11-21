@@ -175,6 +175,39 @@ final class StoriesModelTests: XCTestCase {
         XCTAssertTrue(model.sections.isEmpty)
     }
 
+    /// MSGR-11.173-IOS: on iOS the viewer's cover fires the list's onDisappear (which keeps observing while a viewer
+    /// is set) and, once it closes, the list's `.task` runs `appear()` again. That return must reuse the observation
+    /// kept under the cover — no restart, no `.loading` flash, no cleared rows — while still purging expired stories.
+    func testClosingTheViewerKeepsTheListsObservationAndStillPurges() async throws {
+        let database = try XCTUnwrap(database)
+        let clock = clock
+        var observations = 0
+        let model = StoriesModel(makeStore: {
+            StoryStore(database: database, now: { clock.value })
+        }, now: { clock.value }, observe: { store in
+            observations += 1
+            return store.updates()
+        })
+        defer { model.stop() }
+        await model.appear()
+        await waitFor("initial story observation") { model.phase == .ready && model.rows.count == 5 }
+
+        let row = try XCTUnwrap(model.sections.new.first)
+        model.openViewer(rowID: row.id)
+        try XCTUnwrap(model.viewer).dismiss()
+        model.viewerDidDisappear()
+        clock.advance(60001)
+        await model.appear()
+
+        XCTAssertEqual(observations, 1, "the observation kept under the cover is reused, not restarted")
+        XCTAssertEqual(model.phase, .ready, "closing the viewer never drops the list back to loading")
+        XCTAssertEqual(model.rows.count, 5)
+        await waitFor("the return still purged the expired Mara update") {
+            model.sections.new.first?.meta == "2 updates · 2 h ago"
+        }
+        XCTAssertEqual(observations, 1)
+    }
+
     func testStopDuringOpenCancelsWithoutApplyingTheSnapshot() async throws {
         let database = try XCTUnwrap(database)
         let entered = expectation(description: "store factory entered off the main actor")
