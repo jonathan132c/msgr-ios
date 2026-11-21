@@ -54,21 +54,26 @@ public enum StoryViewerPresenter {
         stageLabel(item, kind: kind(of: item))
     }
 
-    /// The same label for an item whose kind is already known (the model remembers it per story).
-    static func stageLabel(_ item: StoryViewerItem, kind: Kind) -> String {
-        let base: String
+    /// The same label for an item whose kind is already known (the model remembers it per story). The stage is one
+    /// accessibility element that ignores its children, so a photo or video whose file failed (download or digest /
+    /// decrypt alike) carries `loadFailed` in the label itself, or VoiceOver never reads it (MSGR-11.173-IOS).
+    static func stageLabel(_ item: StoryViewerItem, kind: Kind, media: StoryViewerModel.Media = .none) -> String {
+        var parts: [String]
         switch kind {
         case .text:
             return item.body ?? ""
         case .photo:
-            base = "Photo"
+            parts = ["Photo"]
         case .video:
-            base = "Video"
+            parts = ["Video"]
         }
-        guard let caption = item.caption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty else {
-            return base
+        if case .failed = media {
+            parts.append(loadFailed)
         }
-        return "\(base), \(caption)"
+        if let caption = item.caption?.trimmingCharacters(in: .whitespacesAndNewlines), !caption.isEmpty {
+            parts.append(caption)
+        }
+        return parts.joined(separator: ", ")
     }
 
     /// The link chip's URL: only an https link with a host (`StoryRules.isSecureLink`), never anything else.

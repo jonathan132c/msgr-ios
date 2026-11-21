@@ -6,30 +6,13 @@ import MsgrProtocol
 @testable import MsgrStoriesFeature
 import XCTest
 
-/// The story clock a shell test moves by hand (integer milliseconds, like `AppEnvironment.storyNow`).
-final class ShellStoryClock: @unchecked Sendable {
-    private let lock = NSLock()
-    private var current: Int64
-
-    init(_ value: Int64) {
-        current = value
-    }
-
-    var value: Int64 {
-        lock.withLock { current }
-    }
-
-    func advance(_ milliseconds: Int64) {
-        lock.withLock { current += milliseconds }
-    }
-}
-
 /// The production story seams (`AppEnvironment.makeStoryViewerSeams`) over a `ShellFixture`: its database, its stub
 /// relay (the ONLY protocol class of every session the seams use) and an attachment store in its directory.
 @MainActor
 struct StoryViewerShell {
     let fixture: ShellFixture
-    let clock = ShellStoryClock(StoriesFixture.now)
+    /// The story clock, moved by hand in integer milliseconds like `AppEnvironment.storyNow`.
+    let clock = TestClock(milliseconds: StoriesFixture.now)
     let session: URLSession
     let environment: AppEnvironment
 
@@ -58,7 +41,7 @@ struct StoryViewerShell {
 
     var store: StoryStore {
         let clock = clock
-        return StoryStore(database: fixture.database, now: { clock.value })
+        return StoryStore(database: fixture.database, now: { clock.milliseconds })
     }
 
     func remove() {
@@ -71,8 +54,8 @@ struct StoryViewerShell {
         let clock = clock
         let database = fixture.database
         let model = StoriesModel(
-            makeStore: { StoryStore(database: database, now: { clock.value }) },
-            now: { clock.value },
+            makeStore: { StoryStore(database: database, now: { clock.milliseconds }) },
+            now: { clock.milliseconds },
             viewerSeams: environment.makeStoryViewerSeams(
                 credential: fixture.credential, client: fixture.server.client
             )

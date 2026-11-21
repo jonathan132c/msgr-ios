@@ -24,7 +24,8 @@ public struct StoriesView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(StoriesStyle.background.ignoresSafeArea())
         .task { await model?.appear() }
-        // On iOS presenting the viewer's cover fires this too; the list keeps observing underneath it.
+        // On iOS presenting the viewer's cover fires this too; the list keeps observing underneath it, and the `.task`
+        // that runs again once the cover closes reuses that observation instead of restarting it (MSGR-11.173-IOS).
         .onDisappear {
             if model?.viewer == nil {
                 model?.stop()

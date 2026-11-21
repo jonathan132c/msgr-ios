@@ -74,23 +74,19 @@ public final class StoriesModel {
         return StoriesPresenter.sections(rows, now: now())
     }
 
-    /// Every tab appearance purges again, even when the model already owns an observation.
+    /// Every tab appearance purges again, even when the model already owns an observation. A live observation is kept
+    /// (MSGR-11.173-IOS): closing the viewer re-runs the list's `.task`, and the observation StoriesView's onDisappear
+    /// left running under the cover is reused — never stopped, cleared to `.loading` and restarted.
     public func appear() async {
-        stop()
-        let token = generation
-        let makeStore = makeStore
-        let now = now
-        let loadOwnInitials = loadOwnInitials
-        let opened = await Task.detached { () -> (StoryStore?, String?) in
-            guard let store = try? makeStore() else { return (nil, nil) }
-            _ = try? store.deleteExpired(now: now())
-            return (store, loadOwnInitials())
-        }.value
-        guard !Task.isCancelled, generation == token else { return }
-        revision += 1
-        if let initials = opened.1, !initials.isEmpty {
-            ownInitials = initials
+        let reusesObservation = observation != nil && phase != .failed
+        if !reusesObservation {
+            stop()
         }
+        let token = generation
+        let opened = await openAndPurge()
+        guard !Task.isCancelled, generation == token else { return }
+        applyPurged(opened)
+        guard !reusesObservation else { return }
         guard let store = opened.0 else { phase = .failed; return }
         let stream = observe(store)
         observation = Task { [weak self] in
@@ -105,6 +101,26 @@ public final class StoriesModel {
                 rows = []
                 phase = .failed
             }
+        }
+    }
+
+    /// Opens a store and purges expired stories off the main actor, reading the own initials alongside.
+    private func openAndPurge() async -> (StoryStore?, String?) {
+        let makeStore = makeStore
+        let now = now
+        let loadOwnInitials = loadOwnInitials
+        return await Task.detached { () -> (StoryStore?, String?) in
+            guard let store = try? makeStore() else { return (nil, nil) }
+            _ = try? store.deleteExpired(now: now())
+            return (store, loadOwnInitials())
+        }.value
+    }
+
+    /// A purge invalidates presentation even when SQLite emitted no change.
+    private func applyPurged(_ opened: (StoryStore?, String?)) {
+        revision += 1
+        if let initials = opened.1, !initials.isEmpty {
+            ownInitials = initials
         }
     }
 

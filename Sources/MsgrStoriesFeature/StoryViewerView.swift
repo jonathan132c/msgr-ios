@@ -55,11 +55,13 @@ public struct StoryViewerView: View {
                         }
                     }
                 ),
-                titleVisibility: .visible
-            ) {
+                titleVisibility: .visible,
+                presenting: pendingLink
+            ) { prompted in
+                // The dismissal may clear `pendingLink` before this action runs, so the prompted URL travels with it.
                 Button(StoryViewerPresenter.openLink) {
                     pendingLink = nil
-                    model.openLink()
+                    model.openLink(prompted)
                 }
                 .accessibilityIdentifier("story-viewer-link-open")
                 Button(StoryViewerPresenter.cancel, role: .cancel) {

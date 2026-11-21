@@ -68,10 +68,10 @@ final class StoryViewerMediaTests: XCTestCase {
         XCTAssertEqual(shell.fixture.server.requests(objectRoute).count, 1, "the ciphertext was downloaded")
         XCTAssertEqual(StoryViewerShell.files(under: shell.attachmentRoot), [], "a plaintext or partial file remains")
 
-        shell.clock.advance(4999)
+        shell.clock.advance(milliseconds: 4999)
         viewer.tick()
         XCTAssertEqual(viewer.index, 0)
-        shell.clock.advance(1)
+        shell.clock.advance(milliseconds: 1)
         viewer.tick()
         XCTAssertEqual(viewer.index, 1, "the failed story moves on after 5 s")
         XCTAssertEqual(viewer.current?.body, "after")
@@ -89,7 +89,7 @@ final class StoryViewerMediaTests: XCTestCase {
         XCTAssertFalse(
             FileManager.default.fileExists(atPath: shell.attachmentRoot.path), "ingest ran after a failed download"
         )
-        shell.clock.advance(5000)
+        shell.clock.advance(milliseconds: 5000)
         viewer.tick()
         XCTAssertEqual(viewer.index, 1)
     }
