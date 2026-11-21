@@ -139,6 +139,10 @@ struct MessageBubbleView: View {
         case .video: return "video"
         case nil: break
         }
+        // MSGR-23.6-IOS: a story reaction reads as a reaction, never as a timer change.
+        if row.isStoryReaction {
+            return "face.smiling"
+        }
         return row.isSafetyNumberChange ? "checkmark.shield" : "timer"
     }
 
@@ -155,6 +159,18 @@ struct MessageBubbleView: View {
             if let author = row.quoteAuthor {
                 quoteBlock(author: author, text: row.quoteText ?? "", onAccent: outgoing)
                     .layoutValue(key: BubblePart.self, value: .fillsWidth)
+            }
+            if let story = row.storyQuote {
+                // MSGR-23.6-IOS: the story this text privately replies to, on the quote block's own tokens.
+                StoryReplyQuoteView(
+                    messageID: row.id,
+                    text: story,
+                    ink: outgoing
+                        ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText,
+                    fill: outgoing ? entranceLook?.quoteFill ?? ConversationStyle.quoteOnAccentFill
+                        : ConversationStyle.quoteOnSurfaceFill
+                )
+                .layoutValue(key: BubblePart.self, value: .fillsWidth)
             }
             ForEach(row.attachments, id: \.position) { attachment in
                 AttachmentContentView(messageID: row.id, content: attachment, outgoing: outgoing, model: model)

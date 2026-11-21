@@ -14,12 +14,16 @@ public struct StoryViewerItem: Equatable, Sendable {
     public let linkURL: String?
     public let expiresAt: Int64
     public var viewed: Bool
+    /// The author's display name (MSGR-23.6-IOS: the reply field's "Reply to <First name>…"), as a group member's
+    /// row names them (`GroupStore.memberName`); nil when none is known.
+    public let authorName: String?
 
     public init(
         authorAci: String, timestamp: Int64, body: String? = nil, background: String? = nil, font: String? = nil,
         attachmentJSON: String? = nil, caption: String? = nil, linkURL: String? = nil, expiresAt: Int64,
-        viewed: Bool = false
+        viewed: Bool = false, authorName: String? = nil
     ) {
+        self.authorName = authorName
         self.authorAci = authorAci
         self.timestamp = timestamp
         self.body = body
@@ -61,7 +65,11 @@ public extension StoryStore {
             } else {
                 return []
             }
-            return try Row.fetchAll(db, sql: sql, arguments: [handle, now]).map(Self.viewerItem)
+            return try Row.fetchAll(db, sql: sql, arguments: [handle, now]).map { row in
+                let groupID: String? = row["groupId"]
+                let name = try GroupStore.memberName(db, groupID: groupID?.lowercased() ?? "", aci: row["authorAci"])
+                return Self.viewerItem(row, authorName: name)
+            }
         }
     }
 
@@ -75,11 +83,12 @@ public extension StoryStore {
         }
     }
 
-    private static func viewerItem(_ row: Row) -> StoryViewerItem {
+    private static func viewerItem(_ row: Row, authorName: String?) -> StoryViewerItem {
         StoryViewerItem(
             authorAci: row["authorAci"], timestamp: row["timestamp"], body: row["body"],
             background: row["background"], font: row["font"], attachmentJSON: row["attachmentJSON"],
-            caption: row["caption"], linkURL: row["linkURL"], expiresAt: row["expiresAt"], viewed: row["viewed"]
+            caption: row["caption"], linkURL: row["linkURL"], expiresAt: row["expiresAt"], viewed: row["viewed"],
+            authorName: authorName
         )
     }
 }
