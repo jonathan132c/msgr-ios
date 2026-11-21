@@ -49,6 +49,28 @@ struct StoryViewerScreen {
         stageCoordinate(atX: x).tap()
     }
 
+    /// MSGR-23.6-IOS: the reply bar's field and its React ❤️ / 😂 / 🔥 buttons (`heart`, `laugh`, `fire`).
+    var replyField: XCUIElement {
+        app.textFields["story-viewer-reply-field"]
+    }
+
+    func reactButton(_ name: String) -> XCUIElement {
+        app.buttons["story-viewer-react-\(name)"]
+    }
+
+    /// The field reads empty: no typed text (an empty iOS text field reports its placeholder as its value).
+    func expectReplyFieldEmpty() {
+        let field = replyField
+        let empty = NSPredicate { _, _ in
+            let value = field.value as? String ?? ""
+            return field.exists && (value.isEmpty || value == field.placeholderValue)
+        }
+        let waiter = XCTWaiter().wait(
+            for: [XCTNSPredicateExpectation(predicate: empty, object: nil)], timeout: UIWait.standard
+        )
+        XCTAssertEqual(waiter, .completed, "the reply field still reads \(field.value ?? "nothing")")
+    }
+
     func step(_ milliseconds: Int64) {
         let button = app.buttons["story-viewer-probe-step-\(milliseconds)"]
         XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard))

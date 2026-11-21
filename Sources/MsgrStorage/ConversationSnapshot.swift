@@ -31,7 +31,7 @@ public enum MessageStatus: String, Equatable, Sendable, Comparable {
     }
 }
 
-/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v13).
+/// What a system row stands for, beyond its body text. Mirrors the `messages.system_type` CHECK constraint (v22).
 public enum SystemMessageType: String, Equatable, Sendable {
     /// A content document of a kind (or version) this build cannot show; kept, never dropped.
     case unsupported
@@ -49,6 +49,8 @@ public enum SystemMessageType: String, Equatable, Sendable {
     case missedVoiceCall
     /// The same for a video call (MSGR-8.8-IOS).
     case missedVideoCall
+    /// A reaction to a story (MSGR-23.6-IOS): incoming to this account's, outgoing to the peer's; body = the emoji.
+    case storyReaction
 }
 
 /// Whether the user has let a conversation in (MSGR-5.7-IOS). Mirrors the `conversations.request_state` CHECK (v10).
@@ -121,7 +123,8 @@ public enum IncomingContent: Equatable, Sendable {
         quote: QuoteReference?,
         profileKey: Data? = nil,
         expireTimerSeconds: Int? = nil,
-        linkPreview: NewLinkPreview? = nil
+        linkPreview: NewLinkPreview? = nil,
+        story: InteractionTarget? = nil
     )
     /// An attachment message (MSGR-5.5-IOS): its content timestamp, its optional caption and its files, each still
     /// `pending` with the transport key and digest from the envelope (the download happens later, outside the apply),
@@ -143,6 +146,8 @@ public enum IncomingContent: Equatable, Sendable {
     case edit(targetTimestamp: Int64, body: String, timestamp: Int64)
     /// The sender pinned (or, with `unpin`, unpinned) `target`; `timestamp` is the pin's own send time.
     case pin(target: InteractionTarget, unpin: Bool, timestamp: Int64)
+    /// MSGR-23.6-IOS: a reaction to THIS account's `story` (a Story reaction row); `.text`'s `story` is one replied to.
+    case storyReaction(story: InteractionTarget, emoji: String, timestamp: Int64)
     /// The peer changed the conversation's disappearing-message timer (MSGR-5.3-IOS) at `timestamp`; 0 is Off.
     case timerUpdate(timestamp: Int64, expireTimerSeconds: Int)
     /// MSGR-6.3-IOS: a text sent to group `groupID` (the envelope's group tag), decrypted with the sender's sender key;
@@ -205,6 +210,8 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case senderKeyRecorded(groupID: String)
     /// A text sent from another of this account's devices was stored as outgoing message `messageID` (MSGR-7.3-IOS).
     case storedSentSync(messageID: String, conversationID: String)
+    /// A reaction to this account's story was stored as Story reaction system row `messageID` (MSGR-23.6-IOS).
+    case storedStoryReaction(messageID: String, conversationID: String)
     /// An account-state change from another of this account's devices won and was applied (MSGR-7.5-IOS); a change
     /// that lost to a newer one, or named nothing held here, is `.ignored` instead.
     case accountStateApplied
@@ -271,6 +278,7 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
     public let attachments: [AttachmentDescriptor]
     /// The text's link-preview card (MSGR-5.13-IOS), or nil. Its thumbnail is NOT one of `attachments`.
     public let linkPreview: LinkPreviewDescriptor?
+    public let story: StoryReplyPreview? // MSGR-23.6-IOS: a reply's / story reaction's story; nil otherwise.
 
     public init(
         id: String,
@@ -285,8 +293,10 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
         reactions: [MessageReaction] = [],
         senderName: String? = nil,
         attachments: [AttachmentDescriptor] = [],
-        linkPreview: LinkPreviewDescriptor? = nil
+        linkPreview: LinkPreviewDescriptor? = nil,
+        story: StoryReplyPreview? = nil
     ) {
+        self.story = story
         self.linkPreview = linkPreview
         self.senderName = senderName
         self.id = id

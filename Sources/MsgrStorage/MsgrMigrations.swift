@@ -344,6 +344,8 @@ extension MsgrMigrations {
         registerBackupPaidMedia(&migrator)
         // MSGR-23.3-IOS: stories, appended after every shipped migration (so after v21_backup_paid_media).
         registerStories(&migrator)
+        // MSGR-23.6-IOS: story replies and reactions, appended after every shipped migration (so after v21_stories).
+        registerStoryReplies(&migrator)
     }
 }
 
@@ -384,5 +386,6 @@ extension MsgrMigrations {
         "v21_in_app_sounds",
         "v21_backup_paid_media",
         "v21_stories",
+        "v22_story_replies",
     ]
 }

@@ -321,3 +321,47 @@ extension StoryViewerUITests {
         viewer.expectStageLabel("Photo, Plot 14 at dawn")
     }
 }
+
+// MARK: MSGR-23.6-IOS — the reply bar
+
+@MainActor
+extension StoryViewerUITests {
+    /// The field names the author, focusing it stops the bar (measured: the probe's fill does not move and the 5 s
+    /// advance does not fire while the clock steps), Send empties it and only then does time run again. A UI-test
+    /// launch records the Send in the probe instead of reaching the network.
+    func testTheReplyFieldNamesMaraHoldsTheStoryWhileFocusedAndSendEmptiesIt() {
+        let app = StoryViewerScreen.openStoriesTab()
+        let viewer = StoryViewerScreen(app: app)
+        viewer.open("Mara Okafor")
+        let field = viewer.replyField
+        XCTAssertTrue(field.waitForExistence(timeout: UIWait.standard))
+        XCTAssertEqual(field.placeholderValue, "Reply to Mara…")
+        viewer.step(2000)
+        viewer.expectProbe("story-viewer-probe-fill", "0.40")
+
+        field.tap()
+        viewer.step(5000)
+        viewer.expectProbe("story-viewer-probe-fill", "0.40")
+        viewer.expectSubtitle("2 h ago · 2 of 3")
+
+        field.typeText("Count me in\n")
+        viewer.expectProbe("story-viewer-probe-sent", "reply:Count me in")
+        viewer.expectReplyFieldEmpty()
+        viewer.step(2000)
+        viewer.expectProbe("story-viewer-probe-fill", "0.80")
+    }
+
+    func testEachReactButtonSendsItsOwnReaction() {
+        let app = StoryViewerScreen.openStoriesTab()
+        let viewer = StoryViewerScreen(app: app)
+        viewer.open("Mara Okafor")
+        viewer.expectProbe("story-viewer-probe-sent", "none")
+        for (name, emoji) in [("heart", "❤️"), ("laugh", "😂"), ("fire", "🔥")] {
+            let button = viewer.reactButton(name)
+            XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard), name)
+            XCTAssertEqual(button.label, "React \(emoji)")
+            button.tap()
+            viewer.expectProbe("story-viewer-probe-sent", "react:\(emoji)")
+        }
+    }
+}

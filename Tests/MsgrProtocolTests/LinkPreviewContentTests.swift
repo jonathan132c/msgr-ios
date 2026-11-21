@@ -44,7 +44,7 @@ final class LinkPreviewContentTests: XCTestCase {
         XCTAssertEqual(vectors.count, 7, "Tests/Fixtures/link-preview.json lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
-            guard case let .text(timestamp, body, _, _, _, preview) = document else {
+            guard case let .text(timestamp, body, _, _, _, preview, _) = document else {
                 XCTFail("\(vector.name) did not decode to a text: \(document)")
                 continue
             }
@@ -73,7 +73,7 @@ final class LinkPreviewContentTests: XCTestCase {
 
     func testTheFullVectorCarriesTheExistingAttachmentPointer() throws {
         let full = try XCTUnwrap(Self.vectors().first { $0.name == "full" })
-        guard case let .text(_, _, _, _, _, preview) = ContentDocument.decode(full.json) else {
+        guard case let .text(_, _, _, _, _, preview, _) = ContentDocument.decode(full.json) else {
             return XCTFail("the full vector is not a text")
         }
         let image = try XCTUnwrap(preview?.image)
@@ -103,7 +103,7 @@ final class LinkPreviewContentTests: XCTestCase {
     func testAPreviewWithLiteralMarkupStaysPlainTextAndDropsHiddenCharacters() {
         let json = #"{"body":"https://a.example/x","kind":"text","linkPreview":{"title":"<b>Hi</b>\#u{200B} there","#
             + #""url":"https://a.example/x"},"timestamp":1,"v":1}"#
-        guard case let .text(_, _, _, _, _, preview) = ContentDocument.decode(Data(json.utf8)) else {
+        guard case let .text(_, _, _, _, _, preview, _) = ContentDocument.decode(Data(json.utf8)) else {
             return XCTFail("not a text")
         }
         XCTAssertEqual(preview?.title, "<b>Hi</b> there")
@@ -114,13 +114,13 @@ final class LinkPreviewContentTests: XCTestCase {
     func testTheReceiverDropsACardAbsentFromTheBodyAndKeepsAMatchingOnePending() throws {
         let vectors = try Self.vectors()
         let bait = try XCTUnwrap(vectors.first { $0.name == "urlAbsentFromBody" })
-        guard case let .text(_, body, _, _, _, preview) = ContentDocument.decode(bait.json) else {
+        guard case let .text(_, body, _, _, _, preview, _) = ContentDocument.decode(bait.json) else {
             return XCTFail("not a text")
         }
         XCTAssertNil(EnvelopeProcessor.incomingLinkPreview(preview, body: body))
 
         let full = try XCTUnwrap(vectors.first { $0.name == "full" })
-        guard case let .text(_, fullBody, _, _, _, fullPreview) = ContentDocument.decode(full.json) else {
+        guard case let .text(_, fullBody, _, _, _, fullPreview, _) = ContentDocument.decode(full.json) else {
             return XCTFail("not a text")
         }
         let stored = try XCTUnwrap(EnvelopeProcessor.incomingLinkPreview(fullPreview, body: fullBody))

@@ -42,10 +42,11 @@ final class MsgrMigrationInAppSoundsTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        // MSGR-9.5-IOS's v21_backup_paid_media is registered right after it, then MSGR-23.3-IOS's v21_stories.
+        // MSGR-9.5-IOS's v21_backup_paid_media is registered right after it, then MSGR-23.3-IOS's v21_stories and
+        // MSGR-23.6-IOS's v22_story_replies.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(4)),
-            ["v20_nicknames", "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories"]
+            Array(MsgrMigrations.identifiers.suffix(5)),
+            ["v20_nicknames", "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies"]
         )
     }
 

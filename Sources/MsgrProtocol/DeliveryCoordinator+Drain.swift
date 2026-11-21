@@ -84,7 +84,7 @@ extension DeliveryCoordinator {
             true
         case .reactionApplied, .editApplied, .pinApplied, .timerApplied, .accountStateApplied:
             true
-        case .groupKeyApplied, .senderKeyRecorded, .storedSentSync, .ignored:
+        case .groupKeyApplied, .senderKeyRecorded, .storedSentSync, .storedStoryReaction, .ignored:
             true
         }
     }

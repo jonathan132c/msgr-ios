@@ -21,6 +21,8 @@ struct IncomingText {
     let expireTimerSeconds: Int?
     /// The text's link-preview card (MSGR-5.13-IOS), or nil.
     var linkPreview: NewLinkPreview?
+    /// The story of this account's the text replies to (MSGR-23.6-IOS), or nil.
+    var story: InteractionTarget?
 }
 
 /// One incoming attachment message (MSGR-5.5-IOS) as `MessageStore.apply` stores it.

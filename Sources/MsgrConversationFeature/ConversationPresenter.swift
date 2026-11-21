@@ -54,6 +54,11 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public var missedCall: MissedCallKind?
     /// The text's link-preview card (MSGR-5.13-IOS), or nil.
     public var linkPreview: LinkPreviewCardContent?
+    /// A story reply's quote line (MSGR-23.6-IOS): "Story · …", "Your story · …" or "Story no longer available"; nil
+    /// on a text that replies to no story.
+    public var storyQuote: String?
+    /// A Story reaction system row (MSGR-23.6-IOS), drawn with a reaction glyph.
+    public var isStoryReaction = false
     /// Whether the row can be swiped to quote: texts, and attachment messages that carry a caption.
     public var isQuotable: Bool {
         kind != .system && (attachments.isEmpty || !text.isEmpty)
@@ -76,6 +81,9 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
         }
         if let quoteAuthor {
             label += ", replying to \(quoteAuthor): \(quoteText ?? "")"
+        }
+        if let storyQuote {
+            label += ", replying to \(storyQuote)"
         }
         if isPinned {
             label += ", pinned"
@@ -154,8 +162,44 @@ public struct ConversationPresenter: Sendable {
         case .droppedContent: droppedContentText
         case .missedVoiceCall: missedCallText(video: false, name: peerName)
         case .missedVideoCall: missedCallText(video: true, name: peerName)
+        case .storyReaction:
+            storyReactionText(emoji: message.body ?? "", name: peerName, outgoing: message.direction == .outgoing)
         case nil: message.body ?? ""
         }
+    }
+
+    /// A story reply's quote block (MSGR-23.6-IOS): "Story · <first line | Photo | Video>" on this account's reply;
+    /// "Your story · <excerpt>" (just "Your story" when this device never held it) on a reply to this account's
+    /// story, and "Story no longer available" once that story expired at `now`.
+    static func storyQuote(_ story: StoryReplyPreview, outgoing: Bool, now: Int64?) -> String {
+        if outgoing {
+            return storyQuoteLine(prefix: storyPrefix, story.excerpt)
+        }
+        if let now, !story.isAvailable(at: now) {
+            return storyUnavailableText
+        }
+        return storyQuoteLine(prefix: yourStoryPrefix, story.excerpt)
+    }
+
+    /// "<prefix> · <excerpt>", or the prefix alone without an excerpt.
+    private static func storyQuoteLine(prefix: String, _ excerpt: StoryExcerpt?) -> String {
+        let text: String? = switch excerpt {
+        case let .text(line): line.isEmpty ? nil : line
+        case .photo: "Photo"
+        case .video: "Video"
+        case nil: nil
+        }
+        return text.map { "\(prefix) · \($0)" } ?? prefix
+    }
+
+    public static let storyPrefix = "Story"
+    public static let yourStoryPrefix = "Your story"
+    public static let storyUnavailableText = "Story no longer available"
+
+    /// A Story reaction row (MSGR-23.6-IOS): "<Name> reacted ❤️ to your story" (received) or "You reacted ❤️ to
+    /// <Name>'s story" (sent), named only by the conversation title.
+    public static func storyReactionText(emoji: String, name: String, outgoing: Bool) -> String {
+        outgoing ? "You reacted \(emoji) to \(name)'s story" : "\(name) reacted \(emoji) to your story"
     }
 
     /// The missed call a system row records (MSGR-8.8-IOS), if it records one.
@@ -217,17 +261,18 @@ public struct ConversationPresenter: Sendable {
         )
     }
 
-    public func rows(for snapshot: ConversationSnapshot) -> [ConversationRow] {
+    /// `now` (ms-epoch, MSGR-23.6-IOS) decides whether a reply's story has expired; nil treats every story as up.
+    public func rows(for snapshot: ConversationSnapshot, now: Int64? = nil) -> [ConversationRow] {
         let peer = Self.name(snapshot.title)
         let pinned = Set(snapshot.pinnedMessageIDs)
         return snapshot.messages.map { message in
-            var row = row(for: message, peerName: peer)
+            var row = row(for: message, peerName: peer, now: now)
             row.isPinned = pinned.contains(message.id)
             return row
         }
     }
 
-    public func row(for message: ConversationMessage, peerName: String) -> ConversationRow {
+    public func row(for message: ConversationMessage, peerName: String, now: Int64? = nil) -> ConversationRow {
         if message.kind == .system {
             var row = ConversationRow(
                 id: message.id,
@@ -240,6 +285,7 @@ public struct ConversationPresenter: Sendable {
                 isSafetyNumberChange: message.systemType == .identityChanged
             )
             row.missedCall = Self.missedCall(message.systemType)
+            row.isStoryReaction = message.systemType == .storyReaction
             return row
         }
         let outgoing = message.direction == .outgoing
@@ -267,6 +313,7 @@ public struct ConversationPresenter: Sendable {
             guard LinkPreviewRules.previewURLMatchesBody(url: preview.url, body: message.body ?? "") else { return nil }
             return Self.linkPreviewCard(preview)
         }
+        row.storyQuote = message.story.map { Self.storyQuote($0, outgoing: outgoing, now: now) }
         return row
     }
 
