@@ -299,3 +299,69 @@ against this candidate on isolated store copies, replays producer- and consumer-
 read-back into `docs/evidence/msgr-9-7-ios/contract-receipts.json`, pinned by `BackupLifecycleContractReceiptsTests`.
 The OS actually firing the task on a device, locked-phone Keychain behaviour and a live round trip against the deployed
 server remain in their existing device / post-publication proof classes; no local test claims them.
+
+## Restore (MSGR-9.6-IOS)
+
+**Where.** Registration's Restore from backup step (`RegistrationRestoreScreen` / `RegistrationRestoreModel`), shown
+after the device is registered and BEFORE the shell installs its services: Skip, or a restore that the user continues
+from, hands the credential to `ShellView.installRegistration`, whose `makePreKeySetup` makes this device's prekeys new
+(MSGR-4.4-IOS). The step is the sensitive `.recoveryKey` screen. The key is typed as 16 groups of 4 (case-insensitive,
+spaces ignored, characters outside the alphabet refused, a full group moves focus on, a pasted key spreads over the
+groups); it lives only in the model's memory and is cleared on success, Skip and Continue. The restored messages from
+the registered account's aci become outgoing rows, so restore assumes re-registration keeps the aci.
+
+**Download.** `BackupRestorer` derives the keys from the typed key (`BackupKeys`), signs `GET /v1/backups/info` with
+the derived auth key (never a device credential), and GETs the presigned `archiveDownloadUrl` (https only) through the
+attachment object transport, that download signed with the same derived auth key (`signedBackupGet`: the `X-Backup-*`
+headers over `GET`, the presigned URL's exact path and query and an empty body; an object store ignores them, the
+server can verify them; a transport that cannot send them refuses rather than sending the GET unsigned). 404 / 401 on info (no backup filed under that key's backupId) and a first chunk that does
+not open both read "That key doesn't open a backup"; no `archiveDownloadUrl` is "nothing to restore yet"; a transport
+failure or 5xx is a download failure, distinct from every decrypt failure.
+
+**Verify and stage.** `BackupReader` reads the object one sealed chunk at a time (one chunk of lookahead, so the last
+chunk is opened final), opens it with `ChunkOpener` under `archiveKey` and the object's first 12 bytes, gunzips it
+through the streaming `GzipDecoder` (RFC 1952, one member, CRC-32 / ISIZE trailer checked) and decodes every line with
+the strict schema; the first line must be the `v` 1 header. Every record is written as a line to a protected
+(`FileProtectionType.complete`) staging file in a fresh `restore-*` run directory. Working memory is a couple of chunks
+and one line (at most 4 MiB), never the archive. The first chunk failing is a wrong key; a later one — the final chunk
+included, or a dropped / truncated one — is a damaged backup; an invalid line anywhere is an invalid archive.
+
+**Atomic import.** Only after the whole archive verified is the staging file streamed into ONE GRDB write transaction
+(`MessageStore.importRestoredBackup`, `BackupImportWriter`): conversations (archive ids kept; `self` onto the
+note-to-self row; a group also gets a placeholder `groups` row — no key, `server_confirmed` 0 — so the next member's
+`groupKey` fills it), messages (the local aci's are outgoing: `sending` / `failed` → pending, else as archived;
+others incoming: `read` stays read, else delivered; a timer of a day or more expires `timer` after the timestamp once
+sent or read), attachment pointer rows (`pending`, holding the pointer's id, key, base nonce and digest), reactions and
+pins (in archive order). A reaction or pin naming a message the archive does not hold, a duplicate id or a cancellation
+rolls the whole transaction back. Corruption, a wrong key, an invalid record, a failed download or a cancellation
+therefore import NOTHING, and a preexisting store stays row-for-row as it was. Sessions, prekeys, identity keys,
+preferences and Keychain items are never written. The run directory and the downloaded object are deleted on every
+exit; one backup operation runs at a time (`.busy`).
+
+**Media.** After Continue, the media pass (`BackupMediaRestore.run`) fetches the restored pointers:
+
+- free tier — each pointer is a relay attachment kept 45 days, fetched with the new device credential like a received
+  file (digest verified before decrypting, re-sealed into the encrypted attachment store). A 404 — the relay no longer
+  holds it — marks it `failed`, the explicit unavailable-media state; the message text stays. Offline / 5xx leaves it
+  `pending`;
+- paid tier — each pointer is a backup media object: signed `GET /v1/backups/media/{id}/download-url`, the presigned
+  GET, then `BackupPaidMedia.open` under the CONTRACT-DERIVED `mediaKey(attachmentId:)` (never the key the pointer
+  carries), with the object's digest and nonce prefix checked before decrypting and the plaintext length checked; any
+  failure is `failed` (unavailable), never lost text.
+
+Pinned by `BackupReaderTests`, `BackupAndroidFixtureTests`, `BackupRestorerTests`, `BackupRestoreRoundTripTests`
+(archives from the production free and paid coordinators), `BackupRestorePaidMediaTests`, `MessageStoreRestoreTests`,
+`BackupRestoreRoutesTests`, `RegistrationRestoreWiringTests`, `RegistrationRestorePresenterTests` and
+`RegistrationRestoreUITests` (`-msgr-ui-test-backups restore-success|restore-wrong-key`, a scripted service that accepts
+only the vector key). `Tests/Fixtures/backup-archive-android-v1.bin` + `.jsonl` is the Android-shape twin of the iOS
+fixture: the archive-line vector above, verbatim, sealed by `BackupArchive.seal` under the vector archive key with the
+0x55 × 12 nonce.
+
+`contracts/msgr-9-6-ios.yaml` exposes nothing and consumes `msgr-server-backups-info-response-v1`,
+`msgr-server-backups-media-download-url-response-v1`, `msgr-ios-backup-archive-v1`, `msgr-ios-backup-paid-media-v1`,
+`archive-header`, `archive-conversation`, `archive-message`, `archive-reaction`, `archive-pin` and `chunked-aead-v1`.
+`scripts/backup_restore_contract_receipts.py` gates each selected upstream record against this candidate on isolated
+store copies, replays producer- and consumer-side breaks and rehearses publish / read-back into
+`docs/evidence/msgr-9-6-ios/contract-receipts.json`, pinned by `BackupRestoreContractReceiptsTests`. A restore on a
+physical device against the deployed server is the manual procedure in docs/manual-tests.md (MSGR-9.6-IOS); no local
+test claims it.

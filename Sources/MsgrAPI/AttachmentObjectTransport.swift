@@ -3,8 +3,9 @@ import Foundation
 /// Moves attachment CIPHERTEXT between this device and the object store over presigned URLs (MSGR-5.5-IOS).
 ///
 /// Invariants:
-/// - Only the presigned URL and the headers the server signed are sent: never an `Authorization` header, never the
-///   msgr base URL. The bytes are already sealed (`AttachmentCipher`); this layer never sees a key or a plaintext.
+/// - Only the presigned URL and the headers the caller names are sent (the server's signed upload headers, or a backup
+///   archive GET's `X-Backup-*` signature): never an `Authorization` header, never the msgr base URL. The bytes are
+///   already sealed (`AttachmentCipher`); this layer never sees a key or a plaintext.
 /// - A non-2xx answer is `.http(status:body:)`; no answer is `.transport`.
 /// - `get` returns a file the CALLER owns and must delete (it lives in the temporary directory).
 /// - Nothing here logs: a presigned URL is a bearer credential for its object until it expires.
@@ -13,6 +14,18 @@ public protocol AttachmentObjectTransport: Sendable {
     func put(fileAt file: URL, to url: URL, headers: [String: String]) async throws(MsgrAPIError)
     /// GETs `url` into a new temporary file and returns its location.
     func get(from url: URL) async throws(MsgrAPIError) -> URL
+    /// GETs `url` with exactly `headers` (minus any `Authorization`) into a new temporary file (MSGR-9.6-IOS: the
+    /// signed backup archive download).
+    func get(from url: URL, headers: [String: String]) async throws(MsgrAPIError) -> URL
+}
+
+public extension AttachmentObjectTransport {
+    /// A transport that cannot send headers on a GET refuses LOUDLY rather than dropping them: a signed request must
+    /// never leave unsigned. No headers is the plain `get(from:)`.
+    func get(from url: URL, headers: [String: String]) async throws(MsgrAPIError) -> URL {
+        guard headers.isEmpty else { throw .transport(URLError(.unsupportedURL)) }
+        return try await get(from: url)
+    }
 }
 
 /// The transport over any `URLSession` that supports async tasks (`.shared`, or a `URLProtocol`-stubbed ephemeral
@@ -37,10 +50,14 @@ public struct URLSessionAttachmentTransport: AttachmentObjectTransport {
     }
 
     public func get(from url: URL) async throws(MsgrAPIError) -> URL {
+        try await get(from: url, headers: [:])
+    }
+
+    public func get(from url: URL, headers: [String: String]) async throws(MsgrAPIError) -> URL {
         let downloaded: URL
         let response: URLResponse
         do {
-            (downloaded, response) = try await session.download(for: Self.getRequest(url: url))
+            (downloaded, response) = try await session.download(for: Self.getRequest(url: url, headers: headers))
         } catch {
             throw .transport(error as? URLError ?? URLError(.unknown))
         }
@@ -63,9 +80,13 @@ public struct URLSessionAttachmentTransport: AttachmentObjectTransport {
         return request
     }
 
-    static func getRequest(url: URL) -> URLRequest {
+    /// The GET for a presigned URL: `headers` verbatim (minus any `Authorization`), nothing else.
+    static func getRequest(url: URL, headers: [String: String] = [:]) -> URLRequest {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
+        for (name, value) in headers where name.lowercased() != "authorization" {
+            request.setValue(value, forHTTPHeaderField: name)
+        }
         return request
     }
 

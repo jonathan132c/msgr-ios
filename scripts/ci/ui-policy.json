@@ -238,6 +238,17 @@
     },
     {
       "paths": [
+        "Sources/MsgrAppShell/Registration/RegistrationRestore*.swift",
+        "Sources/MsgrAppShell/Registration/RegistrationRootView.swift",
+        "Sources/MsgrAppShell/BackupRestoreWiring.swift"
+      ],
+      "tests": [
+        "MsgrUITests/RegistrationRestoreUITests",
+        "MsgrUITests/RegistrationUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrRegistration/**"
       ],
       "tests": [

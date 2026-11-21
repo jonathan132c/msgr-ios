@@ -1764,3 +1764,65 @@ show the sound is heard. Two phones (Alice, Bob) with Stories on, Bob's ring/sil
 | Step 1: sound heard (yes / no) / bar length matched the video | |
 | Step 2: sound stopped and resumed | |
 | Step 3: held for the press | |
+
+## MSGR-9.6-IOS — restore on a fresh install (the MSGR-9.3-IOS restore procedure)
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
+not establish a live pass. This is the MSGR-9.3-IOS "restore on a fresh install" procedure — a real backup, the saved
+key, delete and reinstall, the chats coming back — now executable because MSGR-9.6-IOS ships the restore step. The
+MSGR-9.3-IOS setup procedure above is unchanged.
+
+Verified locally (automated, not this step): `BackupRestorerTests` (the seeded store's archive restores row for row into
+a fresh store; info signed with the derived key; wrong key, corruption, an invalid record, a failed download and a
+cancellation import nothing), `BackupRestoreRoundTripTests` (archives from the production free and paid coordinators),
+`BackupRestorePaidMediaTests` (expired free pointer → unavailable with its text; paid bytes back under the derived media
+key), `RegistrationRestoreWiringTests` (the committed Android-shape fixture through the production registration path)
+and `RegistrationRestoreUITests` (`-msgr-ui-test-backups restore-success|restore-wrong-key`, scripted, no server). What
+only this step can show: a real msgr-server and object store, the real Keychain and file protection, a real delete and
+reinstall, and the restored chats on a physical phone.
+
+**Required identity:** a signed Debug build of the MSGR-9.6-IOS commit `<sha>` as pushed (the PR head, or after merge
+the squash commit on `main`) and the msgr-server commit it ran against; a build of any other SHA does not count.
+
+**Actions**
+
+1. On a physical iPhone, register against a local msgr-server (as in "MSGR-4.2-IOS — register against a local
+   server"). Send and receive a few messages with a second device in a 1:1 chat, react to one, pin one, send a photo,
+   and write a Note to Self. Set up backups on the free tier (as in "MSGR-9.3-IOS") and write down the 64-character
+   recovery key. Tap **Back up now** and wait for **On · last backup just now**.
+2. Delete the app (long-press → Remove App → Delete App), reinstall the same build and register the SAME number again.
+3. On **Restore from backup**, tap it and type one group wrong (for example swap two characters); tap **Restore**.
+4. Fix the group (type it in capitals, with a stray space), tap **Restore**, wait for **Your chats are back**, tap
+   **Continue**.
+5. Open the 1:1 chat and the Note to Self; scroll to the photo; send a new message to the second device and receive a
+   reply.
+6. Repeat steps 2–4 after 45 days or with a relay object deleted server-side (`attachments/<id>` removed), and open the
+   photo's message.
+7. Save the server log excerpt (info / object GETs), the device console (Msgr process) and screenshots of steps 3, 4
+   and 5.
+
+**Expected observation**
+
+- Step 3: "That key doesn't open a backup"; nothing is added (the Chats tab is not reachable yet, and step 4's restore
+  starts from an empty store).
+- Step 4: the logged `GET /v1/backups/info` carries `X-Backup-Id` / `X-Backup-Signature` and NO `Authorization` header;
+  the archive GET goes to the presigned URL it returned.
+- Step 5: the conversations, messages (own ones on the right), the reaction, the pin and the Note to Self are back; the
+  photo downloads; the new message round-trips — the session was made new (safety numbers changed on the second
+  device), nothing was copied from the archive.
+- Step 6: the photo's message text is there and the photo shows as unavailable; nothing else is lost.
+- No recovery key, derived key or presigned URL appears in the device console or the server log.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-9-6-ios/fresh-install-manual/`; a blank field means not observed,
+never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| iOS commit SHA built / msgr-server commit | |
+| Device / iOS version | |
+| Step 3: wrong-key copy shown / store empty | |
+| Step 4: info request headers / archive GET | |
+| Step 5: chats, reaction, pin, Note to Self, photo, new round trip | |
+| Step 6: expired photo shown unavailable, text kept | |
+| Artifacts saved (log excerpt, console, screenshots) | |
