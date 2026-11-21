@@ -22,7 +22,7 @@
 
         private let lock = NSLock()
         private var session: URLSession?
-        private var waiting: [Int: CheckedContinuation<Result<URL?, MsgrAPIError>, Never>] = [:]
+        private let waiters = TransferWaiters()
         private var downloaded: [Int: URL] = [:]
         private var bodies: [Int: Data] = [:]
         private var eventsDelivered: (@Sendable () -> Void)?
@@ -81,16 +81,11 @@
         }
 
         /// A cancelled caller (Turn off stopping a backup run, MSGR-9.7-IOS) cancels the URLSession task, which then
-        /// completes through the delegate as a `.transport` failure instead of being waited out.
+        /// ends the wait at once as a `.transport(URLError(.cancelled))` failure instead of being waited out.
+        /// MSGR-11.169-IOS: `TransferWaiters` ends it even when the cancel lands before the continuation is
+        /// registered or the cancelled task never reports to the delegate, so Turn off can no longer hang on it.
         private func run(_ task: URLSessionTask) async -> Result<URL?, MsgrAPIError> {
-            await withTaskCancellationHandler {
-                await withCheckedContinuation { continuation in
-                    lock.withLock { waiting[task.taskIdentifier] = continuation }
-                    task.resume()
-                }
-            } onCancel: {
-                task.cancel()
-            }
+            await waiters.wait(id: task.taskIdentifier, start: { task.resume() }, cancel: { task.cancel() })
         }
 
         fileprivate func received(_ data: Data, task: Int) {
@@ -105,8 +100,8 @@
 
         fileprivate func completed(_ task: URLSessionTask, error: (any Error)?) {
             let id = task.taskIdentifier
-            let (continuation, file, body) = lock.withLock {
-                (waiting.removeValue(forKey: id), downloaded.removeValue(forKey: id), bodies.removeValue(forKey: id))
+            let (file, body) = lock.withLock {
+                (downloaded.removeValue(forKey: id), bodies.removeValue(forKey: id))
             }
             let result: Result<URL?, MsgrAPIError>
             if let error {
@@ -124,14 +119,11 @@
             if case .failure = result, let file {
                 try? FileManager.default.removeItem(at: file)
             }
-            guard let continuation else {
-                // Relaunched for this session: nobody awaits the task, so drop what it produced.
-                if let file {
-                    try? FileManager.default.removeItem(at: file)
-                }
-                return
+            if !waiters.complete(id, with: result), let file {
+                // Relaunched for this session, or the wait was cancelled: nobody awaits the task, so drop what it
+                // produced.
+                try? FileManager.default.removeItem(at: file)
             }
-            continuation.resume(returning: result)
         }
 
         fileprivate func eventsFinished() {
