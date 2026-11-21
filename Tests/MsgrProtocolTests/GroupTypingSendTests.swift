@@ -149,6 +149,36 @@ final class GroupTypingSendTests: XCTestCase {
         XCTAssertEqual(group.alice.party.server.requests.count, requests, "a typing reached the relay")
     }
 
+    /// MSGR-11.167-IOS: a typing hands out no key. Bob is still owed the group key (an earlier fan-out missed him);
+    /// a typing goes as ONE group batch with no 1:1 send to anyone and leaves him owed, and the next TEXT still
+    /// redelivers it ahead of its batch.
+    func testATypingNeverRedeliversAnOwedGroupKeyButTheNextTextDoes() async throws {
+        let (group, conversation) = try await scenario()
+        let alice = group.alice.party
+        try group.alice.groups.addPendingKeyRecipients(groupID: group.id, [group.bob.party.aci])
+        let toBob = alice.server.requests(alice.putMessages(to: group.bob.party.aci)).count
+        let toCarol = alice.server.requests(alice.putMessages(to: group.carol.party.aci)).count
+        let batchesBefore = groupBatches(group)
+
+        let sent = try await self.alice(group, at: Self.startedAt)
+            .sendGroupTyping(.started, conversationID: conversation, groups: group.alice.groups)
+
+        XCTAssertTrue(sent)
+        XCTAssertEqual(groupBatches(group), batchesBefore + 1, "the started did not go as ONE group batch")
+        XCTAssertEqual(
+            alice.server.requests(alice.putMessages(to: group.bob.party.aci)).count,
+            toBob,
+            "a typing redelivered the owed group key 1:1"
+        )
+        XCTAssertEqual(alice.server.requests(alice.putMessages(to: group.carol.party.aci)).count, toCarol)
+        XCTAssertEqual(try group.alice.groups.pendingKeyRecipients(groupID: group.id), [group.bob.party.aci])
+
+        try await alice.sender.sendGroupText(conversationID: conversation, body: "again", groups: group.alice.groups)
+
+        XCTAssertEqual(alice.server.requests(alice.putMessages(to: group.bob.party.aci)).count, toBob + 1)
+        XCTAssertEqual(try group.alice.groups.pendingKeyRecipients(groupID: group.id), [])
+    }
+
     /// AC3: the started the group SENDER produced, delivered to Bob as the relay would (group-tagged) and applied by
     /// his production `EnvelopeProcessor` with the shared typing state, adds Alice to that group's entry and nowhere
     /// else — no 1:1 entry changes and no row is stored.

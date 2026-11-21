@@ -199,9 +199,15 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         lock.withLock { typingTargets }
     }
 
+    /// MSGR-11.167-IOS: holds a recorded `stopped` in flight while a test asks it to (TypingStopGate).
+    let typingStops = TypingStopGate()
+
     func sendTyping(_ action: TypingAction, conversationID: String) async throws {
         lock.withLock { typingTargets.append(conversationID) }
         record(.typing(action))
+        if action == .stopped {
+            await typingStops.pass()
+        }
     }
 
     func resetSecureSession(conversationID: String) async throws {
