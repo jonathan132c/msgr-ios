@@ -26,10 +26,19 @@
       "paths": [
         "Sources/MsgrStoriesFeature/**",
         "Sources/MsgrDesign/StoryMetrics.swift",
+        "Sources/MsgrDesign/StoryViewerMetrics.swift",
+        "Sources/MsgrStorage/StoryStore+Viewer.swift",
         "Sources/MsgrAppShell/*Stories*.swift",
-        "Sources/MsgrAppShell/Story*.swift"
+        "Sources/MsgrAppShell/Story*.swift",
+        "Sources/MsgrAppShell/UITestStory*.swift",
+        "UITests/MsgrUITests/StoryViewerScreen.swift"
       ],
-      "tests": ["MsgrUITests/StoriesUITests", "MsgrUITests/PrivacyUITests", "MsgrAppTests/StoriesRenderTests"]
+      "tests": [
+        "MsgrUITests/StoriesUITests",
+        "MsgrUITests/StoryViewerUITests",
+        "MsgrUITests/PrivacyUITests",
+        "MsgrAppTests/StoriesRenderTests"
+      ]
     },
     {
       "paths": [

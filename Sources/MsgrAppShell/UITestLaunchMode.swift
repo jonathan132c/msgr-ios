@@ -65,7 +65,8 @@
 
         /// Installs the typing row's reduced-motion override when the launch asks for it
         /// (`TypingIndicatorMotion.uiTestReducesMotion`, and MSGR-22.4-IOS's chat-row twin
-        /// `ChatRowTypingMotion.uiTestReducesMotion`, and MSGR-19.2-IOS's `InAppBannerMotion.uiTestReducesMotion`);
+        /// `ChatRowTypingMotion.uiTestReducesMotion`, MSGR-19.2-IOS's `InAppBannerMotion.uiTestReducesMotion` and
+        /// MSGR-23.12-IOS's `StoryViewerMotion.uiTestReducesMotion`);
         /// every other launch leaves them off.
         @MainActor
         static func installReduceMotionOverride(arguments: [String] = ProcessInfo.processInfo.arguments) {
@@ -73,6 +74,7 @@
             TypingIndicatorMotion.uiTestReducesMotion = reduced
             ChatRowTypingMotion.uiTestReducesMotion = reduced
             InAppBannerMotion.uiTestReducesMotion = reduced
+            StoryViewerMotion.uiTestReducesMotion = reduced
         }
 
         private static func appLockValue(arguments: [String]) -> String? {
@@ -269,9 +271,7 @@
             try seedOnboarding(into: database, arguments: arguments)
             // MSGR-19.2-IOS: the banner fixture's visual captures may turn Block screenshots off.
             try UITestInAppBanner.seedScreenshotPreference(into: database, arguments: arguments)
-            if isActive(arguments: arguments), arguments.contains("-msgr-ui-test-stories") {
-                try StoriesFixture.seed(into: database)
-            }
+            try seedStories(into: database, arguments: arguments)
             return database
         }
 

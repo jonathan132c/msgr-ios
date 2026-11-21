@@ -1743,3 +1743,24 @@ passed)
 | Step 4: which run uploaded / the other's outcome | |
 | Step 5: `upload-url` count / PUT count / Privacy row | |
 | Artifacts saved (log excerpt, console, screenshots) | |
+
+## MSGR-23.12-IOS: a video story plays with sound on a device
+
+`StoryViewerUITests.testAVideoPlaysWithSoundAndItsBarFillsOverItsDuration` pins that the viewer's `AVPlayer` runs
+(rate 1) unmuted over the decrypted file and that the bar fills over the video's duration; only a physical phone can
+show the sound is heard. Two phones (Alice, Bob) with Stories on, Bob's ring/silent switch on ring.
+
+1. Alice posts a video story with audible sound. Bob opens Stories, taps Alice's row. Expected: the video plays with
+   its sound through the speaker; the current bar fills over the video's length, then the next story or row opens.
+2. Bob taps Pause. Expected: the video and its sound stop and the button reads Play; Play resumes both.
+3. Bob long-presses the stage for 3 s. Expected: the video and the bar hold until release.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: sound heard (yes / no) / bar length matched the video | |
+| Step 2: sound stopped and resumed | |
+| Step 3: held for the press | |

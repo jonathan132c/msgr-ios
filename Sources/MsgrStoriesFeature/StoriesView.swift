@@ -1,7 +1,8 @@
 import MsgrDesign
 import SwiftUI
 
-/// Stories.dc.html, backed by the same encrypted store live receipt writes. Composer/viewer are future tickets.
+/// Stories.dc.html, backed by the same encrypted store live receipt writes. A row opens the full-screen story viewer
+/// (MSGR-23.12-IOS); the composer is a future ticket.
 public struct StoriesView: View {
     private let model: StoriesModel?
 
@@ -23,7 +24,13 @@ public struct StoriesView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(StoriesStyle.background.ignoresSafeArea())
         .task { await model?.appear() }
-        .onDisappear { model?.stop() }
+        // On iOS presenting the viewer's cover fires this too; the list keeps observing underneath it.
+        .onDisappear {
+            if model?.viewer == nil {
+                model?.stop()
+            }
+        }
+        .storyViewerPresentation(model)
     }
 
     @ViewBuilder private var content: some View {
@@ -96,7 +103,9 @@ public struct StoriesView: View {
                 .padding(.top, StoriesStyle.sectionTop).padding(.bottom, StoriesStyle.sectionBottom)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("stories-section-\(id)")
-            ForEach(rows) { StoryRowView(row: $0) }
+            ForEach(rows) { row in
+                StoryRowView(row: row) { model?.openViewer(rowID: row.id) }
+            }
         }
     }
 
@@ -112,5 +121,37 @@ public struct StoriesView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, StoriesStyle.screenPadding).padding(.top, StoriesStyle.footerTop)
+    }
+}
+
+extension View {
+    /// Presents `model`'s story viewer full screen (a sheet where full-screen covers do not exist), the
+    /// CallPresentation precedent.
+    func storyViewerPresentation(_ model: StoriesModel?) -> some View {
+        modifier(StoryViewerPresentation(model: model))
+    }
+}
+
+private struct StoryViewerPresentation: ViewModifier {
+    let model: StoriesModel?
+
+    private var binding: Binding<StoryViewerModel?> {
+        Binding(get: { model?.viewer }, set: { presented in
+            if presented == nil {
+                model?.closeViewer()
+            }
+        })
+    }
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+            content.fullScreenCover(item: binding, onDismiss: { model?.viewerDidDisappear() }, content: viewer)
+        #else
+            content.sheet(item: binding, onDismiss: { model?.viewerDidDisappear() }, content: viewer)
+        #endif
+    }
+
+    private func viewer(_ viewer: StoryViewerModel) -> some View {
+        StoryViewerView(model: viewer, accessory: model?.viewerAccessory?(viewer))
     }
 }

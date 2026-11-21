@@ -1,10 +1,35 @@
 #if DEBUG
     import Foundation
     import MsgrStorage
+    import MsgrStoriesFeature
 
     extension UITestLaunchMode {
         static var storiesRequested: Bool {
             isActive() && ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-stories")
+        }
+
+        /// MSGR-23.12-IOS: also seed `StoriesFixture.seedMedia`'s link, photo and video stories.
+        static let storiesMediaArgument = "-msgr-ui-test-stories-media"
+
+        /// MSGR-23.12-IOS: turn Block screenshots off in the throwaway store, so the viewer's colours can be sampled
+        /// from a screenshot; the protection proof launches without it.
+        static let storiesScreenshotsOffArgument = "-msgr-ui-test-stories-screenshots-off"
+
+        /// `-msgr-ui-test-stories` seeds the Stories artboard (MSGR-23.3-IOS); `-msgr-ui-test-stories-media` adds
+        /// Sam Ito's link, photo and video stories (MSGR-23.12-IOS).
+        static func seedStories(into database: MsgrDatabase, arguments: [String]) throws(MsgrStorageError) {
+            guard isActive(arguments: arguments), arguments.contains("-msgr-ui-test-stories") else { return }
+            if arguments.contains(storiesMediaArgument) {
+                try StoriesFixture.seedMedia(into: database)
+            } else {
+                try StoriesFixture.seed(into: database)
+            }
+            if arguments.contains(storiesScreenshotsOffArgument) {
+                let store = PreferencesStore(database: database)
+                var preferences = try store.read()
+                preferences.blockScreenshots = false
+                try store.write(preferences)
+            }
         }
 
         static var storiesState: String? {

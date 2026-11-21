@@ -85,6 +85,10 @@ struct MainTabView: View {
             context.visibleConversationID = id
             inAppBanner.updateContext(context)
         }
+        // MSGR-23.12-IOS: the story viewer's More options › Go to chat, once its cover finished dismissing (a push
+        // while the cover is still leaving draws an empty destination).
+        .onChange(of: StoryChatRoute.shared.pendingConversationID) { _, _ in openStoryChat() }
+        .onChange(of: stories?.isViewerOnScreen) { _, _ in openStoryChat() }
         .task(id: NotificationRoute.shared.pendingInboxRequest) {
             guard NotificationRoute.shared.consumeInboxRequest() else { return }
             selection = .chats
@@ -107,6 +111,12 @@ struct MainTabView: View {
                 #endif
             }
         }
+    }
+
+    private func openStoryChat() {
+        guard stories?.isViewerOnScreen != true, let conversation = StoryChatRoute.shared.consume() else { return }
+        selection = .chats
+        chatPath = [.conversation(conversation)]
     }
 
     private var visibleConversationID: String? {

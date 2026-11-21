@@ -128,6 +128,14 @@ public extension ContentDocument {
     }
 }
 
+public extension ContentDocument {
+    /// A stored story's remote pointer (`StoryRecord.content.attachmentJSON`) read back for the viewer's download
+    /// (MSGR-23.12-IOS); nil when it is not a well-formed attachment pointer.
+    static func storyAttachment(pointerJSON: String) -> Attachment? {
+        (try? JSONDecoder().decode(AttachmentWire.self, from: Data(pointerJSON.utf8)))?.attachment
+    }
+}
+
 extension ContentDocument {
     struct StoryHeader: Decodable {
         let kind: String?

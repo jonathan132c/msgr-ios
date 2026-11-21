@@ -1,24 +1,30 @@
 import SwiftUI
 
-/// Intentionally no Button, gesture, link or viewer action until MSGR-23.6-IOS.
+/// One Stories row: a tap opens the full-screen story viewer at the row's first unviewed story (MSGR-23.12-IOS).
 struct StoryRowView: View {
     let row: PresentedStoryRow
+    var open: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: StoriesStyle.rowGap) {
-            StoryAvatar(initials: row.initials, tintIndex: row.tintIndex, viewed: row.isViewed)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: StoriesStyle.textGap) {
-                Text(row.name).font(StoriesStyle.nameFont).foregroundStyle(StoriesStyle.foreground)
-                Text(row.meta).font(StoriesStyle.captionFont).foregroundStyle(StoriesStyle.muted)
+        Button(action: open) {
+            HStack(spacing: StoriesStyle.rowGap) {
+                StoryAvatar(initials: row.initials, tintIndex: row.tintIndex, viewed: row.isViewed)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: StoriesStyle.textGap) {
+                    Text(row.name).font(StoriesStyle.nameFont).foregroundStyle(StoriesStyle.foreground)
+                    Text(row.meta).font(StoriesStyle.captionFont).foregroundStyle(StoriesStyle.muted)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .frame(minHeight: StoriesStyle.rowHeight)
+            .padding(.horizontal, StoriesStyle.screenPadding)
+            .contentShape(Rectangle())
         }
-        .frame(minHeight: StoriesStyle.rowHeight)
-        .padding(.horizontal, StoriesStyle.screenPadding)
+        .buttonStyle(.plain)
         .opacity(row.isViewed ? StoriesStyle.viewedOpacity : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.accessibilityLabel)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("stories-row-\(row.id)")
     }
 }

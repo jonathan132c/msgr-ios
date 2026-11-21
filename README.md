@@ -2,9 +2,18 @@
 
 MSGR-23.3-IOS adds `MsgrStoriesFeature`: the live Stories list over encrypted storage, with shared design tokens,
 individual 24-hour expiry, and a default-on Privacy switch. It depends only on Core, Design and Storage;
-Signal receipt remains in Protocol and lifecycle composition in AppShell. Compose and viewer actions are disabled
-until their follow-up tickets. See [the wire contract](docs/content-schema.md#stories-msgr-233-ios) and
+Signal receipt remains in Protocol and lifecycle composition in AppShell. Compose actions are disabled until their
+follow-up ticket. See [the wire contract](docs/content-schema.md#stories-msgr-233-ios) and
 [the proof map](docs/msgr-23-3-ios-stories-proof.md) for the storage/privacy boundaries and focused checks.
+
+MSGR-23.12-IOS adds the full-screen story viewer (`StoryViewerModel` / `StoryViewerView`, design/msgr/StoryViewer.dc.html):
+a Stories row opens it at its first unviewed story; progress bars, Pause / Play, Go to chat, tap / hold / swipe-down
+gestures, row-to-row advance in the tab's order, expiry while open and Reduce Motion all run on the ONE story clock
+(`AppEnvironment.storyNow`). Viewing marks a story viewed locally only (`StoryStore.markViewed`, no receipt or other
+envelope); photos and videos come through the shell's `StoryViewerSeams` over MSGR-5.5-IOS's attachment path (digest
+checked before decryption, a protected temp file deleted when the story stops showing). It is the sensitive
+`.storyViewer` screen. No stored or wire format changes. UI tests: `-msgr-ui-test-stories [-msgr-ui-test-stories-media]`
+with the viewer probe's clock steps (StoryViewerUITests).
 
 The native iOS app for **msgr**, a Signal-style end-to-end-encrypted private messenger. Swift 6,
 SwiftUI, Observation, Swift Concurrency; all message cryptography via LibSignalClient (the

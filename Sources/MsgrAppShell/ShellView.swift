@@ -120,7 +120,7 @@ public struct ShellView: View {
             _expiryJob = State(initialValue: expiry)
             _calls = State(initialValue: environment.makeCalls(credential: credential))
             _callHistory = State(initialValue: environment.makeCallHistory())
-            let stories = environment.makeStories()
+            let stories = environment.makeStories(credential: credential)
             _stories = State(initialValue: stories)
             _storyExpiryJob = State(initialValue: environment.makeStoryExpiryJob(stories: stories))
         }
@@ -314,7 +314,7 @@ public struct ShellView: View {
         expiryJob = expiry
         calls = environment.makeCalls(credential: credential)
         callHistory = environment.makeCallHistory()
-        stories = environment.makeStories()
+        stories = environment.makeStories(credential: credential)
         storyExpiryJob = environment.makeStoryExpiryJob(stories: stories)
         route = .registered(credential)
         setup?.start()

@@ -78,7 +78,7 @@ final class PrivacyPreferencesTests: XCTestCase {
     func testEverySensitiveScreenTheTicketNamesIsRegistered() {
         XCTAssertEqual(
             SensitiveScreen.allCases,
-            [.conversation, .chatList, .usernameQR, .deviceLinking, .recoveryKey, .call]
+            [.conversation, .chatList, .usernameQR, .deviceLinking, .recoveryKey, .call, .storyViewer]
         )
     }
 }
