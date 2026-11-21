@@ -7,6 +7,10 @@ import CoreGraphics
 /// avatar proportions (the conversation header's 36 / 13 and Group info's 72 / 22 tiles). They are UNVERIFIED against
 /// the artboard (this ticket's design review was skipped: the reference has no fetch / verify path) and need a human
 /// design pass. Colors stay in Tokens.swift.
+///
+/// MSGR-11.93-IOS declines the hero-metrics nit: the artboard reference has no fetch / verify path in this lane,
+/// and no repository design source specifies these sizes. The five hero values remain unchanged until a human
+/// design pass supplies measurements; changing them without a cited design source would add another guess.
 public extension MsgrMetric {
     /// Side of the contact's large rounded-square avatar.
     static let contactProfileAvatarSize: CGFloat = 96
