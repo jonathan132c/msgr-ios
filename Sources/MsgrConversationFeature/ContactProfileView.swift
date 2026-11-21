@@ -114,6 +114,7 @@ public struct ContactProfileView: View {
 
     private var hero: some View {
         let header = model.conversation.header
+        let tint = ContactProfileStyle.initialsTint(index: header.tintIndex)
         return VStack(spacing: ContactProfileStyle.heroGap) {
             MsgrAvatarView(
                 picture: header.peerAvatar,
@@ -126,10 +127,10 @@ public struct ContactProfileView: View {
                 Text(header.initials)
                     .font(ContactProfileStyle.avatarFont)
                     .lineLimit(1)
-                    .foregroundStyle(ContactProfileStyle.initialsTint.foreground)
+                    .foregroundStyle(tint.foreground)
                     .frame(width: ContactProfileStyle.avatarSize, height: ContactProfileStyle.avatarSize)
                     .background(
-                        ContactProfileStyle.initialsTint.background,
+                        tint.background,
                         in: RoundedRectangle(cornerRadius: ContactProfileStyle.avatarCornerRadius, style: .continuous)
                     )
             }

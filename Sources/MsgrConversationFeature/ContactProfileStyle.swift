@@ -35,8 +35,12 @@ public enum ContactProfileStyle {
     public static let verified = MsgrColor.accent
     public static let verifiedIconSize = MsgrMetric.verifiedIconSize
 
-    /// The initials tile with no shared picture: the accent-dim fill (lime on moss, `avatarTints[0]`).
-    public static let initialsTint = MsgrColor.avatarTints[0]
+    /// The initials tile uses the conversation's `ConversationHeaderContent.tintIndex`, matching the header and
+    /// Group info (MSGR-11.93-IOS). The shared lookup wraps indices, including negative ones; index 0 keeps the
+    /// existing accent-dim fill (lime on moss).
+    public static func initialsTint(index: Int) -> MsgrAvatarTint {
+        ConversationStyle.tint(index: index)
+    }
 
     // MARK: Action buttons (Message, Voice, Video)
 
