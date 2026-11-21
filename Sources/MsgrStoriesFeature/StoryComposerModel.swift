@@ -1,9 +1,11 @@
 import Foundation
 import MsgrCore
+import MsgrStorage
 import Observation
 
 /// The text-story composer (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS): what is typed, the font, background
-/// and optional link, and the post / discard flow. It posts ONLY through `StoryComposeSeams.post`.
+/// and optional link, the Send to selection (My story or one group, MSGR-23.15-IOS), and the post / discard flow. It
+/// posts ONLY through `StoryComposeSeams.post` and lists groups ONLY through `StoryComposeSeams.groups`.
 ///
 /// Invariants: the text never holds more than `StoryRules.maxBodyLength` characters; Post is possible only while the
 /// text is not blank and no post is in flight; a failed post keeps text, font, background and link and shows
@@ -30,6 +32,10 @@ public final class StoryComposerModel: Identifiable {
     public var isConfirmingDiscard = false
     /// The Add link entry is up.
     public var isEnteringLink = false
+    /// The Send to card's radio selection (MSGR-23.15-IOS): My story until a group row is chosen.
+    public private(set) var audience: StoryAudience = .myStory
+    /// The groups the Send to card lists, one row each (MSGR-23.15-IOS); empty until `loadGroups` answers.
+    public private(set) var groups: [StoryGroupAudience] = []
     @ObservationIgnored private let seams: StoryComposeSeams
     @ObservationIgnored private let onClose: @MainActor () -> Void
 
@@ -75,12 +81,34 @@ public final class StoryComposerModel: Identifiable {
         return true
     }
 
-    /// Posts the story; success closes the composer, failure keeps everything and shows the failure line.
+    /// Reads the groups a story can go to through `StoryComposeSeams.groups`; an unreadable store lists none (My story
+    /// stays available). A selected group that is no longer listed falls back to My story.
+    public func loadGroups() async {
+        let loaded = await (try? seams.groups()) ?? []
+        groups = loaded
+        if case let .group(id) = audience, !loaded.contains(where: { $0.id == id }) {
+            audience = .myStory
+        }
+    }
+
+    /// Selects a Send to row: My story, or one of the listed groups (anything else is ignored). Radio semantics: the
+    /// selection is exactly one row.
+    public func selectAudience(_ selected: StoryAudience) {
+        if case let .group(id) = selected, !groups.contains(where: { $0.id == id }) {
+            return
+        }
+        audience = selected
+    }
+
+    /// Posts the story to the selected audience; success closes the composer, failure keeps everything (the selection
+    /// included) and shows the failure line.
     public func post() async {
         guard canPost else { return }
         isPosting = true
         postFailed = false
-        let payload = StoryComposePayload(body: text, background: background, font: font, link: link)
+        let payload = StoryComposePayload(
+            body: text, background: background, font: font, link: link, audience: audience
+        )
         do {
             try await seams.post(payload)
             isPosting = false

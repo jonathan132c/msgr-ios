@@ -23,6 +23,17 @@ final class StoryComposerPresenterTests: XCTestCase {
         XCTAssertEqual(StoryComposerPresenter.cancel, "Cancel")
     }
 
+    /// MSGR-23.15-IOS: a group row's subtitle and identifier.
+    func testAGroupRowReadsGroupStoryAndItsMemberCount() {
+        XCTAssertEqual(StoryComposerPresenter.groupSubtitle(memberCount: 5), "Group story · 5 members")
+        XCTAssertEqual(StoryComposerPresenter.groupSubtitle(memberCount: 23), "Group story · 23 members")
+        XCTAssertEqual(StoryComposerPresenter.groupSubtitle(memberCount: 1), "Group story · 1 member")
+        XCTAssertEqual(
+            StoryComposerPresenter.groupIdentifier("5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"),
+            "story-composer-audience-group-5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"
+        )
+    }
+
     func testTheSixBackgroundsAreTheArtboardsInOrderAndTheSharedVocabulary() {
         XCTAssertEqual(StoryComposerPresenter.swatches.map(\.name), ["Moss", "Ocean", "Plum", "Clay", "Ink", "Rose"])
         XCTAssertEqual(

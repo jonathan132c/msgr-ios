@@ -105,7 +105,34 @@ final class StoryComposerUITests: XCTestCase {
         screen.post.tap()
 
         screen.expectClosed()
-        screen.expectLabel(screen.element("stories-probe-posted"), "\(Self.body)|#1F5F8B|display|none")
+        screen.expectLabel(screen.element("stories-probe-posted"), "\(Self.body)|#1F5F8B|display|none|my-story")
+    }
+
+    // MARK: - MSGR-23.15-IOS AC2
+
+    /// The Stories fixture's Tenants Union (5 members on its seeded roster) is a Send to row that can be selected, and
+    /// Post then names that group.
+    @MainActor
+    func testTenantsUnionIsAGroupStoryRowThatCanBeSelected() {
+        let screen = StoryComposerScreen.openComposer()
+        let group = screen.app.buttons["story-composer-audience-group-\(StoryComposerScreen.tenantsUnion)"]
+        let myStory = screen.app.buttons["story-composer-audience-my-story"]
+
+        XCTAssertTrue(group.waitForExistence(timeout: UIWait.standard))
+        XCTAssertEqual(group.label, "Tenants Union, Group story · 5 members")
+        XCTAssertFalse(group.isSelected)
+        XCTAssertTrue(myStory.isSelected)
+
+        group.tap()
+        screen.expect("Tenants Union is selected") { group.isSelected && !myStory.isSelected }
+
+        screen.type("Moving day")
+        screen.post.tap()
+        screen.expectClosed()
+        screen.expectLabel(
+            screen.element("stories-probe-posted"),
+            "Moving day|#3E6B14|display|none|group:\(StoryComposerScreen.tenantsUnion)"
+        )
     }
 
     // MARK: - AC4
@@ -145,6 +172,9 @@ final class StoryComposerUITests: XCTestCase {
 /// Drives the composer (`story-composer-*` identifiers) over the Stories fixture.
 @MainActor
 struct StoryComposerScreen {
+    /// The Stories fixture's Tenants Union group id (`StoriesFixture.group`).
+    static let tenantsUnion = "5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"
+
     let app: XCUIApplication
 
     /// Launches registered with the Stories fixture on the Stories tab; `postOutcome` scripts the recorder.
@@ -276,7 +306,7 @@ struct StoryComposerScreen {
         }
     }
 
-    private func expect(_ name: String, _ condition: @escaping () -> Bool) {
+    func expect(_ name: String, _ condition: @escaping () -> Bool) {
         let waiter = XCTWaiter().wait(
             for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in condition() }, object: nil)],
             timeout: UIWait.standard

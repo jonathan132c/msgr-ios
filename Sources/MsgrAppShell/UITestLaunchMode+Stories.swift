@@ -44,7 +44,8 @@
     /// UI-test
     /// launch never reaches the network. `-msgr-ui-test-story-post fail` scripts every post to fail (the composer
     /// keeps its content and says "Couldn't post"); anything else, or nothing, succeeds and records the payload as
-    /// `<body>|<background>|<font>|<link or none>` for the Stories probe to show.
+    /// `<body>|<background>|<font>|<link or none>|<audience>` for the Stories probe to show, the audience being
+    /// `my-story` or `group:<group id>` (MSGR-23.15-IOS).
     enum UITestStoryPosts {
         static let argument = "-msgr-ui-test-story-post"
         static let nothingPosted = "none"
@@ -66,8 +67,16 @@
             _ payload: StoryComposePayload, arguments: [String] = ProcessInfo.processInfo.arguments
         ) throws(StoryPostFailure) {
             guard !fails(arguments: arguments) else { throw .unavailable }
-            let recorded = [payload.body, payload.background, payload.font, payload.link ?? nothingPosted]
+            let link = payload.link ?? nothingPosted
+            let recorded = [payload.body, payload.background, payload.font, link, audience(payload.audience)]
             lock.withLock { last = recorded.joined(separator: "|") }
+        }
+
+        static func audience(_ audience: StoryAudience) -> String {
+            switch audience {
+            case .myStory: "my-story"
+            case let .group(id): "group:\(id)"
+            }
         }
     }
 

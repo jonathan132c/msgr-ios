@@ -130,13 +130,15 @@ enum GroupKeyDelivery {
 extension MessageSender {
     /// Hands out key material first when `keys` is `.distribute` (an owed group key, this device's sender key when the
     /// group needs it, sessions for members without one), then group-encrypts `document` once and submits it to every
-    /// member device with the single 409 / 410 retry.
+    /// member device with the single 409 / 410 retry. Every batch item carries `envelopeType`: `ciphertext` for every
+    /// group text and typing (their wire bytes unchanged), `story` for a group story (MSGR-23.15-IOS).
     func submitGroup(
         _ document: ContentDocument,
         timestamp: Int64,
         record: GroupRecord,
         groups: GroupStore,
-        keys: GroupKeyDelivery
+        keys: GroupKeyDelivery,
+        envelopeType: String = MessageSender.groupEnvelopeType
     ) async throws(MessageSendFailure) {
         let local = try localAddress()
         guard let distributionId = UUID(uuidString: record.id) else { throw .conversationNotFound }
@@ -167,7 +169,7 @@ extension MessageSender {
         }
         var retried = false
         while true {
-            let batch = try groupBatch(content, to: recipients, timestamp: timestamp)
+            let batch = try groupBatch(content, to: recipients, timestamp: timestamp, type: envelopeType)
             guard !batch.messages.isEmpty else { throw .noDevices }
             guard let error = await groupRejection(of: batch, groupID: record.id) else { return }
             guard !retried else { throw Self.finalGroupFailure(error) }
@@ -242,11 +244,12 @@ extension MessageSender {
         try await fanOutOrThrow(distribution, to: missing)
     }
 
-    /// One entry per member device holding a session: the same `content` everywhere, type `ciphertext`.
+    /// One entry per member device holding a session: the same `content` everywhere, each item of type `type`.
     private func groupBatch(
         _ content: Data,
         to recipients: [String],
-        timestamp: Int64
+        timestamp: Int64,
+        type: String
     ) throws(MessageSendFailure) -> GroupMessageBatch {
         var entries: [GroupMessageBatch.Message] = []
         for aci in recipients {
@@ -264,7 +267,7 @@ extension MessageSender {
                         destinationAci: aci,
                         destinationDeviceId: Int(deviceId),
                         destinationRegistrationId: Int(registrationId),
-                        type: "ciphertext",
+                        type: type,
                         content: content
                     )
                 )

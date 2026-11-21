@@ -1,4 +1,5 @@
 import MsgrCore
+import MsgrStorage
 @testable import MsgrStoriesFeature
 import XCTest
 
@@ -11,21 +12,29 @@ final class StoryComposerModelTests: XCTestCase {
         private let lock = NSLock()
         private var posts: [StoryComposePayload] = []
         var failing = false
+        /// What the groups seam answers; nil makes it throw.
+        var groups: [StoryGroupAudience]? = []
 
         var recorded: [StoryComposePayload] {
             lock.withLock { posts }
         }
 
         var seams: StoryComposeSeams {
-            StoryComposeSeams { [self] payload in
-                let fail = lock.withLock { () -> Bool in
-                    posts.append(payload)
-                    return failing
+            StoryComposeSeams(
+                post: { [self] payload in
+                    let fail = lock.withLock { () -> Bool in
+                        posts.append(payload)
+                        return failing
+                    }
+                    if fail {
+                        throw StoryPostFailure.unavailable
+                    }
+                },
+                groups: { [self] in
+                    guard let groups = lock.withLock({ groups }) else { throw StoryPostFailure.unavailable }
+                    return groups
                 }
-                if fail {
-                    throw StoryPostFailure.unavailable
-                }
-            }
+            )
         }
     }
 
@@ -174,6 +183,75 @@ final class StoryComposerModelTests: XCTestCase {
         second.discard()
         XCTAssertNil(stories.composer)
         XCTAssertEqual(relay.recorded.map(\.body), ["Hi"])
+    }
+
+    // MARK: - MSGR-23.15-IOS: Send to › a group
+
+    private static let tenants = StoryGroupAudience(
+        id: "5E1B8A3C-0D2F-4B6A-9C7E-1F2A3B4C5D6E", name: "Tenants Union", memberCount: 5
+    )
+
+    func testMyStoryIsSelectedUntilAGroupRowIsChosen() async {
+        let relay = Relay()
+        relay.groups = [Self.tenants]
+        let model = model(relay)
+        XCTAssertEqual(model.audience, .myStory)
+        XCTAssertEqual(model.groups, [])
+
+        await model.loadGroups()
+        XCTAssertEqual(model.groups.map(\.id), ["5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"], "ids are lowercased")
+        XCTAssertEqual(model.audience, .myStory)
+
+        model.selectAudience(.group(id: Self.tenants.id))
+        XCTAssertEqual(model.audience, .group(id: "5e1b8a3c-0d2f-4b6a-9c7e-1f2a3b4c5d6e"))
+        model.selectAudience(.myStory)
+        XCTAssertEqual(model.audience, .myStory, "radio: choosing My story deselects the group")
+    }
+
+    func testAGroupThatIsNotListedCannotBeSelected() async {
+        let model = model()
+        await model.loadGroups()
+        model.selectAudience(.group(id: Self.tenants.id))
+        XCTAssertEqual(model.audience, .myStory)
+    }
+
+    func testAPostCarriesTheSelectedGroupAndAFailureKeepsIt() async {
+        let relay = Relay()
+        relay.groups = [Self.tenants]
+        relay.failing = true
+        let model = model(relay)
+        await model.loadGroups()
+        model.selectAudience(.group(id: Self.tenants.id))
+        model.updateText("Moving day")
+
+        await model.post()
+
+        XCTAssertEqual(relay.recorded.map(\.audience), [.group(id: Self.tenants.id)])
+        XCTAssertTrue(model.postFailed)
+        XCTAssertEqual(model.audience, .group(id: Self.tenants.id), "a failed post keeps the selection")
+        XCTAssertEqual(closes, 0)
+    }
+
+    func testAnUnreadableGroupListLeavesMyStory() async {
+        let relay = Relay()
+        relay.groups = nil
+        let model = model(relay)
+        await model.loadGroups()
+        XCTAssertEqual(model.groups, [])
+        XCTAssertEqual(model.audience, .myStory)
+    }
+
+    func testASelectedGroupThatDisappearsFallsBackToMyStory() async {
+        let relay = Relay()
+        relay.groups = [Self.tenants]
+        let model = model(relay)
+        await model.loadGroups()
+        model.selectAudience(.group(id: Self.tenants.id))
+
+        relay.groups = []
+        await model.loadGroups()
+
+        XCTAssertEqual(model.audience, .myStory)
     }
 
     func testDiscardClosesWithoutPosting() {

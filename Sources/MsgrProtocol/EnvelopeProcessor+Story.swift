@@ -25,11 +25,13 @@ extension EnvelopeProcessor {
         return nil
     }
 
-    /// Before generic conversation/group/call routing: a malformed story also records only its guid.
+    /// Before generic conversation/group/call routing: a malformed story also records only its guid. MSGR-23.15-IOS:
+    /// a story that arrived through a group's send path (groupId-tagged, sender-key decrypted under that group's
+    /// distribution id) must name that same group in its `groupId`; one naming another group, or none, is malformed.
     func receiveStory(
         _ document: ContentDocument, envelope: IncomingEnvelope, receivedAt: Int64, context: StoreContext
     ) throws -> Decrypted {
-        let content: NewStory? = if case let .story(story) = document {
+        let content: NewStory? = if case let .story(story) = document, Self.namesItsGroup(story, envelope) {
             story.storedContent
         } else {
             nil
@@ -41,5 +43,11 @@ extension EnvelopeProcessor {
             receivedAt: receivedAt,
             context: context
         ))
+    }
+
+    /// True for a 1:1 story (no relay tag) and for a group-tagged one whose `groupId` names the tagged group.
+    private static func namesItsGroup(_ story: ContentDocument.Story, _ envelope: IncomingEnvelope) -> Bool {
+        guard let tagged = envelope.groupId else { return true }
+        return tagged.lowercased() == story.groupId
     }
 }
