@@ -104,7 +104,7 @@ extension AccountStateFixture {
 
     private static func olderInteraction(_ inner: ContentDocument, at older: Int64) -> ContentDocument? {
         switch inner {
-        case let .reaction(_, target, emoji, _):
+        case let .reaction(_, target, emoji, _, _):
             .reaction(timestamp: older, target: target, emoji: emoji == "👎" ? "🙃" : "👎", remove: false)
         case let .edit(_, targetTimestamp, _):
             .edit(timestamp: older, targetTimestamp: targetTimestamp, body: "stale edit \(older)")

@@ -56,6 +56,8 @@ private let shippedMigrationOrder = [
     "v21_backup_paid_media",
     // MSGR-23.3-IOS: stories, appended after every shipped migration.
     "v21_stories",
+    // MSGR-23.6-IOS: story replies and reactions, appended after every shipped migration.
+    "v22_story_replies",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

@@ -157,6 +157,9 @@ public extension MessageStore {
             try applyPin(target: target, unpin: unpin, timestamp: timestamp, from: source, db: db)
         case let .accountState(event):
             try applyAccountState(event, from: source, db: db, files: NoAttachmentFiles())
+        case let .storyReaction(story, emoji, timestamp):
+            // MSGR-23.6-IOS: a reaction to this account's story (MessageStore+StoryReply).
+            try applyStoryReaction(story: story, emoji: emoji, timestamp: timestamp, from: source, db: db)
         default:
             .ignored
         }

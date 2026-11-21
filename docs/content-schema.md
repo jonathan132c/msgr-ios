@@ -19,11 +19,11 @@ in this document keeps its bytes.
 
 | `kind` | Fields | Meaning |
 | --- | --- | --- |
-| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds`, optional `linkPreview` (MSGR-5.13-IOS, see "Link previews") | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
+| `text` | `v`, `kind`, `timestamp`, `body`, optional `quote` = `{timestamp, authorAci, text}`, optional `profileKey`, optional `expireTimerSeconds`, optional `linkPreview` (MSGR-5.13-IOS, see "Link previews"), optional `storyContext` = `{authorAci, timestamp}` (MSGR-23.6-IOS, see "Story replies and reactions") | A text message. `timestamp` is the message's identity: receipts name it, and it equals the `PUT /messages` batch timestamp. `quote` (absent when the text quotes nothing) names the quoted message by its timestamp and author aci and repeats its text. `profileKey` (MSGR-2.9-IOS, absent when the sender shares none) is the sender's 32-byte profile key as standard padded base64 (44 characters); it opens the sender's encrypted profile (`docs/profile-cipher.md`). `expireTimerSeconds` (MSGR-5.3-IOS; absent when the sender's chat has no disappearing-message timer) is the sender's timer in seconds: the receiver's copy expires that long after it is read, even if its own copy of the setting lags. A negative value makes the document Unsupported. |
 | `receipt` | `v`, `kind`, `type` = `"delivery"` \| `"read"`, `timestamps` | The sender's messages with these `timestamp`s were delivered to (or read on) the device that sends the receipt. One read receipt lists every unread timestamp. |
 | `timerUpdate` | `v`, `kind`, `timestamp`, `expireTimerSeconds` | MSGR-5.3-IOS: the sender changed the chat's disappearing-message timer to `expireTimerSeconds` seconds (`0` = off; the Timer screen offers 30, 300, 3600, 28800, 86400, 604800, 2419200 or a custom 1 – 2419200). The receiver stores it on the conversation and shows "<Name> set disappearing messages to <label>" (or "<Name> turned off disappearing messages"). A missing or negative `expireTimerSeconds` makes it Unsupported. |
 | `typing` | `v`, `kind`, `action` = `"started"` \| `"stopped"`, `timestamp`, optional `groupId` | The sender started or stopped typing. `started` is sent at most every 10 s while the composer changes; `stopped` on send or after 5 s idle. A receiver shows `started` for 15 s, then clears it. `groupId` (MSGR-22.4-IOS) names the group the sender types in; see "Typing in a group". |
-| `reaction` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `emoji`, `remove` | The sender reacted with `emoji` (non-empty) to the message whose content `timestamp` is `targetTimestamp` and whose author is `targetAuthorAci`. One reaction per sender per message: a new one replaces the sender's previous one; `remove: true` clears it. `timestamp` is the reaction's own send time. |
+| `reaction` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `emoji`, `remove`, optional `story` (MSGR-23.6-IOS, see "Story replies and reactions") | The sender reacted with `emoji` (non-empty) to the message whose content `timestamp` is `targetTimestamp` and whose author is `targetAuthorAci`. One reaction per sender per message: a new one replaces the sender's previous one; `remove: true` clears it. `timestamp` is the reaction's own send time. |
 | `edit` | `v`, `kind`, `timestamp`, `targetTimestamp`, `body` | The sender replaced the body of ITS OWN message at `targetTimestamp` with `body`. A receiver accepts it only from that message's author and only when `timestamp` is no more than 24 h (86 400 000 ms) after `targetTimestamp`; anything else is dropped and shown as a "dropped content" system row. The previous body is kept locally for the Edited history. |
 | `pin` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `unpin` | The sender pinned (`unpin: false`) or unpinned (`unpin: true`) the message (`targetTimestamp`, `targetAuthorAci`) for both sides of the 1:1 chat. At most 3 messages are pinned per chat: a fourth pin releases the oldest. |
 | `groupKey` | `v`, `kind`, `groupId`, `key`, `revision` | MSGR-6.3-IOS, always sent **1:1** (never in a group fan-out): the group key of `groupId` (the server's lowercase UUID) at server `revision`. `key` is the 32-byte key, standard base64 with padding. A creator or admin sends it to each member device when the member is added or approved, and a new one to every remaining member whenever an active member is removed (the state is re-sealed under it in the same `PATCH`). A receiver stores it when it does not know the group yet or the sender is an active member and `revision` is not older than its own; a different key forgets every sender key of the group. A key that is not 32 bytes, a negative `revision` or an empty `groupId` makes it Unsupported. |
@@ -38,6 +38,26 @@ in this document keeps its bytes.
 `v` is always `1`. `remove` and `unpin` are always written; a reader treats an absent one as `false`. A reaction or pin
 names a message by (`targetTimestamp`, `targetAuthorAci`): in a 1:1 chat the author is either the sender of the
 reaction / pin (the peer) or the receiver itself.
+
+### Story replies and reactions (MSGR-23.6-IOS)
+
+Two optional fields, on existing kinds (a client that predates them still reads the text / reaction), sorted like
+every other key. iOS is their single send-side owner; the `story-reply` and `story-reaction` vectors below are the
+producer bytes the Android and desktop repos copy byte for byte.
+
+- `text.storyContext` = `{"authorAci":"…","timestamp":<ms>}`, absent unless the text replies to a story: the story's
+  author (a lowercase UUID) and its content timestamp. A present `storyContext` that is not that object, or whose
+  `authorAci` is not a UUID, makes the text Unsupported.
+- `reaction.story` = `true`, written only when true (every message reaction keeps its bytes; absent reads `false`):
+  the reaction's `targetTimestamp` / `targetAuthorAci` name a story instead of a message. A mistyped `story` makes the
+  reaction Unsupported.
+
+A reply or reaction is private to the author: the viewer sends exactly ONE 1:1 envelope to the author's aci — for a
+group story too, never the group's sender-key path — and only on an explicit Send or React; viewing sends nothing. A
+receiver keeps `storyContext` / `story` only when they name the receiver itself as the author: the reply shows
+"Your story · <first line | Photo | Video>" ("Story no longer available" once the story expired) and the reaction a
+"<Name> reacted <emoji> to your story" row; the sender's own copies read "Story · <excerpt>" and "You reacted <emoji>
+to <Name>'s story". Anything naming another author is kept as a plain text / message reaction.
 
 ### Profile keys (MSGR-2.9-IOS)
 
@@ -360,6 +380,26 @@ Padded length: 320 bytes.
 ```
 
 (171 bytes before padding.)
+
+### Story reply (story-reply)
+
+Padded length: 320 bytes.
+
+```json
+{"body":"Count me in","kind":"text","storyContext":{"authorAci":"00000000-0000-4000-8000-000000000011","timestamp":1767303000000},"timestamp":1767312000000,"v":1}
+```
+
+(162 bytes before padding; MSGR-23.6-IOS, see "Story replies and reactions".)
+
+### Story reaction (story-reaction)
+
+Padded length: 320 bytes.
+
+```json
+{"emoji":"❤️","kind":"reaction","remove":false,"story":true,"targetAuthorAci":"00000000-0000-4000-8000-000000000011","targetTimestamp":1767303000000,"timestamp":1767312001000,"v":1}
+```
+
+(185 bytes before padding; MSGR-23.6-IOS, see "Story replies and reactions".)
 
 ### Edit
 

@@ -12,11 +12,11 @@ extension MessageStore {
         db: Database
     ) throws -> IncomingApplyOutcome {
         switch content {
-        case let .text(timestamp, body, quote, profileKey, timer, preview):
+        case let .text(timestamp, body, quote, profileKey, timer, preview, story):
             try applyText(
                 IncomingText(
                     timestamp: timestamp, body: body, quote: quote,
-                    profileKey: profileKey, expireTimerSeconds: timer, linkPreview: preview
+                    profileKey: profileKey, expireTimerSeconds: timer, linkPreview: preview, story: story
                 ),
                 from: source,
                 db: db
@@ -40,7 +40,7 @@ extension MessageStore {
             try applyUnsupported(timestamp: timestamp, from: source, db: db)
         case let .undecryptable(timestamp):
             try applyUndecryptable(timestamp: timestamp, from: source, db: db)
-        case .reaction, .edit, .pin, .accountState:
+        case .reaction, .edit, .pin, .accountState, .storyReaction:
             // MSGR-7.5-IOS: `MessageStore.apply` routes `.accountState` itself (with its file remover).
             try applyInteraction(content, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
@@ -99,10 +99,10 @@ extension MessageStore {
             senderDeviceId: source.deviceId
         )
         // MSGR-5.13-IOS: the card commits with its text; a thumbnail is a `pending` file, so the text is reported as
-        // an attachment message and the caller's downloader fetches it after the ack.
-        if let preview = text.linkPreview {
-            try insertLinkPreview(db, messageID: id, preview)
-        }
+        // an attachment message and the caller's downloader fetches it after the ack. MSGR-23.6-IOS: so does the story
+        // a reply to this account's story names (which one, and what of it shows).
+        try text.linkPreview.map { try insertLinkPreview(db, messageID: id, $0) }
+        try text.story.map { try setStory(db, messageID: id, $0) }
         try db.execute(
             sql: "UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?",
             arguments: [conversationID]

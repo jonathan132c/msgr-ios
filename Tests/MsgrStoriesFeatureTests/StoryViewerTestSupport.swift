@@ -87,7 +87,15 @@ final class RecordingStorySeams: @unchecked Sendable {
     private var released: [URL] = []
     private var chats: [String] = []
     private var links: [URL] = []
+    private var sent: [String] = []
     var mediaResult: Result<URL, StoryMediaFailure> = .failure(.download)
+    /// MSGR-23.6-IOS: when set, Send and React throw (the relay refused).
+    var sendsFail = false
+
+    /// Every Send / React, in order: `reply:<aci>:<story timestamp>:<body>` / `react:<aci>:<timestamp>:<emoji>`.
+    var sends: [String] {
+        lock.withLock { sent }
+    }
 
     var mediaRequests: [StoryMediaRequest] {
         lock.withLock { requested }
@@ -118,6 +126,17 @@ final class RecordingStorySeams: @unchecked Sendable {
             lock.withLock { chats.append(aci) }
         }, openExternalURL: { [self] url in
             lock.withLock { links.append(url) }
+        }, sendReply: { [self] aci, timestamp, body in
+            try record("reply:\(aci):\(timestamp):\(body)")
+        }, sendReaction: { [self] aci, timestamp, emoji in
+            try record("react:\(aci):\(timestamp):\(emoji)")
         })
+    }
+
+    private func record(_ send: String) throws {
+        try lock.withLock {
+            guard !sendsFail else { throw StoryReplyFailure.unavailable }
+            sent.append(send)
+        }
     }
 }
