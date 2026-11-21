@@ -257,6 +257,8 @@ both) and submits a request with `requiresNetworkConnectivity = true`, `requires
 and runs only on a satisfied, non-expensive, non-constrained path (Wi-Fi) when the last success is **older than 20 h**
 (or there is none). It ALWAYS re-submits the next 03:00 request — after an upload, a failure or a deferral — before it
 completes the task; only an upload or a rule-based deferral completes it as a success. An expiry cancels the run.
+That cancel, like Turn off's stop, also interrupts an in-progress archive build at its next message page
+(MSGR-11.169-IOS), so neither waits out the whole build.
 
 **One coordinator.** The task and Back up now share ONE construction (`AppEnvironment.makeBackupRunning` →
 `LiveBackupRunning.runCoordinator`, BackupRunWiring.swift): the same `BackupRunner`, always with the paid media

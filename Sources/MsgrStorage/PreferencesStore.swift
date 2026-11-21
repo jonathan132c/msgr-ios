@@ -129,6 +129,13 @@ public final class PreferencesStore: Sendable {
                         preferences.stories,
                     ]
                 )
+                // MSGR-11.166-IOS review nit, declined here: turning Stories off clears the stories while the caller
+                // (`PrivacySettingsModel.update`, on the main actor) waits on this write. The clear stays INSIDE the
+                // one transaction that flips `stories`, so no story can land between the flip and the clear
+                // (StoryPrivacyRaceTests), and the file deletes already run after commit, outside it. Moving the save
+                // off the main actor means making `update`'s synchronous save-or-revert (`.couldNotSave`) async for
+                // every Privacy switch — a behaviour change beyond this fast-follow. A later ticket should give it
+                // the off-main, in-order shape `DraftStoreQueue` uses.
                 return preferences.stories ? [] : try StoryStore.clear(db)
             }
             attachmentFiles.removeAttachmentFiles(messageID: "story", fileIDs: removed)
