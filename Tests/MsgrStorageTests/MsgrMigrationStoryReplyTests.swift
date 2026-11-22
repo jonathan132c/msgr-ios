@@ -103,6 +103,10 @@ final class MsgrMigrationStoryReplyTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(2)), ["v21_stories", "v22_story_replies"])
+        // MSGR-4.27-IOS's v21_notification_lookup is appended right after it.
+        XCTAssertEqual(
+            Array(MsgrMigrations.identifiers.suffix(3)),
+            ["v21_stories", "v22_story_replies", "v21_notification_lookup"]
+        )
     }
 }
