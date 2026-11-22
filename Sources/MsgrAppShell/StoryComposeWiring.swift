@@ -73,10 +73,11 @@ extension AppEnvironment {
 /// The composer's Post (MSGR-23.14-IOS) over ONE lazily built `MessageSender`: the payload becomes one text story,
 /// sent to My story by `MessageSender.sendStory` or — MSGR-23.15-IOS — to its group by `MessageSender.sendGroupStory`
 /// (one group send, never a 1:1 story envelope) or — MSGR-23.16-IOS — to its custom list by
-/// `MessageSender.sendListStory` (the list's members still accepted and unblocked at post time). With no sender (no
-/// credential) it throws; in a DEBUG UI-test launch it records (or scripts the failure of) the post in
-/// `UITestStoryPosts` and never reaches the network. It also answers the Send to card's groups and lists off the main
-/// actor. Nothing here logs.
+/// `MessageSender.sendListStory` (the list's members still accepted and unblocked at post time). A payload with media
+/// (MSGR-23.9-IOS) goes to `sendMediaStory` / `sendGroupMediaStory` / `sendListMediaStory` instead: one upload, the
+/// same pointer to every recipient. With no sender (no credential) it throws; in a DEBUG UI-test launch it records (or
+/// scripts the failure of) the post in `UITestStoryPosts` and never reaches the network. It also answers the Send to
+/// card's groups and lists off the main actor. Nothing here logs.
 actor StoryPostSender {
     private let resolve: (@Sendable () throws -> MessageSender)?
     private let makeGroups: @Sendable () throws -> GroupStore
@@ -111,6 +112,10 @@ actor StoryPostSender {
                 return
             }
         #endif
+        if let media = payload.media {
+            try await postMedia(Self.attachmentSource(media), caption: payload.caption, audience: payload.audience)
+            return
+        }
         let text = ContentDocument.StoryText(body: payload.body, background: payload.background, font: payload.font)
         switch payload.audience {
         case .myStory:
@@ -122,6 +127,37 @@ actor StoryPostSender {
             let sender = try current()
             try await sender.sendListStory(text: text, link: payload.link, listID: id, lists: makeLists())
         }
+    }
+
+    /// MSGR-23.9-IOS: a photo / video story — uploaded ONCE by MsgrProtocol (metadata stripped there) and the same
+    /// pointer routed by audience exactly as a text story is.
+    private func postMedia(
+        _ source: OutgoingAttachmentSource, caption: String?, audience: StoryAudience
+    ) async throws {
+        let sender = try current()
+        switch audience {
+        case .myStory:
+            try await sender.sendMediaStory(source, caption: caption)
+        case let .group(id):
+            try await sender.sendGroupMediaStory(source, caption: caption, groupID: id, groups: makeGroups())
+        case let .list(id):
+            try await sender.sendListMediaStory(source, caption: caption, listID: id, lists: makeLists())
+        }
+    }
+
+    /// The composer's plain-data media as the attachment path's source: never view-once, no file name.
+    static func attachmentSource(_ media: StoryMedia) -> OutgoingAttachmentSource {
+        let content: OutgoingAttachmentSource.Content = switch media.content {
+        case let .data(data): .data(data)
+        case let .file(url): .file(url)
+        }
+        return OutgoingAttachmentSource(
+            content: content,
+            contentType: media.contentType,
+            fileName: nil,
+            durationMs: media.durationMilliseconds,
+            viewOnce: false
+        )
     }
 
     /// The groups a story can go to (`GroupStore.storyAudiences`).

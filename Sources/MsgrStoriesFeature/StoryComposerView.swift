@@ -1,17 +1,19 @@
 import MsgrDesign
 import SwiftUI
 
-/// The "New text story" sheet (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS): Cancel and the Text segment, the
-/// canvas with Font style and Add link, the six backgrounds, Send to (My story, one row per custom list and New custom
-/// list, MSGR-23.16-IOS, and one row per group, MSGR-23.15-IOS), and the footer with Post. Every visual value goes
-/// through `StoryComposerStyle`, every string through `StoryComposerPresenter`. The Photo and Video segments are added,
-/// fully wired, by their own piece.
+/// The "New story" sheet (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS): Cancel and the Text / Photo / Video
+/// segments (MSGR-23.9-IOS), the Text canvas with Font style and Add link and the six backgrounds — or on Photo / Video
+/// the picked media with its caption (`StoryComposerMediaCanvas`) — Send to (My story, one row per custom list and New
+/// custom list, MSGR-23.16-IOS, and one row per group, MSGR-23.15-IOS), and the footer with Post. Every visual value
+/// goes through `StoryComposerStyle`, every string through `StoryComposerPresenter`.
 public struct StoryComposerView: View {
     @Bindable private var model: StoryComposerModel
     /// What the field shows; cut back to `StoryRules.maxBodyLength` as it is typed (a capped binding alone can leave
     /// the platform field showing the extra character).
     @State private var draft = ""
     @State private var linkDraft = ""
+    /// The caption field's text, cut back to `StoryRules.maxCaptionLength` the same way (MSGR-23.9-IOS).
+    @State private var captionDraft = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public init(model: StoryComposerModel) {
@@ -23,8 +25,12 @@ public struct StoryComposerView: View {
             header
             ScrollView {
                 VStack(spacing: 0) {
-                    StoryComposerCanvas(model: model, draft: $draft, onAddLink: beginLink)
-                    StoryComposerSwatches(model: model)
+                    if model.tab == .text {
+                        StoryComposerCanvas(model: model, draft: $draft, onAddLink: beginLink)
+                        StoryComposerSwatches(model: model)
+                    } else {
+                        StoryComposerMediaCanvas(model: model, caption: $captionDraft)
+                    }
                     StoryComposerSendTo(model: model)
                 }
             }
@@ -32,7 +38,24 @@ public struct StoryComposerView: View {
             footer
         }
         .background(StoryComposerStyle.background.ignoresSafeArea())
-        .onAppear { draft = model.text }
+        .onAppear {
+            draft = model.text
+            captionDraft = model.caption
+        }
+        .onChange(of: captionDraft) { _, typed in
+            let kept = model.updateCaption(typed)
+            if kept != typed {
+                captionDraft = kept
+            }
+        }
+        .onChange(of: model.caption) { _, stored in
+            if stored != captionDraft {
+                captionDraft = stored
+            }
+        }
+        #if os(iOS)
+        .storyComposerMediaPicker(model)
+        #endif
         .task {
             await model.loadGroups()
             await model.loadLists()
@@ -90,30 +113,42 @@ public struct StoryComposerView: View {
         .frame(minHeight: StoryComposerStyle.Metric.headerHeight)
     }
 
-    /// Only the Text segment ships here; it is always the selected one.
+    /// Text, Photo and Video (MSGR-23.9-IOS): the selected segment on `raised` at radius 11, the others muted.
     private var segmented: some View {
-        Button {} label: {
-            Text(StoryComposerPresenter.textTab)
+        HStack(spacing: 0) {
+            ForEach(StoryComposerTab.allCases, id: \.self) { tab in
+                segment(tab)
+            }
+        }
+        .padding(.horizontal, StoryComposerStyle.Metric.segmentedPadding)
+        .background {
+            // The artboard's pill; each segment's tap area reaches `segmentHitOutset` above and below it.
+            RoundedRectangle(cornerRadius: StoryComposerStyle.Metric.segmentedRadius)
+                .fill(StoryComposerStyle.surface)
+                .padding(.vertical, StoryComposerStyle.segmentHitOutset)
+        }
+    }
+
+    private func segment(_ tab: StoryComposerTab) -> some View {
+        let selected = model.tab == tab
+        return Button { model.selectTab(tab) } label: {
+            Text(StoryComposerPresenter.tabTitle(tab))
                 .font(StoryComposerStyle.segmentFont)
-                .foregroundStyle(StoryComposerStyle.foreground)
+                .foregroundStyle(StoryComposerStyle.segmentForeground(selected: selected))
                 .padding(.vertical, StoryComposerStyle.Metric.segmentVerticalPadding)
                 .padding(.horizontal, StoryComposerStyle.Metric.segmentHorizontalPadding)
                 .background(
-                    StoryComposerStyle.raised,
+                    StoryComposerStyle.segmentFill(selected: selected),
                     in: RoundedRectangle(cornerRadius: StoryComposerStyle.Metric.segmentRadius)
                 )
-                .padding(StoryComposerStyle.Metric.segmentedPadding)
-                .background(
-                    StoryComposerStyle.surface,
-                    in: RoundedRectangle(cornerRadius: StoryComposerStyle.Metric.segmentedRadius)
-                )
+                .padding(.vertical, StoryComposerStyle.Metric.segmentedPadding + StoryComposerStyle.segmentHitOutset)
                 .frame(minHeight: StoryComposerStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(StoryComposerPresenter.textTab)
-        .accessibilityAddTraits(.isSelected)
-        .accessibilityIdentifier("story-composer-tab-text")
+        .accessibilityLabel(StoryComposerPresenter.tabTitle(tab))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier(StoryComposerPresenter.tabIdentifier(tab))
     }
 
     private var footer: some View {

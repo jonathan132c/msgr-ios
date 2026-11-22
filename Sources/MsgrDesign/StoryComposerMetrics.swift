@@ -1,6 +1,7 @@
 import Foundation
 
-/// design/msgr/StoryCompose.dc.html's inline values (the "New text story" artboard, MSGR-23.14-IOS), shared by
+/// design/msgr/StoryCompose.dc.html's inline values (the "New text story" artboard, MSGR-23.14-IOS; the Photo / Video
+/// canvas of MSGR-23.9-IOS reuses its frame and tool fill), shared by
 /// rendering and geometry assertions. Colours stay in Tokens.swift (`MsgrColor.storyBackgrounds`, `accent`, `surface`,
 /// `surface2` for the artboard's `raised`, `border` for its `line`, `timerInactiveRing` for its `line-strong`).
 public enum MsgrStoryComposerMetric {
@@ -47,6 +48,20 @@ public enum MsgrStoryComposerMetric {
     public static let linkChipHeight: CGFloat = 32
     public static let linkChipPadding: CGFloat = 12
     public static let linkChipTextSize: CGFloat = 13
+
+    // MARK: Photo / Video canvas (MSGR-23.9-IOS)
+
+    /// The empty Photo / Video canvas's pick button glyph and label gap; the canvas keeps the Text canvas's frame.
+    public static let pickIconSize: CGFloat = 32
+    public static let pickGap: CGFloat = 10
+    public static let pickTextSize: CGFloat = 15
+    /// The caption field over the media: the canvas tools' dim fill, `radius 13` like the tools, 15 pt text.
+    public static let captionInset: CGFloat = 12
+    public static let captionPadding: CGFloat = 12
+    public static let captionRadius: CGFloat = 13
+    public static let captionTextSize: CGFloat = 15
+    /// The "Videos can be up to 30 seconds" line under the pick button.
+    public static let mediaErrorTextSize: CGFloat = 13
 
     // MARK: Background swatches
 

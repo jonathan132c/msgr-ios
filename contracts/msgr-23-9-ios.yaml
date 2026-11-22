@@ -1,0 +1,43 @@
+# MSGR-23.9-IOS adds photo and video stories. It changes NO wire format: a media story is MSGR-23.14-IOS's story
+# document in its existing attachment + caption form (`ContentDocument.Story(attachment:caption:)`, no `text`) —
+# docs/content-schema.md's `story-photo-group` vector shape, byte-identical across the iOS, Android and desktop repos,
+# pinned unchanged by StoryCodecTests / ContentDocumentVectorTests against Tests/Fixtures/story-vectors.json — sent
+# through the single owner of the story send path (MessageSender+StoryPost.swift `postStory` for My story and a custom
+# list, MessageSender+GroupStory.swift's `submitGroup(envelopeType: story)` for a group).
+# Producer: MessageSender+StoryMedia.swift (`sendMediaStory` / `sendListMediaStory` / `sendGroupMediaStory`): the
+# MSGR-5.5-IOS attachment front half — `ImageMetadataStripper` / `GIFSanitizer` for photos (GPS / EXIF never leave
+# the device) and `VideoMetadataStripper` for videos (a passthrough re-mux with no asset metadata, filtered for sharing:
+# the QuickTime location never leaves the device; a movie that cannot be stripped is refused before any request), so
+# the privacy boundary holds for both kinds on this path — `AttachmentLimits`, a fresh `AttachmentCipher` key and
+# nonce, ONE `POST /attachments/upload-url` + PUT — then ONE document around that ONE pointer for every recipient.
+# Consumers: MSGR-23.3-IOS's receive side (EnvelopeProcessor+Story.swift, StoryStore) and MSGR-23.12-IOS's viewer
+# (StoryMediaLoader), plus the Android / desktop story receivers, all of which already decode this form.
+# Pinned by MessageSenderStoryMediaTests (GPS stripped from the uploaded photo, the QuickTime location from the
+# uploaded movie, an unstrippable video refused, one upload, the same pointer to three recipients), StoryMediaPostWiringTests (production seam, every audience) and StoryComposerModelMediaTests.
+key: MSGR-23.9-IOS
+exposes:
+- name: content-document-story-media-send
+  type: mock
+  spec:
+    envelopeType: story
+    form: attachment-and-caption
+    vectors: [story-photo-group]
+    producer: MessageSender.sendMediaStory / sendListMediaStory / sendGroupMediaStory
+    uploadsPerPost: 1
+    captionMaxLength: 200
+    videoMaxMilliseconds: 30000
+    metadataStripping: ImageMetadataStripper (photos) / VideoMetadataStripper (videos), send path
+dependsOn:
+- name: content-document-story
+  requires:
+    envelopeType: story
+    fields: [v, kind, timestamp, attachment, caption, groupId]
+- name: msgr-server-envelope-type-v1
+  requires:
+    fields: [type]
+    wire:
+      type:
+        name: type
+        nullable: false
+        optional: false
+        enum: [story]

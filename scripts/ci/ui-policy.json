@@ -35,6 +35,8 @@
         "Sources/MsgrStorage/MsgrMigrations+StoryLists.swift",
         "Sources/MsgrProtocol/MessageSender+StoryPost.swift",
         "Sources/MsgrProtocol/MessageSender+ListStory.swift",
+        "Sources/MsgrProtocol/MessageSender+GroupStory.swift",
+        "Sources/MsgrProtocol/MessageSender+StoryMedia.swift",
         "Sources/MsgrAppShell/*Stories*.swift",
         "Sources/MsgrAppShell/Story*.swift",
         "Sources/MsgrAppShell/UITestStory*.swift",
@@ -44,6 +46,7 @@
         "MsgrUITests/StoriesUITests",
         "MsgrUITests/StoryViewerUITests",
         "MsgrUITests/StoryComposerUITests",
+        "MsgrUITests/StoryComposerMediaUITests",
         "MsgrUITests/StoryListUITests",
         "MsgrUITests/PrivacyUITests",
         "MsgrAppTests/StoriesRenderTests"

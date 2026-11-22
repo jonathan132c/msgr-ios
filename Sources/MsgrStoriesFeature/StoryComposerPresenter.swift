@@ -1,7 +1,7 @@
 import Foundation
 
-/// Every string of the text-story composer (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS) and the vocabulary its
-/// controls expose to VoiceOver and UI tests.
+/// Every string of the story composer (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS; Photo / Video, MSGR-23.9-IOS)
+/// and the vocabulary its controls expose to VoiceOver and UI tests.
 enum StoryComposerPresenter {
     static let cancel = "Cancel"
     static let textTab = "Text"
@@ -62,6 +62,40 @@ enum StoryComposerPresenter {
     /// A custom list row's identifier: `story-composer-audience-list-<list id>`.
     static func listIdentifier(_ listID: String) -> String {
         "story-composer-audience-list-\(listID)"
+    }
+
+    // MARK: MSGR-23.9-IOS: photo and video stories
+
+    static let photoTab = "Photo"
+    static let videoTab = "Video"
+    static let choosePhoto = "Choose a photo"
+    static let chooseVideo = "Choose a video"
+    static let changePhoto = "Change photo"
+    static let changeVideo = "Change video"
+    static let pickedPhoto = "Story photo"
+    /// The picked photo's accessibility value once it is decoded and drawn.
+    static let photoShown = "shown"
+    static let videoPreview = "Story video"
+    static let videoMuted = "muted"
+    static let captionLabel = "Caption"
+    static let captionPlaceholder = "Add a caption"
+    static let videoTooLong = "Videos can be up to 30 seconds"
+    static let mediaUnavailable = "Couldn't load that item. Try another."
+    static let photoUndecodable = "Couldn't show that photo. Try another."
+    static let mediaLoading = "Loading"
+
+    /// A header segment's label.
+    static func tabTitle(_ tab: StoryComposerTab) -> String {
+        switch tab {
+        case .text: textTab
+        case .photo: photoTab
+        case .video: videoTab
+        }
+    }
+
+    /// A header segment's identifier: `story-composer-tab-text|photo|video`.
+    static func tabIdentifier(_ tab: StoryComposerTab) -> String {
+        "story-composer-tab-\(tab.rawValue)"
     }
 
     /// The chip's text: the link without its scheme.

@@ -67,6 +67,21 @@ final class StoryComposerStyleTests: XCTestCase {
         XCTAssertEqual(StoryComposerStyle.swatchRingOutset, 5, "a 3 pt gap plus a 2 pt ring")
     }
 
+    /// MSGR-23.9-IOS: each of the three segments reaches 44 pt (14 pt text + 2 × 8 pt padding + 2 × 3 pt pill padding
+    /// + 2 × the outset) while the pill keeps the artboard's size; the selected one is raised, the others muted.
+    func testTheSegmentsAreFortyFourPointsAndOnlyTheSelectedOneIsRaised() {
+        let segment = Metric.segmentTextSize + 2 * Metric.segmentVerticalPadding
+            + 2 * (Metric.segmentedPadding + StoryComposerStyle.segmentHitOutset)
+        XCTAssertGreaterThanOrEqual(segment, MsgrMetric.minHitTarget)
+        XCTAssertEqual(StoryComposerStyle.segmentHitOutset, 4)
+        XCTAssertEqual(StoryComposerStyle.segmentFill(selected: true), MsgrColor.surface2)
+        XCTAssertEqual(StoryComposerStyle.segmentFill(selected: false), Color.clear)
+        XCTAssertEqual(StoryComposerStyle.segmentForeground(selected: true), MsgrColor.text)
+        XCTAssertEqual(StoryComposerStyle.segmentForeground(selected: false), MsgrColor.muted)
+        XCTAssertEqual(StoryComposerStyle.mediaCanvasFill, MsgrColor.storyStage)
+        XCTAssertEqual(Metric.captionRadius, Metric.toolRadius)
+    }
+
     func testTheCanvasFontFollowsTheStoryFontVocabulary() {
         XCTAssertEqual(StoryViewerStyle.storyFontName("display"), MsgrFont.displayBold)
         XCTAssertEqual(StoryViewerStyle.storyFontName("body"), MsgrFont.bodySemiBold)

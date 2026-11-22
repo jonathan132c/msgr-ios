@@ -45,14 +45,29 @@ public final class StoriesModel {
         self.composerSeams = composerSeams
     }
 
-    /// New text story and the My story card: opens the composer on its Text tab (once; a second tap is ignored).
-    public func openComposer() {
+    /// New text story and the My story card open the composer on its Text tab; New photo story (MSGR-23.9-IOS) on its
+    /// Photo tab. Once: a second tap is ignored.
+    public func openComposer(on tab: StoryComposerTab = .text) {
         guard composer == nil, viewer == nil else { return }
-        composer = StoryComposerModel(seams: composerSeams, onClose: { [weak self] in self?.composer = nil })
+        let opened = StoryComposerModel(
+            seams: composerSeams, initialTab: tab, onClose: { [weak self] in self?.composer = nil }
+        )
+        #if DEBUG
+            opened.uiTestMediaSource = composerMediaSource
+        #endif
+        composer = opened
     }
 
-    /// The composer's cover was dismissed from outside it (the system, a binding reset): nothing is posted.
+    #if DEBUG
+        /// DEBUG builds only (MSGR-23.9-IOS): what the composer's pick button picks in a UI-test launch instead of
+        /// presenting the out-of-process PhotosPicker (`-msgr-ui-test-story-media`); nil everywhere else.
+        @ObservationIgnored public var composerMediaSource: (@MainActor (StoryComposerTab) -> StoryMedia?)?
+    #endif
+
+    /// The composer's cover was dismissed from outside it (the system, a binding reset): nothing is posted, and its
+    /// picked media is released so a video's temporary copy is deleted (MSGR-23.9-IOS).
     public func closeComposer() {
+        composer?.closedFromOutside()
         composer = nil
     }
 
