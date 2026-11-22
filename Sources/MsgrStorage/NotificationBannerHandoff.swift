@@ -85,6 +85,28 @@ public struct NotificationBannerHandoff: Sendable {
         try? FileManager.default.removeItem(at: revocationURL(messageID: messageID))
     }
 
+    /// How long a revocation marker may matter. Expiry's late app post resolves within the app process that
+    /// registered it, so a marker older than this names a callback that already consumed it or never existed.
+    public static let revocationLifetime: Duration = .seconds(600)
+
+    /// Launch sweep: removes revocation markers last written more than `lifetime` ago. Most revoked messages are
+    /// never bannered by the app afterwards, so `finish` alone would leave their markers in the shared container.
+    /// Recent markers stay: the extension may have revoked a post this process has not registered yet.
+    public func pruneRevocations(olderThan lifetime: Duration = revocationLifetime) {
+        let files = FileManager.default
+        guard let names = try? files.contentsOfDirectory(
+            at: revocationsURL,
+            includingPropertiesForKeys: [.contentModificationDateKey]
+        ) else { return }
+        let cutoff = now().addingTimeInterval(-Double(lifetime.components.seconds))
+        for url in names {
+            guard let written = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+                  written < cutoff
+            else { continue }
+            try? files.removeItem(at: url)
+        }
+    }
+
     private func revocationURL(messageID: String) -> URL {
         // Encoding keeps even a malformed id a single filename, never a path outside the handoff directory.
         let name = Data(messageID.lowercased().utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_")

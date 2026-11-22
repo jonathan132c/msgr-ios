@@ -22,6 +22,7 @@ extension AppEnvironment {
                     StoryExpiryJob.purge(database, attachmentFiles: files, now: storyNow())
                     files.removeOrphans(in: database, now: Date())
                     try? MessageStore(database: database).pruneExtensionNotified()
+                    MessageStore(database: database).notificationBannerHandoff().pruneRevocations()
                     return database
                 }
             }

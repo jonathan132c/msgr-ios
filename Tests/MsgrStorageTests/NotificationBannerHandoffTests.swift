@@ -92,6 +92,26 @@ final class NotificationBannerHandoffTests: XCTestCase {
         XCTAssertTrue(reopened.isRevoked(messageID: "banner-b"), "retirement cannot undo a late-post withdrawal")
     }
 
+    func testTheLaunchSweepRemovesOnlyRevocationMarkersOlderThanTheirLifetime() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let service = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(service.revoke(messageID: "never-bannered"))
+        let revocations = url.appendingPathExtension("revoked")
+        let old = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: revocations.path).first)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-601)],
+            ofItemAtPath: revocations.appendingPathComponent(old).path
+        )
+        XCTAssertTrue(service.revoke(messageID: "pending-registration"))
+
+        NotificationBannerHandoff(lockURL: url).pruneRevocations(olderThan: .seconds(600))
+
+        XCTAssertFalse(service.isRevoked(messageID: "never-bannered"), "a stale marker was left in the container")
+        XCTAssertTrue(service.isRevoked(messageID: "pending-registration"), "a recent revocation must survive")
+    }
+
     func testRetiringAnOlderBannerPreservesAnotherMessagesRegistration() throws {
         let directory = try Fixture.tempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

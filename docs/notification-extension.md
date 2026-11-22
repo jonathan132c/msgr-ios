@@ -177,19 +177,25 @@ and all revocations. `SingleNotificationRaceTests.testSuccessiveAlertsReplaceTwo
 covers two already-announced app banners followed by two alerts, with previews on and off;
 `NotificationBannerHandoffTests` covers retirement across reopening and independent revocations.
 
-**Unresolved MSGR-4.27-IOS source-readiness finding (ac-1):** if the app bannered the SAME message before the extension
-started and its mailbox request then fails or expires, the checkpoint finds no arrival and the original alert can
-duplicate that banner. The alert payload intentionally has no message identifier. At this failure boundary, the
-extension cannot distinguish that case from an alert for a DIFFERENT, unfetched message B while A's sole app banner
-is still visible. Revoking the latest registration would drop A's notification in the latter case; the two-message
-interruption regressions require preserving it. Resolving both cases needs an approved correlation or notification
-ownership contract; it cannot be inferred from the checkpoint or registration timestamp. This finding and device
-acceptance remain open.
+**Accepted AC1 exception, tracked by MSGR-473: same-message fetch failure.** AC1 puts this one case out of scope. If the
+app bannered message A before the extension started and A's own alert then hits a failing or expiring mailbox request,
+the checkpoint finds no arrival and the original alert is shown beside A's banner. The relay's alert carries only `aps`
+and `msgr.remote-alert` (msgr-server `src/push/push-sender.ts`). At this failure boundary the extension therefore
+cannot tell that case from an alert for a DIFFERENT, unfetched message B while A's sole banner is visible. Revoking
+the latest registration would drop A's notification for B, which the two-message interruption regressions forbid.
+No checkpoint or registration-timestamp rule separates the two. Closing it needs a cross-repo contract: the relay's
+alert carries an opaque, content-free envelope correlation that the extension resolves through `processed_envelopes`.
+That is MSGR-473 (relay correlation id) plus an iOS follow-up, not this ticket. `SameMessageAlertGapTests` pins today's two
+presentations in both arms. Its payload check goes red once the push fixture gains a correlation key. Device
+acceptance also remains open (`manual-tests.md`, UNVERIFIED).
 
 Normal failures claim the handler and run the same callback-free withdrawal as expiry.
 Expiry revokes that selected message even if the app is still suspended in its final notified lookup and has not
 registered yet. Registration preserves an existing revocation; only the callback that consumes it cleans up its own
-marker. Registering or finishing unrelated message A cannot erase message B's handoff, and expiry for B never revokes
+marker. Most revoked messages are never bannered by the app afterwards, so the app's launch open also removes
+revocation markers older than `NotificationBannerHandoff.revocationLifetime` (10 minutes), beside
+`pruneExtensionNotified`; recent ones stay for a post this process has not registered yet. Registering or finishing
+unrelated message A cannot erase message B's handoff, and expiry for B never revokes
 A merely because A registered last. Expiry writes the marker without taking the app's lock or reopening the database, and
 issues callback-free removal of that request from both pending and delivered notifications. It also withdraws any
 already selected replacement candidate, releases its notification ownership and hands back the original alert.
@@ -218,8 +224,9 @@ Read state does not imply that Notification Center dismissed a banner: a recent 
 banner uses `replaceAppBanner`, through the same preview gate. The replacement reads that gate after awaiting banner
 removal, so turning previews off, enabling App lock or making settings unreadable during removal hides the text while
 keeping the removed banner's message route (`AppBannerReplacementTests`). `NotificationAnnouncementContentionTests`
-runs the extension while an app post outlasts the three-second envelope wait, with both preview states, and a silent
-wake while the extension's notification lookup holds ownership past five seconds. Presentation counts include even empty push
+runs the extension while an app post outlasts its injected envelope wait (production's is three seconds; ownership has
+no deadline of its own), with both preview states, and a silent wake while the extension's notification lookup holds
+ownership. Presentation counts include even empty push
 content, since no filtering entitlement is assumed.
 MSGR-4.27-IOS: when the APP stores an envelope first, the extension sees a duplicate (or an emptied
 mailbox) and announces the row the app stored instead — a text or attachment message with its gated text, an

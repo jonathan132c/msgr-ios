@@ -27,10 +27,14 @@ private struct PendingBannerNotifier: NewMessageNotifying {
     }
 }
 
-/// MSGR-4.27-IOS: notification ownership cannot use the envelope lock's timeout. Drive both processes through the
-/// actual three- and five-second boundaries, then count presentations without assuming empty push content is hidden.
+/// MSGR-4.27-IOS: notification ownership cannot use the envelope lock's timeout. Drive both processes past an
+/// injected envelope wait, then count presentations without assuming empty push content is hidden.
 @MainActor
 final class NotificationAnnouncementContentionTests: XCTestCase {
+    /// The extension's envelope wait for these runs: production's three seconds would only add real-time waiting.
+    /// Ownership has no deadline of its own, so outlasting the configured envelope wait proves the same boundary.
+    private static let envelopeLockTimeout: Duration = .milliseconds(500)
+
     private struct PendingPost {
         let core: NotificationServiceCore
         let contents: DeliveredContent
@@ -177,9 +181,7 @@ final class NotificationAnnouncementContentionTests: XCTestCase {
         let post = try await startPendingAppPost(fixture, previews: previews)
         // A real lock wait supplies the boundary signal; no sleep followed by an asynchronous-effect assertion.
         let probe = fixture.messages.makeNotificationLock()
-        let enteredBeforePost = await probe.acquire(
-            timeout: NotificationServiceEnvironment.defaultLockTimeout + .seconds(1)
-        )
+        let enteredBeforePost = await probe.acquire(timeout: Self.envelopeLockTimeout + .milliseconds(500))
         probe.release()
         XCTAssertFalse(enteredBeforePost, "the app must own the decision throughout the pending post")
         if expires {
@@ -218,7 +220,7 @@ final class NotificationAnnouncementContentionTests: XCTestCase {
         announcementSelected: @escaping @Sendable (String?) -> Void = { _ in }
     ) async throws -> PendingPost {
         var harness = try NotificationServiceHarness(fixture: fixture)
-        harness.lockTimeout = NotificationServiceEnvironment.defaultLockTimeout
+        harness.lockTimeout = Self.envelopeLockTimeout
         let screen = ScreenAppBanners()
         harness.appBanners = screen
         try harness.storeSettings(previews: previews, appLock: false)
@@ -283,7 +285,7 @@ final class NotificationAnnouncementContentionTests: XCTestCase {
 
 /// The opposite direction: the extension owns the notification lock while the app's silent wake waits.
 extension NotificationAnnouncementContentionTests {
-    func testASilentWakeKeepsItsOnlyBannerWhenTheExtensionOwnsTheLockPastFiveSeconds() async throws {
+    func testASilentWakeKeepsItsOnlyBannerWhileTheExtensionOwnsTheLock() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
         var harness = try NotificationServiceHarness(fixture: fixture)
@@ -317,8 +319,9 @@ extension NotificationAnnouncementContentionTests {
         }
         await fulfillment(of: [stored], timeout: 5)
         let probe = fixture.messages.makeNotificationLock()
-        // Cross the app's former five-second timeout while the extension's lookup still owns the actual lock.
-        let enteredDuringLookup = await probe.acquire(timeout: .seconds(6))
+        // The app's ownership wait has no deadline (`acquireForNotification`); a bounded probe confirms the
+        // extension's lookup still owns the actual lock while the stored message waits for its announcement.
+        let enteredDuringLookup = await probe.acquire(timeout: .seconds(1))
         probe.release()
         XCTAssertFalse(enteredDuringLookup)
         releaseQuery.fulfill()

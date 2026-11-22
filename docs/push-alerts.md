@@ -181,12 +181,16 @@ and marked. Thus a banner posted during a held download is withdrawn before the
 original alert, while an older message A's banner survives an unfetched alert B's
 failure or expiry. A recent registration alone cannot associate A with B's alert.
 
-This leaves source-readiness finding ac-1 unresolved: when that pre-existing
-banner actually belongs to the failed alert's SAME message, the original can
-duplicate it. The content-free payload has no correlation identifier, so this
-state is indistinguishable from the separate-message case above. An approved
-correlation or notification ownership contract is required to withdraw the
-same-message banner without dropping another message's sole notification.
+**Accepted AC1 exception, out of scope and tracked by MSGR-473:**
+when that pre-existing banner belongs to the failed alert's SAME message, the
+original alert is shown beside it. The relay's alert carries only `aps` and
+`msgr.remote-alert` (msgr-server `src/push/push-sender.ts`), so this state is
+indistinguishable from the separate-message case above, and no checkpoint or
+registration-timestamp rule separates them. Closing it needs a cross-repo
+contract: the relay's alert names an opaque, content-free envelope correlation
+the extension resolves through `processed_envelopes`. That is MSGR-473
+(relay correlation id) plus an iOS follow-up, not this one. `SameMessageAlertGapTests` pins today's
+behaviour and goes red when the payload fixture gains a correlation key.
 
 The insertion position also distinguishes arrivals with equal processing times
 or a clock that moves backward. A completed drain selects its message before

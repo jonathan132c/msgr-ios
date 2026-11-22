@@ -99,18 +99,23 @@ final class MsgrMigrationV9Tests: XCTestCase {
         return items
     }
 
+    private func seededRows(
+        at url: URL,
+        keychain: InMemoryKeychain
+    ) throws -> (columns: [String: [String]], rows: [String: [[DatabaseValue]]]) {
+        let key = try XCTUnwrap(try keychain.get(.dbKey))
+        var configuration = Configuration()
+        configuration.prepareDatabase { db in try db.usePassphrase(key) }
+        let queue = try DatabaseQueue(path: url.path, configuration: configuration)
+        defer { try? queue.close() }
+        return try queue.read { db in try (columns: columns(db), rows: snapshot(db, columns: columns(db))) }
+    }
+
     func testABuild8AccountUpgradesTwiceKeepingEverythingAndGainingExactlyOneProfileKey() throws {
         let url = try Fixture.databaseURL(in: XCTUnwrap(directory))
         let keychain = try build8Account(at: url)
         let keychainBefore = try keychainItems(keychain)
-        let seeded = try {
-            let key = try XCTUnwrap(try keychain.get(.dbKey))
-            var configuration = Configuration()
-            configuration.prepareDatabase { db in try db.usePassphrase(key) }
-            let queue = try DatabaseQueue(path: url.path, configuration: configuration)
-            defer { try? queue.close() }
-            return try queue.read { db in try (columns: columns(db), rows: snapshot(db, columns: columns(db))) }
-        }()
+        let seeded = try seededRows(at: url, keychain: keychain)
 
         // Launch 1: the production open (migrates to v9) and the launch-time key creation.
         let first = try MsgrDatabase.open(at: url, keychain: keychain)
