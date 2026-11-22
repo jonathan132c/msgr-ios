@@ -47,6 +47,67 @@ final class StoryAudienceTests: XCTestCase {
         XCTAssertEqual(try MessageStore(database: XCTUnwrap(database)).storyAudience(excludingAci: Self.own), [])
     }
 
+    // MARK: - MSGR-23.16-IOS: a custom list's audience
+
+    /// A list naming Mara and Jonas reaches exactly them (any case, duplicates once), never another accepted peer.
+    func testAListAudienceIsTheListedAcceptedPeersOnly() throws {
+        let database = try XCTUnwrap(database)
+        let store = ConversationStore(database: database)
+        for name in ["mara", "jonas", "dad"] {
+            try direct(store, name)
+        }
+
+        let audience = try MessageStore(database: database).storyAudience(
+            limitedTo: [Self.aci("mara").uppercased(), Self.aci("jonas"), Self.aci("mara")], excludingAci: Self.own
+        )
+
+        XCTAssertEqual(audience, [Self.aci("jonas"), Self.aci("mara")].sorted())
+    }
+
+    /// A list member whose chat has since been blocked is dropped at send time.
+    func testAListMemberSinceBlockedIsDropped() throws {
+        let database = try XCTUnwrap(database)
+        let store = ConversationStore(database: database)
+        try direct(store, "mara")
+        try direct(store, "blocked")
+        try store.setBlocked(true, conversationID: "blocked")
+
+        let audience = try MessageStore(database: database).storyAudience(
+            limitedTo: [Self.aci("mara"), Self.aci("blocked")], excludingAci: Self.own
+        )
+
+        XCTAssertEqual(audience, [Self.aci("mara")])
+        XCTAssertFalse(audience.contains(Self.aci("blocked")), "the blocked member got the story")
+    }
+
+    /// A list member whose chat is now a pending request is dropped at send time.
+    func testAListMemberNowPendingIsDropped() throws {
+        let database = try XCTUnwrap(database)
+        let store = ConversationStore(database: database)
+        try direct(store, "mara")
+        try direct(store, "pending", request: true)
+
+        let audience = try MessageStore(database: database).storyAudience(
+            limitedTo: [Self.aci("mara"), Self.aci("pending")], excludingAci: Self.own
+        )
+
+        XCTAssertEqual(audience, [Self.aci("mara")])
+        XCTAssertFalse(audience.contains(Self.aci("pending")), "the pending member got the story")
+    }
+
+    /// This account, an aci with no chat and an empty list reach nobody.
+    func testAnEmptyListOrUnknownMembersReachNobody() throws {
+        let database = try XCTUnwrap(database)
+        let store = ConversationStore(database: database)
+        try direct(store, "own", aci: Self.own)
+        let messages = MessageStore(database: database)
+
+        XCTAssertEqual(try messages.storyAudience(limitedTo: [], excludingAci: Self.own), [])
+        XCTAssertEqual(
+            try messages.storyAudience(limitedTo: [Self.own, Self.aci("nobody")], excludingAci: Self.own), []
+        )
+    }
+
     private static func aci(_ name: String) -> String {
         var hex = Array(name.utf8.map { String(format: "%02x", $0) }.joined().prefix(12))
         while hex.count < 12 {

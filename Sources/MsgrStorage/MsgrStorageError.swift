@@ -58,4 +58,7 @@ public enum MsgrStorageError: Error, Equatable, Sendable {
     /// MSGR-4.21-IOS: a file of the one-time Application Support → App Group move could not be moved. The source is
     /// left in place, so the next launch re-runs the move; nothing is deleted before its copy is complete.
     case couldNotMigrateFiles
+    /// MSGR-23.16-IOS: a custom story list whose name is blank after trimming or that names nobody. Nothing was
+    /// written.
+    case invalidStoryList
 }

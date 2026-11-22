@@ -45,7 +45,7 @@
     /// launch never reaches the network. `-msgr-ui-test-story-post fail` scripts every post to fail (the composer
     /// keeps its content and says "Couldn't post"); anything else, or nothing, succeeds and records the payload as
     /// `<body>|<background>|<font>|<link or none>|<audience>` for the Stories probe to show, the audience being
-    /// `my-story` or `group:<group id>` (MSGR-23.15-IOS).
+    /// `my-story`, `group:<group id>` (MSGR-23.15-IOS) or `list:<list id>:<aci,aci>` (MSGR-23.16-IOS).
     enum UITestStoryPosts {
         static let argument = "-msgr-ui-test-story-post"
         static let nothingPosted = "none"
@@ -64,18 +64,27 @@
         }
 
         static func post(
-            _ payload: StoryComposePayload, arguments: [String] = ProcessInfo.processInfo.arguments
+            _ payload: StoryComposePayload,
+            listRecipients: [String]? = nil,
+            arguments: [String] = ProcessInfo.processInfo.arguments
         ) throws(StoryPostFailure) {
             guard !fails(arguments: arguments) else { throw .unavailable }
             let link = payload.link ?? nothingPosted
-            let recorded = [payload.body, payload.background, payload.font, link, audience(payload.audience)]
+            let recorded = [
+                payload.body, payload.background, payload.font, link,
+                audience(payload.audience, listRecipients: listRecipients),
+            ]
             lock.withLock { last = recorded.joined(separator: "|") }
         }
 
-        static func audience(_ audience: StoryAudience) -> String {
+        /// `my-story`, `group:<id>`, or — MSGR-23.16-IOS — `list:<id>:<aci,aci>`, the acis the post would reach as
+        /// resolved by the production list path (`StoryPostSender`'s stored members filtered by
+        /// `MessageStore.storyAudience(limitedTo:excludingAci:)`).
+        static func audience(_ audience: StoryAudience, listRecipients: [String]? = nil) -> String {
             switch audience {
             case .myStory: "my-story"
             case let .group(id): "group:\(id)"
+            case let .list(id): "list:\(id):\((listRecipients ?? []).joined(separator: ","))"
             }
         }
     }

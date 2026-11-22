@@ -27,10 +27,11 @@ final class MsgrMigrationStoriesTests: XCTestCase {
             XCTAssertEqual(try Bool.fetchOne(db, sql: "SELECT stories FROM preferences"), true)
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM stories"), 0)
         }
-        // MSGR-23.6-IOS's v22_story_replies is appended right after it, then MSGR-4.27-IOS's v21_notification_lookup.
+        // MSGR-23.6-IOS's v22_story_replies is appended right after it, then MSGR-23.16-IOS's v23_story_lists and
+        // MSGR-4.27-IOS's v21_notification_lookup.
         XCTAssertEqual(
-            MsgrMigrations.identifiers.suffix(3),
-            ["v21_stories", "v22_story_replies", "v21_notification_lookup"]
+            MsgrMigrations.identifiers.suffix(4),
+            ["v21_stories", "v22_story_replies", "v23_story_lists", "v21_notification_lookup"]
         )
     }
 

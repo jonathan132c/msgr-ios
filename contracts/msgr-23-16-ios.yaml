@@ -1,0 +1,31 @@
+# MSGR-23.16-IOS adds custom-list stories. It changes NO wire format: a list story is MSGR-23.14-IOS's story document
+# sent as ordinary 1:1 `story` envelopes through the single owner of the story send path (MessageSender+StoryPost.swift
+# `postStory`, reused by MessageSender+ListStory.swift `sendListStory`); docs/content-schema.md and
+# contracts/msgr-23-14-ios.yaml are untouched, and this record re-carries the dependency on that send side.
+# It adds ONE new stored format, `storyLists` (v23_story_lists, local only, never synced or sent):
+#   producer  — StoryListStore.createList (the New custom list editor's Save, through StoryComposeSeams.createList and
+#               the shell's StoryListPeople, which resolves the editor's opaque handles back to acis);
+#   consumers — the composer's Send to listing (StoryListStore.lists via StoryComposeSeams.lists), the send-time member
+#               resolution (StoryListStore.members, then MessageStore.storyAudience(limitedTo:excludingAci:) inside
+#               sendListStory, dropping members since blocked or now pending) and the DEBUG UI-test recorder
+#               (UITestStoryPosts' `list:<id>:<aci,aci>`, resolved through the same two calls).
+# Pinned by StoryListContractTests (these facts against the real schema + the committed
+# Tests/Fixtures/story-lists-v23.json compatibility rows read back through a fresh open), StoryListStoreTests,
+# MsgrMigrationStoryListsTests, StoryAudienceTests, MessageSenderListStoryTests and StoryListPostTests (production path).
+key: MSGR-23.16-IOS
+exposes:
+- name: msgr-story-lists-storage-v1
+  type: mock
+  spec:
+    migration: v23_story_lists
+    tables:
+      story_lists: [id, name, created_at]
+      story_list_members: [list_id, aci]
+    producer: StoryListStore.createList
+    consumers: [StoryListStore.lists, StoryListStore.members, MessageStore.storyAudience(limitedTo:excludingAci:)]
+    fixture: Tests/Fixtures/story-lists-v23.json
+dependsOn:
+- name: content-document-story
+  requires:
+    envelopeType: story
+    fields: [v, kind, timestamp, text, text.body, text.background, text.font, link, link.url]

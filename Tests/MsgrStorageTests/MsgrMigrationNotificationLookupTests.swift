@@ -48,7 +48,7 @@ final class MsgrMigrationNotificationLookupTests: XCTestCase {
 
     func testAnUpgradeAddsTheIndexAndPreservesMessagesEnvelopeTimesAndNotificationMarks() throws {
         let queue = try queue()
-        try MsgrMigrations.migrator.migrate(queue, upTo: "v22_story_replies")
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v23_story_lists")
         try queue.write { db in
             try db.execute(sql: """
             INSERT INTO conversations (id, kind, recipient_aci) VALUES ('c', 'direct', 'peer');
@@ -74,7 +74,7 @@ final class MsgrMigrationNotificationLookupTests: XCTestCase {
             XCTAssertEqual(try String.fetchOne(
                 db, sql: MessageStore.newestUnannouncedIncomingMessageSQL, arguments: [1000]
             ), "m-first", "the index must preserve the lookback, tie-break and notified exclusion")
-            XCTAssertEqual(MsgrMigrations.identifiers.suffix(2), ["v22_story_replies", "v21_notification_lookup"])
+            XCTAssertEqual(MsgrMigrations.identifiers.suffix(2), ["v23_story_lists", "v21_notification_lookup"])
         }
     }
 }
