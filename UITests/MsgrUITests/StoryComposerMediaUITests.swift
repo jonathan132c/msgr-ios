@@ -80,7 +80,7 @@ final class StoryComposerMediaUITests: XCTestCase {
         let caption = screen.element("story-composer-caption")
         XCTAssertTrue(caption.waitForExistence(timeout: UIWait.standard))
 
-        caption.tap()
+        focusCaption(caption, in: screen)
         caption.typeText(String(repeating: "a", count: 201))
 
         screen.expect("the caption holds 200 characters") { (caption.value as? String)?.count == 200 }
@@ -152,12 +152,23 @@ final class StoryComposerMediaUITests: XCTestCase {
         pick(screen)
         let caption = screen.element("story-composer-caption")
         XCTAssertTrue(caption.waitForExistence(timeout: UIWait.standard))
-        caption.tap()
+        focusCaption(caption, in: screen)
         caption.typeText("Moving day")
 
         screen.post.tap()
 
         screen.expectClosed()
         screen.expectLabel(screen.element("stories-probe-posted"), "photo|image/jpeg|none|Moving day|my-story")
+    }
+
+    /// Taps the caption with a real touch at its centre. On iOS 26.2 XCUITest's hittability check resolves the
+    /// caption's centre to the picked photo underneath (`isHittable` is false although a touch there focuses the
+    /// field), so `caption.tap()` refuses before touching. The keyboard proves the field took focus.
+    @MainActor
+    private func focusCaption(_ caption: XCUIElement, in screen: StoryComposerScreen) {
+        caption.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(
+            screen.app.keyboards.firstMatch.waitForExistence(timeout: UIWait.standard), "the caption took no focus"
+        )
     }
 }
