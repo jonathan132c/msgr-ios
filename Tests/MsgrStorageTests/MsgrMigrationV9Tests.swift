@@ -99,28 +99,33 @@ final class MsgrMigrationV9Tests: XCTestCase {
         return items
     }
 
+    private func seededRows(
+        at url: URL,
+        keychain: InMemoryKeychain
+    ) throws -> (columns: [String: [String]], rows: [String: [[DatabaseValue]]]) {
+        let key = try XCTUnwrap(try keychain.get(.dbKey))
+        var configuration = Configuration()
+        configuration.prepareDatabase { db in try db.usePassphrase(key) }
+        let queue = try DatabaseQueue(path: url.path, configuration: configuration)
+        defer { try? queue.close() }
+        return try queue.read { db in try (columns: columns(db), rows: snapshot(db, columns: columns(db))) }
+    }
+
     func testABuild8AccountUpgradesTwiceKeepingEverythingAndGainingExactlyOneProfileKey() throws {
         let url = try Fixture.databaseURL(in: XCTUnwrap(directory))
         let keychain = try build8Account(at: url)
         let keychainBefore = try keychainItems(keychain)
-        let seeded = try {
-            let key = try XCTUnwrap(try keychain.get(.dbKey))
-            var configuration = Configuration()
-            configuration.prepareDatabase { db in try db.usePassphrase(key) }
-            let queue = try DatabaseQueue(path: url.path, configuration: configuration)
-            defer { try? queue.close() }
-            return try queue.read { db in try (columns: columns(db), rows: snapshot(db, columns: columns(db))) }
-        }()
+        let seeded = try seededRows(at: url, keychain: keychain)
 
         // Launch 1: the production open (migrates to v9) and the launch-time key creation.
         let first = try MsgrDatabase.open(at: url, keychain: keychain)
         XCTAssertEqual(first.migrationsAppliedAtOpen, [
-            "v9_disappearing", "v9_attachments", "v10_groups", "v11_group_confirmation",
-            "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
-            "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
-            "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
-            "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
-            "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies", "v23_story_lists",
+            "v9_disappearing", "v9_attachments", "v10_groups", "v11_group_confirmation", "v9_profiles", "v9_discovery",
+            "v10_discoverability_intent", "v10_interactions_requests", "v12_message_previews", "v13_backups",
+            "v14_link_previews", "v13_call_history", "v15_folder_index", "v16_profile_versions", "v16_account_state",
+            "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted", "v19_backup_last_success",
+            "v20_nicknames", "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies",
+            "v23_story_lists", "v21_notification_lookup",
         ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
@@ -204,13 +209,14 @@ final class MsgrMigrationV9Tests: XCTestCase {
             // MSGR-2.12-IOS's v16_contact_names, then MSGR-4.19-IOS's v17_onboarding, MSGR-4.21-IOS's
             // v18_extension_notified, MSGR-18.2-IOS's v19_muted and MSGR-9.4-IOS's v19_backup_last_success, are
             // appended after every shipped migration.
-            MsgrMigrations.identifiers.suffix(22),
+            MsgrMigrations.identifiers.suffix(23),
             [
                 "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
                 "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
                 "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
                 "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
                 "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies", "v23_story_lists",
+                "v21_notification_lookup",
             ]
         )
     }

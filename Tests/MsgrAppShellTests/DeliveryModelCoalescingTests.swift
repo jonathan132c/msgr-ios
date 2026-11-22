@@ -129,12 +129,13 @@ private extension DeliveryModelCoalescingTests {
         let delivery = makeDelivery(fixture, notifier: notifier, reads: reads)
         let extensionReads = ExtensionNotifiedReads.trace(fixture)
 
-        let receivedText = try await delivery.handlePush(presentedRemotely: true)
+        let receivedText = try await delivery.handlePush()
 
         XCTAssertFalse(receivedText, "system rows retain their drain classification")
         XCTAssertEqual(
-            extensionReads.count, 1,
-            "a coalesced titled row stops after its title lookup, before the extension-notified read"
+            extensionReads.count, 2,
+            "only the admitted row reads extension_notified (its preflight and final check); a coalesced titled row "
+                + "stops after its title lookup"
         )
         let rows = try fixture.messages.snapshot(conversationID: conversation).messages
         XCTAssertEqual(rows.count, envelopes.count)
@@ -148,10 +149,15 @@ private extension DeliveryModelCoalescingTests {
         XCTAssertEqual(notifier.previews, [nil], "system rows post the generic New message body")
         XCTAssertEqual(notifier.silents, [false], "the first and only banner owns the wake's sound")
         XCTAssertEqual(reads.counts, [1, 1], "coalesced system rows must skip preview preparation")
+        for row in rows {
+            // MSGR-4.27-IOS: the wake's banner covers every coalesced row, so no later alert push re-announces one.
+            XCTAssertTrue(try fixture.messages.wasExtensionNotified(messageID: row.id), "a coalesced row was unmarked")
+        }
     }
 }
 
 /// MSGR-11.97-IOS: coalesced rows still commit and ack, without preparing a preview for every row in the backlog.
+/// Since MSGR-4.27-IOS an alert push's drain posts no app banner, so these run silent / legacy wakes (`handlePush()`).
 @MainActor
 final class DeliveryModelCoalescingTests: XCTestCase {
     func testSuppressedUndecryptableRowsSkipPreviewPreparation() async throws {
@@ -166,7 +172,7 @@ final class DeliveryModelCoalescingTests: XCTestCase {
         try await assertSystemBacklog(.droppedContent)
     }
 
-    func testFinalDisplayTitleCoalescesAcrossConversationsAndOnlyFirstBannerSounds() async throws {
+    func testFinalDisplayTitleCoalescesAcrossConversationsAndEachAdmittedBannerSounds() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
         let firstConversation = try titleConversation(fixture)
@@ -190,7 +196,7 @@ final class DeliveryModelCoalescingTests: XCTestCase {
         let notifier = RecordingNotifier()
         let delivery = makeDelivery(fixture, notifier: notifier, reads: reads)
 
-        let receivedText = try await delivery.handlePush(presentedRemotely: true)
+        let receivedText = try await delivery.handlePush()
 
         XCTAssertFalse(receivedText, "system rows retain their drain classification")
         let firstRows = try fixture.messages.snapshot(conversationID: firstConversation).messages
@@ -202,7 +208,8 @@ final class DeliveryModelCoalescingTests: XCTestCase {
         XCTAssertEqual(notifier.titles, ["Mara", "Jonas"], "final display titles coalesce across conversations")
         XCTAssertEqual(notifier.messageIDs, try [XCTUnwrap(firstRows.first?.id), XCTUnwrap(otherRows.first?.id)])
         XCTAssertEqual(notifier.previews, [nil, nil], "each admitted system row keeps its generic body")
-        XCTAssertEqual(notifier.silents, [false, true], "only the wake's first admitted banner sounds")
+        // MSGR-4.27-IOS: an app banner is never beside an alert push's own presentation, so each one sounds.
+        XCTAssertEqual(notifier.silents, [false, false], "each admitted banner of a silent wake sounds")
         XCTAssertEqual(reads.counts, [2, 2], "each admitted title prepares one preview candidate")
         for envelope in envelopes {
             XCTAssertTrue(try fixture.messages.isProcessed(guid: envelope.guid))
@@ -221,7 +228,7 @@ final class DeliveryModelCoalescingTests: XCTestCase {
         let notifier = RecordingNotifier()
         let delivery = makeDelivery(fixture, notifier: notifier, reads: reads)
 
-        let received = try await delivery.handlePush(presentedRemotely: true)
+        let received = try await delivery.handlePush()
 
         XCTAssertTrue(received)
         let rows = try fixture.messages.snapshot(conversationID: conversation).messages
@@ -230,6 +237,9 @@ final class DeliveryModelCoalescingTests: XCTestCase {
         XCTAssertEqual(notifier.previews, ["First preview"], "the first admitted text retains its preview")
         XCTAssertEqual(notifier.silents, [false])
         XCTAssertEqual(reads.counts, [1, 1])
+        for row in rows {
+            XCTAssertTrue(try fixture.messages.wasExtensionNotified(messageID: row.id), "covered, so marked")
+        }
         for envelope in [first, second] {
             XCTAssertTrue(try fixture.messages.isProcessed(guid: envelope.guid))
             XCTAssertEqual(fixture.bob.server.requests("DELETE /v1/messages/\(envelope.guid)").count, 1)
@@ -261,7 +271,7 @@ final class DeliveryModelCoalescingTests: XCTestCase {
             XCTAssertEqual(releasePreviews.wait(timeout: .now() + 5), .success, "release the held preview lookup")
             return value
         })
-        let wake = Task { try await delivery.handlePush(presentedRemotely: true) }
+        let wake = Task { try await delivery.handlePush() }
         await fulfillment(of: [wakeEntered], timeout: 2)
         let first = Task { await delivery.newText(messageID: ids[0]) }
         let second = Task { await delivery.newText(messageID: ids[1]) }
@@ -301,7 +311,7 @@ final class DeliveryModelCoalescingTests: XCTestCase {
             }
         })
 
-        _ = try await delivery.handlePush(presentedRemotely: true)
+        _ = try await delivery.handlePush()
 
         let rows = try fixture.messages.snapshot(conversationID: conversation).messages
         let announced = try XCTUnwrap(rows.first { $0.body == "Extension announced" }?.id)
@@ -325,18 +335,18 @@ final class DeliveryModelCoalescingTests: XCTestCase {
         let notifier = RecordingNotifier()
         let delivery = makeDelivery(fixture, notifier: notifier, reads: reads)
 
-        _ = try await delivery.handlePush(presentedRemotely: true)
-        _ = try await delivery.handlePush(presentedRemotely: true)
+        _ = try await delivery.handlePush()
+        _ = try await delivery.handlePush()
 
         XCTAssertEqual(notifier.titles, ["Mara", "Mara"])
         XCTAssertEqual(notifier.previews, ["First wake", "Next wake"])
         XCTAssertEqual(notifier.silents, [false, false], "each wake's first banner sounds")
         XCTAssertEqual(reads.counts, [2, 2])
 
-        // Background socket callbacks outside a wake still notify per text.
+        // MSGR-4.27-IOS: outside a wake a callback for an already announced message posts nothing more.
         try await delivery.newText(messageID: XCTUnwrap(notifier.messageIDs.last))
-        XCTAssertEqual(notifier.previews, ["First wake", "Next wake", "Next wake"])
-        XCTAssertEqual(reads.counts, [3, 3])
+        XCTAssertEqual(notifier.previews, ["First wake", "Next wake"])
+        XCTAssertEqual(reads.counts, [2, 2])
     }
 
     func testFailedWakeResetsAdmissionAndSound() async throws {
@@ -360,17 +370,17 @@ final class DeliveryModelCoalescingTests: XCTestCase {
         let delivery = makeDelivery(fixture, notifier: notifier, reads: reads)
 
         do {
-            _ = try await delivery.handlePush(presentedRemotely: true)
+            _ = try await delivery.handlePush()
             XCTFail("the second GET must fail after the first banner")
         } catch {
             XCTAssertEqual(error as? DeliveryFailure, .network)
         }
-        // A legacy wake follows the failed alert wake. Both of its distinct titles must sound.
+        // A second wake follows the failed one. Both of its distinct titles must sound.
         _ = try await delivery.handlePush()
 
         XCTAssertEqual(notifier.titles, ["Mara", "Mara", "Jonas"], "a failed wake forgets its admitted title")
         XCTAssertEqual(notifier.previews, ["Before failure", "After failure", nil])
-        XCTAssertEqual(notifier.silents, [false, false, false], "the failed wake clears the remote-alert sound state")
+        XCTAssertEqual(notifier.silents, [false, false, false], "every admitted banner sounds")
         XCTAssertEqual(reads.counts, [3, 3])
     }
 }

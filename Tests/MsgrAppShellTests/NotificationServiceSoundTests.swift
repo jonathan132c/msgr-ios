@@ -43,6 +43,27 @@ final class NotificationServiceSoundTests: XCTestCase {
         XCTAssertEqual(delivered.sound, supplied)
     }
 
+    /// MSGR-4.27-IOS: the app stored first but posted no banner; the store-backed rewrite plays the named sound too.
+    func testARewriteOfAnAppStoredMessageNamesTheSuppliedNotificationSound() async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        _ = try harness.titleConversation("Mara")
+        try await fixture.serve([fixture.sealedText("Stored by the app")])
+        try fixture.serve([])
+        let notifier = RecordingNotifier()
+        let app = harness.appDelivery(notifier: notifier, previews: true, appLock: false)
+
+        _ = try await app.handlePush(presentedRemotely: true)
+        let delivered = try await harness.deliverContent()
+
+        XCTAssertTrue(notifier.messageIDs.isEmpty)
+        XCTAssertEqual(delivered.title, "Mara")
+        XCTAssertEqual(delivered.body, "Stored by the app")
+        XCTAssertEqual(delivered.sound, supplied, "the one notification still plays notification.wav")
+    }
+
     /// A failure is not a rewrite: the original alert comes back untouched, with the relay's own sound.
     func testAFailedRunKeepsTheOriginalAlertsSound() async throws {
         let fixture = try await VoIPPushFixture()

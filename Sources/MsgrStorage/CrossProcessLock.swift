@@ -38,16 +38,28 @@ public final class CrossProcessLock: DeliveryLocking, @unchecked Sendable {
     }
 
     public func acquire(timeout: Duration) async -> Bool {
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: timeout)
-        while true {
+        await acquire(deadline: ContinuousClock.now.advanced(by: timeout))
+    }
+
+    /// MSGR-4.27-IOS: an announcement already in flight must finish before another process decides its notification.
+    /// Unlike an envelope (which can stay queued), timing out here would either drop a silent wake's only banner or
+    /// show the original push beside a pending app banner. Wait for ownership until released, cancelled or a file
+    /// error occurs. The extension cancels this wait when stopped; envelope callers keep their bounded `acquire`.
+    public func acquireForNotification() async -> Bool {
+        await acquire(deadline: nil)
+    }
+
+    private func acquire(deadline: ContinuousClock.Instant?) async -> Bool {
+        while !Task.isCancelled {
             switch tryAcquire() {
             case .acquired:
                 return true
             case .failed:
                 return false
             case .busy:
-                guard clock.now < deadline else { return false }
+                if let deadline, ContinuousClock.now >= deadline {
+                    return false
+                }
                 do {
                     try await Task.sleep(for: pollInterval)
                 } catch {
@@ -55,6 +67,7 @@ public final class CrossProcessLock: DeliveryLocking, @unchecked Sendable {
                 }
             }
         }
+        return false
     }
 
     public func release() {

@@ -348,6 +348,9 @@ extension MsgrMigrations {
         registerStoryReplies(&migrator)
         // MSGR-23.16-IOS: custom story lists, appended after every shipped migration (so after v22_story_replies).
         registerStoryLists(&migrator)
+        // MSGR-4.27-IOS: the extension's recent-envelope lookup index, appended after every shipped migration (so
+        // after v23_story_lists).
+        registerNotificationLookup(&migrator)
     }
 }
 
@@ -390,5 +393,6 @@ extension MsgrMigrations {
         "v21_stories",
         "v22_story_replies",
         "v23_story_lists",
+        "v21_notification_lookup",
     ]
 }
