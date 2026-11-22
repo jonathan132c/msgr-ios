@@ -15,7 +15,8 @@ public struct NotificationServiceEnvironment: Sendable {
     public var makeClient: @Sendable (DeviceCredential) -> MsgrClient?
     /// How long the drain may run: well inside the ~30 s iOS gives the extension, leaving room to rewrite.
     public var drainBudget: Duration
-    /// How long to wait for the app's envelope in progress before giving up (the original alert shows).
+    /// How long to wait for the app's envelope in progress before giving up (the original alert shows). This is not
+    /// the notification-ownership wait: an in-flight app banner must finish before it can be replaced.
     public var lockTimeout: Duration
     /// Process-wide storage lifecycle, injected so expiry ordering can be proven without UIKit.
     public var suspendDatabase: @Sendable () -> Void
@@ -23,6 +24,13 @@ public struct NotificationServiceEnvironment: Sendable {
     /// Called once an expiring run's drain has stopped (after `DeliveryCoordinator.stopDrain` returned), so the
     /// stop → suspend → original order is observable; production does nothing here.
     public var drainStopped: @Sendable () -> Void
+    /// MSGR-4.27-IOS: the app's own banners still on screen, which an alert push for an already-bannered message
+    /// replaces instead of completing with an empty content (`AppBannerReplacing`). Production reads the notification
+    /// center; a test without one sees none.
+    public var appBanners: any AppBannerReplacing
+    /// Observes the message selected before waiting on notification ownership (nil when none is known). Tests use
+    /// this boundary to expire a run while the app's final lookup or notification-center post is still suspended.
+    public var announcementSelected: @Sendable (String?) -> Void = { _ in }
 
     public init(
         containerRoot: @escaping @Sendable () throws -> URL,
@@ -32,7 +40,8 @@ public struct NotificationServiceEnvironment: Sendable {
         lockTimeout: Duration = NotificationServiceEnvironment.defaultLockTimeout,
         suspendDatabase: @escaping @Sendable () -> Void = MsgrDatabase.suspend,
         resumeDatabase: @escaping @Sendable () -> Void = MsgrDatabase.resume,
-        drainStopped: @escaping @Sendable () -> Void = {}
+        drainStopped: @escaping @Sendable () -> Void = {},
+        appBanners: any AppBannerReplacing = NoAppBanners()
     ) {
         self.drainStopped = drainStopped
         self.containerRoot = containerRoot
@@ -42,6 +51,17 @@ public struct NotificationServiceEnvironment: Sendable {
         self.lockTimeout = lockTimeout
         self.suspendDatabase = suspendDatabase
         self.resumeDatabase = resumeDatabase
+        self.appBanners = appBanners
+    }
+
+    /// The notification center's view of the app's banners wherever UserNotifications exists (pinned by
+    /// `AppBannerReplacementTests`, so the production extension can never silently see no banners).
+    public static var productionAppBanners: any AppBannerReplacing {
+        #if canImport(UserNotifications)
+            NotificationCenterAppBanners()
+        #else
+            NoAppBanners()
+        #endif
     }
 
     /// The drain budget: 20 s of the extension's ~30 s.
@@ -56,7 +76,8 @@ public struct NotificationServiceEnvironment: Sendable {
         return NotificationServiceEnvironment(
             containerRoot: { try SharedContainer.url() },
             keychain: MsgrKeychain(accessGroup: MsgrKeychain.sharedAccessGroup),
-            makeClient: { credential in baseURL.map { MsgrClient(baseURL: $0, credential: credential) } }
+            makeClient: { credential in baseURL.map { MsgrClient(baseURL: $0, credential: credential) } },
+            appBanners: productionAppBanners
         )
     }
 }

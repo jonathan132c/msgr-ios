@@ -61,6 +61,20 @@ final class NewMessageCoalescerTests: XCTestCase {
         coalescer.endWake()
     }
 
+    /// MSGR-4.27-IOS: a post the notification center refused announced nothing, so its conversation's slot is freed
+    /// for a later message of the same wake.
+    func testACancelledAdmissionFreesTheConversationsSlotInTheSameWake() {
+        var coalescer = NewMessageCoalescer()
+        coalescer.beginWake()
+        XCTAssertTrue(coalescer.admits("Alice"))
+
+        coalescer.cancelAdmission("Alice")
+
+        XCTAssertTrue(coalescer.admits("Alice"), "a refused post must not consume the wake's banner")
+        XCTAssertFalse(coalescer.admits("Alice"), "the accepted banner still covers the rest of the wake")
+        coalescer.endWake()
+    }
+
     func testAnUnmatchedEndDoesNotUnderflow() {
         var coalescer = NewMessageCoalescer()
         coalescer.endWake()

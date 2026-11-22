@@ -7,12 +7,10 @@
     /// the message's text — only when `DeliveryModel` passes a `preview`, which it does only while "Show
     /// message text" is on and the app lock does not require authentication (MSGR-4.10-IOS) — or the literal
     /// "New message". The text comes from the row this device already decrypted; the relay's alert carries
-    /// only generic text. During an alert-triggered drain (MSGR-4.20-IOS, MSGR-4.24-IOS) every stored message's
-    /// banner — the gated text, else "New message" — is that message's ONE notification: the Notification Service
-    /// Extension completes the same push with no alert and no sound when the app stored its envelopes first, so the
-    /// wake's first banner sounds and later ones are `silent`. MSGR-4.21-IOS: the extension rewrites the relay's
-    /// alert itself when IT stores them; this app-side banner remains for silent wakes, background socket delivery
-    /// and an alert push the app drained first, and is never posted for a message the extension already announced.
+    /// only generic text. MSGR-4.27-IOS: alert-triggered drains post no local banner; the Notification Service
+    /// Extension rewrites the push for the message whichever process stored it first. This app-side banner remains
+    /// for silent wakes, legacy-token fallback and background socket delivery, and is never posted for a message
+    /// the extension already announced. The app marks its banners in the same shared notification set.
     /// Both build their content with the ONE `MessageNotificationContent` builder.
     /// Banners are grouped by conversation (`threadIdentifier` is the same title the banner already shows, nothing
     /// more) and the tap routes by the opaque local message id alone. Asking for the permission is
@@ -24,7 +22,7 @@
 
         /// `preview` (already gated and non-blank) becomes the body; nil keeps the generic `body`. A sounding banner
         /// plays the supplied `notification.wav` (`MessageNotificationSound`, MSGR-20.7-IOS); `silent` drops the sound
-        /// entirely: an earlier banner of the same alert wake already played the push's one sound.
+        /// entirely. MSGR-4.27-IOS: the app's delivery requests sounding banners only; alert wakes use the extension.
         static func content(
             title: String,
             preview: String?,
@@ -37,13 +35,30 @@
             return content
         }
 
-        func notify(title: String, preview: String?, messageID: String, silent: Bool) async {
-            let request = UNNotificationRequest(
-                identifier: UUID().uuidString,
-                content: Self.content(title: title, preview: preview, messageID: messageID, silent: silent),
+        /// A stable local identifier lets expiry withdraw an add whose completion callback has not returned yet.
+        static func request(title: String, preview: String?, messageID: String, silent: Bool) -> UNNotificationRequest {
+            UNNotificationRequest(
+                identifier: DeliveredBanner.appRequestIdentifier(messageID: messageID),
+                content: content(title: title, preview: preview, messageID: messageID, silent: silent),
                 trigger: nil
             )
-            try? await UNUserNotificationCenter.current().add(request)
+        }
+
+        @discardableResult
+        func notify(title: String, preview: String?, messageID: String, silent: Bool) async -> Bool {
+            do {
+                try await UNUserNotificationCenter.current().add(Self.request(
+                    title: title, preview: preview, messageID: messageID, silent: silent
+                ))
+                return true
+            } catch {
+                // MSGR-4.27-IOS: no notification was accepted, so the shared announcement mark must stay unset.
+                return false
+            }
+        }
+
+        func withdraw(messageID: String) {
+            NotificationCenterAppBanners().discardAppBanner(messageID: messageID)
         }
     }
 #endif

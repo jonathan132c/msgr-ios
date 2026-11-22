@@ -16,16 +16,25 @@ final class ExtensionPreviewGateTests: XCTestCase {
     private func deliverWithSettings(
         previews: Bool,
         appLock: Bool,
-        breakPreferences: Bool = false
+        breakPreferences: Bool = false,
+        appStoresFirst: Bool = false
     ) async throws -> (UNNotificationContent, VoIPPushFixture) {
         let fixture = try await VoIPPushFixture()
         let harness = try NotificationServiceHarness(fixture: fixture)
         try harness.storeSettings(previews: previews, appLock: appLock)
         _ = try harness.titleConversation("Mara")
+        try await fixture.serve([fixture.sealedText(secret)])
+        if appStoresFirst {
+            let notifier = RecordingNotifier()
+            let app = harness.appDelivery(notifier: notifier, previews: previews, appLock: appLock)
+            let stored = try await app.handlePush(presentedRemotely: true)
+            XCTAssertTrue(stored)
+            XCTAssertTrue(notifier.messageIDs.isEmpty, "the alert wake leaves presentation to the extension")
+            try fixture.serve([])
+        }
         if breakPreferences {
             try await fixture.bob.database.queue.write { db in try db.execute(sql: "DROP TABLE preferences") }
         }
-        try await fixture.serve([fixture.sealedText(secret)])
         let delivered = try await harness.deliverContent()
         return (delivered, fixture)
     }
@@ -46,6 +55,7 @@ final class ExtensionPreviewGateTests: XCTestCase {
             content.userInfo[NotificationPayload.localMessageIDKey] as? String,
             "the rewrite routes the tap whether or not the text is shown", file: file, line: line
         )
+        XCTAssertEqual(content.userInfo.count, 1, "only the local tap route is carried", file: file, line: line)
     }
 
     func testShowMessageTextOffKeepsTheGenericBody() async throws {
@@ -68,6 +78,105 @@ final class ExtensionPreviewGateTests: XCTestCase {
         defer { fixture.bob.remove() }
 
         assertGenericAndRouted(delivered)
+    }
+
+    /// MSGR-4.27-IOS: the app-won, store-backed rewrite uses the same fail-closed gate as a newly decrypted message.
+    func testAnAppStoredMessageWithUnreadableSettingsKeepsTheGenericBody() async throws {
+        let (delivered, fixture) = try await deliverWithSettings(
+            previews: true, appLock: false, breakPreferences: true, appStoresFirst: true
+        )
+        defer { fixture.bob.remove() }
+
+        assertGenericAndRouted(delivered)
+    }
+
+    func testAnAppStoredMessageWithPreviewsOffKeepsTheGenericBody() async throws {
+        let (delivered, fixture) = try await deliverWithSettings(
+            previews: false, appLock: false, appStoresFirst: true
+        )
+        defer { fixture.bob.remove() }
+
+        assertGenericAndRouted(delivered)
+    }
+
+    func testAnAppStoredMessageWithTheAppLockOnKeepsTheGenericBody() async throws {
+        let (delivered, fixture) = try await deliverWithSettings(
+            previews: true, appLock: true, appStoresFirst: true
+        )
+        defer { fixture.bob.remove() }
+
+        assertGenericAndRouted(delivered)
+    }
+
+    /// MSGR-4.27-IOS: selection happens before notification ownership is acquired. Text allowed at selection must
+    /// not survive a privacy change while another process holds that ownership.
+    func testTurningPreviewsOffDuringTheAppStoredRewritesLockWaitHidesText() async throws {
+        try await assertPrivacyChangeDuringOwnershipWait(previews: false, appLock: false)
+    }
+
+    func testEnablingAppLockDuringTheAppStoredRewritesLockWaitHidesText() async throws {
+        try await assertPrivacyChangeDuringOwnershipWait(previews: true, appLock: true)
+    }
+
+    func testUnreadableSettingsAfterTheAppStoredRewritesLockWaitHideText() async throws {
+        try await assertPrivacyChangeDuringOwnershipWait(previews: true, appLock: false, breakPreferences: true)
+    }
+
+    private func assertPrivacyChangeDuringOwnershipWait(
+        previews: Bool,
+        appLock: Bool,
+        breakPreferences: Bool = false
+    ) async throws {
+        let fixture = try await VoIPPushFixture()
+        defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
+        let conversation = try harness.titleConversation("Mara")
+        try await fixture.serve([fixture.sealedText(secret)])
+        try fixture.serve([])
+        let notifier = RecordingNotifier()
+        let app = harness.appDelivery(notifier: notifier, previews: true, appLock: false)
+        _ = try await app.handlePush(presentedRemotely: true)
+        let messageID = try XCTUnwrap(fixture.messages.snapshot(conversationID: conversation).messages.last?.id)
+        let owner = fixture.messages.makeNotificationLock()
+        defer { owner.release() }
+        let acquired = await owner.acquire(timeout: .zero)
+        XCTAssertTrue(acquired)
+        let selected = expectation(description: "the extension selected the app-stored message before ownership")
+        let handed = expectation(description: "the extension delivered after ownership and privacy changed")
+        var environment = harness.environment
+        environment.announcementSelected = { id in
+            XCTAssertEqual(id, messageID)
+            selected.fulfill()
+        }
+        let core = NotificationServiceCore(environment: environment)
+        let contents = DeliveredContent()
+        core.didReceive(NotificationServiceHarness.request(userInfo: NotificationServiceHarness.relayPayload)) {
+            contents.set($0)
+            handed.fulfill()
+        }
+        await fulfillment(of: [selected], timeout: 5)
+
+        do {
+            if breakPreferences {
+                try await fixture.bob.database.queue.write { db in try db.execute(sql: "DROP TABLE preferences") }
+            } else {
+                try harness.storeSettings(previews: previews, appLock: appLock)
+            }
+        } catch {
+            owner.release()
+            await fulfillment(of: [handed], timeout: 5)
+            throw error
+        }
+        owner.release()
+        await fulfillment(of: [handed], timeout: 5)
+        let content = try XCTUnwrap(contents.contents.first)
+
+        XCTAssertEqual(contents.contents.count, 1)
+        XCTAssertTrue(notifier.messageIDs.isEmpty)
+        assertGenericAndRouted(content)
+        XCTAssertEqual(content.userInfo[NotificationPayload.localMessageIDKey] as? String, messageID)
+        XCTAssertTrue(try fixture.messages.wasExtensionNotified(messageID: messageID))
     }
 
     /// With the text hidden (App lock on), the newest stored message names the notification and its tap route — never

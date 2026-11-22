@@ -49,6 +49,11 @@ final class RecordingNotifier: NewMessageNotifying, @unchecked Sendable {
     private var bodies: [String?] = []
     private var routed: [String] = []
     private var quiet: [Bool] = []
+    private var withdrawn: [String] = []
+
+    var withdrawnMessageIDs: [String] {
+        lock.withLock { withdrawn }
+    }
 
     /// Whether each notification was asked to post without a sound (MSGR-4.24-IOS: an alert wake's later banners).
     var silents: [Bool] {
@@ -68,13 +73,19 @@ final class RecordingNotifier: NewMessageNotifying, @unchecked Sendable {
         lock.withLock { bodies }
     }
 
-    func notify(title: String, preview: String?, messageID: String, silent: Bool) async {
+    @discardableResult
+    func notify(title: String, preview: String?, messageID: String, silent: Bool) async -> Bool {
         lock.withLock {
             shown.append(title)
             bodies.append(preview)
             routed.append(messageID)
             quiet.append(silent)
         }
+        return true
+    }
+
+    func withdraw(messageID: String) {
+        lock.withLock { withdrawn.append(messageID) }
     }
 }
 
