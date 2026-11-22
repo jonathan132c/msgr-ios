@@ -2,8 +2,8 @@ import MsgrDesign
 import SwiftUI
 
 /// Stories.dc.html, backed by the same encrypted store live receipt writes. A row opens the full-screen story viewer
-/// (MSGR-23.12-IOS); New text story and the My story card open the text-story composer (MSGR-23.14-IOS). New photo
-/// story stays disabled until the photo-and-video piece enables it, opening on Photo.
+/// (MSGR-23.12-IOS); New text story and the My story card open the story composer on Text (MSGR-23.14-IOS), New photo
+/// story opens it on Photo (MSGR-23.9-IOS).
 public struct StoriesView: View {
     private let model: StoriesModel?
 
@@ -78,23 +78,22 @@ public struct StoriesView: View {
             Spacer(minLength: 0)
             HStack(spacing: StoriesStyle.buttonGap) {
                 composeButton("New text story", symbol: "textformat") { model?.openComposer() }
-                composeButton("New photo story", symbol: "camera", action: nil)
+                composeButton("New photo story", symbol: "camera") { model?.openComposer(on: .photo) }
             }
         }
         .padding(.horizontal, StoriesStyle.screenPadding)
         .frame(minHeight: StoriesStyle.headerHeight)
     }
 
-    /// A nil `action` draws the button disabled.
-    private func composeButton(_ label: String, symbol: String, action: (() -> Void)?) -> some View {
-        Button { action?() } label: {
+    private func composeButton(_ label: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Image(systemName: symbol).resizable().scaledToFit()
                 .frame(width: StoriesStyle.iconSize, height: StoriesStyle.iconSize)
                 .foregroundStyle(StoriesStyle.foreground)
                 .frame(width: StoriesStyle.buttonSize, height: StoriesStyle.buttonSize)
                 .background(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
         }
-        .buttonStyle(.plain).disabled(action == nil)
+        .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 

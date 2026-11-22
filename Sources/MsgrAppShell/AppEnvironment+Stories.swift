@@ -18,8 +18,9 @@ extension AppEnvironment {
         return Int64(Date().timeIntervalSince1970 * 1000)
     }
 
-    /// The Stories tab, its viewer and its text-story composer (MSGR-23.14-IOS); `credential` authenticates the
-    /// viewer's photo / video downloads, its replies and the composer's posts.
+    /// The Stories tab, its viewer and its story composer (MSGR-23.14-IOS; photo / video, MSGR-23.9-IOS); `credential`
+    /// authenticates the viewer's photo / video downloads, its replies and the composer's posts and uploads. A DEBUG
+    /// UI-test launch with `-msgr-ui-test-story-media` replaces the composer's PhotosPicker (`UITestStoryPickedMedia`).
     @MainActor
     func makeStories(credential: DeviceCredential? = nil) -> StoriesModel {
         let database = database
@@ -54,6 +55,7 @@ extension AppEnvironment {
             if UITestLaunchMode.storiesRequested {
                 stories.viewerAccessory = { AnyView(UITestStoryViewerProbe(model: $0)) }
             }
+            stories.composerMediaSource = UITestStoryPickedMedia.source(mode: UITestStoryPickedMedia.mode())
         #endif
         return stories
     }

@@ -177,11 +177,15 @@ struct StoryComposerScreen {
 
     let app: XCUIApplication
 
-    /// Launches registered with the Stories fixture on the Stories tab; `postOutcome` scripts the recorder.
-    static func openStoriesTab(postOutcome: String? = nil) -> XCUIApplication {
+    /// Launches registered with the Stories fixture on the Stories tab; `postOutcome` scripts the recorder and
+    /// `media` (MSGR-23.9-IOS) the fixture the pick button picks instead of the system picker.
+    static func openStoriesTab(postOutcome: String? = nil, media: String? = nil) -> XCUIApplication {
         var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-stories"]
         if let postOutcome {
             arguments += ["-msgr-ui-test-story-post", postOutcome]
+        }
+        if let media {
+            arguments += ["-msgr-ui-test-story-media", media]
         }
         let app = MsgrLaunch.app(arguments: arguments)
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard))
@@ -250,6 +254,13 @@ struct StoryComposerScreen {
         XCTAssertTrue(tab.exists)
         XCTAssertEqual(tab.label, "Text")
         XCTAssertTrue(tab.isSelected, "the Text tab is selected")
+        // MSGR-23.9-IOS: Photo and Video sit beside Text, unselected.
+        for (id, label) in [("photo", "Photo"), ("video", "Video")] {
+            let segment = app.buttons["story-composer-tab-\(id)"]
+            XCTAssertTrue(segment.exists, label)
+            XCTAssertEqual(segment.label, label)
+            XCTAssertFalse(segment.isSelected, "\(label) is not selected")
+        }
         XCTAssertTrue(field.exists, "the Text canvas")
         XCTAssertEqual(app.buttons["story-composer-font"].label, "Font style")
         XCTAssertEqual(app.buttons["story-composer-add-link"].label, "Add link")

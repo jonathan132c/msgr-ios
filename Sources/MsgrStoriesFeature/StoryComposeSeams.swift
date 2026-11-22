@@ -1,6 +1,13 @@
 import Foundation
 import MsgrStorage
 
+/// The composer's header segments (MSGR-23.9-IOS adds Photo and Video beside MSGR-23.14-IOS's Text).
+public enum StoryComposerTab: String, Equatable, Hashable, Sendable, CaseIterable {
+    case text
+    case photo
+    case video
+}
+
 /// Who a story goes to (the Send to card): My story (MSGR-23.14-IOS), one group (MSGR-23.15-IOS), named by its group
 /// id, or one custom list (MSGR-23.16-IOS), named by its local list id.
 public enum StoryAudience: Equatable, Hashable, Sendable {
@@ -24,8 +31,39 @@ public struct StoryListPerson: Equatable, Hashable, Sendable, Identifiable {
     }
 }
 
+/// A photo or video the composer's Photo / Video tab picked (MSGR-23.9-IOS), as plain data: the bytes in memory (a
+/// photo) or a protected temporary file (a video), its declared type and, for a video, its length. Nothing here is
+/// stripped — the shell's send path (MsgrProtocol) removes image metadata before anything is sealed.
+public struct StoryMedia: Equatable, Sendable {
+    public enum Kind: Equatable, Sendable {
+        case photo
+        case video
+    }
+
+    public enum Content: Equatable, Sendable {
+        case data(Data)
+        case file(URL)
+    }
+
+    public let kind: Kind
+    public let content: Content
+    /// e.g. `image/jpeg`, `video/quicktime`.
+    public let contentType: String
+    /// A video's length in milliseconds; nil for a photo.
+    public let durationMilliseconds: Int64?
+
+    public init(kind: Kind, content: Content, contentType: String, durationMilliseconds: Int64? = nil) {
+        self.kind = kind
+        self.content = content
+        self.contentType = contentType
+        self.durationMilliseconds = durationMilliseconds
+    }
+}
+
 /// What the composer asks the shell to post (MSGR-23.14-IOS): the text story's wire values, unvalidated here beyond
 /// the composer's own rules — the send path re-validates them (`ContentDocument.Story`) — and its audience.
+/// MSGR-23.9-IOS: a photo / video story carries `media` (and an optional `caption`) instead; the shell then posts the
+/// media and ignores the text fields.
 public struct StoryComposePayload: Equatable, Sendable {
     public let body: String
     /// A `StoryRules.backgrounds` wire id, e.g. `#3E6B14`.
@@ -36,13 +74,27 @@ public struct StoryComposePayload: Equatable, Sendable {
     public let link: String?
     /// The Send to card's selection; My story unless a group or a custom list was chosen.
     public let audience: StoryAudience
+    /// The picked photo or video (MSGR-23.9-IOS); nil for a text story.
+    public let media: StoryMedia?
+    /// The media's caption, at most `StoryRules.maxCaptionLength` characters; nil when blank or for a text story.
+    public let caption: String?
 
-    public init(body: String, background: String, font: String, link: String?, audience: StoryAudience = .myStory) {
+    public init(
+        body: String,
+        background: String,
+        font: String,
+        link: String?,
+        audience: StoryAudience = .myStory,
+        media: StoryMedia? = nil,
+        caption: String? = nil
+    ) {
         self.body = body
         self.background = background
         self.font = font
         self.link = link
         self.audience = audience
+        self.media = media
+        self.caption = caption
     }
 }
 

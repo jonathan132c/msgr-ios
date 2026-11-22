@@ -9,6 +9,15 @@ public enum StoryRules {
     public static let fonts: Set<String> = ["display", "body", "mono"]
     /// The longest text-story body the composer accepts, in characters (MSGR-23.14-IOS, StoryCompose.dc.html).
     public static let maxBodyLength = 700
+    /// The longest photo / video story caption the composer accepts, in characters (MSGR-23.9-IOS).
+    public static let maxCaptionLength = 200
+    /// The longest video a story may carry, in milliseconds (MSGR-23.9-IOS): exactly 30 s is accepted, more is not.
+    public static let maxVideoMilliseconds: Int64 = 30000
+
+    /// Whether a video of `milliseconds` fits a story (`maxVideoMilliseconds` inclusive); a negative length never does.
+    public static func isAcceptedVideo(milliseconds: Int64) -> Bool {
+        milliseconds >= 0 && milliseconds <= maxVideoMilliseconds
+    }
 
     public static func expiry(timestamp: Int64, receivedAt: Int64) -> Int64? {
         guard timestamp >= 0, receivedAt >= 0 else { return nil }

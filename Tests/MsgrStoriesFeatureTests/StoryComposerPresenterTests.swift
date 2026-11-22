@@ -53,4 +53,18 @@ final class StoryComposerPresenterTests: XCTestCase {
         XCTAssertEqual(Set(StoryComposerPresenter.swatches.map(\.id)), StoryRules.backgrounds)
         XCTAssertEqual(StoryComposerPresenter.swatches.first?.id, StoryComposerModel.defaultBackground)
     }
+
+    /// MSGR-23.9-IOS: the three segments in the artboard's order and the photo / video copy.
+    func testThePhotoAndVideoCopy() {
+        XCTAssertEqual(StoryComposerTab.allCases.map(StoryComposerPresenter.tabTitle), ["Text", "Photo", "Video"])
+        XCTAssertEqual(
+            StoryComposerTab.allCases.map(StoryComposerPresenter.tabIdentifier),
+            ["story-composer-tab-text", "story-composer-tab-photo", "story-composer-tab-video"]
+        )
+        XCTAssertEqual(StoryComposerPresenter.videoTooLong, "Videos can be up to 30 seconds")
+        XCTAssertEqual(StoryComposerPresenter.choosePhoto, "Choose a photo")
+        XCTAssertEqual(StoryComposerPresenter.chooseVideo, "Choose a video")
+        XCTAssertEqual(StoryComposerPresenter.captionPlaceholder, "Add a caption")
+        XCTAssertEqual(StoryComposerPresenter.videoMuted, "muted")
+    }
 }

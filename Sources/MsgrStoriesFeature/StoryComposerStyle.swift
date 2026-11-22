@@ -44,6 +44,12 @@ enum StoryComposerStyle {
     static let swatchRingRadius = Metric.swatchRadius + swatchRingOutset
     /// Nothing tappable is ever shorter than this (Cancel, the segmented control, Post).
     static let minHitTarget = MsgrMetric.minHitTarget
+    /// How far a segment's tap area reaches above and below the segmented pill (MSGR-23.9-IOS), so each of the three
+    /// segments is at least `minHitTarget` tall while the pill keeps the artboard's size.
+    static let segmentHitOutset = max(
+        0,
+        (minHitTarget - Metric.segmentTextSize - 2 * Metric.segmentVerticalPadding - 2 * Metric.segmentedPadding) / 2
+    )
 
     // MARK: Fonts
 
@@ -91,5 +97,32 @@ enum StoryComposerStyle {
 
     static var errorFont: Font {
         MsgrFont.scaled(MsgrFont.bodyMedium, size: Metric.errorTextSize)
+    }
+
+    // MARK: Photo / Video (MSGR-23.9-IOS)
+
+    /// The selected segment's text; the others are muted (the artboard's `color: var(--muted)`, no fill).
+    static func segmentForeground(selected: Bool) -> Color {
+        selected ? foreground : muted
+    }
+
+    /// The selected segment's fill (`raised`); the others have none.
+    static func segmentFill(selected: Bool) -> Color {
+        selected ? raised : .clear
+    }
+
+    /// The Photo / Video canvas behind the media (the viewer's stage, so a letterboxed photo reads like a story).
+    static let mediaCanvasFill = MsgrColor.storyStage
+
+    static var pickFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: Metric.pickTextSize)
+    }
+
+    static var captionFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyMedium, size: Metric.captionTextSize)
+    }
+
+    static var mediaErrorFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyMedium, size: Metric.mediaErrorTextSize)
     }
 }

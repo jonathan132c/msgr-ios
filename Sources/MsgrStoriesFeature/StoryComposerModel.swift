@@ -3,15 +3,17 @@ import MsgrCore
 import MsgrStorage
 import Observation
 
-/// The text-story composer (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS): what is typed, the font, background
-/// and optional link, the Send to selection (My story, one group, MSGR-23.15-IOS, or one custom list, MSGR-23.16-IOS),
-/// and the post / discard flow. It posts ONLY through `StoryComposeSeams.post` and lists groups and custom lists ONLY
-/// through `StoryComposeSeams.groups` / `lists`.
+/// The story composer (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS): what is typed, the font, background and
+/// optional link, the Send to selection (My story, one group, MSGR-23.15-IOS, or one custom list, MSGR-23.16-IOS), the
+/// Photo / Video tabs' picked media and caption (MSGR-23.9-IOS, StoryComposerModel+Media.swift), and the post /
+/// discard flow. It posts ONLY through `StoryComposeSeams.post` and lists groups and custom lists ONLY through
+/// `StoryComposeSeams.groups` / `lists`.
 ///
-/// Invariants: the text never holds more than `StoryRules.maxBodyLength` characters; Post is possible only while the
-/// text is not blank and no post is in flight; a failed post keeps text, font, background and link and shows
-/// "Couldn't post. Check your connection."; only a successful post or Discard close the composer, and Cancel with
-/// content asks first ("Discard this story?").
+/// Invariants: the text never holds more than `StoryRules.maxBodyLength` characters and a caption never more than
+/// `StoryRules.maxCaptionLength`; Post is possible only while no post is in flight and — on the Text tab — the text is
+/// not blank or — on Photo / Video — media is picked; a failed post keeps text, font, background, link and media and
+/// shows "Couldn't post. Check your connection."; only a successful post or Discard close the composer, and Cancel with
+/// content (text or picked media) asks first ("Discard this story?").
 @MainActor
 @Observable
 public final class StoryComposerModel: Identifiable {
@@ -41,16 +43,41 @@ public final class StoryComposerModel: Identifiable {
     public internal(set) var lists: [StoryListAudience] = []
     /// The New custom list editor while it is up (MSGR-23.16-IOS, StoryComposerModel+Lists.swift).
     public var listEditor: StoryListEditorModel?
+    /// The selected header segment (MSGR-23.9-IOS); Text unless the composer was opened on Photo or Video.
+    public internal(set) var tab: StoryComposerTab
+    /// The Photo / Video tab's picked media (MSGR-23.9-IOS); released by Discard, a tab change and a successful post.
+    public internal(set) var pickedMedia: StoryMedia?
+    /// The media's caption, cut to `StoryRules.maxCaptionLength` characters (MSGR-23.9-IOS).
+    public internal(set) var caption = ""
+    /// "Videos can be up to 30 seconds" after a refused video, until the next accepted pick (MSGR-23.9-IOS).
+    public internal(set) var mediaError: String?
+    /// The Photo / Video picker is up (MSGR-23.9-IOS).
+    public var isPickingMedia = false
+    #if DEBUG
+        /// DEBUG builds only: a UI-test launch's stand-in for the PhotosPicker (`StoriesModel.composerMediaSource`).
+        @ObservationIgnored var uiTestMediaSource: (@MainActor (StoryComposerTab) -> StoryMedia?)?
+    #endif
     @ObservationIgnored let seams: StoryComposeSeams
     @ObservationIgnored private let onClose: @MainActor () -> Void
 
-    public init(seams: StoryComposeSeams, onClose: @escaping @MainActor () -> Void = {}) {
+    public init(
+        seams: StoryComposeSeams,
+        initialTab: StoryComposerTab = .text,
+        onClose: @escaping @MainActor () -> Void = {}
+    ) {
         self.seams = seams
+        tab = initialTab
         self.onClose = onClose
     }
 
+    /// Text tab: non-blank text. Photo / Video tab: picked media, even with blank text (MSGR-23.9-IOS).
     public var canPost: Bool {
-        !isPosting && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard !isPosting else { return false }
+        return tab == .text ? !isTextBlank : pickedMedia != nil
+    }
+
+    var isTextBlank: Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// The typed text, cut to `StoryRules.maxBodyLength` characters; returns what was kept.
@@ -110,18 +137,21 @@ public final class StoryComposerModel: Identifiable {
         audience = selected
     }
 
-    /// Posts the story to the selected audience; success closes the composer, failure keeps everything (the selection
-    /// included) and shows the failure line.
+    /// Posts the story to the selected audience — the text, or on Photo / Video the picked media and its caption;
+    /// success closes the composer, failure keeps everything (the selection included) and shows the failure line.
     public func post() async {
         guard canPost else { return }
         isPosting = true
         postFailed = false
+        let isMedia = tab != .text
         let payload = StoryComposePayload(
-            body: text, background: background, font: font, link: link, audience: audience
+            body: text, background: background, font: font, link: link, audience: audience,
+            media: isMedia ? pickedMedia : nil, caption: isMedia ? postedCaption : nil
         )
         do {
             try await seams.post(payload)
             isPosting = false
+            releaseMedia()
             onClose()
         } catch {
             isPosting = false
@@ -129,10 +159,10 @@ public final class StoryComposerModel: Identifiable {
         }
     }
 
-    /// Cancel: closes at once when nothing was typed, else asks Discard this story?
+    /// Cancel: closes at once when nothing was typed or picked, else asks Discard this story?
     public func requestCancel() {
         guard !isPosting else { return }
-        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if isTextBlank, pickedMedia == nil {
             onClose()
         } else {
             isConfirmingDiscard = true
@@ -144,11 +174,12 @@ public final class StoryComposerModel: Identifiable {
         isConfirmingDiscard = false
     }
 
-    /// Discard: drops the story and closes.
+    /// Discard: drops the story — text, link, picked media and caption — and closes.
     public func discard() {
         isConfirmingDiscard = false
         text = ""
         link = nil
+        releaseMedia()
         onClose()
     }
 }
