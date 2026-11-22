@@ -63,12 +63,10 @@ public struct StoryViewerView: View {
                     pendingLink = nil
                     model.openLink(prompted)
                 }
-                .accessibilityIdentifier("story-viewer-link-open")
                 Button(StoryViewerPresenter.cancel, role: .cancel) {
                     pendingLink = nil
                     model.setConfirmingLink(false)
                 }
-                .accessibilityIdentifier("story-viewer-link-cancel")
             }
             .onChange(of: systemReduceMotion, initial: true) { _, system in
                 model.reducesMotion = StoryViewerMotion.isReduced(system: system)
