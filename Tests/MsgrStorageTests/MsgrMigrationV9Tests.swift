@@ -115,13 +115,12 @@ final class MsgrMigrationV9Tests: XCTestCase {
         // Launch 1: the production open (migrates to v9) and the launch-time key creation.
         let first = try MsgrDatabase.open(at: url, keychain: keychain)
         XCTAssertEqual(first.migrationsAppliedAtOpen, [
-            "v9_disappearing", "v9_attachments", "v10_groups", "v11_group_confirmation",
-            "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
-            "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
-            "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
-            "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
-            "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies", "v23_story_lists",
-            "v21_notification_lookup",
+            "v9_disappearing", "v9_attachments", "v10_groups", "v11_group_confirmation", "v9_profiles", "v9_discovery",
+            "v10_discoverability_intent", "v10_interactions_requests", "v12_message_previews", "v13_backups",
+            "v14_link_previews", "v13_call_history", "v15_folder_index", "v16_profile_versions", "v16_account_state",
+            "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted", "v19_backup_last_success",
+            "v20_nicknames", "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies",
+            "v23_story_lists", "v21_notification_lookup",
         ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
