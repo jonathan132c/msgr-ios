@@ -14,7 +14,6 @@ import XCTest
 final class StoryMediaPostWiringTests: XCTestCase {
     private var authorKeys: ShellFixture?
     private static let mara = StoriesFixture.mara
-    private static let clip = Data("a short clip".utf8)
     private static let objectID = "7d0c7d6e-6a49-4f3b-9b6f-0d1e2f3a4b5c"
 
     override func tearDown() async throws {
@@ -91,9 +90,11 @@ final class StoryMediaPostWiringTests: XCTestCase {
         )
     }
 
-    private func pickClip(_ model: StoryComposerModel) {
+    /// Picks a real 12 s-claimed movie: the production sender re-muxes it without metadata before the upload.
+    private func pickClip(_ model: StoryComposerModel) async throws {
+        let clip = try await StoryMovieFixture.movie()
         XCTAssertTrue(model.pick(StoryMedia(
-            kind: .video, content: .data(Self.clip), contentType: "video/mp4", durationMilliseconds: 12000
+            kind: .video, content: .data(clip), contentType: "video/mp4", durationMilliseconds: 12000
         )))
     }
 
@@ -110,7 +111,7 @@ final class StoryMediaPostWiringTests: XCTestCase {
         try await serve(shell)
         var closed = false
         let model = composer(shell) { closed = true }
-        pickClip(model)
+        try await pickClip(model)
         model.updateCaption("Moving day")
 
         await model.post()
@@ -131,7 +132,7 @@ final class StoryMediaPostWiringTests: XCTestCase {
         await model.loadLists()
         let list = try XCTUnwrap(model.lists.first)
         model.selectAudience(.list(id: list.id))
-        pickClip(model)
+        try await pickClip(model)
 
         await model.post()
 
@@ -147,7 +148,7 @@ final class StoryMediaPostWiringTests: XCTestCase {
         let model = composer(shell) {}
         await model.loadGroups()
         model.selectAudience(.group(id: StoriesFixture.group))
-        pickClip(model)
+        try await pickClip(model)
 
         await model.post()
 
@@ -166,7 +167,7 @@ final class StoryMediaPostWiringTests: XCTestCase {
         try await serve(shell, objectStatus: 500)
         var closed = false
         let model = composer(shell) { closed = true }
-        pickClip(model)
+        try await pickClip(model)
 
         await model.post()
 

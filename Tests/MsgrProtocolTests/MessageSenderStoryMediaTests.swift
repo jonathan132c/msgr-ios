@@ -1,3 +1,4 @@
+import AVFoundation
 import CryptoKit
 import Foundation
 import ImageIO
@@ -59,10 +60,22 @@ final class MessageSenderStoryMediaTests: XCTestCase {
         )
     }
 
-    private static func videoSource(milliseconds: Int64?) -> OutgoingAttachmentSource {
+    /// Bytes that only claim to be a video: enough for the refusals decided before any upload.
+    private static func claimedVideo(milliseconds: Int64?) -> OutgoingAttachmentSource {
         OutgoingAttachmentSource(
             content: .data(Data("a short clip".utf8)), contentType: "video/mp4", fileName: nil,
             durationMs: milliseconds, viewOnce: false
+        )
+    }
+
+    /// An accepted length over bytes that are not a movie, so its metadata cannot be stripped.
+    private static let notAMovie = claimedVideo(milliseconds: 1000)
+
+    /// A real movie (no location) the send path can strip and upload.
+    private func videoSource(milliseconds: Int64?) async throws -> OutgoingAttachmentSource {
+        let movie = try await StoryMovieFixture.movie(in: XCTUnwrap(directory), location: nil)
+        return OutgoingAttachmentSource(
+            content: .data(movie), contentType: "video/mp4", fileName: nil, durationMs: milliseconds, viewOnce: false
         )
     }
 
@@ -130,6 +143,45 @@ final class MessageSenderStoryMediaTests: XCTestCase {
         XCTAssertNil(ciphertext.range(of: original.prefix(64)), "plaintext reached the object store")
     }
 
+    /// A library video carries its QuickTime location; the story send path must upload the movie without it.
+    func testTheUploadedVideoHasNoLocationMetadata() async throws {
+        let scene = try await scene()
+        let root = try XCTUnwrap(directory)
+        let original = try await StoryMovieFixture.movie(in: root)
+        let marker = Data(StoryMovieFixture.location.utf8)
+        XCTAssertNotNil(original.range(of: marker), "the fixture must carry its location, or this passes vacuously")
+        let id = scriptUpload(scene.rose, plaintextCount: original.count)
+        let source = OutgoingAttachmentSource(
+            content: .data(original), contentType: "video/quicktime", fileName: nil, durationMs: 300, viewOnce: false
+        )
+
+        try await scene.sender.sendMediaStory(source, caption: nil)
+
+        let put = try XCTUnwrap(scene.rose.server.requests("PUT \(AttachmentFixture.objectPath(id))").first)
+        let file = try XCTUnwrap(story(from: scene.rose, to: scene.peers[0]).attachment)
+        let uploaded = try AttachmentCipher.open(XCTUnwrap(put.httpBody), key: file.key, nonce: file.nonce)
+        XCTAssertNil(uploaded.range(of: marker), "the uploaded movie kept its location")
+        XCTAssertNil(uploaded.range(of: Data("location.ISO6709".utf8)), "the uploaded movie kept a location key")
+        XCTAssertEqual(file.contentType, "video/quicktime")
+        XCTAssertEqual(file.duration, 300)
+        let copy = root.appendingPathComponent("uploaded.mov", isDirectory: false)
+        try uploaded.write(to: copy)
+        let tracks = try await AVURLAsset(url: copy).loadTracks(withMediaType: .video)
+        XCTAssertEqual(tracks.count, 1, "the uploaded movie still plays: its video track is intact")
+    }
+
+    func testBytesThatAreNotAMovieAreRefusedBeforeAnyRequest() async throws {
+        let scene = try await scene()
+        let before = scene.rose.server.requests.count
+        do throws(MessageSendFailure) {
+            try await scene.sender.sendMediaStory(Self.notAMovie, caption: nil)
+            XCTFail("bytes whose metadata could not be stripped were uploaded")
+        } catch {
+            XCTAssertEqual(error, .attachmentUploadFailed)
+        }
+        XCTAssertEqual(scene.rose.server.requests.count, before, "a request left for an unstrippable video")
+    }
+
     // MARK: - AC2: one upload, the same pointer to every recipient
 
     func testAPhotoStoryUploadsOnceAndEveryRecipientGetsTheSamePointer() async throws {
@@ -163,11 +215,10 @@ final class MessageSenderStoryMediaTests: XCTestCase {
         let scene = try await scene()
         let lists = StoryListStore(database: scene.rose.database)
         let list = try lists.createList(name: "Close friends", acis: [scene.peers[0].aci, scene.peers[1].aci])
-        let id = scriptUpload(scene.rose, plaintextCount: Data("a short clip".utf8).count)
+        let video = try await videoSource(milliseconds: 12000)
+        let id = scriptUpload(scene.rose, plaintextCount: 0)
 
-        try await scene.sender.sendListMediaStory(
-            Self.videoSource(milliseconds: 12000), caption: "Clip", listID: list.id, lists: lists
-        )
+        try await scene.sender.sendListMediaStory(video, caption: "Clip", listID: list.id, lists: lists)
 
         XCTAssertEqual(scene.rose.server.requests(AttachmentFixture.uploadURLRoute).count, 1)
         let first = try XCTUnwrap(story(from: scene.rose, to: scene.peers[0]).attachment)
@@ -186,7 +237,7 @@ final class MessageSenderStoryMediaTests: XCTestCase {
         let before = scene.rose.server.requests.count
         for length in [Int64(30001), 31000, nil] {
             do throws(MessageSendFailure) {
-                try await scene.sender.sendMediaStory(Self.videoSource(milliseconds: length), caption: nil)
+                try await scene.sender.sendMediaStory(Self.claimedVideo(milliseconds: length), caption: nil)
                 XCTFail("a \(String(describing: length)) ms video was posted")
             } catch {
                 XCTAssertEqual(error, .invalidStory)
@@ -197,9 +248,10 @@ final class MessageSenderStoryMediaTests: XCTestCase {
 
     func testAThirtySecondVideoIsPosted() async throws {
         let scene = try await scene()
-        scriptUpload(scene.rose, plaintextCount: Data("a short clip".utf8).count)
+        let video = try await videoSource(milliseconds: 30000)
+        scriptUpload(scene.rose, plaintextCount: 0)
 
-        try await scene.sender.sendMediaStory(Self.videoSource(milliseconds: 30000), caption: nil)
+        try await scene.sender.sendMediaStory(video, caption: nil)
 
         XCTAssertEqual(try story(from: scene.rose, to: scene.peers[0]).attachment?.duration, 30000)
     }
@@ -209,7 +261,7 @@ final class MessageSenderStoryMediaTests: XCTestCase {
         let before = scene.rose.server.requests.count
         do throws(MessageSendFailure) {
             try await scene.sender.sendMediaStory(
-                Self.videoSource(milliseconds: 1000), caption: String(repeating: "a", count: 201)
+                Self.claimedVideo(milliseconds: 1000), caption: String(repeating: "a", count: 201)
             )
             XCTFail("a 201-character caption was posted")
         } catch {
@@ -223,7 +275,7 @@ final class MessageSenderStoryMediaTests: XCTestCase {
         let before = scene.rose.server.requests.count
         do throws(MessageSendFailure) {
             try await scene.sender.sendListMediaStory(
-                Self.videoSource(milliseconds: 1000), caption: nil, listID: "missing",
+                Self.claimedVideo(milliseconds: 1000), caption: nil, listID: "missing",
                 lists: StoryListStore(database: scene.rose.database)
             )
             XCTFail("a story went to an unknown list")
@@ -247,12 +299,11 @@ final class MessageSenderStoryMediaTests: XCTestCase {
             transport: URLSessionAttachmentTransport(session: alice.server.session),
             attachmentStore: AttachmentFixture.store(for: alice, root: root)
         )
-        let id = scriptUpload(alice, plaintextCount: Data("a short clip".utf8).count)
+        let video = try await videoSource(milliseconds: 5000)
+        let id = scriptUpload(alice, plaintextCount: 0)
         let batchesBefore = alice.server.requests(group.putGroupMessages).count
 
-        try await sender.sendGroupMediaStory(
-            Self.videoSource(milliseconds: 5000), caption: nil, groupID: group.id, groups: group.alice.groups
-        )
+        try await sender.sendGroupMediaStory(video, caption: nil, groupID: group.id, groups: group.alice.groups)
 
         XCTAssertEqual(alice.server.requests(AttachmentFixture.uploadURLRoute).count, 1)
         XCTAssertEqual(alice.server.requests("PUT \(AttachmentFixture.objectPath(id))").count, 1)

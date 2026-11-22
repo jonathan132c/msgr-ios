@@ -1,4 +1,5 @@
 import AVFoundation
+import MsgrCore
 import MsgrDesign
 import SwiftUI
 #if os(iOS)
@@ -23,9 +24,15 @@ struct StoryComposerMediaCanvas: View {
                     .clipShape(RoundedRectangle(cornerRadius: Metric.canvasRadius))
                 VStack {
                     Spacer(minLength: 0)
+                    mediaErrorLine
                     captionField
                 }
                 pickTool(media.kind)
+                if model.isLoadingMedia {
+                    loadingIndicator
+                }
+            } else if model.isLoadingMedia {
+                loadingIndicator
             } else {
                 pickButton
             }
@@ -38,7 +45,7 @@ struct StoryComposerMediaCanvas: View {
     @ViewBuilder private func preview(_ media: StoryMedia) -> some View {
         switch (media.kind, media.content) {
         case let (.photo, .data(data)):
-            StoryComposerPhoto(data: data)
+            StoryComposerPhoto(data: data) { model.photoUndecodable(media) }
         case let (.photo, .file(url)):
             StoryPhotoStage(url: url).accessibilityIdentifier("story-composer-photo")
         case let (.video, .file(url)):
@@ -69,14 +76,28 @@ struct StoryComposerMediaCanvas: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("story-composer-pick")
-            if let error = model.mediaError {
-                Text(error)
-                    .font(Style.mediaErrorFont).foregroundStyle(Style.warn)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("story-composer-media-error")
-            }
+            mediaErrorLine
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// "Videos can be up to 30 seconds", "Couldn't load that item…" or "Couldn't show that photo…", when set.
+    @ViewBuilder private var mediaErrorLine: some View {
+        if let error = model.mediaError {
+            Text(error)
+                .font(Style.mediaErrorFont).foregroundStyle(Style.warn)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("story-composer-media-error")
+        }
+    }
+
+    /// A picked item still loading (a movie being measured and copied).
+    private var loadingIndicator: some View {
+        ProgressView()
+            .tint(Style.canvasText)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityLabel(StoryComposerPresenter.mediaLoading)
+            .accessibilityIdentifier("story-composer-media-loading")
     }
 
     private func pickTool(_ kind: StoryMedia.Kind) -> some View {
@@ -115,9 +136,11 @@ struct StoryComposerMediaCanvas: View {
     }
 }
 
-/// The picked photo, decoded off the main actor through the bounded `StoryPhotoDecoder`, filling the canvas.
+/// The picked photo, decoded off the main actor through the bounded `StoryPhotoDecoder`, filling the canvas. Bytes the
+/// decoder refuses call `onUndecodable`, so the composer never keeps a photo it cannot show.
 private struct StoryComposerPhoto: View {
     let data: Data
+    let onUndecodable: @MainActor () -> Void
     @State private var image: Image?
 
     var body: some View {
@@ -136,7 +159,11 @@ private struct StoryComposerPhoto: View {
             .task(id: data) {
                 let decoded = await Task.detached(priority: .userInitiated) { StoryPhotoDecoder.decode(data) }.value
                 guard !Task.isCancelled else { return }
-                image = decoded.map { Image(decorative: $0.image, scale: 1) }
+                guard let decoded else {
+                    onUndecodable()
+                    return
+                }
+                image = Image(decorative: decoded.image, scale: 1)
             }
     }
 }
@@ -196,9 +223,12 @@ private struct StoryComposerVideoPreview: View {
                     guard let item else { return }
                     selection = nil
                     let kind: StoryMedia.Kind = model.tab == .video ? .video : .photo
+                    model.beginLoadingMedia()
                     Task {
-                        if let media = await StoryPickedMedia.load(item, kind: kind) {
-                            model.pick(media)
+                        switch await StoryPickedMedia.load(item, kind: kind) {
+                        case let .picked(media): model.pick(media)
+                        case .tooLong: model.refuseVideo()
+                        case .failed: model.mediaLoadFailed()
                         }
                     }
                 }
@@ -207,34 +237,50 @@ private struct StoryComposerVideoPreview: View {
 
     /// Loads a PhotosPicker item as `StoryMedia`.
     enum StoryPickedMedia {
-        static func load(_ item: PhotosPickerItem, kind: StoryMedia.Kind) async -> StoryMedia? {
+        enum Outcome {
+            case picked(StoryMedia)
+            /// A video over 30 s (or of unknown length), refused before anything was copied.
+            case tooLong
+            /// The transfer failed (iCloud media unavailable, a failed load).
+            case failed
+        }
+
+        static func load(_ item: PhotosPickerItem, kind: StoryMedia.Kind) async -> Outcome {
             let declared = item.supportedContentTypes.first?.preferredMIMEType
             switch kind {
             case .photo:
-                guard let data = try? await item.loadTransferable(type: Data.self) else { return nil }
-                return StoryMedia(kind: .photo, content: .data(data), contentType: declared ?? "image/jpeg")
+                guard let data = try? await item.loadTransferable(type: Data.self) else { return .failed }
+                return .picked(StoryMedia(kind: .photo, content: .data(data), contentType: declared ?? "image/jpeg"))
             case .video:
-                guard let movie = try? await item.loadTransferable(type: StoryPickedMovie.self) else { return nil }
-                let duration = try? await AVURLAsset(url: movie.url).load(.duration)
-                return StoryMedia(
+                guard let movie = try? await item.loadTransferable(type: StoryPickedMovie.self) else { return .failed }
+                guard let url = movie.url else { return .tooLong }
+                return .picked(StoryMedia(
                     kind: .video,
-                    content: .file(movie.url),
+                    content: .file(url),
                     contentType: declared ?? "video/quicktime",
-                    durationMilliseconds: duration.flatMap { StoryComposerModel.milliseconds(seconds: $0.seconds) }
-                )
+                    durationMilliseconds: movie.durationMilliseconds
+                ))
             }
         }
     }
 
-    /// A picked movie copied into a fresh temporary file under complete file protection; the model deletes it when the
-    /// media is released.
+    /// A picked movie. Its length is read from the picker's own file FIRST, and only a movie the 30 s rule accepts is
+    /// copied into a fresh temporary file under complete file protection (the model deletes it when the media is
+    /// released); a longer one, or one without a readable length, is never copied (`url` nil).
     struct StoryPickedMovie: Transferable {
-        let url: URL
+        let url: URL?
+        let durationMilliseconds: Int64?
 
         static var transferRepresentation: some TransferRepresentation {
             FileRepresentation(contentType: .movie) { movie in
-                SentTransferredFile(movie.url)
+                guard let url = movie.url else { throw CocoaError(.fileNoSuchFile) }
+                return SentTransferredFile(url)
             } importing: { received in
+                let duration = try? await AVURLAsset(url: received.file).load(.duration)
+                let length = duration.flatMap { StoryComposerModel.milliseconds(seconds: $0.seconds) }
+                guard let length, StoryRules.isAcceptedVideo(milliseconds: length) else {
+                    return StoryPickedMovie(url: nil, durationMilliseconds: length)
+                }
                 let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension
                 let copy = FileManager.default.temporaryDirectory
                     .appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
@@ -243,7 +289,7 @@ private struct StoryComposerVideoPreview: View {
                 try FileManager.default.setAttributes(
                     [.protectionKey: FileProtectionType.complete], ofItemAtPath: copy.path
                 )
-                return StoryPickedMovie(url: copy)
+                return StoryPickedMovie(url: copy, durationMilliseconds: length)
             }
         }
     }

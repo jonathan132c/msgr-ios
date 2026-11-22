@@ -64,8 +64,10 @@ public final class StoriesModel {
         @ObservationIgnored public var composerMediaSource: (@MainActor (StoryComposerTab) -> StoryMedia?)?
     #endif
 
-    /// The composer's cover was dismissed from outside it (the system, a binding reset): nothing is posted.
+    /// The composer's cover was dismissed from outside it (the system, a binding reset): nothing is posted, and its
+    /// picked media is released so a video's temporary copy is deleted (MSGR-23.9-IOS).
     public func closeComposer() {
+        composer?.closedFromOutside()
         composer = nil
     }
 

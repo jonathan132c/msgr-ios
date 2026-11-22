@@ -53,6 +53,11 @@ public final class StoryComposerModel: Identifiable {
     public internal(set) var mediaError: String?
     /// The Photo / Video picker is up (MSGR-23.9-IOS).
     public var isPickingMedia = false
+    /// A picked item is still loading (a movie being measured and copied); the canvas shows progress (MSGR-23.9-IOS).
+    public internal(set) var isLoadingMedia = false
+    /// The composer has closed — posted, discarded, cancelled or dismissed from outside. A pick that lands after this
+    /// (a picker load finishing late) is refused and its file deleted, so no plaintext copy outlives the compose.
+    @ObservationIgnored public internal(set) var isClosed = false
     #if DEBUG
         /// DEBUG builds only: a UI-test launch's stand-in for the PhotosPicker (`StoriesModel.composerMediaSource`).
         @ObservationIgnored var uiTestMediaSource: (@MainActor (StoryComposerTab) -> StoryMedia?)?
@@ -152,18 +157,31 @@ public final class StoryComposerModel: Identifiable {
             try await seams.post(payload)
             isPosting = false
             releaseMedia()
-            onClose()
+            close()
         } catch {
             isPosting = false
             postFailed = true
+            if isClosed {
+                // Dismissed from outside while posting: nobody can retry, so the media goes now.
+                releaseMedia()
+            }
         }
+    }
+
+    /// The composer's cover was dismissed from outside it (`StoriesModel.closeComposer`): nothing is posted and the
+    /// picked media is released — unless a post is in flight, which still reads it and releases it when it ends.
+    public func closedFromOutside() {
+        isClosed = true
+        isPickingMedia = false
+        guard !isPosting else { return }
+        releaseMedia()
     }
 
     /// Cancel: closes at once when nothing was typed or picked, else asks Discard this story?
     public func requestCancel() {
         guard !isPosting else { return }
         if isTextBlank, pickedMedia == nil {
-            onClose()
+            close()
         } else {
             isConfirmingDiscard = true
         }
@@ -180,6 +198,11 @@ public final class StoryComposerModel: Identifiable {
         text = ""
         link = nil
         releaseMedia()
+        close()
+    }
+
+    private func close() {
+        isClosed = true
         onClose()
     }
 }

@@ -62,6 +62,9 @@ final class StoryComposerPresenterTests: XCTestCase {
             ["story-composer-tab-text", "story-composer-tab-photo", "story-composer-tab-video"]
         )
         XCTAssertEqual(StoryComposerPresenter.videoTooLong, "Videos can be up to 30 seconds")
+        XCTAssertEqual(StoryComposerPresenter.mediaUnavailable, "Couldn't load that item. Try another.")
+        XCTAssertEqual(StoryComposerPresenter.photoUndecodable, "Couldn't show that photo. Try another.")
+        XCTAssertEqual(StoryComposerPresenter.mediaLoading, "Loading")
         XCTAssertEqual(StoryComposerPresenter.choosePhoto, "Choose a photo")
         XCTAssertEqual(StoryComposerPresenter.chooseVideo, "Choose a video")
         XCTAssertEqual(StoryComposerPresenter.captionPlaceholder, "Add a caption")

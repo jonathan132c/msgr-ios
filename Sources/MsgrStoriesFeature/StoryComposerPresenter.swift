@@ -80,6 +80,9 @@ enum StoryComposerPresenter {
     static let captionLabel = "Caption"
     static let captionPlaceholder = "Add a caption"
     static let videoTooLong = "Videos can be up to 30 seconds"
+    static let mediaUnavailable = "Couldn't load that item. Try another."
+    static let photoUndecodable = "Couldn't show that photo. Try another."
+    static let mediaLoading = "Loading"
 
     /// A header segment's label.
     static func tabTitle(_ tab: StoryComposerTab) -> String {

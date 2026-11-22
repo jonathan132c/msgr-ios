@@ -5,7 +5,9 @@ import MsgrStorage
 /// MSGR-23.9-IOS: photo and video stories. They reuse the owners they sit between rather than re-implementing either:
 /// - the media takes the MSGR-5.5-IOS attachment front half (`prepare`: every image re-encoded WITHOUT metadata by
 ///   `ImageMetadataStripper` — GPS / EXIF gone on this production path, so no UI path can skip it — or a GIF by
-///   `GIFSanitizer`; the sealed-size cap before any request; a fresh `AttachmentCipher` key and nonce; ONE
+///   `GIFSanitizer`; every video re-muxed WITHOUT its container metadata, QuickTime location included, by
+///   `VideoMetadataStripper`, and refused when it cannot be; the sealed-size cap before any request; a fresh
+///   `AttachmentCipher` key and nonce; ONE
 ///   `POST /attachments/upload-url` + PUT of only the ciphertext via `upload(_:through:key:nonce:)`), with no
 ///   conversation row and no local copy (the link-preview precedent: a story is not a message);
 /// - the post is ONE `ContentDocument.Story(attachment:caption:)` — no text, the docs/content-schema.md story vector
@@ -101,12 +103,23 @@ extension MessageSender {
         return story
     }
 
-    /// The attachment front half of `sendAttachment`, without a conversation: strip (images), cap, seal under a fresh
-    /// key and nonce, one upload. The outbox file is deleted on every path; no local copy is kept.
+    /// The attachment front half of `sendAttachment`, without a conversation: strip (images by `prepare`, videos by
+    /// `VideoMetadataStripper`), cap, seal under a fresh key and nonce, one upload. The outbox file and every plaintext
+    /// temp file are deleted on every path; no local copy is kept.
     func uploadStoryMedia(
         _ source: OutgoingAttachmentSource
     ) async throws(MessageSendFailure) -> ContentDocument.Attachment {
-        let prepared = try Self.prepare(source)
+        var temporaries: [URL] = []
+        defer {
+            for url in temporaries {
+                try? FileManager.default.removeItem(at: url)
+            }
+        }
+        let prepared: PreparedAttachment = if source.contentType.lowercased().hasPrefix("video/") {
+            try await prepareStoryVideo(source, temporaries: &temporaries)
+        } else {
+            try Self.prepare(source)
+        }
         guard AttachmentLimits.fits(plaintextCount: prepared.size) else { throw .attachmentTooLarge }
         let key = AttachmentCipher.generateKey()
         let nonce = AttachmentCipher.generateNonce()
@@ -125,6 +138,56 @@ extension MessageSender {
             size: upload.sealed.plaintextSize,
             viewOnce: false,
             width: prepared.width
+        )
+    }
+
+    /// The story video re-muxed WITHOUT its metadata (location included) into a protected temp file under the
+    /// attachment store's `tmp/` (purged at cold launch should this process die first). Anything that cannot be
+    /// stripped is `.attachmentUploadFailed` before any request.
+    private func prepareStoryVideo(
+        _ source: OutgoingAttachmentSource,
+        temporaries: inout [URL]
+    ) async throws(MessageSendFailure) -> PreparedAttachment {
+        let directory = attachmentStore.temporary
+        do throws(AttachmentStoreError) {
+            try attachmentStore.prepareDirectory(directory)
+        } catch {
+            throw .attachmentUploadFailed
+        }
+        let input: URL
+        switch source.content {
+        case let .file(url):
+            input = url
+        case let .data(data):
+            input = directory.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
+            temporaries.append(input)
+            do throws(AttachmentCipherError) {
+                let handle = try ProtectedFile.create(at: input)
+                defer { try? handle.close() }
+                try ProtectedFile.write(data, to: handle)
+            } catch {
+                throw .attachmentUploadFailed
+            }
+        }
+        let stripped = directory.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
+            .appendingPathExtension(source.contentType.lowercased() == "video/mp4" ? "mp4" : "mov")
+        temporaries.append(stripped)
+        do throws(VideoMetadataStripper.Failure) {
+            try await VideoMetadataStripper.strip(input, contentType: source.contentType, to: stripped)
+        } catch {
+            throw .attachmentUploadFailed
+        }
+        try? attachmentStore.protect(stripped)
+        guard let bytes = try? FileManager.default.attributesOfItem(atPath: stripped.path)[.size] as? NSNumber else {
+            throw .attachmentUploadFailed
+        }
+        return PreparedAttachment(
+            content: .file(stripped),
+            size: bytes.int64Value,
+            contentType: source.contentType,
+            fileName: source.fileName,
+            width: nil,
+            height: nil
         )
     }
 }

@@ -37,15 +37,22 @@ public extension StoryComposerModel {
     /// Takes `media` as the story's photo or video and returns whether it was taken. A video without a length or longer
     /// than `StoryRules.maxVideoMilliseconds` is refused with "Videos can be up to 30 seconds", its file deleted, and
     /// nothing stays picked; exactly 30 s is accepted. Picking switches to the media's own tab.
+    ///
+    /// While a post is in flight, or once the composer has closed (a picker load that finished late), the pick is
+    /// refused and its file deleted, so no plaintext copy is left behind.
     @discardableResult
     func pick(_ media: StoryMedia) -> Bool {
-        guard !isPosting else { return false }
+        guard !isPosting, !isClosed else {
+            if media != pickedMedia {
+                releaseMedia(deleting: media)
+            }
+            return false
+        }
+        isLoadingMedia = false
         if media.kind == .video {
             guard let length = media.durationMilliseconds, StoryRules.isAcceptedVideo(milliseconds: length) else {
-                tab = .video
-                releaseMedia()
                 releaseMedia(deleting: media)
-                mediaError = StoryComposerPresenter.videoTooLong
+                refuseVideo()
                 return false
             }
         }
@@ -56,6 +63,38 @@ public extension StoryComposerModel {
         tab = Self.tab(for: media.kind)
         mediaError = nil
         return true
+    }
+
+    /// A picked item started loading: the canvas shows progress until `pick`, `refuseVideo` or `mediaLoadFailed`.
+    func beginLoadingMedia() {
+        guard !isClosed else { return }
+        isLoadingMedia = true
+    }
+
+    /// A video refused for its length — by `pick`, or by the picker before it copied anything: "Videos can be up to
+    /// 30 seconds", nothing picked.
+    func refuseVideo() {
+        isLoadingMedia = false
+        guard !isPosting, !isClosed else { return }
+        tab = .video
+        releaseMedia()
+        mediaError = StoryComposerPresenter.videoTooLong
+    }
+
+    /// The picker could not hand the item over (iCloud media unavailable, a failed transfer): says so and keeps
+    /// whatever was picked before.
+    func mediaLoadFailed() {
+        isLoadingMedia = false
+        guard !isClosed else { return }
+        mediaError = StoryComposerPresenter.mediaUnavailable
+    }
+
+    /// The picked photo `media` cannot be drawn (the bounded decoder refused it, e.g. a panorama over 8192 px): it is
+    /// dropped so Post cannot send a photo the author never saw, and "Couldn't show that photo" says why.
+    func photoUndecodable(_ media: StoryMedia) {
+        guard media == pickedMedia, !isPosting else { return }
+        releaseMedia()
+        mediaError = StoryComposerPresenter.photoUndecodable
     }
 
     /// The typed caption, cut to `StoryRules.maxCaptionLength` characters; returns what was kept.
