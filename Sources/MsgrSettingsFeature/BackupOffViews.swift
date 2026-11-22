@@ -59,9 +59,7 @@ struct BackupOffSection: View {
             Button(BackupSetupPresenter.turnOffConfirmAction, role: .destructive) {
                 Task { await model.confirmTurnOff() }
             }
-            .accessibilityIdentifier("backup-turn-off-confirm")
             Button(BackupSetupPresenter.turnOffCancel, role: .cancel) { model.cancelTurnOff() }
-                .accessibilityIdentifier("backup-turn-off-cancel")
         } message: {
             Text(BackupSetupPresenter.turnOffConfirmMessage)
         }
