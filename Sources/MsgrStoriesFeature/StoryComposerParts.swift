@@ -207,6 +207,7 @@ struct StoryComposerSendTo: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(model.isLoadingGroups)
             .accessibilityLabel(StoryComposerPresenter.groupsRetry)
             .accessibilityIdentifier("story-composer-groups-retry")
         }

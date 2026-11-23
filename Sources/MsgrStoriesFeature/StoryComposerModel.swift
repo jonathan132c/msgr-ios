@@ -43,6 +43,9 @@ public final class StoryComposerModel: Identifiable {
     /// Retry instead of looking like no groups; My story stays selected and Post stays usable. Cleared by a read that
     /// answers.
     public private(set) var groupsFailed = false
+    /// A `loadGroups` read is in flight: at most one runs at a time, so a stale failure can never overwrite a newer
+    /// answer, and Retry is disabled until it ends.
+    public private(set) var isLoadingGroups = false
     /// The custom lists the Send to card lists, one row each (MSGR-23.16-IOS); empty until `loadLists` answers.
     public internal(set) var lists: [StoryListAudience] = []
     /// The New custom list editor while it is up (MSGR-23.16-IOS, StoryComposerModel+Lists.swift).
@@ -124,8 +127,11 @@ public final class StoryComposerModel: Identifiable {
 
     /// Reads the groups a story can go to through `StoryComposeSeams.groups`; an unreadable store lists none and sets
     /// `groupsFailed` (My story stays available), an answer clears it. A selected group that is no longer listed falls
-    /// back to My story.
+    /// back to My story. A call while a read is already in flight returns at once without starting another.
     public func loadGroups() async {
+        guard !isLoadingGroups else { return }
+        isLoadingGroups = true
+        defer { isLoadingGroups = false }
         let loaded: [StoryGroupAudience]
         do {
             loaded = try await seams.groups()
