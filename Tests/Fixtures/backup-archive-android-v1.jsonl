@@ -1,0 +1,7 @@
+{"v":1,"createdAt":1760000000000,"tier":"free"}
+{"t":"conversation","id":"c1","kind":"direct","peerAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","title":"Ana","pinned":true,"muted":false,"timerSeconds":604800}
+{"t":"conversation","id":"g1","kind":"group","groupId":"g1","title":"Team","pinned":false,"muted":true,"timerSeconds":0}
+{"t":"message","conversationId":"c1","senderAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","timestamp":1700000120000,"body":"Yes, reading it now.","quote":{"timestamp":1700000000000,"authorAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","text":"Did the draft agreement come through?"},"status":"read","expireTimerSeconds":604800}
+{"t":"message","conversationId":"g1","senderAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","timestamp":1700000000000,"status":"delivered","attachments":[{"attachmentId":"5b0e4c1a-2f3d-4e6a-9b8c-7d1e0f2a3b4c","key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"IiIiIiIiIiIiIiIi","digest":"MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzM=","size":48213,"contentType":"image/jpeg","viewOnce":false,"width":1600,"height":1200}]}
+{"t":"reaction","conversationId":"c1","targetTimestamp":1700000120000,"targetAuthorAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d","authorAci":"2a1f6c0e-8d4b-4c3a-9e7f-5b6a1d2c3e4f","emoji":"👍"}
+{"t":"pin","conversationId":"c1","targetTimestamp":1700000120000,"targetAuthorAci":"7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d"}

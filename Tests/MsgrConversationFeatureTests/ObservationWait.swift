@@ -31,10 +31,11 @@ final class ObservationWaiter {
 
 @MainActor
 extension XCTestCase {
-    /// Waits (at most `timeout`) until `condition` holds, re-evaluated on every observed change it reads.
+    /// Waits (at most `timeout`) until `condition` holds, re-evaluated on every observed change it reads. The bound
+    /// is generous because the wait ends on the change itself; 1 s timed out under a loaded full gate.
     func waitUntil(
         _ description: String,
-        timeout: TimeInterval = 1,
+        timeout: TimeInterval = 10,
         _ condition: @escaping @MainActor () -> Bool
     ) async {
         let expectation = expectation(description: description)

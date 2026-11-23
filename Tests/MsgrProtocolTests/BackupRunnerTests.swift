@@ -283,6 +283,9 @@ final class BackupRunnerTests: XCTestCase {
         let abandoned = harness.work.appendingPathComponent("backup-abandoned", isDirectory: true)
         try FileManager.default.createDirectory(at: abandoned, withIntermediateDirectories: true)
         try Data([0x01]).write(to: abandoned.appendingPathComponent("archive"))
+        let abandonedRestore = harness.work.appendingPathComponent("restore-abandoned", isDirectory: true)
+        try FileManager.default.createDirectory(at: abandonedRestore, withIntermediateDirectories: true)
+        try Data([0x03]).write(to: abandonedRestore.appendingPathComponent("records"))
         let unrelated = harness.work.appendingPathComponent("keep-me")
         try Data([0x02]).write(to: unrelated)
 
