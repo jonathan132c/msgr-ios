@@ -19,6 +19,23 @@ struct RegistrationRestoreScreen: View {
             .msgrSensitiveScreen(.recoveryKey)
             .onChange(of: model.focusedGroup) { _, group in focus = group }
             .onChange(of: focus) { _, group in model.focusedGroup = group }
+            // The failure line is announced like every other registration screen's (`RegistrationScreenLayout`):
+            // VoiceOver would not otherwise notice it appear when the progress view swaps back to Restore.
+            .onAppear {
+                if let announcement = RegistrationAnnouncement.onAppear(failure: failureMessage) {
+                    AccessibilityNotification.Announcement(announcement).post()
+                }
+            }
+            .onChange(of: failureMessage) { previous, current in
+                if let announcement = RegistrationAnnouncement.failure(previous: previous, current: current) {
+                    AccessibilityNotification.Announcement(announcement).post()
+                }
+            }
+    }
+
+    /// The failure line's copy, or nil while none shows.
+    private var failureMessage: String? {
+        model.failure.map(RegistrationRestorePresenter.message)
     }
 
     private var screen: some View {
@@ -36,8 +53,8 @@ struct RegistrationRestoreScreen: View {
                     if model.phase == .entering || model.phase == .restoring {
                         keyCard
                     }
-                    if let failure = model.failure {
-                        Text(RegistrationRestorePresenter.message(failure))
+                    if let failure = failureMessage {
+                        Text(failure)
                             .font(RegistrationRestoreStyle.font(
                                 RegistrationRestoreStyle.failureFace, RegistrationRestoreStyle.bodySize
                             ))

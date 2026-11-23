@@ -138,7 +138,12 @@ struct LiveBackupRunning: BackupRunning {
 
     /// The default run directory parent: a `msgr-backups` folder in the app's temporary directory.
     static var defaultWorkDirectory: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("msgr-backups", isDirectory: true)
+        workDirectory(in: FileManager.default.temporaryDirectory)
+    }
+
+    /// The run directory parent under the temporary directory `temporary` (the launch purge sweeps it too).
+    static func workDirectory(in temporary: URL) -> URL {
+        temporary.appendingPathComponent("msgr-backups", isDirectory: true)
     }
 }
 
