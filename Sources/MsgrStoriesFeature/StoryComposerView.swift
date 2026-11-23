@@ -5,7 +5,8 @@ import SwiftUI
 /// segments (MSGR-23.9-IOS), the Text canvas with Font style and Add link and the six backgrounds — or on Photo / Video
 /// the picked media with its caption (`StoryComposerMediaCanvas`) — Send to (My story, one row per custom list and New
 /// custom list, MSGR-23.16-IOS, and one row per group, MSGR-23.15-IOS), and the footer with Post. Every visual value
-/// goes through `StoryComposerStyle`, every string through `StoryComposerPresenter`.
+/// goes through `StoryComposerStyle`, every string through `StoryComposerPresenter`. The whole screen is the sensitive
+/// `.storyComposer` screen (MSGR-11.174-IOS).
 public struct StoryComposerView: View {
     @Bindable private var model: StoryComposerModel
     /// What the field shows; cut back to `StoryRules.maxBodyLength` as it is typed (a capped binding alone can leave
@@ -38,6 +39,16 @@ public struct StoryComposerView: View {
             footer
         }
         .background(StoryComposerStyle.background.ignoresSafeArea())
+        // MSGR-11.174-IOS: an unsent story's text, link, media and caption are the plaintext the viewer protects once
+        // posted; registering here covers the iOS full-screen cover and the other platforms' sheet alike.
+        .msgrSensitiveScreen(.storyComposer)
+        // MSGR-11.174-IOS: the failure line is inserted, so VoiceOver would not read it by itself (as the new-messages
+        // pill and the typing row); the announcement tells a VoiceOver user who tapped Post that it failed.
+        .onChange(of: model.postFailed) { _, failed in
+            if failed {
+                AccessibilityNotification.Announcement(StoryComposerPresenter.postFailed).post()
+            }
+        }
         .onAppear {
             draft = model.text
             captionDraft = model.caption
@@ -176,7 +187,7 @@ public struct StoryComposerView: View {
     private var postButton: some View {
         Button { Task { await model.post() } } label: {
             HStack(spacing: StoryComposerStyle.Metric.postGap) {
-                Text(model.isPosting ? StoryComposerPresenter.posting : StoryComposerPresenter.post)
+                Text(StoryComposerPresenter.postButtonLabel(isPosting: model.isPosting))
                 Image(systemName: "arrow.right").resizable().scaledToFit()
                     .frame(
                         width: StoryComposerStyle.Metric.postIconSize,
@@ -197,7 +208,7 @@ public struct StoryComposerView: View {
         .buttonStyle(.plain)
         .disabled(!model.canPost)
         .opacity(model.canPost ? 1 : StoryComposerStyle.Metric.postDisabledOpacity)
-        .accessibilityLabel(StoryComposerPresenter.post)
+        .accessibilityLabel(StoryComposerPresenter.postButtonLabel(isPosting: model.isPosting))
         .accessibilityIdentifier("story-composer-post")
     }
 }

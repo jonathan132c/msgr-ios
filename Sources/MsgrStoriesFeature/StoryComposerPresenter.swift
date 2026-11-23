@@ -33,6 +33,29 @@ enum StoryComposerPresenter {
         ("#B4532A", "Clay"), ("#1C2226", "Ink"), ("#A8325E", "Rose"),
     ]
 
+    /// Post's title AND its accessibility label (MSGR-11.174-IOS): "Posting…" while a post is in flight, so VoiceOver
+    /// hears what the button shows.
+    static func postButtonLabel(isPosting: Bool) -> String {
+        isPosting ? posting : post
+    }
+
+    /// The canvas background's spoken value (MSGR-11.174-IOS): its swatch name ("Moss"), never the wire id; an id
+    /// outside the table is read as it is.
+    static func backgroundName(_ id: String) -> String {
+        swatches.first { $0.id == id }?.name ?? id
+    }
+
+    /// Font style's spoken value (MSGR-11.174-IOS): "Display" / "Body" / "Mono" for the story font wire ids; an id
+    /// outside them is read as it is.
+    static func fontName(_ id: String) -> String {
+        switch id {
+        case "display": "Display"
+        case "body": "Body"
+        case "mono": "Mono"
+        default: id
+        }
+    }
+
     /// A group row's subtitle (MSGR-23.15-IOS): "Group story · 5 members" ("1 member" for one).
     static func groupSubtitle(memberCount: Int) -> String {
         "Group story · \(memberCount == 1 ? "1 member" : "\(memberCount) members")"
