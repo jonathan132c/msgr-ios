@@ -21,18 +21,29 @@ final class GroupTypingWiringTests: XCTestCase {
         defer { rig.remove() }
         try rig.saveGroup(members: [rig.me.credential.aci, rig.peer.credential.aci], senderKeyDistributed: true)
         rig.me.server.on(groupRoute, .json(200, "{}"))
+        // MSGR-11.167-IOS: a typing hands out no session or sender key, so the peer first gets both the way production
+        // does — through a group text.
+        try await rig.live.sendText(
+            conversationID: OutgoingSoundRig.groupConversationID,
+            body: "hello",
+            quoteMessageID: nil,
+            linkPreview: nil,
+            messageID: nil
+        )
+        let batchesBefore = rig.me.server.requests(groupRoute).count
+        let cuesBefore = rig.sounds.outgoingCount
 
         try await rig.live.sendTyping(.started, conversationID: OutgoingSoundRig.groupConversationID)
 
         let batches = rig.me.server.requests(groupRoute)
-        XCTAssertEqual(batches.count, 1, "the group typing did not go as one group batch")
+        XCTAssertEqual(batches.count, batchesBefore + 1, "the group typing did not go as one group batch")
         let batch = try MsgrWire.makeDecoder().decode(
             GroupMessageBatch.self,
-            from: XCTUnwrap(batches.first?.httpBody)
+            from: XCTUnwrap(batches.last?.httpBody)
         )
         XCTAssertEqual(batch.messages.map(\.destinationAci), [rig.peer.credential.aci])
         XCTAssertEqual(batch.messages.map(\.type), ["ciphertext"])
-        XCTAssertEqual(rig.sounds.outgoingCount, 0, "a typing played the outgoing cue")
+        XCTAssertEqual(rig.sounds.outgoingCount, cuesBefore, "a typing played the outgoing cue")
     }
 
     func testADirectConversationsTypingStaysOneToOne() async throws {

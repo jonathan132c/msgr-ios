@@ -3,6 +3,7 @@ import Foundation
 @testable import MsgrProtocol
 import MsgrSecurity
 import MsgrStorage
+import UserNotifications
 import XCTest
 
 /// The device lock as the Keychain sees it: every item is `WhenUnlockedThisDeviceOnly`, so while the phone is locked
@@ -99,37 +100,43 @@ final class RemoteAlertLockedDeviceTests: XCTestCase {
 
     /// AC1, device locked: the app was running when the phone locked and its session with Alice is already set up.
     /// The next message's alert drain decrypts it from the open database and the session alone — the locked Keychain
-    /// is never read — and posts its TEXT as the banner body (its one notification, with the push's sound), then acks
-    /// it.
+    /// is never read — and acks it. MSGR-4.27-IOS: the drain posts no banner; the push's extension (whose shared items
+    /// are AfterFirstUnlockThisDeviceOnly, readable on a phone locked after its first unlock) then announces the
+    /// stored message with its TEXT as that push's one notification.
     func testALockedPhoneWithTheAppRunningShowsTheMessageTextOverAnAlertPush() async throws {
         let fixture = try await VoIPPushFixture()
         defer { fixture.bob.remove() }
+        let harness = try NotificationServiceHarness(fixture: fixture)
+        try harness.storeSettings(previews: true, appLock: false)
         let keychain = DeviceLockKeychain(backing: fixture.bob.keychain)
         let notifier = RecordingNotifier()
         let delivery = makeDelivery(fixture, keychain: keychain, notifier: notifier)
-        // Both pages are queued up front: the stub answers each GET /messages from its FIFO in order.
+        // Every page is queued up front: the stub answers each GET /messages from its FIFO in order.
         let first = try await fixture.sealedText("Before the lock")
         let second = try await fixture.sealedText("While the phone is locked")
         try fixture.serve([first])
+        try fixture.serve([])
         try fixture.serve([second])
+        try fixture.serve([])
         let receivedUnlocked = try await pushAlert(delivery)
         XCTAssertTrue(receivedUnlocked)
-        XCTAssertEqual(notifier.previews, ["Before the lock"])
+        let firstShown = try await harness.deliverContent(alertRequest)
+        XCTAssertEqual(firstShown.body, "Before the lock")
 
         keychain.isLocked = true
         let receivedLocked = try await pushAlert(delivery)
+        let secondShown = try await harness.deliverContent(alertRequest)
 
         XCTAssertTrue(receivedLocked, "a running app on a locked phone could not store the message")
-        XCTAssertEqual(
-            notifier.previews, ["Before the lock", "While the phone is locked"],
-            "the locked phone's banner body must be the message's text"
-        )
-        XCTAssertEqual(
-            notifier.silents, [false, false],
-            "the extension completes each push with no sound, so each push's one banner plays it"
-        )
+        XCTAssertEqual(secondShown.body, "While the phone is locked", "the push's one notification shows the text")
+        XCTAssertTrue(notifier.messageIDs.isEmpty, "the app's drain posted a second notification")
         XCTAssertEqual(fixture.bob.server.requests("DELETE /v1/messages/\(second.guid)").count, 1)
         XCTAssertEqual(keychain.refusedReads, 0, "the locked path must not depend on a Keychain read")
+    }
+
+    /// The relay's alert push as the extension receives it.
+    private var alertRequest: UNNotificationRequest {
+        NotificationServiceHarness.request(userInfo: NotificationServiceHarness.relayPayload)
     }
 
     /// The first message from a peer (no session yet) needs the identity key, which a locked Keychain refuses: the
@@ -160,7 +167,13 @@ final class RemoteAlertLockedDeviceTests: XCTestCase {
         let receivedUnlocked = try await pushAlert(delivery)
 
         XCTAssertTrue(receivedUnlocked)
-        XCTAssertEqual(notifier.previews, ["First contact while locked"])
+        XCTAssertTrue(notifier.messageIDs.isEmpty, "an alert drain leaves the notification to the push (MSGR-4.27-IOS)")
         XCTAssertEqual(fixture.bob.server.requests("DELETE /v1/messages/\(envelope.guid)").count, 1)
+        let conversation = try ConversationStore(database: fixture.bob.database)
+            .openOrCreateDirectConversation(aci: fixture.aliceAci)
+        XCTAssertEqual(
+            try fixture.messages.snapshot(conversationID: conversation).messages.compactMap(\.body),
+            ["First contact while locked"]
+        )
     }
 }

@@ -887,7 +887,68 @@ delivery lane does not execute it.
 
 **Evidence:** UNVERIFIED — no physical-device run was possible from the delivery lane (no iPhones, ad-hoc build or
 APNs). Record here the build, the date, the iOS version and the observed result of steps 1–7; until then the device half
-of AC1 stays pending.
+of AC1 stays pending. Superseded in part by MSGR-4.27-IOS below: the app no longer banners an alert push.
+
+## MSGR-4.27-IOS — single toggle-honoring notification
+
+Reported after MSGR-4.24-IOS: one incoming message, app not in the foreground, still showed TWO notifications — first a
+toggle-IGNORING one (the push's own presentation: the relay's generic alert, or the extension's empty content, which iOS
+does not suppress without the Notification Filtering entitlement), then the app's toggle-honoring banner. Now an alert
+push's app drain posts NO banner, and when the app stored the message first the extension rewrites the push for it
+(newest unannounced incoming row, same `NotificationPreviewGate`), so the push's presentation IS the one honoring
+notification. The one remaining path that would have handed back an empty content for a real message — the app had
+already bannered it from a backgrounded socket or a silent wake — no longer does: the extension removes that app banner
+(`AppBannerReplacing`, the notification center's local, non-push banners routed to the message) and presents the same
+message in its place through the same gate, without a second sound (`ExtensionOutcome.replaceAppBanner`). An empty
+content is now handed back only when NO notification for the message is on screen (receipts / typing, a dismissed
+banner), so no outcome depends on iOS suppressing it. On every `swift test`: `SingleNotificationRaceTests` (both
+orderings, toggle on / off, a burst announced once per message across successive pushes, App lock, an Undecryptable row
+the app stored first, an app-bannered message replaced, never
+repeated), `AppBannerReplacementTests` (the replacement with the toggle off, read banners replaced with either toggle
+state, dismissed banners left alone, only
+local routed banners touched, the production environment wired to the notification center, stop / storage failure during
+the banner lookup preserving the original-alert fallback, and privacy changes during banner removal hiding text while
+preserving the message route), `RemoteAlertDeliveryTests` (no
+banner on an alert drain; a silent wake's banner kept, toggle-honoring and marked), `RemoteAlertLockedDeviceTests`,
+`MessageStoreUnannouncedTests`, `NotificationServiceCoreTests` and `ExtensionFailurePathTests` (every failure still the
+original alert). `ExtensionPreviewGateTests` covers unreadable settings on the app-stored rewrite path and privacy
+changes while that rewrite waits for notification ownership;
+`NotificationServiceSoundTests` pins that path's named sound. `RemoteAlertDeliveryTests` also holds a callback's preview
+lookup while an alert drain starts, so it cannot add a banner after its lookup completes.
+`NotificationPostingFailureTests` rejects an app banner and verifies that the extension can still rewrite its push
+with either toggle state, and that a rejected post cannot consume the same wake's only banner for a conversation.
+`NotificationAnnouncementContentionTests` exercises a pending app post beyond the extension's former 3 s announcement
+timeout (both toggles) and a silent wake waiting beyond its former 5 s announcement timeout, counting the surviving
+notifications after both processes finish. This section is the device half; the delivery lane does not execute it, and
+it has not yet been run on a device.
+
+**Preconditions:** as MSGR-4.24-IOS above (two iPhones, this build, alert pushes on, an accepted conversation).
+
+**Actions**
+
+1. "Show message text" ON, App lock off. Background the recipient's app (do NOT swipe it away), wait more than 10 s,
+   send `single A` from the other phone. Repeat for `single B` and `single C`.
+2. Turn "Show message text" OFF; background, wait more than 10 s, send `single D`, then `single E`.
+3. Swipe the app away; send `single F` (toggle still off), then turn the toggle on, swipe away again, send `single G`.
+4. Legacy / nothing dropped: with the server's alert sender disabled (silent pushes only), background the app and send
+   `single H`.
+5. Put the recipient in airplane mode, send `single I`, turn airplane mode off with the app backgrounded.
+6. Socket first: open the recipient's app, background it and within 5 s (its socket still up) send `single J`, toggle
+   on; repeat with the toggle off for `single K`.
+
+**Expected observation**
+
+- Steps 1 and 3 (`G`): exactly ONE notification per message, titled with the conversation, body = the message text;
+  never a generic msgr / "New message" or blank banner before it.
+- Steps 2 and 3 (`F`): exactly ONE notification per message, the conversation title with body "New message"; the text
+  appears nowhere; no second notification.
+- Step 4: exactly one notification (the app's own banner), honoring the toggle.
+- Step 5: at least one notification for `single I`; never none, never two for the same message.
+- Step 6: exactly ONE notification per message left in Notification Center (`J` with its text, `K` "New message"); if
+  the relay also pushed, the app's banner is replaced by the push's, never joined by a blank or generic one.
+
+**Evidence:** UNVERIFIED — the delivery lane has no physical iPhone, ad-hoc build or APNs relay. Record the build, date,
+iOS version and the observed result of steps 1–6 here; until then the AC's device clause stays pending.
 
 ## MSGR-4.25-IOS — notification tap
 

@@ -23,6 +23,9 @@ public final class StoriesModel {
     @ObservationIgnored private let viewerSeams: StoryViewerSeams
     /// DEBUG UI-test controls the shell lays over an open viewer; nil in every other launch.
     @ObservationIgnored public var viewerAccessory: (@MainActor (StoryViewerModel) -> AnyView)?
+    /// The open text-story composer (MSGR-23.14-IOS), presented full screen over the tab while set.
+    public private(set) var composer: StoryComposerModel?
+    @ObservationIgnored private let composerSeams: StoryComposeSeams
 
     public init(
         makeStore: @escaping @Sendable () throws -> StoryStore,
@@ -30,7 +33,8 @@ public final class StoriesModel {
         now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
         loadOwnInitials: @escaping @Sendable () -> String? = { nil },
         observe: @escaping @MainActor (StoryStore) -> AsyncThrowingStream<[StoryListRow], any Error> = { $0.updates() },
-        viewerSeams: StoryViewerSeams = .unavailable
+        viewerSeams: StoryViewerSeams = .unavailable,
+        composerSeams: StoryComposeSeams = .unavailable
     ) {
         self.makeStore = makeStore
         self.ownInitials = ownInitials
@@ -38,6 +42,33 @@ public final class StoriesModel {
         self.loadOwnInitials = loadOwnInitials
         self.observe = observe
         self.viewerSeams = viewerSeams
+        self.composerSeams = composerSeams
+    }
+
+    /// New text story and the My story card open the composer on its Text tab; New photo story (MSGR-23.9-IOS) on its
+    /// Photo tab. Once: a second tap is ignored.
+    public func openComposer(on tab: StoryComposerTab = .text) {
+        guard composer == nil, viewer == nil else { return }
+        let opened = StoryComposerModel(
+            seams: composerSeams, initialTab: tab, onClose: { [weak self] in self?.composer = nil }
+        )
+        #if DEBUG
+            opened.uiTestMediaSource = composerMediaSource
+        #endif
+        composer = opened
+    }
+
+    #if DEBUG
+        /// DEBUG builds only (MSGR-23.9-IOS): what the composer's pick button picks in a UI-test launch instead of
+        /// presenting the out-of-process PhotosPicker (`-msgr-ui-test-story-media`); nil everywhere else.
+        @ObservationIgnored public var composerMediaSource: (@MainActor (StoryComposerTab) -> StoryMedia?)?
+    #endif
+
+    /// The composer's cover was dismissed from outside it (the system, a binding reset): nothing is posted, and its
+    /// picked media is released so a video's temporary copy is deleted (MSGR-23.9-IOS).
+    public func closeComposer() {
+        composer?.closedFromOutside()
+        composer = nil
     }
 
     /// Opens the viewer at `rowID`'s first unviewed story, over the tab's current order (New, then Viewed) snapshotted
@@ -47,7 +78,7 @@ public final class StoriesModel {
         let rows = (sections.new + sections.viewed).map {
             StoryViewerModel.Row(id: $0.id, name: $0.name, initials: $0.initials, tintIndex: $0.tintIndex)
         }
-        guard viewer == nil, let start = rows.firstIndex(where: { $0.id == rowID }) else { return }
+        guard viewer == nil, composer == nil, let start = rows.firstIndex(where: { $0.id == rowID }) else { return }
         isViewerOnScreen = true
         viewer = StoryViewerModel(
             rows: rows, startRow: start, makeStore: makeStore, now: now, seams: viewerSeams,

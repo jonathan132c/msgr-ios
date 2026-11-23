@@ -92,14 +92,16 @@ final class MsgrMigrationFolderIndexTests: XCTestCase {
         // MSGR-18.2-IOS's v19_muted follows that, then MSGR-9.4-IOS's v19_backup_last_success.
         // MSGR-18.5-IOS's v20_nicknames follows them all, then MSGR-20.5-IOS's v21_in_app_sounds and MSGR-9.5-IOS's
         // v21_backup_paid_media, then MSGR-23.3-IOS's v21_stories and MSGR-23.6-IOS's v22_story_replies.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v22_story_replies")
+        // MSGR-4.27-IOS's v21_notification_lookup is appended after MSGR-23.16-IOS's v23_story_lists.
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v21_notification_lookup")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(14)),
+            Array(MsgrMigrations.identifiers.suffix(16)),
             [
                 "v13_call_history", "v15_folder_index", "v16_profile_versions", "v16_account_state",
                 "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted",
                 "v19_backup_last_success", "v20_nicknames",
-                "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies",
+                "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies", "v23_story_lists",
+                "v21_notification_lookup",
             ]
         )
     }

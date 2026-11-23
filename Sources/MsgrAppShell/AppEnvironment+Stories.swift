@@ -18,34 +18,44 @@ extension AppEnvironment {
         return Int64(Date().timeIntervalSince1970 * 1000)
     }
 
-    /// The Stories tab and its viewer; `credential` authenticates the viewer's photo / video downloads.
+    /// The Stories tab, its viewer and its story composer (MSGR-23.14-IOS; photo / video, MSGR-23.9-IOS); `credential`
+    /// authenticates the viewer's photo / video downloads, its replies and the composer's posts and uploads. A DEBUG
+    /// UI-test launch with `-msgr-ui-test-story-media` replaces the composer's PhotosPicker (`UITestStoryPickedMedia`).
     @MainActor
     func makeStories(credential: DeviceCredential? = nil) -> StoriesModel {
         let database = database
         let files = attachmentFiles
-        let stories = StoriesModel(makeStore: {
-            try StoryStore(database: database.database(), attachmentFiles: files, now: Self.storyNow)
-        }, now: Self.storyNow, loadOwnInitials: {
-            #if DEBUG
-                if UITestLaunchMode.storiesRequested {
-                    return "RO"
-                }
-            #endif
-            guard let profile = try? ProfileStore(database: database.database()).localProfile(),
-                  let name = profile.name else { return nil }
-            return AvatarMonogram.initials(for: name)
-        }, observe: { store in
-            #if DEBUG
-                if UITestLaunchMode.storiesState != nil {
-                    return UITestStoriesSource.shared.updates(store)
-                }
-            #endif
-            return store.updates()
-        }, viewerSeams: makeStoryViewerSeams(credential: credential))
+        let stories = StoriesModel(
+            makeStore: {
+                try StoryStore(database: database.database(), attachmentFiles: files, now: Self.storyNow)
+            },
+            now: Self.storyNow,
+            loadOwnInitials: {
+                #if DEBUG
+                    if UITestLaunchMode.storiesRequested {
+                        return "RO"
+                    }
+                #endif
+                guard let profile = try? ProfileStore(database: database.database()).localProfile(),
+                      let name = profile.name else { return nil }
+                return AvatarMonogram.initials(for: name)
+            },
+            observe: { store in
+                #if DEBUG
+                    if UITestLaunchMode.storiesState != nil {
+                        return UITestStoriesSource.shared.updates(store)
+                    }
+                #endif
+                return store.updates()
+            },
+            viewerSeams: makeStoryViewerSeams(credential: credential),
+            composerSeams: makeStoryComposeSeams(credential: credential)
+        )
         #if DEBUG
             if UITestLaunchMode.storiesRequested {
                 stories.viewerAccessory = { AnyView(UITestStoryViewerProbe(model: $0)) }
             }
+            stories.composerMediaSource = UITestStoryPickedMedia.source(mode: UITestStoryPickedMedia.mode())
         #endif
         return stories
     }

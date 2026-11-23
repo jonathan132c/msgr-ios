@@ -246,9 +246,12 @@ import SwiftUI
     }
 
     private struct InAppBannerRecordingNotifier: NewMessageNotifying {
-        func notify(title _: String, preview _: String?, messageID _: String, silent _: Bool) async {
+        func notify(title _: String, preview _: String?, messageID _: String, silent _: Bool) async -> Bool {
             await UITestInAppBanner.shared.recordNotification()
+            return true
         }
+
+        func withdraw(messageID _: String) {}
     }
 
     private final class InAppBannerReceiverBox: @unchecked Sendable {

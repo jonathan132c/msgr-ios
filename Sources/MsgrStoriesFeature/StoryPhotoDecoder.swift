@@ -22,8 +22,20 @@ enum StoryPhotoDecoder {
     /// declares an edge over `maxDeclaredEdge`.
     static func decode(_ url: URL) -> Decoded? {
         let noCache: [CFString: Any] = [kCGImageSourceShouldCache: false]
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, noCache as CFDictionary),
-              CGImageSourceGetCount(source) > 0,
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, noCache as CFDictionary) else { return nil }
+        return decode(source)
+    }
+
+    /// The same bounded decode over in-memory bytes: the composer's picked photo (MSGR-23.9-IOS).
+    static func decode(_ data: Data) -> Decoded? {
+        let noCache: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithData(data as CFData, noCache as CFDictionary) else { return nil }
+        return decode(source)
+    }
+
+    private static func decode(_ source: CGImageSource) -> Decoded? {
+        let noCache: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard CGImageSourceGetCount(source) > 0,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, noCache as CFDictionary)
               as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,

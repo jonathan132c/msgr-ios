@@ -1,5 +1,6 @@
 #if DEBUG
     import Foundation
+    import MsgrCore
     import MsgrStorage
     import MsgrStoriesFeature
 
@@ -37,6 +38,98 @@
             guard storiesRequested, let index = arguments.firstIndex(of: "-msgr-ui-test-stories-state"),
                   arguments.indices.contains(index + 1) else { return nil }
             return arguments[index + 1]
+        }
+    }
+
+    /// DEBUG builds only (MSGR-23.14-IOS): the composer's Post in a UI-test launch, recorded instead of sent — a
+    /// UI-test
+    /// launch never reaches the network. `-msgr-ui-test-story-post fail` scripts every post to fail (the composer
+    /// keeps its content and says "Couldn't post"); anything else, or nothing, succeeds and records the payload as
+    /// `<body>|<background>|<font>|<link or none>|<audience>` for the Stories probe to show, the audience being
+    /// `my-story`, `group:<group id>` (MSGR-23.15-IOS) or `list:<list id>:<aci,aci>` (MSGR-23.16-IOS). A photo / video
+    /// post (MSGR-23.9-IOS) records `<photo|video>|<content type>|<duration ms or none>|<caption or none>|<audience>`.
+    enum UITestStoryPosts {
+        static let argument = "-msgr-ui-test-story-post"
+        static let nothingPosted = "none"
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var last = nothingPosted
+
+        static var lastPosted: String {
+            lock.withLock { last }
+        }
+
+        static func fails(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+            guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1) else {
+                return false
+            }
+            return arguments[index + 1] == "fail"
+        }
+
+        static func post(
+            _ payload: StoryComposePayload,
+            listRecipients: [String]? = nil,
+            arguments: [String] = ProcessInfo.processInfo.arguments
+        ) throws(StoryPostFailure) {
+            guard !fails(arguments: arguments) else { throw .unavailable }
+            let target = audience(payload.audience, listRecipients: listRecipients)
+            let recorded: [String] = if let media = payload.media {
+                [
+                    media.kind == .photo ? "photo" : "video", media.contentType,
+                    media.durationMilliseconds.map(String.init) ?? nothingPosted,
+                    payload.caption ?? nothingPosted, target,
+                ]
+            } else {
+                [payload.body, payload.background, payload.font, payload.link ?? nothingPosted, target]
+            }
+            lock.withLock { last = recorded.joined(separator: "|") }
+        }
+
+        /// `my-story`, `group:<id>`, or — MSGR-23.16-IOS — `list:<id>:<aci,aci>`, the acis the post would reach as
+        /// resolved by the production list path (`StoryPostSender`'s stored members filtered by
+        /// `MessageStore.storyAudience(limitedTo:excludingAci:)`).
+        static func audience(_ audience: StoryAudience, listRecipients: [String]? = nil) -> String {
+            switch audience {
+            case .myStory: "my-story"
+            case let .group(id): "group:\(id)"
+            case let .list(id): "list:\(id):\((listRecipients ?? []).joined(separator: ","))"
+            }
+        }
+    }
+
+    /// DEBUG builds only (MSGR-23.9-IOS): `-msgr-ui-test-story-media photo|video|video-30|video-too-long` makes the
+    /// composer's pick button pick fixture media instead of presenting the out-of-process PhotosPicker — a generated
+    /// JPEG, or a placeholder movie file declared 12 s, exactly 30 s or 31 s long — so the UI tests reach every media
+    /// state deterministically. Without the argument the real picker shows.
+    enum UITestStoryPickedMedia {
+        static let argument = "-msgr-ui-test-story-media"
+
+        static func mode(arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
+            guard UITestLaunchMode.isActive(arguments: arguments), let index = arguments.firstIndex(of: argument),
+                  arguments.indices.contains(index + 1) else { return nil }
+            return arguments[index + 1]
+        }
+
+        /// The composer's stand-in picker for `mode`, or nil (no argument, unknown mode).
+        static func source(mode: String?) -> (@MainActor (StoryComposerTab) -> StoryMedia?)? {
+            let length: Int64
+            switch mode {
+            case "photo":
+                return { _ in
+                    StoryMedia(kind: .photo, content: .data(UITestFixtureMedia.photo()), contentType: "image/jpeg")
+                }
+            case "video": length = 12000
+            case "video-30": length = StoryRules.maxVideoMilliseconds
+            case "video-too-long": length = StoryRules.maxVideoMilliseconds + 1000
+            default: return nil
+            }
+            return { _ in
+                let url = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("msgr-ui-test-story-\(UUID().uuidString).mov")
+                FileManager.default.createFile(atPath: url.path, contents: Data())
+                return StoryMedia(
+                    kind: .video, content: .file(url), contentType: "video/quicktime", durationMilliseconds: length
+                )
+            }
         }
     }
 

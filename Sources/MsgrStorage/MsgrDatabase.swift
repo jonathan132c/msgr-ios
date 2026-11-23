@@ -46,15 +46,19 @@ public final class MsgrDatabase: Sendable {
     /// so every callback reuses this connection instead of re-entering the queue.
     let queue: DatabaseQueue
 
+    /// MSGR-4.27-IOS: the app and extension serialize their final notification decisions beside this database.
+    let notificationLockURL: URL
+
     /// The migration identifiers this `open` newly applied, in order (empty when the schema was already current).
     let migrationsAppliedAtOpen: [String]
 
     /// The peer profile pictures the live chat-list and conversation reads resolve (MSGR-2.15-IOS), owned per database.
     let peerAvatars = PeerAvatarCache()
 
-    private init(queue: DatabaseQueue, migrationsAppliedAtOpen: [String]) {
+    private init(queue: DatabaseQueue, migrationsAppliedAtOpen: [String], fileURL: URL) {
         self.queue = queue
         self.migrationsAppliedAtOpen = migrationsAppliedAtOpen
+        notificationLockURL = fileURL.appendingPathExtension("notifications.lock")
     }
 
     /// `msgr.sqlite` in the App Group container (MSGR-4.21-IOS); `.sharedContainerUnavailable` without the
@@ -139,7 +143,7 @@ public final class MsgrDatabase: Sendable {
             throw .couldNotProtectFile
         }
 
-        return MsgrDatabase(queue: queue, migrationsAppliedAtOpen: applied)
+        return MsgrDatabase(queue: queue, migrationsAppliedAtOpen: applied, fileURL: url)
     }
 
     /// Gives the file at `url` — and its WAL sidecars when present (MSGR-4.21-IOS) —

@@ -25,7 +25,8 @@ struct NewMessageCoalescer: Sendable {
         }
     }
 
-    /// True once a wake in progress admitted a notification (MSGR-4.24-IOS: an alert wake's later banners are silent).
+    /// True once a wake in progress admitted a notification (MSGR-4.24-IOS: an alert wake's later banners were silent;
+    /// since MSGR-4.27-IOS an alert wake posts no banner, so `DeliveryModel` no longer reads it).
     var hasNotifiedInWake: Bool {
         wakes > 0 && !notified.isEmpty
     }
@@ -51,5 +52,10 @@ struct NewMessageCoalescer: Sendable {
     mutating func admits(_ title: String) -> Bool {
         guard wakes > 0 else { return true }
         return notified.insert(title).inserted
+    }
+
+    /// MSGR-4.27-IOS: a rejected post announced nothing. Keep a later message eligible for the wake's one banner.
+    mutating func cancelAdmission(_ title: String) {
+        notified.remove(title)
     }
 }

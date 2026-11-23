@@ -1,6 +1,7 @@
 import Foundation
 import MsgrConversationFeature
 import MsgrProtocol
+import MsgrStorage
 
 extension DeliveryModel {
     /// The longest a new-text notification waits for the peer's profile (inside the push wake's budget).
@@ -47,6 +48,13 @@ extension DeliveryModel {
         lookup: @escaping @Sendable (String) -> Bool?
     ) async -> Bool {
         await Task.detached { lookup(messageID) == true }.value
+    }
+
+    /// MSGR-4.27-IOS: records `messageID` as already notified (`extension_notified`), off the main actor, so a later
+    /// alert push's extension never announces it a second time. An unwritable mark is dropped: the worst case is a
+    /// repeat, never a missing notification.
+    nonisolated static func markAnnounced(_ messageID: String, in messages: MessageStore) async {
+        await Task.detached { try? messages.markExtensionNotified(messageIDs: [messageID]) }.value
     }
 }
 
