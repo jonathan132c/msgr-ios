@@ -45,7 +45,11 @@ struct StoryComposerMediaCanvas: View {
     @ViewBuilder private func preview(_ media: StoryMedia) -> some View {
         switch (media.kind, media.content) {
         case let (.photo, .data(data)):
-            StoryComposerPhoto(data: data) { model.photoUndecodable(media) }
+            StoryComposerPhoto(
+                data: data,
+                onDecoded: { model.photoDecoded(media) },
+                onUndecodable: { model.photoUndecodable(media) }
+            )
         case let (.photo, .file(url)):
             StoryPhotoStage(url: url).accessibilityIdentifier("story-composer-photo")
         case let (.video, .file(url)):
@@ -137,9 +141,11 @@ struct StoryComposerMediaCanvas: View {
 }
 
 /// The picked photo, decoded off the main actor through the bounded `StoryPhotoDecoder`, filling the canvas. Bytes the
-/// decoder refuses call `onUndecodable`, so the composer never keeps a photo it cannot show.
+/// decoder refuses call `onUndecodable`, so the composer never keeps a photo it cannot show; a drawn photo calls
+/// `onDecoded`, which is what enables Post on the Photo tab (MSGR-11.178-IOS).
 private struct StoryComposerPhoto: View {
     let data: Data
+    let onDecoded: @MainActor () -> Void
     let onUndecodable: @MainActor () -> Void
     @State private var image: Image?
 
@@ -164,6 +170,7 @@ private struct StoryComposerPhoto: View {
                     return
                 }
                 image = Image(decorative: decoded.image, scale: 1)
+                onDecoded()
             }
     }
 }
@@ -282,13 +289,16 @@ private struct StoryComposerVideoPreview: View {
                     return StoryPickedMovie(url: nil, durationMilliseconds: length)
                 }
                 let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension
+                // MSGR-11.178-IOS: the copy is `.complete`-protected from creation and deleted on any failed step
+                // (StoryProtectedTempCopy). It stays in the app's tmp/ rather than the attachment store's purged
+                // tmp/: this module sits below MsgrProtocol in the downward-only graph and cannot reach
+                // ProtectedFile or `attachmentStore.temporary`, and StoryComposeSeams is data-only. A copy a killed
+                // process leaves is therefore still encrypted at rest; every refusal and release deletes it
+                // (`StoryComposerModel.releaseMedia(deleting:)`).
                 let copy = FileManager.default.temporaryDirectory
                     .appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
                     .appendingPathExtension(ext)
-                try FileManager.default.copyItem(at: received.file, to: copy)
-                try FileManager.default.setAttributes(
-                    [.protectionKey: FileProtectionType.complete], ofItemAtPath: copy.path
-                )
+                try StoryProtectedTempCopy.copy(received.file, to: copy)
                 return StoryPickedMovie(url: copy, durationMilliseconds: length)
             }
         }

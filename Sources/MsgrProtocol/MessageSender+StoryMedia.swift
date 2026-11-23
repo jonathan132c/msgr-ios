@@ -16,7 +16,9 @@ import MsgrStorage
 ///   `submitGroup` with envelope type `story` for a group (MSGR-23.15-IOS). Every recipient therefore gets the same
 ///   attachment pointer and the object store holds one ciphertext.
 ///
-/// The audience is resolved BEFORE the upload, so an unknown group or list uploads nothing. A video longer than
+/// The audience is resolved BEFORE the upload, so an unknown group or list uploads nothing — and an EMPTY My story or
+/// list audience (no accepted, unblocked direct chat; every list member since blocked or pending) uploads nothing
+/// either and posts to nobody without an error, as `postStory` does (MSGR-11.178-IOS). A video longer than
 /// `StoryRules.maxVideoMilliseconds` (or without a length) and a caption over `StoryRules.maxCaptionLength` are
 /// `.invalidStory` before any request; the composer refuses both first. No own-device sync, nothing stored, nothing
 /// logged.
@@ -29,6 +31,7 @@ public extension MessageSender {
     ) async throws(MessageSendFailure) -> Int64 {
         let local = try localAddress()
         let recipients = try storage { try messages.storyAudience(excludingAci: local.name) }
+        guard !recipients.isEmpty else { return nextTimestamp() }
         let story = try await mediaStory(media, caption: caption, groupId: nil)
         try await postStory(story, to: recipients)
         return story.timestamp
@@ -73,6 +76,7 @@ public extension MessageSender {
             throw .conversationNotFound
         }
         let recipients = try storage { try messages.storyAudience(limitedTo: members, excludingAci: local.name) }
+        guard !recipients.isEmpty else { return nextTimestamp() }
         let story = try await mediaStory(media, caption: caption, groupId: nil)
         try await postStory(story, to: recipients)
         return story.timestamp
@@ -144,10 +148,17 @@ extension MessageSender {
     /// The story video re-muxed WITHOUT its metadata (location included) into a protected temp file under the
     /// attachment store's `tmp/` (purged at cold launch should this process die first). Anything that cannot be
     /// stripped is `.attachmentUploadFailed` before any request.
+    ///
+    /// MSGR-11.178-IOS: a passthrough re-mux comes out about the size of its input, so an INPUT already over the cap is
+    /// `.attachmentTooLarge` before it is copied or re-muxed — no long re-write for a guaranteed refusal. The cap on
+    /// the stripped file in `uploadStoryMedia` stays the authoritative one.
     private func prepareStoryVideo(
         _ source: OutgoingAttachmentSource,
         temporaries: inout [URL]
     ) async throws(MessageSendFailure) -> PreparedAttachment {
+        if let inputSize = Self.byteCount(of: source.content), !AttachmentLimits.fits(plaintextCount: inputSize) {
+            throw .attachmentTooLarge
+        }
         let directory = attachmentStore.temporary
         do throws(AttachmentStoreError) {
             try attachmentStore.prepareDirectory(directory)
@@ -189,5 +200,16 @@ extension MessageSender {
             width: nil,
             height: nil
         )
+    }
+
+    /// The byte count of a story video's input; nil when a file's size cannot be read (the strip then refuses it).
+    private static func byteCount(of content: OutgoingAttachmentSource.Content) -> Int64? {
+        switch content {
+        case let .data(data):
+            return Int64(data.count)
+        case let .file(url):
+            let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber
+            return size?.int64Value
+        }
     }
 }
