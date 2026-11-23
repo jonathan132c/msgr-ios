@@ -181,12 +181,8 @@
     },
     {
       "paths": [
-        "Sources/MsgrAppShell/MessageSounds.swift",
-        "Sources/MsgrAppShell/MessageSounds+Session.swift",
         "Sources/MsgrAppShell/MessageSounds+Launch.swift",
-        "Sources/MsgrAppShell/MsgrAppDelegate.swift",
-        "Sources/MsgrAppShell/UITestAudioSessionProbe.swift",
-        "Sources/MsgrAppShell/ShellView+UITest.swift"
+        "Sources/MsgrAppShell/UITestAudioSessionProbe.swift"
       ],
       "tests": [
         "MsgrAppTests/LaunchAudioSessionTests",
