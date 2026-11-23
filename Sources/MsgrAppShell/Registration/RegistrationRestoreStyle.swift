@@ -1,0 +1,86 @@
+import MsgrDesign
+import SwiftUI
+
+/// Every visual value the registration Restore from backup step draws with, by semantic role, each mapped to a
+/// MsgrDesign token. The design of record (design/msgr/Backups.dc.html) draws the backup setup's key screen; restore
+/// reuses its roles one for one — the 52 pt header (eyebrow over the 24 pt Bricolage title), the muted body copy, the
+/// surface key card (uppercase label, 4 × 4 JetBrains Mono grid, 10 pt rows / 8 pt columns) and the 52 pt accent
+/// primary button over its footnote — rather than inventing a layout. No literal color or size is spelled here.
+enum RegistrationRestoreStyle {
+    // MARK: Screen
+
+    static let screenBackground = MsgrColor.background
+    static let screenPadding = MsgrMetric.screenPadding
+    static let screenGap = MsgrMetric.backupScreenGap
+    static let minHitTarget = MsgrMetric.minHitTarget
+
+    // MARK: Header
+
+    static let headerHeight = MsgrMetric.navHeaderHeight
+    static let headerForeground = MsgrColor.text
+    static let eyebrowFace = MsgrFont.bodyRegular
+    static let eyebrowSize = MsgrMetric.captionSize
+    static let eyebrowForeground = MsgrColor.muted
+    static let titleFace = MsgrFont.displayBold
+    static let titleSize = MsgrMetric.backupTitleSize
+    static let titleTracking = MsgrMetric.navTitleTracking
+
+    // MARK: Copy
+
+    static let bodyFace = MsgrFont.bodyRegular
+    static let bodySize = MsgrMetric.bodySize
+    static let bodyForeground = MsgrColor.muted
+    static let failureFace = MsgrFont.bodyMedium
+    static let failureForeground = MsgrColor.warn
+
+    // MARK: Key card
+
+    static let cardBackground = MsgrColor.surface
+    static let cardPadding = MsgrMetric.backupKeyCardPadding
+    static let cardCornerRadius = MsgrMetric.backupKeyCardCornerRadius
+    static let cardGap = MsgrMetric.backupKeyCardGap
+    static let labelFace = MsgrFont.bodySemiBold
+    static let labelSize = MsgrMetric.settingsSectionHeaderSize
+    static let labelTracking = MsgrMetric.settingsSectionHeaderTracking
+    static let labelForeground = MsgrColor.muted
+    static let gridColumns = 4
+    static let gridRowGap = MsgrMetric.backupKeyRowGap
+    static let gridColumnGap = MsgrMetric.backupKeyColumnGap
+    static let groupFace = MsgrFont.monoMedium
+    static let groupSize = MsgrMetric.backupKeyGroupSize
+    static let groupTracking = MsgrMetric.backupKeyGroupTracking
+    static let groupForeground = MsgrColor.text
+    /// A group field is never below the 44 pt hit target.
+    static let groupHeight = max(MsgrMetric.usernameFieldHeight, MsgrMetric.minHitTarget)
+    static let groupCornerRadius = MsgrMetric.usernameFieldCornerRadius
+    static let groupFill = MsgrColor.surface2
+    static let groupBorder = MsgrColor.border
+    static let groupFocusedBorder = MsgrColor.accent
+    static let hairline = MsgrMetric.hairline
+
+    // MARK: Actions
+
+    static let primaryHeight = max(MsgrMetric.backupPrimaryHeight, MsgrMetric.minHitTarget)
+    static let primaryCornerRadius = MsgrMetric.backupPrimaryCornerRadius
+    static let primaryFace = MsgrFont.bodySemiBold
+    static let primarySize = MsgrMetric.backupPrimaryTextSize
+    static let secondaryFace = MsgrFont.bodyMedium
+    static let secondaryForeground = MsgrColor.accent
+    static let footerGap = MsgrMetric.backupFooterGap
+    static let footnoteSize = MsgrMetric.captionSize
+    static let footnoteForeground = MsgrColor.muted
+    static let progressTint = MsgrColor.accent
+
+    static func primaryFill(enabled: Bool) -> Color {
+        enabled ? MsgrColor.accent : MsgrColor.surface2
+    }
+
+    static func primaryForeground(enabled: Bool) -> Color {
+        enabled ? MsgrColor.onAccent : MsgrColor.muted
+    }
+
+    /// A face from this style at its design size, Dynamic Type scaled.
+    static func font(_ face: String, _ size: CGFloat) -> Font {
+        MsgrFont.scaled(face, size: size)
+    }
+}

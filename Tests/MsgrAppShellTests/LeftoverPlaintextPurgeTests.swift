@@ -50,6 +50,29 @@ final class LeftoverPlaintextPurgeTests: XCTestCase {
         XCTAssertEqual(try store.read(sealed), Data("photo".utf8), "the purge touched a sealed file")
     }
 
+    /// MSGR-9.6-IOS: a restore killed mid-stage leaves `msgr-backups/restore-*` — decrypted archive lines — behind, and
+    /// the next launch is a registered one that never offers the restore step again. The cold-launch purge sweeps it
+    /// (and an abandoned `backup-*`), and nothing else in the work directory.
+    func testTheLaunchPurgeSweepsAbandonedBackupRunDirectories() throws {
+        let root = try XCTUnwrap(directory)
+        let systemTemporary = root.appendingPathComponent("tmp", isDirectory: true)
+        let work = systemTemporary.appendingPathComponent("msgr-backups", isDirectory: true)
+        for name in ["restore-stale", "backup-stale"] {
+            let stale = work.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: stale, withIntermediateDirectories: true)
+            try Data("{\"t\":\"message\"}\n".utf8).write(to: stale.appendingPathComponent("records"))
+        }
+        try Data([0x02]).write(to: work.appendingPathComponent("keep-me"))
+        let store = EncryptedAttachmentStore(root: root.appendingPathComponent("attachments", isDirectory: true))
+
+        AppEnvironment.purgeLeftoverPlaintext(store: store, systemTemporary: systemTemporary)
+
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: work.path).sorted(), ["keep-me"],
+            "an abandoned restore / backup run directory survived the launch purge"
+        )
+    }
+
     /// MSGR-11.86-IOS: the cold-launch purge runs when the attachment store is built, BEFORE the launch open moves an
     /// older install's Application Support `attachments/` into the container. A decrypted temp file a dead older
     /// process left there is carried along by that move — the production open must purge it after the move, in the
