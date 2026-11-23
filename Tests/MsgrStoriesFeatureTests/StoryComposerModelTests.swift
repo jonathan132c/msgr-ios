@@ -239,6 +239,39 @@ final class StoryComposerModelTests: XCTestCase {
         await model.loadGroups()
         XCTAssertEqual(model.groups, [])
         XCTAssertEqual(model.audience, .myStory)
+        XCTAssertTrue(model.groupsFailed, "a failed read is distinguishable from no groups")
+    }
+
+    /// MSGR-11.175-IOS: a failed group read is announced, never collapsed into "no groups".
+    func testAFailedGroupsReadIsDistinguishableFromNoGroups() async {
+        let empty = model()
+        await empty.loadGroups()
+        XCTAssertEqual(empty.groups, [])
+        XCTAssertFalse(empty.groupsFailed, "a clean empty answer is no groups, not a failure")
+
+        let relay = Relay()
+        relay.groups = nil
+        let failed = model(relay)
+        await failed.loadGroups()
+        XCTAssertEqual(failed.groups, [])
+        XCTAssertTrue(failed.groupsFailed)
+        XCTAssertEqual(failed.audience, .myStory, "My story stays selected")
+        failed.updateText("Moving day")
+        XCTAssertTrue(failed.canPost, "My story stays usable")
+    }
+
+    func testRetryAfterAFailedGroupsReadClearsTheErrorAndListsGroups() async {
+        let relay = Relay()
+        relay.groups = nil
+        let model = model(relay)
+        await model.loadGroups()
+        XCTAssertTrue(model.groupsFailed)
+
+        relay.groups = [Self.tenants]
+        await model.loadGroups()
+
+        XCTAssertFalse(model.groupsFailed)
+        XCTAssertEqual(model.groups.map(\.id), [Self.tenants.id])
     }
 
     func testASelectedGroupThatDisappearsFallsBackToMyStory() async {
