@@ -74,7 +74,7 @@ public struct StoryComposerView: View {
         .sheet(
             item: $model.listEditor,
             onDismiss: { model.cancelNewList() },
-            content: { editor in StoryListEditorView(model: editor, onCancel: { model.cancelNewList() }) }
+            content: { editor in Self.listEditorSheet(editor, onCancel: { model.cancelNewList() }) }
         )
         .onChange(of: draft) { _, typed in
             let kept = model.updateText(typed)
@@ -86,6 +86,9 @@ public struct StoryComposerView: View {
             Button(StoryComposerPresenter.discard, role: .destructive) { model.discard() }
             Button(StoryComposerPresenter.keepEditing, role: .cancel) { model.keepEditing() }
         }
+        // MSGR-11.174-IOS, known gap: a SwiftUI alert is a system-presented controller that no SecureContainer can
+        // host, so the Add link field (pre-filled with the story's link) is NOT covered by Block screenshots; only
+        // moving link entry into the protected screen or a registered sheet would close it.
         .alert(StoryComposerPresenter.linkTitle, isPresented: $model.isEnteringLink) {
             TextField(StoryComposerPresenter.linkPrompt, text: $linkDraft)
                 .storyComposerURLEntry()
@@ -93,6 +96,13 @@ public struct StoryComposerView: View {
             Button(StoryComposerPresenter.linkAdd) { model.submitLink(linkDraft) }
             Button(StoryComposerPresenter.cancel, role: .cancel) {}
         }
+    }
+
+    /// The New custom list sheet's content. A sheet is presented as its own controller, outside the composer's secure
+    /// container, so it registers as `.storyComposer` itself (it lists contact names; as BackupSetupView's share
+    /// sheet registers `.recoveryKey`, MSGR-11.174-IOS).
+    static func listEditorSheet(_ editor: StoryListEditorModel, onCancel: @escaping () -> Void) -> some View {
+        StoryListEditorView(model: editor, onCancel: onCancel).msgrSensitiveScreen(.storyComposer)
     }
 
     private func beginLink() {

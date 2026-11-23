@@ -36,9 +36,23 @@ final class StoryComposerRenderTests: XCTestCase {
 
     func testTheComposerRegistersAsTheSensitiveStoryComposerScreen() async {
         let model = StoryComposerModel(seams: StoryComposeSeams(post: { _ in }, groups: { [] })) {}
+        let published = await host(StoryComposerView(model: model))
+        XCTAssertEqual(published.screen, .storyComposer)
+    }
+
+    /// The New custom list sheet is its own controller, outside the composer's container, and lists contact names:
+    /// its content registers as `.storyComposer` itself.
+    func testTheNewCustomListSheetRegistersAsTheSensitiveStoryComposerScreen() async {
+        let editor = StoryListEditorModel(seams: StoryComposeSeams(post: { _ in }, groups: { [] })) { _ in }
+        let published = await host(StoryComposerView.listEditorSheet(editor, onCancel: {}))
+        XCTAssertEqual(published.screen, .storyComposer)
+    }
+
+    /// Hosts `view` in an AppKit window at the artboard size and waits for its sensitive-screen registration.
+    private func host(_ view: some View) async -> PublishedComposerScreen {
         let published = PublishedComposerScreen()
         let host = NSHostingView(
-            rootView: StoryComposerView(model: model)
+            rootView: view
                 .environment(\.msgrBlockScreenshots, false)
                 .onPreferenceChange(MsgrSensitiveScreenKey.self) { screen in published.record(screen) }
         )
@@ -53,6 +67,6 @@ final class StoryComposerRenderTests: XCTestCase {
         host.display()
 
         await fulfillment(of: [published.arrived], timeout: 3)
-        XCTAssertEqual(published.screen, .storyComposer)
+        return published
     }
 }
