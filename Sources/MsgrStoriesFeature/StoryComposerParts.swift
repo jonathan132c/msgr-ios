@@ -174,6 +174,10 @@ struct StoryComposerSendTo: View {
                 )
                 .accessibilityIdentifier(StoryComposerPresenter.groupIdentifier(group.id))
             }
+            if model.groupsFailed {
+                separator
+                groupsErrorRow
+            }
             separator
             newListRow
         }
@@ -186,6 +190,29 @@ struct StoryComposerSendTo: View {
 
     private var separator: some View {
         Rectangle().fill(Style.line).frame(height: Metric.separator).accessibilityHidden(true)
+    }
+
+    /// MSGR-11.175-IOS: shown only while the group read failed — a muted "Couldn't load your groups." and a ≥ 44 pt
+    /// Retry that reads the groups again, so a failure never looks like having no groups.
+    private var groupsErrorRow: some View {
+        HStack(spacing: Metric.rowGap) {
+            Text(StoryComposerPresenter.groupsUnavailable).font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
+                .accessibilityIdentifier("story-composer-groups-error")
+            Spacer(minLength: 0)
+            Button {
+                Task { await model.loadGroups() }
+            } label: {
+                Text(StoryComposerPresenter.groupsRetry).font(Style.rowTitleFont).foregroundStyle(Style.accent)
+                    .frame(minWidth: Metric.rowMinHeight, minHeight: Metric.rowMinHeight)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.isLoadingGroups)
+            .accessibilityLabel(StoryComposerPresenter.groupsRetry)
+            .accessibilityIdentifier("story-composer-groups-retry")
+        }
+        .padding(.horizontal, Metric.cardPadding)
+        .frame(minHeight: Metric.rowMinHeight)
     }
 
     /// MSGR-23.16-IOS: New custom list, the card's last row in the same row styling, a plus in the radio's place; it
