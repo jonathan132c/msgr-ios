@@ -11,9 +11,9 @@ import Observation
 ///
 /// Invariants: the text never holds more than `StoryRules.maxBodyLength` characters and a caption never more than
 /// `StoryRules.maxCaptionLength`; Post is possible only while no post is in flight and — on the Text tab — the text is
-/// not blank or — on Photo / Video — media is picked; a failed post keeps text, font, background, link and media and
-/// shows "Couldn't post. Check your connection."; only a successful post or Discard close the composer, and Cancel with
-/// content (text or picked media) asks first ("Discard this story?").
+/// not blank or — on Photo / Video — media is picked (a photo also decoded, MSGR-11.178-IOS); a failed post keeps
+/// text, font, background, link and media and shows "Couldn't post. Check your connection."; only a successful post or
+/// Discard close the composer, and Cancel with content (text or picked media) asks first ("Discard this story?").
 @MainActor
 @Observable
 public final class StoryComposerModel: Identifiable {
@@ -54,6 +54,10 @@ public final class StoryComposerModel: Identifiable {
     public internal(set) var tab: StoryComposerTab
     /// The Photo / Video tab's picked media (MSGR-23.9-IOS); released by Discard, a tab change and a successful post.
     public internal(set) var pickedMedia: StoryMedia?
+    /// The picked photo once the canvas has decoded and drawn it (MSGR-11.178-IOS, `photoDecoded`); Post waits for it
+    /// for these bytes, so a photo the bounded decoder rejects can never be posted unseen. Cleared when the media is
+    /// released.
+    public internal(set) var decodedPhoto: StoryMedia?
     /// The media's caption, cut to `StoryRules.maxCaptionLength` characters (MSGR-23.9-IOS).
     public internal(set) var caption = ""
     /// "Videos can be up to 30 seconds" after a refused video, until the next accepted pick (MSGR-23.9-IOS).
@@ -82,10 +86,13 @@ public final class StoryComposerModel: Identifiable {
         self.onClose = onClose
     }
 
-    /// Text tab: non-blank text. Photo / Video tab: picked media, even with blank text (MSGR-23.9-IOS).
+    /// Text tab: non-blank text. Photo / Video tab: picked media, even with blank text (MSGR-23.9-IOS) — and a picked
+    /// photo's bytes only once the canvas has decoded them (MSGR-11.178-IOS); a video needs no decode.
     public var canPost: Bool {
         guard !isPosting else { return false }
-        return tab == .text ? !isTextBlank : pickedMedia != nil
+        guard tab != .text else { return !isTextBlank }
+        guard let media = pickedMedia else { return false }
+        return !Self.awaitsDecode(media) || decodedPhoto?.content == media.content
     }
 
     var isTextBlank: Bool {

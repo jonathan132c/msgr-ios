@@ -154,6 +154,9 @@ final class StoryComposerMediaUITests: XCTestCase {
         XCTAssertTrue(caption.waitForExistence(timeout: UIWait.standard))
         focusCaption(caption, in: screen)
         caption.typeText("Moving day")
+        // MSGR-11.178-IOS: Post opens only once the photo is drawn — wait on that state, never tap a disabled Post.
+        screen.expectValue(screen.element("story-composer-photo"), "shown")
+        screen.expectEnabled(screen.post)
 
         screen.post.tap()
 

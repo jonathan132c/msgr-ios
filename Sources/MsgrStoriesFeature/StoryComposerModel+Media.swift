@@ -97,6 +97,14 @@ public extension StoryComposerModel {
         mediaError = StoryComposerPresenter.photoUndecodable
     }
 
+    /// The picked photo `media` was decoded and drawn on the canvas: only now can it be posted (MSGR-11.178-IOS), so
+    /// Post is never tappable while the canvas is still empty. A report for a photo since replaced by other bytes
+    /// changes nothing; the canvas decodes per byte content (`.task(id: data)`), so a re-pick of the same bytes counts.
+    func photoDecoded(_ media: StoryMedia) {
+        guard let picked = pickedMedia, picked.content == media.content else { return }
+        decodedPhoto = picked
+    }
+
     /// The typed caption, cut to `StoryRules.maxCaptionLength` characters; returns what was kept.
     @discardableResult
     func updateCaption(_ new: String) -> String {
@@ -115,6 +123,12 @@ public extension StoryComposerModel {
     nonisolated static func tab(for kind: StoryMedia.Kind) -> StoryComposerTab {
         kind == .photo ? .photo : .video
     }
+
+    /// A photo held as bytes is drawn by the canvas's bounded decoder, so Post waits for `photoDecoded`.
+    nonisolated static func awaitsDecode(_ media: StoryMedia) -> Bool {
+        guard media.kind == .photo, case .data = media.content else { return false }
+        return true
+    }
 }
 
 extension StoryComposerModel {
@@ -131,6 +145,7 @@ extension StoryComposerModel {
             releaseMedia(deleting: pickedMedia)
         }
         pickedMedia = nil
+        decodedPhoto = nil
         caption = ""
     }
 
