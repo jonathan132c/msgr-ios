@@ -1934,3 +1934,35 @@ never passed)
 | Step 5: chats, reaction, pin, Note to Self, photo, new round trip | |
 | Step 6: expired photo shown unavailable, text kept | |
 | Artifacts saved (log excerpt, console, screenshots) | |
+
+## MSGR-4.28-IOS: other apps' audio keeps playing while msgr is open
+
+`LaunchAudioSessionTests` (app-hosted, the real shared session) and `MessageCuePlayersTests` (`swift test`) pin the
+on-device precondition: the in-app cue players, the only audio the launch path builds, are prepared only after the
+session reads the mixable `.ambient` (deferred while a call or the recorder holds it), so launch never leaves the
+non-mixable default `.soloAmbient` behind; the delegate also confirms `.ambient` at launch and on every foregrounding
+(`LaunchAudioSession`), and `LaunchAudioSessionUITests` launches, backgrounds and foregrounds the real app and reads its
+live category through the DEBUG `-msgr-ui-test-audio-probe`. A simulator hosts no second audio app, so whether another app's audio
+actually keeps playing — and resumes after a voice message, a recording or a call — is only observable on a phone. One
+registered iPhone with a few conversations, including one voice message; music playing in Apple Music.
+
+1. With msgr force-quit, start music and cold-launch msgr. Expected: the music never pauses or ducks.
+2. Browse the chat list, open a conversation, scroll, go back. Expected: the music keeps playing throughout.
+3. Background msgr (home gesture) for a few seconds and bring it back. Expected: the music keeps playing.
+4. Play the voice message. Expected: the music stops while it plays. Let it play to its end. Expected: the music
+   resumes. Repeat, stopping it part-way with the play button. Expected: the music resumes.
+5. Hold Record voice message for two seconds and release. Expected: the music stops while recording, then resumes.
+6. Place a short voice call (CallKit) and end it. Expected: the music stops for the call and resumes after it ends.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: music interrupted on cold launch? (yes / no) | |
+| Step 2: music interrupted while browsing? (yes / no) | |
+| Step 3: music interrupted on foreground? (yes / no) | |
+| Step 4: music resumed after natural end / after stop | |
+| Step 5: music resumed after recording | |
+| Step 6: music resumed after the call | |
