@@ -15,7 +15,9 @@ struct ChatRowTypingView: View {
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// When this line appeared: the animation's time origin.
     @State private var start = Date()
-    /// Whether the line is on screen (between `onAppear` and `onDisappear`).
+    /// Whether the line is on screen: between `onAppear` and `onDisappear`, and (iOS 18+) while any of it is visible in
+    /// the scrolling list. A List keeps a row scrolled just past its edge alive without `onDisappear`, so on iOS 26 the
+    /// visibility signal is what pauses that row's timeline (ChatListTypingUITests, a slow runner's short swipes).
     @State private var isOnScreen = false
 
     var body: some View {
@@ -36,16 +38,31 @@ struct ChatRowTypingView: View {
         // still left this text as a second static text on iOS 17 (ChatListTypingUITests), so the whole line, dots
         // included, is hidden here.
         .accessibilityHidden(true)
-        .onAppear {
-            isOnScreen = true
-            ChatRowTypingMotion.timelineChanged(conversationID, running: !reduced)
-        }
-        .onDisappear {
-            isOnScreen = false
-            ChatRowTypingMotion.timelineChanged(conversationID, running: false)
-        }
+        .onAppear { setOnScreen(true, reduced: reduced) }
+        .onDisappear { setOnScreen(false, reduced: reduced) }
+        .modifier(ChatRowScrollVisibility { visible in setOnScreen(visible, reduced: reduced) })
         .onChange(of: reduced) { _, nowReduced in
             ChatRowTypingMotion.timelineChanged(conversationID, running: isOnScreen && !nowReduced)
+        }
+    }
+
+    private func setOnScreen(_ onScreen: Bool, reduced: Bool) {
+        guard onScreen != isOnScreen else { return }
+        isOnScreen = onScreen
+        ChatRowTypingMotion.timelineChanged(conversationID, running: onScreen && !reduced)
+    }
+}
+
+/// iOS 18+ / macOS 15+: reports whether any of the line is visible in its scroll container. Earlier systems rely on
+/// `onAppear` / `onDisappear` alone.
+private struct ChatRowScrollVisibility: ViewModifier {
+    let onChange: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            content.onScrollVisibilityChange(threshold: 0.01) { visible in onChange(visible) }
+        } else {
+            content
         }
     }
 }

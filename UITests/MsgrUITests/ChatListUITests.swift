@@ -336,7 +336,10 @@ private extension ChatListUITests {
 
         let toggle = app.descendants(matching: .any).matching(identifier: "privacy-row-block-screenshots").firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: UIWait.standard), "Block screenshots row never appeared")
-        if !toggle.isHittable {
+        // Clear of the home-indicator strip too: on a 6.1" phone (iPhone 15) the row sits at the bottom edge once the
+        // Stories and In-app sounds rows are above it, where it is "hittable" but a tap never reaches the switch.
+        let bottom = app.windows.firstMatch.frame.maxY - 80
+        for _ in 0 ..< 3 where !toggle.isHittable || toggle.frame.maxY > bottom {
             app.swipeUp()
         }
         XCTAssertEqual(toggle.value as? String, "1", "Block screenshots is not on by default")
