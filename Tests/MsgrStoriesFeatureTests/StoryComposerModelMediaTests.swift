@@ -65,8 +65,9 @@ final class StoryComposerModelMediaTests: XCTestCase {
         let model = model()
         XCTAssertFalse(model.canPost, "blank text and no media")
         XCTAssertTrue(model.pick(photo))
+        model.photoDecoded(photo)
         XCTAssertEqual(model.text, "")
-        XCTAssertTrue(model.canPost, "media picked, text blank")
+        XCTAssertTrue(model.canPost, "media picked and drawn, text blank")
     }
 
     func testTheTextTabStillNeedsText() {
@@ -80,6 +81,7 @@ final class StoryComposerModelMediaTests: XCTestCase {
         let relay = Relay()
         let model = model(relay)
         model.pick(photo)
+        model.photoDecoded(photo)
         model.updateCaption("  Moving day  ")
         await model.post()
         XCTAssertEqual(relay.recorded.count, 1)
@@ -94,6 +96,7 @@ final class StoryComposerModelMediaTests: XCTestCase {
         let relay = Relay()
         let model = model(relay)
         model.pick(photo)
+        model.photoDecoded(photo)
         model.updateCaption("   ")
         await model.post()
         XCTAssertNil(relay.recorded.first?.caption)
@@ -104,6 +107,7 @@ final class StoryComposerModelMediaTests: XCTestCase {
         relay.failing = true
         let model = model(relay)
         model.pick(photo)
+        model.photoDecoded(photo)
         model.updateCaption("Moving day")
         await model.post()
         XCTAssertTrue(model.postFailed)
