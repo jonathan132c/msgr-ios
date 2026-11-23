@@ -5,6 +5,8 @@ import Foundation
 /// The app checks the revocation after its async post returns, withdrawing even a late notification-center result.
 /// Only an opaque local message id and registration time are kept. Expiry names the message selected by its run,
 /// never whichever banner registered last. A revocation may precede registration and survives it.
+/// MSGR-11.177-IOS: these files sit outside the SQLCipher store, so every one (banner, revocation directory, each
+/// marker) is device-protected AND excluded from backups, re-applied after each atomic rewrite replaces the file.
 public struct NotificationBannerHandoff: Sendable {
     private struct Banner: Codable {
         let messageID: String
@@ -26,12 +28,12 @@ public struct NotificationBannerHandoff: Sendable {
     public func register(messageID: String) -> Bool {
         do {
             try FileManager.default.createDirectory(at: revocationsURL, withIntermediateDirectories: true)
-            try MsgrDatabase.protectFile(at: revocationsURL)
+            try Self.protect(revocationsURL)
             // Another message's expiry may already have written its handoff, before that app callback registered.
             // Only the callback that consumed a revocation may remove it; registration never prunes those markers.
             let data = try JSONEncoder().encode(Banner(messageID: messageID, registeredAt: now()))
             try data.write(to: bannerURL, options: .atomic)
-            try MsgrDatabase.protectFile(at: bannerURL)
+            try Self.protect(bannerURL)
             return true
         } catch {
             return false
@@ -65,10 +67,10 @@ public struct NotificationBannerHandoff: Sendable {
     public func revoke(messageID: String) -> Bool {
         do {
             try FileManager.default.createDirectory(at: revocationsURL, withIntermediateDirectories: true)
-            try MsgrDatabase.protectFile(at: revocationsURL)
+            try Self.protect(revocationsURL)
             let url = revocationURL(messageID: messageID)
             try Data().write(to: url, options: .atomic)
-            try MsgrDatabase.protectFile(at: url)
+            try Self.protect(url)
             return true
         } catch {
             return false
@@ -107,8 +109,21 @@ public struct NotificationBannerHandoff: Sendable {
         }
     }
 
+    /// Device protection plus backup exclusion. An atomic write swaps in a new file, so callers apply this after it.
+    private static func protect(_ url: URL) throws {
+        try MsgrDatabase.protectFile(at: url)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var target = url
+        try target.setResourceValues(values)
+    }
+
     private func revocationURL(messageID: String) -> URL {
         // Encoding keeps even a malformed id a single filename, never a path outside the handoff directory.
+        // MSGR-11.177-IOS declines a keyed-hash name: both processes would need a shared MAC key readable after
+        // first unlock, and the only shared Keychain items are the extension's decryption set (dbKey must not be
+        // repurposed as a filename MAC). The ids are random local ids already carried in notification userInfo,
+        // and the markers are device-protected and never backed up, so a keyed name adds no confidentiality.
         let name = Data(messageID.lowercased().utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_")
         return revocationsURL.appendingPathComponent(name)
     }
