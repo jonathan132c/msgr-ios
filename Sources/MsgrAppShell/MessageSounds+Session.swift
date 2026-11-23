@@ -36,6 +36,49 @@ struct MessageCueSession {
     }
 }
 
+/// The two cue players, loaded only once `MessageCueSession.prepare()` confirmed `.ambient` (MSGR-4.28-IOS).
+/// Preparing an `AVAudioPlayer` takes the shared audio session, and the session's default `.soloAmbient` is
+/// non-mixable: preloading under it at launch interrupted other apps' music or video. So the load is tried at init and,
+/// when a capture category (a call, voice playback or the recorder) holds the session, deferred to the first play
+/// whose `prepare()` succeeds — never run under another category. This never activates or deactivates the session.
+/// Platform-free so `swift test` drives it with a fake session and loader; nothing here logs.
+@MainActor
+final class MessageCuePlayers<Player> {
+    enum Cue: CaseIterable {
+        case incoming, outgoing
+    }
+
+    private let session: MessageCueSession
+    private let load: (Cue) -> Player?
+    private var players: [Cue: Player] = [:]
+    private var isLoaded = false
+
+    /// Tries the preload at once; `load` is called once per cue, and only after `.ambient` was confirmed.
+    init(session: MessageCueSession, load: @escaping (Cue) -> Player?) {
+        self.session = session
+        self.load = load
+        loadIfAmbient()
+    }
+
+    /// The cue's player, loading both first when the preload was deferred; nil when the session is not `.ambient` or
+    /// the cue's file was missing.
+    func player(for cue: Cue) -> Player? {
+        loadIfAmbient() ? players[cue] : nil
+    }
+
+    @discardableResult
+    private func loadIfAmbient() -> Bool {
+        guard session.prepare() else { return false }
+        if !isLoaded {
+            isLoaded = true
+            for cue in Cue.allCases {
+                players[cue] = load(cue)
+            }
+        }
+        return true
+    }
+}
+
 #if os(iOS)
     extension MessageCueSession {
         /// The live shared `AVAudioSession`. `.ambient` mixes with other apps' audio and honours the ring/silent

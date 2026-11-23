@@ -23,13 +23,16 @@ enum MessageSoundFile {
 
 #if os(iOS)
     /// The sole owner of the shared in-app audio component (MSGR-20.8-IOS). Invariants:
-    /// - Two `AVAudioPlayer`s, for `message_incoming.mp3` and `message_outgoing.wav`, are loaded and prepared once at
-    ///   init, so a cue starts without decoding; a file missing from the bundle leaves that cue silent, never a crash.
+    /// - Two `AVAudioPlayer`s, for `message_incoming.mp3` and `message_outgoing.wav`, are loaded and prepared once, so
+    ///   a cue starts without decoding; a file missing from the bundle leaves that cue silent, never a crash.
+    /// - MSGR-4.28-IOS: they are prepared only under `.ambient`, confirmed first through `MessageCuePlayers` — at init
+    ///   (the launch path builds `shared`), or at the first play when a capture category held the session then.
+    ///   Preparing under the default `.soloAmbient` took the session and paused other apps' music on launch.
     /// - Every cue plays under the `.ambient` category, confirmed (and re-set) at EACH play through
     ///   `MessageCueSession`, because voice messages, the recorder and calls change the shared session and never put
     ///   it back: the ring/silent switch mutes the cues and other apps' audio is mixed with, never interrupted. A cue
-    ///   whose session cannot be put in `.ambient` stays silent. The session is never deactivated with
-    ///   `.notifyOthersOnDeactivation` — the cues never take audio focus to give back.
+    ///   whose session cannot be put in `.ambient` stays silent. The session is never activated or deactivated here
+    ///   (never `.notifyOthersOnDeactivation`) — the cues never take audio focus to give back.
     /// - Nothing here logs; a cue carries no message data.
     @MainActor
     final class MessageSounds: MessageSounding {
@@ -38,22 +41,22 @@ enum MessageSoundFile {
         /// on the main actor.
         static let shared = MessageSounds()
 
-        private let incoming: AVAudioPlayer?
-        private let outgoing: AVAudioPlayer?
+        private let players: MessageCuePlayers<AVAudioPlayer>
         private let session: MessageCueSession
 
         init(bundle: Bundle = .main, session: MessageCueSession = .shared) {
             self.session = session
-            incoming = Self.preload(MessageSoundFile.incoming, from: bundle)
-            outgoing = Self.preload(MessageSoundFile.outgoing, from: bundle)
+            players = MessageCuePlayers(session: session) { cue in
+                Self.preload(cue == .incoming ? MessageSoundFile.incoming : MessageSoundFile.outgoing, from: bundle)
+            }
         }
 
         func playIncoming() {
-            play(incoming)
+            play(players.player(for: .incoming))
         }
 
         func playOutgoing() {
-            play(outgoing)
+            play(players.player(for: .outgoing))
         }
 
         private func play(_ player: AVAudioPlayer?) {

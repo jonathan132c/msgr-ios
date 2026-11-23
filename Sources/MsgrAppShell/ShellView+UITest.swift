@@ -21,13 +21,25 @@ extension ShellView {
         #endif
     }
 
+    /// DEBUG UI-test launches with `-msgr-ui-test-audio-probe` only (MSGR-4.28-IOS): the live audio-session category
+    /// (`UITestAudioSessionProbeView`), at the leading edge like the call probe, so the tab bar never covers it.
+    @ViewBuilder var uiTestAudioProbe: some View {
+        #if DEBUG && os(iOS)
+            if UITestAudioSessionProbeView.isRequested {
+                UITestAudioSessionProbeView()
+            }
+        #endif
+    }
+
     /// DEBUG UI-test launches with the call fixture only (MSGR-8.6-IOS): the peer-connection count and the scripted
-    /// remote hangup (`UITestCallProbeView`), at the leading edge so they cover no tab or header control.
+    /// remote hangup (`UITestCallProbeView`), at the leading edge so they cover no tab or header control. The
+    /// leading overlay also carries `uiTestAudioProbe` (MSGR-4.28-IOS).
     @ViewBuilder var uiTestCallProbe: some View {
         #if DEBUG
             if UITestCallFixture.isRequested {
                 UITestCallProbeView()
             }
         #endif
+        uiTestAudioProbe
     }
 }
