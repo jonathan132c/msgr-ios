@@ -65,8 +65,13 @@
         }
 
         public func get(from url: URL) async throws(MsgrAPIError) -> URL {
+            try await get(from: url, headers: [:])
+        }
+
+        public func get(from url: URL, headers: [String: String]) async throws(MsgrAPIError) -> URL {
             guard let session = lock.withLock({ session }) else { throw .transport(URLError(.cancelled)) }
-            let task = session.downloadTask(with: URLSessionAttachmentTransport.getRequest(url: url))
+            let request = URLSessionAttachmentTransport.getRequest(url: url, headers: headers)
+            let task = session.downloadTask(with: request)
             guard let file = try await run(task).get() else { throw .transport(URLError(.cannotOpenFile)) }
             return file
         }

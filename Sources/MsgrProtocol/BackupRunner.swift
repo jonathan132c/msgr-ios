@@ -41,7 +41,7 @@ public enum BackupRunFailure: Error, Equatable, Sendable {
 /// - Success (`backup_state` On + `backup_last_success_at`) is recorded ONLY after the PUT answered 2xx; any failure
 ///   leaves both as they were.
 /// - The run directory and everything in it are deleted on every exit, success or failure; a run also sweeps any
-///   `backup-*` directory a killed earlier run left behind.
+///   `backup-*` or `restore-*` directory a killed earlier run or restore left behind.
 /// - One run at a time per process (`.busy`). Nothing here logs.
 /// - MSGR-9.7-IOS: every run is registered on `BackupRunGate`; Turn off's `stop()` cancels it and waits for it to end,
 ///   and a stopped run never sends another request or records success.
@@ -208,17 +208,11 @@ public struct BackupRunner: Sendable {
         }
     }
 
-    /// Deletes every `backup-*` run directory a killed or jetsammed earlier run left behind (its `defer` never ran).
-    /// Called while this process holds the one-run ownership, so no live run's directory is ever removed.
+    /// Deletes every `backup-*` / `restore-*` run directory a killed or jetsammed earlier run or restore left behind
+    /// (its `defer` never ran). Called while this process holds the one-run ownership, so no live run's directory is
+    /// ever removed.
     private func sweepAbandonedRuns() {
-        let manager = FileManager.default
-        guard let entries = try? manager.contentsOfDirectory(
-            at: workDirectory,
-            includingPropertiesForKeys: nil
-        ) else { return }
-        for entry in entries where entry.lastPathComponent.hasPrefix("backup-") {
-            try? manager.removeItem(at: entry)
-        }
+        BackupWorkDirectory.sweepAbandonedRuns(in: workDirectory)
     }
 
     private func build(keys: BackupKeys, tier: BackupTier, to archive: URL) throws(BackupRunFailure) -> Int64 {
