@@ -39,6 +39,13 @@ public final class StoryComposerModel: Identifiable {
     public internal(set) var audience: StoryAudience = .myStory
     /// The groups the Send to card lists, one row each (MSGR-23.15-IOS); empty until `loadGroups` answers.
     public private(set) var groups: [StoryGroupAudience] = []
+    /// The last `loadGroups` read failed (MSGR-11.175-IOS): the Send to card says "Couldn't load your groups." with a
+    /// Retry instead of looking like no groups; My story stays selected and Post stays usable. Cleared by a read that
+    /// answers.
+    public private(set) var groupsFailed = false
+    /// A `loadGroups` read is in flight: at most one runs at a time, so a stale failure can never overwrite a newer
+    /// answer, and Retry is disabled until it ends.
+    public private(set) var isLoadingGroups = false
     /// The custom lists the Send to card lists, one row each (MSGR-23.16-IOS); empty until `loadLists` answers.
     public internal(set) var lists: [StoryListAudience] = []
     /// The New custom list editor while it is up (MSGR-23.16-IOS, StoryComposerModel+Lists.swift).
@@ -118,10 +125,21 @@ public final class StoryComposerModel: Identifiable {
         return true
     }
 
-    /// Reads the groups a story can go to through `StoryComposeSeams.groups`; an unreadable store lists none (My story
-    /// stays available). A selected group that is no longer listed falls back to My story.
+    /// Reads the groups a story can go to through `StoryComposeSeams.groups`; an unreadable store lists none and sets
+    /// `groupsFailed` (My story stays available), an answer clears it. A selected group that is no longer listed falls
+    /// back to My story. A call while a read is already in flight returns at once without starting another.
     public func loadGroups() async {
-        let loaded = await (try? seams.groups()) ?? []
+        guard !isLoadingGroups else { return }
+        isLoadingGroups = true
+        defer { isLoadingGroups = false }
+        let loaded: [StoryGroupAudience]
+        do {
+            loaded = try await seams.groups()
+            groupsFailed = false
+        } catch {
+            loaded = []
+            groupsFailed = true
+        }
         groups = loaded
         if case let .group(id) = audience, !loaded.contains(where: { $0.id == id }) {
             audience = .myStory

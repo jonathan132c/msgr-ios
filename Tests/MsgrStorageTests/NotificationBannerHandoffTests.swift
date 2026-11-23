@@ -126,4 +126,55 @@ final class NotificationBannerHandoffTests: XCTestCase {
         XCTAssertEqual(service.registeredMessageID(recentWithin: .seconds(600)), "banner-b")
         XCTAssertFalse(service.isRevoked(messageID: "banner-b"))
     }
+
+    // MSGR-11.177-IOS: the handoff's plaintext metadata lives outside the SQLCipher store, so a backup must never
+    // carry it off the device.
+    func testRegisteringExcludesTheBannerFileAndRevocationDirectoryFromBackups() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let app = NotificationBannerHandoff(lockURL: url)
+
+        XCTAssertTrue(app.register(messageID: "pending-message"))
+
+        XCTAssertTrue(try isExcludedFromBackup(url.appendingPathExtension("banner")), "banner file is backed up")
+        XCTAssertTrue(try isExcludedFromBackup(url.appendingPathExtension("revoked")), "revocations are backed up")
+    }
+
+    func testRevokingExcludesEachRevocationMarkerFromBackups() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let service = NotificationBannerHandoff(lockURL: url)
+
+        XCTAssertTrue(service.revoke(messageID: "selected-message"))
+
+        let revocations = url.appendingPathExtension("revoked")
+        let marker = try XCTUnwrap(FileManager.default.contentsOfDirectory(atPath: revocations.path).first)
+        XCTAssertTrue(try isExcludedFromBackup(revocations), "the revocation directory is backed up")
+        XCTAssertTrue(
+            try isExcludedFromBackup(revocations.appendingPathComponent(marker)),
+            "a revocation marker is backed up"
+        )
+    }
+
+    func testAnAtomicReRegistrationKeepsTheBannerFileExcludedFromBackups() throws {
+        let directory = try Fixture.tempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("notifications.lock")
+        let app = NotificationBannerHandoff(lockURL: url)
+        XCTAssertTrue(app.register(messageID: "banner-a"))
+
+        XCTAssertTrue(app.register(messageID: "banner-b"))
+
+        XCTAssertTrue(
+            try isExcludedFromBackup(url.appendingPathExtension("banner")),
+            "the atomic rewrite replaced the banner file without its backup exclusion"
+        )
+    }
+
+    private func isExcludedFromBackup(_ url: URL) throws -> Bool {
+        let values = try url.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        return try XCTUnwrap(values.isExcludedFromBackup)
+    }
 }

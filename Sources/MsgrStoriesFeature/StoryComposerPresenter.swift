@@ -43,6 +43,11 @@ enum StoryComposerPresenter {
         "story-composer-audience-group-\(groupID)"
     }
 
+    /// The Send to card's line when the group read failed (MSGR-11.175-IOS), so it never looks like no groups.
+    static let groupsUnavailable = "Couldn't load your groups."
+    /// The button beside `groupsUnavailable` that reads the groups again.
+    static let groupsRetry = "Retry"
+
     // MARK: MSGR-23.16-IOS: custom lists
 
     static let newList = "New custom list"

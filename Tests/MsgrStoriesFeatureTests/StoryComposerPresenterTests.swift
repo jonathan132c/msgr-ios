@@ -23,6 +23,12 @@ final class StoryComposerPresenterTests: XCTestCase {
         XCTAssertEqual(StoryComposerPresenter.cancel, "Cancel")
     }
 
+    /// MSGR-11.175-IOS: the Send to card's failed group read line and its Retry.
+    func testTheGroupsUnavailableCopy() {
+        XCTAssertEqual(StoryComposerPresenter.groupsUnavailable, "Couldn't load your groups.")
+        XCTAssertEqual(StoryComposerPresenter.groupsRetry, "Retry")
+    }
+
     /// MSGR-23.15-IOS: a group row's subtitle and identifier.
     func testAGroupRowReadsGroupStoryAndItsMemberCount() {
         XCTAssertEqual(StoryComposerPresenter.groupSubtitle(memberCount: 5), "Group story · 5 members")
