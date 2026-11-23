@@ -20,12 +20,17 @@
     ///   registered like the APNs one, and a content-free VoIP push is reported to CallKit at once, then pulled.
     /// - launch registers the daily secure-backup task `app.msgr.backup` (MSGR-9.7-IOS, `BackupTaskRegistration`)
     ///   before returning, and submits its next 03:00 request.
+    /// - launch first confirms the mixable `.ambient` audio category, and every foregrounding re-confirms it
+    ///   (MSGR-4.28-IOS, `LaunchAudioSession`), so opening msgr never pauses another app's music or video.
     /// A UI-test launch has no `DeliveryModel`, so none of this reaches the network. Nothing here logs.
     public final class MsgrAppDelegate: NotificationTapDelegate, UIApplicationDelegate {
         public func application(
             _ application: UIApplication,
             didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil
         ) -> Bool {
+            // MSGR-4.28-IOS: the mixable `.ambient` before anything can take the session, re-confirmed on every
+            // foregrounding, so opening msgr never pauses another app's audio.
+            LaunchAudioSession.install()
             DeliveryHub.prepareScene()
             UNUserNotificationCenter.current().delegate = self
             AppSwitcherShield.install()

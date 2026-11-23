@@ -181,6 +181,16 @@
     },
     {
       "paths": [
+        "Sources/MsgrAppShell/MessageSounds+Launch.swift",
+        "Sources/MsgrAppShell/UITestAudioSessionProbe.swift"
+      ],
+      "tests": [
+        "MsgrAppTests/LaunchAudioSessionTests",
+        "MsgrUITests/LaunchAudioSessionUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrConversationFeature/ConversationScrollState.swift",
         "Sources/MsgrConversationFeature/ConversationSentinelGeometry.swift",
         "Sources/MsgrConversationFeature/ConversationView+Scrolling.swift",
