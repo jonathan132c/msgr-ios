@@ -138,7 +138,7 @@ final class StoryComposerMediaLifecycleTests: XCTestCase {
     func testAPhotoTheDecoderRefusesIsDroppedSoPostIsDisabled() {
         let model = model()
         model.pick(photo)
-        XCTAssertTrue(model.canPost)
+        XCTAssertFalse(model.canPost, "Post was tappable before the photo was decoded (MSGR-11.178-IOS)")
         model.photoUndecodable(photo)
         XCTAssertNil(model.pickedMedia)
         XCTAssertFalse(model.canPost, "Post stayed enabled for a photo the author cannot see")
