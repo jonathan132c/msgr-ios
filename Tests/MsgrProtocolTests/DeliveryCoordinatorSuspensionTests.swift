@@ -100,6 +100,59 @@ final class DeliveryCoordinatorSuspensionTests: XCTestCase {
         }
     }
 
+    /// A wedged holder cannot keep an expiring task open: the expiry wait ends at `expirySettleBudget`, which defaults
+    /// to far less than the grace's settle budget.
+    func testExpiryWaitForAHolderIsBoundedByTheExpiryBudget() async throws {
+        XCTAssertLessThanOrEqual(DeliveryCoordinator.suspensionExpiryBudget, .seconds(1))
+        let fixture = try await parkedFixture(expirySettleBudget: .milliseconds(100))
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let ended = expectation(description: "expiry returned at its budget while the holder stayed wedged")
+        let ending = Task {
+            await fixture.coordinator.stopBackgroundWork()
+            ended.fulfill()
+        }
+        await fulfillment(of: [ended], timeout: 5)
+        XCTAssertFalse(fixture.commit.isFinished)
+        XCTAssertTrue(fixture.lock.isHeld, "the bound, not a release, ended the wait")
+        fixture.commit.finish()
+        await ending.value
+        _ = await fixture.draining.value
+        XCTAssertFalse(fixture.lock.isHeld)
+    }
+
+    private struct ParkedFixture {
+        let root: URL
+        let bob: MessagingParty
+        let lock: CrossProcessLock
+        let commit: ParkingCommit
+        let coordinator: DeliveryCoordinator
+        let draining: Task<DrainResult?, Never>
+    }
+
+    /// One drained envelope parked inside its commit (`commit.parked` fulfilled), so it holds the real delivery flock
+    /// until `commit.finish()` — as a slow decrypt and commit would.
+    private func parkedFixture(expirySettleBudget: Duration) async throws -> ParkedFixture {
+        let root = try ProtocolFixture.tempDirectory()
+        let pair = try await DeliveryFixture.pair(in: root)
+        let bob = pair.bob
+        let envelopes = try await DeliveryFixture.envelopes(pair, ["in hand at suspension"])
+        let envelope = try XCTUnwrap(envelopes.first)
+        try bob.server.on(DeliveryFixture.getMessages, DeliveryFixture.page([envelope], more: false))
+        bob.server.on(DeliveryFixture.delete(envelope.guid), ProtocolFixture.accepted)
+        let lock = CrossProcessLock(url: root.appendingPathComponent("delivery.lock"))
+        let commit = ParkingCommit()
+        bob.database.queue.add(transactionObserver: commit)
+        let coordinator = DeliveryCoordinator(
+            processor: bob.processor, messages: bob.messages, client: bob.server.client, envelopeLock: lock,
+            expirySettleBudget: expirySettleBudget
+        )
+        let draining = Task { try? await coordinator.drain() }
+        await fulfillment(of: [commit.parked], timeout: 30)
+        return ParkedFixture(
+            root: root, bob: bob, lock: lock, commit: commit, coordinator: coordinator, draining: draining
+        )
+    }
+
     /// A frame the stopped socket had already read when protection ended is refused (left queued, never acked)
     /// without touching the lock; the next drain (a push wake's) and the next foreground process again.
     func testQuiescedCoordinatorRefusesLateEnvelopesUntilTheNextDrainOrForeground() async throws {
@@ -142,20 +195,12 @@ final class DeliveryCoordinatorSuspensionTests: XCTestCase {
     private func assertProtectionOutlivesParkedEnvelope(
         _ end: @escaping @Sendable (DeliveryCoordinator) async -> Void
     ) async throws {
-        let root = try ProtocolFixture.tempDirectory()
-        defer { try? FileManager.default.removeItem(at: root) }
-        let pair = try await DeliveryFixture.pair(in: root)
-        let bob = pair.bob
-        let envelopes = try await DeliveryFixture.envelopes(pair, ["in hand at suspension"])
-        let envelope = try XCTUnwrap(envelopes.first)
-        try bob.server.on(DeliveryFixture.getMessages, DeliveryFixture.page([envelope], more: false))
-        bob.server.on(DeliveryFixture.delete(envelope.guid), ProtocolFixture.accepted)
-        let lock = ParkingDeliveryLock()
-        let coordinator = DeliveryCoordinator(
-            processor: bob.processor, messages: bob.messages, client: bob.server.client, envelopeLock: lock
-        )
-        let draining = Task { try? await coordinator.drain() }
-        await fulfillment(of: [lock.parked], timeout: 30)
+        // A long expiry budget, so only the release (never the bound) can end the wait within this test.
+        let fixture = try await parkedFixture(expirySettleBudget: .seconds(60))
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let commit = fixture.commit
+        let lock = fixture.lock
+        let coordinator = fixture.coordinator
 
         let endedEarly = expectation(description: "protection ended while the envelope held the delivery lock")
         endedEarly.isInverted = true
@@ -163,70 +208,61 @@ final class DeliveryCoordinatorSuspensionTests: XCTestCase {
         let ending = Task {
             await end(coordinator)
             heldAtEnd.mutate { $0 = lock.isHeld }
-            if !lock.isFinished {
+            if !commit.isFinished {
                 endedEarly.fulfill()
             }
         }
         await fulfillment(of: [endedEarly], timeout: 0.5)
-        lock.finish()
+        commit.finish()
         await ending.value
-        _ = await draining.value
+        _ = await fixture.draining.value
+        fixture.bob.database.queue.remove(transactionObserver: commit)
         XCTAssertEqual(heldAtEnd.value, false, "the delivery lock must be released before protection ends")
-        XCTAssertEqual(try ProtocolFixture.rows(bob.database, "SELECT count(*) FROM messages"), 1)
+        XCTAssertEqual(try ProtocolFixture.rows(fixture.bob.database, "SELECT count(*) FROM messages"), 1)
     }
 }
 
-/// A delivery lock that, once acquired, parks the envelope (as a slow decrypt would) until `finish`, so a test can
-/// end background protection while the lock is held. `release` frees it like the real flock.
-final class ParkingDeliveryLock: DeliveryLocking, @unchecked Sendable {
-    let parked = XCTestExpectation(description: "an envelope holds the delivery lock")
+/// Parks the envelope's real transaction as its message row is inserted (on GRDB's writer, under the real delivery
+/// flock, as a slow decrypt and commit would) until `finish`, so a test can end background protection while the lock
+/// is held.
+final class ParkingCommit: TransactionObserver, @unchecked Sendable {
+    let parked = XCTestExpectation(description: "an envelope holds the delivery lock inside its commit")
     private let lock = NSLock()
-    private var held = false
+    private let gate = DispatchSemaphore(value: 0)
+    private var started = false
     private var finished = false
-    private var continuation: CheckedContinuation<Void, Never>?
-
-    init() {
-        parked.assertForOverFulfill = false
-    }
-
-    var isHeld: Bool {
-        lock.withLock { held }
-    }
 
     var isFinished: Bool {
         lock.withLock { finished }
     }
 
-    func acquire(timeout _: Duration) async -> Bool {
-        lock.withLock { held = true }
-        await withCheckedContinuation { continuation in
-            let go = lock.withLock {
-                if finished {
-                    return true
-                }
-                self.continuation = continuation
-                return false
-            }
-            if go {
-                continuation.resume()
-            }
-            parked.fulfill()
-        }
-        return true
-    }
-
-    func release() {
-        lock.withLock { held = false }
-    }
-
     func finish() {
-        let pending = lock.withLock {
-            finished = true
-            defer { continuation = nil }
-            return continuation
+        let wake = lock.withLock {
+            defer { finished = true }
+            return !finished
         }
-        pending?.resume()
+        if wake {
+            gate.signal()
+        }
     }
+
+    func observes(eventsOfKind eventKind: DatabaseEventKind) -> Bool {
+        eventKind.tableName == "messages"
+    }
+
+    func databaseDidChange(with _: DatabaseEvent) {
+        let first = lock.withLock {
+            defer { started = true }
+            return !started
+        }
+        guard first else { return }
+        parked.fulfill()
+        gate.wait()
+    }
+
+    func databaseWillCommit() {}
+    func databaseDidCommit(_: Database) {}
+    func databaseDidRollback(_: Database) {}
 }
 
 /// The suspension is posted as the message row is inserted, inside the real encrypted envelope transaction and before

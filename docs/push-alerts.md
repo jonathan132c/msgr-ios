@@ -125,11 +125,15 @@ and committed, and the notification lock while its banner is decided. Stopping
 the socket or a drain only prevents further envelopes, so the envelope in hand
 could still hold one when the lease ended — iOS then kills the suspended app with
 `0xdead10cc` and shows the crash report. Every path that ends a lease therefore
-waits for it first: the scene grace's elapse and the scene's expiry
-(`stopBackgroundWork`) and a push wake's expiry (`stopDrainForSuspension`) return
-only once no envelope is in flight, at most `suspensionSettleBudget` (8 s). After
-the scene's stop, a frame the socket had already read is refused unacked (it is
-redelivered); the next foreground or drain admits envelopes again. An attachment
+waits for it first. The scene grace's elapse returns only once no envelope is in
+flight, at most `suspensionSettleBudget` (8 s). The scene's expiry
+(`stopBackgroundWork`) and a push wake's expiry (`stopDrainForSuspension`) run in
+the expiration handler, where iOS kills an app that does not end the task soon:
+they wait only for an envelope that holds the lock (one still polling it, or
+queued at the gate, holds nothing), at most `suspensionExpiryBudget` (1 s). After
+the scene's stop, a frame the socket had already read, or an envelope that wins
+the lock only then, is refused unacked (it is redelivered); the next foreground or
+drain admits envelopes again. An attachment
 download runs after the ack, outside both locks, and is not waited for. Pinned by
 DeliveryCoordinatorSuspensionTests (expiry, grace completion, push expiry, late
 frame); the device check is in docs/manual-tests.md (MSGR-24.3-IOS).

@@ -61,18 +61,18 @@ public actor DeliveryCoordinator {
     private let profiles: ProfileRefresher?
     private let onAttachmentAcked: @Sendable () async -> Void
     /// The cross-process lock every envelope is processed under (MSGR-4.21-IOS); nil processes without one.
-    private let envelopeLock: (any DeliveryLocking)?
+    let envelopeLock: (any DeliveryLocking)?
     private let lockTimeout: Duration
     let deferEnvelope: @Sendable (IncomingEnvelope) -> Bool
     /// Socket guids whose envelope stored an attachment message, until their ack frame was sent.
     private var attachmentsAwaitingAck: Set<String> = []
 
-    private var socket: MessageSocket?
-    private var connected = false
+    var socket: MessageSocket?
+    var connected = false
     /// True once the server closed with 4409.
     public private(set) var isReplaced = false
-    private var grace: Task<Bool, Never>?
-    private var graceGeneration = UUID()
+    var grace: Task<Bool, Never>?
+    var graceGeneration = UUID()
     private var drainInFlight: Task<Result<DrainResult, DeliveryFailure>, Never>?
     /// When the drain in flight must stop; nil runs it to the end. Reset each time a new drain starts.
     private var drainDeadline: Date?
@@ -96,7 +96,8 @@ public actor DeliveryCoordinator {
         onAttachmentAcked: @escaping @Sendable () async -> Void = {},
         envelopeLock: (any DeliveryLocking)? = nil,
         lockTimeout: Duration = .seconds(5),
-        deferEnvelope: @escaping @Sendable (IncomingEnvelope) -> Bool = { _ in false }
+        deferEnvelope: @escaping @Sendable (IncomingEnvelope) -> Bool = { _ in false },
+        expirySettleBudget: Duration = DeliveryCoordinator.suspensionExpiryBudget
     ) {
         self.envelopeLock = envelopeLock
         self.lockTimeout = lockTimeout
@@ -112,6 +113,7 @@ public actor DeliveryCoordinator {
         self.onReplaced = onReplaced
         self.profiles = profiles
         self.onAttachmentAcked = onAttachmentAcked
+        suspension.expiryBudget = expirySettleBudget
     }
 
     // MARK: - Lifecycle
@@ -301,6 +303,8 @@ public actor DeliveryCoordinator {
             releaseGate()
             return Handled(decision: .retryLater)
         }
+        guard beginHolding() else { return Handled(decision: .retryLater) }
+        defer { endHolding() }
         // The lock covers the duplicate check, decrypt and commit only: `apply` releases it once the transaction
         // committed, before the delivery receipt goes over the network. Releasing again here is a no-op after that;
         // it frees the lock after a transaction that threw, or after poison was recorded under it.
@@ -357,16 +361,6 @@ public actor DeliveryCoordinator {
 
 /// Socket lifecycle helpers, bookkeeping, the FIFO gate and the drain's time helper.
 extension DeliveryCoordinator {
-    private func graceElapsed(_ generation: UUID) async -> Bool {
-        guard graceGeneration == generation, !Task.isCancelled else { return false }
-        grace = nil
-        connected = false
-        beginQuiescing()
-        await socket?.stop()
-        await waitForIdle()
-        return graceGeneration == generation && !Task.isCancelled
-    }
-
     /// The socket's frame handler: `handle`, remembering an attachment message's guid until its ack frame was sent.
     private func socketFrame(_ envelope: IncomingEnvelope) async -> SocketAckDecision {
         let handled = await process(envelope)
@@ -385,7 +379,7 @@ extension DeliveryCoordinator {
     }
 
     /// Hands the gate to the longest waiter, or frees it.
-    private func releaseGate() {
+    func releaseGate() {
         if gateWaiters.isEmpty {
             gateBusy = false
         } else {

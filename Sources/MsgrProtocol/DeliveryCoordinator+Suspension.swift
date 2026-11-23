@@ -6,40 +6,68 @@ import MsgrAPI
 /// cross-process delivery flock through its duplicate check, decrypt and commit, and (in the app) the notification
 /// flock while its banner is decided in `onNewText`. So whatever ends background protection waits for it first:
 ///
-/// - Every envelope is counted in flight from before the FIFO gate until its `onNewText` returned.
-/// - Ending protection (`stopBackgroundWork`, the grace's elapse, `stopDrainForSuspension`) stops the drain and waits
-///   for the count to reach zero, bounded by `suspensionSettleBudget` so a wedged other process cannot hold the
-///   background task past what iOS allows (trading a `0xdead10cc` for a watchdog kill).
+/// - Every envelope is counted in flight from before the FIFO gate until its `onNewText` returned, and counted as
+///   holding from the moment it won the delivery lock (and the gate) until then.
+/// - The grace's elapse stops the socket and waits for the in-flight count to reach zero, bounded by
+///   `suspensionSettleBudget` (background time still remains then).
+/// - A task's expiry (`stopBackgroundWork`, `stopDrainForSuspension`) runs inside the expiration handler, when iOS
+///   is about to kill a task that is not ended: it waits only for an envelope that HOLDS the lock — one still polling
+///   it (`LOCK_NB`) or queued at the gate holds nothing — and at most `suspensionExpiryBudget`, so the wait can never
+///   trade a `0xdead10cc` for a watchdog kill.
 /// - Once the scene's protection is ending the socket is stopped, yet a frame it had already read may still arrive:
-///   it is refused (`.retryLater`, never acked, redelivered) before touching any lock. The next foreground or the
-///   next drain (a push wake's, which holds its own protection) admits envelopes again.
+///   it is refused (`.retryLater`, never acked, redelivered) before touching any lock, and an envelope that wins the
+///   lock only after that releases it at once and is refused the same way. The next foreground or the next drain (a
+///   push wake's, which holds its own protection) admits envelopes again.
 ///
 /// A suspension's own interruption of a commit is still MSGR-24.1-IOS's (the lock is released on the throw).
 extension DeliveryCoordinator {
-    /// How long ending protection waits for the envelope in hand: the bounded lock wait plus a commit's headroom.
+    /// How long the grace's elapse waits for the envelope in hand: the bounded lock wait plus a commit's headroom.
     public static let suspensionSettleBudget: Duration = .seconds(8)
+    /// How long a task's expiry waits for an envelope holding the lock: a commit's headroom, well inside the moment
+    /// iOS leaves between the expiration handler and terminating an app that has not ended the task.
+    public static let suspensionExpiryBudget: Duration = .seconds(1)
 
     /// The bookkeeping behind the suspension rule above.
     struct SuspensionState {
         var inFlight = 0
+        /// Envelopes that won the delivery lock and the gate and have not finished.
+        var holding = 0
         /// True once the scene's protection is ending: new envelopes are refused.
         var quiesced = false
-        var idleWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+        var expiryBudget = DeliveryCoordinator.suspensionExpiryBudget
+        var idleWaiters: [UUID: IdleWaiter] = [:]
+    }
+
+    struct IdleWaiter {
+        let holdersOnly: Bool
+        let continuation: CheckedContinuation<Void, Never>
     }
 
     /// Background-task expiry: mark the drain stopped (and refuse new envelopes) before awaiting the socket, without a
-    /// network wait; return only once no envelope holds a lock, so the caller may suspend storage and end the task.
+    /// network wait; return once no envelope holds the lock (bounded), so the caller may suspend storage and end the
+    /// task.
     public func stopBackgroundWork() async {
         beginQuiescing()
         await disconnect()
-        await waitForIdle()
+        await waitForIdle(budget: suspension.expiryBudget, holdersOnly: true)
     }
 
-    /// A push wake's expiry: stop the drain and wait for the envelope in hand. It refuses nothing, because the scene's
-    /// independently protected socket grace may still be running.
+    /// A push wake's expiry: stop the drain and wait (bounded) for an envelope holding the lock. It refuses nothing,
+    /// because the scene's independently protected socket grace may still be running.
     public func stopDrainForSuspension() async {
         stopDrain()
+        await waitForIdle(budget: suspension.expiryBudget, holdersOnly: true)
+    }
+
+    /// The grace's elapse: refuse new envelopes, stop the socket and wait (bounded) for every envelope in flight.
+    func graceElapsed(_ generation: UUID) async -> Bool {
+        guard graceGeneration == generation, !Task.isCancelled else { return false }
+        grace = nil
+        connected = false
+        beginQuiescing()
+        await socket?.stop()
         await waitForIdle()
+        return graceGeneration == generation && !Task.isCancelled
     }
 
     /// Synchronous on purpose: set before any suspension point, so a foreground that interleaves later clears it.
@@ -48,22 +76,54 @@ extension DeliveryCoordinator {
         stopDrain()
     }
 
-    /// Waits until no envelope is in flight, or `budget` elapsed. True when idle.
+    /// Waits until no envelope is in flight (or, `holdersOnly`, none holds the lock), or `budget` elapsed. True when
+    /// idle.
     @discardableResult
-    func waitForIdle(budget: Duration = suspensionSettleBudget) async -> Bool {
-        guard suspension.inFlight > 0 else { return true }
+    func waitForIdle(budget: Duration = suspensionSettleBudget, holdersOnly: Bool = false) async -> Bool {
+        guard !isIdle(holdersOnly: holdersOnly) else { return true }
         let id = UUID()
         let timer = Task { [weak self] in
             try? await Task.sleep(for: budget)
             await self?.resumeIdleWaiter(id)
         }
-        await withCheckedContinuation { suspension.idleWaiters[id] = $0 }
+        await withCheckedContinuation {
+            suspension.idleWaiters[id] = IdleWaiter(holdersOnly: holdersOnly, continuation: $0)
+        }
         timer.cancel()
-        return suspension.inFlight == 0
+        return isIdle(holdersOnly: holdersOnly)
+    }
+
+    private func isIdle(holdersOnly: Bool) -> Bool {
+        (holdersOnly ? suspension.holding : suspension.inFlight) == 0
     }
 
     private func resumeIdleWaiter(_ id: UUID) {
-        suspension.idleWaiters.removeValue(forKey: id)?.resume()
+        suspension.idleWaiters.removeValue(forKey: id)?.continuation.resume()
+    }
+
+    private func resumeSettledWaiters() {
+        for (id, waiter) in suspension.idleWaiters where isIdle(holdersOnly: waiter.holdersOnly) {
+            suspension.idleWaiters.removeValue(forKey: id)
+            waiter.continuation.resume()
+        }
+    }
+
+    /// The envelope won the delivery lock and the gate. False, with both released, when the scene's protection ended
+    /// while it waited (holding nothing): the caller refuses it, so nothing is decrypted into the suspension.
+    func beginHolding() -> Bool {
+        guard !suspension.quiesced else {
+            envelopeLock?.release()
+            releaseGate()
+            return false
+        }
+        suspension.holding += 1
+        return true
+    }
+
+    /// The envelope's commit and `onNewText` are done.
+    func endHolding() {
+        suspension.holding -= 1
+        resumeSettledWaiters()
     }
 
     /// Every envelope's entry (socket frame, `handle`, drain page): counted in flight for the whole of
@@ -73,13 +133,7 @@ extension DeliveryCoordinator {
         suspension.inFlight += 1
         defer {
             suspension.inFlight -= 1
-            if suspension.inFlight == 0 {
-                let waiters = suspension.idleWaiters.values
-                suspension.idleWaiters.removeAll()
-                for waiter in waiters {
-                    waiter.resume()
-                }
-            }
+            resumeSettledWaiters()
         }
         return await processEnvelope(envelope)
     }
