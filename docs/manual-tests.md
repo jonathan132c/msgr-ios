@@ -1728,6 +1728,53 @@ Record the build, device and OS; reproduce on the reported iPhone 17 Pro / iOS 2
    `0xdead10cc`. Retain both exports, the build/device/OS record and the twenty-cycle checklist.
    Pre-existing reports do not indicate a regression. Simulator tests cannot establish this device result.
 
+## MSGR-24.3-IOS — Backgrounding does not trigger a suspension kill
+
+**Status: PENDING.** Nothing below has been observed yet; a focused run or a local gate does not establish a device
+pass. Obligation: moving the app to the background does not terminate it abnormally — no crash-report pop-up, and the
+device's crash logs record no `0xdead10cc` (or other) termination for Msgr from the backgrounding.
+
+Verified locally (automated, not this step): `DeliveryCoordinatorSuspensionTests` — the scene's expiry
+(`stopBackgroundWork`), the grace's completion (`enterBackground` answering true) and a push wake's expiry
+(`stopDrainForSuspension`) each return only after the envelope in hand released `msgr.delivery.lock` (red before the
+fix), and a frame read after the scene's stop is refused unacked. What only this step can show: RunningBoard's
+termination and the system crash-report prompt, which exist on neither `swift test` nor the simulator.
+
+Same prerequisites as MSGR-24.1-IOS above (signed build, physical iPhone trusted by `devicectl`, a second registered
+device, local msgr-server as in "MSGR-4.2-IOS — register against a local server").
+
+1. **Before the fix (the cause):** install a build of the parent commit, open msgr, background it after ~2 s while the
+   second device sends a message, and wait for the prompt. Export the logs and confirm the reason and the locked file:
+
+   ```sh
+   xcrun devicectl device copy from --device 'iPhone 17 Pro' --domain-type systemCrashLogs --source . --destination .build/msgr-24-3-ios-crashlogs-before
+   rg -n --glob 'Msgr-*.ips' '0xdead10cc|msgr\.delivery\.lock|notifications\.lock|msgr\.sqlite' .build/msgr-24-3-ios-crashlogs-before
+   ```
+
+   If the report names only `msgr.sqlite` / `-wal` / `-shm` (not one of the two `.lock` files), stop: the fix does not
+   match the cause and the ticket must be re-aimed.
+2. **After the fix:** install the MSGR-24.3-IOS build. Repeat the open → background after ~2 s → reopen or wait cycle
+   **at least 5 times**, including one cycle where the second device sends during the ten-second grace and one push
+   wake while backgrounded. Record each cycle and whether any prompt appeared.
+3. Export again and compare against the step-1 export (new reports only):
+
+   ```sh
+   xcrun devicectl device copy from --device 'iPhone 17 Pro' --domain-type systemCrashLogs --source . --destination .build/msgr-24-3-ios-crashlogs-after
+   rg -l --glob 'Msgr-*.ips' . .build/msgr-24-3-ios-crashlogs-after
+   ```
+
+4. Pass: no prompt in any cycle and no new Msgr report attributable to the backgrounding (`0xdead10cc` or otherwise).
+   An unrelated jetsam under memory pressure is recorded as such, not as a pass or fail of this step.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-24-3-ios/`; a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Pre-fix build SHA / termination reason / locked file named | |
+| Fixed build SHA / cycles run / prompts seen | |
+| New Msgr reports after the fix | |
+
 ## MSGR-20.5-IOS: In-app sounds toggle (device)
 
 On a real iPhone (the simulator's audio routing hides the difference), with the ring/silent switch on ring and a

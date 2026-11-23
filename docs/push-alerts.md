@@ -117,6 +117,23 @@ unchanged. A late drain cannot replace it, and the next extension request resume
 before opening storage. Nothing in these paths logs. The twenty-cycle physical
 device check and crash-log exports are in docs/manual-tests.md (MSGR-24.1-IOS).
 
+### No lock held into suspension (MSGR-24.3-IOS)
+
+Suspending storage releases SQLite's locks, but not the App Group `flock`s the
+app takes itself: `msgr.delivery.lock` while one envelope is checked, decrypted
+and committed, and the notification lock while its banner is decided. Stopping
+the socket or a drain only prevents further envelopes, so the envelope in hand
+could still hold one when the lease ended — iOS then kills the suspended app with
+`0xdead10cc` and shows the crash report. Every path that ends a lease therefore
+waits for it first: the scene grace's elapse and the scene's expiry
+(`stopBackgroundWork`) and a push wake's expiry (`stopDrainForSuspension`) return
+only once no envelope is in flight, at most `suspensionSettleBudget` (8 s). After
+the scene's stop, a frame the socket had already read is refused unacked (it is
+redelivered); the next foreground or drain admits envelopes again. An attachment
+download runs after the ack, outside both locks, and is not waited for. Pinned by
+DeliveryCoordinatorSuspensionTests (expiry, grace completion, push expiry, late
+frame); the device check is in docs/manual-tests.md (MSGR-24.3-IOS).
+
 ## The app's own banner
 
 The relay's push carries `mutable-content` AND `content-available`, so the same

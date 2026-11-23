@@ -112,6 +112,11 @@ generic alert; it never creates one (an empty database there would hide the real
   before accessing Signal stores, even after the VoIP pull suspended them; expiry cancels the action's work.
   A suspended write throws and rolls back; delivery releases its CrossProcessLock and never acknowledges that storage
   failure. The next resumed drain decrypts the redelivered ciphertext and stores it once.
+- MSGR-24.3-IOS: the app never lets a background lease end while its envelope in hand still holds the shared
+  `msgr.delivery.lock` (or the notification lock its banner takes). The scene grace's elapse, the scene's expiry and
+  a push wake's expiry wait (bounded, `DeliveryCoordinator.suspensionSettleBudget`) until no envelope is in flight
+  before storage is suspended; a frame read after the scene's stop is left unacked for redelivery. The extension's
+  side of this lock is unchanged (docs/push-alerts.md, "No lock held into suspension").
 - Extension expiry reserves the original alert's one completion, stops the drain, suspends storage, then delivers
   the original unchanged. It does not wait for an outstanding network response; a late drain cannot rewrite or silence
   that alert. A reused extension process resumes before opening the existing database for its next request. Neither

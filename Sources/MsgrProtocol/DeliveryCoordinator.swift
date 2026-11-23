@@ -79,6 +79,8 @@ public actor DeliveryCoordinator {
 
     private var gateBusy = false
     private var gateWaiters: [CheckedContinuation<Void, Never>] = []
+    /// MSGR-24.3-IOS: envelopes in flight and whether background protection is ending (`+Suspension`).
+    var suspension = SuspensionState()
 
     public init(
         processor: EnvelopeProcessor,
@@ -147,6 +149,7 @@ public actor DeliveryCoordinator {
 
     /// The app became active: cancel a pending background disconnect and connect if not connected.
     public func enterForeground() async {
+        suspension.quiesced = false
         graceGeneration = UUID()
         grace?.cancel()
         grace = nil
@@ -176,14 +179,6 @@ public actor DeliveryCoordinator {
         } onCancel: {
             task.cancel()
         }
-    }
-
-    private func graceElapsed(_ generation: UUID) async -> Bool {
-        guard graceGeneration == generation, !Task.isCancelled else { return false }
-        grace = nil
-        connected = false
-        await socket?.stop()
-        return graceGeneration == generation && !Task.isCancelled
     }
 
     private func socketEvent(_ event: MessageSocketEvent) async {
@@ -223,6 +218,7 @@ public actor DeliveryCoordinator {
                 drainDeadline = min(drainDeadline ?? deadline, deadline)
             }
         } else {
+            suspension.quiesced = false
             drainDeadline = deadline
             task = Task { await self.runDrain() }
             drainInFlight = task
@@ -297,7 +293,7 @@ public actor DeliveryCoordinator {
         await onAttachmentAcked()
     }
 
-    func process(_ envelope: IncomingEnvelope) async -> Handled {
+    func processEnvelope(_ envelope: IncomingEnvelope) async -> Handled {
         await acquireGate()
         // MSGR-4.21-IOS: the other process may be processing this very envelope; wait for it (bounded) so the guid is
         // a duplicate here instead of a second decrypt.
@@ -361,10 +357,14 @@ public actor DeliveryCoordinator {
 
 /// Socket lifecycle helpers, bookkeeping, the FIFO gate and the drain's time helper.
 extension DeliveryCoordinator {
-    /// Background-task expiry: mark the drain stopped before awaiting the socket, without a network wait.
-    public func stopBackgroundWork() async {
-        stopDrain()
-        await disconnect()
+    private func graceElapsed(_ generation: UUID) async -> Bool {
+        guard graceGeneration == generation, !Task.isCancelled else { return false }
+        grace = nil
+        connected = false
+        beginQuiescing()
+        await socket?.stop()
+        await waitForIdle()
+        return graceGeneration == generation && !Task.isCancelled
     }
 
     /// The socket's frame handler: `handle`, remembering an attachment message's guid until its ack frame was sent.
