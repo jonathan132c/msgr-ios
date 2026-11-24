@@ -103,7 +103,7 @@ extension DeliveryCoordinator {
                 pass.deferred = true
                 continue
             }
-            let handled = await process(envelope)
+            let handled = await process(envelope, fromSocket: false)
             guard handled.decision == .ack else { return .failure(.storage) }
             do {
                 try await client.acknowledgeMessage(guid: envelope.guid)

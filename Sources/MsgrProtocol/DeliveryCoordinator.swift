@@ -61,24 +61,26 @@ public actor DeliveryCoordinator {
     private let profiles: ProfileRefresher?
     private let onAttachmentAcked: @Sendable () async -> Void
     /// The cross-process lock every envelope is processed under (MSGR-4.21-IOS); nil processes without one.
-    private let envelopeLock: (any DeliveryLocking)?
+    let envelopeLock: (any DeliveryLocking)?
     private let lockTimeout: Duration
     let deferEnvelope: @Sendable (IncomingEnvelope) -> Bool
     /// Socket guids whose envelope stored an attachment message, until their ack frame was sent.
     private var attachmentsAwaitingAck: Set<String> = []
 
-    private var socket: MessageSocket?
-    private var connected = false
+    var socket: MessageSocket?
+    var connected = false
     /// True once the server closed with 4409.
     public private(set) var isReplaced = false
-    private var grace: Task<Bool, Never>?
-    private var graceGeneration = UUID()
+    var grace: Task<Bool, Never>?
+    var graceGeneration = UUID()
     private var drainInFlight: Task<Result<DrainResult, DeliveryFailure>, Never>?
     /// When the drain in flight must stop; nil runs it to the end. Reset each time a new drain starts.
     private var drainDeadline: Date?
 
     private var gateBusy = false
     private var gateWaiters: [CheckedContinuation<Void, Never>] = []
+    /// MSGR-24.3-IOS: envelopes in flight and whether background protection is ending (`+Suspension`).
+    var suspension = SuspensionState()
 
     public init(
         processor: EnvelopeProcessor,
@@ -94,7 +96,8 @@ public actor DeliveryCoordinator {
         onAttachmentAcked: @escaping @Sendable () async -> Void = {},
         envelopeLock: (any DeliveryLocking)? = nil,
         lockTimeout: Duration = .seconds(5),
-        deferEnvelope: @escaping @Sendable (IncomingEnvelope) -> Bool = { _ in false }
+        deferEnvelope: @escaping @Sendable (IncomingEnvelope) -> Bool = { _ in false },
+        expirySettleBudget: Duration = DeliveryCoordinator.suspensionExpiryBudget
     ) {
         self.envelopeLock = envelopeLock
         self.lockTimeout = lockTimeout
@@ -110,6 +113,7 @@ public actor DeliveryCoordinator {
         self.onReplaced = onReplaced
         self.profiles = profiles
         self.onAttachmentAcked = onAttachmentAcked
+        suspension.expiryBudget = expirySettleBudget
     }
 
     // MARK: - Lifecycle
@@ -118,6 +122,7 @@ public actor DeliveryCoordinator {
     /// replaced or while connected.
     public func connect() async {
         guard !isReplaced, !connected else { return }
+        suspension.socketQuiesced = false
         if socket == nil {
             socket = makeSocket { [weak self] event in await self?.socketEvent(event) }
         }
@@ -147,6 +152,8 @@ public actor DeliveryCoordinator {
 
     /// The app became active: cancel a pending background disconnect and connect if not connected.
     public func enterForeground() async {
+        suspension.quiesced = false
+        suspension.socketQuiesced = false
         graceGeneration = UUID()
         grace?.cancel()
         grace = nil
@@ -176,14 +183,6 @@ public actor DeliveryCoordinator {
         } onCancel: {
             task.cancel()
         }
-    }
-
-    private func graceElapsed(_ generation: UUID) async -> Bool {
-        guard graceGeneration == generation, !Task.isCancelled else { return false }
-        grace = nil
-        connected = false
-        await socket?.stop()
-        return graceGeneration == generation && !Task.isCancelled
     }
 
     private func socketEvent(_ event: MessageSocketEvent) async {
@@ -221,8 +220,11 @@ public actor DeliveryCoordinator {
             task = drainInFlight
             if let deadline {
                 drainDeadline = min(drainDeadline ?? deadline, deadline)
+                suspension.drainWakeProtected = true
             }
         } else {
+            suspension.quiesced = false
+            suspension.drainWakeProtected = budget != nil
             drainDeadline = deadline
             task = Task { await self.runDrain() }
             drainInFlight = task
@@ -230,6 +232,7 @@ public actor DeliveryCoordinator {
         let result = await task.value
         if drainInFlight == task {
             drainInFlight = nil
+            suspension.drainWakeProtected = false
         }
         return try result.get()
     }
@@ -288,7 +291,7 @@ public actor DeliveryCoordinator {
 
     /// Processes one envelope behind the FIFO gate and says whether it may be acked. The socket's frame handler.
     public func handle(_ envelope: IncomingEnvelope) async -> SocketAckDecision {
-        await process(envelope).decision
+        await process(envelope, fromSocket: true).decision
     }
 
     /// The socket sent `guid`'s ack frame: an attachment message's download may start now.
@@ -297,7 +300,7 @@ public actor DeliveryCoordinator {
         await onAttachmentAcked()
     }
 
-    func process(_ envelope: IncomingEnvelope) async -> Handled {
+    func processEnvelope(_ envelope: IncomingEnvelope, fromSocket: Bool) async -> Handled {
         await acquireGate()
         // MSGR-4.21-IOS: the other process may be processing this very envelope; wait for it (bounded) so the guid is
         // a duplicate here instead of a second decrypt.
@@ -305,6 +308,8 @@ public actor DeliveryCoordinator {
             releaseGate()
             return Handled(decision: .retryLater)
         }
+        guard beginHolding(fromSocket: fromSocket) else { return Handled(decision: .retryLater) }
+        defer { endHolding() }
         // The lock covers the duplicate check, decrypt and commit only: `apply` releases it once the transaction
         // committed, before the delivery receipt goes over the network. Releasing again here is a no-op after that;
         // it frees the lock after a transaction that threw, or after poison was recorded under it.
@@ -325,7 +330,10 @@ public actor DeliveryCoordinator {
         guard let profiles else { return }
         Task { await profiles.refreshPending() }
     }
+}
 
+/// An envelope's ack decision, socket lifecycle helpers, bookkeeping, the FIFO gate and the drain's time helper.
+extension DeliveryCoordinator {
     private func apply(_ envelope: IncomingEnvelope) async -> Handled {
         do throws(EnvelopeFailure) {
             let outcome = try await processor.process(envelope) { [envelopeLock] in envelopeLock?.release() }
@@ -357,19 +365,10 @@ public actor DeliveryCoordinator {
             return Handled(decision: .retryLater)
         }
     }
-}
-
-/// Socket lifecycle helpers, bookkeeping, the FIFO gate and the drain's time helper.
-extension DeliveryCoordinator {
-    /// Background-task expiry: mark the drain stopped before awaiting the socket, without a network wait.
-    public func stopBackgroundWork() async {
-        stopDrain()
-        await disconnect()
-    }
 
     /// The socket's frame handler: `handle`, remembering an attachment message's guid until its ack frame was sent.
     private func socketFrame(_ envelope: IncomingEnvelope) async -> SocketAckDecision {
-        let handled = await process(envelope)
+        let handled = await process(envelope, fromSocket: true)
         if handled.decision == .ack, handled.attachment {
             attachmentsAwaitingAck.insert(envelope.guid)
         }
@@ -385,7 +384,7 @@ extension DeliveryCoordinator {
     }
 
     /// Hands the gate to the longest waiter, or frees it.
-    private func releaseGate() {
+    func releaseGate() {
         if gateWaiters.isEmpty {
             gateBusy = false
         } else {

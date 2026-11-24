@@ -22,9 +22,10 @@ extension DeliveryModel {
         await coordinator.stopBackgroundWork()
     }
 
-    /// A wake's expiry must not cancel the scene's independently protected socket grace.
+    /// A wake's expiry must not cancel the scene's independently protected socket grace. MSGR-24.3-IOS: it returns
+    /// only once the envelope in hand released its locks (bounded), since the lifecycle suspends right after.
     func stopProtectedPushDrain() async {
-        await parts?.coordinator.stopDrain()
+        await parts?.coordinator.stopDrainForSuspension()
     }
 
     /// The first-foreground permission request: only while undetermined, so a decided choice (an upgraded build-8
