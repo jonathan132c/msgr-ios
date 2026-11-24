@@ -65,6 +65,20 @@ final class StoryComposerStyleTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(Metric.cancelSize, MsgrMetric.minHitTarget)
         XCTAssertGreaterThanOrEqual(StoryComposerStyle.swatchHitSize, MsgrMetric.minHitTarget)
         XCTAssertEqual(StoryComposerStyle.swatchRingOutset, 5, "a 3 pt gap plus a 2 pt ring")
+        // MSGR-11.174-IOS: Font style and Add link draw at 40 pt (below the minimum on their own) inside a 44 pt frame.
+        XCTAssertLessThan(Metric.toolSize, MsgrMetric.minHitTarget, "the tools' visual alone is not a 44 pt target")
+        XCTAssertGreaterThanOrEqual(StoryComposerStyle.toolHitSize, MsgrMetric.minHitTarget)
+        XCTAssertEqual(StoryComposerStyle.toolHitSize, 44)
+    }
+
+    /// MSGR-11.174-IOS: the 44 pt hit frames keep the 40 pt tools where the artboard draws them — 12 pt in from the
+    /// canvas corner and 6 pt apart.
+    func testTheToolHitFramesKeepTheArtboardsPlacement() {
+        let overhang = (StoryComposerStyle.toolHitSize - Metric.toolSize) / 2
+        XCTAssertEqual(StoryComposerStyle.toolHitInset + overhang, Metric.toolInset)
+        XCTAssertEqual(StoryComposerStyle.toolHitGap + 2 * overhang, Metric.toolGap)
+        XCTAssertEqual(StoryComposerStyle.toolHitInset, 10)
+        XCTAssertEqual(StoryComposerStyle.toolHitGap, 2)
     }
 
     /// MSGR-23.9-IOS: each of the three segments reaches 44 pt (14 pt text + 2 × 8 pt padding + 2 × 3 pt pill padding

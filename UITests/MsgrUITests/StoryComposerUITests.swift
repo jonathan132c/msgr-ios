@@ -61,18 +61,19 @@ final class StoryComposerUITests: XCTestCase {
     func testFontStyleCyclesBodyMonoDisplayAndOceanColoursTheCanvas() {
         let screen = StoryComposerScreen.openComposer()
         let font = screen.app.buttons["story-composer-font"]
-        XCTAssertEqual(font.value as? String, "display")
+        // MSGR-11.174-IOS: VoiceOver reads the readable names, never the wire ids (display / body / mono, hex).
+        XCTAssertEqual(font.value as? String, "Display")
 
         var seen: [String] = []
-        for expected in ["body", "mono", "display"] {
+        for expected in ["Body", "Mono", "Display"] {
             font.tap()
             screen.expectValue(font, expected)
             seen.append(font.value as? String ?? "")
         }
-        XCTAssertEqual(seen, ["body", "mono", "display"])
+        XCTAssertEqual(seen, ["Body", "Mono", "Display"])
 
         screen.background("ocean").tap()
-        screen.expectValue(screen.canvas, "#1F5F8B")
+        screen.expectValue(screen.canvas, "Ocean")
         XCTAssertTrue(screen.background("ocean").isSelected)
         XCTAssertFalse(screen.background("moss").isSelected)
     }
@@ -91,8 +92,8 @@ final class StoryComposerUITests: XCTestCase {
         screen.expectLabel(screen.element("story-composer-error"), "Couldn't post. Check your connection.")
         XCTAssertTrue(screen.post.exists, "the composer stayed open")
         screen.expectFieldText("Moving day")
-        XCTAssertEqual(screen.app.buttons["story-composer-font"].value as? String, "body")
-        XCTAssertEqual(screen.canvas.value as? String, "#1F5F8B")
+        XCTAssertEqual(screen.app.buttons["story-composer-font"].value as? String, "Body")
+        XCTAssertEqual(screen.canvas.value as? String, "Ocean")
         XCTAssertTrue(screen.background("ocean").isSelected)
     }
 
