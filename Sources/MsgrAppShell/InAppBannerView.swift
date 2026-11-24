@@ -146,10 +146,13 @@ struct InAppBannerView: View {
 
     @ViewBuilder private var timerLine: some View {
         if !reduced {
-            TimelineView(.animation(minimumInterval: Metric.frameInterval, paused: model.isHeld)) { _ in
+            // `@Sendable`, reading only the snapshot: the secure host renders this timeline off the main thread, where
+            // a main-actor-isolated closure (one reading `model`) traps the isolation check and crashes the app.
+            let timing = model.progressTiming
+            TimelineView(.animation(minimumInterval: Metric.frameInterval, paused: timing.held)) { @Sendable _ in
                 GeometryReader { geometry in
                     Rectangle().fill(Style.accent)
-                        .frame(width: geometry.size.width * model.progress, height: Metric.timerHeight)
+                        .frame(width: geometry.size.width * timing.value, height: Metric.timerHeight)
                         .modifier(InAppBannerTimerProbe())
                 }
             }

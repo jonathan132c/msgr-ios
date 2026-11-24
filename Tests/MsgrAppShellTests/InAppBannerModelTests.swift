@@ -126,6 +126,25 @@ final class InAppBannerModelTests: XCTestCase {
         XCTAssertNil(model.current, "the timer must expire without an explicit dismiss")
     }
 
+    /// The timer line's TimelineView may run its content off the main thread (the secure host renders it
+    /// asynchronously), so it reads this snapshot, never the main-actor model: evaluated off-main it follows the clock.
+    func testProgressSnapshotFollowsTheClockOffTheMainThread() async {
+        let clock = InAppBannerTestClock()
+        let model = ready(clock.clock)
+        await receive(model)
+        let timing = model.progressTiming
+        clock.advance(.seconds(1))
+        let running = await Task.detached { timing.value }.value
+        XCTAssertEqual(running, 0.75, accuracy: 0.001)
+        XCTAssertEqual(model.progress, running, accuracy: 0.001)
+        model.setHeld(true)
+        let held = model.progressTiming
+        clock.advance(.seconds(2))
+        let frozen = await Task.detached { held.value }.value
+        XCTAssertTrue(held.held)
+        XCTAssertEqual(frozen, 0.75, accuracy: 0.001, "a held snapshot must not follow the clock")
+    }
+
     func testHeldTouchFreezesRemainingLifetimeAndResumesOnReleaseOrCancellation() async {
         let clock = InAppBannerTestClock()
         let model = ready(clock.clock)
