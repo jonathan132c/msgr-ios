@@ -18,4 +18,7 @@ public enum SensitiveScreen: String, CaseIterable, Sendable {
     case call
     /// The full-screen story viewer (MSGR-23.12-IOS): a contact's decrypted story text, photo or video and its caption.
     case storyViewer
+    /// The story composer (MSGR-23.14-IOS, registered by MSGR-11.174-IOS): an unsent story's text, link, photo or video
+    /// and caption, the same plaintext the viewer protects once it is posted.
+    case storyComposer
 }

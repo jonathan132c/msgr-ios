@@ -230,6 +230,42 @@ final class MessageSenderStoryPostTests: XCTestCase {
         XCTAssertEqual(puts(rose).count, 3, "every recipient was still attempted")
     }
 
+    // MARK: - MSGR-11.174-IOS: bounded fan-out
+
+    /// Every recipient's PUT is held unanswered: all three must be in flight at the SAME time (a serial loop never
+    /// sends the second until the first is answered, so only one would ever arrive). Then they are released and the
+    /// post succeeds. Waits on the stub's arrival signal, never a sleep or elapsed time.
+    func testRecipientsAreSubmittedConcurrently() async throws {
+        let audience = try await audience()
+        let rose = audience.rose
+        let routes = audience.accepted.map { rose.putMessages(to: $0.aci) }
+        let inFlight = expectation(description: "every recipient's PUT is in flight at once")
+        inFlight.expectedFulfillmentCount = routes.count
+        let gate = ReleaseGate()
+        for route in routes {
+            rose.server.hold(route) { [server = rose.server] in
+                inFlight.fulfill()
+                if gate.isOpen {
+                    server.release(route)
+                }
+            }
+        }
+
+        let post = Task {
+            try await rose.sender.sendStory(
+                text: ContentDocument.StoryText(body: Self.body, background: "#3E6B14", font: "display")
+            )
+        }
+        await fulfillment(of: [inFlight], timeout: 10)
+        gate.open()
+        for route in routes {
+            rose.server.release(route)
+        }
+
+        _ = try await post.value
+        XCTAssertEqual(puts(rose).count, 3, "one batch per accepted peer")
+    }
+
     func testAnOfflineRelayThrowsNetwork() async throws {
         let audience = try await audience()
         let rose = audience.rose
@@ -245,5 +281,19 @@ final class MessageSenderStoryPostTests: XCTestCase {
         } catch {
             XCTAssertEqual(error, .network)
         }
+    }
+}
+
+/// Once open, a held route that parks later is answered at once, so a test that timed out never hangs its post.
+private final class ReleaseGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var opened = false
+
+    var isOpen: Bool {
+        lock.withLock { opened }
+    }
+
+    func open() {
+        lock.withLock { opened = true }
     }
 }

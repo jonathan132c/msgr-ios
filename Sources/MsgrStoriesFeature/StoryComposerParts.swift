@@ -18,7 +18,7 @@ struct StoryComposerCanvas: View {
                 .fill(Style.canvasFill(model.background))
                 .accessibilityElement()
                 .accessibilityLabel(StoryComposerPresenter.canvasBackground)
-                .accessibilityValue(model.background)
+                .accessibilityValue(StoryComposerPresenter.backgroundName(model.background))
                 .accessibilityIdentifier("story-composer-canvas")
             VStack(spacing: Metric.linkChipTop) {
                 TextField(
@@ -39,7 +39,7 @@ struct StoryComposerCanvas: View {
             }
             .padding(Metric.canvasPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            tools.padding(Metric.toolInset)
+            tools.padding(Style.toolHitInset)
         }
         .frame(height: Metric.canvasHeight)
         .padding(.horizontal, Metric.canvasSideMargin)
@@ -71,17 +71,21 @@ struct StoryComposerCanvas: View {
         }
     }
 
+    /// MSGR-11.174-IOS: each 40 pt tool sits in a `toolHitSize` (44 pt) tap frame, the swatches' idiom, with the
+    /// inset and gap reduced by the overhang so the visuals keep the artboard's place.
     private var tools: some View {
-        HStack(spacing: Metric.toolGap) {
+        HStack(spacing: Style.toolHitGap) {
             Button { model.cycleFont() } label: {
                 Text(StoryComposerPresenter.fontGlyph)
                     .font(Style.toolFont).foregroundStyle(Style.canvasText)
                     .frame(width: Metric.toolSize, height: Metric.toolSize)
                     .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+                    .frame(width: Style.toolHitSize, height: Style.toolHitSize)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(StoryComposerPresenter.fontStyle)
-            .accessibilityValue(model.font)
+            .accessibilityValue(StoryComposerPresenter.fontName(model.font))
             .accessibilityIdentifier("story-composer-font")
             Button(action: onAddLink) {
                 Image(systemName: "link").resizable().scaledToFit()
@@ -89,6 +93,8 @@ struct StoryComposerCanvas: View {
                     .foregroundStyle(Style.canvasText)
                     .frame(width: Metric.toolSize, height: Metric.toolSize)
                     .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+                    .frame(width: Style.toolHitSize, height: Style.toolHitSize)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(StoryComposerPresenter.addLink)
@@ -243,7 +249,9 @@ struct StoryComposerSendTo: View {
         .accessibilityIdentifier("story-composer-new-list")
     }
 
-    /// One radio row; a tap selects `audience`.
+    /// One radio row; a tap selects `audience`. MSGR-11.174-IOS review nit ("My story row has the button trait but no
+    /// action") declined as already resolved: since MSGR-23.15-IOS / MSGR-23.16-IOS every row, My story included, is
+    /// a real radio `Button` whose action is `selectAudience`, so the `.isButton` trait matches what a double-tap does.
     private func row(_ title: String, subtitle: String, audience: StoryAudience) -> some View {
         let selected = model.audience == audience
         return Button { model.selectAudience(audience) } label: {

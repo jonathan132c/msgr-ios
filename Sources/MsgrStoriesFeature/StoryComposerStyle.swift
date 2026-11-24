@@ -39,10 +39,18 @@ enum StoryComposerStyle {
     /// One swatch's tap area: the 32 pt swatch plus the 12 pt gap, which is exactly the 44 pt minimum target, so the
     /// row keeps the artboard's spacing while every swatch is comfortably tappable.
     static let swatchHitSize = max(MsgrMetric.minHitTarget, Metric.swatchSize + Metric.swatchGap)
+    /// Font style's and Add link's tap area (MSGR-11.174-IOS): the 40 pt tool keeps the artboard's size inside a
+    /// frame that reaches the 44 pt minimum target.
+    static let toolHitSize = max(MsgrMetric.minHitTarget, Metric.toolSize)
+    /// The tools' inset from the canvas corner, less the hit frame's overhang, so the 40 pt visuals stay where the
+    /// artboard puts them.
+    static let toolHitInset = max(0, Metric.toolInset - (toolHitSize - Metric.toolSize) / 2)
+    /// The gap between the two hit frames that keeps the visuals `toolGap` apart.
+    static let toolHitGap = max(0, Metric.toolGap - (toolHitSize - Metric.toolSize))
     /// The selected swatch's ring: a 3 pt background gap, then the 2 pt accent ring, outside the swatch.
     static let swatchRingOutset = Metric.swatchRingGap + Metric.swatchRingWidth
     static let swatchRingRadius = Metric.swatchRadius + swatchRingOutset
-    /// Nothing tappable is ever shorter than this (Cancel, the segmented control, Post).
+    /// Nothing tappable is ever shorter than this (Cancel, the segmented control, the canvas tools, Post).
     static let minHitTarget = MsgrMetric.minHitTarget
     /// How far a segment's tap area reaches above and below the segmented pill (MSGR-23.9-IOS), so each of the three
     /// segments is at least `minHitTarget` tall while the pill keeps the artboard's size.
