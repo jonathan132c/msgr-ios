@@ -4,7 +4,8 @@ import SwiftUI
 
 /// The registration Restore from backup step (MSGR-9.6-IOS), laid out in the roles of design/msgr/Backups.dc.html's key
 /// screen top to bottom: the 52 pt header (eyebrow over the 24 pt title), the explanation, the surface key card
-/// ("Recovery key · 64 characters" over the 4 × 4 mono grid — here sixteen 4-character fields), the failure line and,
+/// ("Recovery key · 64 characters" over the 4 × 4 mono grid — here sixteen 4-character fields, in 2 columns at
+/// accessibility sizes with a capped face so each group's four characters fit, MSGR-11.179-IOS), the failure line and,
 /// at the bottom, the 52 pt primary action over a text action and the footnote. Every color, face and size comes from
 /// `RegistrationRestoreStyle`; every string from `RegistrationRestorePresenter`.
 ///
@@ -13,6 +14,8 @@ import SwiftUI
 struct RegistrationRestoreScreen: View {
     @Bindable var model: RegistrationRestoreModel
     @FocusState private var focus: Int?
+    /// Read so the key grid's columns and every scaled face follow a Dynamic Type change.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         screen
@@ -106,7 +109,7 @@ struct RegistrationRestoreScreen: View {
             LazyVGrid(
                 columns: Array(
                     repeating: GridItem(.flexible(), spacing: RegistrationRestoreStyle.gridColumnGap),
-                    count: RegistrationRestoreStyle.gridColumns
+                    count: RegistrationRestoreStyle.gridColumns(for: dynamicTypeSize)
                 ),
                 spacing: RegistrationRestoreStyle.gridRowGap
             ) {
@@ -131,7 +134,7 @@ struct RegistrationRestoreScreen: View {
         ))
         .modifier(RecoveryGroupTraits())
         .multilineTextAlignment(.center)
-        .font(RegistrationRestoreStyle.font(RegistrationRestoreStyle.groupFace, RegistrationRestoreStyle.groupSize))
+        .font(RegistrationRestoreStyle.groupFont())
         .tracking(RegistrationRestoreStyle.groupTracking)
         .foregroundStyle(RegistrationRestoreStyle.groupForeground)
         .frame(maxWidth: .infinity, minHeight: RegistrationRestoreStyle.groupHeight)
