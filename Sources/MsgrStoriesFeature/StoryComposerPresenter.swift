@@ -81,6 +81,10 @@ enum StoryComposerPresenter {
     static let listSave = "Save"
     static let listNoPeople = "No one to add yet. Stories reach people you have a chat with."
     static let listSaveFailed = "Couldn't save this list."
+    /// The People card's line when the people read failed (MSGR-11.176-IOS), so it never reads as `listNoPeople`.
+    static let listPeopleUnavailable = "Couldn't load people."
+    /// The button beside `listPeopleUnavailable` that reads the people again.
+    static let listPeopleRetry = "Retry"
 
     /// A custom list row's subtitle: "Custom list · 2 people" ("1 person" for one).
     static func listSubtitle(memberCount: Int) -> String {
