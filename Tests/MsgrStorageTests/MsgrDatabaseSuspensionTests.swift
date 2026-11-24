@@ -66,7 +66,7 @@ final class MsgrDatabaseSuspensionTests: XCTestCase {
 
         MsgrDatabase.resume()
         XCTAssertEqual(try database.queue.read { try Int.fetchAll($0, sql: "SELECT value FROM suspension_probe") }, [7])
-        // Checkpoint after rollback: uncommitted WAL frames must never change the main encrypted file.
+        // After the rollback the uncommitted write must never have changed the main encrypted file.
         try database.queue.writeWithoutTransaction { db in _ = try db.checkpoint(.truncate) }
         XCTAssertEqual(try Data(contentsOf: url), before)
         let wal = URL(fileURLWithPath: url.path + "-wal")
@@ -91,6 +91,8 @@ final class MsgrDatabaseSuspensionTests: XCTestCase {
         let database = try MsgrDatabase.open(at: url, keychain: keychain)
         defer { try? database.close() }
         let mode = try database.queue.read { try String.fetchOne($0, sql: "PRAGMA journal_mode") }
+        // This assertion pins the conversion (red before the fix: "wal"). The exclusive lock below cannot see a WAL
+        // reader's lock (WAL's BEGIN EXCLUSIVE does not conflict with readers); it pins no idle lock in rollback mode.
         XCTAssertEqual(mode, "delete")
         let other = try independentQueue(at: url, keychain: keychain)
         XCTAssertNoThrow(try other.writeWithoutTransaction { db in

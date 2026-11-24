@@ -146,8 +146,10 @@ struct InAppBannerView: View {
 
     @ViewBuilder private var timerLine: some View {
         if !reduced {
-            // `@Sendable`, reading only the snapshot: the secure host renders this timeline off the main thread, where
-            // a main-actor-isolated closure (one reading `model`) traps the isolation check and crashes the app.
+            // `@Sendable`, reading only the snapshot: the secure bar host renders this timeline off the main thread,
+            // where
+            // a main-actor-isolated closure (Swift 6 infers that for ANY non-Sendable closure written in this body)
+            // traps the isolation check and crashes the app.
             let timing = model.progressTiming
             TimelineView(.animation(minimumInterval: Metric.frameInterval, paused: timing.held)) { @Sendable _ in
                 GeometryReader { geometry in

@@ -12,12 +12,12 @@ import SwiftUI
 /// screens around it keep their own registrations.
 public struct ActiveCallBanner: View {
     private let model: CallModel
-    private let onReturn: () -> Void
+    private let onReturn: @MainActor () -> Void
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: CallModel, onReturn: @escaping () -> Void) {
+    public init(model: CallModel, onReturn: @escaping @MainActor () -> Void) {
         self.model = model
         self.onReturn = onReturn
     }
@@ -25,16 +25,25 @@ public struct ActiveCallBanner: View {
     public var body: some View {
         // The timeline drives the visible state AND the VoiceOver value from the same tick, so VoiceOver reads the
         // running duration the bar shows rather than the one from the last phase change.
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let stateText = model.stateText(at: context.date)
+        // `@Sendable` over values read here: the secure bar host may render this timeline off the main thread, where a
+        // main-actor-isolated closure (any non-Sendable closure written in this body) traps the isolation check.
+        let phase = model.phase, connectedAt = model.connectedAt, isVideo = model.isVideo
+        let peerName = model.peerName, onReturn = onReturn
+        TimelineView(.periodic(from: .now, by: 1)) { @Sendable context in
+            let stateText = CallModel.stateText(
+                phase: phase,
+                connectedAt: connectedAt,
+                isVideo: isVideo,
+                at: context.date
+            )
             Button(action: onReturn) {
                 HStack(spacing: CallStyle.bannerGap) {
-                    Image(systemName: model.isVideo ? "video.fill" : "phone.fill")
+                    Image(systemName: isVideo ? "video.fill" : "phone.fill")
                         .resizable()
                         .scaledToFit()
                         .frame(width: CallStyle.bannerIconSize, height: CallStyle.bannerIconSize)
                         .accessibilityHidden(true)
-                    Text(model.peerName)
+                    Text(peerName)
                         .font(CallStyle.bannerNameFont)
                         .lineLimit(1)
                     Spacer(minLength: CallStyle.bannerGap)
@@ -48,12 +57,14 @@ public struct ActiveCallBanner: View {
                 .frame(maxWidth: .infinity, minHeight: CallStyle.bannerHeight)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(CallPresenter.bannerLabel(peerName: model.peerName))
+            .accessibilityLabel(CallPresenter.bannerLabel(peerName: peerName))
             .accessibilityValue(stateText)
             .accessibilityHint(CallPresenter.returnToCallHint)
             .accessibilityIdentifier("active-call-banner")
         }
+        // Outside the `@Sendable` content: `.plain` is main-actor-isolated, and a button style reaches the button
+        // inside through the environment.
+        .buttonStyle(.plain)
         // The fill stays inside the bar: it never runs under the status bar, whose glyphs stay light in the shell's
         // forced dark scheme and would be unreadable on the lime accent.
         .background(CallStyle.bannerFill)
