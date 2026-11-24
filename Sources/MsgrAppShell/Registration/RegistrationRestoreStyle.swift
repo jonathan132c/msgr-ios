@@ -43,11 +43,16 @@ enum RegistrationRestoreStyle {
     static let labelSize = MsgrMetric.settingsSectionHeaderSize
     static let labelTracking = MsgrMetric.settingsSectionHeaderTracking
     static let labelForeground = MsgrColor.muted
+    /// The artboard's 4 × 4 grid, drawn at every standard Dynamic Type size.
     static let gridColumns = 4
+    /// MSGR-11.179-IOS: the grid at accessibility sizes, where four columns leave a group's four characters no room.
+    static let accessibilityGridColumns = 2
     static let gridRowGap = MsgrMetric.backupKeyRowGap
     static let gridColumnGap = MsgrMetric.backupKeyColumnGap
     static let groupFace = MsgrFont.monoMedium
     static let groupSize = MsgrMetric.backupKeyGroupSize
+    /// MSGR-11.179-IOS: the cap on a group's Dynamic Type growth, so its four characters fit their column.
+    static let groupMaxSize = MsgrMetric.backupKeyGroupMaxSize
     static let groupTracking = MsgrMetric.backupKeyGroupTracking
     static let groupForeground = MsgrColor.text
     /// A group field is never below the 44 pt hit target.
@@ -79,8 +84,19 @@ enum RegistrationRestoreStyle {
         enabled ? MsgrColor.onAccent : MsgrColor.muted
     }
 
+    /// The key grid's column count for the reader's Dynamic Type size: 4 at the standard sizes, 2 at accessibility
+    /// sizes.
+    static func gridColumns(for size: DynamicTypeSize) -> Int {
+        size.isAccessibilitySize ? accessibilityGridColumns : gridColumns
+    }
+
     /// A face from this style at its design size, Dynamic Type scaled.
     static func font(_ face: String, _ size: CGFloat) -> Font {
         MsgrFont.scaled(face, size: size)
+    }
+
+    /// A key group's mono face, Dynamic Type scaled but never above `groupMaxSize`.
+    static func groupFont() -> Font {
+        MsgrFont.scaled(groupFace, size: groupSize, maximumSize: groupMaxSize)
     }
 }

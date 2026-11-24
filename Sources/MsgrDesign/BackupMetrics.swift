@@ -19,6 +19,13 @@ public extension MsgrMetric {
     static let backupKeyColumnGap: CGFloat = 8
     /// A key group (JetBrains Mono 500, `16px`).
     static let backupKeyGroupSize: CGFloat = 16
+    /// MSGR-11.179-IOS: the largest a key group may grow with Dynamic Type (the MSGR-11.42-IOS `maximumSize` cap for
+    /// text in a frame that cannot grow with it). The artboard's grid has no accessibility size, so this is derived
+    /// from its geometry: at accessibility sizes the restore grid drops to 2 columns, each about 147 pt wide on a
+    /// 375 pt iPhone (20 pt screen and 16 pt card padding, an 8 pt column gap), and four 0.6 em JetBrains Mono
+    /// characters plus their 1 pt tracking take about 81 pt at 32 pt — a line that also stays inside the 56 pt field.
+    /// It never binds below the accessibility sizes, so the standard sizes still scale as the design draws them.
+    static let backupKeyGroupMaxSize: CGFloat = 32
     /// Letter spacing of a key group (`letter-spacing: 1px`).
     static let backupKeyGroupTracking: CGFloat = 1
     /// Height of Password manager and Print or write down (`height: 48px`).
