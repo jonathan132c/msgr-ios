@@ -60,6 +60,23 @@ final class StoryComposerPresenterTests: XCTestCase {
         XCTAssertEqual(StoryComposerPresenter.swatches.first?.id, StoryComposerModel.defaultBackground)
     }
 
+    /// MSGR-11.174-IOS: Post's title and accessibility label are one value, "Posting…" while a post is in flight.
+    func testPostReadsPostingWhileAPostIsInFlight() {
+        XCTAssertEqual(StoryComposerPresenter.postButtonLabel(isPosting: false), "Post")
+        XCTAssertEqual(StoryComposerPresenter.postButtonLabel(isPosting: true), "Posting…")
+    }
+
+    /// MSGR-11.174-IOS: VoiceOver hears each background's swatch name and each font's name, never a wire id.
+    func testTheCanvasBackgroundAndFontReadTheirNamesNotWireIds() {
+        XCTAssertEqual(StoryComposerPresenter.backgroundName("#3E6B14"), "Moss")
+        for swatch in StoryComposerPresenter.swatches {
+            XCTAssertEqual(StoryComposerPresenter.backgroundName(swatch.id), swatch.name)
+        }
+        XCTAssertEqual(StoryComposerPresenter.backgroundName("#FFFFFF"), "#FFFFFF", "an unknown id is read as it is")
+        XCTAssertEqual(StoryComposerModel.fontCycle.map(StoryComposerPresenter.fontName), ["Display", "Body", "Mono"])
+        XCTAssertEqual(StoryComposerPresenter.fontName("serif"), "serif", "an unknown id is read as it is")
+    }
+
     /// MSGR-23.9-IOS: the three segments in the artboard's order and the photo / video copy.
     func testThePhotoAndVideoCopy() {
         XCTAssertEqual(StoryComposerTab.allCases.map(StoryComposerPresenter.tabTitle), ["Text", "Photo", "Video"])

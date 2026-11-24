@@ -10,8 +10,9 @@ import MsgrStorage
 ///   side keys on (a story document in any other envelope type is only recorded);
 /// - a 409 / 410 device mismatch is handled exactly as for messages: `submit`'s one retry after `correctDeviceList`
 ///   (extra / stale sessions archived, the missing / stale devices' bundles fetched, re-encrypted for the new set);
-/// - success and failure: every recipient is attempted; the post succeeds only when every batch was accepted, else
-///   the FIRST failure is thrown (the composer keeps its content and says "Couldn't post").
+/// - success and failure: every recipient is attempted, at most `storyFanOutWidth` (4) at once (MSGR-11.174-IOS); the
+///   post succeeds only when every batch was accepted, else the FIRST failure in audience order is thrown (the
+///   composer keeps its content and says "Couldn't post").
 ///
 /// "My story" (`sendStory`) goes to every aci with an accepted, unblocked direct conversation
 /// (`MessageStore.storyAudience`): never a message request, a blocked peer, a group, Note to Self or this account.
@@ -33,26 +34,65 @@ public extension MessageSender {
     }
 
     /// Sends the prebuilt `story` to each of `recipients` (acis, any case; duplicates sent once) as envelope type
-    /// `story`, one `PUT /messages/{aci}` batch each with the single 409 / 410 retry. Throws the first failure after
-    /// every recipient was attempted.
+    /// `story`, one `PUT /messages/{aci}` batch each with the single 409 / 410 retry. MSGR-11.174-IOS: at most
+    /// `storyFanOutWidth` recipients are in flight at once, so on a degraded network the wait grows with
+    /// audience / width timeouts rather than audience × timeout. Every recipient is still attempted; once all have
+    /// finished, the failure of the EARLIEST recipient in `recipients` order is thrown, whichever finished first.
+    ///
+    /// The overlap is safe: each child re-enters this actor only through `submit`, whose synchronous encrypt and
+    /// bundle steps each own one database transaction (the interleaving a text to one peer and a receipt to another
+    /// already have), and the recipients are deduplicated, so no two children ever touch the same session.
     func postStory(_ story: ContentDocument.Story, to recipients: [String]) async throws(MessageSendFailure) {
         let encoded = story.encoded()
+        let timestamp = story.timestamp
         var seen = Set<String>()
-        var failure: MessageSendFailure?
-        for recipient in recipients.map({ $0.lowercased() }) where seen.insert(recipient).inserted {
-            do throws(MessageSendFailure) {
-                try await submit(
-                    encoded: encoded,
-                    timestamp: story.timestamp,
-                    to: recipient,
-                    envelopeType: EnvelopeProcessor.storyType
-                )
-            } catch {
-                failure = failure ?? error
+        let unique = recipients.map { $0.lowercased() }.filter { seen.insert($0).inserted }
+        let failures = await withTaskGroup(of: StoryAttempt.self) { group in
+            var failures: [StoryAttempt] = []
+            for (index, recipient) in unique.enumerated() {
+                if index >= Self.storyFanOutWidth, let finished = await group.next(), finished.failure != nil {
+                    failures.append(finished)
+                }
+                group.addTask {
+                    await StoryAttempt(
+                        index: index,
+                        failure: self.storyFailure(encoded: encoded, timestamp: timestamp, to: recipient)
+                    )
+                }
             }
+            for await finished in group where finished.failure != nil {
+                failures.append(finished)
+            }
+            return failures
         }
-        if let failure {
+        if let failure = failures.min(by: { $0.index < $1.index })?.failure {
             throw failure
+        }
+    }
+}
+
+extension MessageSender {
+    /// How many story recipients `postStory` submits to at once (MSGR-11.174-IOS).
+    static let storyFanOutWidth = 4
+
+    /// One recipient's outcome: its position in the audience and its failure, nil when the batch was accepted.
+    struct StoryAttempt: Sendable {
+        let index: Int
+        let failure: MessageSendFailure?
+    }
+
+    /// One recipient's submit, its failure returned rather than thrown (a typed throw cannot cross a task group).
+    private func storyFailure(encoded: Data, timestamp: Int64, to recipient: String) async -> MessageSendFailure? {
+        do throws(MessageSendFailure) {
+            try await submit(
+                encoded: encoded,
+                timestamp: timestamp,
+                to: recipient,
+                envelopeType: EnvelopeProcessor.storyType
+            )
+            return nil
+        } catch {
+            return error
         }
     }
 }

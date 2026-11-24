@@ -18,7 +18,7 @@ struct StoryComposerCanvas: View {
                 .fill(Style.canvasFill(model.background))
                 .accessibilityElement()
                 .accessibilityLabel(StoryComposerPresenter.canvasBackground)
-                .accessibilityValue(model.background)
+                .accessibilityValue(StoryComposerPresenter.backgroundName(model.background))
                 .accessibilityIdentifier("story-composer-canvas")
             VStack(spacing: Metric.linkChipTop) {
                 TextField(
@@ -39,7 +39,7 @@ struct StoryComposerCanvas: View {
             }
             .padding(Metric.canvasPadding)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            tools.padding(Metric.toolInset)
+            tools.padding(Style.toolHitInset)
         }
         .frame(height: Metric.canvasHeight)
         .padding(.horizontal, Metric.canvasSideMargin)
@@ -71,17 +71,21 @@ struct StoryComposerCanvas: View {
         }
     }
 
+    /// MSGR-11.174-IOS: each 40 pt tool sits in a `toolHitSize` (44 pt) tap frame, the swatches' idiom, with the
+    /// inset and gap reduced by the overhang so the visuals keep the artboard's place.
     private var tools: some View {
-        HStack(spacing: Metric.toolGap) {
+        HStack(spacing: Style.toolHitGap) {
             Button { model.cycleFont() } label: {
                 Text(StoryComposerPresenter.fontGlyph)
                     .font(Style.toolFont).foregroundStyle(Style.canvasText)
                     .frame(width: Metric.toolSize, height: Metric.toolSize)
                     .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+                    .frame(width: Style.toolHitSize, height: Style.toolHitSize)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(StoryComposerPresenter.fontStyle)
-            .accessibilityValue(model.font)
+            .accessibilityValue(StoryComposerPresenter.fontName(model.font))
             .accessibilityIdentifier("story-composer-font")
             Button(action: onAddLink) {
                 Image(systemName: "link").resizable().scaledToFit()
@@ -89,6 +93,8 @@ struct StoryComposerCanvas: View {
                     .foregroundStyle(Style.canvasText)
                     .frame(width: Metric.toolSize, height: Metric.toolSize)
                     .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+                    .frame(width: Style.toolHitSize, height: Style.toolHitSize)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(StoryComposerPresenter.addLink)
@@ -145,15 +151,7 @@ struct StoryComposerSendTo: View {
     let model: StoryComposerModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(StoryComposerPresenter.sendTo.uppercased())
-                .font(Style.cardHeaderFont).tracking(Metric.cardHeaderTracking)
-                .foregroundStyle(Style.muted)
-                .padding(.horizontal, Metric.cardPadding)
-                .padding(.top, Metric.cardHeaderTop).padding(.bottom, Metric.cardHeaderBottom)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("story-composer-send-to")
-            separator
+        StoryComposerCard(title: StoryComposerPresenter.sendTo, headerIdentifier: "story-composer-send-to") {
             row(StoryComposerPresenter.myStory, subtitle: StoryComposerPresenter.myStorySubtitle, audience: .myStory)
                 .accessibilityIdentifier("story-composer-audience-my-story")
             ForEach(model.lists) { list in
@@ -181,15 +179,10 @@ struct StoryComposerSendTo: View {
             separator
             newListRow
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Style.surface, in: RoundedRectangle(cornerRadius: Metric.cardRadius))
-        .clipShape(RoundedRectangle(cornerRadius: Metric.cardRadius))
-        .padding(.horizontal, Metric.canvasSideMargin)
-        .padding(.top, Metric.cardTop)
     }
 
     private var separator: some View {
-        Rectangle().fill(Style.line).frame(height: Metric.separator).accessibilityHidden(true)
+        StoryComposerSeparator()
     }
 
     /// MSGR-11.175-IOS: shown only while the group read failed — a muted "Couldn't load your groups." and a ≥ 44 pt
@@ -243,32 +236,17 @@ struct StoryComposerSendTo: View {
         .accessibilityIdentifier("story-composer-new-list")
     }
 
-    /// One radio row; a tap selects `audience`.
+    /// One radio row; a tap selects `audience`. MSGR-11.174-IOS review nit ("My story row has the button trait but no
+    /// action") declined as already resolved: since MSGR-23.15-IOS / MSGR-23.16-IOS every row, My story included, is
+    /// a real radio `Button` whose action is `selectAudience`, so the `.isButton` trait matches what a double-tap does.
     private func row(_ title: String, subtitle: String, audience: StoryAudience) -> some View {
         let selected = model.audience == audience
-        return Button { model.selectAudience(audience) } label: {
-            HStack(spacing: Metric.rowGap) {
-                Circle()
-                    .strokeBorder(selected ? Style.accent : Style.lineStrong, lineWidth: Metric.radioBorder)
-                    .frame(width: Metric.radioSize, height: Metric.radioSize)
-                    .overlay {
-                        if selected {
-                            Circle().fill(Style.accent).frame(width: Metric.radioDot, height: Metric.radioDot)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
-                    Text(subtitle).font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
-                }
-                Spacer(minLength: 0)
+        return StoryComposerRadioRow(selected: selected) { model.selectAudience(audience) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
+                Text(subtitle).font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
             }
-            .padding(.horizontal, Metric.cardPadding)
-            .frame(minHeight: Metric.rowMinHeight)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(subtitle)")
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
