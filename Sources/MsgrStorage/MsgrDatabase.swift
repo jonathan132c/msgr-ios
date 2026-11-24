@@ -13,9 +13,13 @@ import Security
 ///   before the database is handed out, so a wrong key fails at open, not at first use.
 /// - One serialized `DatabaseQueue` per process (no pool): every read and write of that process goes through it.
 /// - MSGR-4.21-IOS: the file lives in the App Group container (`SharedContainer`) and is shared by TWO processes, the
-///   app and its Notification Service Extension. It is in WAL mode (`msgr.sqlite-wal` / `-shm` sidecars: a reader
-///   never blocks the other process's writer) and every connection sets `busy_timeout` (`busyTimeoutMilliseconds`), so
-///   a write waits for the other process's transaction instead of failing at once. Which process decrypts an envelope
+///   app and its Notification Service Extension. Every connection sets `busy_timeout` (`busyTimeoutMilliseconds`), so
+///   a transaction waits for the other process's instead of failing at once.
+/// - Rollback-journal (`DELETE`) mode, never WAL: an open WAL connection holds a shared `fcntl` lock on `msgr.sqlite`
+///   for as long as it lives, even idle, and iOS kills an app suspended holding a lock on a file in the App Group
+///   (`0xdead10cc`, every backgrounding). A rollback-mode connection holds a lock only inside a transaction, which
+///   `suspend()` interrupts. Each open converts a WAL file left by an older build; it needs the other process closed,
+///   so a busy conversion is skipped (that session stays WAL) and the next open retries. Which process decrypts an envelope
 ///   is decided by `CrossProcessLock`, not by the database. `openExisting` never creates the file (the extension).
 /// - Migrations are forward-only (`MsgrMigrations`) and run at open.
 /// - On iOS the file carries `FileProtectionType.completeUntilFirstUserAuthentication`, set after migrations at every
@@ -115,9 +119,11 @@ public final class MsgrDatabase: Sendable {
             try db.usePassphrase(key)
             try db.execute(sql: "PRAGMA cipher_memory_security = ON")
             // MSGR-4.21-IOS: two processes share the file (see the invariants). The key comes first: SQLCipher reads
-            // nothing before it, and the journal mode is stored in the (encrypted) file itself.
+            // nothing before it. Leaving WAL (stored in the file) needs the other process closed: try it without
+            // waiting, and never fail the open over it.
+            try db.execute(sql: "PRAGMA busy_timeout = 0")
+            _ = try? String.fetchOne(db, sql: "PRAGMA journal_mode = DELETE")
             try db.execute(sql: "PRAGMA busy_timeout = \(busyTimeoutMilliseconds)")
-            try db.execute(sql: "PRAGMA journal_mode = WAL")
         }
 
         let queue: DatabaseQueue
