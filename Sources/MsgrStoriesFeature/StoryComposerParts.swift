@@ -151,15 +151,7 @@ struct StoryComposerSendTo: View {
     let model: StoryComposerModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(StoryComposerPresenter.sendTo.uppercased())
-                .font(Style.cardHeaderFont).tracking(Metric.cardHeaderTracking)
-                .foregroundStyle(Style.muted)
-                .padding(.horizontal, Metric.cardPadding)
-                .padding(.top, Metric.cardHeaderTop).padding(.bottom, Metric.cardHeaderBottom)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("story-composer-send-to")
-            separator
+        StoryComposerCard(title: StoryComposerPresenter.sendTo, headerIdentifier: "story-composer-send-to") {
             row(StoryComposerPresenter.myStory, subtitle: StoryComposerPresenter.myStorySubtitle, audience: .myStory)
                 .accessibilityIdentifier("story-composer-audience-my-story")
             ForEach(model.lists) { list in
@@ -187,15 +179,10 @@ struct StoryComposerSendTo: View {
             separator
             newListRow
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Style.surface, in: RoundedRectangle(cornerRadius: Metric.cardRadius))
-        .clipShape(RoundedRectangle(cornerRadius: Metric.cardRadius))
-        .padding(.horizontal, Metric.canvasSideMargin)
-        .padding(.top, Metric.cardTop)
     }
 
     private var separator: some View {
-        Rectangle().fill(Style.line).frame(height: Metric.separator).accessibilityHidden(true)
+        StoryComposerSeparator()
     }
 
     /// MSGR-11.175-IOS: shown only while the group read failed — a muted "Couldn't load your groups." and a ≥ 44 pt
@@ -254,29 +241,12 @@ struct StoryComposerSendTo: View {
     /// a real radio `Button` whose action is `selectAudience`, so the `.isButton` trait matches what a double-tap does.
     private func row(_ title: String, subtitle: String, audience: StoryAudience) -> some View {
         let selected = model.audience == audience
-        return Button { model.selectAudience(audience) } label: {
-            HStack(spacing: Metric.rowGap) {
-                Circle()
-                    .strokeBorder(selected ? Style.accent : Style.lineStrong, lineWidth: Metric.radioBorder)
-                    .frame(width: Metric.radioSize, height: Metric.radioSize)
-                    .overlay {
-                        if selected {
-                            Circle().fill(Style.accent).frame(width: Metric.radioDot, height: Metric.radioDot)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
-                    Text(subtitle).font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
-                }
-                Spacer(minLength: 0)
+        return StoryComposerRadioRow(selected: selected) { model.selectAudience(audience) } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
+                Text(subtitle).font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
             }
-            .padding(.horizontal, Metric.cardPadding)
-            .frame(minHeight: Metric.rowMinHeight)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
         .accessibilityLabel("\(title), \(subtitle)")
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }

@@ -101,6 +101,88 @@ final class StoryListEditorModelTests: XCTestCase {
         XCTAssertTrue(editor.canSave, "it can be saved again")
     }
 
+    /// MSGR-11.176-IOS: the people read fails while `failing` is set, so a failure and an empty answer differ.
+    private final class People: @unchecked Sendable {
+        private let lock = NSLock()
+        private var fail = false
+        private var answer = StoryListEditorModelTests.people
+
+        var failing: Bool {
+            get { lock.withLock { fail } }
+            set { lock.withLock { fail = newValue } }
+        }
+
+        var offered: [StoryListPerson] {
+            get { lock.withLock { answer } }
+            set { lock.withLock { answer = newValue } }
+        }
+
+        var seams: StoryComposeSeams {
+            StoryComposeSeams(post: { _ in }, listPeople: { [self] in
+                if failing {
+                    throw StoryPostFailure.unavailable
+                }
+                return offered
+            })
+        }
+    }
+
+    func testAFailedPeopleReadIsAFailureNotAnEmptyList() async {
+        let people = People()
+        people.failing = true
+        let editor = StoryListEditorModel(seams: people.seams) { _ in }
+
+        await editor.load()
+
+        XCTAssertTrue(editor.peopleFailed, "a failed read is told apart from having no one")
+        XCTAssertFalse(editor.isLoading)
+        XCTAssertEqual(editor.people, [])
+    }
+
+    func testAFailedReloadKeepsThePeopleAndThePicks() async {
+        let people = People()
+        let editor = StoryListEditorModel(seams: people.seams) { _ in }
+        await editor.load()
+        editor.toggle("h-mara")
+
+        people.failing = true
+        await editor.load()
+
+        XCTAssertTrue(editor.peopleFailed)
+        XCTAssertEqual(editor.people, Self.people, "a failed read never wipes the people already offered")
+        XCTAssertEqual(editor.selected, ["h-mara"], "nor the picks")
+    }
+
+    func testRetryAfterRecoveryOffersThePeopleAndClearsTheFailure() async {
+        let people = People()
+        let editor = StoryListEditorModel(seams: people.seams) { _ in }
+        await editor.load()
+        editor.toggle("h-mara")
+        editor.toggle("h-jonas")
+        people.failing = true
+        await editor.load()
+
+        people.failing = false
+        people.offered = [StoryListPerson(id: "h-mara", name: "Mara Okafor")]
+        await editor.load()
+
+        XCTAssertFalse(editor.peopleFailed)
+        XCTAssertEqual(editor.people.map(\.id), ["h-mara"])
+        XCTAssertEqual(editor.selected, ["h-mara"], "a successful read still drops picks no longer offered")
+    }
+
+    func testAnEmptyPeopleReadIsNotAFailure() async {
+        let people = People()
+        people.offered = []
+        let editor = StoryListEditorModel(seams: people.seams) { _ in }
+
+        await editor.load()
+
+        XCTAssertFalse(editor.peopleFailed)
+        XCTAssertEqual(editor.people, [])
+        XCTAssertFalse(editor.isLoading)
+    }
+
     func testANotReadySaveSendsNothing() async {
         let store = Store()
         let editor = editor(store)

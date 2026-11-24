@@ -15,22 +15,34 @@ struct StoryListEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            // MSGR-11.176-IOS: a fixed band under the header, outside the scroll view, so a long People list can
+            // never push the failure off screen.
+            if model.saveFailed {
+                Text(StoryComposerPresenter.listSaveFailed)
+                    .font(Style.errorFont).foregroundStyle(Style.warn)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Metric.canvasSideMargin)
+                    .padding(.top, Metric.footerGap)
+                    .accessibilityIdentifier("story-list-editor-error")
+            }
             ScrollView {
                 VStack(spacing: 0) {
                     nameCard
                     peopleCard
-                    if model.saveFailed {
-                        Text(StoryComposerPresenter.listSaveFailed)
-                            .font(Style.errorFont).foregroundStyle(Style.warn)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Metric.canvasSideMargin)
-                            .padding(.top, Metric.footerGap)
-                            .accessibilityIdentifier("story-list-editor-error")
-                    }
                 }
             }
         }
         .background(Style.background.ignoresSafeArea())
+        // MSGR-11.176-IOS: the editor lists contact names, so it is the sensitive `.storyComposer` screen itself,
+        // whoever presents it (a sheet is its own controller, outside the composer's secure container).
+        .msgrSensitiveScreen(.storyComposer)
+        // MSGR-11.176-IOS: the failure line is inserted, so VoiceOver would not read it by itself; announce it like
+        // the composer's postFailed.
+        .onChange(of: model.saveFailed) { _, failed in
+            if failed {
+                AccessibilityNotification.Announcement(StoryComposerPresenter.listSaveFailed).post()
+            }
+        }
         .task { await model.load() }
     }
 
@@ -66,7 +78,7 @@ struct StoryListEditorView: View {
     }
 
     private var nameCard: some View {
-        card(StoryComposerPresenter.listNameLabel) {
+        StoryComposerCard(title: StoryComposerPresenter.listNameLabel) {
             TextField(
                 StoryComposerPresenter.listNameLabel,
                 text: $model.name,
@@ -82,8 +94,13 @@ struct StoryListEditorView: View {
     }
 
     private var peopleCard: some View {
-        card(StoryComposerPresenter.listPeople) {
-            if !model.isLoading, model.people.isEmpty {
+        StoryComposerCard(title: StoryComposerPresenter.listPeople) {
+            if model.peopleFailed {
+                peopleErrorRow
+                if !model.people.isEmpty {
+                    separator
+                }
+            } else if !model.isLoading, model.people.isEmpty {
                 Text(StoryComposerPresenter.listNoPeople)
                     .font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
                     .padding(.horizontal, Metric.cardPadding)
@@ -99,53 +116,41 @@ struct StoryListEditorView: View {
         }
     }
 
-    /// One card: the 13 pt uppercase header, a 1 pt line, then `content`.
-    private func card(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(title.uppercased())
-                .font(Style.cardHeaderFont).tracking(Metric.cardHeaderTracking)
-                .foregroundStyle(Style.muted)
-                .padding(.horizontal, Metric.cardPadding)
-                .padding(.top, Metric.cardHeaderTop).padding(.bottom, Metric.cardHeaderBottom)
-                .accessibilityAddTraits(.isHeader)
-            separator
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Style.surface, in: RoundedRectangle(cornerRadius: Metric.cardRadius))
-        .clipShape(RoundedRectangle(cornerRadius: Metric.cardRadius))
-        .padding(.horizontal, Metric.canvasSideMargin)
-        .padding(.top, Metric.cardTop)
+    private var separator: some View {
+        StoryComposerSeparator()
     }
 
-    private var separator: some View {
-        Rectangle().fill(Style.line).frame(height: Metric.separator).accessibilityHidden(true)
+    /// MSGR-11.176-IOS: shown only while the people read failed — a muted "Couldn't load people." and a ≥ 44 pt Retry
+    /// that reads them again (the Send to card's groups error row), so a failure never reads as "No one to add yet".
+    private var peopleErrorRow: some View {
+        HStack(spacing: Metric.rowGap) {
+            Text(StoryComposerPresenter.listPeopleUnavailable)
+                .font(Style.rowSubtitleFont).foregroundStyle(Style.muted)
+                .accessibilityIdentifier("story-list-editor-people-error")
+            Spacer(minLength: 0)
+            Button {
+                Task { await model.load() }
+            } label: {
+                Text(StoryComposerPresenter.listPeopleRetry).font(Style.rowTitleFont).foregroundStyle(Style.accent)
+                    .frame(minWidth: Metric.rowMinHeight, minHeight: Metric.rowMinHeight)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(model.isLoading)
+            .accessibilityLabel(StoryComposerPresenter.listPeopleRetry)
+            .accessibilityIdentifier("story-list-editor-people-retry")
+        }
+        .padding(.horizontal, Metric.cardPadding)
+        .frame(minHeight: Metric.rowMinHeight)
     }
 
     /// One person; a tap picks or unpicks them.
     private func personRow(_ person: StoryListPerson) -> some View {
         let picked = model.selected.contains(person.id)
-        return Button { model.toggle(person.id) } label: {
-            HStack(spacing: Metric.rowGap) {
-                Circle()
-                    .strokeBorder(picked ? Style.accent : Style.lineStrong, lineWidth: Metric.radioBorder)
-                    .frame(width: Metric.radioSize, height: Metric.radioSize)
-                    .overlay {
-                        if picked {
-                            Circle().fill(Style.accent).frame(width: Metric.radioDot, height: Metric.radioDot)
-                        }
-                    }
-                Text(person.name).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Metric.cardPadding)
-            .frame(minHeight: Metric.rowMinHeight)
-            .contentShape(Rectangle())
+        return StoryComposerRadioRow(selected: picked) { model.toggle(person.id) } label: {
+            Text(person.name).font(Style.rowTitleFont).foregroundStyle(Style.foreground)
         }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
         .accessibilityLabel(person.name)
-        .accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("story-list-editor-person")
     }
 }
