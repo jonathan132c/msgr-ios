@@ -124,50 +124,72 @@ final class BackupTaskRegistrationTests: XCTestCase {
     }
 
     /// A backup task can fire while the process sits suspended in the background, and the rollback-journal database
-    /// refuses every read while suspended. The run therefore holds a storage lease: storage resumes BEFORE the handler
-    /// runs, and is suspended again (no other lease, not foreground) once it ended, before the task completes.
-    func testALaunchedTaskResumesStorageForTheRunAndSuspendsItAfter() async {
-        var events: [String] = []
+    /// refuses every read while suspended. The run therefore holds a storage lease with no UIKit task of its own (the
+    /// BGProcessingTask protects it): storage resumes BEFORE the run's first step, and is suspended again (no other
+    /// lease, not foreground) once it ended. Red if the resume moves after the run, or the lease goes.
+    func testALaunchedTaskResumesStorageBeforeTheRunAndSuspendsItAfter() async throws {
+        let events = EventLog()
         let lifecycle = BackgroundDatabaseLifecycle(
-            beginTask: { _, _ in { events.append("end-task") } },
-            suspend: { events.append("suspend") }, resume: { events.append("resume") }
+            beginTask: { _, _ in
+                events.append("begin-task")
+                return {}
+            },
+            suspend: {
+                events.append("suspend")
+                MsgrDatabase.suspend()
+            },
+            resume: {
+                events.append("resume")
+                MsgrDatabase.resume()
+            }
         )
-        let scheduler = RecordingScheduler()
-        BackupTaskRegistration.install(
-            scheduler: scheduler, makeHandler: { _ in events.append("handler"); return nil },
-            lifecycle: lifecycle, now: { Self.now }, calendar: BackupScheduleTests.utc
-        )
-        let task = FakeTask(completed: expectation(description: "the task completed"))
-        scheduler.launch("app.msgr.backup", task: task)
-        await fulfillment(of: [task.completed], timeout: 10)
-        XCTAssertEqual(events, ["handler"], "no handler: no run, so no lease either")
-
-        events = []
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("BackupTaskLease-\(UUID().uuidString)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock {
+            MsgrDatabase.resume()
+            try? FileManager.default.removeItem(at: root)
+        }
         let keychain = InMemoryKeychain()
-        guard let database = try? MsgrDatabase.open(
-            at: root.appendingPathComponent(MsgrDatabase.fileName), keychain: keychain
-        ) else { return XCTFail("could not open the fixture database") }
+        let database = try MsgrDatabase.open(at: root.appendingPathComponent(MsgrDatabase.fileName), keychain: keychain)
         let running = LiveBackupRunning(
             database: LaunchDatabase { () throws(MsgrStorageError) in database },
             keychain: keychain, client: MsgrClient(baseURL: root), transport: URLSessionAttachmentTransport(),
             localAci: "7c9e2b4d-1a3f-4e5b-8c6d-0f1e2a3b4c5d", workDirectory: root.appendingPathComponent("work")
         )
-        let leased = RecordingScheduler()
-        BackupTaskRegistration.install(scheduler: leased, makeHandler: { submit in
-            events.append("handler")
-            return BackupTaskHandler(
-                running: running, readPath: { .wifi }, submit: submit, now: { Self.now },
-                calendar: BackupScheduleTests.utc
+        // A warm wake: the last lease of an earlier background visit already suspended storage.
+        MsgrDatabase.suspend()
+        let scheduler = RecordingScheduler()
+        BackupTaskRegistration.install(scheduler: scheduler, makeHandler: { submit in
+            BackupTaskHandler(
+                running: running,
+                readPath: {
+                    events.append("run")
+                    return .wifi
+                },
+                submit: submit, now: { Self.now }, calendar: BackupScheduleTests.utc
             )
         }, lifecycle: lifecycle, now: { Self.now }, calendar: BackupScheduleTests.utc)
-        let run = FakeTask(completed: expectation(description: "the leased task completed"))
-        leased.launch("app.msgr.backup", task: run)
-        await fulfillment(of: [run.completed], timeout: 10)
-        XCTAssertEqual(events, ["handler", "resume", "suspend", "end-task"])
+        let task = FakeTask(completed: expectation(description: "the task completed"))
+        scheduler.launch("app.msgr.backup", task: task)
+        await fulfillment(of: [task.completed], timeout: 10)
+        XCTAssertEqual(events.all, ["resume", "run", "suspend"])
+    }
+
+    func testATaskWithNoHandlerTakesNoStorageLease() async {
+        let events = EventLog()
+        let lifecycle = BackgroundDatabaseLifecycle(
+            beginTask: { _, _ in nil }, suspend: { events.append("suspend") }, resume: { events.append("resume") }
+        )
+        let scheduler = RecordingScheduler()
+        BackupTaskRegistration.install(
+            scheduler: scheduler, makeHandler: { _ in nil }, lifecycle: lifecycle, now: { Self.now },
+            calendar: BackupScheduleTests.utc
+        )
+        let task = FakeTask(completed: expectation(description: "the task completed"))
+        scheduler.launch("app.msgr.backup", task: task)
+        await fulfillment(of: [task.completed], timeout: 10)
+        XCTAssertEqual(events.all, [])
     }
 
     func testATaskWithNoRegisteredAccountCompletesAsFailedAndResubmits() async {
@@ -178,5 +200,19 @@ final class BackupTaskRegistrationTests: XCTestCase {
         await fulfillment(of: [task.completed], timeout: 10)
         XCTAssertEqual(task.success, false)
         XCTAssertEqual(scheduler.submitted.count, 2)
+    }
+}
+
+/// Lock-guarded event order: the run's `readPath` is `@Sendable` and runs off the main actor.
+private final class EventLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var events: [String] = []
+
+    func append(_ event: String) {
+        lock.withLock { events.append(event) }
+    }
+
+    var all: [String] {
+        lock.withLock { events }
     }
 }
