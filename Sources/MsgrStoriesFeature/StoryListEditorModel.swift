@@ -20,6 +20,7 @@ public final class StoryListEditorModel: Identifiable {
     public private(set) var isLoading = true
     public private(set) var isSaving = false
     public private(set) var saveFailed = false
+    public private(set) var peopleFailed = false
     @ObservationIgnored private let seams: StoryComposeSeams
     @ObservationIgnored private let onSaved: @MainActor (StoryListAudience) async -> Void
 
@@ -32,10 +33,18 @@ public final class StoryListEditorModel: Identifiable {
         !isSaving && !selected.isEmpty && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Reads the people a list can hold through `StoryComposeSeams.listPeople`; an unreadable store offers none.
+    /// Reads the people a list can hold through `StoryComposeSeams.listPeople`. MSGR-11.176-IOS: a failed read sets
+    /// `peopleFailed` and keeps the people already offered and the picks (a failure is never "no one to add"); a
+    /// successful read clears it and drops picks no longer offered.
     public func load() async {
-        people = await (try? seams.listPeople()) ?? []
-        selected.formIntersection(people.map(\.id))
+        isLoading = true
+        do {
+            people = try await seams.listPeople()
+            peopleFailed = false
+            selected.formIntersection(people.map(\.id))
+        } catch {
+            peopleFailed = true
+        }
         isLoading = false
     }
 

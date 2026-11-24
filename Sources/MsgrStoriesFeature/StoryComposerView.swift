@@ -99,10 +99,10 @@ public struct StoryComposerView: View {
     }
 
     /// The New custom list sheet's content. A sheet is presented as its own controller, outside the composer's secure
-    /// container, so it registers as `.storyComposer` itself (it lists contact names; as BackupSetupView's share
-    /// sheet registers `.recoveryKey`, MSGR-11.174-IOS).
+    /// container, so the editor registers as `.storyComposer` itself (in `StoryListEditorView.body` since
+    /// MSGR-11.176-IOS, so no presenter can show it unprotected; MSGR-11.174-IOS).
     static func listEditorSheet(_ editor: StoryListEditorModel, onCancel: @escaping () -> Void) -> some View {
-        StoryListEditorView(model: editor, onCancel: onCancel).msgrSensitiveScreen(.storyComposer)
+        StoryListEditorView(model: editor, onCancel: onCancel)
     }
 
     private func beginLink() {
