@@ -83,8 +83,9 @@ generic alert; it never creates one (an empty database there would hide the real
 
 ## Two processes, one database
 
-- WAL mode lets the app read while the extension writes and vice versa; `busy_timeout` (5 s) makes a write wait for the
-  other process's transaction instead of failing.
+- Rollback-journal (`DELETE`) mode, never WAL: an idle WAL connection keeps a shared lock on `msgr.sqlite`, and iOS
+  kills a suspended app holding one in the App Group (`0xdead10cc`). `busy_timeout` (5 s) makes a transaction wait for
+  the other process's instead of failing. Each open converts an older build's WAL file when the other process is closed.
 - `CrossProcessLock` (`flock` on `msgr.delivery.lock` in the container) is held while ONE envelope is processed — the
   duplicate check, the decrypt and the commit — by whichever process has it; the other then sees the guid as a duplicate.
   It is released as soon as the transaction commits (`EnvelopeProcessor.process(_:committed:)`): the delivery receipt's

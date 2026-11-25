@@ -16,6 +16,8 @@ public struct ActiveCallBanner: View {
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The 1 Hz tick that re-runs the body, so the running duration advances.
+    @State private var second: UInt64 = 0
 
     public init(model: CallModel, onReturn: @escaping () -> Void) {
         self.model = model
@@ -23,10 +25,12 @@ public struct ActiveCallBanner: View {
     }
 
     public var body: some View {
-        // The timeline drives the visible state AND the VoiceOver value from the same tick, so VoiceOver reads the
-        // running duration the bar shows rather than the one from the last phase change.
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let stateText = model.stateText(at: context.date)
+        // One tick drives the visible state AND the VoiceOver value, so VoiceOver reads the running duration the bar
+        // shows rather than the one from the last phase change. Never a `TimelineView`: this bar sits in the secure bar
+        // host, where SwiftUI evaluates a timeline's content off the main thread (a main-actor closure traps there and
+        // a `@Sendable` one is never composited); a state tick keeps every read and redraw on the main actor.
+        let stateText = stateText(tick: second)
+        Group {
             Button(action: onReturn) {
                 HStack(spacing: CallStyle.bannerGap) {
                     Image(systemName: model.isVideo ? "video.fill" : "phone.fill")
@@ -54,9 +58,20 @@ public struct ActiveCallBanner: View {
             .accessibilityHint(CallPresenter.returnToCallHint)
             .accessibilityIdentifier("active-call-banner")
         }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                second &+= 1
+            }
+        }
         // The fill stays inside the bar: it never runs under the status bar, whose glyphs stay light in the shell's
         // forced dark scheme and would be unreadable on the lime accent.
         .background(CallStyle.bannerFill)
         .msgrSensitiveBar()
+    }
+
+    /// The state line now; `tick` is read only so each tick re-runs the body.
+    private func stateText(tick _: UInt64) -> String {
+        model.stateText
     }
 }
