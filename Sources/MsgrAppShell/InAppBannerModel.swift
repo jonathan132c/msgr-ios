@@ -31,31 +31,11 @@ struct InAppBannerClock: Sendable {
     }()
 }
 
-/// A value snapshot of the expiration timing for the rendered progress line. SwiftUI may evaluate a
-/// `TimelineView`'s content off the main thread (the banner's secure host renders asynchronously), where a read of the
-/// main-actor model traps the Swift 6 isolation check; this snapshot reads only the thread-safe clock.
-struct InAppBannerProgress: Sendable {
-    static let lifetime: Duration = .seconds(4)
-    let now: @Sendable () -> Duration
-    let deadline: Duration?
-    let remaining: Duration
-    let held: Bool
-
-    var value: Double {
-        let left = held ? remaining : max(.zero, (deadline ?? now()) - now())
-        return min(1, max(0, Self.seconds(left) / Self.seconds(Self.lifetime)))
-    }
-
-    private static func seconds(_ duration: Duration) -> Double {
-        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
-    }
-}
-
 /// One presentation slot, ordered metadata reads and generation-scoped expiration. Suppressed events never replay.
 @MainActor
 @Observable
 final class InAppBannerModel {
-    static let lifetime = InAppBannerProgress.lifetime
+    static let lifetime: Duration = .seconds(4)
     private(set) var current: InAppBannerPresentation?
     private(set) var context = InAppBannerContext()
     private(set) var generation: UInt64 = 0
@@ -168,12 +148,8 @@ final class InAppBannerModel {
     }
 
     var progress: Double {
-        progressTiming.value
-    }
-
-    /// Captured on the main actor (the view's body), evaluated per frame wherever SwiftUI runs the timeline.
-    var progressTiming: InAppBannerProgress {
-        InAppBannerProgress(now: clock.now, deadline: deadline, remaining: remaining, held: isHeld)
+        let left = isHeld ? remaining : max(.zero, (deadline ?? clock.now()) - clock.now())
+        return min(1, max(0, Self.seconds(left) / Self.seconds(Self.lifetime)))
     }
 
     /// Completion handle for deterministic tests of cancellation and obsolete deadlines.
@@ -210,5 +186,9 @@ final class InAppBannerModel {
             guard let self, !Task.isCancelled, generation == self.generation else { return }
             expireIfNeeded()
         }
+    }
+
+    private static func seconds(_ duration: Duration) -> Double {
+        Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
     }
 }

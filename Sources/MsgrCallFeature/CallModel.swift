@@ -150,13 +150,6 @@ public final class CallModel: Identifiable {
 
     /// The state line at `date`: the phase, or the running duration once connected.
     public func stateText(at date: Date) -> String {
-        Self.stateText(phase: phase, connectedAt: connectedAt, isVideo: isVideo, at: date)
-    }
-
-    /// The state line from values alone, for a timeline evaluated off the main actor (`ActiveCallBanner`).
-    public nonisolated static func stateText(
-        phase: CallPhase, connectedAt: Date?, isVideo: Bool, at date: Date
-    ) -> String {
         let elapsed = connectedAt.map { Int(date.timeIntervalSince($0).rounded(.down)) }
         return CallPresenter.stateText(phase: phase, elapsedSeconds: elapsed, isVideo: isVideo)
     }

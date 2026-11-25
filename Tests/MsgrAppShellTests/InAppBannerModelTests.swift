@@ -126,25 +126,6 @@ final class InAppBannerModelTests: XCTestCase {
         XCTAssertNil(model.current, "the timer must expire without an explicit dismiss")
     }
 
-    /// The timer line's `@Sendable` TimelineView content reads this snapshot (the secure bar host renders it off the
-    /// main thread). This pins the snapshot's arithmetic off the main actor: it follows the clock while running and
-    /// freezes while held. The off-main render itself has no unit-level reproduction; the device proof covers it.
-    func testProgressSnapshotFollowsTheClockOffTheMainActor() async {
-        let clock = InAppBannerTestClock()
-        let model = ready(clock.clock)
-        await receive(model)
-        let timing = model.progressTiming
-        clock.advance(.seconds(1))
-        let running = await Task.detached { timing.value }.value
-        XCTAssertEqual(running, 0.75, accuracy: 0.001)
-        model.setHeld(true)
-        let held = model.progressTiming
-        clock.advance(.seconds(2))
-        let frozen = await Task.detached { held.value }.value
-        XCTAssertTrue(held.held)
-        XCTAssertEqual(frozen, 0.75, accuracy: 0.001, "a held snapshot must not follow the clock")
-    }
-
     func testHeldTouchFreezesRemainingLifetimeAndResumesOnReleaseOrCancellation() async {
         let clock = InAppBannerTestClock()
         let model = ready(clock.clock)
