@@ -121,6 +121,27 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         XCTAssertFalse(Self.element("conversation-link-preview-failed", in: app).exists)
     }
 
+    /// The automatic failure line can be dismissed: its 44 pt Remove clears it and the text stays in the composer.
+    @MainActor
+    func testAFailedPreviewLineCanBeRemoved() {
+        let app = Self.launch(mode: "failing", store: nil)
+        let composer = Self.element("conversation-composer", in: app)
+        XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        composer.tap()
+        composer.typeText("No card for \(Self.link) please")
+        let failed = Self.element("conversation-link-preview-failed", in: app)
+        XCTAssertTrue(failed.waitForExistence(timeout: UIWait.standard))
+
+        let remove = app.buttons["conversation-link-preview-remove"]
+        XCTAssertTrue(remove.exists, "the failure line has no Remove")
+        remove.tap()
+
+        XCTAssertTrue(
+            failed.waitForNonExistence(timeout: UIWait.standard),
+            "Remove did not clear the failure line"
+        )
+    }
+
     /// Preserve the original short-chat visibility; iOS 17's baseline does not bottom-align short content.
     @MainActor
     func testAShortChatKeepsItsOriginalMessagesVisible() {

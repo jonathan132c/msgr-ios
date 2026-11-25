@@ -95,7 +95,8 @@ to <Name>'s story". Anything naming another author is kept as a plain text / mes
 - A card is currently generated only in loaded direct conversations. Group composers keep sending the
   original clickable text without a generated card, matching their current transport capabilities.
 - Metadata is fetched ONLY on the sending device, only with "Generate link previews" on — automatically since
-  MSGR-5.20-IOS, once the draft's first https link stayed unchanged for the composer's debounce (no Generate
+  MSGR-5.20-IOS, once the draft's first https link is complete (text follows it, or it was pasted whole — a link
+  still being typed is never fetched) and stayed unchanged for the composer's debounce (no Generate
   action; a removed card is not regenerated while that link stays): https only, a 10 s budget, at most 3 redirects each re-validated, loopback / private / link-local
   targets refused, 1 MiB of HTML and 5 MiB of image read at most, HTML read as text (no script, no WebView). Relay
   APIs and pushes stay content-free.

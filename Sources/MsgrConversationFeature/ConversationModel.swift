@@ -128,7 +128,7 @@ public final class ConversationModel {
             if draft != oldValue {
                 noteComposerEdited()
                 composerChanged()
-                linkPreviewDraftChanged()
+                linkPreviewDraftChanged(from: oldValue)
             }
         }
     }

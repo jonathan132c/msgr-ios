@@ -24,6 +24,27 @@ extension ConversationModelLinkPreviewTests {
         XCTAssertEqual(messaging.linkPreviews.fetches, 1)
     }
 
+    /// A link still being typed at the end of the draft is never fetched, however long the pause: a half-typed host
+    /// (`https://news.ex`) would leak the sender's address to whoever owns it. Ending the link (a space after it)
+    /// arms the wait, and the finished link is fetched once.
+    func testALinkStillBeingTypedAtTheEndOfTheDraftIsNotFetched() async throws {
+        let model = try await started(previewsOn: true)
+        let typed = "look \(Self.link)"
+        model.draft = String(typed.dropLast(2))
+        model.draft = String(typed.dropLast())
+        model.draft = typed
+
+        XCTAssertNil(model.linkPreviewAutoGenerate, "a link still being typed armed the automatic fetch")
+        XCTAssertEqual(model.linkPreview, .idle)
+
+        model.draft = typed + " "
+        try await elapseDebounce(armed: 2)
+
+        await waitUntil("the finished link's card loads", timeout: 5) { model.linkPreviewCard != nil }
+        XCTAssertEqual(model.linkPreviewCard?.url.absoluteString, Self.link)
+        XCTAssertEqual(messaging.linkPreviews.fetches, 1, "a half-typed link was fetched")
+    }
+
     /// AC1 debounce: rapid edits each restart the wait; nothing is fetched per keystroke, exactly once after it.
     func testRapidEditsFetchOnceAfterTheLastDebounce() async throws {
         let model = try await started(previewsOn: true)

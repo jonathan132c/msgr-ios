@@ -66,8 +66,8 @@ extension ComposerView {
     }
 
     /// MSGR-5.13-IOS: the draft's link preview above the field — the automatically built card (or "Loading preview…")
-    /// with a 44 pt Remove button, or the failure line. Growing or shrinking it resizes the composer bar like the
-    /// reply bar does, which `ConversationScrollState` re-pins.
+    /// with a 44 pt Remove button, or the failure line (with the same Remove). Growing or shrinking it resizes the
+    /// composer bar like the reply bar does, which `ConversationScrollState` re-pins.
     var linkPreviewBar: some View {
         VStack(spacing: ConversationStyle.composerGap) {
             switch model.linkPreview {
@@ -105,18 +105,22 @@ extension ComposerView {
                     removeLinkPreviewButton
                 }
             case .failed:
-                Text(ConversationPresenter.linkPreviewFailedText)
-                    .font(ConversationStyle.captionFont)
-                    .foregroundStyle(ConversationStyle.noticeText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("conversation-link-preview-failed")
+                // MSGR-5.20-IOS: the failure line appears unasked, so it carries the same Remove to clear it.
+                HStack(spacing: ConversationStyle.composerGap) {
+                    Text(ConversationPresenter.linkPreviewFailedText)
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.noticeText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("conversation-link-preview-failed")
+                    removeLinkPreviewButton
+                }
             case .idle, .removed:
                 EmptyView()
             }
         }
     }
 
-    /// Remove link preview: 44 pt, cancels a running fetch.
+    /// Remove link preview: 44 pt, cancels a running fetch or clears a failure line.
     private var removeLinkPreviewButton: some View {
         Button(action: model.removeLinkPreview) {
             Image(systemName: "xmark")
