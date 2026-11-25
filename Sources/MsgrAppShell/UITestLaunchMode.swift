@@ -19,7 +19,8 @@
     /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store); `-msgr-ui-test-scroll`
     /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`), and
     /// `-msgr-ui-test-scroll mixed` the relayout regressions' 84 mixed-content rows instead (MSGR-4.13-IOS,
-    /// `ConversationFixture.seedMixedHistory`); `-msgr-ui-test-reduce-motion` draws the typing row as Reduce Motion
+    /// `ConversationFixture.seedMixedHistory`), `-msgr-ui-test-scroll images` the plain history with stored photos
+    /// among its newest rows (MSGR-4.29-IOS); `-msgr-ui-test-reduce-motion` draws the typing row as Reduce Motion
     /// would (MSGR-4.17-IOS). The whole file is compiled out of Release, so no
     /// launch argument can bypass `MsgrKeychain` or the real database in a shipped build.
     enum UITestLaunchMode {
@@ -264,7 +265,7 @@
             }
             // MSGR-18.2-IOS: `-msgr-ui-test-contact-profile` adds Mara's identity key (and her name / username).
             try seedContactProfile(into: database, arguments: arguments)
-            try UITestConversationMessaging.seed(database)
+            try UITestConversationMessaging.seed(database, attachmentStore: attachmentStore)
             // MSGR-8.8-IOS: `-msgr-ui-test-calls history` adds call history in Mara's conversation.
             try UITestCallHistoryFixture.seedIfRequested(into: database, arguments: arguments)
             // MSGR-4.19-IOS: every seeded store is onboarded unless `-msgr-ui-test-onboarding` asks otherwise.
