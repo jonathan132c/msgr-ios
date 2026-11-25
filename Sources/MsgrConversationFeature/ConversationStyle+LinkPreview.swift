@@ -16,8 +16,7 @@ extension ConversationStyle {
     static let linkPreviewThumbnailSize = MsgrMetric.minHitTarget
     static let linkPreviewHostIncoming = MsgrColor.muted
     static let linkPreviewHostOutgoing = MsgrColor.onAccentMuted
-    /// The composer's Generate preview button: accent text on the quote bar's `surface` fill, 44 pt tall.
-    static let linkPreviewActionText = MsgrColor.accent
+    /// The composer's loading bar: the quote bar's `surface` fill.
     static let linkPreviewComposerFill = MsgrColor.surface
     /// The card's text lines: the title at most two lines, the description at most three.
     static let linkPreviewTitleLines = 2

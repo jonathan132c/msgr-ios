@@ -36,15 +36,15 @@ public enum LinkPreviewRefusal: Error, Equatable, Sendable {
 /// Where the composer's preview card is (MSGR-5.13-IOS). Sending is never blocked by any state: only a `.loaded` card
 /// whose url is still the draft's first https link goes with the text.
 public enum LinkPreviewComposerState: Equatable, Sendable {
-    /// No card: nothing generated for the current link (Generate preview is offered when there is one).
+    /// No card: nothing generated for the current link (the only state the automatic fetch starts from).
     case idle
-    /// Generate preview was tapped; the fetch for `url` is running.
+    /// The debounce elapsed (MSGR-5.20-IOS); the fetch for `url` is running.
     case loading(url: URL)
     /// The card for `draft.url`, shown above the field.
     case loaded(LinkPreviewDraft)
-    /// The fetch for `url` failed; the text sends as is.
+    /// The fetch for `url` failed; the text sends as is, and it is not retried until the link changes.
     case failed(url: URL)
-    /// The user removed the card for `url`; it is not offered again for that link.
+    /// The user removed the card for `url`; it is not generated again while that link stays first in the draft.
     case removed(url: URL)
 
     /// The link the state is about, or nil when idle.

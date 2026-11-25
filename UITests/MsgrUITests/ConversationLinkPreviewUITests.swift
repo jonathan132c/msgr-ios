@@ -1,13 +1,14 @@
 import XCTest
 
-/// MSGR-5.13-IOS: the real composer generates a scripted metadata draft, then its messaging adapter runs
+/// MSGR-5.13-IOS: the real composer generates a scripted metadata draft (automatically since MSGR-5.20-IOS, after the
+/// production debounce), then its messaging adapter runs
 /// MessageSender → LibSignal ciphertext captured by a substituted HTTP relay → EnvelopeProcessor in the observed
 /// database. The generated card is received (not inserted by the fixture) and survives a pinned-store restart.
 /// The optional thumbnail transport is covered by MessageSenderLinkPreviewTests; this UI flow sends no thumbnail.
 final class ConversationLinkPreviewUITests: XCTestCase {
     private static let link = "https://news.example/agreements/okafor?ref=msgr"
     private static let draft = "Here it is \(link) for tonight"
-    /// `ConversationFixture.linkPreviewDraftTitle`: what the scripted Generate preview answers.
+    /// `ConversationFixture.linkPreviewDraftTitle`: what the scripted preview fetch answers.
     private static let title = "What changed in the Okafor agreement"
     private static let nothingOpened = "none"
 
@@ -15,30 +16,42 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// AC1: Generate preview grows the composer bar with a ≥ 44 pt card; Send stores it with the text; after a
-    /// terminate + relaunch onto the same store the sent card still renders hostname / title / description over the
-    /// untouched text, and tapping it hands exactly the card's URL to the browser.
+    /// MSGR-5.20-IOS AC1: with "Generate link previews" on, typing a message with an https link shows the draft card
+    /// on its own — the composer offers no Generate preview action at any point.
+    @MainActor
+    func testTypingALinkShowsTheCardWithNoGenerateAction() {
+        let app = Self.launch(mode: "fixture", store: nil)
+        let composer = Self.element("conversation-composer", in: app)
+        XCTAssertTrue(composer.waitForExistence(timeout: 10), "no composer")
+        composer.tap()
+        composer.typeText(Self.draft)
+
+        let card = Self.element("conversation-link-preview-draft", in: app)
+        XCTAssertTrue(card.waitForExistence(timeout: UIWait.standard), "the card did not build itself")
+        XCTAssertTrue(card.label.contains(Self.title), "the card is not the draft link's: \(card.label)")
+        XCTAssertFalse(
+            app.buttons["conversation-generate-link-preview"].exists,
+            "the composer still offers a Generate preview action"
+        )
+        XCTAssertTrue(app.buttons["conversation-link-preview-remove"].exists, "no Remove for the automatic card")
+    }
+
+    /// AC1: the automatically built card grows the composer bar with a ≥ 44 pt card; Send stores it with the text;
+    /// after a terminate + relaunch onto the same store the sent card still renders hostname / title / description
+    /// over the untouched text, and tapping it hands exactly the card's URL to the browser.
     @MainActor
     func testAGeneratedCardIsSentRenderedAfterRestartAndOpensItsURL() {
         let store = UUID().uuidString
         var app = Self.launch(mode: "fixture", store: store)
         let bar = Self.element("conversation-composer-bar", in: app)
         XCTAssertTrue(bar.waitForExistence(timeout: 10), "no composer bar")
+        let heightBefore = bar.frame.height
         let composer = Self.element("conversation-composer", in: app)
         composer.tap()
         composer.typeText(Self.draft)
 
-        let generate = app.buttons["conversation-generate-link-preview"]
-        XCTAssertTrue(
-            generate.waitForExistence(timeout: UIWait.standard),
-            "Generate preview was not offered for the draft's link"
-        )
-        XCTAssertGreaterThanOrEqual(generate.frame.height, 44)
-        let heightBefore = bar.frame.height
-        generate.tap()
-
         let card = Self.element("conversation-link-preview-draft", in: app)
-        XCTAssertTrue(card.waitForExistence(timeout: UIWait.standard), "no draft card after Generate preview")
+        XCTAssertTrue(card.waitForExistence(timeout: UIWait.standard), "no automatic draft card")
         XCTAssertGreaterThanOrEqual(card.frame.height, 44, "the draft card is under 44 pt")
         XCTAssertTrue(Self.wait(for: bar, heightAbove: heightBefore), "the composer bar did not grow")
         XCTAssertTrue(app.buttons["conversation-link-preview-remove"].exists, "no Remove for the draft card")
@@ -90,7 +103,7 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         XCTAssertEqual(probe.label, Self.link)
     }
 
-    /// AC3: a failed Generate preview still sends the text, without a card.
+    /// AC3: a failed automatic preview fetch (sender side) still sends the text, without a card.
     @MainActor
     func testAFailedPreviewStillSendsTheText() {
         let app = Self.launch(mode: "failing", store: nil)
@@ -99,9 +112,6 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         composer.tap()
         let text = "No card for \(Self.link) please"
         composer.typeText(text)
-        let generate = app.buttons["conversation-generate-link-preview"]
-        XCTAssertTrue(generate.waitForExistence(timeout: UIWait.standard))
-        generate.tap()
         XCTAssertTrue(Self.element("conversation-link-preview-failed", in: app)
             .waitForExistence(timeout: UIWait.standard))
 
@@ -162,7 +172,7 @@ final class ConversationLinkPreviewUITests: XCTestCase {
         )
     }
 
-    /// The sent card: the scripted Generate preview's title, which the seeded received card does not carry.
+    /// The sent card: the scripted preview fetch's title, which the seeded received card does not carry.
     @MainActor
     private static func sentCard(in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(

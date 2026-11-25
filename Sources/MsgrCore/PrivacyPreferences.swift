@@ -7,7 +7,7 @@
 /// - `defaults` is what a fresh install stores: read receipts and typing indicators on, number visible to nobody,
 ///   app lock off, screenshots blocked, calls not forced through the relay, no registration lock, findable by
 ///   number by everyone (the server's own default since its first migration, MSGR-2.3-SERVER), new chats start
-///   with disappearing messages Off, and Generate preview is offered (MSGR-5.13-IOS).
+///   with disappearing messages Off, and link previews are generated (MSGR-5.13-IOS).
 /// - `registrationLockOn` is only the last answer the server confirmed for `PUT`/`DELETE /accounts/registration-lock`;
 ///   the PIN itself is never part of this type, so it can never be persisted.
 /// - Pure value: nothing here touches storage.
@@ -31,8 +31,8 @@ public struct PrivacyPreferences: Equatable, Hashable, Sendable {
     public var findByNumber: FindByNumber
     /// The disappearing-message timer a NEW conversation starts with (MSGR-5.3-IOS), in seconds; 0 is Off.
     public var defaultTimerSeconds: Int
-    /// Whether the composer offers Generate preview for a draft's first https link (MSGR-5.13-IOS). On by default: the
-    /// explicit Generate preview tap is the per-message consent to fetch, and nothing is ever fetched without it. A
+    /// Whether the composer builds a card for a draft's first https link (MSGR-5.13-IOS; automatically, debounced,
+    /// since MSGR-5.20-IOS). On by default; this switch is the consent gate — with it off nothing is ever fetched. A
     /// reader that cannot read the stored choice treats it as OFF (no fetch).
     public var linkPreviews: Bool
     /// Share and view stories. Off also clears stories atomically with the persisted receive gate.

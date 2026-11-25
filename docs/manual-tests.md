@@ -233,9 +233,12 @@ every `swift test`; `ConversationLinkPreviewUITests` covers the simulator UI (ge
 
 1. Do steps 1–3 of "MSGR-4.6-IOS — two-device text round trip" (A and B registered, A's conversation with B open).
    On B run a proxy (e.g. Charles, or `tcpdump` on the Mac's bridge) that logs every host B's phone contacts.
-2. On A type a message containing the page's https link. Tap **Generate preview**; wait for the card; tap **Send**.
-3. On A type another link, tap **Generate preview**, then **Remove link preview** while it loads, then **Send**.
-4. On A: Settings → Privacy → turn **Generate link previews** off; type a link: no Generate preview is offered.
+2. On A type a message containing the page's https link. Wait for the card to appear on its own (MSGR-5.20-IOS: no
+   Generate preview action); tap **Send**.
+3. On A type another link, tap **Remove link preview** as soon as the card (or its loading bar) shows, keep typing
+   without changing the link — no card comes back — then **Send**.
+4. On A: Settings → Privacy → turn **Generate link previews** off; type a link and wait: no card or loading bar
+   appears.
 5. On B open the conversation; force-quit and relaunch msgr; open it again. Tap the card.
 6. Set the conversation's timer to 30 seconds, repeat step 2, read it on B and wait for it to disappear; then
    download B's container (Xcode → Devices and Simulators) and list `Application Support/attachments/`.
