@@ -64,6 +64,13 @@ class NightlySchedule(unittest.TestCase):
         mode = gate["jobs"]["simulator"]["env"]["UI_TEST_MODE"]
         self.assertEqual(mode, "${{ github.event_name == 'pull_request' && 'focused' || 'full' }}")
 
+    def test_only_a_manual_run_can_skip_the_regression_gate(self):
+        jobs = load(WORKFLOW.read_text())["jobs"]
+        self.assertIn("!inputs.skip_regression", jobs["regression"]["if"])
+        self.assertIn("needs.regression.result == 'success' || (inputs.skip_regression", jobs["upload"]["if"])
+        dispatch = triggers(load(WORKFLOW.read_text()))["workflow_dispatch"]["inputs"]["skip_regression"]
+        self.assertEqual((dispatch["type"], dispatch["default"]), ("boolean", False))
+
     def test_checker_rejects_a_workflow_without_its_schedule(self):
         text = WORKFLOW.read_text()
         stripped = re.sub(r"\n  schedule:\n(    .*\n)+", "\n", text)
