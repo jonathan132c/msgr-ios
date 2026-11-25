@@ -22,6 +22,10 @@ on:
         description: 'Marketing version of that existing build (required with build_number)'
         type: string
         required: false
+      skip_regression:
+        description: 'Ship without the regression gate (manual runs only; the nightly is always gated)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,7 +52,7 @@ jobs:
 
   regression:
     needs: version
-    if: ${{ needs.version.outputs.mode == 'upload' }}
+    if: ${{ needs.version.outputs.mode == 'upload' && !inputs.skip_regression }}
     uses: ./.github/workflows/claude-quality-gate.yml
     with:
       # The gate's macOS jobs run on the same self-hosted Mac as the upload below: GitHub's hosted macOS arm64
@@ -70,7 +74,8 @@ jobs:
 
   upload:
     needs: [version, regression]
-    if: ${{ needs.version.outputs.mode == 'upload' }}
+    # A skipped regression only passes on a manual skip_regression run; inputs is empty on schedule, so the nightly stays gated.
+    if: ${{ !cancelled() && needs.version.outputs.mode == 'upload' && (needs.regression.result == 'success' || (inputs.skip_regression && needs.regression.result == 'skipped')) }}
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}
       build_number: ${{ steps.version.outputs.build_number }}
