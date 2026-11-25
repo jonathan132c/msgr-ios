@@ -77,6 +77,20 @@ final class ConversationScrollCoordinator {
         perform(state.rowsGrowing(!growingRows.isEmpty))
     }
 
+    /// MSGR-4.30-IOS: the typing row appeared or changed its copy under the rows; a list at its newest message re-pins
+    /// so the row is never left cut off at the list's bottom edge (`ConversationScrollState.trailingRowChanged`).
+    func trailingRowChanged() {
+        perform(state.trailingRowChanged())
+    }
+
+    /// MSGR-4.30-IOS: the typing row's own layout, measured against the list's visible bounds (`overhang`: how far its
+    /// bottom lies below the visible bottom edge; nil before it is inside a scroll view). It re-pins while the row's
+    /// follow is open and the row is still cut, so the follow lands on the laid-out row, not the pre-row layout.
+    func trailingRowMeasured(overhang: CGFloat?) {
+        guard let overhang else { return }
+        perform(state.trailingRowMeasured(overhang: overhang))
+    }
+
     /// MSGR-21.2-IOS: whether a requested follow has not yet scrolled (`followFinished`); growth frames coalesce on it.
     private(set) var followInFlight = false
 
@@ -140,6 +154,11 @@ final class ConversationScrollCoordinator {
 
     /// The 1 pt sentinel under the last row.
     static let bottomID = "conversation-bottom"
+    /// MSGR-4.30-IOS: the typing row's scroll id. A re-pin scrolls it to the bottom edge before the sentinel, so the
+    /// row ends wholly on screen even when the sentinel under it is not realized yet: at AccessibilityL on iOS 17.5 the
+    /// row-then-sentinel follow left the last message on the edge and the row below it (measured). Scrolling to an id
+    /// the list does not hold (no typing row) does nothing.
+    static let typingRowID = "conversation-typing-row"
 }
 
 extension ConversationScrollState.Sample {
@@ -251,6 +270,7 @@ private struct ConversationBottomFollow: ViewModifier {
                         proxy.scrollTo(lastMessageID, anchor: .bottom)
                         guard await coordinator.shouldFollowOrFinish(request) else { return }
                     }
+                    proxy.scrollTo(ConversationScrollCoordinator.typingRowID, anchor: .bottom)
                     proxy.scrollTo(ConversationScrollCoordinator.bottomID, anchor: .bottom)
                     coordinator.followFinished()
                 }
@@ -283,6 +303,7 @@ private struct ConversationEdgeFollow: ViewModifier {
                     proxy.scrollTo(lastMessageID, anchor: .bottom)
                     guard await coordinator.shouldFollowOrFinish(request) else { return }
                 }
+                proxy.scrollTo(ConversationScrollCoordinator.typingRowID, anchor: .bottom)
                 position.scrollTo(edge: .bottom)
                 coordinator.followFinished()
             }

@@ -322,7 +322,7 @@ private extension ConversationView {
                         coordinator: scrolling
                     ))
                 }
-                ConversationListNotices(model: model)
+                ConversationListNotices(model: model) { scrolling.trailingRowMeasured(overhang: $0) }
                 Color.clear
                     .frame(height: 1)
                     .id(ConversationScrollCoordinator.bottomID)
@@ -362,6 +362,10 @@ private extension ConversationView {
         .onChange(of: model.typingText) { previous, current in
             if let announcement = ConversationPresenter.typingAnnouncement(previous: previous, current: current) {
                 AccessibilityNotification.Announcement(announcement).post()
+            }
+            // MSGR-4.30-IOS: its growth is no resize, so at the newest message the list re-pins to show it whole.
+            if current != nil {
+                scrolling.trailingRowChanged()
             }
         }
     }
