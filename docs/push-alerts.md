@@ -14,7 +14,7 @@ package library). The extension:
 2. reads the registration and `dbKey` from the shared keychain access group
    (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, so this works while the
    phone is locked after its first unlock) and opens the App Group's existing
-   `msgr.sqlite` with its own connection (WAL mode; it never creates the file);
+   `msgr.sqlite` with its own connection (rollback-journal mode; it never creates the file);
 3. drains `GET /messages` through the app's own `DeliveryCoordinator` and
    `EnvelopeProcessor` — decrypt, one transaction, ack only after commit —
    processing each envelope under the App Group's `CrossProcessLock`, which the

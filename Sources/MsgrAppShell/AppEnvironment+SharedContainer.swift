@@ -4,7 +4,8 @@ import MsgrSecurity
 import MsgrStorage
 
 /// MSGR-4.21-IOS: the composition root's App Group parts. The encrypted store lives in the container the app shares
-/// with its Notification Service Extension (a second process with its own connection, in WAL mode); live delivery
+/// with its Notification Service Extension (a second process with its own connection, in rollback-journal mode); live
+/// delivery
 /// processes each envelope under the same `CrossProcessLock` the extension takes (`deliveryLock`), and an older
 /// install's files are moved into the container inside the launch open, before anything reads them.
 extension AppEnvironment {

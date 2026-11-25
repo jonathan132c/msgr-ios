@@ -13,9 +13,14 @@ import Security
 ///   before the database is handed out, so a wrong key fails at open, not at first use.
 /// - One serialized `DatabaseQueue` per process (no pool): every read and write of that process goes through it.
 /// - MSGR-4.21-IOS: the file lives in the App Group container (`SharedContainer`) and is shared by TWO processes, the
-///   app and its Notification Service Extension. It is in WAL mode (`msgr.sqlite-wal` / `-shm` sidecars: a reader
-///   never blocks the other process's writer) and every connection sets `busy_timeout` (`busyTimeoutMilliseconds`), so
-///   a write waits for the other process's transaction instead of failing at once. Which process decrypts an envelope
+///   app and its Notification Service Extension. Every connection sets `busy_timeout` (`busyTimeoutMilliseconds`), so
+///   a transaction waits for the other process's instead of failing at once.
+/// - Rollback-journal (`DELETE`) mode, never WAL: an open WAL connection holds a shared `fcntl` lock on `msgr.sqlite`
+///   for as long as it lives, even idle, and iOS kills an app suspended holding a lock on a file in the App Group
+///   (`0xdead10cc`, every backgrounding). A rollback-mode connection holds a lock only inside a transaction, which
+///   `suspend()` interrupts. Each open converts a WAL file left by an older build; it needs the other process closed,
+///   so a busy conversion is skipped (that session stays WAL) and the next open retries. Which process decrypts an
+/// envelope
 ///   is decided by `CrossProcessLock`, not by the database. `openExisting` never creates the file (the extension).
 /// - Migrations are forward-only (`MsgrMigrations`) and run at open.
 /// - On iOS the file carries `FileProtectionType.completeUntilFirstUserAuthentication`, set after migrations at every
@@ -31,8 +36,9 @@ public final class MsgrDatabase: Sendable {
     /// How long a connection waits for the other process's write before failing with SQLITE_BUSY.
     public static let busyTimeoutMilliseconds = 5000
 
-    /// Interrupts writes and rolls back open transactions before this process relinquishes background time.
-    /// Suspension is process-wide; a later foreground or push wake must resume before using any store.
+    /// Interrupts statements and rolls back open transactions before this process relinquishes background time. In
+    /// rollback-journal mode every access, reads included, then throws until `resume()`. Suspension is process-wide; a
+    /// later foreground or background wake must hold a lease (`BackgroundDatabaseLifecycle`) before using any store.
     public static func suspend() {
         NotificationCenter.default.post(name: Database.suspendNotification, object: nil)
     }
@@ -115,9 +121,11 @@ public final class MsgrDatabase: Sendable {
             try db.usePassphrase(key)
             try db.execute(sql: "PRAGMA cipher_memory_security = ON")
             // MSGR-4.21-IOS: two processes share the file (see the invariants). The key comes first: SQLCipher reads
-            // nothing before it, and the journal mode is stored in the (encrypted) file itself.
+            // nothing before it. Leaving WAL (stored in the file) needs the other process closed: try it without
+            // waiting, and never fail the open over it.
+            try db.execute(sql: "PRAGMA busy_timeout = 0")
+            _ = try? String.fetchOne(db, sql: "PRAGMA journal_mode = DELETE")
             try db.execute(sql: "PRAGMA busy_timeout = \(busyTimeoutMilliseconds)")
-            try db.execute(sql: "PRAGMA journal_mode = WAL")
         }
 
         let queue: DatabaseQueue
@@ -146,8 +154,10 @@ public final class MsgrDatabase: Sendable {
         return MsgrDatabase(queue: queue, migrationsAppliedAtOpen: applied, fileURL: url)
     }
 
-    /// Gives the file at `url` — and its WAL sidecars when present (MSGR-4.21-IOS) —
-    /// `FileProtectionType.completeUntilFirstUserAuthentication` on iOS; a no-op elsewhere.
+    /// Gives the file at `url` — and the WAL sidecars an older build may have left (MSGR-4.21-IOS) —
+    /// `FileProtectionType.completeUntilFirstUserAuthentication` on iOS; a no-op elsewhere. The rollback journal is
+    /// created per write transaction, so it takes the container's default class, the same one: neither target sets a
+    /// `default-data-protection` entitlement, and a `Complete` default would break the extension's writes while locked.
     static func protectFile(at url: URL) throws {
         #if os(iOS)
             let sidecars = [url.path + "-wal", url.path + "-shm"].filter { FileManager.default.fileExists(atPath: $0) }
@@ -170,8 +180,9 @@ public final class MsgrDatabase: Sendable {
         try queue.read { db in try String.fetchOne(db, sql: "PRAGMA cipher_version") }
     }
 
-    /// Tests only: ends this instance's use by checkpointing the WAL into the main file, so a reopen or a raw read of
-    /// the file sees every committed write. MSGR-24.1-IOS: the SQLite connection itself is closed by GRDB only when
+    /// Tests only: ends this instance's use by checkpointing any WAL into the main file (a no-op in rollback-journal
+    /// mode), so a reopen or a raw read of the file sees every committed write. MSGR-24.1-IOS: the SQLite connection
+    /// itself is closed by GRDB only when
     /// the last reference goes, because a closed `DatabaseQueue` still observes the process-wide suspension
     /// notifications and GRDB would interrupt its nil connection (SIGSEGV) on the next `suspend()`.
     func close() throws {
