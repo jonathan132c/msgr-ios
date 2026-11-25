@@ -36,6 +36,9 @@ struct MainTabView: View {
     @State private var chatPath: [ChatsRoute] = []
     /// Held here, not in the tab: the Stories switch changes `visibleTabs`, which rebuilds the TabView (`.id`).
     @State private var settingsPath: [SettingsRoute] = []
+    /// A tap is delivered before the scene is active, while storage is still suspended (rollback-journal mode refuses
+    /// every read then); its lookup waits for `.active`, which ShellView's scene handler resumes storage on first.
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         TabView(selection: $selection) {
@@ -94,10 +97,11 @@ struct MainTabView: View {
             selection = .chats
             chatPath = []
         }
-        .task(id: NotificationRoute.shared.pendingMessageID) {
+        .task(id: TapRoute(messageID: NotificationRoute.shared.pendingMessageID, active: scenePhase == .active)) {
             // Without a pending tap there is nothing to resolve: returning before touching the store or awaiting keeps
             // a plain launch from re-laying the tab bar, which dropped the `tab-*` identifiers `TabBarIdentifiers` set.
-            guard makeConversation != nil, NotificationRoute.shared.pendingMessageID != nil else { return }
+            guard makeConversation != nil, NotificationRoute.shared.pendingMessageID != nil, scenePhase == .active
+            else { return }
             let database = AppEnvironment.launch.database
             if let conversation = await NotificationRoute.shared.resolve(using: { messageID in
                 try MessageStore(database: database.database()).notificationConversation(messageID: messageID)
@@ -209,4 +213,10 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
             )
         }
     }
+}
+
+/// The notification-tap lookup's task identity: the pending message, and whether the scene is active (storage resumed).
+private struct TapRoute: Equatable {
+    let messageID: String?
+    let active: Bool
 }
