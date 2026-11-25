@@ -32,10 +32,14 @@ enum BackupTaskRegistration {
     typealias HandlerFactory = @MainActor (_ submit: @escaping @Sendable (BackupSchedule.Request) -> Void)
         -> BackupTaskHandler?
 
+    /// `lifecycle` holds a storage lease for the run: it resumes storage first (a task can fire while the process
+    /// sits suspended in the background, and the rollback-journal database refuses every read while suspended) and
+    /// suspends it again once the run ended, unless something else still protects storage.
     @discardableResult
     static func install(
         scheduler: any BackupTaskScheduling,
         makeHandler: @escaping HandlerFactory,
+        lifecycle: BackgroundDatabaseLifecycle? = nil,
         now: @escaping @Sendable () -> Date = { Date() },
         calendar: Calendar = .current
     ) -> Bool {
@@ -47,11 +51,16 @@ enum BackupTaskRegistration {
                     task.setTaskCompleted(success: false)
                     return
                 }
+                // The BGProcessingTask is the run's OS protection; the lease only keeps storage resumed for it.
+                let lease = lifecycle?.beginProtectedWake()
                 let run = Task { await handler.handle() }
                 // MSGR-11.169-IOS: the cancel reaches the runner's archive build too (the writer checks it at
                 // every page boundary), so `setTaskCompleted` follows the expiry promptly, not after the build.
                 task.setExpirationHandler { run.cancel() }
                 let outcome = await run.value
+                if let lease {
+                    lifecycle?.finish(lease)
+                }
                 task.setTaskCompleted(success: outcome.completedSuccessfully)
             }
         }
@@ -69,9 +78,9 @@ enum BackupTaskRegistration {
             }
         #endif
         #if os(iOS) && canImport(BackgroundTasks)
-            install(scheduler: SystemBackupTaskScheduler()) { submit in
+            install(scheduler: SystemBackupTaskScheduler(), makeHandler: { submit in
                 AppEnvironment.launch.makeBackupTaskHandler(submit: submit)
-            }
+            }, lifecycle: DeliveryHub.lifecycle)
         #endif
     }
 }

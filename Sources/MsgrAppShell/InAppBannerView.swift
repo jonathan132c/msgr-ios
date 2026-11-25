@@ -146,14 +146,8 @@ struct InAppBannerView: View {
 
     @ViewBuilder private var timerLine: some View {
         if !reduced {
-            TimelineView(.animation(minimumInterval: Metric.frameInterval, paused: model.isHeld)) { _ in
-                GeometryReader { geometry in
-                    Rectangle().fill(Style.accent)
-                        .frame(width: geometry.size.width * model.progress, height: Metric.timerHeight)
-                        .modifier(InAppBannerTimerProbe())
-                }
-            }
-            .frame(height: Metric.timerHeight).accessibilityHidden(true).allowsHitTesting(false)
+            InAppBannerTimerLine(model: model)
+                .frame(height: Metric.timerHeight).accessibilityHidden(true).allowsHitTesting(false)
         }
     }
 
@@ -222,6 +216,40 @@ struct InAppBannerView: View {
                 }
                 model.setHeld(false)
             }
+    }
+}
+
+/// The banner's draining line, redrawn each frame from the main actor. Never a `TimelineView`: the card lives in the
+/// secure bar host, where SwiftUI evaluates a timeline's content on its async render thread. A main-actor content
+/// closure trapped there (the second-banner crash, iOS 27.3), and a `@Sendable` one was never composited into the
+/// secure canvas (the line froze). A plain state tick keeps every read and redraw on the main actor; it pauses while
+/// the banner is held, and `model.progress` (the injectable clock) decides the width.
+private struct InAppBannerTimerLine: View {
+    let model: InAppBannerModel
+    @State private var frame: UInt64 = 0
+    private typealias Style = InAppBannerStyle
+    private typealias Metric = InAppBannerStyle.Metric
+
+    var body: some View {
+        let progress = withFrame(model.progress)
+        GeometryReader { geometry in
+            Rectangle().fill(Style.accent)
+                .frame(width: geometry.size.width * progress, height: Metric.timerHeight)
+                .modifier(InAppBannerTimerProbe())
+        }
+        .task(id: model.isHeld) {
+            guard !model.isHeld else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Metric.frameInterval))
+                frame &+= 1
+            }
+        }
+    }
+
+    /// Reads `frame` so each tick re-runs the body.
+    private func withFrame(_ progress: Double) -> Double {
+        _ = frame
+        return progress
     }
 }
 

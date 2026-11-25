@@ -97,6 +97,15 @@ final class BackgroundDatabaseLifecycle {
         return id
     }
 
+    /// A wake the OS already protects (`BGProcessingTask`): a storage lease with no UIKit background task, so the run
+    /// is bounded by that task's own expiry rather than a short UIKit one, and can never be denied.
+    func beginProtectedWake() -> UUID {
+        let id = UUID()
+        leases[id] = Lease(end: nil, stop: {})
+        resume()
+        return id
+    }
+
     func finish(_ id: UUID) {
         guard let lease = leases.removeValue(forKey: id) else { return }
         if !isForeground, leases.isEmpty {
