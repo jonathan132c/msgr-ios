@@ -56,18 +56,18 @@ extension ComposerView {
         .accessibilityIdentifier("conversation-recording")
     }
 
-    /// MSGR-5.13-IOS: whether the draft's link-preview bar has anything to show (a card, its progress or failure, or
-    /// the Generate preview button).
+    /// MSGR-5.13-IOS: whether the draft's link-preview bar has anything to show (a card, its progress or failure).
+    /// MSGR-5.20-IOS: there is no Generate preview button — the card builds itself — so idle and removed show nothing.
     var showsLinkPreviewBar: Bool {
         switch model.linkPreview {
         case .loading, .loaded, .failed: true
-        case .idle, .removed: model.linkPreviewOfferURL != nil
+        case .idle, .removed: false
         }
     }
 
-    /// MSGR-5.13-IOS: the draft's link preview above the field — the card (or "Loading preview…") with a 44 pt Remove
-    /// button, the failure line, and the 44 pt Generate preview button while one is offered. Growing or shrinking it
-    /// resizes the composer bar like the reply bar does, which `ConversationScrollState` re-pins.
+    /// MSGR-5.13-IOS: the draft's link preview above the field — the automatically built card (or "Loading preview…")
+    /// with a 44 pt Remove button, or the failure line (with the same Remove). Growing or shrinking it resizes the
+    /// composer bar like the reply bar does, which `ConversationScrollState` re-pins.
     var linkPreviewBar: some View {
         VStack(spacing: ConversationStyle.composerGap) {
             switch model.linkPreview {
@@ -105,35 +105,22 @@ extension ComposerView {
                     removeLinkPreviewButton
                 }
             case .failed:
-                Text(ConversationPresenter.linkPreviewFailedText)
-                    .font(ConversationStyle.captionFont)
-                    .foregroundStyle(ConversationStyle.noticeText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("conversation-link-preview-failed")
+                // MSGR-5.20-IOS: the failure line appears unasked, so it carries the same Remove to clear it.
+                HStack(spacing: ConversationStyle.composerGap) {
+                    Text(ConversationPresenter.linkPreviewFailedText)
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.noticeText)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("conversation-link-preview-failed")
+                    removeLinkPreviewButton
+                }
             case .idle, .removed:
                 EmptyView()
-            }
-            if let url = model.linkPreviewOfferURL {
-                Button(action: model.generateLinkPreview) {
-                    Text(ConversationPresenter.generateLinkPreviewTitle)
-                        .font(ConversationStyle.systemActionFont)
-                        .foregroundStyle(ConversationStyle.linkPreviewActionText)
-                        .padding(.horizontal, ConversationStyle.quoteHorizontalPadding)
-                        .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget, alignment: .leading)
-                        .background(
-                            ConversationStyle.linkPreviewComposerFill,
-                            in: RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous)
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(ConversationPresenter.generateLinkPreviewLabel(for: url))
-                .accessibilityIdentifier("conversation-generate-link-preview")
             }
         }
     }
 
-    /// Remove link preview: 44 pt, cancels a running fetch.
+    /// Remove link preview: 44 pt, cancels a running fetch or clears a failure line.
     private var removeLinkPreviewButton: some View {
         Button(action: model.removeLinkPreview) {
             Image(systemName: "xmark")

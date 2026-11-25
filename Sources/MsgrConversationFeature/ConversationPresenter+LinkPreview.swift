@@ -28,8 +28,6 @@ public struct LinkPreviewCardContent: Equatable, Sendable {
 
 /// The link-preview strings and mapping (MSGR-5.13-IOS).
 public extension ConversationPresenter {
-    /// The composer's button that fetches a card for the draft's link.
-    static let generateLinkPreviewTitle = "Generate preview"
     /// The card's and the loading bar's close button.
     static let removeLinkPreviewTitle = "Remove link preview"
     /// The composer bar while the card is fetched.
@@ -56,10 +54,5 @@ public extension ConversationPresenter {
     static func linkPreviewLabel(title: String?, hostname: String) -> String {
         guard let title else { return "Link preview: \(hostname)" }
         return "Link preview: \(title), \(hostname)"
-    }
-
-    /// The Generate preview button's accessibility label: "Generate preview for <hostname>".
-    static func generateLinkPreviewLabel(for url: URL) -> String {
-        "\(generateLinkPreviewTitle) for \(LinkPreviewRules.displayHost(url.absoluteString) ?? url.absoluteString)"
     }
 }
