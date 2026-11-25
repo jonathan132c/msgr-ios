@@ -233,7 +233,9 @@ It does not use the older scripted BackupRuns. Execution status is recorded hone
 `scripts/backup_paid_contract_receipts.py` runs the Lane gate on isolated stores below `.build`, traces the actual
 producer/name/consumer pairs passed to registered checkers, binds exact record/schema/vector/engine hashes, mutates
 producer and consumer assertions, rejects no-op greens and rehearses publish/read-back. Run it before the receipt
-XCTest; a missing, pending or stale receipt deliberately fails that test. Mock checks only field/wire facts.
+XCTest; a missing, pending or stale receipt deliberately fails that test (the test re-hashes in-repo inputs only;
+engine and store hashes outside the repository are checked by the generator when it writes). Mock checks only
+field/wire facts.
 Proposal worktrees contain the exact schema/vector files, and the fresh publication rehearsal requires the gate's
 referenced-file copy as well as byte-identical read-back. Reference resolution does not establish schema validity.
 The MSGR-9.6-IOS / MSGR-9.7-IOS expectation fixtures represent expected compatibility, never live implementations.
