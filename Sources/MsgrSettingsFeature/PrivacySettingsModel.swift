@@ -149,7 +149,7 @@ public final class PrivacySettingsModel {
         update { $0.typingIndicators = isOn }
     }
 
-    /// "Generate link previews" (MSGR-5.13-IOS): whether the composer offers Generate preview at all.
+    /// "Generate link previews" (MSGR-5.13-IOS): whether the composer builds link-preview cards at all.
     public func setLinkPreviews(_ isOn: Bool) {
         update { $0.linkPreviews = isOn }
     }

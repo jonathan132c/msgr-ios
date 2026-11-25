@@ -21,7 +21,11 @@ import CoreGraphics
 ///   except that a message RECEIVED while `isAtBottom` is false is added without motion and counted into the
 ///   new-messages pill instead (MSGR-21.5-IOS, `ConversationNewMessagesFollow` reading this state);
 /// - MSGR-21.2-IOS: while a new row opens (`rowsGrowing`), its growth is treated like a viewport change — re-pinned
-///   only for a list at its newest message, never while the finger is down.
+///   only for a list at its newest message, never while the finger is down;
+/// - MSGR-4.29-IOS: a conversation just opened (`beginOpenSettle`) is pinned to its newest message until the reader
+///   first touches the list or the settle ends (`endOpenSettle`): content that sizes in after the open's follow (a
+///   photo thumbnail replacing its placeholder) pushes the end of the messages below the viewport with no resize and
+///   no entrance, which used to read as "the reader left the bottom" and left the newest message off screen.
 ///
 /// "At the bottom" is judged from the sample taken BEFORE a height change, because the change itself moves the
 /// bottom edge. Feed it with `observe(_:)` (each layout sample), `dragChanged(_:)` (the list's pan gesture) and the
@@ -57,6 +61,9 @@ struct ConversationScrollState: Equatable, Sendable {
     /// MSGR-4.30-IOS: the typing row appeared (or changed its copy) at the newest message and has not yet been seen
     /// whole inside the list (`trailingRowMeasured`): its measured layout keeps re-pinning until it is.
     private(set) var followsTrailingRow = false
+    /// MSGR-4.29-IOS: the conversation has just opened and nobody has touched the list yet, so every sample that
+    /// finds the end of the messages below the viewport is followed (`beginOpenSettle` / `endOpenSettle`).
+    private(set) var isSettlingOpen = false
     private(set) var last: Sample?
     private var lastObservedViewportHeight: CGFloat?
     /// Whether the latest drag since the keyboard showed began at the newest message; nil without one, and cleared on
@@ -83,6 +90,16 @@ struct ConversationScrollState: Equatable, Sendable {
         defer {
             last = sample
             lastObservedViewportHeight = sample.viewportHeight
+        }
+        // MSGR-4.29-IOS: while the open settles, the reader has not scrolled, so wherever the lazy layout or late
+        // content left the end of the messages below the viewport, the list belongs at its newest message; a resize
+        // keeps the at-the-bottom rule below (blank space under the last bubble re-pins too). A drag ends the
+        // settle, so no finger is on the list here.
+        if isSettlingOpen {
+            isAtBottom = true
+            let resized = last.map { abs(sample.viewportHeight - $0.viewportHeight) > Self.epsilon } ?? false
+            let off = resized ? abs(sample.distanceToBottom) : sample.distanceToBottom
+            return off > Self.epsilon ? .followToBottom : .none
         }
         guard let last else {
             isAtBottom = sample.distanceToBottom <= bottomTolerance
@@ -142,6 +159,8 @@ struct ConversationScrollState: Equatable, Sendable {
         guard dragging != isDragging else { return .none }
         isDragging = dragging
         if dragging {
+            // MSGR-4.29-IOS: the reader's first touch ends the open's settle; from here the list is theirs.
+            isSettlingOpen = false
             dragStartedAtBottom = isAtBottom
             followsWhenHidden = false
             followsTrailingRow = false
@@ -201,6 +220,20 @@ struct ConversationScrollState: Equatable, Sendable {
             return .none
         }
         return .followToBottom
+    }
+
+    /// MSGR-4.29-IOS: the conversation has just opened. Until the reader first drags the list (`dragChanged(true)`)
+    /// or `endOpenSettle()`, the list is at its newest message whatever a sample says, and a sample that finds the
+    /// end of the messages below the viewport — the open's follow landing before the lazy rows were laid out, or a
+    /// row growing after it (a photo replacing its placeholder) — re-pins the bottom. Begun once per screen.
+    mutating func beginOpenSettle() {
+        isSettlingOpen = true
+        isAtBottom = true
+    }
+
+    /// MSGR-4.29-IOS: the open has settled: from here only a resize, an opening row or a release follows.
+    mutating func endOpenSettle() {
+        isSettlingOpen = false
     }
 
     /// The keyboard is about to show. Outside a drag that is a fresh focus, so no earlier drag decides anything; during

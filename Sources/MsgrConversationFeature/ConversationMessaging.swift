@@ -77,10 +77,11 @@ public protocol ConversationMessaging: Sendable {
 
     // MARK: MSGR-5.13-IOS
 
-    /// Whether the composer may offer Generate preview: the stored "Generate link previews" preference. False while
-    /// it cannot be read (fail closed: no fetch).
+    /// Whether the composer may build a card at all: the stored "Generate link previews" preference, the consent gate.
+    /// False while it cannot be read (fail closed: no fetch).
     func linkPreviewsEnabled() async -> Bool
-    /// Fetches `url`'s preview metadata on THIS device, only because the user tapped Generate preview. Throws
+    /// Fetches `url`'s preview metadata on THIS device, only for the sender's own draft (automatically after its
+    /// debounce since MSGR-5.20-IOS). Throws
     /// `LinkPreviewRefusal` — never an underlying error — and refuses (`.disabled`) without fetching while the
     /// preference is off or unreadable. Cancelling the calling task stops the fetch (`CancellationError`).
     func generateLinkPreview(conversationID: String, url: URL) async throws -> LinkPreviewDraft
@@ -236,7 +237,7 @@ public struct NoopConversationMessaging: ConversationMessaging {
 
     public func startVideoCall(conversationID _: String) async throws {}
 
-    /// Never offers Generate preview: nothing here may reach a linked site.
+    /// Never builds a card: nothing here may reach a linked site.
     public func linkPreviewsEnabled() async -> Bool {
         false
     }

@@ -55,6 +55,12 @@
             isActive && mode(arguments: ProcessInfo.processInfo.arguments) == "mixed"
         }
 
+        /// `-msgr-ui-test-scroll images` (MSGR-4.29-IOS): the plain history with stored photos among its newest rows,
+        /// which size in asynchronously after the open's follow (`UITestConversationMessaging+ScrollImages`).
+        static var isImages: Bool {
+            isActive && mode(arguments: ProcessInfo.processInfo.arguments) == "images"
+        }
+
         /// The word after `-msgr-ui-test-scroll`, or nil when it is last or followed by another argument.
         static func mode(arguments: [String]) -> String? {
             guard let index = arguments.firstIndex(of: "-msgr-ui-test-scroll"), arguments.indices.contains(index + 1)
@@ -78,8 +84,12 @@
 
         /// Seeds `historyCount` incoming messages of one to four lines (index % 4 + 1), so rows have mixed heights.
         /// Each body's first line is "Scroll history <index>". With `-msgr-ui-test-scroll mixed` it seeds the
-        /// mixed-content history instead.
-        static func seed(_ database: MsgrDatabase) throws(MsgrStorageError) {
+        /// mixed-content history instead; with `-msgr-ui-test-scroll images` (MSGR-4.29-IOS) the same history with
+        /// stored photos among its newest rows (`seedScrollImages`, sealed into `attachmentStore`).
+        static func seed(
+            _ database: MsgrDatabase,
+            attachmentStore: EncryptedAttachmentStore? = nil
+        ) throws(MsgrStorageError) {
             guard seedsScrollHistory else { return }
             let store = ConversationStore(database: database)
             if isMixed {
@@ -93,12 +103,19 @@
             let start = Int64(
                 ConversationFixture.artboardNow(calendar: UITestLaunchMode.fixtureCalendar).timeIntervalSince1970 * 1000
             )
+            // The photos sort between history rows, so the images history spaces its timestamps out.
+            let spacing: Int64 = isImages ? 2 : 1
             for index in 0 ..< historyCount {
                 try store.insertMessage(NewMessage(
                     id: "scroll-history-\(index)", conversationID: ConversationFixture.conversationID,
-                    timestamp: start + Int64(index), body: body(index: index),
+                    timestamp: start + Int64(index) * spacing, body: body(index: index),
                     direction: .incoming
                 ))
+            }
+            if isImages {
+                try seedScrollImages(
+                    messages: MessageStore(database: database), attachmentStore: attachmentStore, start: start
+                )
             }
             try store.insertConversation(NewConversation(
                 id: otherConversationID, kind: .direct, title: otherTitle, recipientAci: otherAci

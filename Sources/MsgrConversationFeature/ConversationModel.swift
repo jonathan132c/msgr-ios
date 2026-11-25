@@ -31,8 +31,9 @@ import Observation
 ///   messaging layer once to fetch the conversation's pending downloads.
 /// - Image viewer (MSGR-5.9-IOS): only a stored, non-view-once photo, never consumed; closed by `stop()` and by any
 ///   snapshot that no longer holds it (expiry, Delete for me).
-/// - Link previews (MSGR-5.13-IOS, `ConversationModel+LinkPreview`): nothing is fetched until Generate preview is
-///   tapped with the preference on; Remove and a changed link cancel the fetch; Send never waits for one.
+/// - Link previews (MSGR-5.13-IOS, `ConversationModel+LinkPreview`): since MSGR-5.20-IOS the card for the draft's first
+///   https link is built automatically once the link stayed put for the debounce, and only with the preference on;
+///   Remove, a changed link and `stop()` cancel the wait and the fetch; Send never waits for one.
 @Observable
 @MainActor
 public final class ConversationModel {
@@ -113,10 +114,13 @@ public final class ConversationModel {
 
     /// The composer's preview card for the draft's first https link.
     public internal(set) var linkPreview = LinkPreviewComposerState.idle
-    /// Whether "Generate link previews" is on (read by every `start()`); Generate preview is offered only then.
+    /// Whether "Generate link previews" is on (read by every `start()`); a card is built only then.
     public internal(set) var linkPreviewsEnabled = false
-    /// The running Generate preview fetch, cancelled by Remove, a changed link and `stop()`.
+    /// The running preview fetch, cancelled by Remove, a changed link and `stop()`.
     @ObservationIgnored var linkPreviewFetch: Task<Void, Never>?
+    /// MSGR-5.20-IOS: the debounce before the automatic fetch, restarted by every draft edit and cancelled by Remove,
+    /// Send and `stop()`.
+    @ObservationIgnored var linkPreviewAutoGenerate: Task<Void, Never>?
 
     /// The composer's text. Changing it drives the outgoing typing indicator and drops a card whose link left it.
     public var draft = "" {
@@ -124,7 +128,7 @@ public final class ConversationModel {
             if draft != oldValue {
                 noteComposerEdited()
                 composerChanged()
-                linkPreviewDraftChanged()
+                linkPreviewDraftChanged(from: oldValue)
             }
         }
     }
@@ -252,6 +256,7 @@ public final class ConversationModel {
     /// keeps the unsent draft (MSGR-4.26-IOS).
     public func stop() {
         closeImageViewer()
+        cancelLinkPreviewAutoGenerate()
         cancelLinkPreviewFetch()
         observation?.cancel()
         observation = nil

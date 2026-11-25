@@ -35,11 +35,29 @@ final class ConversationScrollCoordinator {
         // MSGR-21.2-IOS: while a row opens, a growth frame's follow is dropped while the previous one has not
         // scrolled yet: each new request restarts the view's follow task, so a follow per frame cancelled every
         // earlier one between its row-id and its sentinel scroll. The pending follow reads the grown layout when it
-        // runs, and the end of the growth settles the list once more (`rowGrowth`).
-        if action == .followToBottom, state.isGrowingRows, followInFlight {
+        // runs, and the end of the growth settles the list once more (`rowGrowth`). MSGR-4.29-IOS: so does the open.
+        if action == .followToBottom, state.isGrowingRows || state.isSettlingOpen, followInFlight {
             return
         }
         perform(action)
+    }
+
+    /// MSGR-4.29-IOS: how long after the open late content (a decrypted photo) is followed without a touch. Bounded,
+    /// so a pan-less scroll (VoiceOver) is never pulled back for long and a follow cannot repeat for ever.
+    static let openSettleWindow: Duration = .seconds(5)
+    private var openSettleBegun = false
+    private(set) var openSettleTask: Task<Void, Never>? // the pending end of the open's settle; tests await it
+
+    /// MSGR-4.29-IOS: the screen opened. Begins `ConversationScrollState.beginOpenSettle` once per coordinator (the
+    /// screen's `@State`, so returning from a pushed screen never re-pins history), ended by a drag or `window`.
+    func conversationOpened(settlingFor window: Duration = ConversationScrollCoordinator.openSettleWindow) {
+        guard !openSettleBegun else { return }
+        openSettleBegun = true
+        state.beginOpenSettle()
+        openSettleTask = Task { [weak self] in
+            try? await Task.sleep(for: window)
+            self?.state.endOpenSettle()
+        }
     }
 
     /// Missing anchors cannot supply a distance, but their own viewport can still report a resize.
@@ -246,6 +264,13 @@ private struct ConversationBottomFollow: ViewModifier {
     let proxy: ScrollViewProxy
 
     func body(content: Content) -> some View {
+        follow(content)
+            // MSGR-4.29-IOS: opening lands at the newest message even when rows size in after the open's follow.
+            .onAppear { coordinator.conversationOpened() }
+    }
+
+    @ViewBuilder
+    private func follow(_ content: Content) -> some View {
         if #available(iOS 18, macOS 15, *) {
             content.modifier(
                 ConversationEdgeFollow(

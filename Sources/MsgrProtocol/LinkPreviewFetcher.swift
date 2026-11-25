@@ -33,13 +33,13 @@ public enum LinkPreviewFetchFailure: Error, Equatable, Sendable {
     case network
 }
 
-/// The sender's metadata fetch for Generate preview (MSGR-5.13-IOS). Receivers never call it.
+/// The sender's metadata fetch for its composer's link preview (MSGR-5.13-IOS). Receivers never call it.
 public protocol LinkMetadataFetching: Sendable {
     func fetch(_ url: URL) async throws(LinkPreviewFetchFailure) -> LinkMetadata
 }
 
-/// Fetches a link's preview metadata on the SENDING device, only after its user tapped Generate preview with the
-/// preference on (MSGR-5.13-IOS).
+/// Fetches a link's preview metadata on the SENDING device, only for its own composer with the preference on
+/// (MSGR-5.13-IOS; triggered by the composer's debounce since MSGR-5.20-IOS).
 ///
 /// Invariants:
 /// - Its own pinned TLS transport: no cookies, no cache, no credentials, never the relay's `MsgrClient` (no
