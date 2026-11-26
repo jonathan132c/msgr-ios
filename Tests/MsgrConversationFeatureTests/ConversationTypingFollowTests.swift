@@ -37,6 +37,57 @@ final class ConversationTypingFollowTests: XCTestCase {
         XCTAssertEqual(state.trailingRowMeasured(overhang: 20), .none)
     }
 
+    /// A re-pin that leaves the row's measurement where it was means the scroll stopped moving it: the follow closes,
+    /// so a later pan-less scroll is never pulled back for it.
+    func testAnUnchangedOverhangClosesTheFollow() {
+        var state = ConversationScrollState(bottomTolerance: 44)
+        _ = state.observe(sample(0))
+        _ = state.trailingRowChanged()
+        XCTAssertEqual(state.trailingRowMeasured(overhang: 30), .followToBottom)
+        XCTAssertEqual(state.trailingRowMeasured(overhang: 30), .none)
+        XCTAssertFalse(state.followsTrailingRow)
+    }
+
+    /// A removed row is never measured again, so its removal closes the follow itself.
+    func testTheRowGoingAwayClosesTheFollow() {
+        var state = ConversationScrollState(bottomTolerance: 44)
+        _ = state.observe(sample(0))
+        _ = state.trailingRowChanged()
+        state.trailingRowEnded()
+        XCTAssertFalse(state.followsTrailingRow)
+        XCTAssertEqual(state.trailingRowMeasured(overhang: 30), .none)
+    }
+
+    /// Once the follow ended, a pan-less scroll into history (VoiceOver, a status-bar tap) leaves the bottom, so a
+    /// received message shows the pill instead of being followed.
+    func testAfterTheFollowEndedAPanlessScrollLeavesTheBottom() {
+        var state = ConversationScrollState(bottomTolerance: 44)
+        _ = state.observe(sample(0))
+        _ = state.trailingRowChanged()
+        state.trailingRowEnded()
+        XCTAssertEqual(state.observe(sample(900)), .none)
+        XCTAssertFalse(state.isAtBottom)
+    }
+
+    func testTheCoordinatorsWindowClosesTheFollow() async {
+        let coordinator = ConversationScrollCoordinator()
+        coordinator.observe(sample(0))
+        coordinator.trailingRowChanged(followingFor: .milliseconds(1))
+        XCTAssertTrue(coordinator.state.followsTrailingRow)
+        await coordinator.trailingFollowTask?.value
+        XCTAssertFalse(coordinator.state.followsTrailingRow)
+    }
+
+    func testTheCoordinatorClosesTheFollowAtOnceWhenTheRowGoesAway() {
+        let coordinator = ConversationScrollCoordinator()
+        coordinator.observe(sample(0))
+        coordinator.trailingRowChanged(followingFor: .seconds(60))
+        XCTAssertTrue(coordinator.state.followsTrailingRow)
+        coordinator.trailingRowEnded()
+        XCTAssertFalse(coordinator.state.followsTrailingRow)
+        XCTAssertNil(coordinator.trailingFollowTask)
+    }
+
     func testWithoutTheRowsSignalItsMeasurementMovesNothing() {
         var state = ConversationScrollState(bottomTolerance: 44)
         _ = state.observe(sample(0))

@@ -97,9 +97,30 @@ final class ConversationScrollCoordinator {
 
     /// MSGR-4.30-IOS: the typing row appeared or changed its copy under the rows; a list at its newest message re-pins
     /// so the row is never left cut off at the list's bottom edge (`ConversationScrollState.trailingRowChanged`).
-    func trailingRowChanged() {
+    /// The follow is bounded by `window` (`trailingFollowWindow`), mirroring the open's settle: no geometry change
+    /// need ever arrive to close it, and a follow cannot stay open for ever.
+    func trailingRowChanged(followingFor window: Duration = ConversationScrollCoordinator.trailingFollowWindow) {
+        trailingFollowTask?.cancel()
+        trailingFollowTask = nil
         perform(state.trailingRowChanged())
+        guard state.followsTrailingRow else { return }
+        trailingFollowTask = Task { [weak self] in
+            try? await Task.sleep(for: window)
+            guard !Task.isCancelled else { return }
+            self?.state.trailingRowEnded()
+        }
     }
+
+    /// MSGR-4.30-IOS: the typing row went away; its follow closes at once (`ConversationScrollState.trailingRowEnded`).
+    func trailingRowEnded() {
+        trailingFollowTask?.cancel()
+        trailingFollowTask = nil
+        state.trailingRowEnded()
+    }
+
+    /// MSGR-4.30-IOS: how long the typing row's follow may stay open without the row being seen whole.
+    static let trailingFollowWindow: Duration = .seconds(2)
+    private(set) var trailingFollowTask: Task<Void, Never>? // the pending end of the row's follow; tests await it
 
     /// MSGR-4.30-IOS: the typing row's own layout, measured against the list's visible bounds (`overhang`: how far its
     /// bottom lies below the visible bottom edge; nil before it is inside a scroll view). It re-pins while the row's

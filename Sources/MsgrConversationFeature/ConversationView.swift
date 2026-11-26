@@ -363,9 +363,12 @@ private extension ConversationView {
             if let announcement = ConversationPresenter.typingAnnouncement(previous: previous, current: current) {
                 AccessibilityNotification.Announcement(announcement).post()
             }
-            // MSGR-4.30-IOS: its growth is no resize, so at the newest message the list re-pins to show it whole.
+            // MSGR-4.30-IOS: its growth is no resize, so at the newest message the list re-pins to show it whole; its
+            // removal closes that follow, since a removed row is never measured again.
             if current != nil {
                 scrolling.trailingRowChanged()
+            } else {
+                scrolling.trailingRowEnded()
             }
         }
     }
