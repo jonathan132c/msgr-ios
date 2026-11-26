@@ -27,11 +27,13 @@ signing. Rerunning the entire workflow instead creates a new version using the n
 ## Nightly job graph (MSGR-17.9-IOS)
 
 The scheduled run (02:00 Pacific) and a dispatch with empty inputs run
-`version` → `unit-tests` and `archive-check` (both on the self-hosted Mac) → `upload` →
-`distribute`. `unit-tests` (`swift build` + `make test`, the unit suite and its coverage
-floor) is the nightly's only test gate: no job runs UI tests (XCUITest) on any simulator.
-`upload` needs `unit-tests` with no `always()` / `!cancelled()`, so a red unit-test night
-skips the upload (and with it `distribute`). On success the "Upload to TestFlight" step
+`version` → `unit-tests`, `release-checks` and `archive-check` (all on the self-hosted Mac) →
+`upload` → `distribute`. `unit-tests` (`swift build` + `make test`, the unit suite and its
+coverage floor) is the nightly's only test gate: no job runs UI tests (XCUITest) on any
+simulator. `release-checks` runs the quality gate's non-UI security-posture legs (strict
+SwiftLint + its self-test, SwiftFormat, format portability, the Info.plist and extension
+plist checks). `upload` needs both with no status function in its condition, so a red
+unit-test or release-check night skips the upload (and with it `distribute`). On success the "Upload to TestFlight" step
 logs `Uploaded build <build> (version <version>) to TestFlight` after the export completes.
 `.github/testflight/test_schedule.py` and `test_version.py` pin this graph.
 

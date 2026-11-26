@@ -1,7 +1,8 @@
 # Nightly TestFlight upload from the self-hosted Mac runner (hosted macOS minutes bill at 10x; one nightly
 # archive per app would burn the free tier in about a week). MSGR-17.9-IOS: the nightly runs NO UI tests — its test
 # gate is the unit suite (`unit-tests`: swift build + make test, on that same Mac), and `upload` needs it, so a red unit
-# night uploads nothing. The full UI suite stays on demand (dispatch "Quality Gate (gantry)", or `make ui-full`).
+# night uploads nothing; `upload` also needs `release-checks` (the gate's lint, format, Info.plist and extension
+# legs). The full UI suite stays on demand (dispatch "Quality Gate (gantry)", or `make ui-full`).
 # Signing is automatic and cloud-managed through an
 # App Store Connect API key, so the runner holds no certificate or profile — Xcode mints what it needs.
 #
@@ -68,6 +69,32 @@ jobs:
       - name: Unit tests and coverage floor
         run: make test
 
+  # The quality gate's non-UI security-posture legs (its `package` job after `make test`), which the nightly ran through
+  # the gate before MSGR-17.9-IOS dropped the UI suite: strict SwiftLint (the no_logging_* rules) + its self-test,
+  # SwiftFormat, and the Info.plist (strict ATS, https MSGR_BASE_URL, upload keys) and extension plist/entitlements
+  # checks. Required here, never skipped: `upload` needs this job, so a red leg uploads nothing.
+  release-checks:
+    needs: version
+    if: ${{ needs.version.outputs.mode == 'upload' }}
+    runs-on: [self-hosted, macOS, nightly]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install lint, format and project tools
+        run: brew install swiftlint xcodegen
+      - name: SwiftLint (strict, required)
+        run: swiftlint lint --strict
+      - name: SwiftLint self-test (the strict leg rejects a planted force_cast)
+        run: bash scripts/lint-selftest.sh
+      - name: SwiftFormat (lint, required; pinned by scripts/ci/install-swiftformat.sh)
+        run: make format-check
+      - name: Format portability
+        run: make format-portability
+      - name: Info.plist check (ATS strict, https MSGR_BASE_URL, TestFlight upload keys, Face ID usage string)
+        run: xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist
+      - name: Notification Service Extension plist + App Group / keychain-group entitlements
+        run: sh scripts/check_extension_plist.sh
+
   # The unsigned Release archive + extension-embedding check (`make archive-run`), needing only `version`: the lane's
   # PR gate leaves this check to the nightly, and `upload` (which repeats it on the signed archive) is skipped on any
   # red unit-test night. archive-run, not archive-check, so a missing xcodegen / xcodebuild fails instead of skipping.
@@ -82,8 +109,9 @@ jobs:
         run: make archive-run
 
   upload:
-    # No always()/!cancelled(): a failed unit-tests job leaves this job skipped, so nothing is uploaded.
-    needs: [version, unit-tests]
+    # No status function (always() / cancelled() / failure()): a failed unit-tests or release-checks job leaves this job
+    # skipped, so nothing is uploaded.
+    needs: [version, unit-tests, release-checks]
     if: ${{ needs.version.outputs.mode == 'upload' }}
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}

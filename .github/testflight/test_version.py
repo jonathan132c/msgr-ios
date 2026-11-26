@@ -102,11 +102,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(planner["steps"][1]["env"], {
             "INPUT_BUILD_NUMBER": "${{ inputs.build_number }}", "INPUT_APP_VERSION": "${{ inputs.app_version }}"})
         upload = jobs["upload"]
-        # MSGR-17.9-IOS: the unit suite gates the upload; a red unit-tests job skips it (no always()/!cancelled()).
-        self.assertEqual(upload["needs"], ["version", "unit-tests"])
+        # MSGR-17.9-IOS: the unit suite and the non-UI security legs gate the upload; a red unit-tests or
+        # release-checks job skips it (no always()/!cancelled()).
+        self.assertEqual(upload["needs"], ["version", "unit-tests", "release-checks"])
         self.assertNotIn("regression", jobs)
-        self.assertEqual(jobs["unit-tests"]["needs"], "version")
-        self.assertIn("needs.version.outputs.mode == 'upload'", jobs["unit-tests"]["if"])
+        for name in ("unit-tests", "release-checks"):
+            self.assertEqual(jobs[name]["needs"], "version")
+            self.assertIn("needs.version.outputs.mode == 'upload'", jobs[name]["if"])
         self.assertIn("needs.version.outputs.mode == 'upload'", upload["if"])
         self.assertNotIn("always()", upload["if"])
         self.assertNotIn("cancelled()", upload["if"])

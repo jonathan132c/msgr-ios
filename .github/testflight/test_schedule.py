@@ -2,8 +2,10 @@
 
 The scheduled run of testflight.yml is the nightly on `main`. Since MSGR-17.9-IOS it runs NO UI tests: no job calls
 the quality gate (whose simulator job runs XCUITest in full mode for any non-PR event), no step runs `xcodebuild
-test`, `ui-tests.py` or a simulator destination, and no other workflow carries a `schedule:` trigger. Its test gate
-is the unit suite (`unit-tests`: `swift build` + `make test`), which `upload` needs. `release-config` runs this
+test`, `ui-tests.py`, a simulator destination or a UI-running `make` target, and no other workflow carries a
+`schedule:` trigger. Its test gate is the unit suite (`unit-tests`: `swift build` + `make test`) and the quality gate's
+non-UI security legs (`release-checks`), both of which `upload` needs with no status function in its condition. The
+full UI suite stays reachable on demand: a dispatched quality-gate run selects full mode. `release-config` runs this
 file, so losing the schedule, re-adding a UI leg or a second scheduled workflow fails CI. Whether GitHub has the
 workflow ENABLED, and what a triggered run's job list and logs show, is remote state: docs/manual-tests.md
 "MSGR-17.9-IOS" records that observation.
@@ -22,7 +24,28 @@ GATE_REF = "./.github/workflows/claude-quality-gate.yml"
 # Five cron fields, each a number, `*`, a list, a range or a step.
 CRON = re.compile(r"^\s*(\S+\s+){4}\S+\s*$")
 # Any of these in a nightly step means a UI (XCUITest) run on a simulator destination.
-UI_MARKERS = ("xcodebuild test", "ui-tests.py", "platform=iOS Simulator")
+UI_MARKERS = ("xcodebuild test", "ui-tests.py", "platform=iOS Simulator", "test-without-building")
+# Makefile targets that run XCUITest on a simulator (their recipes, not the workflow, carry the markers above).
+UI_MAKE_TARGETS = {"gate", "uitest", "uitest-build", "uitest-run", "ui-full", "regressions", "uitest-regressions"}
+# One `make` invocation: its arguments up to the next shell separator.
+MAKE_CALL = re.compile(r"\bmake\b([^;&|\n]*)")
+# Any job-status function in an `if:` changes when the job runs; `upload` must run only on its needs' success.
+STATUS_FUNCTION = re.compile(r"\b(always|cancelled|failure|success)\s*\(")
+# The quality gate's non-UI security-posture legs `release-checks` must run before anything is uploaded.
+RELEASE_LEGS = ("swiftlint lint --strict", "bash scripts/lint-selftest.sh", "make format-check",
+                "make format-portability", "sh scripts/check_info_plist.sh App/Info.plist",
+                "sh scripts/check_extension_plist.sh")
+GATE = WORKFLOWS / "claude-quality-gate.yml"
+# The dispatched (non-PR) gate run is where the full UI suite now lives.
+FULL_MODE = "${{ github.event_name == 'pull_request' && 'focused' || 'full' }}"
+
+
+def ui_make_targets(text):
+    """The UI-running Makefile targets any `make` call in `text` names (flags and VAR=value ignored)."""
+    targets = set()
+    for call in MAKE_CALL.finditer(text):
+        targets |= {token for token in call.group(1).split() if token in UI_MAKE_TARGETS}
+    return sorted(targets)
 
 
 def load(text):
@@ -69,17 +92,20 @@ def nightly_problems(nightly, others):
         for step in job.get("steps") or []:
             text = f"{step.get('run', '')} {step.get('uses', '')}"
             problems += [f"job {name!r} runs {marker!r}" for marker in UI_MARKERS if marker in text]
+            problems += [f"job {name!r} runs `make {target}`" for target in ui_make_targets(text)]
     unit = jobs.get("unit-tests") or {}
     runs = [step.get("run", "") for step in unit.get("steps") or []]
     if "swift build" not in runs or "make test" not in runs:
         problems.append("no unit-tests job running `swift build` and `make test`")
+    checks = " ".join(step.get("run", "") for step in (jobs.get("release-checks") or {}).get("steps") or [])
+    problems += [f"release-checks does not run {leg!r}" for leg in RELEASE_LEGS if leg not in checks]
     upload = jobs.get("upload") or {}
     needs = upload.get("needs") or []
-    if "unit-tests" not in ([needs] if isinstance(needs, str) else needs):
-        problems.append("upload does not need unit-tests")
-    condition = str(upload.get("if", ""))
-    if "always()" in condition or "cancelled()" in condition:
-        problems.append("upload runs even when unit-tests failed")
+    for job in ("unit-tests", "release-checks"):
+        if job not in ([needs] if isinstance(needs, str) else needs):
+            problems.append(f"upload does not need {job}")
+    if STATUS_FUNCTION.search(str(upload.get("if", ""))):
+        problems.append("upload's condition uses a status function (it could run after a failed need)")
     for name, workflow in sorted(others.items()):
         try:
             scheduled = "schedule" in triggers(workflow)
@@ -87,6 +113,20 @@ def nightly_problems(nightly, others):
             scheduled = False
         if scheduled:
             problems.append(f"{name} is scheduled (testflight.yml must be the only scheduled workflow)")
+    return problems
+
+
+def gate_problems(gate):
+    """Every reason a dispatched (non-PR) quality-gate run would not run the full UI suite (empty = it would)."""
+    problems = []
+    if "workflow_dispatch" not in triggers(gate):
+        problems.append("the quality gate cannot be dispatched (the on-demand full UI run)")
+    simulator = (gate.get("jobs") or {}).get("simulator") or {}
+    if (simulator.get("env") or {}).get("UI_TEST_MODE") != FULL_MODE:
+        problems.append("a non-PR run of the gate does not select the full UI suite")
+    runs = " ".join(step.get("run", "") for step in simulator.get("steps") or [])
+    if 'ui-tests.py --mode "$UI_TEST_MODE"' not in runs:
+        problems.append("the simulator leg does not run the selected UI mode")
     return problems
 
 
@@ -154,12 +194,79 @@ class UnitOnlyNightly(unittest.TestCase):
         def upload_not_cancelled(jobs, _):
             jobs["upload"]["if"] = "${{ !cancelled() }}"
 
+        def upload_failure_or_success(jobs, _):
+            jobs["upload"]["if"] = "${{ failure() || success() }}"
+
+        def make_ui_full(jobs, _):
+            jobs["unit-tests"]["steps"].append({"run": "make ui-full"})
+
+        def make_uitest_with_vars(jobs, _):
+            jobs["archive-check"]["steps"].append({"run": "make -s UI_TEST_MODE=full uitest"})
+
+        def make_gate(jobs, _):
+            jobs["unit-tests"]["steps"].append({"run": "swift build && make gate"})
+
+        def test_without_building(jobs, _):
+            jobs["unit-tests"]["steps"].append({"run": "xcodebuild test-without-building -workspace x"})
+
+        def no_release_checks(jobs, _):
+            jobs.pop("release-checks")
+
+        def release_checks_skip_plist(jobs, _):
+            jobs["release-checks"]["steps"] = [
+                s for s in jobs["release-checks"]["steps"] if "check_info_plist" not in s.get("run", "")]
+
+        def release_checks_skip_lint(jobs, _):
+            jobs["release-checks"]["steps"] = [
+                s for s in jobs["release-checks"]["steps"] if "swiftlint" not in s.get("run", "")]
+
+        def upload_ignores_release_checks(jobs, _):
+            jobs["upload"]["needs"] = ["version", "unit-tests"]
+
         def second_scheduled_workflow(_, others):
             others["ui-regression-nightly.yml"] = {"on": {"schedule": [{"cron": "11 7 * * *"}]}, "jobs": {}}
 
         for change in (gate_call, xcodebuild_test, ui_selector, simulator_destination, no_unit_job,
                        unit_job_skips_tests, upload_ignores_units, upload_always, upload_not_cancelled,
-                       second_scheduled_workflow):
+                       upload_failure_or_success, make_ui_full, make_uitest_with_vars, make_gate,
+                       test_without_building, no_release_checks, release_checks_skip_plist,
+                       release_checks_skip_lint, upload_ignores_release_checks, second_scheduled_workflow):
+            with self.subTest(change=change.__name__):
+                self.assertNotEqual(mutated(change), [])
+
+    def test_non_ui_make_targets_are_not_flagged(self):
+        self.assertEqual(ui_make_targets("make test && make gate-checks && make archive-run"), [])
+        self.assertEqual(ui_make_targets("make format-check; make -s ui-full"), ["ui-full"])
+
+
+class OnDemandFullUISuite(unittest.TestCase):
+    """The full UI suite left the nightly; a dispatched quality-gate run must still select it (was test_ui_nightly)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.gate = load(GATE.read_text())
+
+    def test_a_dispatched_gate_run_selects_the_full_ui_suite(self):
+        self.assertEqual(gate_problems(self.gate), [])
+
+    def test_each_assertion_goes_red(self):
+        def mutated(change):
+            gate = copy.deepcopy(self.gate)
+            change(gate)
+            return gate_problems(gate)
+
+        def undispatchable(gate):
+            triggers(gate).pop("workflow_dispatch")
+
+        def focused_everywhere(gate):
+            gate["jobs"]["simulator"]["env"]["UI_TEST_MODE"] = "focused"
+
+        def selector_ignores_mode(gate):
+            for step in gate["jobs"]["simulator"]["steps"]:
+                if "run" in step:
+                    step["run"] = step["run"].replace('--mode "$UI_TEST_MODE"', "--mode focused")
+
+        for change in (undispatchable, focused_everywhere, selector_ignores_mode):
             with self.subTest(change=change.__name__):
                 self.assertNotEqual(mutated(change), [])
 
