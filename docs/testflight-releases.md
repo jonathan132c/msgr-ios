@@ -24,6 +24,21 @@ keeps the tuple unchanged, including legacy integer builds such as `0.1.0 (14)`.
 Leaving both inputs empty creates a new release. Supplying only one is an error before
 signing. Rerunning the entire workflow instead creates a new version using the new attempt.
 
+## Nightly job graph (MSGR-17.9-IOS)
+
+The scheduled run (02:00 Pacific) and a dispatch with empty inputs run
+`version` → `unit-tests`, `release-checks` and `archive-check` (all on the self-hosted Mac) and
+`release-config` (ubuntu) → `upload` → `distribute`. `unit-tests` (`swift build` + `make test`, the unit suite and its
+coverage floor) is the nightly's only test gate: no job runs UI tests (XCUITest) on any
+simulator. `release-checks` runs the quality gate's non-UI security-posture legs (strict
+SwiftLint + its self-test, SwiftFormat, format portability, the Info.plist and extension
+plist checks). `release-config` runs the gate's release-config leg (`python3 -m unittest
+discover -s .github/testflight -p 'test_*.py'` and `ruby .github/testflight/check.rb`), kept
+here because `upload` no longer calls the gate. `upload` needs all three with no status
+function in its condition, so a red unit-test, release-check or release-config night skips the upload (and with it `distribute`). On success the "Upload to TestFlight" step
+logs `Uploaded build <build> (version <version>) to TestFlight` after the export completes.
+`.github/testflight/test_schedule.py` and `test_version.py` pin this graph.
+
 Local release checks (also required in pull-request CI):
 
 ```sh

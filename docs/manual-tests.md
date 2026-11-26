@@ -1362,6 +1362,10 @@ adds what they cannot: the real server, the real Keychain, the real pasteboard, 
 
 ## MSGR-17.4-IOS — AC1: TestFlight full gate at the repair commit
 
+**Superseded by MSGR-17.9-IOS:** `testflight.yml` no longer has a `regression` job or runs any UI test, so this
+procedure can no longer be run at a later commit; it is kept as the historical record of the repair's obligation. The
+nightly's current check is "MSGR-17.9-IOS — unit-only nightly ships to TestFlight" below.
+
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
 not establish a live pass. Original obligation, verbatim:
 
@@ -1609,6 +1613,53 @@ passed)
 | Job conclusions (release-config, package, simulator, build) | |
 | Receipt `mode` / `head` / `dirty` / `workflowRun` / `complete` / `exitCode` | |
 | `main` cron line and workflow `state` | |
+
+## MSGR-17.9-IOS — unit-only nightly ships to TestFlight
+
+**Status: PENDING.** Nothing below has been observed yet; local tests do not establish a live run. Obligations:
+AC1 — a nightly triggered on `main` lists no UI-test job or step, its logs show no XCUITest execution, and the unit
+suite ran and gated it; AC2 — on passing unit tests the upload step completes and logs the uploaded build number;
+AC3 — on failing unit tests no upload is attempted.
+
+Already proven locally before merge (automated, not this step): `.github/testflight/test_schedule.py` (CI's
+`release-config` job) asserts that no `testflight.yml` job calls the quality gate or runs `xcodebuild test`,
+`ui-tests.py`, a `platform=iOS Simulator` destination or a UI-running `make` target, that a `unit-tests` job runs
+`swift build` and `make test`, that a `release-checks` job runs the gate's lint, format and plist legs, that a
+`release-config` job runs the `.github/testflight` tests and `check.rb`, and that `upload` needs all three with no
+status function in its condition (AC3's dependency graph) — each assertion proven able to go red on a mutated copy.
+The separate full UI nightly (`ui-regression-nightly.yml`, pinned by `test_ui_nightly.py`) is unchanged.
+`test_version.py` asserts the "Upload to TestFlight" step logs `Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight` after
+`-exportArchive`, from the upload attempt's planned identity. A dispatched run performs a REAL TestFlight upload.
+
+**Actions** (after merge, on `main`)
+
+1. `REPO=jonathan132c/msgr-ios`; dispatch: `gh workflow run testflight.yml --repo $REPO --ref main` (no inputs).
+2. Find it: `gh run list --repo $REPO --workflow testflight.yml --branch main --event workflow_dispatch
+   --json databaseId,headSha,status,conclusion,url --limit 5`; take the newest as `RUN`.
+3. Wait: `gh run watch $RUN --repo $REPO --exit-status`.
+4. Jobs: `gh run view $RUN --repo $REPO --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`.
+5. Logs: `gh run view $RUN --repo $REPO --log > /tmp/nightly-$RUN.log`, then
+   `grep -c 'xcodebuild test\|XCUITest\|Test Suite .*UITests' /tmp/nightly-$RUN.log`,
+   `grep -m1 'Executed .* tests' /tmp/nightly-$RUN.log` and `grep 'Uploaded build' /tmp/nightly-$RUN.log`.
+
+**Expected observation**
+
+- Step 4 lists exactly `version`, `unit-tests`, `release-checks`, `release-config`, `archive-check`, `upload`,
+  `distribute` (no
+  `regression / …` or simulator job), each `success`.
+- Step 5: the UI count is `0`; the unit suite's `Executed … tests, with 0 failures` line is from `unit-tests`; one
+  `Uploaded build <run>.<attempt> (version <epoch>.<run>.<attempt>) to TestFlight` line from `upload`.
+- AC3 needs no forced failure: `upload`'s `needs: [version, unit-tests, release-checks, release-config]` is the dependency graph the criterion accepts.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Run URL and id, head SHA | |
+| Job list and conclusions | |
+| UI-test log match count / unit `Executed` line | |
+| `Uploaded build` log line | |
 
 ## MSGR-20.7-IOS: the supplied notification sound on a device
 

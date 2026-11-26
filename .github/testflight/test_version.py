@@ -102,10 +102,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(planner["steps"][1]["env"], {
             "INPUT_BUILD_NUMBER": "${{ inputs.build_number }}", "INPUT_APP_VERSION": "${{ inputs.app_version }}"})
         upload = jobs["upload"]
-        self.assertEqual(upload["needs"], ["version", "regression"])
-        self.assertEqual(jobs["regression"]["needs"], "version")
-        self.assertEqual(jobs["regression"]["uses"], "./.github/workflows/claude-quality-gate.yml")
+        # MSGR-17.9-IOS: the unit suite, the non-UI security legs and the gate's release-config leg gate the upload;
+        # a red unit-tests, release-checks or release-config job skips it (no always()/!cancelled()).
+        self.assertEqual(upload["needs"], ["version", "unit-tests", "release-checks", "release-config"])
+        self.assertNotIn("regression", jobs)
+        for name in ("unit-tests", "release-checks", "release-config"):
+            self.assertEqual(jobs[name]["needs"], "version")
+            self.assertIn("needs.version.outputs.mode == 'upload'", jobs[name]["if"])
         self.assertIn("needs.version.outputs.mode == 'upload'", upload["if"])
+        self.assertNotIn("always()", upload["if"])
+        self.assertNotIn("cancelled()", upload["if"])
         upload_plan = next(s for s in upload["steps"] if s.get("id") == "version")
         self.assertEqual(upload_plan["run"], "python3 .github/testflight/version.py plan")
         for name in ("app_version", "build_number"):
@@ -118,7 +124,12 @@ class ReleaseTests(unittest.TestCase):
         self.assertLess(check, export)
         self.assertIn('CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION="$APP_VERSION"', commands[archive])
         self.assertIn('--app-version "$APP_VERSION" --build-number "$BUILD_NUMBER"', commands[check])
-        for step in (upload["steps"][archive], upload["steps"][check]):
+        # MSGR-17.9-IOS AC2: the upload step reports the uploaded build number, only after the export succeeded.
+        exported = commands[export]
+        report = 'echo "Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight"'
+        self.assertIn(report, exported)
+        self.assertLess(exported.index("xcodebuild -exportArchive"), exported.index(report))
+        for step in (upload["steps"][archive], upload["steps"][check], upload["steps"][export]):
             self.assertEqual(step["env"]["APP_VERSION"], "${{ steps.version.outputs.app_version }}")
             self.assertEqual(step["env"]["BUILD_NUMBER"], "${{ steps.version.outputs.build_number }}")
         for name, variable in (("app_version", "APP_VERSION"), ("build_number", "BUILD_NUMBER")):

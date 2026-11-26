@@ -102,6 +102,11 @@ that rule's regression assertion: it needs no SwiftFormat, flags a member chain 
 `release-config` job) keeps `.github/workflows/ui-regression-nightly.yml` scheduled, dispatchable and calling this
 gate in full UI mode with an uploaded producer receipt; the canary at a published commit is the manual step
 "MSGR-17.1-IOS — AC2" in `docs/manual-tests.md`.
+Since MSGR-17.9-IOS the nightly TestFlight build (`.github/workflows/testflight.yml`) runs NO UI tests: its test gate
+is the unit suite (`unit-tests`: `swift build` + `make test`), which the TestFlight upload needs together with the
+gate's non-UI lint, format and Info.plist legs (`release-checks`) and its `.github/testflight` tests and
+`check.rb` (`release-config`), pinned by `.github/testflight/test_schedule.py` (CI's `release-config` job); the
+post-publication check is "MSGR-17.9-IOS" in `docs/manual-tests.md`.
 `make uitest` runs the app-hosted and UI tests on an iOS 17 simulator (`SIMULATOR="iPhone 15" IOS_VERSION=17.5`
 by default; install the runtime with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or override both); it
 is the gate's last leg and is never skipped — the shell and screen criteria live only there. `make format` rewrites
