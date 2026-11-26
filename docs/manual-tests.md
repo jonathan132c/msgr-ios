@@ -1427,9 +1427,6 @@ never passed)
 
 ## MSGR-17.4-IOS — AC2: full-suite nightly canary at the repair commit
 
-**Superseded by MSGR-17.9-IOS:** no scheduled workflow runs the full UI suite any more (`ui-regression-nightly.yml` is
-deleted and `testflight.yml` runs unit tests only); kept as the historical record. See "MSGR-17.9-IOS" below.
-
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
 not establish a live pass. Original obligation, verbatim:
 
@@ -1565,15 +1562,6 @@ live observation passed.
 
 ## MSGR-17.1-IOS — AC2: full-suite nightly canary at the repair commit
 
-**Superseded by MSGR-17.9-IOS:** `ui-regression-nightly.yml` and `.github/testflight/test_ui_nightly.py` are
-removed — the nightly runs no UI tests. Kept as the historical record; the full UI suite now
-runs on demand (dispatch "Quality Gate (gantry)", or `make ui-full`). See "MSGR-17.9-IOS" below. The deletion is
-intentional and needs human sign-off: `.github/testflight/test_schedule.py` (run by `make nightly-check` in
-`make gate-checks` and by CI's `release-config`) now carries
-the gate-level pins the deleted file held — dispatch selects full mode, the aggregate `build` job needs every other
-gate job, the simulator leg writes `build/ui-selection.json` and always uploads it as `ui-regression-receipt-*`, and
-the receipt records `head` and `workflowRun` — each with a mutation that goes red.
-
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
 not establish a live pass. Original obligation, verbatim:
 
@@ -1637,9 +1625,10 @@ Already proven locally before merge (automated, not this step): `.github/testfli
 `release-config` job) asserts that no `testflight.yml` job calls the quality gate or runs `xcodebuild test`,
 `ui-tests.py`, a `platform=iOS Simulator` destination or a UI-running `make` target, that a `unit-tests` job runs
 `swift build` and `make test`, that a `release-checks` job runs the gate's lint, format and plist legs, that a
-`release-config` job runs the `.github/testflight` tests and `check.rb`, that `upload` needs all three with no status function in its condition (AC3's dependency graph), that a dispatched quality-gate run
-still selects the full UI suite, and that `testflight.yml` is the only scheduled workflow — each assertion proven able to go red on a mutated copy. `test_version.py` asserts the
-"Upload to TestFlight" step logs `Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight` after
+`release-config` job runs the `.github/testflight` tests and `check.rb`, and that `upload` needs all three with no
+status function in its condition (AC3's dependency graph) — each assertion proven able to go red on a mutated copy.
+The separate full UI nightly (`ui-regression-nightly.yml`, pinned by `test_ui_nightly.py`) is unchanged.
+`test_version.py` asserts the "Upload to TestFlight" step logs `Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight` after
 `-exportArchive`, from the upload attempt's planned identity. A dispatched run performs a REAL TestFlight upload.
 
 **Actions** (after merge, on `main`)

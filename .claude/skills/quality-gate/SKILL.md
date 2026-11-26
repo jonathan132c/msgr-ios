@@ -31,7 +31,7 @@ Run all nine phases from the repository root in the declared order, through the 
 - `framework-check` validates the required call frameworks in the built app.
 - `extension-check` checks the Notification Service Extension is embedded in that same simulator app. `make gate`'s Release `archive-check` is NOT a lane phase: the nightly TestFlight workflow's `archive-check` job runs it.
 
-**Never drop or report the UI phase skipped.** UI ticket criteria require the app-hosted and XCUITest evidence. An unavailable simulator or runtime is a failed gate, not a skip. The committed policy derives the selection from the merge-base against `origin/main` plus working changes; shared or unknown impact and missing history run the full suite. Explicit ticket acceptance proofs remain required. `make ui-full` runs the unfiltered suite on demand, for release and final verification (since MSGR-17.9-IOS the nightly runs unit tests only). The selection receipt records its reason, command, SHA and exit status.
+**Never drop or report the UI phase skipped.** UI ticket criteria require the app-hosted and XCUITest evidence. An unavailable simulator or runtime is a failed gate, not a skip. The committed policy derives the selection from the merge-base against `origin/main` plus working changes; shared or unknown impact and missing history run the full suite. Explicit ticket acceptance proofs remain required. `make ui-full` runs the unfiltered suite for nightly, release, and final verification. The selection receipt records its reason, command, SHA and exit status.
 
 swiftlint and swiftformat are installed on the lane host. If a tool is genuinely unavailable, report that step SKIPPED, never passed. UI tests are never skipped.
 

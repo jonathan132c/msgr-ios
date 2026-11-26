@@ -1,6 +1,6 @@
-.PHONY: build test lint lint-selftest format format-check format-portability no-direct-launch xcodeproj plist-check uitest gate regressions unit-regressions \
+.PHONY: build test lint lint-selftest format format-check format-portability no-direct-launch nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
 	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check \
-	extension-check archive-check archive-run nightly-check
+	extension-check archive-check archive-run
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -73,11 +73,10 @@ no-direct-launch:
 	python3 scripts/ci/no-direct-launch.py --self-test
 	python3 scripts/ci/no-direct-launch.py
 
-# MSGR-17.9-IOS: the nightly runs no UI tests and gates on the unit suite, a dispatched quality-gate run still selects
-# the full UI suite, the aggregate `build` job needs every other gate job, and the simulator leg writes and always
-# uploads its producer receipt (.github/testflight/test_schedule.py; CI's release-config job runs it too).
+# MSGR-17.1-IOS: the full UI nightly stays scheduled, dispatchable and wired to the whole gate in full UI mode with an
+# uploaded producer receipt (.github/testflight/test_ui_nightly.py; each assertion is proven able to go red).
 nightly-check:
-	python3 -m unittest discover -s .github/testflight -p test_schedule.py
+	python3 -m unittest discover -s .github/testflight -p test_ui_nightly.py
 
 # The app shell; the generated project is gitignored on purpose.
 xcodeproj:
@@ -195,7 +194,7 @@ regressions: unit-regressions uitest-regressions
 # THE gate. CI runs the same legs with the tools installed; locally an absent tool is skipped, never failed —
 # but a present tool's failure always fails the gate. `lint-selftest` proves the swiftlint leg can go red.
 # `uitest` is never skipped: a Mac without the simulator
-# runtime is a red gate, not a green one. `nightly-check` pins the nightly's and the quality gate's workflow shape.
+# runtime is a red gate, not a green one.
 gate-checks:
 	@if command -v swiftlint >/dev/null; then swiftlint lint --strict; else echo "skip: swiftlint not installed"; fi
 	@bash scripts/lint-selftest.sh

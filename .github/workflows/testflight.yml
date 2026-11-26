@@ -2,7 +2,7 @@
 # archive per app would burn the free tier in about a week). MSGR-17.9-IOS: the nightly runs NO UI tests — its test
 # gate is the unit suite (`unit-tests`: swift build + make test, on that same Mac), and `upload` needs it, so a red unit
 # night uploads nothing; `upload` also needs `release-checks` (the gate's lint, format, Info.plist and extension
-# legs) and `release-config` (the gate's .github/testflight tests and check.rb). The full UI suite stays on demand (dispatch "Quality Gate (gantry)", or `make ui-full`).
+# legs) and `release-config` (the gate's .github/testflight tests and check.rb). The full UI suite runs in the separate ui-regression-nightly.yml.
 # Signing is automatic and cloud-managed through an
 # App Store Connect API key, so the runner holds no certificate or profile — Xcode mints what it needs.
 #
