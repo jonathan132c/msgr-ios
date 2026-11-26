@@ -6,9 +6,12 @@ base SHA), including local changes. Policy rules are ordered: specific files fir
 then broader module fallbacks. Shared, unmapped, renamed/deleted changes and missing
 history run the full suite. Explicit ticket acceptance proofs remain required.
 
-Scheduled/manual regression workflows and release prerequisites run the complete
-unfiltered suite. Each attempt retains its own producer receipt and native test
-artifacts. Nightly concurrency is independent of PR cancellation. A receipt records
+Since MSGR-17.9-IOS no scheduled workflow runs UI tests: the nightly TestFlight workflow
+gates on the unit suite only (docs/testflight-releases.md). The complete unfiltered suite
+runs on demand — dispatch "Quality Gate (gantry)" (a non-PR event selects full mode) or
+run `make ui-full` locally — and for release prerequisites. Each attempt retains its own
+producer receipt and native test artifacts. A dispatched run's concurrency is independent
+of PR cancellation. A receipt records
 mode, selection reason, exact command, merge base, commit, dirty tree and exit code;
 CI also records its workflow run and attempt. Incomplete receipts never prove a pass.
 

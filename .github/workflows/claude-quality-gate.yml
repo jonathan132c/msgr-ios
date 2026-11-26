@@ -17,9 +17,10 @@ on:
         default: false
   workflow_call:
     inputs:
-      # The TestFlight workflow passes true: GitHub's hosted macOS arm64 pool is metered at 10x and, since
-      # 2026-11-04, refuses jobs outright ("not acquired by Runner of type hosted ... capacity constraints"),
-      # which left every nightly red with zero steps run. Pushes and pull requests keep the hosted pool.
+      # A caller may pass true: GitHub's hosted macOS arm64 pool is metered at 10x and, since 2026-11-04, refuses
+      # jobs outright ("not acquired by Runner of type hosted ... capacity constraints"). Since MSGR-17.9-IOS no
+      # workflow calls this gate (the TestFlight nightly runs unit tests only); a dispatched full run uses the
+      # workflow_dispatch input above. Pushes and pull requests keep the hosted pool.
       self_hosted_macos:
         type: boolean
         default: false

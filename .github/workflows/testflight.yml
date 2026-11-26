@@ -1,6 +1,8 @@
 # Nightly TestFlight upload from the self-hosted Mac runner (hosted macOS minutes bill at 10x; one nightly
-# archive per app would burn the free tier in about a week). The regression gate's two macOS jobs run on that
-# same Mac for this workflow (self_hosted_macos), serially on its one runner. Signing is automatic and cloud-managed through an
+# archive per app would burn the free tier in about a week). MSGR-17.9-IOS: the nightly runs NO UI tests — its test
+# gate is the unit suite (`unit-tests`: swift build + make test, on that same Mac), and `upload` needs it, so a red unit
+# night uploads nothing. The full UI suite stays on demand (dispatch "Quality Gate (gantry)", or `make ui-full`).
+# Signing is automatic and cloud-managed through an
 # App Store Connect API key, so the runner holds no certificate or profile — Xcode mints what it needs.
 #
 # Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (base64 of the .p8). Variable: APPLE_TEAM_ID.
@@ -46,18 +48,29 @@ jobs:
           INPUT_APP_VERSION: ${{ inputs.app_version }}
         run: python3 .github/testflight/version.py plan
 
-  regression:
+  # MSGR-17.9-IOS: the nightly's only test gate — the SwiftPM unit suite with its coverage floor, no simulator. It runs
+  # on the same self-hosted Mac as the upload below: GitHub's hosted macOS arm64 pool is metered at 10x and has been
+  # refusing jobs for capacity ("not acquired by Runner of type hosted").
+  unit-tests:
     needs: version
     if: ${{ needs.version.outputs.mode == 'upload' }}
-    uses: ./.github/workflows/claude-quality-gate.yml
-    with:
-      # The gate's macOS jobs run on the same self-hosted Mac as the upload below: GitHub's hosted macOS arm64
-      # pool is metered at 10x and has been refusing jobs for capacity ("not acquired by Runner of type hosted").
-      self_hosted_macos: true
+    runs-on: [self-hosted, macOS, nightly]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .build
+          # One cache per runner kind: SwiftPM records binary-artifact paths absolutely (see claude-quality-gate.yml).
+          key: ${{ runner.os }}-self-hosted-spm-${{ hashFiles('Package.resolved') }}
+      - name: Build
+        run: swift build
+      - name: Unit tests and coverage floor
+        run: make test
 
   # The unsigned Release archive + extension-embedding check (`make archive-run`), needing only `version`: the lane's
   # PR gate leaves this check to the nightly, and `upload` (which repeats it on the signed archive) is skipped on any
-  # red regression night. archive-run, not archive-check, so a missing xcodegen / xcodebuild fails instead of skipping.
+  # red unit-test night. archive-run, not archive-check, so a missing xcodegen / xcodebuild fails instead of skipping.
   archive-check:
     needs: version
     if: ${{ needs.version.outputs.mode == 'upload' }}
@@ -69,7 +82,8 @@ jobs:
         run: make archive-run
 
   upload:
-    needs: [version, regression]
+    # No always()/!cancelled(): a failed unit-tests job leaves this job skipped, so nothing is uploaded.
+    needs: [version, unit-tests]
     if: ${{ needs.version.outputs.mode == 'upload' }}
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}
@@ -123,12 +137,17 @@ jobs:
       # for com.jonathanecole.msgr.NotificationService through -allowProvisioningUpdates; ExportOptions needs no entry).
       - name: Verify the Notification Service Extension is embedded in the archived app
         run: sh scripts/check_extension_embedded.sh "$RUNNER_TEMP/app.xcarchive/Products/Applications/Msgr.app"
+      # The report line prints only once the export (upload) succeeded: the step's shell stops at a failed command.
       - name: Upload to TestFlight
+        env:
+          APP_VERSION: ${{ steps.version.outputs.app_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
         run: |
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight"
       - name: Scrub
         if: always()
         run: rm -rf "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/app.xcarchive" "$RUNNER_TEMP/export"
