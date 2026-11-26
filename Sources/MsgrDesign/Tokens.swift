@@ -26,9 +26,10 @@ public enum MsgrColor {
     /// The outgoing bubble's status line ("14:02 · Read") on `accent` (design/msgr/Conversation.dc.html, `#2E3D0A`).
     public static let onAccentMuted = Color(lightHex: 0xD8E8BC, darkHex: 0x2E3D0A)
     /// The quoted-reply block inside an outgoing bubble: `onAccent` at 12 % over `accent`
-    /// (design/msgr/Conversation.dc.html, `rgba(17,26,0,0.12)`).
+    /// (design/msgr/Conversation.dc.html, `rgba(17,26,0,0.12)`). Light (MSGR-25.4-IOS): the same deep tint at 20 %, a
+    /// darker blend, so `onAccent` quote text and the `onAccentMuted` link-preview host keep at least 4.5:1 on it.
     public static let quoteOnAccent = Color(
-        light: Color(hex: 0xFFFFFF).opacity(0.18),
+        light: Color(hex: 0x111A00).opacity(0.2),
         dark: Color(hex: 0x111A00).opacity(0.12)
     )
     /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's

@@ -8,8 +8,8 @@ import XCTest
 final class TokensAppearanceTests: XCTestCase {
     /// The pre-fix red: with the static dark-only palette, both appearances resolved `0x0F1315`.
     func testBackgroundResolvesDifferentlyUnderLightAndDarkTraits() {
-        let light = MsgrColor.background.resolve(in: Self.environment(.light))
-        let dark = MsgrColor.background.resolve(in: Self.environment(.dark))
+        let light = MsgrColor.background.resolve(in: MsgrAppearance.environment(.light))
+        let dark = MsgrColor.background.resolve(in: MsgrAppearance.environment(.dark))
         XCTAssertNotEqual(Self.hex(light), Self.hex(dark), "background must have a light variant")
     }
 
@@ -74,6 +74,17 @@ final class TokensAppearanceTests: XCTestCase {
         }
     }
 
+    /// The outgoing bubble's quote block and link-preview card lay the translucent `quoteOnAccent` over `accent`; the
+    /// quote text (`onAccent`) and the preview host (`onAccentMuted`) drawn on that blend stay legible in light mode.
+    func testLightQuoteOnAccentFillKeepsTextLegible() {
+        let fill = Self.composite(MsgrColor.quoteOnAccent, over: MsgrColor.accent, .light)
+        let foregrounds: [String: Color] = ["onAccent": MsgrColor.onAccent, "onAccentMuted": MsgrColor.onAccentMuted]
+        for (name, foreground) in foregrounds {
+            let ratio = Self.contrast(Self.hex(foreground, .light), fill)
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name)/quoteOnAccent over accent")
+        }
+    }
+
     /// Interpolated motion colors (MSGR-21.2-IOS) stay adaptive: the cross-fade's endpoints are each appearance's.
     func testInterpolationFollowsTheAppearance() {
         let start = MsgrColor.surface.msgrInterpolated(to: MsgrColor.accent, progress: 0)
@@ -134,18 +145,24 @@ final class TokensAppearanceTests: XCTestCase {
         Variant("reorderHandle", MsgrColor.reorderHandle, light: 0xA0AAAA, dark: 0x4A565B),
     ]
 
-    static func environment(_ scheme: ColorScheme) -> EnvironmentValues {
-        var environment = EnvironmentValues()
-        environment.colorScheme = scheme
-        return environment
-    }
-
     static func hex(_ color: Color, _ scheme: ColorScheme) -> UInt32 {
-        hex(color.resolve(in: environment(scheme)))
+        hex(color.resolve(in: MsgrAppearance.environment(scheme)))
     }
 
     static func opacity(_ color: Color, _ scheme: ColorScheme) -> Float {
-        color.resolve(in: environment(scheme)).opacity
+        color.resolve(in: MsgrAppearance.environment(scheme)).opacity
+    }
+
+    /// The opaque sRGB hex of a translucent `overlay` drawn over an opaque `base` (source-over).
+    static func composite(_ overlay: Color, over base: Color, _ scheme: ColorScheme) -> UInt32 {
+        let top = overlay.resolve(in: MsgrAppearance.environment(scheme))
+        let bottom = base.resolve(in: MsgrAppearance.environment(scheme))
+        let alpha = top.opacity
+        return hex(Color.Resolved(
+            red: top.red * alpha + bottom.red * (1 - alpha),
+            green: top.green * alpha + bottom.green * (1 - alpha),
+            blue: top.blue * alpha + bottom.blue * (1 - alpha)
+        ))
     }
 
     static func hex(_ resolved: Color.Resolved) -> UInt32 {
