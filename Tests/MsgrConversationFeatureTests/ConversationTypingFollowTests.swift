@@ -48,6 +48,45 @@ final class ConversationTypingFollowTests: XCTestCase {
         XCTAssertFalse(state.followsTrailingRow)
     }
 
+    /// MSGR-11.185-IOS: a re-pin only ever moves the row UP toward the visible edge, so an overhang that GREW while the
+    /// follow is open (and no finger is down) is a pan-less scroll into history — VoiceOver, a status-bar tap — not the
+    /// follow catching up: the follow closes and the reader keeps their place.
+    func testWhileTheFollowIsOpenAPanlessScrollIsNeverPulledBack() {
+        var state = ConversationScrollState(bottomTolerance: 44)
+        _ = state.observe(sample(0))
+        _ = state.trailingRowChanged()
+        XCTAssertEqual(state.trailingRowMeasured(overhang: 41), .followToBottom, "the cut row's own re-pin")
+        XCTAssertEqual(state.trailingRowMeasured(overhang: 300), .none, "the row moved further below the edge")
+        XCTAssertFalse(state.followsTrailingRow)
+        XCTAssertEqual(state.observe(sample(900)), .none)
+        XCTAssertFalse(state.isAtBottom, "a received message now shows the pill instead of being followed")
+    }
+
+    /// MSGR-11.185-IOS: a re-pin that moved the row up but left it still cut keeps following it.
+    func testAShrinkingButStillCutOverhangKeepsRepinning() {
+        var state = ConversationScrollState(bottomTolerance: 44)
+        _ = state.observe(sample(0))
+        _ = state.trailingRowChanged()
+        XCTAssertEqual(state.trailingRowMeasured(overhang: 41), .followToBottom)
+        XCTAssertEqual(state.trailingRowMeasured(overhang: 12), .followToBottom)
+        XCTAssertTrue(state.followsTrailingRow)
+    }
+
+    func testTheCoordinatorNeverPullsAPanlessScrollBackForTheTypingRow() {
+        let coordinator = ConversationScrollCoordinator()
+        var requests = 0
+        coordinator.onFollow = { requests += 1 }
+        coordinator.observe(sample(0))
+        coordinator.trailingRowChanged(followingFor: .seconds(60))
+        XCTAssertEqual(requests, 1)
+        coordinator.trailingRowMeasured(overhang: 30)
+        XCTAssertEqual(requests, 2, "still cut: one more re-pin")
+        coordinator.trailingRowMeasured(overhang: 300)
+        XCTAssertEqual(requests, 2, "the reader scrolled the row away: no follow")
+        XCTAssertFalse(coordinator.state.followsTrailingRow)
+        coordinator.trailingRowEnded()
+    }
+
     /// A removed row is never measured again, so its removal closes the follow itself.
     func testTheRowGoingAwayClosesTheFollow() {
         var state = ConversationScrollState(bottomTolerance: 44)
