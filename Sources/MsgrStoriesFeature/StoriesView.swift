@@ -3,7 +3,8 @@ import SwiftUI
 
 /// Stories.dc.html, backed by the same encrypted store live receipt writes. A row opens the full-screen story viewer
 /// (MSGR-23.12-IOS); New text story and the My story card open the story composer on Text (MSGR-23.14-IOS), New photo
-/// story opens it on Photo (MSGR-23.9-IOS).
+/// story opens it on Photo (MSGR-23.9-IOS). MSGR-23.17-IOS: while an own story is active the card's image plays your
+/// own stories in the same viewer, and the rest of the card still opens the composer.
 public struct StoriesView: View {
     private let model: StoriesModel?
 
@@ -16,7 +17,10 @@ public struct StoriesView: View {
             header
             ScrollView {
                 VStack(spacing: 0) {
-                    MyStoryCard(initials: model?.ownInitials ?? "ME") { model?.openComposer() }
+                    MyStoryCard(
+                        initials: model?.ownInitials ?? "ME", story: model?.ownStory,
+                        action: { model?.openComposer() }, play: { model?.openOwnViewer() }
+                    )
                     content
                     footer
                 }

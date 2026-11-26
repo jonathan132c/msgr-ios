@@ -33,6 +33,9 @@
         "Sources/MsgrStorage/MessageStore+StoryAudience.swift",
         "Sources/MsgrStorage/StoryListStore.swift",
         "Sources/MsgrStorage/MsgrMigrations+StoryLists.swift",
+        "Sources/MsgrStorage/StoryStore+Own.swift",
+        "Sources/MsgrStorage/MsgrMigrations+OwnStories.swift",
+        "Sources/MsgrAppShell/OwnStoryRecorder.swift",
         "Sources/MsgrProtocol/MessageSender+StoryPost.swift",
         "Sources/MsgrProtocol/MessageSender+ListStory.swift",
         "Sources/MsgrProtocol/MessageSender+GroupStory.swift",
@@ -48,6 +51,7 @@
         "MsgrUITests/StoryComposerUITests",
         "MsgrUITests/StoryComposerMediaUITests",
         "MsgrUITests/StoryListUITests",
+        "MsgrUITests/MyStoryUITests",
         "MsgrUITests/PrivacyUITests",
         "MsgrAppTests/StoriesRenderTests"
       ]

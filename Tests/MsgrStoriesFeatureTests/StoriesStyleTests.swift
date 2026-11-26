@@ -28,4 +28,18 @@ final class StoriesStyleTests: XCTestCase {
         XCTAssertEqual(StoriesStyle.sectionTop, 14)
         XCTAssertEqual(StoriesStyle.sectionBottom, 6)
     }
+
+    /// MSGR-23.17-IOS: the active own-story ring and preview reuse existing tokens — the New row's accent ring width,
+    /// the avatar inset, the story backgrounds and the viewer's chrome / stage colours.
+    func testActiveOwnStoryRingAndPreviewTokens() {
+        XCTAssertEqual(StoriesStyle.activeRing, MsgrColor.accent)
+        XCTAssertEqual(StoriesStyle.activeRingWidth, StoriesStyle.newRingWidth)
+        XCTAssertEqual(StoriesStyle.activeRingWidth, 2.5)
+        XCTAssertEqual(StoriesStyle.previewInset, StoriesStyle.avatarInset)
+        XCTAssertEqual(StoriesStyle.previewText, MsgrColor.storyChrome)
+        XCTAssertEqual(StoriesStyle.previewBackground("#1F5F8B"), MsgrColor.storyBackgrounds["#1F5F8B"])
+        XCTAssertEqual(StoriesStyle.previewBackground(nil), MsgrColor.storyStage)
+        XCTAssertEqual(StoriesStyle.previewBackground("#FFFFFF"), MsgrColor.storyStage)
+        XCTAssertGreaterThanOrEqual(StoriesStyle.avatarSize, StoriesStyle.buttonSize, "the image is a ≥ 44 pt target")
+    }
 }

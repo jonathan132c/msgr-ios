@@ -18,6 +18,11 @@ public final class StoriesModel {
     @ObservationIgnored private let observe: @MainActor (StoryStore) -> AsyncThrowingStream<[StoryListRow], any Error>
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
+    /// MSGR-23.17-IOS: the account's own posted stories as last observed (oldest first, unexpired when read); the My
+    /// story card reads `ownStory`, which re-filters them by the clock on every render.
+    public private(set) var ownStories: [OwnStory] = []
+    @ObservationIgnored private let observeOwn: @MainActor (StoryStore) -> AsyncThrowingStream<[OwnStory], any Error>
+    @ObservationIgnored private var ownObservation: Task<Void, Never>?
     /// The open story viewer (MSGR-23.12-IOS), presented full screen over the tab while set.
     public private(set) var viewer: StoryViewerModel?
     @ObservationIgnored private let viewerSeams: StoryViewerSeams
@@ -33,6 +38,9 @@ public final class StoriesModel {
         now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
         loadOwnInitials: @escaping @Sendable () -> String? = { nil },
         observe: @escaping @MainActor (StoryStore) -> AsyncThrowingStream<[StoryListRow], any Error> = { $0.updates() },
+        observeOwn: @escaping @MainActor (StoryStore) -> AsyncThrowingStream<[OwnStory], any Error> = {
+            $0.ownUpdates()
+        },
         viewerSeams: StoryViewerSeams = .unavailable,
         composerSeams: StoryComposeSeams = .unavailable
     ) {
@@ -41,6 +49,7 @@ public final class StoriesModel {
         self.now = now
         self.loadOwnInitials = loadOwnInitials
         self.observe = observe
+        self.observeOwn = observeOwn
         self.viewerSeams = viewerSeams
         self.composerSeams = composerSeams
     }
@@ -86,12 +95,41 @@ public final class StoriesModel {
         )
     }
 
+    /// MSGR-23.17-IOS: the account's own unexpired stories by the clock now, oldest first — the order a recipient
+    /// plays them in. Empty means the My story card shows its plus and no ring.
+    public var activeOwnStories: [OwnStory] {
+        _ = revision
+        let time = now()
+        return ownStories.filter { $0.expiresAt > time }
+    }
+
+    /// The most recently posted own story still unexpired: the My story card's preview, or nil.
+    public var ownStory: OwnStory? {
+        activeOwnStories.last
+    }
+
+    /// MSGR-23.17-IOS: a tap on the My story card's image while an own story is active opens the viewer on the
+    /// account's own stories only (`StoryStore.ownRowID`), from the first — oldest first, as a recipient sees them.
+    /// Once, like `openViewer`; nothing when no own story is active.
+    public func openOwnViewer() {
+        guard viewer == nil, composer == nil, ownStory != nil else { return }
+        let row = StoryViewerModel.Row(id: StoryStore.ownRowID, name: "My story", initials: ownInitials, tintIndex: 0)
+        isViewerOnScreen = true
+        viewer = StoryViewerModel(
+            rows: [row], startRow: 0, makeStore: makeStore, now: now, seams: viewerSeams,
+            onDismiss: { [weak self] in self?.viewer = nil }
+        )
+    }
+
     /// Whether the viewer's cover is on screen: set as it opens, cleared only once its dismissal finished (the
     /// cover's `onDismiss`), so the shell can wait before navigating elsewhere (Go to chat).
     public private(set) var isViewerOnScreen = false
 
+    /// MSGR-23.17-IOS: the clock may have moved while the viewer was up (an own story expiring under it), so the tab
+    /// re-reads it once the cover is gone, even when no sweep or database change follows.
     public func viewerDidDisappear() {
         isViewerOnScreen = false
+        revision += 1
     }
 
     /// The cover was dismissed from outside the viewer (the system, a binding reset).
@@ -119,6 +157,7 @@ public final class StoriesModel {
         applyPurged(opened)
         guard !reusesObservation else { return }
         guard let store = opened.0 else { phase = .failed; return }
+        observeOwnStories(store, token: token)
         let stream = observe(store)
         observation = Task { [weak self] in
             do {
@@ -131,6 +170,23 @@ public final class StoriesModel {
                 guard !Task.isCancelled, let self, generation == token else { return }
                 rows = []
                 phase = .failed
+            }
+        }
+    }
+
+    /// MSGR-23.17-IOS: the own stories' observation runs beside the list's and shares its generation. Its failure only
+    /// drops the card back to its no-story state; it never fails the tab.
+    private func observeOwnStories(_ store: StoryStore, token: UUID) {
+        let stream = observeOwn(store)
+        ownObservation = Task { [weak self] in
+            do {
+                for try await stories in stream {
+                    guard !Task.isCancelled, let self, generation == token else { return }
+                    ownStories = stories
+                }
+            } catch {
+                guard !Task.isCancelled, let self, generation == token else { return }
+                ownStories = []
             }
         }
     }
@@ -161,7 +217,10 @@ public final class StoriesModel {
         generation = UUID()
         observation?.cancel()
         observation = nil
+        ownObservation?.cancel()
+        ownObservation = nil
         rows = []
+        ownStories = []
         phase = .loading
     }
 
@@ -170,5 +229,8 @@ public final class StoriesModel {
         revision += 1
     }
 
-    deinit { observation?.cancel() }
+    deinit {
+        observation?.cancel()
+        ownObservation?.cancel()
+    }
 }
