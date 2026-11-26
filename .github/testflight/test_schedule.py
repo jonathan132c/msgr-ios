@@ -5,7 +5,10 @@ the quality gate (whose simulator job runs XCUITest in full mode for any non-PR 
 test`, `ui-tests.py`, a simulator destination or a UI-running `make` target, and no other workflow carries a
 `schedule:` trigger. Its test gate is the unit suite (`unit-tests`: `swift build` + `make test`) and the quality gate's
 non-UI security legs (`release-checks`), both of which `upload` needs with no status function in its condition. The
-full UI suite stays reachable on demand: a dispatched quality-gate run selects full mode. `release-config` runs this
+full UI suite stays reachable on demand: a dispatched quality-gate run selects full mode. The quality-gate pins the
+deleted test_ui_nightly.py held live on here too: the aggregate `build` job needs every other gate job, the simulator
+leg writes its producer receipt and uploads it as `ui-regression-receipt-*` with `if: always()`, and ui-tests.py
+records the commit (`head`) and the run (`workflowRun`) in it. `release-config` runs this
 file, so losing the schedule, re-adding a UI leg or a second scheduled workflow fails CI. Whether GitHub has the
 workflow ENABLED, and what a triggered run's job list and logs show, is remote state: docs/manual-tests.md
 "MSGR-17.9-IOS" records that observation.
@@ -38,6 +41,11 @@ RELEASE_LEGS = ("swiftlint lint --strict", "bash scripts/lint-selftest.sh", "mak
 GATE = WORKFLOWS / "claude-quality-gate.yml"
 # The dispatched (non-PR) gate run is where the full UI suite now lives.
 FULL_MODE = "${{ github.event_name == 'pull_request' && 'focused' || 'full' }}"
+# The simulator leg's producer receipt, its always-uploaded artifact, and what ui-tests.py records in it.
+RECEIPT = "build/ui-selection.json"
+RECEIPT_ARTIFACT = "ui-regression-receipt-"
+UI_TESTS = ROOT / "scripts/ci/ui-tests.py"
+RECEIPT_FIELDS = ("head=git(root, 'rev-parse', 'HEAD')", "workflowRun=os.environ.get('GITHUB_RUN_ID')")
 
 
 def ui_make_targets(text):
@@ -117,17 +125,37 @@ def nightly_problems(nightly, others):
 
 
 def gate_problems(gate):
-    """Every reason a dispatched (non-PR) quality-gate run would not run the full UI suite (empty = it would)."""
+    """Every reason the quality gate would not run the full UI suite on dispatch, would not write and upload its
+    producer receipt, or would let its aggregate `build` job pass without every other gate job (empty = sound)."""
     problems = []
     if "workflow_dispatch" not in triggers(gate):
         problems.append("the quality gate cannot be dispatched (the on-demand full UI run)")
-    simulator = (gate.get("jobs") or {}).get("simulator") or {}
+    gate_jobs = gate.get("jobs") or {}
+    simulator = gate_jobs.get("simulator") or {}
     if (simulator.get("env") or {}).get("UI_TEST_MODE") != FULL_MODE:
         problems.append("a non-PR run of the gate does not select the full UI suite")
-    runs = " ".join(step.get("run", "") for step in simulator.get("steps") or [])
+    steps = simulator.get("steps") or []
+    runs = " ".join(step.get("run", "") for step in steps)
     if 'ui-tests.py --mode "$UI_TEST_MODE"' not in runs:
         problems.append("the simulator leg does not run the selected UI mode")
+    if f'ui-tests.py --mode "$UI_TEST_MODE" --receipt {RECEIPT}' not in runs:
+        problems.append("the simulator leg does not write its producer receipt")
+    receipts = [s for s in steps if str((s.get("with") or {}).get("name", "")).startswith(RECEIPT_ARTIFACT)]
+    if not receipts:
+        problems.append(f"the simulator leg does not upload a {RECEIPT_ARTIFACT}* artifact")
+    for step in receipts:
+        if step.get("if") != "always()" or (step.get("with") or {}).get("path") != RECEIPT:
+            problems.append(f"the receipt upload must run if: always() with path {RECEIPT}")
+    need = (gate_jobs.get("build") or {}).get("needs") or []
+    need = [need] if isinstance(need, str) else need
+    if sorted(need) != sorted(name for name in gate_jobs if name != "build"):
+        problems.append("the aggregate build job does not need every other gate job")
     return problems
+
+
+def receipt_source_problems(source):
+    """Every receipt field ui-tests.py would no longer record (empty = it names the commit and the run)."""
+    return [f"ui-tests.py does not record {field}" for field in RECEIPT_FIELDS if field not in source]
 
 
 def other_workflows():
@@ -266,9 +294,45 @@ class OnDemandFullUISuite(unittest.TestCase):
                 if "run" in step:
                     step["run"] = step["run"].replace('--mode "$UI_TEST_MODE"', "--mode focused")
 
-        for change in (undispatchable, focused_everywhere, selector_ignores_mode):
+        def selector_drops_receipt(gate):
+            for step in gate["jobs"]["simulator"]["steps"]:
+                if "run" in step:
+                    step["run"] = step["run"].replace(f" --receipt {RECEIPT}", "")
+
+        def receipt_steps(gate):
+            return [s for s in gate["jobs"]["simulator"]["steps"]
+                    if str((s.get("with") or {}).get("name", "")).startswith(RECEIPT_ARTIFACT)]
+
+        def no_receipt_upload(gate):
+            dropped = receipt_steps(gate)
+            gate["jobs"]["simulator"]["steps"] = [s for s in gate["jobs"]["simulator"]["steps"] if s not in dropped]
+
+        def receipt_not_always(gate):
+            for step in receipt_steps(gate):
+                step["if"] = "success()"
+
+        def receipt_wrong_path(gate):
+            for step in receipt_steps(gate):
+                step["with"]["path"] = "build/other.json"
+
+        def aggregate_skips_simulator(gate):
+            gate["jobs"]["build"]["needs"] = ["package", "release-config"]
+
+        def aggregate_skips_package(gate):
+            gate["jobs"]["build"]["needs"] = ["simulator", "release-config"]
+
+        for change in (undispatchable, focused_everywhere, selector_ignores_mode, selector_drops_receipt,
+                       no_receipt_upload, receipt_not_always, receipt_wrong_path, aggregate_skips_simulator,
+                       aggregate_skips_package):
             with self.subTest(change=change.__name__):
                 self.assertNotEqual(mutated(change), [])
+
+    def test_the_receipt_names_the_commit_it_ran_at(self):
+        source = UI_TESTS.read_text()
+        self.assertEqual(receipt_source_problems(source), [])
+        for field in RECEIPT_FIELDS:
+            with self.subTest(stripped=field):
+                self.assertNotEqual(receipt_source_problems(source.replace(field, "")), [])
 
 
 if __name__ == "__main__":

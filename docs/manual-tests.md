@@ -1565,9 +1565,14 @@ live observation passed.
 
 ## MSGR-17.1-IOS — AC2: full-suite nightly canary at the repair commit
 
-**Superseded by MSGR-17.9-IOS:** `ui-regression-nightly.yml`, `.github/testflight/test_ui_nightly.py` and
-`make nightly-check` are removed — the nightly runs no UI tests. Kept as the historical record; the full UI suite now
-runs on demand (dispatch "Quality Gate (gantry)", or `make ui-full`). See "MSGR-17.9-IOS" below.
+**Superseded by MSGR-17.9-IOS:** `ui-regression-nightly.yml` and `.github/testflight/test_ui_nightly.py` are
+removed — the nightly runs no UI tests. Kept as the historical record; the full UI suite now
+runs on demand (dispatch "Quality Gate (gantry)", or `make ui-full`). See "MSGR-17.9-IOS" below. The deletion is
+intentional and needs human sign-off: `.github/testflight/test_schedule.py` (run by `make nightly-check` in
+`make gate-checks` and by CI's `release-config`) now carries
+the gate-level pins the deleted file held — dispatch selects full mode, the aggregate `build` job needs every other
+gate job, the simulator leg writes `build/ui-selection.json` and always uploads it as `ui-regression-receipt-*`, and
+the receipt records `head` and `workflowRun` — each with a mutation that goes red.
 
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
 not establish a live pass. Original obligation, verbatim:
