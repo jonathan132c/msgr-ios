@@ -232,14 +232,6 @@ def main():
         # Rejected no-ops are retained explicitly and never counted as compatible pairs.
         bare = temporary / "bare"
         isolate(args.instance, bare, {})
-        # The live store now registers consumers of PAID; the "no consumers" case drops them from its private copy.
-        for path in sorted((bare / "contracts").glob("*.yaml")):
-            record = yaml.safe_load(path.read_text(encoding="utf-8"))
-            if not isinstance(record, dict) or record.get("key") == TICKET:
-                continue
-            kept = [d for d in record.get("dependsOn") or [] if d.get("name") != PAID]
-            if len(kept) != len(record.get("dependsOn") or []):
-                path.write_bytes(encode({**record, "dependsOn": kept}))
         no_ops = []
         for label, proposed in [("empty declaration", {"key": TICKET, "exposes": [], "dependsOn": []}),
                                 ("no consumers", candidate)]:
