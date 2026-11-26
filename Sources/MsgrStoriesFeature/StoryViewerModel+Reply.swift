@@ -1,4 +1,5 @@
 import Foundation
+import MsgrStorage
 
 /// MSGR-23.6-IOS: the reply bar's state (design/msgr/StoryViewer.dc.html's reply field and three React buttons). A
 /// focused field holds the story exactly as a long press does (`changeRunning`); Send and React are the viewer's only
@@ -7,6 +8,13 @@ import Foundation
 public extension StoryViewerModel {
     /// The three React buttons, in the artboard's order.
     static let reactions = ["❤️", "😂", "🔥"]
+
+    /// MSGR-23.17-IOS: playing the account's own stories (`StoryStore.ownRowID`, opened from the My story card): no
+    /// reply bar, no React, no Go to chat — nothing is ever sent to yourself — and no viewed state is written (the own
+    /// items arrive already viewed).
+    var isOwn: Bool {
+        row?.id == StoryStore.ownRowID
+    }
 
     /// "Reply to <First name>…" for the current story's author (its row's name while the story is loading).
     var replyPlaceholder: String {
@@ -22,7 +30,7 @@ public extension StoryViewerModel {
     /// text when it did not. Blank text, no story or a send in flight does nothing.
     func sendReply() async {
         let body = replyText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty, !isSendingReply, let story = current else { return }
+        guard !body.isEmpty, !isSendingReply, !isOwn, let story = current else { return }
         isSendingReply = true
         defer { isSendingReply = false }
         do {
@@ -35,7 +43,7 @@ public extension StoryViewerModel {
 
     /// React `emoji` (one of `reactions`): one reaction with `story: true` to the current story's author.
     func react(_ emoji: String) async {
-        guard Self.reactions.contains(emoji), !isSendingReply, let story = current else { return }
+        guard Self.reactions.contains(emoji), !isSendingReply, !isOwn, let story = current else { return }
         isSendingReply = true
         defer { isSendingReply = false }
         try? await seams.sendReaction(story.authorAci, story.timestamp, emoji)

@@ -69,6 +69,27 @@ enum StoriesStyle {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: captionSize)
     }
 
+    // MSGR-23.17-IOS: the My story card while an own story is active. The design artboard was not available, so
+    // every value is an existing token: the ring is the New row's accent ring at its width, drawn as a circle around a
+    // circular preview inset like the avatar tile; the preview is the story's own background with its text in the
+    // viewer's chrome colour, or the photo thumbnail, or a video glyph.
+    static let activeRing = MsgrColor.accent
+    static let activeRingWidth = MsgrStoryMetric.newRingWidth
+    static let previewInset = MsgrStoryMetric.avatarInset
+    static let previewText = MsgrColor.storyChrome
+    static let previewTextLines = 3
+    static let previewTextPadding = MsgrStoryMetric.textGap * 3
+    static let previewGlyphSize = MsgrStoryMetric.plusSize * 2
+    static let previewMinimumScale = StoryViewerStyle.displayMinimumScale
+    static var previewFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrStoryMetric.plusSize, maximumSize: MsgrStoryMetric.plusSize)
+    }
+
+    /// A text story's background from its wire id; the viewer's stage colour for anything unknown or a media story.
+    static func previewBackground(_ id: String?) -> Color {
+        id.flatMap { MsgrColor.storyBackgrounds[$0] } ?? MsgrColor.storyStage
+    }
+
     static func tint(_ index: Int) -> MsgrAvatarTint {
         let tints = MsgrColor.avatarTints
         return tints[max(0, index) % tints.count]

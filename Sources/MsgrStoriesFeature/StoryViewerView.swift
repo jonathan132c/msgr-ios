@@ -109,8 +109,11 @@ public struct StoryViewerView: View {
             // MSGR-23.6-IOS: the reply bar in the reserved area, measured from the bottom safe-area edge like the
             // stage's 96 pt reserve above it, so the artboard's 18 pt gap holds and the bar stays clear of the home
             // indicator; the keyboard still lifts it.
-            StoryReplyBar(model: model)
-                .frame(maxHeight: .infinity, alignment: .bottom)
+            // MSGR-23.17-IOS: your own stories have no one to reply to.
+            if !model.isOwn {
+                StoryReplyBar(model: model)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
         }
         .foregroundStyle(StoryViewerStyle.chrome)
         .environment(\.colorScheme, .dark)
@@ -186,14 +189,17 @@ struct StoryViewerHeader: View {
                 symbol: model.isPaused ? "play.fill" : "pause.fill", size: StoryViewerStyle.iconSize,
                 id: "story-viewer-pause"
             ) { model.togglePause() }
-            Menu {
-                Button(StoryViewerPresenter.goToChat) { model.goToChat() }
-                    .accessibilityIdentifier("story-viewer-go-to-chat")
-            } label: {
-                icon("ellipsis", size: StoryViewerStyle.iconSize)
+            // MSGR-23.17-IOS: your own stories have no chat to go to.
+            if !model.isOwn {
+                Menu {
+                    Button(StoryViewerPresenter.goToChat) { model.goToChat() }
+                        .accessibilityIdentifier("story-viewer-go-to-chat")
+                } label: {
+                    icon("ellipsis", size: StoryViewerStyle.iconSize)
+                }
+                .accessibilityLabel(StoryViewerPresenter.moreOptions)
+                .accessibilityIdentifier("story-viewer-more")
             }
-            .accessibilityLabel(StoryViewerPresenter.moreOptions)
-            .accessibilityIdentifier("story-viewer-more")
             button(
                 StoryViewerPresenter.close, symbol: "xmark", size: StoryViewerStyle.closeIconSize,
                 id: "story-viewer-close"
