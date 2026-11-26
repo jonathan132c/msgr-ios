@@ -224,14 +224,19 @@ struct ConversationScrollState: Equatable, Sendable {
 
     /// MSGR-4.30-IOS: the typing row was laid out with its bottom `overhang` points below the list's visible bottom
     /// edge (≤ 0: wholly inside). While its follow is open a cut row re-pins — each re-pin moves the row, which
-    /// measures again — and the follow closes once the row is whole or a measurement repeats the previous one (the
-    /// scroll stopped moving it). A reader of history, a finger or a drag's keyboard dismissal is never moved.
+    /// measures again — and the follow closes once the row is whole, a measurement repeats the previous one (the
+    /// scroll stopped moving it) or exceeds it (the reader scrolled it further away). A reader of history, a finger or
+    /// a drag's keyboard dismissal is never moved.
     mutating func trailingRowMeasured(overhang: CGFloat) -> Action {
         guard followsTrailingRow, !isDragging, !followsWhenHidden else { return .none }
         let previous = lastTrailingOverhang
         lastTrailingOverhang = overhang
         let unchanged = previous.map { abs(overhang - $0) <= Self.epsilon } ?? false
-        guard overhang > Self.epsilon, !unchanged else {
+        // MSGR-11.185-IOS: a re-pin only ever moves the row UP toward the visible edge, so an overhang that GREW is a
+        // pan-less scroll into history (VoiceOver, a status-bar tap), not the follow catching up: the follow closes
+        // and the reader keeps their place, instead of being pulled back to the newest message.
+        let grew = previous.map { overhang - $0 > Self.epsilon } ?? false
+        guard overhang > Self.epsilon, !unchanged, !grew else {
             trailingRowEnded()
             return .none
         }
