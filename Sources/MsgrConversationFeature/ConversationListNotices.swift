@@ -9,6 +9,9 @@ import SwiftUI
 /// (`ConversationListSlot.gap(in:)`): the unchanged `messageSpacing`, or none when it opens an empty list.
 struct ConversationListNotices: View {
     let model: ConversationModel
+    /// MSGR-4.30-IOS: the typing row's bottom overhang below the list's visible edge, each time its layout changes
+    /// (`ConversationScrollCoordinator.trailingRowMeasured`); nil before it is inside a scroll view.
+    var onTypingRowMeasured: (@MainActor (CGFloat?) -> Void)?
 
     var body: some View {
         if let notice = model.requestNotice {
@@ -31,9 +34,17 @@ struct ConversationListNotices: View {
         if let typing = model.typingText ?? model.typingFade?.text {
             // MSGR-11.152-IOS: keep the same row and its animation origin while a receive fades it out. Expiry and
             // a peer's stop still remove it at once; fade cleanup removes its occupied layout slot.
+            // MSGR-4.30-IOS: the id lets a re-pin scroll the row itself to the bottom edge (`typingRowID`), and its
+            // measured overhang (the sentinel's measure, read off the row) keeps the re-pin going until it is whole.
             TypingIndicatorView(text: typing, fade: model.typingFade)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, ConversationListSlot.typing.gap(in: model))
+                .id(ConversationScrollCoordinator.typingRowID)
+                .onGeometryChange(for: CGFloat?.self) { row in
+                    ConversationScrollState.Sample(sentinel: row)?.distanceToBottom
+                } action: { overhang in
+                    onTypingRowMeasured?(overhang)
+                }
         }
         if let notice = model.attachmentNotice {
             Text(notice)
