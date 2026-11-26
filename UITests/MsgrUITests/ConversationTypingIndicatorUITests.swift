@@ -94,6 +94,23 @@ final class ConversationTypingIndicatorUITests: XCTestCase {
         )
     }
 
+    // MARK: MSGR-4.30-IOS — the row appears whole, never cut at the list's bottom edge
+
+    /// The bug: a row appearing under the newest message grew the list's content without moving it, so the typing
+    /// row's bottom (its descenders and dots) sat below the list's visible bottom edge, cut off above the composer.
+    @MainActor
+    func testATypingRowAppearingAtTheNewestMessageIsWhollyInsideTheList() {
+        Self.assertTypingRowAppearsInsideTheList(extraArguments: [])
+    }
+
+    /// The same at an accessibility text size, where the row is taller and the cut deeper.
+    @MainActor
+    func testAtAnAccessibilityTextSizeTheTypingRowIsWhollyInsideTheList() {
+        Self.assertTypingRowAppearsInsideTheList(extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+        ])
+    }
+
     // MARK: AC5 — the stop event removes the row (not the timer)
 
     @MainActor
@@ -159,6 +176,56 @@ private extension ConversationTypingIndicatorUITests {
         XCTAssertTrue(waitUntilHittable(typing), "the typing row is not on screen")
         return (screen, typing)
     }
+
+    /// MSGR-4.30-IOS: settles the mixed history at its newest message, raises the typing row with the keyboard LEFT
+    /// UP (so no later viewport resize can re-pin the list and hide the bug), then waits — bounded, on the layout's
+    /// own reads — for the row's frame to lie wholly inside the message list's visible frame. A measured layout
+    /// proof: the row merely existing (or being hittable, which a partly visible row already is) proves nothing.
+    static func assertTypingRowAppearsInsideTheList(
+        extraArguments: [String],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let app = MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
+            "-msgr-ui-test-scroll", "mixed",
+        ] + extraArguments)
+        let screen = ConversationRelayoutScreen(app: app, scrolling: ConversationScrollingScreen(app: app))
+        screen.enterConversation(file: file, line: line)
+        var seen = Set<Int>()
+        screen.reach(ConversationRelayoutScreen.newest, seen: &seen, file: file, line: line)
+        screen.bounce(atTop: false)
+        _ = screen.settled("the newest message on screen", file: file, line: line)
+        // The keyboard comes up first and the list re-pins to it; only the event itself grows the content.
+        screen.send(event: "ui-test-event typing", file: file, line: line)
+        let typing = app.descendants(matching: .any).matching(identifier: typingID).firstMatch
+        XCTAssertTrue(
+            typing.waitForExistence(timeout: UIWait.probe),
+            "the typing row never appeared",
+            file: file,
+            line: line
+        )
+        var last = "no layout read"
+        let inside = NSPredicate { _, _ in
+            guard let list = ConversationTree.messageList(in: app),
+                  let row = ConversationTree.nodes(list).first(where: { $0.identifier == typingID })
+            else { return false }
+            last = "row \(row.frame) list \(list.frame)"
+            return row.frame.height > 0
+                && row.frame.minY >= list.frame.minY - frameSlack
+                && row.frame.maxY <= list.frame.maxY + frameSlack
+        }
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: inside, object: nil)], timeout: UIWait.probe),
+            .completed,
+            "the typing row is cut off at the list's bottom edge: \(last)",
+            file: file,
+            line: line
+        )
+    }
+
+    /// Layout rounding between two frames read from the accessibility tree, not a clip.
+    static let frameSlack: CGFloat = 0.5
 
     /// Waits (bounded by `UIWait.probe`) for `element` to be on screen; whether it is.
     static func waitUntilHittable(_ element: XCUIElement) -> Bool {
