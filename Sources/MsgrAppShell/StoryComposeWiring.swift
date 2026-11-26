@@ -23,7 +23,11 @@ extension AppEnvironment {
             makeGroups: { try GroupStore(database: database.database()) },
             makeLists: makeLists,
             makeMessages: { try MessageStore(database: database.database()) },
-            ownAci: ownAci
+            ownAci: ownAci,
+            recorder: OwnStoryRecorder(
+                makeStore: { try StoryStore(database: database.database(), now: Self.storyNow) },
+                now: Self.storyNow
+            )
         )
         let people = StoryListPeople(ownAci: ownAci, makeLists: makeLists)
         return StoryComposeSeams(
@@ -84,6 +88,7 @@ actor StoryPostSender {
     private let makeLists: @Sendable () throws -> StoryListStore
     private let makeMessages: @Sendable () throws -> MessageStore
     private let ownAci: String
+    private let recorder: OwnStoryRecorder?
     private var sender: MessageSender?
 
     init(
@@ -91,16 +96,25 @@ actor StoryPostSender {
         makeGroups: @escaping @Sendable () throws -> GroupStore,
         makeLists: @escaping @Sendable () throws -> StoryListStore,
         makeMessages: @escaping @Sendable () throws -> MessageStore,
-        ownAci: String
+        ownAci: String,
+        recorder: OwnStoryRecorder? = nil
     ) {
         self.resolve = resolve
         self.makeGroups = makeGroups
         self.makeLists = makeLists
         self.makeMessages = makeMessages
         self.ownAci = ownAci
+        self.recorder = recorder
     }
 
+    /// Sends `payload`, then — MSGR-23.17-IOS — records it as the account's own story (`OwnStoryRecorder`) for the My
+    /// story card. A thrown send records nothing.
     func post(_ payload: StoryComposePayload) async throws {
+        try await send(payload)
+        recorder?.record(payload)
+    }
+
+    private func send(_ payload: StoryComposePayload) async throws {
         #if DEBUG
             if resolve == nil, UITestLaunchMode.isActive() {
                 var recipients: [String]?

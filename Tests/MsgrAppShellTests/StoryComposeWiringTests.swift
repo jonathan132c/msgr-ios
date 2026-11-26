@@ -81,6 +81,41 @@ final class StoryComposeWiringTests: XCTestCase {
         XCTAssertEqual(batch.messages.map(\.type), ["story"])
     }
 
+    /// MSGR-23.17-IOS: a successful post is recorded as the account's own story (the My story card's preview) through
+    /// the production seam, after the relay accepted it.
+    func testSuccessfulPostRecordsOwnStory() async throws {
+        let shell = try shell()
+        defer { shell.remove() }
+        try await serveMaraKeys(on: shell)
+        shell.fixture.server.on(maraRoute, RouteResponse(status: 200, body: Data("{}".utf8)))
+        let model = composer(shell) {}
+        model.updateText("First story")
+        model.selectBackground("#1F5F8B")
+
+        await model.post()
+
+        let own = try StoryStore(database: shell.fixture.database).ownStories()
+        XCTAssertEqual(own.map(\.body), ["First story"])
+        XCTAssertEqual(own.first?.kind, .text)
+        XCTAssertEqual(own.first?.background, "#1F5F8B")
+        XCTAssertEqual(try StoryStore(database: shell.fixture.database).snapshot().count, 0, "never a received row")
+    }
+
+    /// A refused send records nothing: the card must never show a story nobody received.
+    func testFailedPostRecordsNothing() async throws {
+        let shell = try shell()
+        defer { shell.remove() }
+        try await serveMaraKeys(on: shell)
+        shell.fixture.server.on(maraRoute, RouteResponse(status: 500, body: Data("{}".utf8)))
+        let model = composer(shell) {}
+        model.updateText("Moving day")
+
+        await model.post()
+
+        XCTAssertTrue(model.postFailed)
+        XCTAssertTrue(try StoryStore(database: shell.fixture.database).ownStories().isEmpty)
+    }
+
     func testARefusedPostKeepsTheComposerOpenWithItsContent() async throws {
         let shell = try shell()
         defer { shell.remove() }
