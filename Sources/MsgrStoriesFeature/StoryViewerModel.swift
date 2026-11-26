@@ -350,7 +350,7 @@ public extension StoryViewerModel {
 
     /// More options › Go to chat: closes the viewer and opens the author's 1:1 conversation.
     func goToChat() {
-        guard let author = current?.authorAci else { return }
+        guard !isOwn, let author = current?.authorAci else { return }
         dismiss()
         seams.goToChat(author)
     }

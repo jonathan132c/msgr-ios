@@ -41,10 +41,14 @@ public extension StoryStore {
     /// The unexpired stories of one Stories-tab row, oldest first — `direct-<conversation id>` for one author's direct
     /// stories, `group-<conversation id>` for every member's stories in that group (`StoryListRow.id`). Unknown rows
     /// and a disabled Stories preference read empty. Viewed state is the existing `stories.viewed` column, written only
-    /// by `markViewed`, so the viewer adds no stored format.
+    /// by `markViewed`, so the viewer adds no stored format. MSGR-23.17-IOS: `ownRowID` reads the account's own
+    /// unexpired stories, oldest first like any row (`ownViewerItems`).
     func viewerItems(rowID: String) throws(MsgrStorageError) -> [StoryViewerItem] {
         let now = now()
         return try read { db in
+            if rowID == Self.ownRowID {
+                return try Self.ownViewerItems(db, now: now)
+            }
             let sql: String
             let handle: String
             if rowID.hasPrefix("direct-") {
