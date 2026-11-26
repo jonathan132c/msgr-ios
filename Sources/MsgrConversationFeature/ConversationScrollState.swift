@@ -58,6 +58,12 @@ struct ConversationScrollState: Equatable, Sendable {
     /// end of the messages moving down is a content change to follow like a resize — re-pinned only at the newest
     /// message, never while the finger is down.
     private(set) var isGrowingRows = false
+    /// MSGR-4.30-IOS: the typing row appeared (or changed its copy) at the newest message and has not yet been seen
+    /// whole inside the list (`trailingRowMeasured`): its measured layout keeps re-pinning until it is.
+    private(set) var followsTrailingRow = false
+    /// The typing row's previous overhang while its follow is open; an unchanged one means the scroll stopped
+    /// moving it.
+    private var lastTrailingOverhang: CGFloat?
     /// MSGR-4.29-IOS: the conversation has just opened and nobody has touched the list yet, so every sample that
     /// finds the end of the messages below the viewport is followed (`beginOpenSettle` / `endOpenSettle`).
     private(set) var isSettlingOpen = false
@@ -111,7 +117,9 @@ struct ConversationScrollState: Equatable, Sendable {
             // past the tolerance is the re-pin catching up with a growth that outran it (a loaded simulator lays the
             // growth out faster than the follow scrolls), not the reader leaving: the list stays at its newest message
             // so the rest of the growth is followed. Only a finger (or a dismissal) decides otherwise.
-            let catchingUp = isGrowingRows && !isDragging && !followsWhenHidden && isAtBottom
+            // MSGR-4.30-IOS: the same while the typing row's follow is open — the row's own height (31 pt at
+            // AccessibilityL, plus its gap) can push the end past the tolerance before the follow lands.
+            let catchingUp = (isGrowingRows || followsTrailingRow) && !isDragging && !followsWhenHidden && isAtBottom
             if !catchingUp {
                 isAtBottom = sample.distanceToBottom <= bottomTolerance
             }
@@ -158,6 +166,7 @@ struct ConversationScrollState: Equatable, Sendable {
             isSettlingOpen = false
             dragStartedAtBottom = isAtBottom
             followsWhenHidden = false
+            trailingRowEnded()
             dragStartHeight = last?.viewportHeight
             return .none
         }
@@ -185,6 +194,47 @@ struct ConversationScrollState: Equatable, Sendable {
         isGrowingRows = growing
         guard ended, isAtBottom, !isDragging, !followsWhenHidden, let last,
               last.distanceToBottom > Self.epsilon else { return .none }
+        return .followToBottom
+    }
+
+    /// MSGR-4.30-IOS: the typing row appeared (or its copy changed) under the rows. That grows the content with no
+    /// resize and no entrance, which `observe(_:)` deliberately leaves alone, so the row's bottom (its descenders and
+    /// dots) was left below the list's visible edge, cut off above the composer. A list at its newest message re-pins;
+    /// a reader of history, a finger on the list or a drag's keyboard dismissal (whose did-hide settles) never moves.
+    ///
+    /// The change is signalled before SwiftUI lays the row out, so that first follow can scroll the pre-row layout and
+    /// leave the row below the edge (measured at AccessibilityL on iOS 17.5: the follow ran to its last scroll, the row
+    /// stayed wholly below the list). The follow therefore stays open (`followsTrailingRow`) until the row's own
+    /// measured layout says it is whole, or a re-pin leaves that measurement unchanged (`trailingRowMeasured`), the row
+    /// goes away (`trailingRowEnded`), a finger lands, or the coordinator's bounded window ends it.
+    mutating func trailingRowChanged() -> Action {
+        guard isAtBottom, !isDragging, !followsWhenHidden else { return .none }
+        followsTrailingRow = true
+        lastTrailingOverhang = nil
+        return .followToBottom
+    }
+
+    /// MSGR-4.30-IOS: the typing row went away (a peer's stop, the 15 s expiry, a receive's fade) or its follow's
+    /// window ended. A removed row is never measured again, so without this the follow would outlive it and keep
+    /// treating a pan-less scroll into history as catching up.
+    mutating func trailingRowEnded() {
+        followsTrailingRow = false
+        lastTrailingOverhang = nil
+    }
+
+    /// MSGR-4.30-IOS: the typing row was laid out with its bottom `overhang` points below the list's visible bottom
+    /// edge (≤ 0: wholly inside). While its follow is open a cut row re-pins — each re-pin moves the row, which
+    /// measures again — and the follow closes once the row is whole or a measurement repeats the previous one (the
+    /// scroll stopped moving it). A reader of history, a finger or a drag's keyboard dismissal is never moved.
+    mutating func trailingRowMeasured(overhang: CGFloat) -> Action {
+        guard followsTrailingRow, !isDragging, !followsWhenHidden else { return .none }
+        let previous = lastTrailingOverhang
+        lastTrailingOverhang = overhang
+        let unchanged = previous.map { abs(overhang - $0) <= Self.epsilon } ?? false
+        guard overhang > Self.epsilon, !unchanged else {
+            trailingRowEnded()
+            return .none
+        }
         return .followToBottom
     }
 
