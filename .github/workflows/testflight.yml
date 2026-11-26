@@ -2,7 +2,7 @@
 # archive per app would burn the free tier in about a week). MSGR-17.9-IOS: the nightly runs NO UI tests — its test
 # gate is the unit suite (`unit-tests`: swift build + make test, on that same Mac), and `upload` needs it, so a red unit
 # night uploads nothing; `upload` also needs `release-checks` (the gate's lint, format, Info.plist and extension
-# legs). The full UI suite stays on demand (dispatch "Quality Gate (gantry)", or `make ui-full`).
+# legs) and `release-config` (the gate's .github/testflight tests and check.rb). The full UI suite stays on demand (dispatch "Quality Gate (gantry)", or `make ui-full`).
 # Signing is automatic and cloud-managed through an
 # App Store Connect API key, so the runner holds no certificate or profile — Xcode mints what it needs.
 #
@@ -95,6 +95,21 @@ jobs:
       - name: Notification Service Extension plist + App Group / keychain-group entitlements
         run: sh scripts/check_extension_plist.sh
 
+  # The quality gate's release-config leg (claude-quality-gate.yml), kept here because `upload` no longer calls the
+  # gate: the release-identity, archive-verification and workflow-wiring tests and the exact TestFlight distribution
+  # check. `upload` needs this job, so a dispatched run on any ref uploads nothing unless they pass at that commit.
+  release-config:
+    needs: version
+    if: ${{ needs.version.outputs.mode == 'upload' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test release identity, archive verification and workflow wiring
+        run: python3 -m unittest discover -s .github/testflight -p 'test_*.py'
+      - name: Test exact TestFlight distribution
+        run: ruby .github/testflight/check.rb
+
   # The unsigned Release archive + extension-embedding check (`make archive-run`), needing only `version`: the lane's
   # PR gate leaves this check to the nightly, and `upload` (which repeats it on the signed archive) is skipped on any
   # red unit-test night. archive-run, not archive-check, so a missing xcodegen / xcodebuild fails instead of skipping.
@@ -109,9 +124,9 @@ jobs:
         run: make archive-run
 
   upload:
-    # No status function (always() / cancelled() / failure()): a failed unit-tests or release-checks job leaves this job
-    # skipped, so nothing is uploaded.
-    needs: [version, unit-tests, release-checks]
+    # No status function (always() / cancelled() / failure()): a failed unit-tests, release-checks or release-config
+    # job leaves this job skipped, so nothing is uploaded.
+    needs: [version, unit-tests, release-checks, release-config]
     if: ${{ needs.version.outputs.mode == 'upload' }}
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}

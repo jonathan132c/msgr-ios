@@ -1636,8 +1636,8 @@ AC3 — on failing unit tests no upload is attempted.
 Already proven locally before merge (automated, not this step): `.github/testflight/test_schedule.py` (CI's
 `release-config` job) asserts that no `testflight.yml` job calls the quality gate or runs `xcodebuild test`,
 `ui-tests.py`, a `platform=iOS Simulator` destination or a UI-running `make` target, that a `unit-tests` job runs
-`swift build` and `make test`, that a `release-checks` job runs the gate's lint, format and plist legs, that `upload`
-needs both with no status function in its condition (AC3's dependency graph), that a dispatched quality-gate run
+`swift build` and `make test`, that a `release-checks` job runs the gate's lint, format and plist legs, that a
+`release-config` job runs the `.github/testflight` tests and `check.rb`, that `upload` needs all three with no status function in its condition (AC3's dependency graph), that a dispatched quality-gate run
 still selects the full UI suite, and that `testflight.yml` is the only scheduled workflow — each assertion proven able to go red on a mutated copy. `test_version.py` asserts the
 "Upload to TestFlight" step logs `Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight` after
 `-exportArchive`, from the upload attempt's planned identity. A dispatched run performs a REAL TestFlight upload.
@@ -1655,11 +1655,12 @@ still selects the full UI suite, and that `testflight.yml` is the only scheduled
 
 **Expected observation**
 
-- Step 4 lists exactly `version`, `unit-tests`, `release-checks`, `archive-check`, `upload`, `distribute` (no
+- Step 4 lists exactly `version`, `unit-tests`, `release-checks`, `release-config`, `archive-check`, `upload`,
+  `distribute` (no
   `regression / …` or simulator job), each `success`.
 - Step 5: the UI count is `0`; the unit suite's `Executed … tests, with 0 failures` line is from `unit-tests`; one
   `Uploaded build <run>.<attempt> (version <epoch>.<run>.<attempt>) to TestFlight` line from `upload`.
-- AC3 needs no forced failure: `upload`'s `needs: [version, unit-tests, release-checks]` is the dependency graph the criterion accepts.
+- AC3 needs no forced failure: `upload`'s `needs: [version, unit-tests, release-checks, release-config]` is the dependency graph the criterion accepts.
 
 **Recorded evidence** (a blank field means not observed, never passed)
 

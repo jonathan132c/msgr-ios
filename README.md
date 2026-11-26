@@ -100,7 +100,8 @@ that rule's regression assertion: it needs no SwiftFormat, flags a member chain 
 (`scripts/ci/fixtures/format-portability/`).
 Since MSGR-17.9-IOS the scheduled nightly (`.github/workflows/testflight.yml`) runs NO UI tests: its test gate is
 the unit suite (`unit-tests`: `swift build` + `make test`), which the TestFlight upload needs together with the
-gate's non-UI lint, format and Info.plist legs (`release-checks`), and it is the only
+gate's non-UI lint, format and Info.plist legs (`release-checks`) and its `.github/testflight` tests and
+`check.rb` (`release-config`), and it is the only
 scheduled workflow (`.github/testflight/test_schedule.py`, CI's `release-config` job). The full UI suite runs on
 demand: dispatch "Quality Gate (gantry)" (full UI mode) or `make ui-full` locally; the post-publication check is
 "MSGR-17.9-IOS" in `docs/manual-tests.md`.

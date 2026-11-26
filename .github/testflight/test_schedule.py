@@ -4,7 +4,8 @@ The scheduled run of testflight.yml is the nightly on `main`. Since MSGR-17.9-IO
 the quality gate (whose simulator job runs XCUITest in full mode for any non-PR event), no step runs `xcodebuild
 test`, `ui-tests.py`, a simulator destination or a UI-running `make` target, and no other workflow carries a
 `schedule:` trigger. Its test gate is the unit suite (`unit-tests`: `swift build` + `make test`) and the quality gate's
-non-UI security legs (`release-checks`), both of which `upload` needs with no status function in its condition. The
+non-UI security legs (`release-checks`) and its release-config leg (`release-config`: this directory's tests and
+check.rb), all of which `upload` needs with no status function in its condition. The
 full UI suite stays reachable on demand: a dispatched quality-gate run selects full mode. The quality-gate pins the
 deleted test_ui_nightly.py held live on here too: the aggregate `build` job needs every other gate job, the simulator
 leg writes its producer receipt and uploads it as `ui-regression-receipt-*` with `if: always()`, and ui-tests.py
@@ -38,6 +39,8 @@ STATUS_FUNCTION = re.compile(r"\b(always|cancelled|failure|success)\s*\(")
 RELEASE_LEGS = ("swiftlint lint --strict", "bash scripts/lint-selftest.sh", "make format-check",
                 "make format-portability", "sh scripts/check_info_plist.sh App/Info.plist",
                 "sh scripts/check_extension_plist.sh")
+# The quality gate's release-config leg (release identity, workflow wiring, TestFlight distribution) `upload` needs.
+RELEASE_CONFIG_LEGS = ("unittest discover -s .github/testflight", "ruby .github/testflight/check.rb")
 GATE = WORKFLOWS / "claude-quality-gate.yml"
 # The dispatched (non-PR) gate run is where the full UI suite now lives.
 FULL_MODE = "${{ github.event_name == 'pull_request' && 'focused' || 'full' }}"
@@ -107,9 +110,11 @@ def nightly_problems(nightly, others):
         problems.append("no unit-tests job running `swift build` and `make test`")
     checks = " ".join(step.get("run", "") for step in (jobs.get("release-checks") or {}).get("steps") or [])
     problems += [f"release-checks does not run {leg!r}" for leg in RELEASE_LEGS if leg not in checks]
+    config = " ".join(step.get("run", "") for step in (jobs.get("release-config") or {}).get("steps") or [])
+    problems += [f"release-config does not run {leg!r}" for leg in RELEASE_CONFIG_LEGS if leg not in config]
     upload = jobs.get("upload") or {}
     needs = upload.get("needs") or []
-    for job in ("unit-tests", "release-checks"):
+    for job in ("unit-tests", "release-checks", "release-config"):
         if job not in ([needs] if isinstance(needs, str) else needs):
             problems.append(f"upload does not need {job}")
     if STATUS_FUNCTION.search(str(upload.get("if", ""))):
@@ -254,11 +259,22 @@ class UnitOnlyNightly(unittest.TestCase):
         def second_scheduled_workflow(_, others):
             others["ui-regression-nightly.yml"] = {"on": {"schedule": [{"cron": "11 7 * * *"}]}, "jobs": {}}
 
+        def no_release_config(jobs, _):
+            jobs.pop("release-config")
+
+        def release_config_skips_check_rb(jobs, _):
+            jobs["release-config"]["steps"] = [
+                s for s in jobs["release-config"]["steps"] if "check.rb" not in s.get("run", "")]
+
+        def upload_ignores_release_config(jobs, _):
+            jobs["upload"]["needs"] = ["version", "unit-tests", "release-checks"]
+
         for change in (gate_call, xcodebuild_test, ui_selector, simulator_destination, no_unit_job,
                        unit_job_skips_tests, upload_ignores_units, upload_always, upload_not_cancelled,
                        upload_failure_or_success, make_ui_full, make_uitest_with_vars, make_gate,
                        test_without_building, no_release_checks, release_checks_skip_plist,
-                       release_checks_skip_lint, upload_ignores_release_checks, second_scheduled_workflow):
+                       release_checks_skip_lint, upload_ignores_release_checks, second_scheduled_workflow,
+                       no_release_config, release_config_skips_check_rb, upload_ignores_release_config):
             with self.subTest(change=change.__name__):
                 self.assertNotEqual(mutated(change), [])
 
