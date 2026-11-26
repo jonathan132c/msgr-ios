@@ -27,7 +27,7 @@
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button("Camera", systemImage: "camera") { showsCamera = true }
                 }
-                Button("File", systemImage: "doc") { showsFiles = true }
+                Button("File", systemImage: "doc", action: chooseFile)
             } label: {
                 label()
             }
@@ -56,6 +56,18 @@
                 guard case let .success(url) = result else { return }
                 pickFile(url)
             }
+        }
+
+        /// Presents the file importer — or, in a DEBUG UI-test launch that installed one, picks
+        /// `AttachmentMenuUITestPick.file` directly.
+        private func chooseFile() {
+            #if DEBUG
+                if let fixture = AttachmentMenuUITestPick.file {
+                    model.pickAttachment(fixture)
+                    return
+                }
+            #endif
+            showsFiles = true
         }
 
         private func pickLibrary(_ item: PhotosPickerItem) async {

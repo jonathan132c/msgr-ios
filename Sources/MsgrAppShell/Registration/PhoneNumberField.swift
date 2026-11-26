@@ -25,10 +25,11 @@ import SwiftUI
             field.accessibilityIdentifier = "registration-number-field"
             field.attributedPlaceholder = NSAttributedString(
                 string: "+1 (555) 010-1234",
-                attributes: [.foregroundColor: UIColor(MsgrColor.muted)]
+                attributes: [.foregroundColor: MsgrColor.dynamicUIColor(MsgrColor.muted)]
             )
-            field.textColor = UIColor(MsgrColor.text)
-            field.tintColor = UIColor(MsgrColor.accent)
+            // MSGR-25.4-IOS: trait-resolved colors, so the field follows a live light / dark switch.
+            field.textColor = MsgrColor.dynamicUIColor(MsgrColor.text)
+            field.tintColor = MsgrColor.dynamicUIColor(MsgrColor.accent)
             field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             return field
         }

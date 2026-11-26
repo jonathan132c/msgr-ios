@@ -97,7 +97,7 @@ public struct ShellView: View {
         TabBarStyle.install()
         #if DEBUG
             UITestOpenURLProbe.installIfUITestLaunch()
-            UITestLaunchMode.installReduceMotionOverride()
+            UITestLaunchMode.installStaticOverrides()
         #endif
         let route = DeliveryHub.lifecycle.isForeground ? environment.launchState() : .unavailable
         _route = State(initialValue: route)
@@ -238,7 +238,7 @@ public struct ShellView: View {
         .uiTestNotificationTap()
         .uiTestNotificationBanner()
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(MsgrAppearance.resolvedScheme(for: ShellView.launchAppearanceChoice()))
     }
 
     /// Retry only an unreadable launch, never replace a live account or interrupt registration.

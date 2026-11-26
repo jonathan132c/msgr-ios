@@ -274,7 +274,7 @@ final class ChatRowTypingTests: XCTestCase {
         XCTAssertEqual(ChatListStyle.typingText, MsgrColor.accent)
         XCTAssertEqual(ChatListStyle.typingDot, MsgrColor.accent)
         // The accent resolves to the design's #C8F169.
-        let accent = ChatListStyle.typingText.resolve(in: EnvironmentValues())
+        let accent = ChatListStyle.typingText.resolve(in: MsgrAppearance.environment(.dark))
         XCTAssertEqual(accent.red, Float(0xC8) / 255, accuracy: 0.5 / 255)
         XCTAssertEqual(accent.green, Float(0xF1) / 255, accuracy: 0.5 / 255)
         XCTAssertEqual(accent.blue, Float(0x69) / 255, accuracy: 0.5 / 255)

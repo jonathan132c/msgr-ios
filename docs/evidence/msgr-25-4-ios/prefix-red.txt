@@ -1,0 +1,16 @@
+MSGR-25.4-IOS pre-fix red (token layer), recorded before the palette change.
+
+Tree: the worktree off origin/main with ONLY Package.swift's MsgrDesignTests target and
+Tests/MsgrDesignTests/TokensAppearanceTests.swift (testBackgroundResolvesDifferentlyUnderLightAndDarkTraits) added.
+Command: swift test --filter MsgrDesignTests (through the lane's test_lifecycle.py wrapper)
+
+Test Case '-[MsgrDesignTests.TokensAppearanceTests testBackgroundResolvesDifferentlyUnderLightAndDarkTraits]' started.
+TokensAppearanceTests.swift:11: error: -[MsgrDesignTests.TokensAppearanceTests testBackgroundResolvesDifferentlyUnderLightAndDarkTraits] : XCTAssertNotEqual failed: ("987925") is equal to ("987925") - background must have a light variant
+Executed 1 test, with 1 failure (0 unexpected)
+
+987925 = 0x0F1315: the static dark-only background resolved identically under the light and the dark appearance.
+With the change the same test passes (light 0xF6F7F4, dark 0x0F1315).
+
+Not yet recorded: the simulator-side pre-fix red (AppearanceUITests against ShellView's forced
+`.preferredColorScheme(.dark)` and TabBarStyle's one-shot UIColor snapshots). It needs a device-resource run of the
+UI suites on a pre-fix tree copy; see docs/msgr-25-4-ios-appearance-proof.md.

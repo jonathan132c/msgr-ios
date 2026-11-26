@@ -4,44 +4,57 @@ import SwiftUI
 #endif
 
 /// The msgr palette. Hex values are the design source of truth; nothing outside this file spells a color.
+///
+/// MSGR-25.4-IOS: every surface, text and control token has a light and a dark variant (`Color(lightHex:darkHex:)`),
+/// resolved by the appearance it is drawn in. Each `darkHex` is the pre-ticket dark-only value, byte for byte (the
+/// design/msgr/*.dc.html artboards). No light artboard exists, so each `lightHex` cites MSGR-25.4-IOS as its design
+/// source: chosen so text and controls stay legible (at least 4.5:1 against the surfaces they sit on, pinned by
+/// TokensAppearanceTests); a design pass may adjust them. Deliberately appearance-independent: the call screen's dark
+/// stage (`callBackground`, `callCaption`), the story viewer's (`storyStage`, `storyChrome`), the scrims and shadows,
+/// and the text-story backgrounds (wire-carried content colors).
 public enum MsgrColor {
-    public static let background = Color(hex: 0x0F1315)
-    public static let surface = Color(hex: 0x171C1F)
-    public static let surface2 = Color(hex: 0x1F262A)
-    public static let border = Color(hex: 0x2A3338)
-    public static let text = Color(hex: 0xEEF1EC)
-    public static let muted = Color(hex: 0x9BA7A6)
-    public static let accent = Color(hex: 0xC8F169)
-    public static let onAccent = Color(hex: 0x111A00)
-    public static let warn = Color(hex: 0xFFB199)
+    public static let background = Color(lightHex: 0xF6F7F4, darkHex: 0x0F1315)
+    public static let surface = Color(lightHex: 0xFFFFFF, darkHex: 0x171C1F)
+    public static let surface2 = Color(lightHex: 0xEBEEE9, darkHex: 0x1F262A)
+    public static let border = Color(lightHex: 0xD5DBD6, darkHex: 0x2A3338)
+    public static let text = Color(lightHex: 0x0F1315, darkHex: 0xEEF1EC)
+    public static let muted = Color(lightHex: 0x5C6767, darkHex: 0x9BA7A6)
+    /// Light: a deep moss, since the dark palette's lime is illegible as text on a light surface.
+    public static let accent = Color(lightHex: 0x3F6B0A, darkHex: 0xC8F169)
+    public static let onAccent = Color(lightHex: 0xFFFFFF, darkHex: 0x111A00)
+    public static let warn = Color(lightHex: 0xB23B1A, darkHex: 0xFFB199)
     /// The outgoing bubble's status line ("14:02 · Read") on `accent` (design/msgr/Conversation.dc.html, `#2E3D0A`).
-    public static let onAccentMuted = Color(hex: 0x2E3D0A)
+    public static let onAccentMuted = Color(lightHex: 0xD8E8BC, darkHex: 0x2E3D0A)
     /// The quoted-reply block inside an outgoing bubble: `onAccent` at 12 % over `accent`
     /// (design/msgr/Conversation.dc.html, `rgba(17,26,0,0.12)`).
-    public static let quoteOnAccent = Color(hex: 0x111A00).opacity(0.12)
+    public static let quoteOnAccent = Color(
+        light: Color(hex: 0xFFFFFF).opacity(0.18),
+        dark: Color(hex: 0x111A00).opacity(0.12)
+    )
     /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's
     /// `#4A565B`); the played portion is `accent`.
-    public static let waveformRest = Color(hex: 0x4A565B)
+    public static let waveformRest = Color(lightHex: 0xB3BCBC, darkHex: 0x4A565B)
     /// The Username screen's warning panel behind `warn` text (design/msgr/Username.dc.html, `#2A1A14`).
-    public static let warnSurface = Color(hex: 0x2A1A14)
+    public static let warnSurface = Color(lightHex: 0xFBE6DE, darkHex: 0x2A1A14)
     /// No fill: an unselected Timer row and an empty radio (design/msgr/Timer.dc.html, `transparent`).
     public static let transparent = Color.clear
     /// The Timer screen's selected radio row fill (design/msgr/Timer.dc.html, `#1F2A14`).
-    public static let timerSelectedFill = Color(hex: 0x1F2A14)
+    public static let timerSelectedFill = Color(lightHex: 0xE3EED3, darkHex: 0x1F2A14)
     /// The Timer screen's unselected radio ring (design/msgr/Timer.dc.html, `2px solid #4A565B`).
-    public static let timerInactiveRing = Color(hex: 0x4A565B)
+    public static let timerInactiveRing = Color(lightHex: 0xA0AAAA, darkHex: 0x4A565B)
     /// The Group info screen's destructive Leave group button fill, under `warn` text (design/msgr/Group.dc.html,
     /// `#3A1F18`).
-    public static let dangerSurface = Color(hex: 0x3A1F18)
-    /// The call screen's backdrop (design/msgr/Call.dc.html, `#0A0D0E`), darker than `background`.
+    public static let dangerSurface = Color(lightHex: 0xF8DACF, darkHex: 0x3A1F18)
+    /// The call screen's backdrop (design/msgr/Call.dc.html, `#0A0D0E`), darker than `background`. Always dark: the
+    /// call screen is a dark stage in both appearances.
     public static let callBackground = Color(hex: 0x0A0D0E)
     /// A call tile's caption chip ("Camera off", the peer name): `callBackground` at 70 % (Call.dc.html,
-    /// `rgba(10,13,14,0.7)`).
+    /// `rgba(10,13,14,0.7)`). Always dark, like `callBackground`.
     public static let callCaption = Color(hex: 0x0A0D0E).opacity(0.7)
-    /// Text on a `warn` fill: the call screen's End button (Call.dc.html, `#2A120A`).
-    public static let onWarn = Color(hex: 0x2A120A)
+    /// Text on a `warn` fill: the call screen's End button (Call.dc.html, `#2A120A`), the Delete folder button.
+    public static let onWarn = Color(lightHex: 0xFFFFFF, darkHex: 0x2A120A)
     /// A user folder's drag-to-reorder handle on the Chat folders screen (design/msgr/Folders.dc.html, `#4A565B`).
-    public static let reorderHandle = Color(hex: 0x4A565B)
+    public static let reorderHandle = Color(lightHex: 0xA0AAAA, darkHex: 0x4A565B)
     /// The dimmed backdrop behind a bottom sheet: Delete folder's (design/msgr/Folders.dc.html, `rgba(5,7,8,0.7)`).
     public static let scrim = Color(hex: 0x050708).opacity(0.7)
     /// The lighter dim behind the folder chip's options menu (design/msgr/FolderMenu.dc.html, `rgba(5,7,8,0.6)`).
@@ -52,17 +65,27 @@ public enum MsgrColor {
     public static let inAppBannerShadow = Color(hex: 0x000000).opacity(0.45)
     /// The highlight ring around a folder chip while its menu is open: `accent` at 45 % (FolderMenu.dc.html,
     /// `box-shadow: 0 0 0 4px rgba(200,241,105,0.45)`).
-    public static let chipRing = Color(hex: 0xC8F169).opacity(0.45)
+    public static let chipRing = Color(
+        light: Color(hex: 0x3F6B0A).opacity(0.45),
+        dark: Color(hex: 0xC8F169).opacity(0.45)
+    )
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the
     /// artboard's order: lime on moss, text on `surface2`, `warn` on rust, sky on navy, lilac on plum. A conversation
-    /// picks one by a stable hash of its id, so the same chat keeps its tint across launches.
+    /// picks one by a stable hash of its id, so the same chat keeps its tint across launches. MSGR-25.4-IOS: the light
+    /// variants invert each pair (a pale fill under a deep foreground).
     public static let avatarTints: [MsgrAvatarTint] = [
-        MsgrAvatarTint(background: Color(hex: 0x2B3A1C), foreground: accent),
+        MsgrAvatarTint(background: Color(lightHex: 0xDDEBC8, darkHex: 0x2B3A1C), foreground: accent),
         MsgrAvatarTint(background: surface2, foreground: text),
-        MsgrAvatarTint(background: Color(hex: 0x3A2A1C), foreground: warn),
-        MsgrAvatarTint(background: Color(hex: 0x1C2F3A), foreground: Color(hex: 0x9BD3F5)),
-        MsgrAvatarTint(background: Color(hex: 0x2E1F3A), foreground: Color(hex: 0xD8B4F5)),
+        MsgrAvatarTint(background: Color(lightHex: 0xF6E2D3, darkHex: 0x3A2A1C), foreground: warn),
+        MsgrAvatarTint(
+            background: Color(lightHex: 0xD5E8F4, darkHex: 0x1C2F3A),
+            foreground: Color(lightHex: 0x1F5F8B, darkHex: 0x9BD3F5)
+        ),
+        MsgrAvatarTint(
+            background: Color(lightHex: 0xE9DCF5, darkHex: 0x2E1F3A),
+            foreground: Color(lightHex: 0x6B3FA0, darkHex: 0xD8B4F5)
+        ),
     ]
 
     /// The story viewer is always dark (design/msgr/StoryViewer.dc.html, `background: #000; color: #fff`).
@@ -349,49 +372,4 @@ public enum MsgrMetric {
     public static let switchKnobSize: CGFloat = 22
     /// The msgr wordmark on the app-lock screen and the app-switcher shield (Bricolage 700).
     public static let wordmarkSize: CGFloat = 40
-
-    // MARK: Username (design/msgr/Username.dc.html)
-
-    /// Gap between the Username screen's blocks (the artboard's column `gap: 16px`).
-    public static let usernameScreenGap: CGFloat = 16
-    /// Gap between the Your username label, the field and the explanation (`gap: 6px`).
-    public static let usernameFieldLabelGap: CGFloat = 6
-    /// Height of the username field.
-    public static let usernameFieldHeight: CGFloat = 56
-    /// Corner radius of the username field (and of the warning panel, which shares it).
-    public static let usernameFieldCornerRadius: CGFloat = 16
-    /// Horizontal padding inside the username field.
-    public static let usernameFieldPadding: CGFloat = 16
-    /// The field's nickname and suffix (JetBrains Mono 500).
-    public static let usernameFieldTextSize: CGFloat = 18
-    /// Corner radius of the accent card holding the QR code and link.
-    public static let usernameCardCornerRadius: CGFloat = 24
-    /// Padding inside the accent card.
-    public static let usernameCardPadding: CGFloat = 20
-    /// Gap between the card's QR tile, link line and buttons.
-    public static let usernameCardGap: CGFloat = 14
-    /// Side of the QR tile.
-    public static let usernameQRSize: CGFloat = 168
-    /// Corner radius of the QR tile.
-    public static let usernameQRCornerRadius: CGFloat = 16
-    /// Inset between the QR tile's edge and the symbol (the artboard's finder squares sit 14 px in).
-    public static let usernameQRInset: CGFloat = 14
-    /// The card's link line (JetBrains Mono 500).
-    public static let usernameLinkSize: CGFloat = 14
-    /// Gap between the card's Share link and Copy buttons.
-    public static let usernameCardButtonGap: CGFloat = 8
-    /// Corner radius of the card's buttons.
-    public static let usernameCardButtonCornerRadius: CGFloat = 14
-    /// Padding inside the warning panel.
-    public static let usernameWarningPadding: CGFloat = 14
-    /// Gap between the warning panel's icon and its text.
-    public static let usernameWarningGap: CGFloat = 12
-    /// The warning panel's text.
-    public static let usernameWarningTextSize: CGFloat = 14
-    /// Height of the footer's Reset link and QR code and Delete username buttons.
-    public static let usernameFooterButtonHeight: CGFloat = 48
-    /// Corner radius of the footer buttons.
-    public static let usernameFooterButtonCornerRadius: CGFloat = 16
-    /// Gap between the footer buttons.
-    public static let usernameFooterGap: CGFloat = 4
 }

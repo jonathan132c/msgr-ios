@@ -1,0 +1,115 @@
+{
+  "devices" : [
+    {
+      "architecture" : "arm64",
+      "deviceId" : "B53DC168-2E80-4DA4-8049-9363459CBEF2",
+      "deviceName" : "iPhone 15",
+      "modelName" : "iPhone 15",
+      "osBuildNumber" : "21F79",
+      "osVersion" : "17.5",
+      "platform" : "iOS Simulator"
+    }
+  ],
+  "testNodes" : [
+    {
+      "children" : [
+        {
+          "children" : [
+            {
+              "children" : [
+                {
+                  "duration" : "28s",
+                  "durationInSeconds" : 28.655763030052185,
+                  "name" : "testExistingStoreRelaunchedUnderLightSystemAppearanceRendersLight()",
+                  "nodeIdentifier" : "AppearanceUITests/testExistingStoreRelaunchedUnderLightSystemAppearanceRendersLight()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceUITests/testExistingStoreRelaunchedUnderLightSystemAppearanceRendersLight",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "20s",
+                  "durationInSeconds" : 20.2149178981781,
+                  "name" : "testFreshLaunchUnderDarkSystemAppearanceRendersDark()",
+                  "nodeIdentifier" : "AppearanceUITests/testFreshLaunchUnderDarkSystemAppearanceRendersDark()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceUITests/testFreshLaunchUnderDarkSystemAppearanceRendersDark",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "18s",
+                  "durationInSeconds" : 18.78660798072815,
+                  "name" : "testFreshLaunchUnderLightSystemAppearanceRendersLight()",
+                  "nodeIdentifier" : "AppearanceUITests/testFreshLaunchUnderLightSystemAppearanceRendersLight()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceUITests/testFreshLaunchUnderLightSystemAppearanceRendersLight",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "26s",
+                  "durationInSeconds" : 26.88255500793457,
+                  "name" : "testMidSessionAppearanceToggleSwitchesThemeLive()",
+                  "nodeIdentifier" : "AppearanceUITests/testMidSessionAppearanceToggleSwitchesThemeLive()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceUITests/testMidSessionAppearanceToggleSwitchesThemeLive",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "AppearanceUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            },
+            {
+              "children" : [
+                {
+                  "duration" : "24s",
+                  "durationInSeconds" : 24.950273990631104,
+                  "name" : "testLightModeFolderMenuAndDeleteFolderShowLight()",
+                  "nodeIdentifier" : "AppearanceWalkthroughUITests/testLightModeFolderMenuAndDeleteFolderShowLight()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceWalkthroughUITests/testLightModeFolderMenuAndDeleteFolderShowLight",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "12s",
+                  "durationInSeconds" : 12.159068942070007,
+                  "name" : "testLightModeInAppBannerShowsLight()",
+                  "nodeIdentifier" : "AppearanceWalkthroughUITests/testLightModeInAppBannerShowsLight()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceWalkthroughUITests/testLightModeInAppBannerShowsLight",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                },
+                {
+                  "duration" : "58s",
+                  "durationInSeconds" : 58.1483850479126,
+                  "name" : "testLightModeWalkthroughShowsLightSurfaces()",
+                  "nodeIdentifier" : "AppearanceWalkthroughUITests/testLightModeWalkthroughShowsLightSurfaces()",
+                  "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceWalkthroughUITests/testLightModeWalkthroughShowsLightSurfaces",
+                  "nodeType" : "Test Case",
+                  "result" : "Passed"
+                }
+              ],
+              "name" : "AppearanceWalkthroughUITests",
+              "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests/AppearanceWalkthroughUITests",
+              "nodeType" : "Test Suite",
+              "result" : "Passed"
+            }
+          ],
+          "name" : "MsgrUITests",
+          "nodeIdentifierURL" : "test://com.apple.xcode/Msgr/MsgrUITests",
+          "nodeType" : "UI test bundle",
+          "result" : "Passed"
+        }
+      ],
+      "name" : "Msgr",
+      "nodeType" : "Test Plan",
+      "result" : "Passed"
+    }
+  ],
+  "testPlanConfigurations" : [
+    {
+      "configurationId" : "1",
+      "configurationName" : "Test Scheme Action"
+    }
+  ]
+}

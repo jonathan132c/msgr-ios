@@ -13,7 +13,7 @@ final class ChatListStyleTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let resolved = color.resolve(in: EnvironmentValues())
+        let resolved = color.resolve(in: MsgrAppearance.environment(.dark))
         let expected = [(hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF].map { Float($0) / 255 }
         let actual = [resolved.red, resolved.green, resolved.blue]
         for (channel, (want, got)) in zip(["red", "green", "blue"], zip(expected, actual)) {
@@ -89,7 +89,8 @@ final class ChatListStyleTests: XCTestCase {
     }
 
     private func assertOpacity(_ color: Color, _ opacity: Float, _ role: String, line: UInt = #line) {
-        XCTAssertEqual(color.resolve(in: EnvironmentValues()).opacity, opacity, accuracy: 0.01, role, line: line)
+        let resolved = color.resolve(in: MsgrAppearance.environment(.dark))
+        XCTAssertEqual(resolved.opacity, opacity, accuracy: 0.01, role, line: line)
     }
 
     func testAvatarTintsAreTheArtboardPairs() {

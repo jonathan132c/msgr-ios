@@ -67,7 +67,7 @@ final class ChatFoldersPresenterTests: XCTestCase {
         assertColor(ChatListStyle.foldersUndo, 0xC8F169, "Undo")
         assertColor(ChatListStyle.foldersSheetScrim, 0x050708, "scrim")
         XCTAssertEqual(
-            ChatListStyle.foldersSheetScrim.resolve(in: EnvironmentValues()).opacity,
+            ChatListStyle.foldersSheetScrim.resolve(in: MsgrAppearance.environment(.dark)).opacity,
             0.7,
             accuracy: 0.01,
             "scrim opacity"
@@ -186,7 +186,7 @@ final class ChatFoldersPresenterTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let resolved = color.resolve(in: EnvironmentValues())
+        let resolved = color.resolve(in: MsgrAppearance.environment(.dark))
         let expected = [(hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF].map { Float($0) / 255 }
         let actual = [resolved.red, resolved.green, resolved.blue]
         for (channel, (want, got)) in zip(["red", "green", "blue"], zip(expected, actual)) {

@@ -263,7 +263,7 @@ private struct SaveFailed: Error {}
 
 final class TimerStyleTests: XCTestCase {
     private func assertColor(_ color: Color, _ hex: UInt32, _ role: String, line: UInt = #line) {
-        let resolved = color.resolve(in: EnvironmentValues())
+        let resolved = color.resolve(in: MsgrAppearance.environment(.dark))
         let expected = [(hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF].map { Float($0) / 255 }
         for (want, got) in zip(expected, [resolved.red, resolved.green, resolved.blue]) {
             XCTAssertEqual(got, want, accuracy: 0.5 / 255, role, line: line)
@@ -280,8 +280,8 @@ final class TimerStyleTests: XCTestCase {
 
     func testOtherRowsHaveTheInactiveRingAndNoFill() {
         assertColor(TimerStyle.ring(isSelected: false), 0x4A565B, "inactive ring")
-        XCTAssertEqual(TimerStyle.rowFill(isSelected: false).resolve(in: EnvironmentValues()).opacity, 0)
-        XCTAssertEqual(TimerStyle.dot(isSelected: false).resolve(in: EnvironmentValues()).opacity, 0)
+        XCTAssertEqual(TimerStyle.rowFill(isSelected: false).resolve(in: MsgrAppearance.environment(.dark)).opacity, 0)
+        XCTAssertEqual(TimerStyle.dot(isSelected: false).resolve(in: MsgrAppearance.environment(.dark)).opacity, 0)
     }
 
     func testTheArtboardsMetrics() {
