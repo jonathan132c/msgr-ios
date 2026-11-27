@@ -20,16 +20,30 @@ struct MessageContextMenu: View {
     let row: ConversationRow
     let actions: MessageMenuActions
 
+    /// The quick row laid out as palettes of `ConversationStyle.quickReactionsPerPalette` (MSGR-5.24-IOS): the system
+    /// palette splits the menu's width evenly between its cells, so six enlarged emoji in one row got 38.67 pt each;
+    /// two rows of three keep every cell wider than the 44 pt touch target, in the presenter's order.
+    static let quickReactionRows: [[String]] = stride(
+        from: 0,
+        to: ConversationPresenter.quickReactions.count,
+        by: ConversationStyle.quickReactionsPerPalette
+    ).map { start in
+        let end = min(start + ConversationStyle.quickReactionsPerPalette, ConversationPresenter.quickReactions.count)
+        return Array(ConversationPresenter.quickReactions[start ..< end])
+    }
+
     var body: some View {
-        ControlGroup {
-            ForEach(ConversationPresenter.quickReactions, id: \.self) { emoji in
-                Button(emoji) { actions.react(emoji) }
-                    .accessibilityLabel("React \(emoji)")
-                    .accessibilityIdentifier("message-react-\(emoji)")
+        ForEach(Self.quickReactionRows, id: \.self) { emojiRow in
+            ControlGroup {
+                ForEach(emojiRow, id: \.self) { emoji in
+                    Button { actions.react(emoji) } label: { QuickReactionLabel(emoji: emoji) }
+                        .accessibilityLabel("React \(emoji)")
+                        .accessibilityIdentifier("message-react-\(emoji)")
+                }
             }
+            .controlGroupStyle(.palette)
+            .menuActionDismissBehavior(.enabled)
         }
-        .controlGroupStyle(.palette)
-        .menuActionDismissBehavior(.enabled)
         Button(action: actions.more) { Label("More reactions", systemImage: "face.smiling") }
             .accessibilityIdentifier("message-menu-more")
         Button(action: actions.reply) { Label("Reply", systemImage: "arrowshape.turn.up.left") }
