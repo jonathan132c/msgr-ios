@@ -39,6 +39,38 @@ function in its condition, so a red unit-test, release-check or release-config n
 logs `Uploaded build <build> (version <version>) to TestFlight` after the export completes.
 `.github/testflight/test_schedule.py` and `test_version.py` pin this graph.
 
+## Release notes (What to Test, MSGR-26.1-IOS)
+
+`distribute` checks out the full history (`fetch-depth: 0`). Its "Derive release notes for this build" step then runs
+`python3 .github/testflight/release_notes.py derive`, which writes `RELEASE_NOTES` to `$GITHUB_ENV`. `fastlane
+external` passes that text to `upload_to_testflight(changelog:)` as the build's What to Test. The step needs
+`actions: read`, and only `distribute` gets it, with `contents` kept at read. No job was added and no `needs` changed.
+
+- **Previous build marker.** This is the most recent earlier run of this workflow whose `upload` job succeeded, in any
+  attempt. It is never just run N-1: a red night uploads nothing, and a distribute-mode dispatch only redistributes.
+  The tool looks back at most 500 runs.
+- **Bullets.** The notes get one `- <subject>` line per first-parent commit in `<marker>..HEAD`, oldest first. On `main`
+  each such commit is a squash-merged PR title. The header names the build and the marker commit.
+- **Nothing changed.** If the range is empty, the notes say `No changes since the previously uploaded build (<sha>).`
+  They are never left empty.
+- **Cannot be derived.** If there is no previous upload, the Actions API cannot be read, or the marker commit is not in
+  this build's history, the notes say `Release notes could not be derived: <reason>.`
+- **TestFlight's 4000-character limit.** A longer list is cut at a whole bullet and ends with
+  `... list truncated (N more changes)`.
+- **Distribute mode.** A redistributed `<run>.<attempt>` build gets the changes of the run that uploaded it (that
+  run's commit is the end of the range). A legacy integer build, or a build whose run did not upload, gets the
+  could-not-derive line.
+- **Fail loudly.** The lane refuses a missing or blank `RELEASE_NOTES` (`Missing RELEASE_NOTES`) and one over 4000
+  characters. It never submits empty notes.
+- **Known limitation.** Rerunning a whole workflow whose earlier attempt already uploaded lists the changes since the
+  previous run that uploaded. It does not treat that earlier attempt as the previous build.
+
+The step always prints the exact text it set to the `distribute` log, under `TestFlight What to Test notes for this
+build:`. Checking a live run is a post-publication observation, done after a nightly or dispatched run: read that log
+section, and compare it with the build's What to Test field in App Store Connect. `test_release_notes.py` and
+`check.rb` pin everything up to the string handed to fastlane. The live steps for both acceptance criteria are in
+docs/manual-tests.md ("MSGR-26.1-IOS — AC1" and "MSGR-26.1-IOS — AC2") and are pending until someone runs them.
+
 Local release checks (also required in pull-request CI):
 
 ```sh

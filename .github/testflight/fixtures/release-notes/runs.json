@@ -1,0 +1,21 @@
+{
+  "_comment": "MSGR-26.1-IOS: testflight.yml runs as the GitHub Actions API lists them (newest first) and each run's jobs across all attempts. 25 is the current run; 24 was a red night (upload skipped); 23 a distribute-mode dispatch (upload skipped, distribute succeeded); 22 uploaded on its second attempt; 21 uploaded.",
+  "runs": [
+    {"id": 905, "run_number": 25, "head_sha": "25aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"id": 904, "run_number": 24, "head_sha": "24aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"id": 903, "run_number": 23, "head_sha": "23aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"id": 902, "run_number": 22, "head_sha": "22aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"id": 901, "run_number": 21, "head_sha": "21aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+  ],
+  "jobs": {
+    "905": [{"name": "version", "conclusion": "success"}, {"name": "upload", "conclusion": "success"},
+            {"name": "distribute", "conclusion": null}],
+    "904": [{"name": "version", "conclusion": "success"}, {"name": "unit-tests", "conclusion": "failure"},
+            {"name": "upload", "conclusion": "skipped"}, {"name": "distribute", "conclusion": "skipped"}],
+    "903": [{"name": "version", "conclusion": "success"}, {"name": "upload", "conclusion": "skipped"},
+            {"name": "distribute", "conclusion": "success"}],
+    "902": [{"name": "upload", "conclusion": "failure"}, {"name": "upload", "conclusion": "success"},
+            {"name": "distribute", "conclusion": "success"}],
+    "901": [{"name": "upload", "conclusion": "success"}, {"name": "distribute", "conclusion": "success"}]
+  }
+}
