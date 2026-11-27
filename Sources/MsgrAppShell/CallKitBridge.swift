@@ -277,10 +277,11 @@ extension CallKitBridge {
             // Only calls this device placed (`.outgoing`) are started; the system cannot place one on its own.
             return callIds[uuid] != nil
         case let .answer(uuid):
+            guard callIds[uuid] != nil || placeholder?.uuid == uuid else { return false }
+            audio()?.prepareForAnswer(video: updates[uuid]?.hasVideo ?? false) // MSGR-8.12-IOS
             if let callId = callIds[uuid] {
                 return runAction { [coordinator] in await coordinator.accept(callId: callId) }
             }
-            guard placeholder?.uuid == uuid else { return false }
             placeholder?.answered = true
             return true
         case let .end(uuid):

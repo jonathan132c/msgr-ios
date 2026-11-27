@@ -99,7 +99,9 @@ final class BackupRunnerCancelDuringBuildTests: XCTestCase {
         let transport = BackupRunnerCancelTests.ParkedTransport(
             arrived: XCTestExpectation(description: "a PUT"), blocks: false
         )
-        let run = Task { await Self.failure(of: harness.runner(transport: transport, pause: pause)) }
+        let run = Task {
+            await BackupRunnerCancelDuringBuildTests.failure(of: harness.runner(transport: transport, pause: pause))
+        }
         await fulfillment(of: [pause.reached], timeout: 10)
 
         run.cancel()
@@ -123,7 +125,9 @@ final class BackupRunnerCancelDuringBuildTests: XCTestCase {
         let transport = BackupRunnerCancelTests.ParkedTransport(
             arrived: XCTestExpectation(description: "a PUT"), blocks: false
         )
-        let run = Task { await Self.failure(of: harness.runner(transport: transport, pause: pause)) }
+        let run = Task {
+            await BackupRunnerCancelDuringBuildTests.failure(of: harness.runner(transport: transport, pause: pause))
+        }
         await fulfillment(of: [pause.reached], timeout: 10)
 
         let stopping = Task { await harness.gate.stop() }

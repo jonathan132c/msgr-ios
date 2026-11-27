@@ -128,7 +128,7 @@ final class BackupRunnerCancelTests: XCTestCase {
         let transport = ParkedTransport(arrived: expectation(description: "no PUT"), blocks: false)
         transport.arrived.isInverted = true
         let runner = harness.runner(transport: transport)
-        let run = Task { await Self.failure(of: runner) }
+        let run = Task { await BackupRunnerCancelTests.failure(of: runner) }
         await fulfillment(of: [requested], timeout: 10)
 
         await harness.gate.stop()
@@ -153,7 +153,7 @@ final class BackupRunnerCancelTests: XCTestCase {
         let transport = ParkedTransport(arrived: expectation(description: "no PUT"), blocks: false)
         transport.arrived.isInverted = true
         let runner = harness.runner(transport: transport)
-        let run = Task { await Self.failure(of: runner) }
+        let run = Task { await BackupRunnerCancelTests.failure(of: runner) }
         await fulfillment(of: [requested], timeout: 10)
 
         run.cancel()
@@ -172,7 +172,7 @@ final class BackupRunnerCancelTests: XCTestCase {
         harness.server.on(Self.route, .json(200, Self.uploadResponse))
         let transport = ParkedTransport(arrived: expectation(description: "the PUT started"))
         let runner = harness.runner(transport: transport)
-        let run = Task { await Self.failure(of: runner) }
+        let run = Task { await BackupRunnerCancelTests.failure(of: runner) }
         await fulfillment(of: [transport.arrived], timeout: 10)
 
         await harness.gate.stop()

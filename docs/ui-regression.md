@@ -6,9 +6,11 @@ base SHA), including local changes. Policy rules are ordered: specific files fir
 then broader module fallbacks. Shared, unmapped, renamed/deleted changes and missing
 history run the full suite. Explicit ticket acceptance proofs remain required.
 
-Scheduled/manual regression workflows and release prerequisites run the complete
-unfiltered suite. Each attempt retains its own producer receipt and native test
-artifacts. Nightly concurrency is independent of PR cancellation. Since MSGR-17.9-IOS
+Since 2026-11-27 CI is UNIT ONLY: no workflow (PR, push, nightly or manual) runs the UI
+suite, and the scheduled full UI nightly was removed (.github/testflight/test_ci_unit_only.py).
+The UI suite runs only locally — the lane's narrow gate when a change touches the `uitest`
+phase's UI `paths` in .claude/gate-plan.json, and `make uitest` / `make ui-full` by hand
+(`ui-full` for release and final verification). Since MSGR-17.9-IOS
 the nightly TestFlight workflow runs no UI tests and gates on the unit suite
 (docs/testflight-releases.md). A receipt records
 mode, selection reason, exact command, merge base, commit, dirty tree and exit code;
