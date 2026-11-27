@@ -190,6 +190,37 @@ final class CallKitBridgeTests: XCTestCase {
         XCTAssertEqual(phase, .connecting)
     }
 
+    /// MSGR-8.12-IOS: a lock-screen answer of a placeholder configures the session before the system activates it —
+    /// before its offer was even pulled — and the later reconcile accepts that call without switching audio again.
+    func testAPlaceholderAnswerPreparesCallAudioBeforeItsOfferArrived() async throws {
+        let calls = coordinator()
+        let gate = CallTestGate()
+        let audio = RecordingCallAudio()
+        let offer = try CallKitFixture.offer(callId: CallKitFixture.newCallId(), age: 1, clock: clock)
+        let bridge = CallKitBridge(
+            coordinator: calls,
+            reporter: system,
+            describePeer: { _ in CallPresentation.Peer(name: CallKitFixture.peerName, tintIndex: 0) },
+            pull: {
+                await gate.wait()
+                await calls.receive(offer)
+            },
+            audio: { audio },
+            makeUUID: { [uuids] in uuids.make() }
+        )
+        await bridge.start()
+
+        let placeholder = bridge.receiveVoIPPush()
+        XCTAssertTrue(bridge.perform(.answer(placeholder)))
+        XCTAssertEqual(audio.steps, [.systemOwned, .prepared(video: false)], "answered before the session was set up")
+        bridge.systemAudioActivated()
+        gate.release()
+        await bridge.settle()
+
+        XCTAssertEqual(signaling.sent, [.answer], "the early Accept was lost")
+        XCTAssertEqual(audio.steps, [.systemOwned, .prepared(video: false), .activated])
+    }
+
     func testAPlaceholderDeclinedBeforeItsOfferArrivedDeclinesThatCallWithoutRinging() async throws {
         let calls = coordinator()
         let gate = CallTestGate()
