@@ -98,10 +98,14 @@ line, so write code that reads the same to every version (bind a value, don't wr
 that rule's regression assertion: it needs no SwiftFormat, flags a member chain wrapped inside a `guard` / `if` /
 `while` condition, and its `--self-test` proves it rejects the exact pre-fix code
 (`scripts/ci/fixtures/format-portability/`).
-`make nightly-check` (`.github/testflight/test_ui_nightly.py`, also part of `make gate-checks` and CI's
-`release-config` job) keeps `.github/workflows/ui-regression-nightly.yml` scheduled, dispatchable and calling this
-gate in full UI mode with an uploaded producer receipt; the canary at a published commit is the manual step
-"MSGR-17.1-IOS — AC2" in `docs/manual-tests.md`.
+CI is UNIT ONLY (owner, 2026-11-27): GitHub-hosted CI is the merge authority, runs the unit work whole (`package`:
+build, `make test` with its coverage floor, lint, format, plists) and compiles the app and its test bundles for the
+generic simulator destination without booting one (`app-build`: `build-for-testing`, then the call-framework and
+extension-embedding checks); no workflow runs a UI or simulator suite on any trigger, and the MSGR-17.1-IOS full UI
+nightly (`ui-regression-nightly.yml`) is removed. `make nightly-check` (`.github/testflight/test_ci_unit_only.py`,
+also part of `make gate-checks` and CI's `release-config` job) pins that. The lane's local gate is narrow
+(`.claude/gate-plan.json` declares `focus` on `test` and `suite: "ui"` on `uitest`): it runs the ticket's own changed
+test classes and the UI suite only when a change touches its UI `paths`, deferring the rest to CI.
 Since MSGR-17.9-IOS the nightly TestFlight build (`.github/workflows/testflight.yml`) runs NO UI tests: its test gate
 is the unit suite (`unit-tests`: `swift build` + `make test`), which the TestFlight upload needs together with the
 gate's non-UI lint, format and Info.plist legs (`release-checks`) and its `.github/testflight` tests and
@@ -109,7 +113,8 @@ gate's non-UI lint, format and Info.plist legs (`release-checks`) and its `.gith
 post-publication check is "MSGR-17.9-IOS" in `docs/manual-tests.md`.
 `make uitest` runs the app-hosted and UI tests on an iOS 17 simulator (`SIMULATOR="iPhone 15" IOS_VERSION=17.5`
 by default; install the runtime with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or override both); it
-is the gate's last leg and is never skipped — the shell and screen criteria live only there. `make format` rewrites
+is `make gate`'s last leg and is never skipped there — the shell and screen criteria live only there (CI never runs
+it; the lane's narrow gate runs it when a change touches UI paths). `make format` rewrites
 in place; `make xcodeproj` regenerates `Msgr.xcodeproj`.
 Open `xcode/Msgr.xcworkspace` for the app. Its committed lock pins the iOS graph (including WebRTC);
 the root `Package.resolved` pins the host-only Swift package graph. App build, test and archive commands use

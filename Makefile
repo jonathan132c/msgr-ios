@@ -73,10 +73,11 @@ no-direct-launch:
 	python3 scripts/ci/no-direct-launch.py --self-test
 	python3 scripts/ci/no-direct-launch.py
 
-# MSGR-17.1-IOS: the full UI nightly stays scheduled, dispatchable and wired to the whole gate in full UI mode with an
-# uploaded producer receipt (.github/testflight/test_ui_nightly.py; each assertion is proven able to go red).
+# Unit-only CI (owner, 2026-11-27; replaced MSGR-17.1-IOS's scheduled full UI nightly): no workflow runs a UI or
+# simulator suite on any trigger, and the gate's aggregate job requires every gate job
+# (.github/testflight/test_ci_unit_only.py; each assertion is proven able to go red).
 nightly-check:
-	python3 -m unittest discover -s .github/testflight -p test_ui_nightly.py
+	python3 -m unittest discover -s .github/testflight -p test_ci_unit_only.py
 
 # The app shell; the generated project is gitignored on purpose.
 xcodeproj:

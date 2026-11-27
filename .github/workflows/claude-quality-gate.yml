@@ -3,6 +3,13 @@
 # This is msgr-ios's CI (MSGR-4.1-IOS extended it instead of adding a second ci.yml, so there is one CI file):
 # swift build && swift test, then the lint, format and Info.plist legs as REQUIRED steps — CI installs the
 # tools, so unlike a local `make gate` nothing here is ever skipped.
+#
+# UNIT ONLY (owner policy 2026-11-27): GitHub-hosted CI is the merge authority and runs every unit phase WHOLE, and
+# NO UI / simulator suite runs here or on any schedule. The lane's local gate is narrow (.claude/gate-plan.json
+# declares `focus` / `suite`): it runs the ticket's own tests and the UI suite only when a change touches UI paths,
+# and defers the rest to this workflow — `package` (build, the whole unit suite + coverage floor, lint, format,
+# plists) and `app-build` (the app and its test bundles compiled for the simulator, never booted, then the
+# call-framework and extension-embedding checks). Pinned by .github/testflight/test_ci_unit_only.py.
 name: Quality Gate (gantry)
 
 on:
@@ -17,10 +24,10 @@ on:
         default: false
   workflow_call:
     inputs:
-      # A caller may pass true: GitHub's hosted macOS arm64 pool is metered at 10x and, since 2026-11-04, refuses
-      # jobs outright ("not acquired by Runner of type hosted ... capacity constraints"). Since MSGR-17.9-IOS the
-      # TestFlight nightly no longer calls this gate (it runs unit tests only); the full UI nightly
-      # (ui-regression-nightly.yml) calls it with the default. Pushes and pull requests keep the hosted pool.
+      # A caller may pass true: GitHub's hosted macOS arm64 pool is metered at 10x and, since 2026-11-04, has refused
+      # jobs at times ("not acquired by Runner of type hosted ... capacity constraints"). No workflow calls this gate
+      # today (the TestFlight nightly runs its own unit jobs; the UI nightly was removed). Pushes and pull requests
+      # keep the hosted pool.
       self_hosted_macos:
         type: boolean
         default: false
@@ -63,7 +70,7 @@ jobs:
           key: ${{ runner.os }}-${{ inputs.self_hosted_macos && 'self-hosted' || 'hosted' }}-spm-${{ hashFiles('Package.resolved') }}
       - name: Build
         run: swift build
-      - name: Test
+      - name: Test (the whole unit suite, then the coverage floor — the gate plan's test + coverage-check)
         run: make test
       - name: Package coverage report
         if: always()
@@ -89,57 +96,35 @@ jobs:
       - name: Notification Service Extension plist + App Group / keychain-group entitlements (MSGR-4.21-IOS)
         run: sh scripts/check_extension_plist.sh
 
-  simulator:
-    env:
-      UI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-      UI_TEST_MODE: ${{ github.event_name == 'pull_request' && 'focused' || 'full' }}
+  app-build:
+    # The gate plan's uitest-prepare, uitest-build, framework-check and extension-check — never its `uitest` phase.
+    # build-for-testing against the GENERIC simulator destination compiles the app, the extension and every test
+    # bundle without needing (or booting) any simulator runtime or device.
     runs-on: ${{ inputs.self_hosted_macos && fromJSON('["self-hosted","macOS","nightly"]') || 'macos-26' }}
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - name: Select Xcode 26.6 (hosted image only; the self-hosted Mac uses its installed Xcode)
         if: ${{ !inputs.self_hosted_macos }}
         run: sudo xcode-select -s /Applications/Xcode_26.6.app
       - name: Install project generator
         run: brew install xcodegen
-      - name: Generate project
-        run: xcodegen generate --quiet
-      - name: Simulator suites (required)
-        # Serial on purpose: the scheme's parallelizable targets (#79) are for the local gate's 3 clones
-        # (make uitest-run). Clones on this 3-vCPU hosted VM starved the UI waits and failed a different
-        # timing test every night from 11-02.
-        run: |
-          mkdir -p build
-          python3 scripts/ci/ui-tests.py --mode "$UI_TEST_MODE" --receipt build/ui-selection.json -- xcodebuild test -workspace xcode/Msgr.xcworkspace -scheme Msgr             -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.2' -parallel-testing-enabled NO             -skipPackagePluginValidation -skipMacroValidation             -derivedDataPath build/SimulatorDerivedData -resultBundlePath build/simulator.xcresult CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
+      - name: Generate project and start from a fresh app bundle (make uitest-prepare)
+        run: make uitest-prepare DERIVED_DATA=build/SimulatorDerivedData
+      - name: Build the app and test bundles for testing (no simulator boot, no tests run)
+        run: >-
+          xcodebuild build-for-testing -workspace xcode/Msgr.xcworkspace -scheme Msgr
+          -destination 'generic/platform=iOS Simulator'
+          -skipPackagePluginValidation -skipMacroValidation
+          -derivedDataPath build/SimulatorDerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES ARCHS=arm64
       - name: Verify required call frameworks in the simulator app
         run: python3 .github/testflight/check_call_frameworks.py build/SimulatorDerivedData/Build/Products/Debug-iphonesimulator/Msgr.app
       - name: Verify the Notification Service Extension is embedded in the simulator app (MSGR-4.21-IOS)
         run: sh scripts/check_extension_embedded.sh build/SimulatorDerivedData/Build/Products/Debug-iphonesimulator/Msgr.app
-      - name: Simulator results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: simulator-results
-          path: |
-            build/simulator.xcresult
-            build/ui-selection.json
-          if-no-files-found: error
-          retention-days: 7
-
-      - name: Full UI producer receipt
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ui-regression-receipt-${{ github.run_attempt }}
-          path: build/ui-selection.json
-          if-no-files-found: error
-          retention-days: 7
 
   build:
     if: always()
-    needs: [package, simulator, release-config]
+    needs: [package, app-build, release-config]
     runs-on: ubuntu-latest
     steps:
       - name: Require every gate
