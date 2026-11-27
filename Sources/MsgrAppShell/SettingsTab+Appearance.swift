@@ -24,7 +24,10 @@ struct SettingsAppearanceGroup: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: MsgrMetric.rowSpacing) {
+        // MsgrFont.scaled resolves through UIFontMetrics, which SwiftUI cannot observe (Tokens.swift); reading the
+        // environment value here registers the dependency so these rows re-render when Dynamic Type changes.
+        _ = dynamicTypeSize
+        return VStack(alignment: .leading, spacing: MsgrMetric.rowSpacing) {
             Text("Appearance")
                 .font(MsgrFont.scaled(MsgrFont.bodyMedium, size: MsgrMetric.captionSize))
                 .foregroundStyle(MsgrColor.muted)
