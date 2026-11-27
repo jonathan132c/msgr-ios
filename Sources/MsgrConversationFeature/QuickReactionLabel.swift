@@ -9,14 +9,23 @@ import SwiftUI
 /// in proportion to its point size. So the label is the base glyph rendered at 1.5x the screen's pixel density, cut to
 /// the glyph's own ink (no transparent margin for the palette to shrink along with it) and shown at the screen's
 /// density: the glyph the palette drew before, exactly 1.5x in every dimension.
+///
+/// MSGR-11.195-IOS: that render and ink scan happen once per (emoji, magnification, display scale, Dynamic Type size),
+/// never on every body run (`inkImage`, pinned by QuickReactionCacheTests).
 struct QuickReactionLabel: View {
     let emoji: String
     var magnification: CGFloat = ConversationStyle.quickReactionEmojiScale
 
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        if let image = Self.image(emoji, magnification: magnification, displayScale: displayScale) {
+        if let image = Self.image(
+            emoji,
+            magnification: magnification,
+            displayScale: displayScale,
+            dynamicTypeSize: dynamicTypeSize
+        ) {
             image
         } else {
             Text(emoji).font(ConversationStyle.quickReactionBaseFont)
@@ -24,7 +33,48 @@ struct QuickReactionLabel: View {
     }
 
     @MainActor
-    static func image(_ emoji: String, magnification: CGFloat, displayScale: CGFloat) -> Image? {
+    static func image(
+        _ emoji: String,
+        magnification: CGFloat,
+        displayScale: CGFloat,
+        dynamicTypeSize: DynamicTypeSize = .large
+    ) -> Image? {
+        inkImage(emoji, magnification: magnification, displayScale: displayScale, dynamicTypeSize: dynamicTypeSize)
+            .map { Image(decorative: $0, scale: displayScale) }
+    }
+
+    /// What one render depends on. `dynamicTypeSize` stands in for the content size category the base font resolves
+    /// against (`MsgrFont.scaled`, through `UIFontMetrics`), so a Dynamic Type change renders again.
+    private struct CacheKey: Hashable {
+        let emoji: String
+        let magnification: CGFloat
+        let displayScale: CGFloat
+        let dynamicTypeSize: DynamicTypeSize
+    }
+
+    /// Ink-cropped renders by key. The population is tiny (six quick-reaction emoji times the few display scales and
+    /// Dynamic Type sizes a process sees), so the cap only guards against unbounded growth; past it the cache restarts.
+    @MainActor private static var cache: [CacheKey: CGImage] = [:]
+    private static let cacheLimit = 64
+
+    /// The emoji rendered at `displayScale * magnification` and cut to its ink, once per key (MSGR-11.195-IOS): the
+    /// render and its pixel scan run on the main actor, so a repeated body run reuses the first result.
+    @MainActor
+    static func inkImage(
+        _ emoji: String,
+        magnification: CGFloat,
+        displayScale: CGFloat,
+        dynamicTypeSize: DynamicTypeSize
+    ) -> CGImage? {
+        let key = CacheKey(
+            emoji: emoji,
+            magnification: magnification,
+            displayScale: displayScale,
+            dynamicTypeSize: dynamicTypeSize
+        )
+        if let cached = cache[key] {
+            return cached
+        }
         // An emoji's ink overhangs its line box, and a render is cut to the view's bounds: the inset keeps it whole.
         let renderer = ImageRenderer(
             content: Text(emoji)
@@ -32,7 +82,12 @@ struct QuickReactionLabel: View {
                 .padding(ConversationStyle.quickReactionInkInset)
         )
         renderer.scale = displayScale * magnification
-        return renderer.cgImage.map { Image(decorative: inkCropped($0), scale: displayScale) }
+        guard let image = renderer.cgImage.map(inkCropped) else { return nil }
+        if cache.count >= cacheLimit {
+            cache.removeAll()
+        }
+        cache[key] = image
+        return image
     }
 
     /// `image` cut to the box of its pixels with any opacity; the image itself when it has none.
