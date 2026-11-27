@@ -118,7 +118,7 @@ public final class MsgrDatabase: Sendable {
         configuration.observesSuspensionNotifications = true
         configuration.busyMode = .timeout(TimeInterval(busyTimeoutMilliseconds) / 1000)
         configuration.prepareDatabase { db in
-            try db.usePassphrase(key)
+            try applyKey(key, to: db)
             try db.execute(sql: "PRAGMA cipher_memory_security = ON")
             // MSGR-4.21-IOS: two processes share the file (see the invariants). The key comes first: SQLCipher reads
             // nothing before it. Leaving WAL (stored in the file) needs the other process closed: try it without
@@ -196,6 +196,25 @@ public final class MsgrDatabase: Sendable {
         let after = try queue.read { db in try migrator.appliedIdentifiers(db) }
         return migrator.migrations.filter { after.contains($0) && !before.contains($0) }
     }
+
+    /// SQLCipher's key derivation, applied the same way by every connection — production's and every test's that opens
+    /// the file directly. In a DEBUG macOS process with XCTest loaded (`swift test`, which is macOS-only) it runs ONE
+    /// PBKDF2 iteration instead of SQLCipher's default 256,000: every encrypted open in the suite paid that derivation,
+    /// which was most of a MsgrStorageTests test's time. Never on iOS: the app hosting `MsgrAppTests` loads XCTest yet
+    /// opens the real App Group store, which the normal app and the extension key with the default. Never in a release
+    /// build. The key itself is unchanged, so every encryption assertion still holds.
+    static func applyKey(_ key: Data, to db: Database) throws {
+        try db.usePassphrase(key)
+        if fastTestKeyDerivation {
+            try db.execute(sql: "PRAGMA kdf_iter = 1")
+        }
+    }
+
+    #if DEBUG && os(macOS)
+        static let fastTestKeyDerivation = NSClassFromString("XCTestCase") != nil
+    #else
+        static let fastTestKeyDerivation = false
+    #endif
 
     /// The stored key, or a new one when neither key nor file exists. Never mints a key over an existing file.
     private static func databaseKey(keychain: any KeychainStoring, fileExists: Bool) throws(MsgrStorageError) -> Data {

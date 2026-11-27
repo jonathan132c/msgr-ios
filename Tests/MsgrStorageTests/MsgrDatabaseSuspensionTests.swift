@@ -122,7 +122,7 @@ final class MsgrDatabaseSuspensionTests: XCTestCase {
         var configuration = Configuration()
         configuration.busyMode = .immediateError
         configuration.observesSuspensionNotifications = false
-        configuration.prepareDatabase { db in try db.usePassphrase(key) }
+        configuration.prepareDatabase { db in try MsgrDatabase.applyKey(key, to: db) }
         return try DatabaseQueue(path: url.path, configuration: configuration)
     }
 
