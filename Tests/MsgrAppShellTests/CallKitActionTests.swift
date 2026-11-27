@@ -88,6 +88,24 @@ final class CallKitActionTests: XCTestCase {
         XCTAssertEqual(audio.audioSteps, [.activated, .deactivated, .activated, .stopped], "End left audio running")
     }
 
+    /// MSGR-8.12-IOS: the answer configures the session synchronously, before CallKit fulfils it and activates the
+    /// session, and before the accept builds the peer connection — the order an outgoing call has; an unknown UUID
+    /// prepares nothing.
+    func testAnAnswerPreparesCallAudioBeforeTheSystemActivatesIt() async throws {
+        let (calls, bridge) = await makeBridge()
+        let (_, uuid) = try await ringing(calls)
+        XCTAssertFalse(bridge.perform(.answer(unknown)))
+        XCTAssertEqual(audio.steps, [.systemOwned])
+
+        XCTAssertTrue(bridge.perform(.answer(uuid)))
+        XCTAssertEqual(audio.steps, [.systemOwned, .prepared(video: false)], "answered before the session was set up")
+        XCTAssertEqual(signaling.sent, [], "the accept ran before the answer returned")
+        bridge.systemAudioActivated()
+        await bridge.settle()
+        XCTAssertEqual(signaling.sent, [.answer])
+        XCTAssertEqual(audio.steps, [.systemOwned, .prepared(video: false), .activated])
+    }
+
     func testCallKitEndStopsConfirmedOutgoingRingback() async throws {
         let player = RecordingCallRingback()
         let (calls, bridge) = await makeBridge(ringback: player)
