@@ -253,7 +253,9 @@ final class MessageSenderStoryPostTests: XCTestCase {
 
         let post = Task {
             try await rose.sender.sendStory(
-                text: ContentDocument.StoryText(body: Self.body, background: "#3E6B14", font: "display")
+                text: ContentDocument.StoryText(
+                    body: MessageSenderStoryPostTests.body, background: "#3E6B14", font: "display"
+                )
             )
         }
         await fulfillment(of: [inFlight], timeout: 10)

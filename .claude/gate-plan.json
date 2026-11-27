@@ -58,7 +58,11 @@
         "test",
         "--enable-code-coverage"
       ],
-      "cwd": "."
+      "cwd": ".",
+      "focus": {
+        "tests": "Tests/*.swift",
+        "arg": "--filter={target}.{suite}"
+      }
     },
     {
       "name": "coverage-check",
@@ -104,7 +108,22 @@
         "-onlyUsePackageVersionsFromResolvedFile",
         "-skipPackageUpdates"
       ],
-      "cwd": "."
+      "cwd": ".",
+      "suite": "ui",
+      "paths": [
+        "UITests/*",
+        "AppTests/*",
+        "App/*",
+        "NotificationServiceExtension/*",
+        "project.yml",
+        "xcode/*",
+        "Sources/MsgrAppShell/*",
+        "Sources/MsgrDesign/*",
+        "Sources/Msgr*Feature/*",
+        "Sources/MsgrCalls/*",
+        "scripts/ci/ui-tests.py",
+        "scripts/ci/ui-policy.json"
+      ]
     },
     {
       "name": "framework-check",
@@ -127,5 +146,16 @@
       "cwd": ".",
       "resource": "build"
     }
-  ]
+  ],
+  "dependencies": {
+    "build": [],
+    "gate-checks": [],
+    "uitest-prepare": [],
+    "uitest-build": ["uitest-prepare"],
+    "test": [],
+    "coverage-check": ["test"],
+    "uitest": ["uitest-build"],
+    "framework-check": ["uitest-build"],
+    "extension-check": ["uitest-build"]
+  }
 }
