@@ -135,7 +135,9 @@ extension AppEnvironment {
             profiles: profileParts?.refresher,
             // MSGR-4.21-IOS: the Notification Service Extension drains the same mailbox; one envelope at a time across
             // both processes (`envelopeLock`), so neither decrypts what the other is processing.
-            onAttachmentAcked: hooks.onAttachmentAcked, envelopeLock: deliveryLock
+            onAttachmentAcked: hooks.onAttachmentAcked, envelopeLock: deliveryLock,
+            // MSGR-19.5-IOS: a peer's reaction to this account's message notifies like a new text.
+            onReaction: hooks.onReaction
         )
         return DeliveryModel.Parts(
             coordinator: coordinator, messages: messages, profiles: profileParts,

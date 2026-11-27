@@ -1,7 +1,7 @@
 """MSGR-4.21-IOS: the Notification Service Extension is checked as EMBEDDED in every built app that ships or is gated.
 
 Pins the wiring of scripts/check_extension_embedded.sh (structure only: the CI job that runs this has no plutil):
-the local gate checks the product its UI tests just built, the simulator CI job and the TestFlight archive check
+the local gate checks the product its UI tests just built, the CI `app-build` job and the TestFlight archive check
 theirs before anything is exported, and project.yml embeds the extension in the app target.
 """
 import json
@@ -24,10 +24,10 @@ class ExtensionEmbedding(unittest.TestCase):
 
     def test_simulator_ci_checks_the_same_explicit_product(self):
         ci = (ROOT / ".github/workflows/claude-quality-gate.yml").read_text()
-        job = ci.split("  simulator:", 1)[1].split("  build:", 1)[0]
+        job = ci.split("\n  app-build:\n", 1)[1].split("\n  build:\n", 1)[0]
         command = f"{CHECK} build/SimulatorDerivedData/Build/Products/Debug-iphonesimulator/Msgr.app"
         self.assertIn(command, job)
-        self.assertLess(job.index("xcodebuild test"), job.index(command))
+        self.assertLess(job.index("xcodebuild build-for-testing"), job.index(command))
 
     def test_archive_ci_checks_the_actual_product_before_export(self):
         ci = (ROOT / ".github/workflows/testflight.yml").read_text()

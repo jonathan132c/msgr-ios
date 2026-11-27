@@ -20,9 +20,11 @@ final class MsgrMigrationOwnStoriesTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v24_own_stories")
+        // MSGR-19.5-IOS's v25_reaction_notifications follows it.
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v25_reaction_notifications")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(2)), ["v21_notification_lookup", "v24_own_stories"]
+            Array(MsgrMigrations.identifiers.suffix(3)),
+            ["v21_notification_lookup", "v24_own_stories", "v25_reaction_notifications"]
         )
     }
 

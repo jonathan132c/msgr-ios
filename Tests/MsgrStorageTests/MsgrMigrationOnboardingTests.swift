@@ -56,14 +56,15 @@ final class MsgrMigrationOnboardingTests: XCTestCase {
         // v22_story_replies, are appended after it.
         // MSGR-4.27-IOS's v21_notification_lookup is appended after MSGR-23.16-IOS's v23_story_lists.
         // MSGR-23.17-IOS's v24_own_stories follows it.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v24_own_stories")
+        // MSGR-19.5-IOS's v25_reaction_notifications follows that.
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v25_reaction_notifications")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(14)),
+            Array(MsgrMigrations.identifiers.suffix(15)),
             [
                 "v16_account_state", "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted",
                 "v19_backup_last_success", "v20_nicknames",
                 "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies", "v23_story_lists",
-                "v21_notification_lookup", "v24_own_stories",
+                "v21_notification_lookup", "v24_own_stories", "v25_reaction_notifications",
             ]
         )
     }

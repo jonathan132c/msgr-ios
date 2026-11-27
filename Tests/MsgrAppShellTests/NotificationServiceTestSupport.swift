@@ -111,7 +111,8 @@ struct NotificationServiceHarness {
                     onNewText: { id in
                         onStored()
                         await hooks.onNewText(id)
-                    }
+                    },
+                    onReaction: hooks.onReaction
                 ), messages: messages)
             },
             notifier: notifier,
