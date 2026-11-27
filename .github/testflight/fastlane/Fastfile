@@ -1,10 +1,13 @@
 # Apple review details and tester membership live in App Store Connect.
 # Missing metadata, a missing external group, or processing failure must fail CI.
 lane :external do
-  required = %w[ASC_APP_ID TESTFLIGHT_GROUP_ID BUILD_NUMBER APP_VERSION ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8]
+  # RELEASE_NOTES (MSGR-26.1-IOS) is derived by release_notes.py and is never blank: it lists the changes, says there
+  # were none, or says why they could not be derived. A missing value is a wiring fault, so it fails the lane.
+  required = %w[ASC_APP_ID TESTFLIGHT_GROUP_ID BUILD_NUMBER APP_VERSION ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 RELEASE_NOTES]
   required.each do |name|
     UI.user_error!("Missing #{name}") if ENV.fetch(name, "").strip.empty?
   end
+  UI.user_error!("RELEASE_NOTES exceeds 4000 characters") if ENV.fetch("RELEASE_NOTES").length > 4000
   UI.user_error!("Invalid build number") unless ENV.fetch("BUILD_NUMBER").match?(/\A[1-9][0-9]{0,3}(?:\.(?:0|[1-9][0-9]?)){0,2}\z/)
 
   UI.user_error!("Invalid app version") unless ENV.fetch("APP_VERSION").match?(/\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z/)
@@ -36,7 +39,7 @@ lane :external do
     distribute_only: true, distribute_external: true, groups: [group.id],
     submit_beta_review: true, notify_external_testers: true,
     skip_submission: false, skip_waiting_for_build_processing: false,
-    changelog: "Please test the main app flows and report issues using TestFlight feedback. Build #{build.version}."
+    changelog: ENV.fetch("RELEASE_NOTES")
   )
   UI.success("Build #{build.app_version} (#{build.version}) submitted for #{group.name}; Apple approval may still be pending.")
 end
