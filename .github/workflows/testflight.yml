@@ -200,6 +200,10 @@ jobs:
     if: ${{ !cancelled() && needs.version.result == 'success' && (needs.upload.result == 'success' || (needs.upload.result == 'skipped' && needs.version.outputs.mode == 'distribute')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # MSGR-26.1-IOS: actions: read lets release_notes.py find the previously uploaded build; nothing here writes.
+    permissions:
+      contents: read
+      actions: read
     env:
       ASC_APP_ID: '6820404982'
       TESTFLIGHT_GROUP_ID: '41137072-d75e-431f-a487-5480f49a0e48'
@@ -210,6 +214,15 @@ jobs:
       FASTLANE_OPT_OUT_USAGE: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the full history, so the commits since the previously uploaded build can be listed
+      # MSGR-26.1-IOS: the What to Test notes, one bullet per change since the previously uploaded build (or an
+      # explicit no-changes / could-not-derive line), into $GITHUB_ENV as RELEASE_NOTES and echoed to this log.
+      - name: Derive release notes for this build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_MODE: ${{ needs.version.outputs.mode }}
+        run: python3 .github/testflight/release_notes.py derive
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
