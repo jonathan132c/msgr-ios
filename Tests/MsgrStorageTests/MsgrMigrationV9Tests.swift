@@ -66,7 +66,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
         try keychain.set(Data("credential".utf8), for: .deviceCredential)
         let key = try XCTUnwrap(try keychain.get(.dbKey))
         var configuration = Configuration()
-        configuration.prepareDatabase { db in try db.usePassphrase(key) }
+        configuration.prepareDatabase { db in try MsgrDatabase.applyKey(key, to: db) }
         let queue = try DatabaseQueue(path: url.path, configuration: configuration)
         try MsgrMigrations.migrator.migrate(queue, upTo: "v8_identity_change")
         try queue.write { db in
@@ -105,7 +105,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
     ) throws -> (columns: [String: [String]], rows: [String: [[DatabaseValue]]]) {
         let key = try XCTUnwrap(try keychain.get(.dbKey))
         var configuration = Configuration()
-        configuration.prepareDatabase { db in try db.usePassphrase(key) }
+        configuration.prepareDatabase { db in try MsgrDatabase.applyKey(key, to: db) }
         let queue = try DatabaseQueue(path: url.path, configuration: configuration)
         defer { try? queue.close() }
         return try queue.read { db in try (columns: columns(db), rows: snapshot(db, columns: columns(db))) }
