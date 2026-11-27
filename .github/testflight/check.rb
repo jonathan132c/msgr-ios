@@ -24,12 +24,16 @@ def app_store_connect_api_key(**options); :test_key; end
 def upload_to_testflight(**options); $distributed = options; end
 load File.join(__dir__, "fastlane", "Fastfile")
 
+# MSGR-26.1-IOS: release_notes.py derives these into $GITHUB_ENV; the lane must hand them over verbatim.
+NOTES = "- Change one\n- Change two"
+
 def reset_case
   %w[ASC_APP_ID TESTFLIGHT_GROUP_ID BUILD_NUMBER APP_VERSION ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8].each do |name|
     ENV[name] = "test"
   end
   ENV["BUILD_NUMBER"] = "18"
   ENV["APP_VERSION"] = "1.0.0"
+  ENV["RELEASE_NOTES"] = NOTES
   $group = OpenStruct.new(id: "test", name: "External", is_internal_group: false)
   $app = OpenStruct.new(id: "test", get_beta_groups: [$group])
   $build = OpenStruct.new(version: "18", app_version: "1.0.0", uses_non_exempt_encryption: false)
@@ -52,6 +56,7 @@ expected = {build_number: "18", app_version: "1.0.0", groups: ["test"], distribu
             distribute_external: true, submit_beta_review: true, notify_external_testers: true,
             skip_submission: false, skip_waiting_for_build_processing: false}
 expected.each { |key, value| raise "Incorrect #{key}" unless $distributed[key] == value }
+raise "Release notes not set as What to Test" unless $distributed[:changelog] == NOTES
 raise "Unbounded processing wait" unless $wait[:timeout_duration] == 1800
 raise "Wrong watched build" unless $wait[:build_version] == "18" && $wait[:app_version] == "1.0.0"
 reset_case
@@ -79,8 +84,14 @@ reset_case
 ENV["APP_VERSION"] = "latest"
 refuse("Invalid app version")
 reset_case
+ENV["RELEASE_NOTES"] = " \n"
+refuse("Missing RELEASE_NOTES")
+reset_case
+ENV["RELEASE_NOTES"] = "x" * 4001
+refuse("RELEASE_NOTES exceeds 4000")
+reset_case
 ENV["BUILD_NUMBER"] = "18.2"
 $build.version = "18.2"
 $lane.call
 raise "Dotted build identity lost" unless $distributed[:build_number] == "18.2"
-puts "PASS: exact build, external review/notifications, bounded wait, and eight refusal paths"
+puts "PASS: exact build, external review/notifications, derived release notes, bounded wait, and ten refusal paths"

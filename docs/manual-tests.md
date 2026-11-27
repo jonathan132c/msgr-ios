@@ -2021,3 +2021,121 @@ registered iPhone with a few conversations, including one voice message; music p
 | Step 4: music resumed after natural end / after stop | |
 | Step 5: music resumed after recording | |
 | Step 6: music resumed after the call | |
+
+## MSGR-26.1-IOS — AC1: TestFlight What to Test lists one bullet per change
+
+**Status: PENDING.** Nothing below has been observed yet. A procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> When the release pipeline uploads a new iOS build to TestFlight from a branch containing at least two changes merged
+> since the previously uploaded build, the uploaded build's TestFlight release description contains a point-form list
+> with one bullet per such change. Proof: run the release pipeline on such a branch and read the uploaded build's
+> release description back (App Store Connect, or the pipeline's own log of the notes it set).
+
+Already proven locally before merge (automated, not this step): `python3 -m unittest discover -s .github/testflight -p
+'test_*.py'` (`test_release_notes.py`: marker selection, one bullet per first-parent commit, the no-changes and
+could-not-derive lines, the 4000-character cut, the `$GITHUB_ENV` write) and `ruby .github/testflight/check.rb` (the
+`distribute` job's step, `fetch-depth: 0`, `actions: read`, and `changelog: ENV["RELEASE_NOTES"]` in `fastlane
+external`). They pin everything up to the string handed to fastlane. What only a live run can show is the Actions API
+history, the real git range, and App Store Connect storing that string as the build's What to Test
+(docs/testflight-releases.md, "Release notes").
+
+**Required identity:** the commit the run built (`headSha` of `RUN`), the build it uploaded (`<app_version>
+(<build_number>)`, e.g. `0.42.1 (42.1)`), and the previous upload's run and commit (`PREV_RUN`, `PREV_SHA`). That
+commit must be on or after the MSGR-26.1-IOS commit as pushed (PR head, or after merge the squash commit on `main`).
+`PREV_SHA` must be an ancestor of it with at least two first-parent commits between them. A run at an older SHA does
+not count.
+
+**Actions**
+
+1. `REPO=jonathan132c/msgr-ios; BRANCH=<branch with the MSGR-26.1-IOS change>; SHA=$(gh api repos/$REPO/commits/$BRANCH
+   --jq .sha)`.
+2. Find the previously uploaded build: `gh run list --repo $REPO --workflow testflight.yml --limit 30 --json
+   databaseId,number,headSha,conclusion`. Starting from the newest run and working down, check
+   `gh run view <id> --repo $REPO --json jobs --jq '.jobs[] | select(.name=="upload") | .conclusion'` until one prints
+   `success`. Record that run as `PREV_RUN` and its `headSha` as `PREV_SHA`.
+3. Check the range: `git fetch origin && git merge-base --is-ancestor $PREV_SHA $SHA && git log --first-parent
+   --reverse --format=%s $PREV_SHA..$SHA`. It must exit 0 and print at least two subjects. If it prints fewer, merge
+   further changes first. Save the output as `docs/evidence/msgr-26-1-ios/ac1-expected-subjects.txt`.
+4. Dispatch a new upload with no inputs: `gh workflow run testflight.yml --repo $REPO --ref $BRANCH`. No other run of
+   `testflight.yml` may upload between `PREV_RUN` and this one.
+5. Find it: `gh run list --repo $REPO --workflow testflight.yml --branch $BRANCH --event workflow_dispatch --json
+   databaseId,headSha,status,conclusion,url --limit 5`. Take the newest run whose `headSha` is `$SHA` as `RUN`, then
+   `gh run watch $RUN --repo $REPO --exit-status`.
+6. Read the notes the pipeline set: `gh run view $RUN --repo $REPO --log --job <distribute job id>`, the section after
+   `TestFlight What to Test notes for this build:`. Save it to `docs/evidence/msgr-26-1-ios/ac1-run-$RUN-notes.txt`.
+   Also record the `Uploaded build <build> (version <version>) to TestFlight` line from the `upload` job.
+7. Read it back from the store: App Store Connect → msgr → TestFlight → the build from step 6 → Test Details → What to
+   Test. Save a screenshot as `docs/evidence/msgr-26-1-ios/ac1-run-$RUN-asc.png`.
+
+**Expected observation**
+
+- Step 5 exits 0. `upload` and `distribute` both conclude `success`.
+- Step 6 starts with `Build <app_version> (<build_number>): changes since the previously uploaded build
+  (<first 12 of PREV_SHA>):`. It then has one `- <subject>` line per line of step 3's output, in the same order, and
+  no other bullets (at least two).
+- Step 7 shows the same text as the build's What to Test, character for character (or cut at a whole bullet with
+  `... list truncated (N more changes)` only when it is over 4000 characters).
+
+**Recorded evidence** (stored in `docs/evidence/msgr-26-1-ios/`; a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Branch / commit SHA built (`RUN` headSha) | |
+| Build uploaded (version / build number) | |
+| `PREV_RUN` / `PREV_SHA` | |
+| Run URL and id; `upload` / `distribute` conclusions | |
+| Number of subjects in step 3 / number of bullets in step 6 | |
+| Step 6 notes file / step 7 screenshot match (yes / no) | |
+
+## MSGR-26.1-IOS — AC2: an empty change range is stated, never blank
+
+**Status: PENDING.** Nothing below has been observed yet. A procedure, a fixture, a focused run or a local gate does
+not establish a live pass. Original obligation, verbatim:
+
+> When no changes landed since the previously uploaded build, the uploaded build's release description says so
+> explicitly instead of being empty. Proof: trigger the pipeline with an empty change range and read the resulting
+> notes.
+
+Already proven locally before merge (automated, not this step): `test_release_notes.py` asserts that an empty range
+yields the explicit no-changes line, and that the lane refuses a missing or blank `RELEASE_NOTES` (`check.rb`). What
+only a live run shows is the line in a real run's log and in App Store Connect.
+
+**Required identity:** two runs of `testflight.yml` that both uploaded, at the SAME commit `SHA`. That commit must be
+on or after the MSGR-26.1-IOS commit as pushed. The first run is `PREV_RUN` (for example AC1's `RUN`), the second is
+`RUN`, and no run in between uploaded. Record the build `RUN` uploaded.
+
+**Actions**
+
+1. `REPO=jonathan132c/msgr-ios; BRANCH=<branch>; SHA=$(gh api repos/$REPO/commits/$BRANCH --jq .sha)`. Confirm that
+   the most recent `testflight.yml` run whose `upload` job succeeded (as in AC1 step 2) has `headSha` equal to `$SHA`.
+   If none does, dispatch one first (`gh workflow run testflight.yml --repo $REPO --ref $BRANCH`) and wait for it.
+   Record it as `PREV_RUN`.
+2. Without pushing anything to `$BRANCH`, dispatch a new upload with no inputs: `gh workflow run testflight.yml --repo
+   $REPO --ref $BRANCH`. Do not use "Re-run" on `PREV_RUN`: that changes the attempt, not the run, and is the
+   documented known limitation.
+3. Find it and wait as in AC1 step 5 (newest `workflow_dispatch` run whose `headSha` is `$SHA`, not `PREV_RUN`) as
+   `RUN`.
+4. Read the notes from the `distribute` log as in AC1 step 6. Save them to
+   `docs/evidence/msgr-26-1-ios/ac2-run-$RUN-notes.txt`.
+5. Read the build's What to Test in App Store Connect as in AC1 step 7. Save a screenshot as
+   `docs/evidence/msgr-26-1-ios/ac2-run-$RUN-asc.png`.
+
+**Expected observation**
+
+- Step 3 exits 0. `upload` and `distribute` both conclude `success`.
+- Step 4 prints exactly one line: `Build <app_version> (<build_number>): No changes since the previously uploaded build
+  (<first 12 of SHA>).` and no bullets.
+- Step 5 shows that same line as the build's What to Test. The field is not empty.
+
+**Recorded evidence** (stored in `docs/evidence/msgr-26-1-ios/`; a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator | |
+| Commit SHA built by both runs | |
+| `PREV_RUN` id / `RUN` id and URL | |
+| Build uploaded by `RUN` (version / build number) | |
+| `upload` / `distribute` conclusions of `RUN` | |
+| Step 4 notes file / step 5 screenshot show the no-changes line (yes / no) | |
