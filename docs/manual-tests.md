@@ -1427,6 +1427,9 @@ never passed)
 
 ## MSGR-17.4-IOS — AC2: full-suite nightly canary at the repair commit
 
+**Superseded (2026-11-27):** CI is unit-only; `ui-regression-nightly.yml` and the gate's `simulator` job were removed
+(`.github/testflight/test_ci_unit_only.py`). Kept as history; this canary can no longer be run.
+
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
 not establish a live pass. Original obligation, verbatim:
 
@@ -1528,6 +1531,40 @@ Record actual results, deviations and route per action; leave unobserved fields 
 | Bluetooth / wired route and volume; interruption/deactivation/reactivation | |
 | Deviations / supporting recording or evidence location | |
 
+## MSGR-8.12-IOS — two-way audio on both answer paths
+
+Status: **pending, not executed**. The automated proofs pin the mechanism only: `CallKitBridge.perform(.answer)`
+configures the session (`prepareForAnswer`) before CallKit fulfils the answer and activates it, and
+`CallAudioActivation` re-delivers an activation that landed before the call's configuration, once per activation
+(CallAudioActivationOrderTests, CallKitActionTests, CallKitBridgeTests; the ordering seam is new, so those tests were
+not run against the pre-fix tree, and the one-way-audio repro itself is device-only). Neither a
+simulator nor a unit test establishes audible output; this procedure does.
+
+Use two physical iPhones running iOS 17+ (B = the iOS callee), registered as accepted, unblocked peers, a dev-signed
+build with the VoIP push entitlement, the APNs sandbox, a reachable msgr-server and TURN service. Record the exact
+build/source identity, device/iOS versions and service versions.
+
+1. **Foreground Accept.** With msgr open on B (after playing an in-app message cue, so the session starts `.ambient`),
+   call B from A. Tap Accept on B's call screen. Speak in both directions for at least 60 s: B must hear A, and A must
+   still hear B. Lock and unlock B mid-call; both directions must stay audible. End the call.
+2. **Lock-screen answer.** Lock B (app in the background or terminated) and call it from A, so the VoIP push reports
+   the placeholder first. Answer from the lock screen before the call is named. Speak in both directions for at least
+   60 s, including an unlock mid-call; record when B first hears A.
+3. Repeat steps 1–2 as video calls (speaker route), and once each with a Bluetooth headset connected.
+4. Place a call from B to A (outgoing) and confirm both directions are still audible — the caller-side regression check.
+5. Make two answered calls to B back to back (end the first, call again at once); the second must be two-way too.
+
+| Observation | Recorded result |
+|---|---|
+| Date / operator / build / source identity | |
+| A and B device models / iOS versions; server / TURN versions | |
+| Foreground Accept: B hears A for the whole call; A hears B (voice / video) | |
+| Lock-screen answer of a placeholder: B hears A for the whole call; A hears B (voice / video) | |
+| Lock / unlock mid-call; Bluetooth route | |
+| Outgoing call from B: two-way audio unchanged | |
+| Back-to-back answered calls | |
+| Deviations / supporting recording or evidence location | |
+
 ## MSGR-5.18-IOS — reaction selection dismisses the menu and extended picker
 
 **Status: PENDING.** The original live observation has not been verified. This procedure and the seeded UI tests do
@@ -1561,6 +1598,10 @@ Record the app revision, iPhone/iOS version, date/operator and local/peer outcom
 live observation passed.
 
 ## MSGR-17.1-IOS — AC2: full-suite nightly canary at the repair commit
+
+**Superseded (2026-11-27):** CI is unit-only; `ui-regression-nightly.yml` and `test_ui_nightly.py` were removed
+(`.github/testflight/test_ci_unit_only.py` pins that no workflow runs UI). Kept as history; this canary can no longer
+be run.
 
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
 not establish a live pass. Original obligation, verbatim:
@@ -1627,7 +1668,8 @@ Already proven locally before merge (automated, not this step): `.github/testfli
 `swift build` and `make test`, that a `release-checks` job runs the gate's lint, format and plist legs, that a
 `release-config` job runs the `.github/testflight` tests and `check.rb`, and that `upload` needs all three with no
 status function in its condition (AC3's dependency graph) — each assertion proven able to go red on a mutated copy.
-The separate full UI nightly (`ui-regression-nightly.yml`, pinned by `test_ui_nightly.py`) is unchanged.
+The separate full UI nightly (`ui-regression-nightly.yml`) was removed on 2026-11-27 (unit-only CI,
+`test_ci_unit_only.py`).
 `test_version.py` asserts the "Upload to TestFlight" step logs `Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight` after
 `-exportArchive`, from the upload attempt's planned identity. A dispatched run performs a REAL TestFlight upload.
 

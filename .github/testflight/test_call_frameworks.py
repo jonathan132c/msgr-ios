@@ -143,10 +143,10 @@ class CallFrameworks(unittest.TestCase):
 
     def test_simulator_ci_checks_the_same_explicit_product(self):
         ci = (ROOT / '.github/workflows/claude-quality-gate.yml').read_text()
-        job = ci.split('  simulator:', 1)[1].split('  build:', 1)[0]
+        job = ci.split('\n  app-build:\n', 1)[1].split('\n  build:\n', 1)[0]
         self.assertIn('-derivedDataPath build/SimulatorDerivedData', job)
         self.assertIn('python3 .github/testflight/check_call_frameworks.py build/SimulatorDerivedData/Build/Products/Debug-iphonesimulator/Msgr.app', job)
-        self.assertLess(job.index('xcodebuild test'), job.index('check_call_frameworks.py'))
+        self.assertLess(job.index('xcodebuild build-for-testing'), job.index('check_call_frameworks.py'))
 
     def test_archive_ci_checks_the_actual_product_before_export(self):
         ci = (ROOT / '.github/workflows/testflight.yml').read_text()
