@@ -58,15 +58,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      # The sources need the Xcode 27 Swift toolchain (Xcode 26.6's type checker crashes on them); prefer 27.2, the
-      # version the lane's Macs build with, else the newest Xcode 27 on the image, and fail loudly without one.
-      - name: Select Xcode 27 (hosted image only; the self-hosted Mac uses its installed Xcode)
+      # The newest Xcode the hosted image carries (26.6 on macos-26 today; the lane's Macs build with 27.x, so code must
+      # compile on both until the image ships Xcode 27).
+      - name: Select the newest Xcode (hosted image only; the self-hosted Mac uses its installed Xcode)
         if: ${{ !inputs.self_hosted_macos }}
         run: |
-          ls -d /Applications/Xcode*.app
-          xc=$(find /Applications -maxdepth 1 -name 'Xcode_27.2*.app' | sort -V | head -n1)
-          [ -n "$xc" ] || xc=$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' | sort -V | tail -n1)
-          [ -n "$xc" ] || { echo "no Xcode 27 on this runner image"; exit 1; }
+          xc=$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | sort -V | tail -n1)
+          [ -n "$xc" ] || { echo "no versioned Xcode on this runner image"; exit 1; }
           sudo xcode-select -s "$xc" && xcodebuild -version
       - uses: actions/cache@v4
         with:
@@ -111,15 +109,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      # The sources need the Xcode 27 Swift toolchain (Xcode 26.6's type checker crashes on them); prefer 27.2, the
-      # version the lane's Macs build with, else the newest Xcode 27 on the image, and fail loudly without one.
-      - name: Select Xcode 27 (hosted image only; the self-hosted Mac uses its installed Xcode)
+      # The newest Xcode the hosted image carries (26.6 on macos-26 today; the lane's Macs build with 27.x, so code must
+      # compile on both until the image ships Xcode 27).
+      - name: Select the newest Xcode (hosted image only; the self-hosted Mac uses its installed Xcode)
         if: ${{ !inputs.self_hosted_macos }}
         run: |
-          ls -d /Applications/Xcode*.app
-          xc=$(find /Applications -maxdepth 1 -name 'Xcode_27.2*.app' | sort -V | head -n1)
-          [ -n "$xc" ] || xc=$(find /Applications -maxdepth 1 -name 'Xcode_27*.app' | sort -V | tail -n1)
-          [ -n "$xc" ] || { echo "no Xcode 27 on this runner image"; exit 1; }
+          xc=$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | sort -V | tail -n1)
+          [ -n "$xc" ] || { echo "no versioned Xcode on this runner image"; exit 1; }
           sudo xcode-select -s "$xc" && xcodebuild -version
       - name: Install project generator
         run: brew install xcodegen
