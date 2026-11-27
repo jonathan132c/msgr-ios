@@ -37,7 +37,7 @@ final class ProfileManagerTests: XCTestCase {
         let key = Data(repeating: 0x5A, count: MsgrDatabase.keyLength)
         try keychain.set(key, for: .dbKey)
         var configuration = Configuration()
-        configuration.prepareDatabase { db in try db.usePassphrase(key) }
+        configuration.prepareDatabase { db in try MsgrDatabase.applyKey(key, to: db) }
         let queue = try DatabaseQueue(path: url.path, configuration: configuration)
         try MsgrMigrations.migrator.migrate(queue, upTo: "v8_identity_change")
         try queue.write { db in
