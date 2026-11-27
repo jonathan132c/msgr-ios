@@ -5,8 +5,8 @@ tests: no job calls the quality gate (whose simulator job runs XCUITest in full 
 runs `xcodebuild test`, `ui-tests.py`, a simulator destination or a UI-running `make` target. Its test gate is the unit
 suite (`unit-tests`: `swift build` + `make test`) and the quality gate's non-UI security legs (`release-checks`) and
 its release-config leg (`release-config`: this directory's tests and check.rb), all of which `upload` needs with no
-status function in its condition. The separate full UI nightly (`ui-regression-nightly.yml`) is unchanged and pinned
-by test_ui_nightly.py. `release-config` runs this file, so losing the schedule or re-adding a UI leg to the TestFlight
+status function in its condition. No other workflow runs UI either (the full UI nightly was removed; see
+test_ci_unit_only.py). `release-config` runs this file, so losing the schedule or re-adding a UI leg to the TestFlight
 nightly fails CI. Whether GitHub has the workflow ENABLED, and what a triggered run's job list and logs show, is remote
 state: docs/manual-tests.md "MSGR-17.9-IOS" records that observation.
 """

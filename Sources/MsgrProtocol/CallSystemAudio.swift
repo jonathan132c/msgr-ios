@@ -7,6 +7,9 @@ import Foundation
 public protocol CallAudioSessionControlling: Sendable {
     /// From now on the system activates the audio session: keep call audio off until `systemActivated()`. Idempotent.
     func useSystemActivation()
+    /// MSGR-8.12-IOS: the system is about to answer a call. Configure the session for it NOW, before the answer is
+    /// fulfilled and the system activates the session — as an outgoing call already is — never activating it here.
+    func prepareForAnswer(video: Bool)
     /// The system activated the audio session for a call: start call audio.
     func systemActivated()
     /// The system deactivated the audio session: stop call audio.

@@ -31,7 +31,7 @@ library, code signature, deployment target, real call, or App Store submission.
 The check runs on the exact product selected by each build:
 
 - `make uitest`, and therefore `make gate`: the specified DerivedData simulator app.
-- Simulator CI: its explicit `build/SimulatorDerivedData` app after the suites.
+- CI's `app-build` job: its explicit `build/SimulatorDerivedData` app after `build-for-testing` (no simulator boot).
 - TestFlight: the archived app before export and upload.
 
 To check a built product directly:

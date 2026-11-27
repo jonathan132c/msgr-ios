@@ -77,44 +77,6 @@ final class RecordingCallSystem: CallSystemReporting {
     }
 }
 
-/// The media stack's audio switch, recorded in order.
-final class RecordingCallAudio: CallAudioSessionControlling, @unchecked Sendable {
-    enum Step: Equatable {
-        case systemOwned
-        case activated
-        case deactivated
-        case stopped
-    }
-
-    private let lock = NSLock()
-    private var recorded: [Step] = []
-
-    var steps: [Step] {
-        lock.withLock { recorded }
-    }
-
-    /// The steps that switch audio (`useSystemActivation` is configuration, not audio).
-    var audioSteps: [Step] {
-        steps.filter { $0 != .systemOwned }
-    }
-
-    func useSystemActivation() {
-        lock.withLock { recorded.append(.systemOwned) }
-    }
-
-    func systemActivated() {
-        lock.withLock { recorded.append(.activated) }
-    }
-
-    func systemDeactivated() {
-        lock.withLock { recorded.append(.deactivated) }
-    }
-
-    func stopCallAudio() {
-        lock.withLock { recorded.append(.stopped) }
-    }
-}
-
 /// Records every call step the coordinator sends; every peer may be called.
 final class RecordingCallSignaling: CallSignaling, @unchecked Sendable {
     private let lock = NSLock()
