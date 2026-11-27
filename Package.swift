@@ -70,7 +70,10 @@ let package = Package(
         // the one iOS-only camera QR reader (QRCaptureView, AVFoundation — a system framework) both scanners use.
         // MSGR-2.15-IOS adds the one shared profile-picture tile (MsgrAvatarView: ImageIO decode, never UIKit, with
         // the caller's initials placeholder) the chat list and the conversation header both draw.
+        // MSGR-25.4-IOS: the palette resolves per light / dark appearance (Color(lightHex:darkHex:)) and
+        // MsgrAppearance is the one resolved-appearance entry point; MsgrDesignTests pins both on the macOS host.
         .target(name: "MsgrDesign", dependencies: ["MsgrCore"]),
+        .testTarget(name: "MsgrDesignTests", dependencies: ["MsgrDesign"]),
 
         // The HTTP client for the msgr server's /v1 wire contract: MsgrClient (one authenticated,
         // non-logging URLSession wrapper), the Codable wire types, typed MsgrAPIError, and the

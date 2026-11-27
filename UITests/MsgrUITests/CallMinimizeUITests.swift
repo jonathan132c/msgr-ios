@@ -106,8 +106,15 @@ final class CallMinimizeUITests: XCTestCase {
     /// The banner names the peer and shows the call's state above the tabs, outside every sensitive screen, so it
     /// carries its own protection. Block screenshots defaults on (MSGR-4.8-IOS): once the banner is up and measured, a
     /// screenshot is black over its call glyph, its middle and its trailing state — none of which is drawn black.
+    /// MSGR-25.4-IOS: the app follows the system appearance, and a capture shows the window's backdrop where the secure
+    /// container is (white in light, black in dark), so the system appearance is pinned dark — the one where the
+    /// banner's lime fill and its ink both differ from that backdrop, so an unprotected banner cannot pass.
     @MainActor
     func testTheMinimizedCallsBannerIsBlackInAScreenshot() throws {
+        let device = XCUIDevice.shared
+        let original = device.appearance
+        defer { device.appearance = original }
+        device.appearance = .dark
         let app = Self.openCall(video: false)
         Self.minimize(app)
         Self.assertBanner(app)

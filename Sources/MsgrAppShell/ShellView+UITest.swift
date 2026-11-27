@@ -3,7 +3,8 @@ import SwiftUI
 extension ShellView {
     /// DEBUG UI-test launches only: whether the seeded view-once photo's file still exists (`UITestAttachmentProbe`),
     /// the last URL a tapped message link handed to the browser (`UITestOpenURLProbe`, MSGR-5.11-IOS) and the Stories
-    /// table/ingress probes (`UITestStoriesProbeView`, MSGR-23.3-IOS).
+    /// table/ingress probes (`UITestStoriesProbeView`, MSGR-23.3-IOS) and the resolved appearance
+    /// (`UITestAppearanceProbeView`, MSGR-25.4-IOS).
     @ViewBuilder var uiTestProbe: some View {
         #if DEBUG
             if UITestLaunchMode.storiesRequested {
@@ -17,6 +18,9 @@ extension ShellView {
             }
             if UITestLaunchMode.chatsFixture() == .conversationLinks {
                 UITestOpenURLProbeView()
+            }
+            if UITestAppearanceProbeView.isRequested() {
+                UITestAppearanceProbeView()
             }
         #endif
     }

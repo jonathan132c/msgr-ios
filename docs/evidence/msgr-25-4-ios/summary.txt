@@ -1,0 +1,32 @@
+swift test (macOS) exit 0; UI tests exit 0; simulator: iPhone 15 iOS 17.5 (21F79)
+swift test  TokensAppearanceTests/testBackgroundResolvesDifferentlyUnderLightAndDarkTraits: Passed
+swift test  TokensAppearanceTests/testDarkAppearanceResolvesTheLegacyPalette: Passed
+swift test  TokensAppearanceTests/testLightAppearanceResolvesTheLightPalette: Passed
+swift test  TokensAppearanceTests/testAlwaysDarkTokensIgnoreTheAppearance: Passed
+swift test  TokensAppearanceTests/testLightPaletteKeepsTextLegible: Passed
+swift test  AppearanceResolverTests/testDefaultChoiceIsSystem: Passed
+swift test  AppearanceResolverTests/testSystemFollowsTheDevice: Passed
+swift test  AppearanceWiringTests/testLaunchStartsFromSystemAndFollowsTheDevice: Passed
+swift test  AppearanceWiringTests/testAttachmentPickIsInstalledOnlyWhenAUITestLaunchAsksForIt: Passed
+simulator   AppearanceUITests/testFreshLaunchUnderLightSystemAppearanceRendersLight(): Passed
+simulator   AppearanceUITests/testFreshLaunchUnderDarkSystemAppearanceRendersDark(): Passed
+simulator   AppearanceUITests/testExistingStoreRelaunchedUnderLightSystemAppearanceRendersLight(): Passed
+simulator   AppearanceUITests/testMidSessionAppearanceToggleSwitchesThemeLive(): Passed
+simulator   AppearanceWalkthroughUITests/testLightModeWalkthroughShowsLightSurfaces(): Passed
+simulator   AppearanceWalkthroughUITests/testLightModeFolderMenuAndDeleteFolderShowLight(): Passed
+simulator   AppearanceWalkthroughUITests/testLightModeInAppBannerShowsLight(): Passed
+screenshot  settings: docs/evidence/msgr-25-4-ios/screenshots/settings.png
+screenshot  privacy: docs/evidence/msgr-25-4-ios/screenshots/privacy.png
+screenshot  chat-list: docs/evidence/msgr-25-4-ios/screenshots/chat-list.png
+screenshot  new-message-sheet: docs/evidence/msgr-25-4-ios/screenshots/new-message-sheet.png
+screenshot  conversation: docs/evidence/msgr-25-4-ios/screenshots/conversation.png
+screenshot  attachment-menu: docs/evidence/msgr-25-4-ios/screenshots/attachment-menu.png
+screenshot  attachment-preview: docs/evidence/msgr-25-4-ios/screenshots/attachment-preview.png
+screenshot  contact-profile: docs/evidence/msgr-25-4-ios/screenshots/contact-profile.png
+screenshot  nickname-sheet: docs/evidence/msgr-25-4-ios/screenshots/nickname-sheet.png
+screenshot  block-confirmation: docs/evidence/msgr-25-4-ios/screenshots/block-confirmation.png
+screenshot  disappearing-messages: docs/evidence/msgr-25-4-ios/screenshots/disappearing-messages.png
+screenshot  folder-chip-menu: docs/evidence/msgr-25-4-ios/screenshots/folder-chip-menu.png
+screenshot  delete-folder: docs/evidence/msgr-25-4-ios/screenshots/delete-folder.png
+screenshot  in-app-banner: docs/evidence/msgr-25-4-ios/screenshots/in-app-banner.png
+EVIDENCE HOLDS: every required test ran and passed

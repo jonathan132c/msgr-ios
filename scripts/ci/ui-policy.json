@@ -308,6 +308,17 @@
       "tests": [
         "MsgrUITests/InAppBanner*"
       ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrDesign/MsgrAppearance.swift",
+        "Sources/MsgrAppShell/ShellView+Appearance.swift",
+        "Sources/MsgrAppShell/UITestAppearanceProbe.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+AttachmentPick.swift"
+      ],
+      "tests": [
+        "MsgrUITests/Appearance*"
+      ]
     }
   ],
   "safePaths": [
@@ -321,6 +332,7 @@
     "scripts/ci/no-direct-launch.py",
     "scripts/log-volume-evidence.sh",
     "scripts/log_volume_evidence.py",
+    "scripts/appearance-evidence.sh",
     ".gitignore",
     ".github/testflight/test_*.py"
   ],

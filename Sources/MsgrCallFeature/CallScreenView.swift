@@ -12,6 +12,7 @@ import SwiftUI
 /// Every value comes from `CallStyle`; every control is at least 44 pt.
 ///
 /// Registered as the sensitive `.call` screen, so it is hosted in a SecureContainer while Block screenshots is on.
+/// Always drawn in the dark appearance (MSGR-25.4-IOS), like the story viewer.
 public struct CallScreenView: View {
     @Bindable private var model: CallModel
     private let onMinimize: () -> Void
@@ -38,7 +39,14 @@ public struct CallScreenView: View {
         .background(CallStyle.screenBackground.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("call-screen")
+        // MSGR-25.4-IOS: the call screen is a dark stage (Call.dc.html) in both appearances, so its palette tokens
+        // resolve their dark variants over `callBackground` even while the app follows a light device.
+        .environment(\.colorScheme, .dark)
         .msgrSensitiveScreen(.call)
+        // The environment above darkens only SwiftUI's content; the presentation behind the secure container (what a
+        // screenshot shows in its place) and the status bar take the presentation's trait collection, set dark here
+        // in either system appearance, as the story viewer does.
+        .preferredColorScheme(.dark)
     }
 
     // MARK: Header

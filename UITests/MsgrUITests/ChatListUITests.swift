@@ -104,6 +104,8 @@ final class ChatListUITests: XCTestCase {
 
     @MainActor
     func testTokensOnScreenTitleSearchSelectedChipAndFab() throws {
+        // MSGR-25.4-IOS: the app follows the device's appearance, and these are the DARK palette's values.
+        XCUIDevice.shared.appearance = .dark
         let app = Self.launch(fixture: "artboard")
         XCTAssertTrue(app.staticTexts["title-chats"].exists)
 

@@ -14,7 +14,7 @@ final class ConversationStyleTests: XCTestCase {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        let resolved = color.resolve(in: EnvironmentValues())
+        let resolved = color.resolve(in: MsgrAppearance.environment(.dark))
         let expected = [(hex >> 16) & 0xFF, (hex >> 8) & 0xFF, hex & 0xFF].map { Float($0) / 255 }
         let actual = [resolved.red, resolved.green, resolved.blue]
         for (channel, (want, got)) in zip(["red", "green", "blue"], zip(expected, actual)) {
@@ -208,7 +208,7 @@ final class ConversationStyleTests: XCTestCase {
         assertColor(ConversationStyle.sendEntranceFill(progress: 1), 0xC8F169, "the settled fill")
         assertColor(ConversationStyle.sendEntranceInk(progress: 0), 0xEEF1EC, "the start ink")
         assertColor(ConversationStyle.sendEntranceInk(progress: 1), 0x111A00, "the settled ink")
-        let halfway = ConversationStyle.sendEntranceFill(progress: 0.5).resolve(in: EnvironmentValues())
+        let halfway = ConversationStyle.sendEntranceFill(progress: 0.5).resolve(in: MsgrAppearance.environment(.dark))
         XCTAssertEqual(halfway.red, 111.5 / 255, accuracy: 1e-6)
         XCTAssertEqual(halfway.green, 134.5 / 255, accuracy: 1e-6)
         XCTAssertEqual(halfway.blue, 68 / 255, accuracy: 1e-6)

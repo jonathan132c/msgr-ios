@@ -1,0 +1,15 @@
+Test Case '-[MsgrDesignTests.AppearanceResolverTests testDefaultChoiceIsSystem]' passed
+Test Case '-[MsgrDesignTests.AppearanceResolverTests testEnvironmentCarriesTheScheme]' passed
+Test Case '-[MsgrDesignTests.AppearanceResolverTests testLightAndDarkOverrideTheDevice]' passed
+Test Case '-[MsgrDesignTests.AppearanceResolverTests testSystemFollowsTheDevice]' passed
+Test Case '-[MsgrDesignTests.TokensAppearanceTests testAlwaysDarkTokensIgnoreTheAppearance]' passed
+Test Case '-[MsgrDesignTests.TokensAppearanceTests testBackgroundResolvesDifferentlyUnderLightAndDarkTraits]' passed
+Test Case '-[MsgrDesignTests.TokensAppearanceTests testDarkAppearanceResolvesTheLegacyPalette]' passed
+Test Case '-[MsgrDesignTests.TokensAppearanceTests testInterpolationFollowsTheAppearance]' passed
+Test Case '-[MsgrDesignTests.TokensAppearanceTests testLightAppearanceResolvesTheLightPalette]' passed
+Test Case '-[MsgrDesignTests.TokensAppearanceTests testLightPaletteKeepsTextLegible]' passed
+Test Case '-[MsgrAppShellTests.AppearanceWiringTests testAppearanceProbeIsInstalledOnlyWhenAUITestLaunchAsksForIt]' passed
+Test Case '-[MsgrAppShellTests.AppearanceWiringTests testAppearanceProbeLabelsTheResolvedScheme]' passed
+Test Case '-[MsgrAppShellTests.AppearanceWiringTests testAttachmentPickIsInstalledOnlyWhenAUITestLaunchAsksForIt]' passed
+Test Case '-[MsgrAppShellTests.AppearanceWiringTests testLaunchStartsFromSystemAndFollowsTheDevice]' passed
+swift test exit 0

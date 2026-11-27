@@ -43,7 +43,8 @@ public struct MsgrScreenTitle: View {
             let label = UILabel()
             label.font = MsgrFont.scaledUIFont(MsgrFont.displayBold, size: MsgrMetric.titleSize)
             label.adjustsFontForContentSizeCategory = true
-            label.textColor = UIColor(MsgrColor.text)
+            // MSGR-25.4-IOS: re-resolved per trait collection, so the title follows a live appearance change.
+            label.textColor = MsgrColor.dynamicUIColor(MsgrColor.text)
             label.numberOfLines = 1
             label.accessibilityTraits = .header
             label.setContentHuggingPriority(.required, for: .vertical)
