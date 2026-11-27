@@ -1,6 +1,7 @@
 import Foundation
 import MsgrConversationFeature
 import MsgrNotificationService
+import MsgrStorage
 import SwiftUI
 import UserNotifications
 
@@ -32,6 +33,20 @@ import UserNotifications
             case local
             /// The relay's generic alert.
             case inbox
+            /// MSGR-19.5-IOS: Mara's reaction to this account's text / photo / file, posted as the production
+            /// `LocalMessageNotifier` banner with the copy `NotificationPayload.reactionCopy` composes from the store.
+            case reactionComment = "reaction-comment"
+            case reactionPhoto = "reaction-photo"
+            case reactionFile = "reaction-file"
+
+            var reactionTarget: ReactionTargetKind? {
+                switch self {
+                case .reactionComment: .comment
+                case .reactionPhoto: .photo
+                case .reactionFile: .file
+                case .message, .local, .inbox: nil
+                }
+            }
         }
 
         /// What the seam has done so far (the probe's label).
@@ -55,7 +70,10 @@ import UserNotifications
         /// Asks for permission and stores the target message; the state the probe then shows.
         static func arm(_ kind: Kind) async -> (State, String?) {
             var messageID: String?
-            if kind != .inbox {
+            if let target = kind.reactionTarget {
+                guard let reacted = UITestReactionTarget.store(target) else { return (.failed, nil) }
+                messageID = reacted
+            } else if kind != .inbox {
                 guard let stored = UITestNotificationTap.storeTarget() else { return (.failed, nil) }
                 messageID = stored
             }
@@ -89,6 +107,11 @@ import UserNotifications
                     preview: nil,
                     messageID: messageID
                 )
+            case .reactionComment, .reactionPhoto, .reactionFile:
+                guard let messageID, let copy = UITestReactionTarget.copy else { return .failed }
+                content = LocalMessageNotifier.content(
+                    title: copy.title, preview: copy.body, messageID: messageID, silent: false
+                )
             case .inbox:
                 content.title = "msgr"
                 content.body = NotificationPayload.genericBody
@@ -102,6 +125,52 @@ import UserNotifications
             UNUserNotificationCenter.current().add(request) { _ in }
             return .scheduled
         }
+    }
+
+    /// MSGR-19.5-IOS: the reaction kinds' store side — this account's outgoing text / photo / file in Mara's seeded
+    /// conversation, then Mara's reaction applied through the production `MessageStore.apply` (which records it owed),
+    /// and the copy read back through `reactionNotification(for:)`, exactly what the app's background path posts.
+    @MainActor
+    enum UITestReactionTarget {
+        static func store(_ kind: ReactionTargetKind) -> String? {
+            guard let database = try? AppEnvironment.launch.database.database() else { return nil }
+            let messages = MessageStore(database: database)
+            let timestamp = Int64(Date().timeIntervalSince1970 * 1000)
+            let file = NewAttachment(
+                remoteID: nil, contentType: kind == .photo ? "image/jpeg" : "application/pdf",
+                fileName: kind == .file ? "notes.pdf" : nil, size: 1, digest: Data(repeating: 0, count: 32),
+                state: .failed
+            )
+            let messageID: String? = if kind == .comment {
+                try? messages.insertOutgoing(
+                    conversationID: ConversationFixture.conversationID, body: "See you at 4", quote: nil,
+                    timestamp: timestamp
+                )
+            } else {
+                try? messages.insertOutgoingAttachment(
+                    conversationID: ConversationFixture.conversationID, body: nil, attachments: [file],
+                    timestamp: timestamp
+                )
+            }
+            let outcome = try? messages.apply(
+                .reaction(
+                    target: InteractionTarget(timestamp: timestamp, authorAci: ConversationFixture.selfAci),
+                    emoji: "❤️", remove: false, timestamp: timestamp + 1
+                ),
+                guid: UUID().uuidString.lowercased(), sourceAci: ConversationFixture.peerAci, sourceDeviceId: 1,
+                receivedAt: timestamp + 1
+            )
+            guard case let .reactionApplied(_, notice?)? = outcome,
+                  let notification = try? messages.reactionNotification(for: notice)
+            else { return nil }
+            // Read now, in the foreground: once the app is backgrounded the shared database is suspended
+            // (MSGR-24.1-IOS), so the post cannot read it.
+            copy = NotificationPayload.reactionCopy(for: notification)
+            return messageID
+        }
+
+        /// The copy `store` read back for the stored reaction.
+        static var copy: (title: String, body: String)?
     }
 
     /// Drives `UITestNotificationBanner` from the shell's launch and scene phases and shows its probe.

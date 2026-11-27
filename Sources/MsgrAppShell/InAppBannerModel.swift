@@ -74,11 +74,15 @@ final class InAppBannerModel {
     /// Starts the event's lookup and presentation decision WITHOUT awaiting it: `DeliveryModel.newText` runs inside
     /// `DeliveryCoordinator.process`, which awaits it before acking, so the banner must never hold the ack. Events are
     /// chained here on the main actor, in call order; `settled()` waits for every decision started so far.
+    /// MSGR-19.5-IOS: `eventID` (default: the message id) is what is shown at most once, so two reactions to one
+    /// message are two events while the banner still routes by `messageID`.
     func receive(
         messageID: String,
+        eventID: String? = nil,
         lookup: @escaping @Sendable () async -> (InAppBannerMessage?, Bool),
         revalidate: @escaping @MainActor () -> InAppBannerContext
     ) {
+        let eventID = eventID ?? messageID
         let revision = revision
         guard context.allowsPresentation else { return }
         let previous = queue
@@ -91,9 +95,9 @@ final class InAppBannerModel {
                   message.messageID == messageID, !message.extensionNotified,
                   message.conversationID != context.visibleConversationID,
                   !message.isMuted || (message.isGroup && message.mentionsSelf),
-                  !seen.contains(messageID)
+                  !seen.contains(eventID)
             else { return }
-            seen.append(messageID)
+            seen.append(eventID)
             if seen.count > 256 {
                 seen.removeFirst()
             }
@@ -109,7 +113,9 @@ final class InAppBannerModel {
 
     private func present(_ message: InAppBannerMessage, previewsOn: Bool) {
         expireIfNeeded()
-        let count = current?.conversationID == message.conversationID ? (current?.count ?? 0) + 1 : 1
+        // MSGR-19.5-IOS: a reaction is never counted as a new message, nor counts one shown before it.
+        let sameConversation = current?.conversationID == message.conversationID && current?.isReaction == false
+        let count = !message.isReaction && sameConversation ? (current?.count ?? 0) + 1 : 1
         current = InAppBannerPresenter.presentation(message, count: count, previewsOn: previewsOn)
         remaining = Self.lifetime
         generation &+= 1

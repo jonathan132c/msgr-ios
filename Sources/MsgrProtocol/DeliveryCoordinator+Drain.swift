@@ -24,9 +24,9 @@ public struct DrainResult: Equatable, Sendable {
     /// envelope was left for another process (`deferEnvelope`). A failed drain throws instead of returning.
     public let completed: Bool
     /// True when an acked envelope stored something no new text announces and a notification must still stand for:
-    /// an Undecryptable or Unsupported row, a reaction / edit / pin, a Dropped content row, poison recorded as
-    /// processed, a blocked sender's envelope — anything but a duplicate, a receipt or a typing indicator
-    /// (`DeliveryCoordinator.isUnannounced`).
+    /// an Undecryptable or Unsupported row, an edit / pin, a Dropped content row, poison recorded as processed, a
+    /// blocked sender's envelope — anything but a duplicate, a receipt, a typing indicator or (MSGR-19.5-IOS) a
+    /// reaction (`DeliveryCoordinator.isUnannounced`).
     public let storedUnannounced: Bool
 
     public init(newTexts: [String], completed: Bool, storedUnannounced: Bool) {
@@ -47,6 +47,8 @@ extension DeliveryCoordinator {
         var attachment = false
         var unannounced = false
         var systemRow: String?
+        /// MSGR-19.5-IOS: the peer's reaction to this account's message that `onReaction` announces.
+        var reaction: ReactionNotice?
     }
 
     /// What one page of a drain did: the texts it stored, whether it acked anything, skipped a deferred envelope, ran
@@ -57,6 +59,42 @@ extension DeliveryCoordinator {
         var deferred = false
         var outOfTime = false
         var storedUnannounced = false
+    }
+
+    /// An envelope's ack decision (moved here from DeliveryCoordinator.swift for SwiftLint's file_length).
+    func apply(_ envelope: IncomingEnvelope) async -> Handled {
+        do throws(EnvelopeFailure) {
+            let outcome = try await processor.process(envelope) { [envelopeLock] in envelopeLock?.release() }
+            switch outcome {
+            case let .storedText(messageID, _):
+                return Handled(decision: .ack, newText: messageID)
+            case let .storedAttachment(messageID, _):
+                // An attachment message notifies like a text ("New message"); its files download after the ack.
+                return Handled(decision: .ack, newText: messageID, attachment: true)
+            case let .applied(.storedUndecryptable(messageID)), let .applied(.storedUnsupported(messageID)),
+                 let .applied(.storedDroppedContent(messageID)):
+                // MSGR-4.24-IOS: a row in the chat that is not a new text still gets its banner ("New message"), so a
+                // process that stores it first — and silences the extension's later duplicate — leaves no message
+                // without a notification. It stays unannounced for the extension's drain, which shows the original.
+                return Handled(decision: .ack, unannounced: true, systemRow: messageID)
+            case let .applied(.reactionApplied(_, notice?)):
+                // MSGR-19.5-IOS: announced by its own notification (`onReaction`, or the extension's owed lookup).
+                return Handled(decision: .ack, reaction: notice)
+            default:
+                return Handled(decision: .ack, unannounced: Self.isUnannounced(outcome))
+            }
+        } catch .unsupportedEnvelopeType, .invalidEnvelope {
+            // Poison: it can never be applied. Record the guid so a redelivery is a duplicate, then ack. What it was
+            // is unknown, so no text announces it (MSGR-4.24-IOS).
+            do {
+                try messages.markProcessed(guid: envelope.guid, receivedAt: Int64(clamping: clock.nowMilliseconds))
+                return Handled(decision: .ack, unannounced: true)
+            } catch {
+                return Handled(decision: .retryLater)
+            }
+        } catch {
+            return Handled(decision: .retryLater)
+        }
     }
 
     /// MSGR-4.24-IOS: whether an acked envelope's outcome stored something a notification must still stand for although
@@ -75,14 +113,17 @@ extension DeliveryCoordinator {
     }
 
     /// The storage half of `isUnannounced(_:)`, as exhaustive. A stored text reached through `.applied` was never
-    /// announced by `onNewText`, so it counts as unannounced too.
+    /// announced by `onNewText`, so it counts as unannounced too. MSGR-19.5-IOS: an applied reaction is announce-free
+    /// for the drain — one owed a notification is announced by its own (`onReaction`, the extension's owed-reaction
+    /// rewrite), and any other (a removal, a reaction to the peer's own message) raises none, so the extension's push
+    /// for it is an empty content instead of the generic alert.
     static func isUnannounced(_ applied: IncomingApplyOutcome) -> Bool {
         switch applied {
-        case .duplicate, .receiptApplied, .typingApplied:
+        case .duplicate, .receiptApplied, .typingApplied, .reactionApplied:
             false
         case .storedText, .storedAttachment, .storedUnsupported, .storedUndecryptable, .storedDroppedContent:
             true
-        case .reactionApplied, .editApplied, .pinApplied, .timerApplied, .accountStateApplied:
+        case .editApplied, .pinApplied, .timerApplied, .accountStateApplied:
             true
         case .groupKeyApplied, .senderKeyRecorded, .storedSentSync, .storedStoryReaction, .ignored:
             true

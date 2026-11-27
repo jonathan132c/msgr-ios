@@ -352,49 +352,8 @@ extension MsgrMigrations {
         registerNotificationLookup(&migrator)
         // MSGR-23.17-IOS: own posted stories, appended after every shipped migration (so after the lookup index).
         registerOwnStories(&migrator)
+        // MSGR-19.5-IOS: owed reaction notifications, appended after every shipped migration (so after
+        // v24_own_stories).
+        registerReactionNotifications(&migrator)
     }
-}
-
-/// Kept outside the enum body so the migrator stays within SwiftLint's type_body_length.
-extension MsgrMigrations {
-    /// The identifiers, in application order.
-    static let identifiers = [
-        "v1_protocol_stores",
-        "v2_conversations_messages",
-        "v3_prekey_state",
-        "v4_chat_list",
-        "v5_conversation",
-        "v6_undecryptable",
-        "v7_preferences",
-        "v8_username",
-        "v8_identity_change",
-        "v9_disappearing",
-        "v9_attachments",
-        "v10_groups",
-        "v11_group_confirmation",
-        "v9_profiles",
-        "v9_discovery",
-        "v10_discoverability_intent",
-        "v10_interactions_requests",
-        "v12_message_previews",
-        "v13_backups",
-        "v14_link_previews",
-        "v13_call_history",
-        "v15_folder_index",
-        "v16_profile_versions",
-        "v16_account_state",
-        "v16_contact_names",
-        "v17_onboarding",
-        "v18_extension_notified",
-        "v19_muted",
-        "v19_backup_last_success",
-        "v20_nicknames",
-        "v21_in_app_sounds",
-        "v21_backup_paid_media",
-        "v21_stories",
-        "v22_story_replies",
-        "v23_story_lists",
-        "v21_notification_lookup",
-        "v24_own_stories",
-    ]
 }

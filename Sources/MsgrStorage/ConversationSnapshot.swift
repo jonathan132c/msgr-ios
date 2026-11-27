@@ -193,8 +193,8 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     case receiptApplied(updated: Int)
     /// The typing state of the sender's conversation was set or cleared.
     case typingApplied
-    /// A reaction was set, replaced or removed on message `messageID`.
-    case reactionApplied(messageID: String)
+    /// A reaction was set, replaced or removed on `messageID`; `notice` names one owed a notification (MSGR-19.5-IOS).
+    case reactionApplied(messageID: String, notice: ReactionNotice? = nil)
     /// An edit replaced the body of `messageID` (the old body went into `message_edits`).
     case editApplied(messageID: String)
     /// A pin or unpin was applied to `messageID`.
