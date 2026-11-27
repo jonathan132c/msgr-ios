@@ -11,9 +11,11 @@ import SwiftUI
 /// (MSGR-5.3-IOS), whose Linked devices row pushes the Linked devices screen (MSGR-7.3-IOS) and whose Secure backups
 /// row pushes recovery-key setup (MSGR-9.3-IOS). `ShellView` passes the registered device's models and factories. The
 /// public `init()` has none — it renders the title and the rows (the app-hosted tests host it) and the rows open
-/// nothing.
+/// nothing. Below the rows sits the Appearance control (MSGR-25.1-IOS, `SettingsAppearanceGroup`): System, Light and
+/// Dark over the shell's `AppearanceSettingModel`; without one it shows System selected.
 public struct SettingsView: View {
     private let privacy: PrivacySettingsModel?
+    private let appearance: AppearanceSettingModel?
     private let makeUsername: UsernameFactory?
     private let makeProfile: ProfileFactory?
     private let makeNotifications: NotificationsFactory?
@@ -31,6 +33,7 @@ public struct SettingsView: View {
         makeNotifications = nil
         makeLinkedDevices = nil
         makeSecureBackups = nil
+        appearance = nil
         _path = .constant([])
     }
 
@@ -41,9 +44,11 @@ public struct SettingsView: View {
         makeNotifications: NotificationsFactory? = nil,
         makeLinkedDevices: LinkedDevicesFactory? = nil,
         makeSecureBackups: SecureBackupsFactory? = nil,
+        appearance: AppearanceSettingModel? = nil,
         path: Binding<[SettingsRoute]> = .constant([])
     ) {
         self.privacy = privacy
+        self.appearance = appearance
         self.makeUsername = makeUsername
         self.makeProfile = makeProfile
         self.makeNotifications = makeNotifications
@@ -65,6 +70,8 @@ public struct SettingsView: View {
                     opens: makeNotifications == nil ? nil : .notifications
                 )
                 row("Privacy", identifier: "settings-row-privacy", opens: privacy == nil ? nil : .privacy)
+                SettingsAppearanceGroup(model: appearance)
+                    .padding(.horizontal, MsgrMetric.requestRowInset)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

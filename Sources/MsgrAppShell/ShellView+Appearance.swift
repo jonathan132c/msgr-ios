@@ -1,13 +1,29 @@
+import Foundation
 import MsgrDesign
 
-/// Appearance (MSGR-25.4-IOS): ShellView's root applies `MsgrAppearance.resolvedScheme(for:)` of the launch's choice
-/// as its preferred color scheme — nil (follow the device, including live changes) while no choice is stored —
-/// never the forced dark style it applied before. The story viewer and the call screen keep their own
-/// design-specified dark stages. Kept beside ShellView.swift for that file's length limit.
+/// Appearance (MSGR-25.4-IOS, MSGR-25.1-IOS): ShellView's root applies `MsgrAppearance.resolvedScheme(for:)` of the
+/// `AppearanceSettingModel`'s choice as its preferred color scheme — nil (follow the device, including live changes)
+/// for System — never the forced dark style it applied before. The model starts from the choice this device saved
+/// (`appearanceStore`) and the Settings tab's Appearance control changes it live. The story viewer and the call screen
+/// keep their own design-specified dark stages. Kept beside ShellView.swift for that file's length limit.
 extension ShellView {
-    /// The appearance choice a launch starts with. No choice is stored yet, so every install — fresh, or upgraded
-    /// from the dark-only build — is System; a later stored choice is read here.
-    static func launchAppearanceChoice() -> MsgrAppearanceChoice {
-        .default
+    /// The appearance choice a launch starts with: the one `store` holds, else System — so every install with nothing
+    /// saved (fresh, or upgraded from before the setting existed) follows the device.
+    static func launchAppearanceChoice(reading store: (any AppearanceChoiceStoring)?) -> MsgrAppearanceChoice {
+        store?.read() ?? .default
+    }
+
+    /// This launch's Appearance store: the standard defaults, or — in a DEBUG UI-test launch, which never touches them
+    /// — a file in the pinned throwaway store directory (`-msgr-ui-test-store <name>`), else none (session only).
+    static func appearanceStore(
+        arguments: [String] = ProcessInfo.processInfo.arguments
+    ) -> (any AppearanceChoiceStoring)? {
+        #if DEBUG
+            if UITestLaunchMode.isActive(arguments: arguments) {
+                return UITestLaunchMode.pinnedStoreDirectory(arguments: arguments)
+                    .map(FileAppearanceMemo.init(directory:))
+            }
+        #endif
+        return DefaultsAppearanceMemo()
     }
 }

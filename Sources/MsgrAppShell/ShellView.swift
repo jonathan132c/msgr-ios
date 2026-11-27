@@ -238,7 +238,7 @@ public struct ShellView: View {
         .uiTestNotificationTap()
         .uiTestNotificationBanner()
         .environment(\.msgrBlockScreenshots, privacy?.preferences.blockScreenshots ?? true)
-        .preferredColorScheme(MsgrAppearance.resolvedScheme(for: ShellView.launchAppearanceChoice()))
+        .preferredColorScheme(MsgrAppearance.resolvedScheme(for: AppearanceSettingModel.shared.choice))
     }
 
     /// Retry only an unreadable launch, never replace a live account or interrupt registration.
