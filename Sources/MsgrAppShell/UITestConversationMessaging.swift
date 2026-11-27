@@ -282,14 +282,25 @@
             try ConversationStore(database: database.database()).setBlocked(false, conversationID: conversationID)
         }
 
-        // MSGR-5.7-IOS: the scrolling regression exercises none of these; nothing leaves the device.
+        /// MSGR-5.24-IOS: what the live path stores once a reaction is sent — this account's own reaction, written
+        /// through the same `recordOwnReaction` `MessageSender` uses — so a quick-reaction tap attaches the pill the
+        /// screen observes. Nothing leaves the device.
         func sendReaction(
             conversationID _: String,
-            messageID _: String,
-            emoji _: String,
-            remove _: Bool
-        ) async throws {}
+            messageID: String,
+            emoji: String,
+            remove: Bool
+        ) async throws {
+            try MessageStore(database: database.database()).recordOwnReaction(
+                messageID: messageID,
+                emoji: emoji,
+                remove: remove,
+                localAci: ConversationFixture.selfAci,
+                at: Int64(Date().timeIntervalSince1970 * 1000)
+            )
+        }
 
+        // MSGR-5.7-IOS: the scrolling regression exercises none of these; nothing leaves the device.
         func sendEdit(conversationID _: String, messageID _: String, body _: String) async throws {}
         func sendPin(conversationID _: String, messageID _: String, unpin _: Bool) async throws {}
         func acceptRequest(conversationID _: String) async throws {}

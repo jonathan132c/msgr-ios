@@ -334,6 +334,17 @@ public enum MsgrMetric {
     public static let composerGap: CGFloat = 8
     /// Horizontal padding inside the message field.
     public static let composerFieldPadding: CGFloat = 14
+    /// The long-press menu's quick-reaction emoji before MSGR-5.24-IOS: the system menu's body title size the palette
+    /// drew them at (default Dynamic Type; the glyphs it drew are measured in ConversationReactionSizeUITests).
+    public static let quickReactionBaseEmojiSize: CGFloat = 17
+    /// How much larger the long-press menu's quick-reaction emoji draw since MSGR-5.24-IOS: 1.5x (the ticket is the
+    /// design source; no artboard draws the menu).
+    public static let quickReactionEmojiScale: CGFloat = 1.5
+    /// Transparent room around a quick-reaction emoji drawn as an image: an emoji's ink overhangs its line box.
+    public static let quickReactionInkInset: CGFloat = 4
+    /// How many quick-reaction emoji share one row of the long-press menu since MSGR-5.24-IOS: the system palette
+    /// splits the menu's width evenly, and three per row keep each enlarged emoji's cell over the 44 pt touch target.
+    public static let quickReactionsPerPalette = 3
 
     // MARK: Privacy (design/msgr/Privacy.dc.html)
 
