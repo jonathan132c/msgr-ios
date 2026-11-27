@@ -1,4 +1,5 @@
 import Foundation
+import MsgrNotificationService
 import MsgrProtocol
 import MsgrSecurity
 import MsgrStorage
@@ -46,6 +47,11 @@ extension AppEnvironment {
         StoryExpiryJob.purge(database, attachmentFiles: files, now: storyNow())
         files.removeOrphans(in: database, now: now)
         try? MessageStore(database: database).pruneExtensionNotified()
+        // MSGR-19.5-IOS: an owed reaction announced, or older than the extension's lookback, is never announced again.
+        let lookback = TimeInterval(ExtensionDelivery.appStoredLookback.components.seconds)
+        try? MessageStore(database: database).pruneReactionNotifications(
+            receivedBefore: Int64(now.addingTimeInterval(-lookback).timeIntervalSince1970 * 1000)
+        )
         MessageStore(database: database).notificationBannerHandoff().pruneRevocations()
         return database
     }

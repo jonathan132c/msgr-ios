@@ -9,6 +9,8 @@ extension DeliveryModel {
         let onReplaced: @Sendable () async -> Void
         /// A socket frame's attachment message was acked: its files may be downloaded.
         let onAttachmentAcked: @Sendable () async -> Void
+        /// MSGR-19.5-IOS: a peer's reaction to this account's message was committed (DeliveryModel+Reactions.swift).
+        var onReaction: @Sendable (ReactionNotice) async -> Void = { _ in }
     }
 
     /// What `makeParts` built.

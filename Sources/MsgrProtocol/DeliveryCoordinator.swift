@@ -27,6 +27,9 @@ import MsgrStorage
 ///   on the socket once its ack frame was sent; on the pull path through `afterDrain`, which runs after the drain's
 ///   DELETEs. `onNewText` (the notification) never starts one, and a text never asks for one (MSGR-5.5-IOS).
 ///   MSGR-4.24-IOS: `onNewText` also names a stored Undecryptable / Unsupported / Dropped content row.
+/// - MSGR-19.5-IOS: a peer's reaction SET on this account's own message is handed to `onReaction` (its
+///   `ReactionNotice`) after the envelope committed and before its ack, like `onNewText`; a removal or a reaction to
+///   the peer's own message never is.
 /// - Foreground connects; background disconnects after a 10 s grace (cancelled by a return to the foreground). Close
 ///   code 4409 (signed in elsewhere) is terminal: the coordinator stays disconnected and calls `onReplaced`.
 /// - MSGR-4.21-IOS: the app and its Notification Service Extension drain the same mailbox into the same database. With
@@ -57,6 +60,7 @@ public actor DeliveryCoordinator {
     private let sleep: UploadBackoff.Sleeper
     private let afterDrain: @Sendable () async -> Void
     private let onNewText: @Sendable (String) async -> Void
+    private let onReaction: @Sendable (ReactionNotice) async -> Void
     private let onReplaced: @Sendable () async -> Void
     private let profiles: ProfileRefresher?
     private let onAttachmentAcked: @Sendable () async -> Void
@@ -97,8 +101,10 @@ public actor DeliveryCoordinator {
         envelopeLock: (any DeliveryLocking)? = nil,
         lockTimeout: Duration = .seconds(5),
         deferEnvelope: @escaping @Sendable (IncomingEnvelope) -> Bool = { _ in false },
-        expirySettleBudget: Duration = DeliveryCoordinator.suspensionExpiryBudget
+        expirySettleBudget: Duration = DeliveryCoordinator.suspensionExpiryBudget,
+        onReaction: @escaping @Sendable (ReactionNotice) async -> Void = { _ in }
     ) {
+        self.onReaction = onReaction
         self.envelopeLock = envelopeLock
         self.lockTimeout = lockTimeout
         self.deferEnvelope = deferEnvelope
@@ -321,6 +327,8 @@ public actor DeliveryCoordinator {
             await onNewText(text)
         } else if let row = outcome.systemRow {
             await onNewText(row)
+        } else if let reaction = outcome.reaction {
+            await onReaction(reaction)
         }
         return outcome
     }
@@ -332,40 +340,9 @@ public actor DeliveryCoordinator {
     }
 }
 
-/// An envelope's ack decision, socket lifecycle helpers, bookkeeping, the FIFO gate and the drain's time helper.
+/// Socket lifecycle helpers, bookkeeping, the FIFO gate and the drain's time helper (an envelope's ack decision,
+/// `apply`, lives beside `Handled` in DeliveryCoordinator+Drain.swift).
 extension DeliveryCoordinator {
-    private func apply(_ envelope: IncomingEnvelope) async -> Handled {
-        do throws(EnvelopeFailure) {
-            let outcome = try await processor.process(envelope) { [envelopeLock] in envelopeLock?.release() }
-            switch outcome {
-            case let .storedText(messageID, _):
-                return Handled(decision: .ack, newText: messageID)
-            case let .storedAttachment(messageID, _):
-                // An attachment message notifies like a text ("New message"); its files download after the ack.
-                return Handled(decision: .ack, newText: messageID, attachment: true)
-            case let .applied(.storedUndecryptable(messageID)), let .applied(.storedUnsupported(messageID)),
-                 let .applied(.storedDroppedContent(messageID)):
-                // MSGR-4.24-IOS: a row in the chat that is not a new text still gets its banner ("New message"), so a
-                // process that stores it first — and silences the extension's later duplicate — leaves no message
-                // without a notification. It stays unannounced for the extension's drain, which shows the original.
-                return Handled(decision: .ack, unannounced: true, systemRow: messageID)
-            default:
-                return Handled(decision: .ack, unannounced: Self.isUnannounced(outcome))
-            }
-        } catch .unsupportedEnvelopeType, .invalidEnvelope {
-            // Poison: it can never be applied. Record the guid so a redelivery is a duplicate, then ack. What it was
-            // is unknown, so no text announces it (MSGR-4.24-IOS).
-            do {
-                try messages.markProcessed(guid: envelope.guid, receivedAt: Int64(clamping: clock.nowMilliseconds))
-                return Handled(decision: .ack, unannounced: true)
-            } catch {
-                return Handled(decision: .retryLater)
-            }
-        } catch {
-            return Handled(decision: .retryLater)
-        }
-    }
-
     /// The socket's frame handler: `handle`, remembering an attachment message's guid until its ack frame was sent.
     private func socketFrame(_ envelope: IncomingEnvelope) async -> SocketAckDecision {
         let handled = await process(envelope, fromSocket: true)

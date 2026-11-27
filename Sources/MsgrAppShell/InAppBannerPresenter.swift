@@ -11,6 +11,8 @@ struct InAppBannerPresentation: Equatable, Sendable {
     let avatar: Data?
     let body: String
     let count: Int
+    /// MSGR-19.5-IOS: a reaction's banner (its body is the "<name> liked your …" copy, never a message count).
+    var isReaction = false
 
     var openLabel: String {
         "Open \(title)"
@@ -25,6 +27,15 @@ enum InAppBannerPresenter {
     static func presentation(
         _ message: InAppBannerMessage, count: Int, previewsOn: Bool
     ) -> InAppBannerPresentation {
+        if message.isReaction {
+            // MSGR-19.5-IOS: the reaction copy names only the reactor (the title) and the kind of message, so it is
+            // shown whatever "Show message text" says, exactly as the system notification shows it.
+            return InAppBannerPresentation(
+                conversationID: message.conversationID, messageID: message.messageID,
+                title: ConversationPresenter.name(message.title), avatar: message.avatar,
+                body: message.preview ?? "New message", count: 1, isReaction: true
+            )
+        }
         let text = previewsOn ? message.preview : nil
         let generic = count > 1 ? "\(count) new messages" : "New message"
         let body = text.map { count > 1 ? "\(generic) · \($0)" : $0 } ?? generic

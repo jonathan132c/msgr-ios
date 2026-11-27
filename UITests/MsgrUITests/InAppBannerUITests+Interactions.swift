@@ -109,7 +109,13 @@ extension InAppBannerUITests {
         XCTAssertFalse(element("in-app-banner", in: app).exists)
     }
 
+    /// MSGR-25.4-IOS: a capture shows the window's backdrop where the secure container is (white in light, black in
+    /// dark), so the system appearance is pinned dark, as CallMinimizeUITests does for the call banner.
     func testBannerIsExcludedFromScreenshots() throws {
+        let device = XCUIDevice.shared
+        let original = device.appearance
+        defer { device.appearance = original }
+        device.appearance = .dark
         for blocking in [false, true] {
             let app = launch(extra: blocking ? ["-msgr-ui-test-banner-screenshots-on"] : [])
             send("mara", in: app)
