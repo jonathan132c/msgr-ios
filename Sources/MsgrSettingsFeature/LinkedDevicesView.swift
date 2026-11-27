@@ -269,7 +269,7 @@ public struct LinkedDevicesView: View {
                     )
                     .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.buttonHeight)
                     .background(
-                        model.canLinkNewDevice ? LinkedDevicesStyle.buttonFill : LinkedDevicesStyle.disabledFill,
+                        LinkedDevicesStyle.buttonBackground(isEnabled: model.canLinkNewDevice),
                         in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
                     )
                     .contentShape(Rectangle())

@@ -37,7 +37,8 @@ public extension ContactProfileStyle {
     static let previewAvatarRadius = MsgrMetric.contactProfileNicknamePreviewRadius
     static let previewAvatarTextSize = MsgrMetric.contactProfileNicknamePreviewTextSize
     static let previewNameSize = MsgrMetric.contactProfileNicknamePreviewNameSize
-    static let primaryFill = MsgrColor.accent
+    /// Save nickname while enabled: the shared accent fade (MSGR-27.7-IOS).
+    static let primaryFill = MsgrColor.accentFade
     static let primaryForeground = MsgrColor.onAccent
     /// Save nickname while disabled (trimmed field empty or unchanged).
     static let primaryDisabledFill = MsgrColor.surface2
@@ -58,8 +59,10 @@ public extension ContactProfileStyle {
     }
 
     /// Save nickname's fill / text for its enabled state.
-    static func primaryColors(isEnabled: Bool) -> (fill: Color, foreground: Color) {
-        isEnabled ? (primaryFill, primaryForeground) : (primaryDisabledFill, primaryDisabledForeground)
+    static func primaryColors(isEnabled: Bool) -> (fill: AnyShapeStyle, foreground: Color) {
+        isEnabled
+            ? (AnyShapeStyle(primaryFill), primaryForeground)
+            : (AnyShapeStyle(primaryDisabledFill), primaryDisabledForeground)
     }
 
     // MARK: Type

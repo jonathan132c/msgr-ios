@@ -83,7 +83,7 @@ struct StoryComposerRadio: View {
             .frame(width: Metric.radioSize, height: Metric.radioSize)
             .overlay {
                 if selected {
-                    Circle().fill(Style.accent).frame(width: Metric.radioDot, height: Metric.radioDot)
+                    Circle().fill(Style.accentFill).frame(width: Metric.radioDot, height: Metric.radioDot)
                 }
             }
     }

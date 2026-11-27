@@ -18,9 +18,11 @@ public enum GroupInfoStyle {
     public static let headerInset = MsgrMetric.navHeaderInset
     public static let headerForeground = MsgrColor.text
     public static let backIconSize = MsgrMetric.iconSize
-    /// The Edit button's text (`color: #C8F169`, weight 600).
+    /// The Edit button's text (the flat accent, weight 600).
     public static let editForeground = MsgrColor.accent
     public static let editPadding = MsgrMetric.groupEditPadding
+    /// MSGR-27.7-IOS: the invite-link and Admin approval switches are the shared accent-fade switch.
+    public static let switchStyle = MsgrAccentSwitchStyle()
 
     // MARK: Hero (avatar, name, member line)
 
@@ -71,7 +73,7 @@ public enum GroupInfoStyle {
     public static let rowLabel = MsgrColor.text
     public static let rowValue = MsgrColor.muted
     public static let rowSize = MsgrMetric.bodySize
-    /// The Invite link and timer glyphs (`stroke="#C8F169"`).
+    /// The Invite link and timer glyphs (stroked in the flat accent).
     public static let rowIcon = MsgrColor.accent
 
     // MARK: Members
@@ -84,7 +86,7 @@ public enum GroupInfoStyle {
     public static let memberName = MsgrColor.text
     public static let memberRole = MsgrColor.muted
     public static let memberRoleSize = MsgrMetric.captionSize
-    /// The Admin badge: an accent outline and accent text (`border: 1px solid #C8F169; color: #C8F169`).
+    /// The Admin badge: a 1 px flat-accent outline and accent text (an outline, so never the fade).
     public static let badge = MsgrColor.accent
     public static let badgeHeight = MsgrMetric.groupBadgeHeight
     public static let badgePadding = MsgrMetric.groupBadgePadding

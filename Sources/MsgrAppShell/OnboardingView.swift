@@ -253,7 +253,7 @@ struct OnboardingView: View {
                 .foregroundStyle(model.canAdvance ? OnboardingStyle.primaryText : OnboardingStyle.disabledText)
                 .frame(maxWidth: .infinity, minHeight: OnboardingStyle.buttonHeight)
                 .background(
-                    model.canAdvance ? OnboardingStyle.primaryFill : OnboardingStyle.disabledFill,
+                    OnboardingStyle.primaryBackground(isEnabled: model.canAdvance),
                     in: RoundedRectangle(cornerRadius: OnboardingStyle.buttonCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())

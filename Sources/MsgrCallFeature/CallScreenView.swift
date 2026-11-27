@@ -240,7 +240,7 @@ public struct CallScreenView: View {
                 .foregroundStyle(isActive ? CallStyle.activeControlForeground : CallStyle.controlForeground)
                 .frame(width: CallStyle.controlSize, height: CallStyle.controlSize)
                 .background(
-                    isActive ? CallStyle.activeControlFill : CallStyle.controlFill,
+                    isActive ? AnyShapeStyle(CallStyle.activeControlFill) : AnyShapeStyle(CallStyle.controlFill),
                     in: RoundedRectangle(cornerRadius: CallStyle.controlCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())

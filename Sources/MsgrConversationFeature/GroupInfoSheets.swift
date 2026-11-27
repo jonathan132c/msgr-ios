@@ -73,12 +73,14 @@ struct InviteLinkSheet: View {
                     get: { model.info?.inviteLink != nil },
                     set: { model.setInviteLink(enabled: $0) }
                 ))
+                .toggleStyle(GroupInfoStyle.switchStyle)
                 .frame(minHeight: GroupInfoStyle.minHitTarget)
                 .accessibilityIdentifier("invite-link-toggle")
                 Toggle(GroupInfoPresenter.approvalToggle, isOn: Binding(
                     get: { model.info?.inviteLinkApproval ?? false },
                     set: { model.setInviteApproval($0) }
                 ))
+                .toggleStyle(GroupInfoStyle.switchStyle)
                 .frame(minHeight: GroupInfoStyle.minHitTarget)
                 .accessibilityIdentifier("invite-link-approval")
             }

@@ -148,8 +148,12 @@ enum BackupSetupStyle {
     static let footnoteSize = MsgrMetric.captionSize
     static let footnoteForeground = MsgrColor.muted
 
-    static func primaryFill(enabled: Bool) -> Color {
-        enabled ? MsgrColor.accent : MsgrColor.surface2
+    /// MSGR-27.7-IOS: the enabled primary button is filled with the shared accent fade.
+    static let primaryEnabledFill = MsgrColor.accentFade
+    static let primaryDisabledFill = MsgrColor.surface2
+
+    static func primaryFill(enabled: Bool) -> AnyShapeStyle {
+        enabled ? AnyShapeStyle(primaryEnabledFill) : AnyShapeStyle(primaryDisabledFill)
     }
 
     static func primaryForeground(enabled: Bool) -> Color {

@@ -40,6 +40,11 @@ final class MyStoryCardRenderTests: XCTestCase {
 
         let ring = try Self.ringPoints.filter { try isAccent(color(in: active, at: $0)) }.count
         XCTAssertGreaterThanOrEqual(ring, Self.ringPoints.count * 8 / 10, "no accent ring around the image")
+        // MSGR-27.7-IOS (AC5): the ring is the FLAT blue accent (dark #7DBDF8) as this rasterizer draws it — a flat
+        // swatch of the token, sampled the same way — never the fade.
+        let swatch = try color(in: draw(Rectangle().fill(StoriesStyle.activeRing)), at: Self.center)
+        let flat = try Self.ringPoints.filter { try isFlat(color(in: active, at: $0), like: swatch) }.count
+        XCTAssertGreaterThanOrEqual(flat, Self.ringPoints.count * 8 / 10, "the ring is not the flat accent #7DBDF8")
         // Inside the ring, above the text, is the story's Ocean background (#1F5F8B): blue above red and green.
         let preview = try color(in: active, at: CGPoint(x: 48, y: 33))
         XCTAssertGreaterThan(preview.blueComponent, preview.redComponent, "preview background: \(preview)")
@@ -69,17 +74,28 @@ final class MyStoryCardRenderTests: XCTestCase {
         )
     }
 
-    /// The accent (#C8F169) after rendering and colour conversion: a bright, green-dominant lime — never the dark
-    /// surface, the dark-green avatar tile, the grey own ring or the Ocean preview.
+    /// The dark accent family after rendering and colour conversion (MSGR-27.7-IOS: the flat ring #7DBDF8, the badge's
+    /// fade #A3D1FA → #509BE6): a bright, blue-dominant sky — never the dark surface, the dark avatar tile, the grey
+    /// own ring or the deeper Ocean preview (#1F5F8B).
     private func isAccent(_ color: NSColor) -> Bool {
-        color.greenComponent > 0.8 && color.redComponent > 0.55 && color.greenComponent - color.blueComponent > 0.25
+        color.blueComponent > 0.85 && color.blueComponent - color.redComponent > 0.2
     }
 
-    private func draw(_ card: MyStoryCard) throws -> NSBitmapImageRep {
+    /// `color` is `swatch` (the flat accent as drawn), within rendering and antialiasing tolerance.
+    private func isFlat(_ color: NSColor, like swatch: NSColor) -> Bool {
+        abs(color.redComponent - swatch.redComponent) < 0.06
+            && abs(color.greenComponent - swatch.greenComponent) < 0.06
+            && abs(color.blueComponent - swatch.blueComponent) < 0.06
+    }
+
+    /// Drawn in the dark appearance, so the adaptive tokens resolve to their dark variants on any host.
+    private func draw(_ content: some View) throws -> NSBitmapImageRep {
         let host = NSHostingView(
-            rootView: card.frame(width: Self.size.width, height: Self.size.height, alignment: .top)
+            rootView: content.frame(width: Self.size.width, height: Self.size.height, alignment: .top)
                 .background(StoriesStyle.background)
+                .environment(\.colorScheme, .dark)
         )
+        host.appearance = NSAppearance(named: .darkAqua)
         let window = NSWindow(
             contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless], backing: .buffered,
             defer: false

@@ -139,11 +139,13 @@ struct AddMembersRowView: View {
     private var checkbox: some View {
         let shape = RoundedRectangle(cornerRadius: AddMembersStyle.checkboxCornerRadius, style: .continuous)
         return ZStack {
-            shape.fill(row.isChecked ? AddMembersStyle.checkedFill : AddMembersStyle.tabFill)
-            shape.strokeBorder(
-                row.isChecked ? AddMembersStyle.checkedFill : AddMembersStyle.uncheckedRing,
-                lineWidth: AddMembersStyle.checkboxBorder
+            shape.fill(
+                row.isChecked ? AnyShapeStyle(AddMembersStyle.checkedFill) : AnyShapeStyle(AddMembersStyle.tabFill)
             )
+            if !row.isChecked {
+                // A checked box is the fade edge to edge (DesignSystem.dc.html's checkbox has no border).
+                shape.strokeBorder(AddMembersStyle.uncheckedRing, lineWidth: AddMembersStyle.checkboxBorder)
+            }
             if row.isChecked {
                 Image(systemName: "checkmark")
                     .resizable()
@@ -241,11 +243,11 @@ struct AddMembersButton: View {
         }
     }
 
-    private var fill: Color {
+    private var fill: AnyShapeStyle {
         switch kind {
-        case .primary: AddMembersStyle.primaryFill
-        case .secondary, .disabled: AddMembersStyle.secondaryFill
-        case .quiet: AddMembersStyle.tabFill
+        case .primary: AnyShapeStyle(AddMembersStyle.primaryFill)
+        case .secondary, .disabled: AnyShapeStyle(AddMembersStyle.secondaryFill)
+        case .quiet: AnyShapeStyle(AddMembersStyle.tabFill)
         }
     }
 }

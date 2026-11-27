@@ -20,7 +20,7 @@ struct AppLockView: View {
                         .font(MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.bodySize))
                         .foregroundStyle(MsgrColor.onAccent)
                         .frame(maxWidth: .infinity, minHeight: MsgrMetric.minHitTarget)
-                        .background(MsgrColor.accent, in: Capsule())
+                        .background(MsgrColor.accentFade, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

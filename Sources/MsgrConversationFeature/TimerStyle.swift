@@ -52,9 +52,14 @@ public enum TimerStyle {
         isSelected ? MsgrColor.accent : MsgrColor.timerInactiveRing
     }
 
-    /// The ring's centre: the accent dot when selected, empty otherwise.
-    public static func dot(isSelected: Bool) -> Color {
-        isSelected ? MsgrColor.accent : MsgrColor.transparent
+    /// The selected radio's dot: the shared accent fade (MSGR-27.7-IOS).
+    public static let selectedDot = MsgrColor.accentFade
+    /// The unselected radio's centre: empty.
+    public static let unselectedDot = MsgrColor.transparent
+
+    /// The ring's centre: the accent-fade dot when selected, empty otherwise.
+    public static func dot(isSelected: Bool) -> AnyShapeStyle {
+        isSelected ? AnyShapeStyle(selectedDot) : AnyShapeStyle(unselectedDot)
     }
 
     // MARK: Footnotes

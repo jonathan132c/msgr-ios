@@ -75,8 +75,9 @@ final class BackupSetupPresenterTests: XCTestCase {
         XCTAssertEqual(BackupSetupStyle.tierBorder(selected: false), MsgrColor.border)
         XCTAssertEqual(BackupSetupStyle.ackBackground, MsgrColor.warnSurface)
         XCTAssertEqual(BackupSetupStyle.ackForeground, MsgrColor.warn)
-        XCTAssertEqual(BackupSetupStyle.primaryFill(enabled: true), MsgrColor.accent)
-        XCTAssertEqual(BackupSetupStyle.primaryFill(enabled: false), MsgrColor.surface2)
+        // MSGR-27.7-IOS: the enabled primary button is the shared accent fade.
+        XCTAssertEqual(BackupSetupStyle.primaryEnabledFill, MsgrColor.accentFade)
+        XCTAssertEqual(BackupSetupStyle.primaryDisabledFill, MsgrColor.surface2)
         XCTAssertEqual(BackupSetupStyle.cardBackground, MsgrColor.surface)
     }
 

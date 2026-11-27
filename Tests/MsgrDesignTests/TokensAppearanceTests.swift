@@ -18,9 +18,57 @@ final class TokensAppearanceTests: XCTestCase {
         for token in Self.adaptive {
             XCTAssertEqual(Self.hex(token.color, .dark), token.dark, token.name)
         }
-        XCTAssertEqual(Self.opacity(MsgrColor.quoteOnAccent, .dark), 0.12, accuracy: 0.01)
+        XCTAssertEqual(Self.opacity(MsgrColor.quoteOnAccent, .dark), 0.16, accuracy: 0.01)
         XCTAssertEqual(Self.opacity(MsgrColor.chipRing, .dark), 0.45, accuracy: 0.01)
-        XCTAssertEqual(Self.hex(MsgrColor.chipRing, .dark), 0xC8F169)
+        XCTAssertEqual(Self.hex(MsgrColor.chipRing, .dark), 0x7DBDF8)
+        for token in Self.accentFamily {
+            XCTAssertEqual(Self.hex(token.color, .dark), token.dark, token.name)
+        }
+    }
+
+    /// MSGR-27.7-IOS: the blue accent family is DesignSystem.dc.html's theme root, both variants; `onAccentMuted` is
+    /// the one token the design gives the same value in both themes.
+    func testTheAccentFamilyIsTheDesignSystemsBlue() {
+        for token in Self.accentFamily {
+            XCTAssertEqual(Self.hex(token.color, .light), token.light, token.name)
+            XCTAssertEqual(Self.hex(token.color, .dark), token.dark, token.name)
+        }
+        XCTAssertEqual(Self.hex(MsgrColor.chipRing, .light), 0x185A98)
+        XCTAssertEqual(Self.opacity(MsgrColor.chipRing, .light), 0.45, accuracy: 0.01)
+        XCTAssertEqual(Self.hex(MsgrColor.timerSelectedFill, .dark), Self.hex(MsgrColor.accentSoft, .dark))
+        XCTAssertEqual(Self.hex(MsgrColor.timerSelectedFill, .light), Self.hex(MsgrColor.accentSoft, .light))
+    }
+
+    /// MSGR-27.7-IOS: the ONE accent fill fades `accent1` (top-leading) to `accent2` (bottom-trailing).
+    func testTheAccentFadeRunsFromAccent1TopLeadingToAccent2BottomTrailing() {
+        let fade = MsgrColor.accentFade
+        XCTAssertEqual(fade.start, MsgrColor.accent1)
+        XCTAssertEqual(fade.end, MsgrColor.accent2)
+        XCTAssertEqual(fade, MsgrAccentFade())
+        let halfway = fade.interpolated(from: MsgrColor.surface, progress: 0.5)
+        let settled = fade.interpolated(from: MsgrColor.surface, progress: 1)
+        XCTAssertEqual(Self.hex(settled.start, .dark), 0xA3D1FA)
+        XCTAssertEqual(Self.hex(settled.end, .light), 0x4C99E6)
+        XCTAssertEqual(Self.hex(fade.interpolated(from: MsgrColor.surface, progress: 0).end, .dark), 0x171C1F)
+        XCTAssertNotEqual(Self.hex(halfway.start, .dark), Self.hex(settled.start, .dark))
+    }
+
+    /// AC2: text (`onAccent`) and meta text (`onAccentMuted`) on the fade meet WCAG 4.5:1 at BOTH of its ends, and the
+    /// flat `accent` (text, links, rings) meets it on the theme background — in both themes.
+    func testOnAccentTextAndTheFlatAccentMeetFourAndAHalfToOneInBothThemes() {
+        let pairs: [Legibility] = [
+            Legibility("onAccent/accent1", MsgrColor.onAccent, on: MsgrColor.accent1),
+            Legibility("onAccent/accent2", MsgrColor.onAccent, on: MsgrColor.accent2),
+            Legibility("onAccentMuted/accent1", MsgrColor.onAccentMuted, on: MsgrColor.accent1),
+            Legibility("onAccentMuted/accent2", MsgrColor.onAccentMuted, on: MsgrColor.accent2),
+            Legibility("accent/background", MsgrColor.accent, on: MsgrColor.background),
+        ]
+        for scheme in [ColorScheme.light, .dark] {
+            for pair in pairs {
+                let ratio = Self.contrast(Self.hex(pair.foreground, scheme), Self.hex(pair.background, scheme))
+                XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(pair.name) in \(scheme)")
+            }
+        }
     }
 
     /// Light mode really is light: every adaptive token resolves to its light hex, which differs from the dark one.
@@ -58,8 +106,9 @@ final class TokensAppearanceTests: XCTestCase {
             Legibility("muted/surface2", MsgrColor.muted, on: MsgrColor.surface2),
             Legibility("accent/background", MsgrColor.accent, on: MsgrColor.background),
             Legibility("accent/surface2", MsgrColor.accent, on: MsgrColor.surface2),
-            Legibility("onAccent/accent", MsgrColor.onAccent, on: MsgrColor.accent),
-            Legibility("onAccentMuted/accent", MsgrColor.onAccentMuted, on: MsgrColor.accent),
+            Legibility("onAccent/accent1", MsgrColor.onAccent, on: MsgrColor.accent1),
+            Legibility("onAccent/accent2", MsgrColor.onAccent, on: MsgrColor.accent2),
+            Legibility("onAccentMuted/accent2", MsgrColor.onAccentMuted, on: MsgrColor.accent2),
             Legibility("warn/background", MsgrColor.warn, on: MsgrColor.background),
             Legibility("warn/warnSurface", MsgrColor.warn, on: MsgrColor.warnSurface),
             Legibility("warn/dangerSurface", MsgrColor.warn, on: MsgrColor.dangerSurface),
@@ -74,14 +123,19 @@ final class TokensAppearanceTests: XCTestCase {
         }
     }
 
-    /// The outgoing bubble's quote block and link-preview card lay the translucent `quoteOnAccent` over `accent`; the
-    /// quote text (`onAccent`) and the preview host (`onAccentMuted`) drawn on that blend stay legible in light mode.
+    /// The outgoing bubble's quote block and link-preview card lay the translucent `quoteOnAccent` over the accent
+    /// fade; the quote text (`onAccent`) and the preview host (`onAccentMuted`) drawn on that blend stay legible at
+    /// both ends of the fade (MSGR-27.7-IOS), in light mode and in dark.
     func testLightQuoteOnAccentFillKeepsTextLegible() {
-        let fill = Self.composite(MsgrColor.quoteOnAccent, over: MsgrColor.accent, .light)
         let foregrounds: [String: Color] = ["onAccent": MsgrColor.onAccent, "onAccentMuted": MsgrColor.onAccentMuted]
-        for (name, foreground) in foregrounds {
-            let ratio = Self.contrast(Self.hex(foreground, .light), fill)
-            XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name)/quoteOnAccent over accent")
+        for scheme in [ColorScheme.light, .dark] {
+            for (end, base) in [("accent1", MsgrColor.accent1), ("accent2", MsgrColor.accent2)] {
+                let fill = Self.composite(MsgrColor.quoteOnAccent, over: base, scheme)
+                for (name, foreground) in foregrounds {
+                    let ratio = Self.contrast(Self.hex(foreground, scheme), fill)
+                    XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name)/quoteOnAccent over \(end) in \(scheme)")
+                }
+            }
         }
     }
 
@@ -90,9 +144,9 @@ final class TokensAppearanceTests: XCTestCase {
         let start = MsgrColor.surface.msgrInterpolated(to: MsgrColor.accent, progress: 0)
         let end = MsgrColor.surface.msgrInterpolated(to: MsgrColor.accent, progress: 1)
         XCTAssertEqual(Self.hex(start, .dark), 0x171C1F)
-        XCTAssertEqual(Self.hex(end, .dark), 0xC8F169)
+        XCTAssertEqual(Self.hex(end, .dark), 0x7DBDF8)
         XCTAssertEqual(Self.hex(start, .light), 0xFFFFFF)
-        XCTAssertEqual(Self.hex(end, .light), 0x3F6B0A)
+        XCTAssertEqual(Self.hex(end, .light), 0x185A98)
     }
 
     // MARK: Helpers
@@ -132,17 +186,25 @@ final class TokensAppearanceTests: XCTestCase {
         Variant("border", MsgrColor.border, light: 0xD5DBD6, dark: 0x2A3338),
         Variant("text", MsgrColor.text, light: 0x0F1315, dark: 0xEEF1EC),
         Variant("muted", MsgrColor.muted, light: 0x5C6767, dark: 0x9BA7A6),
-        Variant("accent", MsgrColor.accent, light: 0x3F6B0A, dark: 0xC8F169),
-        Variant("onAccent", MsgrColor.onAccent, light: 0xFFFFFF, dark: 0x111A00),
         Variant("warn", MsgrColor.warn, light: 0xB23B1A, dark: 0xFFB199),
-        Variant("onAccentMuted", MsgrColor.onAccentMuted, light: 0xD8E8BC, dark: 0x2E3D0A),
         Variant("waveformRest", MsgrColor.waveformRest, light: 0xB3BCBC, dark: 0x4A565B),
         Variant("warnSurface", MsgrColor.warnSurface, light: 0xFBE6DE, dark: 0x2A1A14),
-        Variant("timerSelectedFill", MsgrColor.timerSelectedFill, light: 0xE3EED3, dark: 0x1F2A14),
+        Variant("timerSelectedFill", MsgrColor.timerSelectedFill, light: 0xE1EFFC, dark: 0x14263A),
         Variant("timerInactiveRing", MsgrColor.timerInactiveRing, light: 0xA0AAAA, dark: 0x4A565B),
         Variant("dangerSurface", MsgrColor.dangerSurface, light: 0xF8DACF, dark: 0x3A1F18),
         Variant("onWarn", MsgrColor.onWarn, light: 0xFFFFFF, dark: 0x2A120A),
         Variant("reorderHandle", MsgrColor.reorderHandle, light: 0xA0AAAA, dark: 0x4A565B),
+    ]
+
+    /// MSGR-27.7-IOS: DesignSystem.dc.html's `--accent*` / `--on-accent*` custom properties, dark and light.
+    static let accentFamily: [Variant] = [
+        Variant("accent", MsgrColor.accent, light: 0x185A98, dark: 0x7DBDF8),
+        Variant("accent1", MsgrColor.accent1, light: 0x8CC4F7, dark: 0xA3D1FA),
+        Variant("accent2", MsgrColor.accent2, light: 0x4C99E6, dark: 0x509BE6),
+        Variant("onAccent", MsgrColor.onAccent, light: 0x04213D, dark: 0x061A2E),
+        Variant("onAccentMuted", MsgrColor.onAccentMuted, light: 0x0E2A47, dark: 0x0E2A47),
+        Variant("accentSoft", MsgrColor.accentSoft, light: 0xE1EFFC, dark: 0x14263A),
+        Variant("accentHover", MsgrColor.accentHover, light: 0x154F86, dark: 0xC4E4FF),
     ]
 
     static func hex(_ color: Color, _ scheme: ColorScheme) -> UInt32 {

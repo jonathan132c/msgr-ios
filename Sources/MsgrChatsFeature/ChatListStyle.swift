@@ -36,7 +36,12 @@ enum ChatListStyle {
 
     // MARK: Chips
 
-    static let selectedChipFill = MsgrColor.accent
+    /// The flat accent for tints (the sheets' controls) and accent text; never a fill.
+    static let accent = MsgrColor.accent
+    /// MSGR-27.7-IOS: the sheets' switches (New group's Admin approval) are the shared accent-fade switch.
+    static let switchStyle = MsgrAccentSwitchStyle()
+    /// MSGR-27.7-IOS: the selected chip is filled with the shared accent fade.
+    static let selectedChipFill = MsgrColor.accentFade
     static let selectedChipText = MsgrColor.onAccent
     static let chipText = MsgrColor.text
     static let chipBorder = MsgrColor.border
@@ -66,7 +71,8 @@ enum ChatListStyle {
     static let preview = MsgrColor.muted
     static let time = MsgrColor.muted
     static let unreadTime = MsgrColor.accent
-    static let badgeFill = MsgrColor.accent
+    /// MSGR-27.7-IOS: the unread badge is filled with the shared accent fade.
+    static let badgeFill = MsgrColor.accentFade
     static let badgeText = MsgrColor.onAccent
     static let badgeSize = MsgrMetric.badgeSize
     /// The verified contact's check after the name (MSGR-2.7-IOS): the conversation header's accent check and size.
@@ -93,7 +99,8 @@ enum ChatListStyle {
 
     // MARK: Floating New message button
 
-    static let fabFill = MsgrColor.accent
+    /// MSGR-27.7-IOS: the New message button is filled with the shared accent fade.
+    static let fabFill = MsgrColor.accentFade
     static let fabForeground = MsgrColor.onAccent
     static let fabSize = MsgrMetric.fabSize
     static let fabCornerRadius = MsgrMetric.fabCornerRadius

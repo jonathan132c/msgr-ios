@@ -38,7 +38,7 @@ struct AttachmentPreviewSheet: View {
                 Toggle("View once", isOn: $model.attachmentViewOnce)
                     .font(ConversationStyle.bodyFont)
                     .foregroundStyle(ConversationStyle.headerForeground)
-                    .tint(ConversationStyle.sendFill)
+                    .toggleStyle(ConversationStyle.switchStyle)
                     .frame(minHeight: ConversationStyle.minHitTarget)
                     .accessibilityIdentifier("attachment-view-once-toggle")
             }

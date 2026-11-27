@@ -68,9 +68,9 @@ final class CallStyleTests: XCTestCase {
     }
 
     /// MSGR-8.6-IOS: the artboard's 44 pt Minimize call (chevron in the header's text color, `aria-label="Minimize
-    /// call"`) and the GREEN active-call banner — the palette's green accent on `onAccent`, at least 44 pt tall.
-    /// XCUITest cannot read a color, so the banner's green is pinned here, property by property.
-    func testTheMinimizeControlAndTheGreenActiveCallBanner() {
+    /// call"`) and the accent active-call banner — the shared accent fade (MSGR-27.7-IOS) under `onAccent`, at least
+    /// 44 pt tall. XCUITest cannot read a color, so the banner's fill is pinned here, property by property.
+    func testTheMinimizeControlAndTheAccentActiveCallBanner() {
         XCTAssertEqual(CallStyle.minimizeSize, 44)
         XCTAssertGreaterThanOrEqual(CallStyle.minimizeSize, MsgrMetric.minHitTarget)
         XCTAssertEqual(CallStyle.minimizeIconSize, 22)
@@ -78,7 +78,8 @@ final class CallStyleTests: XCTestCase {
         XCTAssertEqual(CallPresenter.minimizeLabel, "Minimize call")
         XCTAssertEqual(CallPresenter.returnToCallHint, "Return to call")
 
-        XCTAssertEqual(CallStyle.bannerFill, MsgrColor.accent, "the active-call banner is not the palette's green")
+        XCTAssertEqual(CallStyle.bannerFill, MsgrColor.accentFade, "the active-call banner is not the accent fade")
+        XCTAssertEqual(CallStyle.activeControlFill, MsgrColor.accentFade, "an active control is not the accent fade")
         XCTAssertEqual(CallStyle.bannerForeground, MsgrColor.onAccent)
         XCTAssertGreaterThanOrEqual(CallStyle.bannerHeight, MsgrMetric.minHitTarget)
     }

@@ -71,11 +71,17 @@ enum OnboardingStyle {
     static let buttonHeight = MsgrMetric.usernameFooterButtonHeight
     static let buttonCornerRadius = MsgrMetric.usernameFooterButtonCornerRadius
     static let buttonFace = MsgrFont.bodySemiBold
-    static let primaryFill = MsgrColor.accent
+    /// MSGR-27.7-IOS: the enabled Next / Done button is filled with the shared accent fade.
+    static let primaryFill = MsgrColor.accentFade
     static let primaryText = MsgrColor.onAccent
     static let disabledFill = MsgrColor.surface2
     static let disabledText = MsgrColor.muted
     static let skipText = MsgrColor.text
+
+    /// The primary button's fill for its enabled state.
+    static func primaryBackground(isEnabled: Bool) -> AnyShapeStyle {
+        isEnabled ? AnyShapeStyle(primaryFill) : AnyShapeStyle(disabledFill)
+    }
 
     /// A face from this style at its design size, Dynamic Type scaled.
     static func font(_ face: String, _ size: CGFloat) -> Font {

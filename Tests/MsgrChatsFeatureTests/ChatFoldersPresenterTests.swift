@@ -64,7 +64,7 @@ final class ChatFoldersPresenterTests: XCTestCase {
         assertColor(ChatListStyle.foldersCancelText, 0xEEF1EC, "Cancel text")
         assertColor(ChatListStyle.foldersToastFill, 0x1F262A, "toast")
         assertColor(ChatListStyle.foldersToastText, 0xEEF1EC, "toast text")
-        assertColor(ChatListStyle.foldersUndo, 0xC8F169, "Undo")
+        assertColor(ChatListStyle.foldersUndo, 0x7DBDF8, "Undo")
         assertColor(ChatListStyle.foldersSheetScrim, 0x050708, "scrim")
         XCTAssertEqual(
             ChatListStyle.foldersSheetScrim.resolve(in: MsgrAppearance.environment(.dark)).opacity,
@@ -174,7 +174,7 @@ final class ChatFoldersPresenterTests: XCTestCase {
         assertColor(ChatListStyle.foldersRowDetail, 0x9BA7A6, "row detail")
         assertColor(ChatListStyle.foldersHandle, 0x4A565B, "reorder handle")
         assertColor(ChatListStyle.foldersEdit, 0xEEF1EC, "edit pencil")
-        assertColor(ChatListStyle.foldersCreateText, 0xC8F169, "Create folder")
+        assertColor(ChatListStyle.foldersCreateText, 0x7DBDF8, "Create folder")
         assertColor(ChatListStyle.foldersCreateBorder, 0x2A3338, "Create folder border")
         assertColor(ChatListStyle.foldersRowSeparator, 0x0F1315, "row border")
     }

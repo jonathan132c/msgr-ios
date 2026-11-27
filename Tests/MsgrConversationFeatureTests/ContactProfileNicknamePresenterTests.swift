@@ -111,8 +111,11 @@ final class ContactProfileNicknamePresenterTests: XCTestCase {
         XCTAssertEqual(ContactProfileStyle.fieldBorder(isFocused: true), MsgrColor.accent)
         XCTAssertEqual(ContactProfileStyle.fieldBorder(isFocused: false), MsgrColor.border)
         XCTAssertEqual(ContactProfileStyle.removeForeground, MsgrColor.warn)
-        XCTAssertEqual(ContactProfileStyle.primaryColors(isEnabled: true).fill, MsgrColor.accent)
-        XCTAssertEqual(ContactProfileStyle.primaryColors(isEnabled: false).fill, MsgrColor.surface2)
+        // MSGR-27.7-IOS: Save nickname is the shared accent fade while enabled.
+        XCTAssertEqual(ContactProfileStyle.primaryFill, MsgrColor.accentFade)
+        XCTAssertEqual(ContactProfileStyle.primaryDisabledFill, MsgrColor.surface2)
+        XCTAssertEqual(ContactProfileStyle.primaryColors(isEnabled: true).foreground, MsgrColor.onAccent)
+        XCTAssertEqual(ContactProfileStyle.primaryColors(isEnabled: false).foreground, MsgrColor.muted)
         XCTAssertEqual(ContactProfileStyle.fieldHeight, MsgrMetric.contactProfileNicknameFieldHeight)
         XCTAssertGreaterThanOrEqual(ContactProfileStyle.fieldHeight, MsgrMetric.minHitTarget)
         XCTAssertGreaterThanOrEqual(ContactProfileStyle.buttonHeight, MsgrMetric.minHitTarget)
