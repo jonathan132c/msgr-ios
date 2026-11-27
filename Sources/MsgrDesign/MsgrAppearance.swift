@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// MSGR-25.4-IOS: the appearance a user may choose — follow the device (System), or always Light / Dark. No choice
-/// is stored yet: every install, fresh or upgraded from the dark-only build, is `.system`. A later stored choice is
-/// handed to `MsgrAppearance.resolvedScheme(for:)`, the one override entry point.
+/// MSGR-25.4-IOS: the appearance a user may choose — follow the device (System), or always Light / Dark. The shell
+/// stores the choice per device (MSGR-25.1-IOS, its `rawValue`); with nothing stored an install, fresh or upgraded, is
+/// `.system`. The choice is handed to `MsgrAppearance.resolvedScheme(for:)`, the one override entry point.
 public enum MsgrAppearanceChoice: String, CaseIterable, Sendable {
     case system
     case light

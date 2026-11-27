@@ -5,12 +5,31 @@ import SwiftUI
 import XCTest
 
 /// MSGR-25.4-IOS: the production launch path resolves its appearance through `MsgrAppearance` from a System
-/// default (no stored choice exists, so fresh and upgraded installs start the same), which follows the device —
-/// never the forced dark style the shell applied before. The DEBUG probe reports what the app resolved.
+/// default (with nothing saved — MSGR-25.1-IOS's stored choice is pinned by AppearanceSettingModelTests — fresh and
+/// upgraded installs start the same), which follows the device — never the forced dark style the shell applied
+/// before. The DEBUG probe reports what the app resolved.
 final class AppearanceWiringTests: XCTestCase {
     func testLaunchStartsFromSystemAndFollowsTheDevice() {
-        XCTAssertEqual(ShellView.launchAppearanceChoice(), .system)
-        XCTAssertNil(MsgrAppearance.resolvedScheme(for: ShellView.launchAppearanceChoice()))
+        let nothingSaved = DefaultsAppearanceMemo(suiteName: "msgr-appearance-wiring-\(UUID().uuidString)")
+        XCTAssertEqual(ShellView.launchAppearanceChoice(reading: nothingSaved), .system)
+        XCTAssertNil(MsgrAppearance.resolvedScheme(for: ShellView.launchAppearanceChoice(reading: nothingSaved)))
+    }
+
+    /// A UI-test launch never reads or writes the real defaults: its store is the pinned throwaway directory's file,
+    /// or none at all, so other suites always start with nothing saved.
+    func testUITestLaunchStoreIsNeverTheStandardDefaults() throws {
+        XCTAssertTrue(ShellView.appearanceStore(arguments: []) is DefaultsAppearanceMemo)
+
+        let uiTest = ["-msgr-ui-test-keychain", "registered"]
+        XCTAssertNil(ShellView.appearanceStore(arguments: uiTest), "an unpinned UI-test launch must save nothing")
+
+        let name = "appearance-\(UUID().uuidString)"
+        let pinned = try XCTUnwrap(
+            ShellView.appearanceStore(arguments: uiTest + [UITestLaunchMode.storeArgument, name]) as? FileAppearanceMemo
+        )
+        XCTAssertEqual(pinned.directory, UITestLaunchMode.pinnedStoreDirectory(
+            arguments: uiTest + [UITestLaunchMode.storeArgument, name]
+        ))
     }
 
     func testAppearanceProbeIsInstalledOnlyWhenAUITestLaunchAsksForIt() {

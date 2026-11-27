@@ -56,6 +56,8 @@ struct MainTabView: View {
                     makeSecureBackups: makeSecureBackups,
                     callHistory: callHistory,
                     stories: stories,
+                    // MSGR-25.1-IOS: the Settings tab's Appearance control drives the one app-wide model.
+                    appearance: AppearanceSettingModel.shared,
                     onConversationVisibility: { id, visible in
                         if visible {
                             appearedConversation = id
@@ -191,6 +193,7 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         makeSecureBackups: SecureBackupsFactory? = nil,
         callHistory: CallHistoryModel? = nil,
         stories: StoriesModel? = nil,
+        appearance: AppearanceSettingModel? = nil,
         onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
     ) -> some View {
         switch self {
@@ -209,6 +212,7 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
                 makeNotifications: makeNotifications,
                 makeLinkedDevices: makeLinkedDevices,
                 makeSecureBackups: makeSecureBackups,
+                appearance: appearance,
                 path: settingsPath
             )
         }
