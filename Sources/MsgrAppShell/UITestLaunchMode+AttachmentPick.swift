@@ -12,7 +12,10 @@
         static let attachmentPickFileName = "walkthrough-notes.txt"
 
         /// The static seams feature modules read in a UI-test launch, installed once from `ShellView.init`: the
-        /// reduced-motion overrides and the attachment pick.
+        /// reduced-motion overrides and the attachment pick. Because every UI-test launch runs this (and the
+        /// reduced-motion override the typing-indicator and message-motion suites rely on), this file is deliberately
+        /// NOT in scripts/ci/ui-policy.json's Appearance rule (MSGR-11.190-IOS): a change here runs the whole UI suite
+        /// (`unmapped-or-shared`), never only MsgrUITests/Appearance*.
         @MainActor
         static func installStaticOverrides(arguments: [String] = ProcessInfo.processInfo.arguments) {
             installReduceMotionOverride(arguments: arguments)

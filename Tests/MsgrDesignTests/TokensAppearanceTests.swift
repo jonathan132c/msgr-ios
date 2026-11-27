@@ -4,7 +4,7 @@ import XCTest
 
 /// MSGR-25.4-IOS: the palette has a light and a dark variant, resolved by the environment's color scheme; the dark
 /// variant is exactly the pre-ticket (dark-only) palette, the deliberate dark stages never change, and the light
-/// variant keeps text and controls legible.
+/// variant keeps text legible and controls visible.
 final class TokensAppearanceTests: XCTestCase {
     /// The pre-fix red: with the static dark-only palette, both appearances resolved `0x0F1315`.
     func testBackgroundResolvesDifferentlyUnderLightAndDarkTraits() {
@@ -47,8 +47,8 @@ final class TokensAppearanceTests: XCTestCase {
         XCTAssertEqual(Self.hex(MsgrColor.callBackground, .light), 0x0A0D0E)
     }
 
-    /// Text and controls stay legible in light mode: WCAG contrast of at least 4.5:1 for every foreground against
-    /// the surfaces it is drawn on.
+    /// Text stays legible in light mode: WCAG contrast of at least 4.5:1 for every text foreground against the
+    /// surfaces it is drawn on (controls: `testLightPaletteKeepsControlsVisible`).
     func testLightPaletteKeepsTextLegible() {
         let pairs: [Legibility] = [
             Legibility("text/background", MsgrColor.text, on: MsgrColor.background),
@@ -71,6 +71,27 @@ final class TokensAppearanceTests: XCTestCase {
         for pair in pairs {
             let ratio = Self.contrast(Self.hex(pair.foreground, .light), Self.hex(pair.background, .light))
             XCTAssertGreaterThanOrEqual(ratio, 4.5, pair.name)
+        }
+    }
+
+    /// MSGR-11.190-IOS: non-text controls stay visible in light mode — WCAG 1.4.11's 3:1 for UI components against
+    /// every surface they are drawn on: the unplayed waveform (incoming bubble, `surface2`), the Timer / Add members /
+    /// Stories rings (`surface`, `background`) and the folder / in-app banner drag handles (`surface`). Red against the
+    /// MSGR-25.4-IOS light hexes (about 1.65:1 and 2.2:1).
+    func testLightPaletteKeepsControlsVisible() {
+        let controls: [String: Color] = [
+            "waveformRest": MsgrColor.waveformRest,
+            "timerInactiveRing": MsgrColor.timerInactiveRing,
+            "reorderHandle": MsgrColor.reorderHandle,
+        ]
+        let surfaces: [String: Color] = [
+            "background": MsgrColor.background, "surface": MsgrColor.surface, "surface2": MsgrColor.surface2,
+        ]
+        for (control, color) in controls {
+            for (surface, fill) in surfaces {
+                let ratio = Self.contrast(Self.hex(color, .light), Self.hex(fill, .light))
+                XCTAssertGreaterThanOrEqual(ratio, 3, "\(control)/\(surface)")
+            }
         }
     }
 
@@ -136,13 +157,13 @@ final class TokensAppearanceTests: XCTestCase {
         Variant("onAccent", MsgrColor.onAccent, light: 0xFFFFFF, dark: 0x111A00),
         Variant("warn", MsgrColor.warn, light: 0xB23B1A, dark: 0xFFB199),
         Variant("onAccentMuted", MsgrColor.onAccentMuted, light: 0xD8E8BC, dark: 0x2E3D0A),
-        Variant("waveformRest", MsgrColor.waveformRest, light: 0xB3BCBC, dark: 0x4A565B),
+        Variant("waveformRest", MsgrColor.waveformRest, light: 0x7A8585, dark: 0x4A565B),
         Variant("warnSurface", MsgrColor.warnSurface, light: 0xFBE6DE, dark: 0x2A1A14),
         Variant("timerSelectedFill", MsgrColor.timerSelectedFill, light: 0xE3EED3, dark: 0x1F2A14),
-        Variant("timerInactiveRing", MsgrColor.timerInactiveRing, light: 0xA0AAAA, dark: 0x4A565B),
+        Variant("timerInactiveRing", MsgrColor.timerInactiveRing, light: 0x7A8585, dark: 0x4A565B),
         Variant("dangerSurface", MsgrColor.dangerSurface, light: 0xF8DACF, dark: 0x3A1F18),
         Variant("onWarn", MsgrColor.onWarn, light: 0xFFFFFF, dark: 0x2A120A),
-        Variant("reorderHandle", MsgrColor.reorderHandle, light: 0xA0AAAA, dark: 0x4A565B),
+        Variant("reorderHandle", MsgrColor.reorderHandle, light: 0x7A8585, dark: 0x4A565B),
     ]
 
     static func hex(_ color: Color, _ scheme: ColorScheme) -> UInt32 {

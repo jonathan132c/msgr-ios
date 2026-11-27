@@ -6,6 +6,10 @@ import MsgrDesign
 /// for System — never the forced dark style it applied before. The model starts from the choice this device saved
 /// (`appearanceStore`) and the Settings tab's Appearance control changes it live. The story viewer and the call screen
 /// keep their own design-specified dark stages. Kept beside ShellView.swift for that file's length limit.
+///
+/// UI-test selection (MSGR-11.190-IOS): this file is deliberately NOT in scripts/ci/ui-policy.json's Appearance rule.
+/// Its root color scheme reaches every screen, so a change here is a shared change that runs the whole UI suite
+/// (`unmapped-or-shared`), never only MsgrUITests/Appearance*.
 extension ShellView {
     /// The appearance choice a launch starts with: the one `store` holds, else System — so every install with nothing
     /// saved (fresh, or upgraded from before the setting existed) follows the device.

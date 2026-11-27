@@ -8,8 +8,9 @@ import SwiftUI
 /// MSGR-25.4-IOS: every surface, text and control token has a light and a dark variant (`Color(lightHex:darkHex:)`),
 /// resolved by the appearance it is drawn in. Each `darkHex` is the pre-ticket dark-only value, byte for byte (the
 /// design/msgr/*.dc.html artboards). No light artboard exists, so each `lightHex` cites MSGR-25.4-IOS as its design
-/// source: chosen so text and controls stay legible (at least 4.5:1 against the surfaces they sit on, pinned by
-/// TokensAppearanceTests); a design pass may adjust them. Deliberately appearance-independent: the call screen's dark
+/// source: chosen so text stays legible (at least 4.5:1 against the surfaces it sits on) and non-text controls stay
+/// visible (MSGR-11.190-IOS: at least WCAG 1.4.11's 3:1 against `background`, `surface` and `surface2`), both pinned by
+/// TokensAppearanceTests; a design pass may adjust them. Deliberately appearance-independent: the call screen's dark
 /// stage (`callBackground`, `callCaption`), the story viewer's (`storyStage`, `storyChrome`), the scrims and shadows,
 /// and the text-story backgrounds (wire-carried content colors).
 public enum MsgrColor {
@@ -33,16 +34,18 @@ public enum MsgrColor {
         dark: Color(hex: 0x111A00).opacity(0.12)
     )
     /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's
-    /// `#4A565B`); the played portion is `accent`.
-    public static let waveformRest = Color(lightHex: 0xB3BCBC, darkHex: 0x4A565B)
+    /// `#4A565B`); the played portion is `accent`. Light (MSGR-11.190-IOS): a mid grey that keeps 3:1 on the incoming
+    /// bubble's `surface2` yet stays lighter than the played `accent`.
+    public static let waveformRest = Color(lightHex: 0x7A8585, darkHex: 0x4A565B)
     /// The Username screen's warning panel behind `warn` text (design/msgr/Username.dc.html, `#2A1A14`).
     public static let warnSurface = Color(lightHex: 0xFBE6DE, darkHex: 0x2A1A14)
     /// No fill: an unselected Timer row and an empty radio (design/msgr/Timer.dc.html, `transparent`).
     public static let transparent = Color.clear
     /// The Timer screen's selected radio row fill (design/msgr/Timer.dc.html, `#1F2A14`).
     public static let timerSelectedFill = Color(lightHex: 0xE3EED3, darkHex: 0x1F2A14)
-    /// The Timer screen's unselected radio ring (design/msgr/Timer.dc.html, `2px solid #4A565B`).
-    public static let timerInactiveRing = Color(lightHex: 0xA0AAAA, darkHex: 0x4A565B)
+    /// The Timer screen's unselected radio ring (design/msgr/Timer.dc.html, `2px solid #4A565B`). Light
+    /// (MSGR-11.190-IOS): the same 3:1 mid grey as `waveformRest`.
+    public static let timerInactiveRing = Color(lightHex: 0x7A8585, darkHex: 0x4A565B)
     /// The Group info screen's destructive Leave group button fill, under `warn` text (design/msgr/Group.dc.html,
     /// `#3A1F18`).
     public static let dangerSurface = Color(lightHex: 0xF8DACF, darkHex: 0x3A1F18)
@@ -55,7 +58,8 @@ public enum MsgrColor {
     /// Text on a `warn` fill: the call screen's End button (Call.dc.html, `#2A120A`), the Delete folder button.
     public static let onWarn = Color(lightHex: 0xFFFFFF, darkHex: 0x2A120A)
     /// A user folder's drag-to-reorder handle on the Chat folders screen (design/msgr/Folders.dc.html, `#4A565B`).
-    public static let reorderHandle = Color(lightHex: 0xA0AAAA, darkHex: 0x4A565B)
+    /// Light (MSGR-11.190-IOS): the same 3:1 mid grey as `waveformRest`.
+    public static let reorderHandle = Color(lightHex: 0x7A8585, darkHex: 0x4A565B)
     /// The dimmed backdrop behind a bottom sheet: Delete folder's (design/msgr/Folders.dc.html, `rgba(5,7,8,0.7)`).
     public static let scrim = Color(hex: 0x050708).opacity(0.7)
     /// The lighter dim behind the folder chip's options menu (design/msgr/FolderMenu.dc.html, `rgba(5,7,8,0.6)`).

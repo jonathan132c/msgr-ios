@@ -312,11 +312,9 @@
     {
       "paths": [
         "Sources/MsgrDesign/MsgrAppearance.swift",
-        "Sources/MsgrAppShell/ShellView+Appearance.swift",
         "Sources/MsgrAppShell/AppearanceSetting.swift",
         "Sources/MsgrAppShell/SettingsTab+Appearance.swift",
-        "Sources/MsgrAppShell/UITestAppearanceProbe.swift",
-        "Sources/MsgrAppShell/UITestLaunchMode+AttachmentPick.swift"
+        "Sources/MsgrAppShell/UITestAppearanceProbe.swift"
       ],
       "tests": [
         "MsgrUITests/Appearance*"
