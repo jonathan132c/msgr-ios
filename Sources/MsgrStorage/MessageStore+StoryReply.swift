@@ -147,16 +147,16 @@ extension MessageStore {
             sql: "SELECT body, attachmentJSON, expiresAt FROM stories WHERE authorAci = ? AND timestamp = ?",
             arguments: [aci, story.timestamp]
         )
-        let excerpt = stored.flatMap { row in excerpt(body: row["body"], attachmentJSON: row["attachmentJSON"]) }
+        // Named apart from the static `excerpt(body:attachmentJSON:)`: Xcode 26.6's Swift (hosted CI) cannot resolve a
+        // local that shadows the function its own initializer calls.
+        let storyExcerpt = stored.flatMap { row in Self.excerpt(body: row["body"], attachmentJSON: row["attachmentJSON"]) }
         let fallback = story.timestamp.addingReportingOverflow(StoryRules.lifetimeMilliseconds)
         let expiresAt: Int64 = stored?["expiresAt"] ?? (fallback.overflow ? Int64.max : fallback.partialValue)
-        // A plain switch statement: Xcode 26.6's type checker (hosted CI) crashes on the tuple switch expression.
-        let kind: String?, text: String?
-        switch excerpt {
-        case let .text(line): (kind, text) = ("text", line)
-        case .photo: (kind, text) = ("photo", nil)
-        case .video: (kind, text) = ("video", nil)
-        case nil: (kind, text) = (nil, nil)
+        let (kind, text): (String?, String?) = switch storyExcerpt {
+        case let .text(line): ("text", line)
+        case .photo: ("photo", nil)
+        case .video: ("video", nil)
+        case nil: (nil, nil)
         }
         try db.execute(
             sql: """
