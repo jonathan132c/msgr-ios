@@ -34,6 +34,9 @@ protocol NewMessageNotifying: Sendable {
 /// - MSGR-20.8-IOS: while the app is active an eligible new message plays the in-app incoming cue (`MessageSounding`,
 ///   at most once per second; DeliveryModel+Sounds.swift) — never a local notification; MSGR-19.2-IOS shows the
 ///   in-app banner (`inAppBanner`, DeliveryModel+InAppBanner.swift) beside it.
+/// - MSGR-19.5-IOS: a peer's reaction to this account's message (`reaction`, DeliveryModel+Reactions.swift) shows the
+///   in-app banner while active, else posts a local notification ("<name> liked your …") — never during an alert
+///   push's drain (the extension announces it from the store) and never once either process announced it.
 /// - A new text posts a local notification only while the app is not active (checked again after the title lookup,
 ///   which reads the database off the main actor); the notification carries the conversation's title (or "Unknown")
 ///   and, as its body, the literal "New message" unless a preview is allowed. During a push wake a conversation title
@@ -319,7 +322,8 @@ final class DeliveryModel {
             afterDrain: { [weak self] in await self?.drained() },
             onNewText: { [weak self] messageID in await self?.newText(messageID: messageID) },
             onReplaced: { [weak self] in await self?.replaced() },
-            onAttachmentAcked: { [weak self] in await self?.downloadAttachments() }
+            onAttachmentAcked: { [weak self] in await self?.downloadAttachments() },
+            onReaction: { [weak self] notice in await self?.reaction(notice) }
         )
         parts = try? makeParts(hooks)
         if let downloader = parts?.downloader {

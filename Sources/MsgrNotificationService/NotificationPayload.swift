@@ -1,4 +1,5 @@
 import Foundation
+import MsgrStorage
 
 /// The notification vocabulary the app and its Notification Service Extension share (MSGR-4.21-IOS): ONE copy of the
 /// relay's alert marker, the tap route's key and the generic copy, so the extension's rewrite and the app's own banner
@@ -24,6 +25,25 @@ public enum NotificationPayload {
     public static func title(from stored: String?) -> String {
         let trimmed = stored?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? untitled : trimmed
+    }
+
+    /// MSGR-19.5-IOS: the ONE copy of a reaction notification's body, shared by the app's banner / local notification
+    /// and the extension's rewrite: "<name> liked your comment" for a text, "… photo" for an image, "… file" for any
+    /// other attachment. `name` is the notification's title (`title(from:)`), so the body never names anyone else.
+    public static func reactionBody(name: String, kind: ReactionTargetKind) -> String {
+        switch kind {
+        case .comment: "\(name) liked your comment"
+        case .photo: "\(name) liked your photo"
+        case .file: "\(name) liked your file"
+        }
+    }
+
+    /// MSGR-19.5-IOS: a reaction notification's title (the reactor's display name, by `title(from:)`) and body
+    /// (`reactionBody`), composed on the device from what the decrypted reaction stored — never from the push. The body
+    /// carries no message text, so — like the title — it is shown whatever "Show message text" or App lock say.
+    public static func reactionCopy(for notification: ReactionNotification) -> (title: String, body: String) {
+        let name = title(from: notification.title)
+        return (name, reactionBody(name: name, kind: notification.kind))
     }
 
     /// True for the relay's alert push: the versioned marker AND an OS alert. A silent or control push is not one.

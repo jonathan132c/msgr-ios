@@ -53,6 +53,11 @@ public enum ExtensionOutcome: Equatable, Sendable {
 ///   banner, so this rewrite is the message's ONE, toggle-honoring notification. With no such message, an APP banner
 ///   still on screen for a recent message (its socket / silent-wake banner came first) is removed and replaced by a
 ///   silent rewrite of the same message (`.replaceAppBanner`). Only with neither is it `.nothingNew`.
+/// - MSGR-19.5-IOS: a peer's reaction to this account's message is announce-free for the drain (`isUnannounced`) and
+///   announced from the store instead: with no message to rewrite, the newest reaction still owed a notification
+///   (this run's or the app's wake's, `MessageStore.newestOwedReaction`) is rewritten as "<name> liked your …"
+///   (ExtensionDelivery+Reactions.swift) before an app banner is considered; a reaction nobody is owed — a removal, a
+///   reaction to the peer's own message — leaves a completed drain `.nothingNew`.
 /// - Every envelope is processed under the App Group's `CrossProcessLock`, shared with the app's coordinator.
 /// - Only `prekey` / `ciphertext` envelopes and `typing` ones (MSGR-4.22-IOS: the same typing document a `prekey` /
 ///   `ciphertext` envelope carried before the tag, so the extension keeps applying it as it did) are processed: the
@@ -258,6 +263,10 @@ public actor ExtensionDelivery {
             return .failed
         }
         guard let messageID = found else {
+            // MSGR-19.5-IOS: no message left, but a peer's reaction to this account's message may still be owed.
+            if let reaction = Self.announceOwedReaction(messages: messages, since: since) {
+                return reaction
+            }
             return await replaceAppBanner(messages: messages, preferences: preferences, banners: banners, since: since)
         }
         announcingMessageID = messageID

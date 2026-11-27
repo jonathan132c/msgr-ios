@@ -201,6 +201,20 @@ struct VoIPPushFixture {
         return try latestEnvelope(age: 0)
     }
 
+    /// MSGR-19.5-IOS: Alice's real encrypted reaction (❤️) to the message with content timestamp `target` authored by
+    /// `author` (Bob's aci for one of Bob's own messages, Alice's for one of hers).
+    func sealedReaction(target: Int64, author: String, remove: Bool = false) async throws -> IncomingEnvelope {
+        let timestamp = clock.milliseconds
+        let document = ContentDocument.reaction(
+            timestamp: timestamp,
+            target: ContentDocument.Target(timestamp: target, authorAci: author),
+            emoji: "❤️",
+            remove: remove
+        )
+        try await alice.submit(document, timestamp: timestamp, to: bob.credential.aci)
+        return try latestEnvelope(age: 0)
+    }
+
     /// A real typing indicator (MSGR-4.22-IOS: envelope type `typing`) through the production send path.
     func sealedTyping(_ action: TypingAction) async throws -> IncomingEnvelope {
         try await alice.sendTyping(action, to: bob.credential.aci)

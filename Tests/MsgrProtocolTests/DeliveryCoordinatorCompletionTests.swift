@@ -169,19 +169,23 @@ final class DeliveryCoordinatorCompletionTests: XCTestCase {
         XCTAssertTrue(try bob.messages.isProcessed(guid: "g-poison"))
     }
 
-    /// The exhaustive classification: only a duplicate, a receipt and a typing indicator are announce-free; a stored
-    /// text or attachment is announced by `onNewText`, everything else must keep the relay's alert.
-    func testOnlyDuplicatesReceiptsAndTypingAreAnnounceFree() {
+    /// The exhaustive classification: only a duplicate, a receipt, a typing indicator and (MSGR-19.5-IOS) a reaction
+    /// are announce-free; a stored text or attachment is announced by `onNewText`, an owed reaction by its own
+    /// notification, everything else must keep the relay's alert.
+    func testOnlyDuplicatesReceiptsTypingAndReactionsAreAnnounceFree() {
         XCTAssertFalse(DeliveryCoordinator.isUnannounced(EnvelopeOutcome.duplicate))
         XCTAssertFalse(DeliveryCoordinator.isUnannounced(.storedText(messageID: "m", deliveryReceipt: .sent)))
         XCTAssertFalse(DeliveryCoordinator.isUnannounced(.storedAttachment(messageID: "m", deliveryReceipt: .held)))
         XCTAssertFalse(DeliveryCoordinator.isUnannounced(.applied(.duplicate)))
         XCTAssertFalse(DeliveryCoordinator.isUnannounced(.applied(.receiptApplied(updated: 1))))
         XCTAssertFalse(DeliveryCoordinator.isUnannounced(.applied(.typingApplied)))
+        XCTAssertFalse(DeliveryCoordinator.isUnannounced(.applied(.reactionApplied(messageID: "m"))))
+        let owed = ReactionNotice(messageID: "m", reactorAci: "a", reactedAt: 1)
+        XCTAssertFalse(DeliveryCoordinator.isUnannounced(.applied(.reactionApplied(messageID: "m", notice: owed))))
         XCTAssertTrue(DeliveryCoordinator.isUnannounced(.droppedFromBlocked))
         let unannounced: [IncomingApplyOutcome] = [
             .storedUndecryptable(messageID: "m"), .storedUnsupported(messageID: "m"),
-            .reactionApplied(messageID: "m"), .editApplied(messageID: "m"), .pinApplied(messageID: "m"),
+            .editApplied(messageID: "m"), .pinApplied(messageID: "m"),
             .storedDroppedContent(messageID: "m"), .timerApplied(messageID: "m", conversationID: "c"),
             .ignored, .storedText(messageID: "m", conversationID: "c"),
         ]

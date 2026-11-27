@@ -165,7 +165,7 @@ public extension MessageStore {
         }
     }
 
-    /// A reaction from the envelope's sender.
+    /// A reaction from the envelope's sender (MSGR-19.5-IOS: `reactionApplied` records a notification it is owed).
     internal static func applyReaction(
         target: InteractionTarget,
         change: ReactionChange,
@@ -176,7 +176,7 @@ public extension MessageStore {
               let messageID = try targetMessage(db, conversationID: conversationID, target: target, sender: source.aci)
         else { return .ignored }
         try setReaction(db, messageID: messageID, sender: source.aci, change: change)
-        return .reactionApplied(messageID: messageID)
+        return try reactionApplied(db, messageID: messageID, target: target, change: change, from: source)
     }
 
     /// An edit from the envelope's sender: accepted only for the sender's own text within `editWindow` by the
