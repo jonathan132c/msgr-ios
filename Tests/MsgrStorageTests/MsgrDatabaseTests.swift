@@ -64,6 +64,8 @@ private let shippedMigrationOrder = [
     "v21_notification_lookup",
     // MSGR-23.17-IOS: the account's own posted stories, appended after every shipped migration.
     "v24_own_stories",
+    // MSGR-19.5-IOS: owed reaction notifications, appended after every shipped migration.
+    "v25_reaction_notifications",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

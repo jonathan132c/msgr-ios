@@ -80,7 +80,13 @@ final class InteractionProcessingTests: XCTestCase {
             remove: false
         )
         let thumbs = try await alice.processor.process(MessagingFixture.lastEnvelope(from: bob, to: alice))
-        XCTAssertEqual(thumbs, .applied(.reactionApplied(messageID: chat.aliceMessage)))
+        // MSGR-19.5-IOS: Bob reacted to Alice's OWN message, so Alice is owed a notification naming it.
+        guard case let .applied(.reactionApplied(reacted, notice?)) = thumbs else {
+            return XCTFail("unexpected \(thumbs)")
+        }
+        XCTAssertEqual(reacted, chat.aliceMessage)
+        XCTAssertEqual(notice.messageID, chat.aliceMessage)
+        XCTAssertEqual(notice.reactorAci, bob.aci)
 
         try await bob.sender.sendReaction(
             conversationID: chat.bobConversation,
