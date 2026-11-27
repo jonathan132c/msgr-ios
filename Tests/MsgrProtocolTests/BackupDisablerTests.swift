@@ -86,7 +86,7 @@ final class BackupDisablerTests: XCTestCase {
         await fulfillment(of: [requested], timeout: 10)
 
         let disabler = harness.disabler
-        let turnOff = Task { await Self.failure(of: disabler) }
+        let turnOff = Task { await BackupDisablerTests.failure(of: disabler) }
         await fulfillment(of: [deleting], timeout: 10)
         XCTAssertEqual(runsAtDelete.value, 0, "DELETE was sent while a backup run was still registered")
         XCTAssertEqual(try harness.storedItems().count, 3, "keys were deleted before the server answered")

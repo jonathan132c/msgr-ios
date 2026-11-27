@@ -1427,6 +1427,9 @@ never passed)
 
 ## MSGR-17.4-IOS — AC2: full-suite nightly canary at the repair commit
 
+**Superseded (2026-11-27):** CI is unit-only; `ui-regression-nightly.yml` and the gate's `simulator` job were removed
+(`.github/testflight/test_ci_unit_only.py`). Kept as history; this canary can no longer be run.
+
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
 not establish a live pass. Original obligation, verbatim:
 
@@ -1596,6 +1599,10 @@ live observation passed.
 
 ## MSGR-17.1-IOS — AC2: full-suite nightly canary at the repair commit
 
+**Superseded (2026-11-27):** CI is unit-only; `ui-regression-nightly.yml` and `test_ui_nightly.py` were removed
+(`.github/testflight/test_ci_unit_only.py` pins that no workflow runs UI). Kept as history; this canary can no longer
+be run.
+
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does
 not establish a live pass. Original obligation, verbatim:
 
@@ -1661,7 +1668,8 @@ Already proven locally before merge (automated, not this step): `.github/testfli
 `swift build` and `make test`, that a `release-checks` job runs the gate's lint, format and plist legs, that a
 `release-config` job runs the `.github/testflight` tests and `check.rb`, and that `upload` needs all three with no
 status function in its condition (AC3's dependency graph) — each assertion proven able to go red on a mutated copy.
-The separate full UI nightly (`ui-regression-nightly.yml`, pinned by `test_ui_nightly.py`) is unchanged.
+The separate full UI nightly (`ui-regression-nightly.yml`) was removed on 2026-11-27 (unit-only CI,
+`test_ci_unit_only.py`).
 `test_version.py` asserts the "Upload to TestFlight" step logs `Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight` after
 `-exportArchive`, from the upload attempt's planned identity. A dispatched run performs a REAL TestFlight upload.
 
