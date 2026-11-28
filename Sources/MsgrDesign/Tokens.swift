@@ -12,6 +12,10 @@ import SwiftUI
 /// TokensAppearanceTests); a design pass may adjust them. Deliberately appearance-independent: the call screen's dark
 /// stage (`callBackground`, `callCaption`), the story viewer's (`storyStage`, `storyChrome`), the scrims and shadows,
 /// and the text-story backgrounds (wire-carried content colors).
+///
+/// MSGR-27.7-IOS: the accent family is the blue of design/msgr/DesignSystem.dc.html's theme root (both variants);
+/// accent-filled surfaces draw the shared `accentFade` (Tokens+Accent.swift), the flat `accent` drives text, icons,
+/// links, rings, the active tab, focus outlines and the 4 pt-or-thinner progress bars.
 public enum MsgrColor {
     public static let background = Color(lightHex: 0xF6F7F4, darkHex: 0x0F1315)
     public static let surface = Color(lightHex: 0xFFFFFF, darkHex: 0x171C1F)
@@ -19,18 +23,28 @@ public enum MsgrColor {
     public static let border = Color(lightHex: 0xD5DBD6, darkHex: 0x2A3338)
     public static let text = Color(lightHex: 0x0F1315, darkHex: 0xEEF1EC)
     public static let muted = Color(lightHex: 0x5C6767, darkHex: 0x9BA7A6)
-    /// Light: a deep moss, since the dark palette's lime is illegible as text on a light surface.
-    public static let accent = Color(lightHex: 0x3F6B0A, darkHex: 0xC8F169)
-    public static let onAccent = Color(lightHex: 0xFFFFFF, darkHex: 0x111A00)
+    /// The flat accent (DesignSystem.dc.html `--accent`: dark `#7DBDF8`, light `#185A98`).
+    public static let accent = Color(lightHex: 0x185A98, darkHex: 0x7DBDF8)
+    /// The fade's start tone, top-leading (`--accent-1`: dark `#A3D1FA`, light `#8CC4F7`).
+    public static let accent1 = Color(lightHex: 0x8CC4F7, darkHex: 0xA3D1FA)
+    /// The fade's end tone, bottom-trailing (`--accent-2`: dark `#509BE6`, light `#4C99E6`).
+    public static let accent2 = Color(lightHex: 0x4C99E6, darkHex: 0x509BE6)
+    /// Selected rows and soft chips (`--accent-soft`: dark `#14263A`, light `#E1EFFC`).
+    public static let accentSoft = Color(lightHex: 0xE1EFFC, darkHex: 0x14263A)
+    /// Link hover (`--accent-hover`: dark `#C4E4FF`, light `#154F86`).
+    public static let accentHover = Color(lightHex: 0x154F86, darkHex: 0xC4E4FF)
+    /// Text and icons on the accent fade: dark navy in both themes (`--on-accent`: dark `#061A2E`, light `#04213D`).
+    public static let onAccent = Color(lightHex: 0x04213D, darkHex: 0x061A2E)
     public static let warn = Color(lightHex: 0xB23B1A, darkHex: 0xFFB199)
-    /// The outgoing bubble's status line ("14:02 · Read") on `accent` (design/msgr/Conversation.dc.html, `#2E3D0A`).
-    public static let onAccentMuted = Color(lightHex: 0xD8E8BC, darkHex: 0x2E3D0A)
-    /// The quoted-reply block inside an outgoing bubble: `onAccent` at 12 % over `accent`
-    /// (design/msgr/Conversation.dc.html, `rgba(17,26,0,0.12)`). Light (MSGR-25.4-IOS): the same deep tint at 20 %, a
-    /// darker blend, so `onAccent` quote text and the `onAccentMuted` link-preview host keep at least 4.5:1 on it.
+    /// Meta text on the fade, e.g. the sent bubble's status line (`--on-accent-muted`, `#0E2A47` in both themes).
+    public static let onAccentMuted = Color(lightHex: 0x0E2A47, darkHex: 0x0E2A47)
+    /// The quoted-reply block inside an outgoing bubble (and its link-preview card): a white veil over the fade, 20 %
+    /// light / 16 % dark. MSGR-27.7-IOS: the text on the fade is now dark navy, so the block LIGHTENS the fade (the
+    /// former `onAccent` tint darkened it under white light-mode text); `onAccent` quote text and the `onAccentMuted`
+    /// link-preview host keep at least 4.5:1 on it at both ends of the fade (TokensAppearanceTests).
     public static let quoteOnAccent = Color(
-        light: Color(hex: 0x111A00).opacity(0.2),
-        dark: Color(hex: 0x111A00).opacity(0.12)
+        light: Color(hex: 0xFFFFFF).opacity(0.2),
+        dark: Color(hex: 0xFFFFFF).opacity(0.16)
     )
     /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's
     /// `#4A565B`); the played portion is `accent`.
@@ -39,8 +53,8 @@ public enum MsgrColor {
     public static let warnSurface = Color(lightHex: 0xFBE6DE, darkHex: 0x2A1A14)
     /// No fill: an unselected Timer row and an empty radio (design/msgr/Timer.dc.html, `transparent`).
     public static let transparent = Color.clear
-    /// The Timer screen's selected radio row fill (design/msgr/Timer.dc.html, `#1F2A14`).
-    public static let timerSelectedFill = Color(lightHex: 0xE3EED3, darkHex: 0x1F2A14)
+    /// The Timer screen's selected radio row fill (design/msgr/Timer.dc.html): `accentSoft` since MSGR-27.7-IOS.
+    public static let timerSelectedFill = accentSoft
     /// The Timer screen's unselected radio ring (design/msgr/Timer.dc.html, `2px solid #4A565B`).
     public static let timerInactiveRing = Color(lightHex: 0xA0AAAA, darkHex: 0x4A565B)
     /// The Group info screen's destructive Leave group button fill, under `warn` text (design/msgr/Group.dc.html,
@@ -64,11 +78,10 @@ public enum MsgrColor {
     public static let menuShadow = Color(hex: 0x000000).opacity(0.6)
     /// The in-app banner card's drop shadow (InAppNotification.dc.html phone, `rgba(0,0,0,0.45)`).
     public static let inAppBannerShadow = Color(hex: 0x000000).opacity(0.45)
-    /// The highlight ring around a folder chip while its menu is open: `accent` at 45 % (FolderMenu.dc.html,
-    /// `box-shadow: 0 0 0 4px rgba(200,241,105,0.45)`).
+    /// The highlight ring around a folder chip while its menu is open: `accent` at 45 % (FolderMenu.dc.html, 4 pt).
     public static let chipRing = Color(
-        light: Color(hex: 0x3F6B0A).opacity(0.45),
-        dark: Color(hex: 0xC8F169).opacity(0.45)
+        light: Color(hex: 0x185A98).opacity(0.45),
+        dark: Color(hex: 0x7DBDF8).opacity(0.45)
     )
 
     /// The chat list's avatar tint pairs (design/msgr/Main.dc.html, the conversation rows' 48 pt avatars), in the

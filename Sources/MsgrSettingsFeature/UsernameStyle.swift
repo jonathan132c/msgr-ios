@@ -61,7 +61,8 @@ enum UsernameStyle {
 
     // MARK: Card
 
-    static let cardBackground = MsgrColor.accent
+    /// MSGR-27.7-IOS: the QR card is filled with the shared accent fade.
+    static let cardBackground = MsgrColor.accentFade
     static let cardForeground = MsgrColor.onAccent
     static let cardCornerRadius = MsgrMetric.usernameCardCornerRadius
     static let cardPadding = MsgrMetric.usernameCardPadding
@@ -77,7 +78,9 @@ enum UsernameStyle {
     static let cardButtonCornerRadius = MsgrMetric.usernameCardButtonCornerRadius
     static let cardButtonFace = MsgrFont.bodySemiBold
     static let shareFill = MsgrColor.onAccent
-    static let shareText = MsgrColor.accent
+    /// Share link's text on its `onAccent` (navy) fill: `accent1`, which reads on navy in both themes (MSGR-27.7-IOS;
+    /// the light theme's deep `accent` would not).
+    static let shareText = MsgrColor.accent1
     static let copyBorder = MsgrColor.onAccent
     static let copyText = MsgrColor.onAccent
 
@@ -100,10 +103,16 @@ enum UsernameStyle {
     static let resetFill = MsgrColor.surface
     static let resetText = MsgrColor.text
     static let deleteText = MsgrColor.warn
-    static let confirmFill = MsgrColor.accent
+    /// MSGR-27.7-IOS: Confirm username is filled with the shared accent fade.
+    static let confirmFill = MsgrColor.accentFade
     static let confirmText = MsgrColor.onAccent
     static let disabledFill = MsgrColor.surface2
     static let disabledText = MsgrColor.muted
+
+    /// Confirm username's fill while a request is (or is not) in flight.
+    static func confirmBackground(isWorking: Bool) -> AnyShapeStyle {
+        isWorking ? AnyShapeStyle(disabledFill) : AnyShapeStyle(confirmFill)
+    }
 
     /// A face from this style at its design size, Dynamic Type scaled.
     static func font(_ face: String, _ size: CGFloat) -> Font {

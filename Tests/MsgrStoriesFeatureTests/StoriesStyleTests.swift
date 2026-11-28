@@ -24,6 +24,7 @@ final class StoriesStyleTests: XCTestCase {
         XCTAssertEqual(StoriesStyle.captionSize, 13)
         XCTAssertEqual(StoriesStyle.sectionTracking, 0.6)
         XCTAssertEqual(StoriesStyle.accent, MsgrColor.accent)
+        XCTAssertEqual(StoriesStyle.badgeFill, MsgrColor.accentFade, "the plus badge is not the accent fade")
         XCTAssertEqual(StoriesStyle.lineStrong, MsgrColor.timerInactiveRing)
         XCTAssertEqual(StoriesStyle.sectionTop, 14)
         XCTAssertEqual(StoriesStyle.sectionBottom, 6)

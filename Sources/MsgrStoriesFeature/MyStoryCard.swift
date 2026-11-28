@@ -65,7 +65,7 @@ struct MyStoryCard: View {
                 .foregroundStyle(StoriesStyle.onAccent)
                 .frame(width: StoriesStyle.badgeSize, height: StoriesStyle.badgeSize)
                 .background(
-                    StoriesStyle.accent, in: RoundedRectangle(cornerRadius: StoriesStyle.badgeRadius)
+                    StoriesStyle.badgeFill, in: RoundedRectangle(cornerRadius: StoriesStyle.badgeRadius)
                 )
                 .overlay {
                     RoundedRectangle(cornerRadius: StoriesStyle.badgeRadius)

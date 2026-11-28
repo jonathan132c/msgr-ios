@@ -272,16 +272,19 @@ final class TimerStyleTests: XCTestCase {
     }
 
     func testTheSelectedRowHasTheAccentRingAndDotOnItsFill() {
-        assertColor(TimerStyle.ring(isSelected: true), 0xC8F169, "selected ring (MsgrColor.accent)")
-        assertColor(TimerStyle.dot(isSelected: true), 0xC8F169, "selected dot")
-        assertColor(TimerStyle.rowFill(isSelected: true), 0x1F2A14, "selected fill")
+        assertColor(TimerStyle.ring(isSelected: true), 0x7DBDF8, "selected ring (MsgrColor.accent)")
+        // MSGR-27.7-IOS: the selected radio's dot is the shared accent fade; the ring stays the flat accent.
+        XCTAssertEqual(TimerStyle.selectedDot, MsgrColor.accentFade, "selected dot")
+        XCTAssertEqual(TimerStyle.dot(isSelected: true), .fade(MsgrColor.accentFade), "selected dot selector")
+        XCTAssertEqual(TimerStyle.dot(isSelected: false), .flat(MsgrColor.transparent), "unselected dot selector")
+        assertColor(TimerStyle.rowFill(isSelected: true), 0x14263A, "selected fill (accentSoft)")
         XCTAssertEqual(TimerStyle.ring(isSelected: true), MsgrColor.accent)
     }
 
     func testOtherRowsHaveTheInactiveRingAndNoFill() {
         assertColor(TimerStyle.ring(isSelected: false), 0x4A565B, "inactive ring")
         XCTAssertEqual(TimerStyle.rowFill(isSelected: false).resolve(in: MsgrAppearance.environment(.dark)).opacity, 0)
-        XCTAssertEqual(TimerStyle.dot(isSelected: false).resolve(in: MsgrAppearance.environment(.dark)).opacity, 0)
+        XCTAssertEqual(TimerStyle.unselectedDot.resolve(in: MsgrAppearance.environment(.dark)).opacity, 0)
     }
 
     func testTheArtboardsMetrics() {
@@ -294,7 +297,7 @@ final class TimerStyleTests: XCTestCase {
         assertColor(TimerStyle.listFill, 0x171C1F, "list fill")
         assertColor(TimerStyle.rowDivider, 0x0F1315, "row divider")
         assertColor(TimerStyle.footnoteBorder, 0x2A3338, "footnote border")
-        assertColor(TimerStyle.footnoteLabel, 0xC8F169, "footnote label")
+        assertColor(TimerStyle.footnoteLabel, 0x7DBDF8, "footnote label")
         assertColor(TimerStyle.footnoteText, 0x9BA7A6, "footnote text")
     }
 }

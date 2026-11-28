@@ -64,9 +64,7 @@ enum PrivacySettingsStyle {
     static let switchTrackHeight = MsgrMetric.switchTrackHeight
     static let switchTrackPadding = MsgrMetric.switchTrackPadding
     static let switchKnobSize = MsgrMetric.switchKnobSize
-    static let switchOnTrack = MsgrColor.accent
     static let switchOnKnob = MsgrColor.onAccent
-    static let switchOffTrack = MsgrColor.border
     static let switchOffKnob = MsgrColor.muted
     /// The knob's slide between leading and trailing.
     static let switchAnimation = Animation.easeOut(duration: 0.15)
@@ -82,12 +80,24 @@ enum PrivacySettingsStyle {
     static let sheetTitleFace = MsgrFont.displayBold
     static let sheetMessageForeground = MsgrColor.muted
     static let primaryButtonFace = MsgrFont.bodySemiBold
-    static let primaryButtonFill = MsgrColor.accent
+    /// MSGR-27.7-IOS: the enabled primary button is filled with the shared accent fade.
+    static let primaryButtonFill = MsgrColor.accentFade
     static let primaryButtonText = MsgrColor.onAccent
     static let disabledButtonFill = MsgrColor.surface2
     static let disabledButtonText = MsgrColor.muted
     static let secondaryButtonFace = MsgrFont.bodyMedium
     static let secondaryButtonText = MsgrColor.accent
+
+    /// The primary button's fill for its enabled state.
+    static func primaryButtonBackground(isEnabled: Bool) -> AnyShapeStyle {
+        isEnabled ? AnyShapeStyle(primaryButtonFill) : AnyShapeStyle(disabledButtonFill)
+    }
+
+    /// MSGR-27.7-IOS: the switch track's fill for its state is the app's ONE switch track fill (the accent fade on,
+    /// `border` off), shared with every other switch.
+    static func switchTrack(isOn: Bool) -> MsgrAccentFill {
+        MsgrAccentSwitchStyle.trackFill(isOn: isOn)
+    }
 
     /// A face from this style at its design size, Dynamic Type scaled.
     static func font(_ face: String, _ size: CGFloat) -> Font {

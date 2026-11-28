@@ -96,7 +96,7 @@ public struct SafetyNumberView: View {
         switch model.phase {
         case .loading:
             ProgressView()
-                .tint(SafetyNumberStyle.actionFill)
+                .tint(SafetyNumberStyle.progressTint)
         case .unavailable:
             caption(SafetyNumberPresenter.unavailableText, identifier: "safety-number-unavailable")
         case .failed:
@@ -193,7 +193,7 @@ public struct SafetyNumberView: View {
         .foregroundStyle(matched ? SafetyNumberStyle.matchForeground : SafetyNumberStyle.mismatchForeground)
         .padding(SafetyNumberStyle.bannerPadding)
         .background(
-            matched ? SafetyNumberStyle.matchFill : SafetyNumberStyle.mismatchFill,
+            matched ? AnyShapeStyle(SafetyNumberStyle.matchFill) : AnyShapeStyle(SafetyNumberStyle.mismatchFill),
             in: RoundedRectangle(cornerRadius: SafetyNumberStyle.bannerCornerRadius, style: .continuous)
         )
         .accessibilityElement(children: .combine)
@@ -238,7 +238,7 @@ public struct SafetyNumberView: View {
                 }
             }
         }
-        .tint(SafetyNumberStyle.toggleTint)
+        .toggleStyle(SafetyNumberStyle.toggleStyle)
         .frame(minHeight: SafetyNumberStyle.minHitTarget)
         .accessibilityIdentifier("safety-number-mark-verified")
     }
