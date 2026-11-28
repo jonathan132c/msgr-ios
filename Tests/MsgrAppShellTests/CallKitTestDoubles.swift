@@ -21,6 +21,11 @@ final class RecordingCallSystem: CallSystemReporting {
 
     private(set) var reports: [Report] = []
 
+    /// MSGR-8.11-IOS: where to read the media stack's audio steps from, and what they were when each start
+    /// transaction was requested (CallKit fulfils it, then activates the session it finds).
+    var audio: RecordingCallAudio?
+    private(set) var audioAtStart: [[RecordingCallAudio.Step]] = []
+
     /// The UUIDs of every incoming report — a repeated push must not add a new one.
     var incomingUUIDs: [UUID] {
         reports.compactMap { report in
@@ -53,6 +58,9 @@ final class RecordingCallSystem: CallSystemReporting {
     }
 
     func requestStart(_ uuid: UUID, update: CallSystemUpdate) {
+        if let audio {
+            audioAtStart.append(audio.steps)
+        }
         reports.append(.start(uuid, update))
     }
 

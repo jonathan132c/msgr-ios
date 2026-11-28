@@ -292,6 +292,18 @@
     },
     {
       "paths": [
+        "Sources/MsgrAppShell/DeliveryModel+Reactions.swift",
+        "Sources/MsgrAppShell/UITestNotificationBanner.swift",
+        "Sources/MsgrStorage/MessageStore+ReactionNotification.swift",
+        "Sources/MsgrNotificationService/ExtensionDelivery+Reactions.swift"
+      ],
+      "tests": [
+        "MsgrUITests/InAppBannerReaction*",
+        "MsgrUITests/NotificationTapReaction*"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrAppShell/*NotificationTap*.swift"
       ],
       "tests": [

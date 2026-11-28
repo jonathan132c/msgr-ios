@@ -159,6 +159,23 @@ import SwiftUI
             }
         }
 
+        /// MSGR-19.5-IOS: Mara reacts to this account's text / photo / file (or to her own last text, `own`) through
+        /// the same encrypted relay and production coordinator callback.
+        func react(_ target: InAppBannerUITestRelay.ReactionTarget) async {
+            guard state == "ready" || state == "complete", let box else { return }
+            state = "sending"
+            do {
+                try await box.receiver().relay.react(from: InAppBannerUITestRelay.mara, to: target)
+                // The banner decision is started, never awaited, by the callback; completion waits for it.
+                await delivery?.inAppBanner.settled()
+                completed += 1
+                state = "complete"
+            } catch {
+                failure = "react \(target.rawValue): \(error)"
+                state = "failed"
+            }
+        }
+
         func mute(_ group: Bool) {
             guard let box else { return }
             do {
@@ -270,7 +287,7 @@ import SwiftUI
             defer { lock.unlock() }
             let receiver = try value ?? InAppBannerUITestRelay.makeReceiver(
                 database: environment.database.database(), keychain: environment.keychain,
-                localAci: credential.aci, onNewText: hooks.onNewText
+                localAci: credential.aci, onNewText: hooks.onNewText, onReaction: hooks.onReaction
             )
             value = receiver
             return DeliveryModel.Parts(coordinator: receiver.coordinator, messages: receiver.messages)
@@ -292,6 +309,7 @@ import SwiftUI
                 VStack(spacing: 0) { status }
                     .font(.system(size: 1)).lineLimit(1).frame(width: 1).opacity(0.01).allowsHitTesting(false)
                 HStack(alignment: .bottom, spacing: 0) {
+                    VStack(spacing: 0) { reactionActions }
                     VStack(spacing: 0) { relayActions }
                     VStack(spacing: 0) { clockActions }
                 }
@@ -331,6 +349,16 @@ import SwiftUI
                 action(kind, "banner-relay-\(kind)") { Task { await fixture.send(kind) } }
             }
             action("Mute direct", "banner-mute-direct") { fixture.mute(false) }
+        }
+
+        /// MSGR-19.5-IOS: Mara's reactions (InAppBannerReactionUITests).
+        private var reactionActions: some View {
+            ForEach(["comment", "photo", "file", "own"], id: \.self) { kind in
+                action("React \(kind)", "banner-react-\(kind)") {
+                    guard let target = InAppBannerUITestRelay.ReactionTarget(rawValue: kind) else { return }
+                    Task { await fixture.react(target) }
+                }
+            }
         }
 
         @ViewBuilder

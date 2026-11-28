@@ -1565,6 +1565,30 @@ build/source identity, device/iOS versions and service versions.
 | Back-to-back answered calls | |
 | Deviations / supporting recording or evidence location | |
 
+## MSGR-8.11-IOS — outgoing ringback audible from a cold launch
+
+Status: **pending, not executed**. The fix and its host / app-hosted coverage are in
+[call-ringback.md](call-ringback.md) ("MSGR-8.11-IOS"); no automated check establishes audibility.
+
+Same devices, build identity and services as MSGR-8.10-IOS above. The reported defect was silence on the caller's
+side while the call rang, so start from the state that leaves the audio session in `.ambient`:
+
+1. Force-quit msgr on A, relaunch it, play a received voice message (or wait for an in-app message cue) so the
+   last category set was not a call's. Place a voice call to B and leave it unanswered for two full six-second
+   cadences. Listen on A's receiver: the tone must start while the call screen shows ringing.
+2. Answer on B: the tone stops before live speech and never returns. End the call.
+3. Repeat step 1, then decline on B; repeat, then hang up on A; repeat, then end through CallKit (lock screen /
+   Dynamic Island). Each time the tone stops and does not return.
+4. Repeat steps 1–2 for a video call (speaker / current route).
+
+| Observation | Recorded result |
+|---|---|
+| Date / operator / build / source identity | |
+| Cold launch + ambient state, voice: two audible cadences on the receiver | |
+| Answer / decline / caller hangup / CallKit End: stop, no tone after | |
+| Video from the same state: audible cadence, speaker / current route | |
+| Deviations / supporting recording or evidence location | |
+
 ## MSGR-5.18-IOS — reaction selection dismisses the menu and extended picker
 
 **Status: PENDING.** The original live observation has not been verified. This procedure and the seeded UI tests do
@@ -2181,3 +2205,37 @@ on or after the MSGR-26.1-IOS commit as pushed. The first run is `PREV_RUN` (for
 | Build uploaded by `RUN` (version / build number) | |
 | `upload` / `distribute` conclusions of `RUN` | |
 | Step 4 notes file / step 5 screenshot show the no-changes line (yes / no) | |
+
+## MSGR-19.5-IOS — reaction notifications across two accounts
+
+`ExtensionReactionNotificationTests` (`swift test`) drives the production `NotificationServiceCore.didReceive` with a
+REAL encrypted reaction and the relay's content-free payload; `DeliveryModelReactionNotificationTests` pins the app's
+local notification and in-app banner; `InAppBannerReactionUITests` (the encrypted in-process relay) and
+`NotificationTapReactionUITests` (a delivered SpringBoard notification) drive them on a simulator. A simulator gets no
+APNs push, so the push-to-notification path itself — and the wake payload as delivered — is only observable on phones.
+Two registered iPhones (A and B, each with notifications allowed) with an accepted chat; A's profile name "Mara
+Jennings" as B sees it; Xcode's Console (or `log stream`) attached to B.
+
+1. On B send a text to A. On A react ❤️ to it. With B backgrounded: Expected: one notification titled "Mara Jennings",
+   body "Mara Jennings liked your comment", with the message sound; tapping it opens the chat with A.
+2. Repeat with a photo and a file B sent. Expected: "… liked your photo" and "… liked your file".
+3. Turn B's "Show message text" off and App lock on; repeat step 1. Expected: the same title and body.
+4. With B open on a DIFFERENT chat, react from A. Expected: the in-app banner with the same title and body; no system
+   notification. With B open on the chat with A: no banner.
+5. On A react to a message A sent; on B react to A's message; on A remove a reaction. Expected: no notification on B
+   for any of them (B's own reaction never notifies B's other devices either).
+6. With B backgrounded, capture the delivered push in B's Console (the `aps` dictionary). Expected: only the relay's
+   generic `msgr` / "New message" alert and the `msgr.remote-alert` marker — no name, emoji, aci or message id.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 1: title / body / tap opened chat | |
+| Step 2: photo body / file body | |
+| Step 3: body with previews off + App lock on | |
+| Step 4: banner over another chat / none on A's chat | |
+| Step 5: any notification on B? (yes / no) | |
+| Step 6: wake payload contents | |

@@ -35,6 +35,8 @@
         private let localAci: String
         private let coordinator: DeliveryCoordinator
         private var peers: [String: Peer] = [:]
+        /// Each peer's last delivered text timestamp (what an `own` reaction names).
+        private var lastText: [String: Int64] = [:]
         private var directories: [URL] = []
         /// The preparation step running or last failed; names a failure in the UI proof's message.
         public private(set) var step = "idle"
@@ -53,7 +55,8 @@
 
         public nonisolated static func makeReceiver(
             database: MsgrDatabase, keychain: any KeychainStoring, localAci: String,
-            onNewText: @escaping @Sendable (String) async -> Void
+            onNewText: @escaping @Sendable (String) async -> Void,
+            onReaction: @escaping @Sendable (ReactionNotice) async -> Void = { _ in }
         ) -> Receiver {
             let http = PreviewUITestHTTP()
             let client = http.client(aci: localAci)
@@ -64,7 +67,8 @@
                 store: store, messages: messages, sender: sender, localAci: localAci, localDeviceId: 1
             )
             let coordinator = DeliveryCoordinator(
-                processor: processor, messages: messages, client: client, onNewText: onNewText
+                processor: processor, messages: messages, client: client, onNewText: onNewText,
+                onReaction: onReaction
             )
             return Receiver(
                 client: client, coordinator: coordinator, messages: messages,
@@ -146,8 +150,55 @@
                 ))
             } else {
                 _ = try await peer.sender.sendText(conversationID: peer.conversation, body: body)
-                try await deliverDirect(peer, source: aci, corrupt: corrupt)
+                lastText[aci] = try await deliverDirect(peer, source: aci, corrupt: corrupt)
             }
+        }
+
+        /// MSGR-19.5-IOS: what the peer reacts to — this account's own text, photo or file (stored here as an outgoing
+        /// row of the receiver's conversation with the peer, as a send would leave it), or `own`: the peer's last text.
+        public enum ReactionTarget: String, Sendable {
+            case comment, photo, file, own
+        }
+
+        /// The peer reacts (❤️) through a real encrypted `reaction` envelope; returns only after commit AND the real
+        /// coordinator's `onReaction` callback (when one is owed) completed.
+        public func react(from aci: String, to target: ReactionTarget) async throws {
+            guard let peer = peers[aci] else { throw URLError(.cannotConnectToHost) }
+            let now = Int64(Date().timeIntervalSince1970 * 1000)
+            let named: ContentDocument.Target
+            if target == .own {
+                guard let timestamp = lastText[aci] else { throw URLError(.cannotDecodeContentData) }
+                named = ContentDocument.Target(timestamp: timestamp, authorAci: aci)
+            } else {
+                try storeOutgoing(target, to: aci, timestamp: now)
+                named = ContentDocument.Target(timestamp: now, authorAci: localAci)
+            }
+            let reactedAt = now + 1
+            try await peer.sender.submit(
+                .reaction(timestamp: reactedAt, target: named, emoji: "❤️", remove: false),
+                timestamp: reactedAt, to: localAci
+            )
+            try await deliverDirect(peer, source: aci)
+        }
+
+        private func storeOutgoing(_ target: ReactionTarget, to aci: String, timestamp: Int64) throws {
+            let conversation = try ConversationStore(database: receiver).openOrCreateDirectConversation(aci: aci)
+            let messages = MessageStore(database: receiver)
+            let contentType = target == .photo ? "image/jpeg" : "application/pdf"
+            guard target != .comment else {
+                try messages.insertOutgoing(
+                    conversationID: conversation, body: "See you at 4", quote: nil, timestamp: timestamp
+                )
+                return
+            }
+            try messages.insertOutgoingAttachment(
+                conversationID: conversation, body: nil,
+                attachments: [NewAttachment(
+                    remoteID: nil, contentType: contentType, fileName: target == .file ? "notes.pdf" : nil, size: 1,
+                    digest: Data(repeating: 0, count: 32), state: .failed
+                )],
+                timestamp: timestamp
+            )
         }
 
         private func makePeer(aci: String, index: Int, upload: PreKeyUpload, group: GroupRecord) throws -> Peer {
@@ -190,13 +241,16 @@
             }
         }
 
-        private func deliverDirect(_ peer: Peer, source: String, corrupt: Bool = false) async throws {
+        /// Delivers the peer's last batch; returns its timestamp (a text's content timestamp too).
+        @discardableResult
+        private func deliverDirect(_ peer: Peer, source: String, corrupt: Bool = false) async throws -> Int64 {
             let batch = try peer.http.batch(to: localAci)
             guard let message = batch.messages.first else { throw URLError(.cannotDecodeContentData) }
             try await deliver(IncomingEnvelope(
                 guid: UUID().uuidString.lowercased(), type: message.type, sourceAci: source, sourceDeviceId: 1,
                 timestamp: batch.timestamp, content: corrupt ? Data([0, 1, 2]) : message.content
             ))
+            return batch.timestamp
         }
 
         private func deliver(_ envelope: IncomingEnvelope) async throws {

@@ -20,6 +20,22 @@ Actual playback notifications, including refusal and interruption, flow through 
 `CallScreenUpdate.ringback` and `CallModel.isRingbackPlaying`. A request alone never claims playback. Minimize and
 restore retain the same model and player. History and CallKit ignore playback events.
 
+## MSGR-8.11-IOS: silent ringback on the caller
+
+With CallKit installed the tone can play only after CallKit's `didActivate` for the outgoing call, and CallKit
+activates whatever session it finds once the `CXStartCallAction` is fulfilled. Before this fix nothing configured
+that session first: the call's `playAndRecord` / `voiceChat` configuration ran only when the coordinator created the
+peer connection (and again in the player's start), on its own task, racing the start transaction. From a launch or
+after an in-app cue the category was the `.ambient` that MSGR-4.28-IOS sets, so the session CallKit activated for
+the call was not a call session. `CallKitBridge` now calls `CallAudioSessionControlling.prepareCallAudio(video:)`
+(category, mode and options only, never activation; `WebRTCAudio.configure`) BEFORE it requests the start
+transaction, as CallKit expects. The incoming / answer path is unchanged.
+
+This is the best reading of the code, not a reproduction: the inaudibility is a device-only CallKit observation that
+no host or simulator check can show. The red-then-green signal is the ordering itself
+(`CallKitActionTests.testOutgoingStartConfiguresCallAudioBeforeFulfill`, red on the pre-fix bridge). Audibility
+stays pending until docs/manual-tests.md's MSGR-8.11-IOS section has been run.
+
 ## Verification
 
 Automated coverage (`swift test` unless noted):
@@ -28,11 +44,12 @@ Automated coverage (`swift test` unless noted):
   plus the Signal-encrypted answer through `EnvelopeProcessor` in `CallRoundTripTests`.
 - Presentation and system consumers: `CallModelTests`; `CallWiringTests` (the native stop completes before the
   screen and banner are dismissed, for decline, busy, received timeout, caller hangup and account shutdown);
-  `CallKitActionTests` (CallKit End, provider reset, received timeout); `CallHistoryRecordingTests`.
+  `CallKitActionTests` (CallKit End, provider reset, received timeout, and the MSGR-8.11-IOS configure-before-start
+  order for voice and video); `CallHistoryRecordingTests`.
 - Native player (app-hosted, iOS simulator, after regenerating the project from project.yml):
   `MsgrAppTests/NativeRingbackPlayerTests`. Its controlled backend covers activation, interruption, refusal, callback
-  scoping, route configuration and ownership; the isolated AVAudioPlayer smoke test plays and stops the real
-  generated WAV buffer.
+  scoping, route configuration and ownership, and `prepareCallAudio` replacing an `.ambient` session; the isolated
+  AVAudioPlayer smoke test plays and stops the real generated WAV buffer.
 
 All physical observations are pending. Follow the MSGR-8.10-IOS procedure in [manual-tests.md](manual-tests.md).
 Automated state assertions cannot establish audibility, physical routing, system-volume behavior or acoustic

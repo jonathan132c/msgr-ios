@@ -10,6 +10,10 @@ public protocol CallAudioSessionControlling: Sendable {
     /// MSGR-8.12-IOS: the system is about to answer a call. Configure the session for it NOW, before the answer is
     /// fulfilled and the system activates the session — as an outgoing call already is — never activating it here.
     func prepareForAnswer(video: Bool)
+    /// MSGR-8.11-IOS: sets the call audio session's category, mode and options for a voice or video call WITHOUT
+    /// activating it, so the session CallKit activates for an outgoing call is already the call's (CallKit's contract:
+    /// configure before the start action is fulfilled). A failure is not fatal: the next configuration retries it.
+    func prepareCallAudio(video: Bool)
     /// The system activated the audio session for a call: start call audio.
     func systemActivated()
     /// The system deactivated the audio session: stop call audio.

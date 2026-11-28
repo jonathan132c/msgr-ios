@@ -15,6 +15,11 @@
             try? WebRTCAudio.configure(video: video)
         }
 
+        /// MSGR-8.11-IOS: configured, never activated; a throw is retried by the peer connection and the ringback.
+        public func prepareCallAudio(video: Bool) {
+            try? WebRTCAudio.configure(video: video)
+        }
+
         public func systemActivated() {
             WebRTCAudio.systemActivated()
         }
