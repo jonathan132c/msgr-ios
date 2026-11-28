@@ -98,6 +98,15 @@
     },
     {
       "paths": [
+        "Sources/MsgrConversationFeature/QuickReaction*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ConversationReactionSizeUITests",
+        "MsgrUITests/ConversationReactionUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrConversationFeature/*Timer*.swift"
       ],
       "tests": [
