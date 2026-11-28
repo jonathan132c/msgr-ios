@@ -58,8 +58,8 @@ public enum TimerStyle {
     public static let unselectedDot = MsgrColor.transparent
 
     /// The ring's centre: the accent-fade dot when selected, empty otherwise.
-    public static func dot(isSelected: Bool) -> AnyShapeStyle {
-        isSelected ? AnyShapeStyle(selectedDot) : AnyShapeStyle(unselectedDot)
+    public static func dot(isSelected: Bool) -> MsgrAccentFill {
+        isSelected ? .fade(selectedDot) : .flat(unselectedDot)
     }
 
     // MARK: Footnotes

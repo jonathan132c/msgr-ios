@@ -182,14 +182,14 @@ enum ConversationStyle {
     static let voicePlayCornerRadius = MsgrMetric.voicePlayButtonCornerRadius
     static let voicePlayFill = MsgrColor.accentFade
     static let voicePlayGlyph = MsgrColor.onAccent
-    /// The waveform: 24 bars, 3 pt wide with 3 pt gaps, radius 2, at most 28 pt; played `accent`, unplayed
-    /// `waveformRest` (#4A565B).
+    /// The waveform: 24 bars, 3 pt wide with 3 pt gaps, radius 2, at most 28 pt; played bars the accent fade
+    /// (MSGR-27.7-IOS: up to 28 pt tall, so not a ≤ 4 pt bar that may stay flat), unplayed `waveformRest` (#4A565B).
     static let waveformBarWidth = MsgrMetric.waveformBarWidth
     static let waveformBarGap = MsgrMetric.waveformBarGap
     static let waveformBarCornerRadius = MsgrMetric.waveformBarCornerRadius
     static let waveformMaxHeight = MsgrMetric.waveformMaxHeight
     static let waveformMinHeight = MsgrMetric.waveformMinHeight
-    static let waveformPlayed = MsgrColor.accent
+    static let waveformPlayed = MsgrColor.accentFade
     static let waveformRest = MsgrColor.waveformRest
     /// Inside an outgoing bubble (`outgoingFill`, the fade) the accent tile and bars would vanish: the tile is
     /// `onAccent` with an `accent1` glyph (MSGR-27.7-IOS: the light theme's deep `accent` does not read on the navy
@@ -204,28 +204,28 @@ enum ConversationStyle {
     static let voiceChipSize = MsgrMetric.voiceChipSize
 
     /// The voice row's colours for the bubble it sits in.
-    struct VoicePalette {
-        /// The fade on an incoming bubble, flat `onAccent` on an outgoing one.
-        let playFill: AnyShapeStyle
+    struct VoicePalette: Equatable {
+        /// The tile and the played bars: the fade on an incoming bubble, flat `onAccent` on an outgoing one.
+        let playFill: MsgrAccentFill
         let playGlyph: Color
-        let played: Color
+        let played: MsgrAccentFill
         let rest: Color
     }
 
-    /// Incoming bubbles (`surface2`) keep the artboard's accent tile and bars; outgoing ones (`accent`) switch to the
-    /// on-accent variants so the tile and the waveform stay visible.
+    /// Incoming bubbles (`surface2`) keep the artboard's accent-fade tile and bars; outgoing ones (the fade) switch to
+    /// the on-accent variants so the tile and the waveform stay visible.
     static func voicePalette(outgoing: Bool) -> VoicePalette {
         outgoing
             ? VoicePalette(
-                playFill: AnyShapeStyle(voicePlayFillOutgoing),
+                playFill: .flat(voicePlayFillOutgoing),
                 playGlyph: voicePlayGlyphOutgoing,
-                played: waveformPlayedOutgoing,
+                played: .flat(waveformPlayedOutgoing),
                 rest: waveformRestOutgoing
             )
             : VoicePalette(
-                playFill: AnyShapeStyle(voicePlayFill),
+                playFill: .fade(voicePlayFill),
                 playGlyph: voicePlayGlyph,
-                played: waveformPlayed,
+                played: .fade(waveformPlayed),
                 rest: waveformRest
             )
     }

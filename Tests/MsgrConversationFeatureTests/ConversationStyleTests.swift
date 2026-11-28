@@ -46,7 +46,7 @@ final class ConversationStyleTests: XCTestCase {
             ("incomingLink", ConversationStyle.incomingLink), ("viewOnceBorder", ConversationStyle.viewOnceBorder),
             ("reactionMineBorder", ConversationStyle.reactionMineBorder), ("pinnedIcon", ConversationStyle.pinnedIcon),
             ("verified", ConversationStyle.verified), ("senderName", ConversationStyle.senderName),
-            ("waveformPlayed", ConversationStyle.waveformPlayed), ("accentTint", ConversationStyle.accentTint),
+            ("accentTint", ConversationStyle.accentTint),
         ] {
             XCTAssertEqual(color, MsgrColor.accent, role)
             assertColor(color, 0x7DBDF8, role)
@@ -127,7 +127,8 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(ConversationStyle.waveformBarGap, 3)
         XCTAssertEqual(ConversationStyle.waveformBarCornerRadius, 2)
         XCTAssertEqual(ConversationStyle.waveformMaxHeight, 28)
-        assertColor(ConversationStyle.waveformPlayed, 0x7DBDF8, "waveformPlayed")
+        // MSGR-27.7-IOS: the played bars are up to 28 pt tall, so they are filled with the fade, never flat accent.
+        XCTAssertEqual(ConversationStyle.waveformPlayed, MsgrColor.accentFade)
         assertColor(ConversationStyle.waveformRest, 0x4A565B, "waveformRest")
         assertColor(ConversationStyle.voiceChipText, 0x9BA7A6, "voiceChipText")
         XCTAssertEqual(ConversationStyle.voiceChipSize, 13)
@@ -142,16 +143,18 @@ final class ConversationStyleTests: XCTestCase {
     /// incoming row keeps the artboard's colours (the tile now the fade, MSGR-27.7-IOS).
     func testTheVoiceRowStaysVisibleInAnOutgoingBubble() {
         let incoming = ConversationStyle.voicePalette(outgoing: false)
-        XCTAssertEqual(ConversationStyle.voicePlayFill, MsgrColor.accentFade, "incoming playFill")
+        XCTAssertEqual(incoming.playFill, .fade(MsgrColor.accentFade), "incoming playFill")
         assertColor(incoming.playGlyph, 0x061A2E, "incoming playGlyph")
-        assertColor(incoming.played, 0x7DBDF8, "incoming played")
+        XCTAssertEqual(incoming.played, .fade(MsgrColor.accentFade), "incoming played")
         assertColor(incoming.rest, 0x4A565B, "incoming rest")
 
         let outgoing = ConversationStyle.voicePalette(outgoing: true)
         XCTAssertEqual(ConversationStyle.outgoingFill, MsgrColor.accentFade, "outgoingFill")
+        XCTAssertEqual(outgoing.playFill, .flat(MsgrColor.onAccent), "outgoing playFill")
         assertColor(ConversationStyle.voicePlayFillOutgoing, 0x061A2E, "outgoing playFill")
         assertColor(outgoing.playGlyph, 0xA3D1FA, "outgoing playGlyph")
-        assertColor(outgoing.played, 0x061A2E, "outgoing played")
+        XCTAssertEqual(outgoing.played, .flat(MsgrColor.onAccent), "outgoing played")
+        assertColor(ConversationStyle.waveformPlayedOutgoing, 0x061A2E, "outgoing played")
         assertColor(outgoing.rest, 0x0E2A47, "outgoing rest")
     }
 

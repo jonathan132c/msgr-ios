@@ -22,7 +22,6 @@ final class AccentSwitchLayoutTests: XCTestCase {
         x: rowSize.width - recordedSwitch.width, y: (rowSize.height - recordedSwitch.height) / 2,
         width: recordedSwitch.width, height: recordedSwitch.height
     )
-    private static let slack: CGFloat = 1
 
     /// The four surfaces' switches, each as its call site builds it.
     private static let surfaces: [(String, (Binding<Bool>) -> AnyView)] = [
@@ -61,12 +60,12 @@ final class AccentSwitchLayoutTests: XCTestCase {
         for (name, make) in Self.surfaces {
             let row = make(.constant(true))
             let fitting = AccentRender.fittingSize(row, width: Self.rowSize.width)
-            XCTAssertEqual(fitting.height, 44, accuracy: Self.slack, "\(name) row height")
+            XCTAssertEqual(fitting.height, 44, accuracy: AccentRender.slack, "\(name) row height")
             for scheme in [ColorScheme.light, .dark] {
                 let render = try AccentRender.draw(row, size: Self.rowSize, scheme: scheme)
                 let region = CGRect(x: Self.rowSize.width / 2, y: 0, width: Self.rowSize.width / 2, height: 44)
                 let track = try XCTUnwrap(render.fillBounds(in: region), "\(name): no track (\(scheme))")
-                assertRect(track, Self.recordedFrame, "\(name) switch (\(scheme))")
+                AccentRender.assertRect(track, Self.recordedFrame, "\(name) switch (\(scheme))")
             }
         }
     }
@@ -93,13 +92,6 @@ final class AccentSwitchLayoutTests: XCTestCase {
                 XCTAssertEqual(probe.writes, [true], "\(name): a tap on \(place) toggled the switch")
             }
         }
-    }
-
-    private func assertRect(_ actual: CGRect, _ expected: CGRect, _ what: String, line: UInt = #line) {
-        XCTAssertEqual(actual.minX, expected.minX, accuracy: Self.slack, "\(what) x: \(actual)", line: line)
-        XCTAssertEqual(actual.minY, expected.minY, accuracy: Self.slack, "\(what) y: \(actual)", line: line)
-        XCTAssertEqual(actual.width, expected.width, accuracy: Self.slack, "\(what) width: \(actual)", line: line)
-        XCTAssertEqual(actual.height, expected.height, accuracy: Self.slack, "\(what) height: \(actual)", line: line)
     }
 }
 

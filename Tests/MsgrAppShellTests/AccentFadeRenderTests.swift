@@ -19,8 +19,6 @@ import XCTest
 @MainActor
 final class AccentFadeRenderTests: XCTestCase {
     private static let schemes: [ColorScheme] = [.light, .dark]
-    /// Per-channel tolerance on a sampled fill or glyph core: colour conversion and antialiasing, ~15/255.
-    private static let tolerance = 0.06
 
     // MARK: AC1 — the three components
 
@@ -66,8 +64,13 @@ final class AccentFadeRenderTests: XCTestCase {
                 y: fill.maxY - ConversationStyle.outgoingBottomPadding - ConversationStyle.statusSize - 4,
                 width: inner.width, height: ConversationStyle.statusSize + 4
             )
-            try assertSample(render.darkest(in: body), is: MsgrColor.onAccent, scheme, "sent body text")
-            try assertSample(render.darkest(in: status), is: MsgrColor.onAccentMuted, scheme, "sent timestamp")
+            try AccentRender.assertSample(render.darkest(in: body), is: MsgrColor.onAccent, scheme, "sent body text")
+            try AccentRender.assertSample(
+                render.darkest(in: status),
+                is: MsgrColor.onAccentMuted,
+                scheme,
+                "sent timestamp"
+            )
         }
     }
 
@@ -93,7 +96,7 @@ final class AccentFadeRenderTests: XCTestCase {
                 bubble(Self.linkRow), size: CGSize(width: 390, height: 120), scheme: scheme
             )
             let link = render.mostSaturated(in: CGRect(x: 0, y: 0, width: 280, height: 60))
-            try assertSample(link, is: MsgrColor.accent, scheme, "incoming link")
+            try AccentRender.assertSample(link, is: MsgrColor.accent, scheme, "incoming link")
         }
     }
 
@@ -152,11 +155,11 @@ final class AccentFadeRenderTests: XCTestCase {
         let expectedStart = accent1.mixed(with: accent2, share: share)
         let expectedEnd = accent1.mixed(with: accent2, share: 1 - share)
         XCTAssertLessThan(
-            topLeading.distance(to: expectedStart), Self.tolerance,
+            topLeading.distance(to: expectedStart), AccentRender.tolerance,
             "\(label): top-leading \(topLeading), want ~\(expectedStart) (accent1 \(accent1))", line: line
         )
         XCTAssertLessThan(
-            bottomTrailing.distance(to: expectedEnd), Self.tolerance,
+            bottomTrailing.distance(to: expectedEnd), AccentRender.tolerance,
             "\(label): bottom-trailing \(bottomTrailing), want ~\(expectedEnd) (accent2 \(accent2))", line: line
         )
         XCTAssertLessThan(
@@ -166,22 +169,6 @@ final class AccentFadeRenderTests: XCTestCase {
         XCTAssertLessThan(
             bottomTrailing.distance(to: accent2), bottomTrailing.distance(to: accent1),
             "\(label): the bottom-trailing corner is not the accent2 end", line: line
-        )
-    }
-
-    private func assertSample(
-        _ sample: SampledColor?,
-        is token: Color,
-        _ scheme: ColorScheme,
-        _ what: String,
-        line: UInt = #line
-    ) throws {
-        let sample = try XCTUnwrap(sample, "\(what): nothing drawn", line: line)
-        let expected = try AccentRender.swatch(token, scheme)
-        XCTAssertLessThan(
-            sample.distance(to: expected), Self.tolerance,
-            "\(what) in \(scheme): \(sample), want \(expected) (the token \(SampledColor(token, scheme)) as drawn)",
-            line: line
         )
     }
 }

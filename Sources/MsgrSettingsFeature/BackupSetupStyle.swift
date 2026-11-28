@@ -152,8 +152,8 @@ enum BackupSetupStyle {
     static let primaryEnabledFill = MsgrColor.accentFade
     static let primaryDisabledFill = MsgrColor.surface2
 
-    static func primaryFill(enabled: Bool) -> AnyShapeStyle {
-        enabled ? AnyShapeStyle(primaryEnabledFill) : AnyShapeStyle(primaryDisabledFill)
+    static func primaryFill(enabled: Bool) -> MsgrAccentFill {
+        enabled ? .fade(primaryEnabledFill) : .flat(primaryDisabledFill)
     }
 
     static func primaryForeground(enabled: Bool) -> Color {

@@ -59,10 +59,10 @@ public extension ContactProfileStyle {
     }
 
     /// Save nickname's fill / text for its enabled state.
-    static func primaryColors(isEnabled: Bool) -> (fill: AnyShapeStyle, foreground: Color) {
+    static func primaryColors(isEnabled: Bool) -> (fill: MsgrAccentFill, foreground: Color) {
         isEnabled
-            ? (AnyShapeStyle(primaryFill), primaryForeground)
-            : (AnyShapeStyle(primaryDisabledFill), primaryDisabledForeground)
+            ? (.fade(primaryFill), primaryForeground)
+            : (.flat(primaryDisabledFill), primaryDisabledForeground)
     }
 
     // MARK: Type

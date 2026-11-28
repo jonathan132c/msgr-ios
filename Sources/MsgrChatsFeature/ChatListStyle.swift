@@ -83,8 +83,9 @@ enum ChatListStyle {
 
     /// The typing line replacing the preview: accent text at 15 pt weight 500 (`.row-typing`).
     static let typingText = MsgrColor.accent
-    /// The three dots: accent circles, 4 pt, radius 2, 3 pt apart, rising 3 pt on the bounce.
-    static let typingDot = MsgrColor.accent
+    /// The three dots: 4 pt circles, radius 2, 3 pt apart, rising 3 pt on the bounce. MSGR-27.7-IOS: filled with the
+    /// accent fade like every other accent-filled surface (they are no progress bar or timer).
+    static let typingDot = MsgrColor.accentFade
     static let typingDotSize = MsgrMetric.chatListTypingDotSize
     static let typingDotRadius = MsgrMetric.chatListTypingDotRadius
     static let typingDotGap = MsgrMetric.chatListTypingDotGap

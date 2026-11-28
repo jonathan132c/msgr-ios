@@ -272,7 +272,7 @@ final class ChatRowTypingTests: XCTestCase {
 
     func testTheTypingVisualsMapToTheDesignTokens() {
         XCTAssertEqual(ChatListStyle.typingText, MsgrColor.accent)
-        XCTAssertEqual(ChatListStyle.typingDot, MsgrColor.accent)
+        XCTAssertEqual(ChatListStyle.typingDot, MsgrColor.accentFade)
         // The accent resolves to the design's dark #7DBDF8 (DesignSystem.dc.html, MSGR-27.7-IOS).
         let accent = ChatListStyle.typingText.resolve(in: MsgrAppearance.environment(.dark))
         XCTAssertEqual(accent.red, Float(0x7D) / 255, accuracy: 0.5 / 255)

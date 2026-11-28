@@ -64,10 +64,7 @@ enum PrivacySettingsStyle {
     static let switchTrackHeight = MsgrMetric.switchTrackHeight
     static let switchTrackPadding = MsgrMetric.switchTrackPadding
     static let switchKnobSize = MsgrMetric.switchKnobSize
-    /// MSGR-27.7-IOS: the on track is filled with the shared accent fade.
-    static let switchOnTrack = MsgrColor.accentFade
     static let switchOnKnob = MsgrColor.onAccent
-    static let switchOffTrack = MsgrColor.border
     static let switchOffKnob = MsgrColor.muted
     /// The knob's slide between leading and trailing.
     static let switchAnimation = Animation.easeOut(duration: 0.15)
@@ -96,9 +93,10 @@ enum PrivacySettingsStyle {
         isEnabled ? AnyShapeStyle(primaryButtonFill) : AnyShapeStyle(disabledButtonFill)
     }
 
-    /// The switch track's fill for its state.
-    static func switchTrack(isOn: Bool) -> AnyShapeStyle {
-        isOn ? AnyShapeStyle(switchOnTrack) : AnyShapeStyle(switchOffTrack)
+    /// MSGR-27.7-IOS: the switch track's fill for its state is the app's ONE switch track fill (the accent fade on,
+    /// `border` off), shared with every other switch.
+    static func switchTrack(isOn: Bool) -> MsgrAccentFill {
+        MsgrAccentSwitchStyle.trackFill(isOn: isOn)
     }
 
     /// A face from this style at its design size, Dynamic Type scaled.

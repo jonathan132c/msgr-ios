@@ -275,6 +275,8 @@ final class TimerStyleTests: XCTestCase {
         assertColor(TimerStyle.ring(isSelected: true), 0x7DBDF8, "selected ring (MsgrColor.accent)")
         // MSGR-27.7-IOS: the selected radio's dot is the shared accent fade; the ring stays the flat accent.
         XCTAssertEqual(TimerStyle.selectedDot, MsgrColor.accentFade, "selected dot")
+        XCTAssertEqual(TimerStyle.dot(isSelected: true), .fade(MsgrColor.accentFade), "selected dot selector")
+        XCTAssertEqual(TimerStyle.dot(isSelected: false), .flat(MsgrColor.transparent), "unselected dot selector")
         assertColor(TimerStyle.rowFill(isSelected: true), 0x14263A, "selected fill (accentSoft)")
         XCTAssertEqual(TimerStyle.ring(isSelected: true), MsgrColor.accent)
     }

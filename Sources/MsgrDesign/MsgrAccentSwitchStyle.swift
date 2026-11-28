@@ -13,15 +13,16 @@ public struct MsgrAccentSwitchStyle: ToggleStyle, Sendable {
     /// Nonisolated, so the feature styles can hold one as a plain `static let`.
     public nonisolated init() {}
 
-    /// The on / off track fill: the shared accent fade on, `border` off.
-    public static func trackFill(isOn: Bool) -> AnyShapeStyle {
-        isOn ? AnyShapeStyle(onTrack) : AnyShapeStyle(offTrack)
+    /// The on / off track fill: the shared accent fade on, `border` off. Privacy's own switch draws this too, so every
+    /// switch in the app shares one track fill.
+    public nonisolated static func trackFill(isOn: Bool) -> MsgrAccentFill {
+        isOn ? .fade(onTrack) : .flat(offTrack)
     }
 
     /// The on track's fill (compared with `==` by the style tests).
-    public static let onTrack = MsgrColor.accentFade
+    public nonisolated static let onTrack = MsgrColor.accentFade
     /// The off track's fill.
-    public static let offTrack = MsgrColor.border
+    public nonisolated static let offTrack = MsgrColor.border
     /// The knob on the fade.
     public static let onKnob = MsgrColor.onAccent
     /// The knob on the off track.

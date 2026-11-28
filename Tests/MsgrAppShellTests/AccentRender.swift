@@ -112,6 +112,55 @@ struct AccentRender {
     }
 }
 
+/// The assertions the accent render and layout suites share.
+extension AccentRender {
+    /// Per-channel tolerance on a sampled fill or glyph core: colour conversion and antialiasing, ~15/255.
+    static let tolerance = 0.06
+    /// Points of slack on a measured frame (pixel rounding of the drawn edge).
+    static let slack: CGFloat = 1
+
+    /// `sample` is `token` as this pipeline draws it, within `tolerance`.
+    static func assertSample(
+        _ sample: SampledColor?,
+        is token: Color,
+        _ scheme: ColorScheme,
+        _ what: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        let sample = try XCTUnwrap(sample, "\(what): nothing drawn", file: file, line: line)
+        let expected = try swatch(token, scheme)
+        XCTAssertLessThan(
+            sample.distance(to: expected), tolerance,
+            "\(what) in \(scheme): \(sample), want \(expected) (the token \(SampledColor(token, scheme)) as drawn)",
+            file: file, line: line
+        )
+    }
+
+    /// `actual` equals `expected` within `slack` on every edge.
+    static func assertRect(
+        _ actual: CGRect,
+        _ expected: CGRect,
+        _ what: String,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        XCTAssertEqual(actual.minX, expected.minX, accuracy: slack, "\(what) x: \(actual)", file: file, line: line)
+        XCTAssertEqual(actual.minY, expected.minY, accuracy: slack, "\(what) y: \(actual)", file: file, line: line)
+        XCTAssertEqual(
+            actual.width,
+            expected.width,
+            accuracy: slack,
+            "\(what) width: \(actual)",
+            file: file,
+            line: line
+        )
+        XCTAssertEqual(
+            actual.height, expected.height, accuracy: slack, "\(what) height: \(actual)", file: file, line: line
+        )
+    }
+}
+
 /// An sRGB colour, 0 … 1 per channel.
 struct SampledColor: CustomStringConvertible {
     let red: Double

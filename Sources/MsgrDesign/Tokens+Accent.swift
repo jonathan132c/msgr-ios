@@ -23,6 +23,11 @@ public struct MsgrAccentFade: ShapeStyle, Hashable, Sendable {
 
     /// The 135° fade: a linear gradient over the filled shape's bounds, `start` at its top-leading corner and `end` at
     /// its bottom-trailing one (UnitPoint's leading / trailing follow the layout direction).
+    ///
+    /// Known deviation: CSS `135deg` keeps the gradient axis at 45° whatever the box's aspect ratio, while this axis
+    /// runs along the shape's own diagonal, so on a wide shape the middle tones sit nearer the trailing end (a 350 × 44
+    /// button's top-trailing corner is ~98 % toward `end` here, ~89 % in CSS). The two named corners match exactly. A
+    /// fixed 45° axis needs the filled shape's size, which `ShapeStyle.resolve(in:)` is never given.
     public func resolve(in _: EnvironmentValues) -> LinearGradient {
         LinearGradient(colors: [start, end], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
@@ -33,6 +38,26 @@ public struct MsgrAccentFade: ShapeStyle, Hashable, Sendable {
             start: color.msgrInterpolated(to: start, progress: progress),
             end: color.msgrInterpolated(to: end, progress: progress)
         )
+    }
+}
+
+/// A fill that is either a flat token or the accent fade, as ONE comparable value. The two-way selectors (enabled /
+/// disabled, on / off, selected / unselected, incoming / outgoing) return it instead of `AnyShapeStyle`, so a style
+/// test can assert which constant each branch draws.
+public enum MsgrAccentFill: ShapeStyle, Hashable, Sendable {
+    /// A flat token.
+    case flat(Color)
+    /// The shared accent fade.
+    case fade(MsgrAccentFade)
+
+    /// A flat token resolves to a two-stop gradient of that one colour, so both cases resolve to one style type.
+    public func resolve(in environment: EnvironmentValues) -> LinearGradient {
+        switch self {
+        case let .flat(color):
+            LinearGradient(colors: [color, color], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case let .fade(fade):
+            fade.resolve(in: environment)
+        }
     }
 }
 

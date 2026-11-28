@@ -17,8 +17,6 @@ import XCTest
 @MainActor
 final class AccentOnFadeRenderTests: XCTestCase {
     private static let schemes: [ColorScheme] = [.light, .dark]
-    /// Per-channel tolerance on a sampled fill or glyph core (colour conversion and antialiasing).
-    private static let tolerance = 0.06
 
     // MARK: Icons on the fade
 
@@ -34,7 +32,7 @@ final class AccentOnFadeRenderTests: XCTestCase {
             ], "New message button", scheme)
             // The pencil's darkest core, in the middle of the fill, clear of its rounded corners.
             let core = fab.insetBy(dx: fab.width / 4, dy: fab.height / 4)
-            try assertSample(render.darkest(in: core), is: MsgrColor.onAccent, scheme, "FAB pencil")
+            try AccentRender.assertSample(render.darkest(in: core), is: MsgrColor.onAccent, scheme, "FAB pencil")
         }
     }
 
@@ -55,7 +53,7 @@ final class AccentOnFadeRenderTests: XCTestCase {
             let knob = CGPoint(
                 x: track.maxX - MsgrMetric.systemSwitchKnobInset - MsgrMetric.systemSwitchKnobSize / 2, y: track.midY
             )
-            try assertSample(render.rgb(at: knob), is: MsgrColor.onAccent, scheme, "switch knob")
+            try AccentRender.assertSample(render.rgb(at: knob), is: MsgrColor.onAccent, scheme, "switch knob")
         }
     }
 
@@ -69,6 +67,8 @@ final class AccentOnFadeRenderTests: XCTestCase {
     func testEverySystemSwitchSurfaceUsesTheSharedFadeSwitch() {
         // The four screens' style constants are the shared style, whose on track is the fade (compared with `==`).
         XCTAssertEqual(MsgrAccentSwitchStyle.onTrack, MsgrColor.accentFade)
+        XCTAssertEqual(MsgrAccentSwitchStyle.trackFill(isOn: true), .fade(MsgrColor.accentFade))
+        XCTAssertEqual(MsgrAccentSwitchStyle.trackFill(isOn: false), .flat(MsgrColor.border))
         XCTAssertEqual(MsgrAccentSwitchStyle.onKnob, MsgrColor.onAccent)
         XCTAssertTrue(type(of: SafetyNumberStyle.toggleStyle) == MsgrAccentSwitchStyle.self)
         XCTAssertTrue(type(of: ConversationStyle.switchStyle) == MsgrAccentSwitchStyle.self)
@@ -93,7 +93,8 @@ final class AccentOnFadeRenderTests: XCTestCase {
             let card = MyStoryCard(initials: "RO", story: story).frame(width: size.width, alignment: .top)
             let render = try AccentRender.draw(card, size: size, scheme: scheme)
             let flat = try AccentRender.swatch(StoriesStyle.activeRing, scheme)
-            let onRing = points.filter { render.rgb(at: $0).map { $0.distance(to: flat) < Self.tolerance } ?? false }
+            let onRing = points
+                .filter { render.rgb(at: $0).map { $0.distance(to: flat) < AccentRender.tolerance } ?? false }
             XCTAssertGreaterThanOrEqual(
                 onRing.count, points.count * 8 / 10, "the My story ring is not the flat accent in \(scheme)"
             )
@@ -111,7 +112,7 @@ final class AccentOnFadeRenderTests: XCTestCase {
         for scheme in Self.schemes {
             let render = try AccentRender.draw(tab, size: CGSize(width: 60, height: 60), scheme: scheme)
             let glyph = render.mostSaturated(in: CGRect(x: 0, y: 0, width: 60, height: 60))
-            try assertSample(glyph, is: MsgrColor.accent, scheme, "active tab")
+            try AccentRender.assertSample(glyph, is: MsgrColor.accent, scheme, "active tab")
         }
     }
 
@@ -130,7 +131,7 @@ final class AccentOnFadeRenderTests: XCTestCase {
             for x in stride(from: 60.0, through: 200.0, by: 35.0) {
                 let sample = try XCTUnwrap(render.rgb(at: CGPoint(x: x, y: 10)), "no outline (\(scheme))")
                 XCTAssertLessThan(
-                    sample.distance(to: flat), Self.tolerance, "focus outline at x \(x) in \(scheme): \(sample)"
+                    sample.distance(to: flat), AccentRender.tolerance, "focus outline at x \(x) in \(scheme): \(sample)"
                 )
             }
         }
@@ -180,7 +181,7 @@ final class AccentOnFadeRenderTests: XCTestCase {
             let sample = try XCTUnwrap(render.rgb(at: point), "\(what): nothing at \(point)", line: line)
             let expected = accent1.mixed(with: accent2, share: share)
             XCTAssertLessThan(
-                sample.distance(to: expected), Self.tolerance,
+                sample.distance(to: expected), AccentRender.tolerance,
                 "\(what) in \(scheme) at \(point): \(sample), want ~\(expected)", line: line
             )
             let fromStart = sample.distance(to: accent1)
@@ -189,20 +190,5 @@ final class AccentOnFadeRenderTests: XCTestCase {
             }
             previous = fromStart
         }
-    }
-
-    private func assertSample(
-        _ sample: SampledColor?,
-        is token: Color,
-        _ scheme: ColorScheme,
-        _ what: String,
-        line: UInt = #line
-    ) throws {
-        let sample = try XCTUnwrap(sample, "\(what): nothing drawn", line: line)
-        let expected = try AccentRender.swatch(token, scheme)
-        XCTAssertLessThan(
-            sample.distance(to: expected), Self.tolerance, "\(what) in \(scheme): \(sample), want \(expected)",
-            line: line
-        )
     }
 }
