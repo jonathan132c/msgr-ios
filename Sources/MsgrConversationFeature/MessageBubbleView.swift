@@ -2,8 +2,8 @@ import MsgrDesign
 import SwiftUI
 
 /// One row of the message list (design/msgr/Conversation.dc.html): an incoming bubble (left, `surface2`, the time
-/// beneath), an outgoing bubble (right, `accent`, an optional quote block above the body and the status line below),
-/// or a centred, muted system line. Dragging a bubble right past `swipeToQuoteDistance` quotes it (`onQuote`);
+/// beneath), an outgoing bubble (right, the accent fade, an optional quote block above the body and the status line
+/// below), or a centred, muted system line. Dragging a bubble right past `swipeToQuoteDistance` quotes it (`onQuote`);
 /// VoiceOver gets the same as a Reply action. An attachment message (MSGR-5.5-IOS) draws its files above the caption
 /// (`AttachmentContentView`); a view-once photo draws as the dashed `ViewOnceBubble` instead of a bubble.
 ///
@@ -217,10 +217,7 @@ struct MessageBubbleView: View {
             .horizontal,
             outgoing ? ConversationStyle.outgoingPadding : ConversationStyle.incomingHorizontalPadding
         )
-        .background(
-            outgoing ? entranceLook?.fill ?? ConversationStyle.outgoingFill : ConversationStyle.incomingFill,
-            in: shape(outgoing)
-        )
+        .background(ConversationStyle.bubbleFill(outgoing: outgoing, entrance: entranceLook), in: shape(outgoing))
         .contentShape(shape(outgoing))
         .frame(maxWidth: ConversationStyle.bubbleMaxWidth, alignment: outgoing ? .trailing : .leading)
         .accessibilityElement(children: .contain)

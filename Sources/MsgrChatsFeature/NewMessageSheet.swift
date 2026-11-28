@@ -50,7 +50,7 @@ struct NewMessageSheet: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(ChatListStyle.selectedChipFill)
+                    .foregroundStyle(ChatListStyle.accent)
                     .accessibilityIdentifier("new-message-find-contacts")
                 }
                 if model?.canCreateGroups == true {
@@ -94,7 +94,7 @@ struct NewMessageSheet: View {
                 }
             }
         }
-        .tint(ChatListStyle.selectedChipFill)
+        .tint(ChatListStyle.accent)
     }
 
     private var canFind: Bool {
@@ -170,6 +170,7 @@ private struct NewGroupSection: View {
             SheetField(placeholder: "Group name", text: $name, identifier: "new-group-name")
             Toggle("Admin approval", isOn: $approval)
                 .font(ChatListStyle.captionFont)
+                .toggleStyle(ChatListStyle.switchStyle)
                 .frame(minHeight: ChatListStyle.minHitTarget)
                 .accessibilityIdentifier("new-group-approval")
             Button("Create group", action: create)

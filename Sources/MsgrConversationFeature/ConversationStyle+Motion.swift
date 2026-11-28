@@ -34,9 +34,15 @@ extension ConversationStyle {
     /// The typing row rises 6 pt as it fades out before a received bubble (`typing-out`).
     static let typingFadeRise = MsgrMetric.typingFadeRise
 
-    /// The sent bubble's fill `progress` (0 … 1) of the way from the field's to the accent bubble's.
-    static func sendEntranceFill(progress: Double) -> Color {
-        sendStartFill.msgrInterpolated(to: outgoingFill, progress: progress)
+    /// The sent bubble's fill `progress` (0 … 1) of the way from the field's to the accent bubble's: both tones of the
+    /// accent fade (MSGR-27.7-IOS) cross-fade from the field's fill, so it lands on exactly `outgoingFill`.
+    static func sendEntranceFill(progress: Double) -> MsgrAccentFade {
+        outgoingFill.interpolated(from: sendStartFill, progress: progress)
+    }
+
+    /// A bubble's fill: `incomingFill`, or the sent bubble's accent fade — its entrance's cross-fade while one runs.
+    static func bubbleFill(outgoing: Bool, entrance: MessageEntranceLook?) -> AnyShapeStyle {
+        outgoing ? AnyShapeStyle(entrance?.fill ?? outgoingFill) : AnyShapeStyle(incomingFill)
     }
 
     /// The sent bubble's body ink `progress` of the way from the field's text to the accent bubble's.

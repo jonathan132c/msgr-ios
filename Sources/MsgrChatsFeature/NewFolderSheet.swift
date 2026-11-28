@@ -84,7 +84,7 @@ struct NewFolderSheet: View {
                 }
             }
         }
-        .tint(ChatListStyle.selectedChipFill)
+        .tint(ChatListStyle.accent)
     }
 
     private func save() {

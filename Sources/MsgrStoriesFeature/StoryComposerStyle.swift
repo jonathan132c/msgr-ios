@@ -14,7 +14,10 @@ enum StoryComposerStyle {
     static let raised = MsgrColor.surface2
     static let foreground = MsgrColor.text
     static let muted = MsgrColor.muted
+    /// The flat accent: rings, the selected radio's ring and accent text; never a fill.
     static let accent = MsgrColor.accent
+    /// MSGR-27.7-IOS: the Post button and a selected radio's dot are filled with the shared accent fade.
+    static let accentFill = MsgrColor.accentFade
     static let onAccent = MsgrColor.onAccent
     static let warn = MsgrColor.warn
     /// The artboard's `line`: the Send to card's row separators.

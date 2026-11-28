@@ -165,7 +165,7 @@ struct ComposerView: View {
         .lineLimit(1 ... 5)
         .font(ConversationStyle.bodyFont)
         .foregroundStyle(ConversationStyle.fieldText)
-        .tint(ConversationStyle.sendFill)
+        .tint(ConversationStyle.accentTint)
         #if os(iOS)
             .textContentType(.none)
         #endif

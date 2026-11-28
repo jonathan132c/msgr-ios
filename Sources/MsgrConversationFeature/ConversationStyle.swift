@@ -86,8 +86,8 @@ enum ConversationStyle {
     static let incomingHorizontalPadding = MsgrMetric.incomingBubbleHorizontalPadding
     static let incomingSpacing = MsgrMetric.incomingBubbleSpacing
 
-    // Outgoing: right, `accent` with `onAccent` text, the status line in `onAccentMuted`.
-    static let outgoingFill = MsgrColor.accent
+    // Outgoing: right, the accent fade (MSGR-27.7-IOS) with `onAccent` text, the status line in `onAccentMuted`.
+    static let outgoingFill = MsgrColor.accentFade
     static let outgoingText = MsgrColor.onAccent
     static let outgoingStatus = MsgrColor.onAccentMuted
     static let outgoingPadding = MsgrMetric.outgoingBubblePadding
@@ -131,7 +131,7 @@ enum ConversationStyle {
     /// A web link in an incoming bubble's body (MSGR-5.11-IOS; `surface2`): the body's face, underlined, in `accent`
     /// like the other accents on that surface.
     static let incomingLink = MsgrColor.accent
-    /// A link in an outgoing bubble (`accent`): an accent link would vanish, so `onAccent` like the body — the
+    /// A link in an outgoing bubble (the fade): an accent link would vanish, so `onAccent` like the body — the
     /// underline is what marks it.
     static let outgoingLink = MsgrColor.onAccent
     /// Every link is underlined, so it reads as a link whatever its colour.
@@ -145,9 +145,9 @@ enum ConversationStyle {
     /// How far a bubble must be dragged right before it becomes the quote.
     static let swipeToQuoteDistance = MsgrMetric.minHitTarget
 
-    /// MSGR-21.5-IOS: the "N new messages" pill over the list while reading history — `accent` with `onAccent` ink,
-    /// 44 pt tall, a capsule, `messageSpacing` above the composer.
-    static let newMessagesFill = MsgrColor.accent
+    /// MSGR-21.5-IOS: the "N new messages" pill over the list while reading history — the accent fade (MSGR-27.7-IOS)
+    /// with `onAccent` ink, 44 pt tall, a capsule, `messageSpacing` above the composer.
+    static let newMessagesFill = MsgrColor.accentFade
     static let newMessagesText = MsgrColor.onAccent
     static let newMessagesHeight = MsgrMetric.minHitTarget
     static let newMessagesHorizontalPadding = MsgrMetric.composerFieldPadding
@@ -166,31 +166,36 @@ enum ConversationStyle {
     static let fieldFill = MsgrColor.surface
     static let fieldText = MsgrColor.text
     static let placeholder = MsgrColor.muted
-    static let sendFill = MsgrColor.accent
+    /// MSGR-27.7-IOS: Send, Record voice message and the accent actions are filled with the accent fade.
+    static let sendFill = MsgrColor.accentFade
     static let sendForeground = MsgrColor.onAccent
+    /// The composer caret's flat accent, never a fill; View once is the shared fade switch (MSGR-27.7-IOS).
+    static let accentTint = MsgrColor.accent
+    static let switchStyle = MsgrAccentSwitchStyle()
     /// The Send / Record voice message button: 44 pt square.
     static let sendButtonSize = MsgrMetric.minHitTarget
 
     // MARK: Attachments (MSGR-5.5-IOS)
 
-    /// The voice note's play button: 44 pt, radius 15, `accent` fill with an `onAccent` glyph.
+    /// The voice note's play button: 44 pt, radius 15, the accent fade (MSGR-27.7-IOS) with an `onAccent` glyph.
     static let voicePlaySize = MsgrMetric.voicePlayButtonSize
     static let voicePlayCornerRadius = MsgrMetric.voicePlayButtonCornerRadius
-    static let voicePlayFill = MsgrColor.accent
+    static let voicePlayFill = MsgrColor.accentFade
     static let voicePlayGlyph = MsgrColor.onAccent
-    /// The waveform: 24 bars, 3 pt wide with 3 pt gaps, radius 2, at most 28 pt; played `accent`, unplayed
-    /// `waveformRest` (#4A565B).
+    /// The waveform: 24 bars, 3 pt wide with 3 pt gaps, radius 2, at most 28 pt; played bars the accent fade
+    /// (MSGR-27.7-IOS: up to 28 pt tall, so not a ≤ 4 pt bar that may stay flat), unplayed `waveformRest` (#4A565B).
     static let waveformBarWidth = MsgrMetric.waveformBarWidth
     static let waveformBarGap = MsgrMetric.waveformBarGap
     static let waveformBarCornerRadius = MsgrMetric.waveformBarCornerRadius
     static let waveformMaxHeight = MsgrMetric.waveformMaxHeight
     static let waveformMinHeight = MsgrMetric.waveformMinHeight
-    static let waveformPlayed = MsgrColor.accent
+    static let waveformPlayed = MsgrColor.accentFade
     static let waveformRest = MsgrColor.waveformRest
-    /// Inside an outgoing bubble (`outgoingFill` = `accent`) the accent tile and bars would vanish: the tile is
-    /// `onAccent` with an `accent` glyph, played bars `onAccent`, unplayed `onAccentMuted`.
+    /// Inside an outgoing bubble (`outgoingFill`, the fade) the accent tile and bars would vanish: the tile is
+    /// `onAccent` with an `accent1` glyph (MSGR-27.7-IOS: the light theme's deep `accent` does not read on the navy
+    /// tile; the fade's light start tone does in both themes), played bars `onAccent`, unplayed `onAccentMuted`.
     static let voicePlayFillOutgoing = MsgrColor.onAccent
-    static let voicePlayGlyphOutgoing = MsgrColor.accent
+    static let voicePlayGlyphOutgoing = MsgrColor.accent1
     static let waveformPlayedOutgoing = MsgrColor.onAccent
     static let waveformRestOutgoing = MsgrColor.onAccentMuted
     static let voiceRowGap = MsgrMetric.voiceRowGap
@@ -199,27 +204,28 @@ enum ConversationStyle {
     static let voiceChipSize = MsgrMetric.voiceChipSize
 
     /// The voice row's colours for the bubble it sits in.
-    struct VoicePalette {
-        let playFill: Color
+    struct VoicePalette: Equatable {
+        /// The tile and the played bars: the fade on an incoming bubble, flat `onAccent` on an outgoing one.
+        let playFill: MsgrAccentFill
         let playGlyph: Color
-        let played: Color
+        let played: MsgrAccentFill
         let rest: Color
     }
 
-    /// Incoming bubbles (`surface2`) keep the artboard's accent tile and bars; outgoing ones (`accent`) switch to the
-    /// on-accent variants so the tile and the waveform stay visible.
+    /// Incoming bubbles (`surface2`) keep the artboard's accent-fade tile and bars; outgoing ones (the fade) switch to
+    /// the on-accent variants so the tile and the waveform stay visible.
     static func voicePalette(outgoing: Bool) -> VoicePalette {
         outgoing
             ? VoicePalette(
-                playFill: voicePlayFillOutgoing,
+                playFill: .flat(voicePlayFillOutgoing),
                 playGlyph: voicePlayGlyphOutgoing,
-                played: waveformPlayedOutgoing,
+                played: .flat(waveformPlayedOutgoing),
                 rest: waveformRestOutgoing
             )
             : VoicePalette(
-                playFill: voicePlayFill,
+                playFill: .fade(voicePlayFill),
                 playGlyph: voicePlayGlyph,
-                played: waveformPlayed,
+                played: .fade(waveformPlayed),
                 rest: waveformRest
             )
     }

@@ -60,10 +60,16 @@ enum LinkedDevicesStyle {
     static let buttonCornerRadius = MsgrMetric.usernameFooterButtonCornerRadius
     static let buttonFace = MsgrFont.bodySemiBold
     static let buttonSize = MsgrMetric.bodySize
-    static let buttonFill = MsgrColor.accent
+    /// MSGR-27.7-IOS: Link new device is filled with the shared accent fade.
+    static let buttonFill = MsgrColor.accentFade
     static let buttonText = MsgrColor.onAccent
     static let disabledFill = MsgrColor.surface2
     static let disabledText = MsgrColor.muted
+
+    /// Link new device's fill for its enabled state.
+    static func buttonBackground(isEnabled: Bool) -> AnyShapeStyle {
+        isEnabled ? AnyShapeStyle(buttonFill) : AnyShapeStyle(disabledFill)
+    }
 
     // MARK: Notices
 

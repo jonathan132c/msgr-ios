@@ -62,7 +62,7 @@ final class GroupInfoPresenterTests: XCTestCase {
     func testMemberTilesMatchTheArtboard() {
         let info = GroupInfoFixture.info
         XCTAssertEqual(info.members.map(GroupInfoPresenter.avatarText), ["You", "IV"])
-        // You: lime on moss (#2B3A1C / #C8F169); Ines: sky on navy (#1C2F3A / #9BD3F5).
+        // You: the accent on the green avatar tint (#2B3A1C / #7DBDF8); Ines: sky on navy (#1C2F3A / #9BD3F5).
         XCTAssertEqual(info.members.map { GroupInfoPresenter.tintIndex($0) }, [0, 3])
         XCTAssertEqual(GroupInfoPresenter.accessibilityLabel(info.members[1]), "Ines Vidal, Treasurer, Admin")
         // Tenants Union: rust (#3A2A1C / #FFB199).

@@ -47,7 +47,7 @@ public enum AddMembersStyle {
     public static let chipCornerRadius = MsgrMetric.chipCornerRadius
     public static let chipLeadingPadding = MsgrMetric.addMembersChipLeadingPadding
     public static let chipTrailingPadding = MsgrMetric.addMembersChipTrailingPadding
-    /// `background: #1F2A14` (the palette's selected-row moss).
+    /// The palette's selected-row fill (`timerSelectedFill`, `accentSoft` since MSGR-27.7-IOS).
     public static let chipFill = MsgrColor.timerSelectedFill
     public static let chipAvatarSize = MsgrMetric.addMembersChipAvatarSize
     public static let chipAvatarCornerRadius = MsgrMetric.addMembersChipAvatarCornerRadius
@@ -85,8 +85,8 @@ public enum AddMembersStyle {
     public static let checkboxCornerRadius = MsgrMetric.addMembersCheckboxCornerRadius
     public static let checkboxBorder = MsgrMetric.addMembersCheckboxBorder
     public static let checkSize = MsgrMetric.addMembersCheckSize
-    /// A checked box: `2px solid #C8F169`, filled `#C8F169`, the tick `#111A00`.
-    public static let checkedFill = MsgrColor.accent
+    /// A checked box: filled with the accent fade (MSGR-27.7-IOS), the tick `onAccent`.
+    public static let checkedFill = MsgrColor.accentFade
     public static let checkMark = MsgrColor.onAccent
     /// An empty box: `2px solid #4A565B`.
     public static let uncheckedRing = MsgrColor.timerInactiveRing
@@ -113,8 +113,8 @@ public enum AddMembersStyle {
     public static let secondaryButtonHeight = MsgrMetric.addMembersSecondaryButtonHeight
     public static let buttonCornerRadius = MsgrMetric.addMembersButtonCornerRadius
     public static let buttonTextSize = MsgrMetric.addMembersButtonTextSize
-    /// The enabled primary button: `background: #C8F169`, `color: #111A00`.
-    public static let primaryFill = MsgrColor.accent
+    /// The enabled primary button: the accent fade (MSGR-27.7-IOS) with `onAccent` text.
+    public static let primaryFill = MsgrColor.accentFade
     public static let primaryText = MsgrColor.onAccent
     /// The disabled Add button and Cancel: `background: #1F262A` (`color: #9BA7A6` disabled, `#EEF1EC` Cancel).
     public static let secondaryFill = MsgrColor.surface2
@@ -139,7 +139,7 @@ public enum AddMembersStyle {
     public static let doneCheckSize = MsgrMetric.addMembersDoneCheckSize
     public static let doneTitleSize = MsgrMetric.addMembersDoneTitleSize
     public static let doneTextMaxWidth = MsgrMetric.addMembersDoneTextMaxWidth
-    /// The tick tile: `background: #1F2A14`, `color: #C8F169`.
+    /// The tick tile: the selected-row fill with an `accent` tick.
     public static let doneIconFill = MsgrColor.timerSelectedFill
     public static let doneIcon = MsgrColor.accent
 

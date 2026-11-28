@@ -210,7 +210,7 @@ public struct StoryComposerView: View {
             .padding(.horizontal, StoryComposerStyle.Metric.postPadding)
             .frame(minHeight: StoryComposerStyle.Metric.postHeight)
             .background(
-                StoryComposerStyle.accent,
+                StoryComposerStyle.accentFill,
                 in: RoundedRectangle(cornerRadius: StoryComposerStyle.Metric.postRadius)
             )
             .contentShape(Rectangle())
