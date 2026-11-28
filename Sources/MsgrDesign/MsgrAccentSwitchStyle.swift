@@ -9,6 +9,13 @@ import SwiftUI
 /// the caller's (each surface still applies its own `minHitTarget` frame). VoiceOver reads it as a switch (the
 /// `.isToggle` trait, value "1" / "0", the same convention as Privacy's switch rows), so UI tests still find it in
 /// `app.switches`.
+///
+/// MSGR-11.198-IOS: deliberately NOT merged with MsgrSettingsFeature's internal `MsgrSwitchToggleStyle`
+/// (PrivacyRowViews.swift). The two differ in geometry — this one keeps the system switch's 51 × 31 pt frame
+/// (`MsgrMetric.systemSwitch*`, pinned by AccentSwitchLayoutTests), Privacy's draws the artboard's 48 × 28 track and
+/// 22 pt knob in a 48 × 44 hit area (`PrivacySettingsStyle.switch*`) — and in hit region: only this switch's frame
+/// takes taps, while Privacy's whole row, label included, is one button. Merging would change that pinned behaviour.
+/// The part they share is already shared: `PrivacySettingsStyle.switchTrack(isOn:)` draws `trackFill(isOn:)`.
 public struct MsgrAccentSwitchStyle: ToggleStyle, Sendable {
     /// Nonisolated, so the feature styles can hold one as a plain `static let`.
     public nonisolated init() {}
