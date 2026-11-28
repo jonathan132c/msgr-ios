@@ -107,13 +107,15 @@ final class MessageStoreChatBackgroundTests: XCTestCase {
         let initial = expectation(description: "the default-background snapshot")
         let applied = expectation(description: "the photo-background snapshot")
         let stream = store.conversation(id)
+        // The closure captures no `Self` (a non-Sendable XCTestCase metatype): Xcode 26's region-based isolation
+        // checker rejects that capture outright, so the applied value is compared after the stream fires.
         let consumer = Task {
             var sawInitial = false
             for try await snapshot in stream {
                 if !sawInitial, snapshot.chatBackground == nil {
                     sawInitial = true
                     initial.fulfill()
-                } else if snapshot.chatBackground == Self.photo {
+                } else if snapshot.chatBackground != nil {
                     applied.fulfill()
                     return
                 }
@@ -123,6 +125,7 @@ final class MessageStoreChatBackgroundTests: XCTestCase {
         try store.setChatBackground(Self.photo, conversationID: id)
         await fulfillment(of: [applied], timeout: 5)
         consumer.cancel()
+        XCTAssertEqual(try store.snapshot(conversationID: id).chatBackground, Self.photo)
     }
 }
 
