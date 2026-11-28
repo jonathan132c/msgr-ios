@@ -51,8 +51,7 @@ final class CallKitBridge: CallSystemActionHandling {
     private var subscription: Task<Void, Never>?
     private var work: [UUID: Task<Void, Never>] = [:]
 
-    /// `pull` runs the push's authenticated pull path; `audio` is the media stack's audio switch (nil without one);
-    /// `makeUUID` names system calls (tests pin it).
+    /// `pull`: the push's authenticated pull; `audio`: the media audio switch, or nil; `makeUUID`: test-pinned UUIDs.
     init(
         coordinator: CallCoordinator,
         reporter: any CallSystemReporting,
@@ -226,6 +225,7 @@ final class CallKitBridge: CallSystemActionHandling {
         let uuid = makeUUID()
         map(uuid, to: session)
         audio()?.useSystemActivation()
+        audio()?.prepareCallAudio(video: session.video) // MSGR-8.11-IOS: a call session before CallKit activates it
         reporter.requestStart(uuid, update: update(for: session))
     }
 

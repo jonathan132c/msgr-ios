@@ -53,6 +53,20 @@ final class NativeRingbackPlayerTests: XCTestCase {
         }
     }
 
+    /// MSGR-8.11-IOS: the seam the CallKit bridge calls before an outgoing start transaction turns the launch's
+    /// `.ambient` session (MSGR-4.28-IOS) into the call's session, so CallKit activates a call session.
+    func testPreparingAnOutgoingCallReplacesTheAmbientCategoryWithTheCallSession() throws {
+        let session = AVAudioSession.sharedInstance()
+        let audio: any CallAudioSessionControlling = WebRTCPeerConnections.shared
+        for video in [false, true] {
+            try session.setCategory(.ambient)
+            audio.prepareCallAudio(video: video)
+            XCTAssertEqual(session.category, .playAndRecord, "CallKit would activate the launch's ambient session")
+            XCTAssertEqual(session.mode, video ? .videoChat : .voiceChat)
+            XCTAssertEqual(session.categoryOptions.contains(.defaultToSpeaker), video)
+        }
+    }
+
     func testActivationGatesPlaybackAndInterruptionReportsTheActualState() async {
         let fixture = NativeRingbackFixture()
         let player = fixture.player()

@@ -1565,6 +1565,30 @@ build/source identity, device/iOS versions and service versions.
 | Back-to-back answered calls | |
 | Deviations / supporting recording or evidence location | |
 
+## MSGR-8.11-IOS — outgoing ringback audible from a cold launch
+
+Status: **pending, not executed**. The fix and its host / app-hosted coverage are in
+[call-ringback.md](call-ringback.md) ("MSGR-8.11-IOS"); no automated check establishes audibility.
+
+Same devices, build identity and services as MSGR-8.10-IOS above. The reported defect was silence on the caller's
+side while the call rang, so start from the state that leaves the audio session in `.ambient`:
+
+1. Force-quit msgr on A, relaunch it, play a received voice message (or wait for an in-app message cue) so the
+   last category set was not a call's. Place a voice call to B and leave it unanswered for two full six-second
+   cadences. Listen on A's receiver: the tone must start while the call screen shows ringing.
+2. Answer on B: the tone stops before live speech and never returns. End the call.
+3. Repeat step 1, then decline on B; repeat, then hang up on A; repeat, then end through CallKit (lock screen /
+   Dynamic Island). Each time the tone stops and does not return.
+4. Repeat steps 1–2 for a video call (speaker / current route).
+
+| Observation | Recorded result |
+|---|---|
+| Date / operator / build / source identity | |
+| Cold launch + ambient state, voice: two audible cadences on the receiver | |
+| Answer / decline / caller hangup / CallKit End: stop, no tone after | |
+| Video from the same state: audible cadence, speaker / current route | |
+| Deviations / supporting recording or evidence location | |
+
 ## MSGR-5.18-IOS — reaction selection dismisses the menu and extended picker
 
 **Status: PENDING.** The original live observation has not been verified. This procedure and the seeded UI tests do
