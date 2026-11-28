@@ -80,8 +80,9 @@ enum RegistrationRestoreStyle {
     static let primaryEnabledFill = MsgrColor.accentFade
     static let primaryDisabledFill = MsgrColor.surface2
 
-    static func primaryFill(enabled: Bool) -> AnyShapeStyle {
-        enabled ? AnyShapeStyle(primaryEnabledFill) : AnyShapeStyle(primaryDisabledFill)
+    /// MSGR-11.198-IOS: the comparable `MsgrAccentFill` (Tokens+Accent.swift), so a style test asserts each branch.
+    static func primaryFill(enabled: Bool) -> MsgrAccentFill {
+        enabled ? .fade(primaryEnabledFill) : .flat(primaryDisabledFill)
     }
 
     static func primaryForeground(enabled: Bool) -> Color {
