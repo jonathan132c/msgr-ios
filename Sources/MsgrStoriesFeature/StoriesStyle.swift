@@ -7,7 +7,10 @@ enum StoriesStyle {
     static let surface = MsgrColor.surface
     static let foreground = MsgrColor.text
     static let muted = MsgrColor.muted
+    /// The flat accent: the New rings, the active ring, accent text and tints; never a fill.
     static let accent = MsgrColor.accent
+    /// MSGR-27.7-IOS: the My story card's plus badge is filled with the shared accent fade.
+    static let badgeFill = MsgrColor.accentFade
     static let onAccent = MsgrColor.onAccent
     /// The artboard's lineStrong ring is the palette's existing `#4A565B` inactive-ring token.
     static let lineStrong = MsgrColor.timerInactiveRing

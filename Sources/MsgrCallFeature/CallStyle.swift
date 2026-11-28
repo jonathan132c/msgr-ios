@@ -24,7 +24,7 @@ public enum CallStyle {
     public static let minimizeSize = MsgrMetric.minHitTarget
     public static let minimizeIconSize = MsgrMetric.iconSize
     public static let minimizeForeground = MsgrColor.text
-    /// The lock + "Encrypted · relayed" line (`color: #C8F169`).
+    /// The lock + "Encrypted · relayed" line (the flat accent).
     public static let status = MsgrColor.accent
     public static let statusSize = MsgrMetric.captionSize
     public static let statusGap = MsgrMetric.callStatusGap
@@ -105,7 +105,7 @@ public enum CallStyle {
     public static let selfViewWidth = MsgrMetric.callSelfViewWidth
     public static let selfViewHeight = MsgrMetric.callSelfViewHeight
     public static let selfViewInset = MsgrMetric.callSelfViewInset
-    /// The self-view's 2 pt outline in the artboard's speaking-tile accent (`border: 2px solid #C8F169`), drawn only
+    /// The self-view's 2 pt outline in the artboard's speaking-tile accent (a 2 px flat-accent border), drawn only
     /// while the camera is on.
     public static let selfViewBorderWidth = MsgrMetric.hairline * 2
     public static let selfViewBorder = MsgrColor.accent
@@ -125,8 +125,8 @@ public enum CallStyle {
     public static let controlCornerRadius = MsgrMetric.callControlCornerRadius
     public static let controlFill = MsgrColor.surface2
     public static let controlForeground = MsgrColor.text
-    /// Mute while muted, and Accept: the accent on `onAccent`.
-    public static let activeControlFill = MsgrColor.accent
+    /// Mute while muted, and Accept: `onAccent` on the shared accent fade (MSGR-27.7-IOS).
+    public static let activeControlFill = MsgrColor.accentFade
     public static let activeControlForeground = MsgrColor.onAccent
     public static let iconSize = MsgrMetric.iconSize
     /// The coral End button (the artboard's Leave: `#FFB199` on `#2A120A`).
@@ -136,10 +136,10 @@ public enum CallStyle {
 
     // MARK: Active-call banner (MSGR-8.6-IOS)
 
-    /// The green bar a minimized call leaves over the tabs. No artboard draws it (Call.dc.html shows only the Minimize
-    /// control), so it is built from the palette's green — the accent the call screen's lock line already uses — on
-    /// `onAccent`, at least `minHitTarget` tall.
-    public static let bannerFill = MsgrColor.accent
+    /// The accent bar a minimized call leaves over the tabs. No artboard draws it (Call.dc.html shows only the Minimize
+    /// control), so it is built from the palette's accent — the shared accent fade since MSGR-27.7-IOS — with
+    /// `onAccent` content, at least `minHitTarget` tall.
+    public static let bannerFill = MsgrColor.accentFade
     public static let bannerForeground = MsgrColor.onAccent
     public static let bannerHeight = MsgrMetric.minHitTarget
     public static let bannerInset = MsgrMetric.screenPadding

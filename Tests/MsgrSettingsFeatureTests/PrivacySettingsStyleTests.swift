@@ -8,4 +8,11 @@ final class PrivacySettingsStyleTests: XCTestCase {
         XCTAssertEqual(PrivacySettingsStyle.footerSize, MsgrMetric.captionSize)
         XCTAssertEqual(PrivacySettingsStyle.footerForeground, MsgrColor.muted)
     }
+
+    /// MSGR-27.7-IOS: Privacy's switch draws the app's ONE track fill, the shared switch style's.
+    func testTheSwitchTrackIsTheSharedSwitchTrack() {
+        XCTAssertEqual(PrivacySettingsStyle.switchTrack(isOn: true), MsgrAccentSwitchStyle.trackFill(isOn: true))
+        XCTAssertEqual(PrivacySettingsStyle.switchTrack(isOn: true), .fade(MsgrColor.accentFade))
+        XCTAssertEqual(PrivacySettingsStyle.switchTrack(isOn: false), .flat(MsgrColor.border))
+    }
 }

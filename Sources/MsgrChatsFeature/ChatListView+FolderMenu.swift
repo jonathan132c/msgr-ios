@@ -74,8 +74,8 @@ extension ChatListView {
     }
 }
 
-/// One folder chip: 36 pt tall to the eye, 44 pt to the finger. The selected chip is filled `accent` with `onAccent`
-/// text and carries the `.isSelected` trait; the others are outlined.
+/// One folder chip: 36 pt tall to the eye, 44 pt to the finger. The selected chip is filled with the accent fade,
+/// with `onAccent` text, and carries the `.isSelected` trait; the others are outlined.
 ///
 /// A user folder's chip also has `options` (MSGR-4.16-IOS): a 0.5 s long press and the "Folder options" VoiceOver
 /// action open its menu, it scales while held and it reports its capsule's bounds for the menu's anchor. The built-in

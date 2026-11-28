@@ -134,16 +134,18 @@ final class ChatListUITests: XCTestCase {
 
         let chipAll = app.buttons["chip-all"]
         XCTAssertTrue(chipAll.isSelected)
-        let chip = chipAll.frame
-        Self.assertPixel(in: screenshot, at: CGPoint(x: chip.minX + 6, y: chip.midY), is: 0xC8F169, "selected chip")
-        let darkest = try XCTUnwrap(screenshot.darkestPixel(in: chip.insetBy(dx: 12, dy: 12)))
-        Self.assertColor(darkest, is: 0x111A00, tolerance: 16, "selected chip text")
-        Self.assertPixel(
-            in: screenshot,
-            at: CGPoint(x: fab.frame.minX + 6, y: fab.frame.midY),
-            is: 0xC8F169,
-            "New message button"
-        )
+        // MSGR-27.7-IOS: the selected chip and the New message button are the accent fade — accent1 (#A3D1FA) toward
+        // the leading edge, accent2 (#509BE6) toward the trailing one — with dark navy onAccent (#061A2E) text.
+        // 6 pt inside each side on the middle line, so a flat fill would read the same at both points.
+        for (what, frame) in [("selected chip", chipAll.frame), ("New message button", fab.frame)] {
+            let leading = try XCTUnwrap(screenshot.pixel(at: CGPoint(x: frame.minX + 6, y: frame.midY)), what)
+            let trailing = try XCTUnwrap(screenshot.pixel(at: CGPoint(x: frame.maxX - 6, y: frame.midY)), what)
+            Self.assertColor(leading, is: 0xA3D1FA, tolerance: 48, "\(what) leading tone")
+            Self.assertColor(trailing, is: 0x509BE6, tolerance: 48, "\(what) trailing tone")
+            XCTAssertGreaterThan(leading.red - trailing.red, 20, "\(what) is flat, not the fade")
+        }
+        let darkest = try XCTUnwrap(screenshot.darkestPixel(in: chipAll.frame.insetBy(dx: 12, dy: 12)))
+        Self.assertColor(darkest, is: 0x061A2E, tolerance: 16, "selected chip text")
     }
 
     // MARK: - Tap targets and Settings

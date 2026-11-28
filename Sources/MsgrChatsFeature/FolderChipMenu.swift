@@ -179,7 +179,8 @@ private struct FolderMenuItem: View {
     }
 }
 
-/// A folder chip's capsule (MSGR-4.5-IOS): 36 pt, filled `accent` with `onAccent` text when selected, outlined
+/// A folder chip's capsule (MSGR-4.5-IOS): 36 pt, filled with the accent fade (MSGR-27.7-IOS) with `onAccent` text
+/// when selected, outlined
 /// otherwise; `isRinged` adds the 4 pt highlight ring outside it while its menu is open (MSGR-4.16-IOS).
 struct FolderChipLabel: View {
     let title: String
@@ -193,7 +194,10 @@ struct FolderChipLabel: View {
             .lineLimit(1)
             .padding(.horizontal, ChatListStyle.chipHorizontalPadding)
             .frame(minHeight: ChatListStyle.chipHeight)
-            .background(isSelected ? ChatListStyle.selectedChipFill : Color.clear, in: Capsule())
+            .background(
+                isSelected ? AnyShapeStyle(ChatListStyle.selectedChipFill) : AnyShapeStyle(Color.clear),
+                in: Capsule()
+            )
             .overlay {
                 if !isSelected {
                     Capsule().strokeBorder(ChatListStyle.chipBorder, lineWidth: ChatListStyle.hairline)

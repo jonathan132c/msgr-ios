@@ -1,3 +1,4 @@
+import MsgrDesign
 import SwiftUI
 
 /// MSGR-21.2-IOS: a message row's entrance (design/msgr/MessageMotion.dc.html). While the row's `MessageEntrance`
@@ -70,7 +71,8 @@ struct MessageEntranceModifier: ViewModifier {
 
 /// What a sent bubble draws with while it lifts out of the composer (`MessageBubbleView` reads it); nil at rest.
 struct MessageEntranceLook: Equatable {
-    let fill: Color
+    /// The bubble's fill: the field's flat fill cross-fading into the accent fade.
+    let fill: MsgrAccentFade
     let ink: Color
     /// The status caption's ink (the accent bubble's muted status ink would not read on the field's fill).
     let statusInk: Color

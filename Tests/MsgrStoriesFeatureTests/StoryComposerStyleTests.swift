@@ -20,6 +20,7 @@ final class StoryComposerStyleTests: XCTestCase {
         XCTAssertEqual(StoryComposerStyle.surface, MsgrColor.surface)
         XCTAssertEqual(StoryComposerStyle.raised, MsgrColor.surface2)
         XCTAssertEqual(StoryComposerStyle.accent, MsgrColor.accent)
+        XCTAssertEqual(StoryComposerStyle.accentFill, MsgrColor.accentFade, "Post / the radio dot are not the fade")
         XCTAssertEqual(StoryComposerStyle.onAccent, MsgrColor.onAccent)
         XCTAssertEqual(StoryComposerStyle.muted, MsgrColor.muted)
         XCTAssertEqual(StoryComposerStyle.line, MsgrColor.border)

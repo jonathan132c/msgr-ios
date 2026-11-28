@@ -163,7 +163,7 @@ struct PrivacyRowFooter: View {
     }
 }
 
-/// The artboard's switch: a 48 × 28 track with a 22 pt knob — `accent` track and `onAccent` knob trailing when on,
+/// The artboard's switch: a 48 × 28 track with a 22 pt knob — accent-fade track and `onAccent` knob trailing when on,
 /// `border` track and `muted` knob leading when off — in a 48 × 44 hit area, the label leading.
 struct MsgrSwitchToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -183,7 +183,7 @@ struct MsgrSwitchToggleStyle: ToggleStyle {
 
     private func track(isOn: Bool) -> some View {
         Capsule()
-            .fill(isOn ? PrivacySettingsStyle.switchOnTrack : PrivacySettingsStyle.switchOffTrack)
+            .fill(PrivacySettingsStyle.switchTrack(isOn: isOn))
             .frame(width: PrivacySettingsStyle.switchTrackWidth, height: PrivacySettingsStyle.switchTrackHeight)
             .overlay(alignment: isOn ? .trailing : .leading) {
                 Circle()

@@ -3,8 +3,9 @@ import MsgrRegistration
 import SwiftUI
 
 /// The registration screens' primary action: full width, at least `MsgrMetric.minHitTarget` tall, `MsgrColor.onAccent`
-/// on `MsgrColor.accent`. Disabled it switches to `MsgrColor.muted` on `MsgrColor.surface2` and ignores taps. While
-/// `isBusy` (its request is in flight) a progress indicator shows beside the title.
+/// on the shared `MsgrColor.accentFade` (MSGR-27.7-IOS). Disabled it switches to `MsgrColor.muted` on
+/// `MsgrColor.surface2` and ignores taps. While `isBusy` (its request is in flight) a progress indicator shows beside
+/// the title.
 struct PrimaryButton: View {
     let title: String
     let identifier: String
@@ -25,7 +26,10 @@ struct PrimaryButton: View {
                     .foregroundStyle(isEnabled ? MsgrColor.onAccent : MsgrColor.muted)
             }
             .frame(maxWidth: .infinity, minHeight: MsgrMetric.minHitTarget)
-            .background(isEnabled ? MsgrColor.accent : MsgrColor.surface2, in: Capsule())
+            .background(
+                isEnabled ? AnyShapeStyle(MsgrColor.accentFade) : AnyShapeStyle(MsgrColor.surface2),
+                in: Capsule()
+            )
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

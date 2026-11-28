@@ -182,7 +182,7 @@ public struct UsernameView: View {
                 .foregroundStyle(model.isWorking ? UsernameStyle.disabledText : UsernameStyle.confirmText)
                 .frame(maxWidth: .infinity, minHeight: UsernameStyle.footerButtonHeight)
                 .background(
-                    model.isWorking ? UsernameStyle.disabledFill : UsernameStyle.confirmFill,
+                    UsernameStyle.confirmBackground(isWorking: model.isWorking),
                     in: RoundedRectangle(cornerRadius: UsernameStyle.footerButtonCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())

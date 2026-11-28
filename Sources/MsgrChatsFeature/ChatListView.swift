@@ -142,7 +142,7 @@ public struct ChatListView: View {
             )
             .font(ChatListStyle.bodyFont)
             .foregroundStyle(ChatListStyle.searchText)
-            .tint(ChatListStyle.selectedChipFill)
+            .tint(ChatListStyle.accent)
             .autocorrectionDisabled()
             .accessibilityIdentifier("chats-search")
         }

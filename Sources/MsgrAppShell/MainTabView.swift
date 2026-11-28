@@ -17,6 +17,9 @@ import SwiftUI
 /// `makeUsername` builds the Username screen its Username row opens (`AppEnvironment.makeUsername`, MSGR-4.9-IOS);
 /// `makeLinkedDevices` the Linked devices screen (`AppEnvironment.makeLinkedDevices`, MSGR-7.3-IOS).
 struct MainTabView: View {
+    /// The active tab's tint (MSGR-27.7-IOS: the FLAT accent, never the fade; AccentOnFadeRenderTests draws it).
+    static let selectedTabTint = MsgrColor.accent
+
     let chatList: ChatListModel?
     let makeConversation: ConversationFactory?
     let privacy: PrivacySettingsModel?
@@ -80,7 +83,7 @@ struct MainTabView: View {
         // (the Privacy screen the Stories switch sits on disappeared). A new tab set is a new TabView instead; the
         // selection and both navigation paths live here, so it reopens exactly where the user was.
         .id(visibleTabs)
-        .tint(MsgrColor.accent)
+        .tint(Self.selectedTabTint)
         .onChange(of: visibleTabs, initial: true) { _, tabs in
             selection = MsgrTab.repairedSelection(selection, visible: tabs)
         }

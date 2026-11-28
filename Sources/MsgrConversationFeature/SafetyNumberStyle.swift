@@ -39,15 +39,19 @@ enum SafetyNumberStyle {
 
     // MARK: Actions and banners
 
-    static let actionFill = MsgrColor.accent
+    /// MSGR-27.7-IOS: the accent actions and the match banner are filled with the shared accent fade.
+    static let actionFill = MsgrColor.accentFade
     static let actionForeground = MsgrColor.onAccent
     static let actionCornerRadius = MsgrMetric.composerCornerRadius
-    static let toggleTint = MsgrColor.accent
+    /// MSGR-27.7-IOS: Mark as verified is the shared accent-fade switch, never a flat-tinted system Toggle.
+    static let toggleStyle = MsgrAccentSwitchStyle()
+    /// The loading indicator's flat accent tint.
+    static let progressTint = MsgrColor.accent
     static let labelForeground = MsgrColor.text
     static let labelSize = MsgrMetric.bodySize
     static let bannerCornerRadius = MsgrMetric.safetyNumberBannerCornerRadius
     static let bannerPadding = MsgrMetric.safetyNumberBannerPadding
-    static let matchFill = MsgrColor.accent
+    static let matchFill = MsgrColor.accentFade
     static let matchForeground = MsgrColor.onAccent
     static let mismatchFill = MsgrColor.surface2
     static let mismatchForeground = MsgrColor.warn

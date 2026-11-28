@@ -6,9 +6,10 @@ import SwiftUI
     import UIKit
 #endif
 
-/// The voice note row (design/msgr/Conversation.dc.html, MSGR-5.5-IOS): a 44 pt play button (radius 15, `accent` fill,
-/// `onAccent` glyph), a 24-bar waveform (3 pt bars, 3 pt gaps, radius 2, at most 28 pt; the played portion `accent`,
-/// the rest `waveformRest`) and the chip "0:42 · 1x" that cycles the speed 1x → 1.5x → 2x. In an outgoing (accent)
+/// The voice note row (design/msgr/Conversation.dc.html, MSGR-5.5-IOS): a 44 pt play button (radius 15, accent-fade
+/// fill, `onAccent` glyph), a 24-bar waveform (3 pt bars, 3 pt gaps, radius 2, at most 28 pt; the played portion the
+/// accent fade, the rest `waveformRest`) and the chip "0:42 · 1x" that cycles the speed 1x → 1.5x → 2x. In an outgoing
+/// (accent)
 /// bubble the colours come from `ConversationStyle.voicePalette(outgoing: true)`: an `onAccent` tile with an `accent`
 /// glyph, played bars `onAccent`, the rest `onAccentMuted`.
 ///
@@ -89,7 +90,7 @@ struct VoiceMessageRow: View {
         return HStack(alignment: .center, spacing: ConversationStyle.waveformBarGap) {
             ForEach(Array(bars.enumerated()), id: \.offset) { index, level in
                 RoundedRectangle(cornerRadius: ConversationStyle.waveformBarCornerRadius, style: .continuous)
-                    .fill(index < played ? palette.played : palette.rest)
+                    .fill(index < played ? palette.played : .flat(palette.rest))
                     .frame(width: ConversationStyle.waveformBarWidth, height: VoiceWaveform.height(level))
             }
         }

@@ -55,7 +55,7 @@ struct SettingsPrimaryButton: View {
                     : PrivacySettingsStyle.disabledButtonText)
                 .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.minHitTarget)
                 .background(
-                    isEnabled ? PrivacySettingsStyle.primaryButtonFill : PrivacySettingsStyle.disabledButtonFill,
+                    PrivacySettingsStyle.primaryButtonBackground(isEnabled: isEnabled),
                     in: Capsule()
                 )
                 .contentShape(Capsule())

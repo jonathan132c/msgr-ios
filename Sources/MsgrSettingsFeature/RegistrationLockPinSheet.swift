@@ -50,8 +50,7 @@ struct RegistrationLockPinSheet: View {
                     )
                     .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.minHitTarget)
                     .background(
-                        model.canSubmitPin ? PrivacySettingsStyle.primaryButtonFill
-                            : PrivacySettingsStyle.disabledButtonFill,
+                        PrivacySettingsStyle.primaryButtonBackground(isEnabled: model.canSubmitPin),
                         in: Capsule()
                     )
                     .contentShape(Capsule())
