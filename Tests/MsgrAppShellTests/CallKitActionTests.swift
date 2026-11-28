@@ -216,6 +216,46 @@ final class CallKitActionTests: XCTestCase {
         try await waitForCallKit("the connected report") { system.reports.contains(.connected(uuid)) }
     }
 
+    /// MSGR-8.11-IOS: CallKit activates the session it finds once the start action is fulfilled; the ringback can only
+    /// play after that `didActivate`. So the call's audio session is configured (never activated) BEFORE the start
+    /// transaction is even requested — not later on the peer connection's own task, which races the activation.
+    func testOutgoingStartConfiguresCallAudioBeforeFulfill() async throws {
+        for video in [false, true] {
+            let system = RecordingCallSystem()
+            let audio = RecordingCallAudio()
+            system.audio = audio
+            let calls = CallKitFixture.coordinator(signaling: signaling, peers: peers, clock: clock)
+            let bridge = CallKitBridge(
+                coordinator: calls,
+                reporter: system,
+                describePeer: { _ in CallPresentation.Peer(name: CallKitFixture.peerName, tintIndex: 0) },
+                pull: {},
+                audio: { audio },
+                makeUUID: { [uuids] in uuids.make() }
+            )
+            await bridge.start()
+            let session = video
+                ? try await calls.startVideoCall(peerAci: CallKitFixture.peer)
+                : try await calls.startVoiceCall(peerAci: CallKitFixture.peer)
+            try await waitForCallKit("the start transaction") { !system.audioAtStart.isEmpty }
+
+            XCTAssertEqual(
+                system.audioAtStart, [[.systemOwned, .prepared(video: video)]],
+                "the start transaction was requested before the call's audio session was configured"
+            )
+            guard case let .start(uuid, _)? = system.reports.first else {
+                return XCTFail("no start transaction")
+            }
+            XCTAssertTrue(bridge.perform(.start(uuid)))
+            XCTAssertEqual(audio.audioSteps, [], "configuring the session must not switch call audio on")
+            bridge.systemAudioActivated()
+            XCTAssertEqual(audio.audioSteps, [.activated])
+            await calls.hangup(callId: session.callId)
+            await bridge.settle()
+            await calls.shutdown()
+        }
+    }
+
     func testAnInAppMuteIsMirroredOnceAndCallKitsMuteReachesTheCoordinatorOnce() async throws {
         let (calls, bridge) = await makeBridge()
         let (callId, uuid) = try await ringing(calls)

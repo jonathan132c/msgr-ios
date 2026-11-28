@@ -5,11 +5,21 @@ import MsgrProtocol
 final class RecordingCallAudio: CallAudioSessionControlling, @unchecked Sendable {
     enum Step: Equatable {
         case systemOwned
-        /// MSGR-8.12-IOS: the session configured for an answer before the system activates it.
+        /// The session configured before the system activates it: for an answer (MSGR-8.12-IOS, `prepareForAnswer`)
+        /// or an outgoing start (MSGR-8.11-IOS, `prepareCallAudio`).
         case prepared(video: Bool)
         case activated
         case deactivated
         case stopped
+
+        /// `useSystemActivation`, `prepareForAnswer` and `prepareCallAudio` configure the session; they never switch
+        /// audio.
+        var isConfiguration: Bool {
+            switch self {
+            case .systemOwned, .prepared: true
+            case .activated, .deactivated, .stopped: false
+            }
+        }
     }
 
     private let lock = NSLock()
@@ -19,14 +29,9 @@ final class RecordingCallAudio: CallAudioSessionControlling, @unchecked Sendable
         lock.withLock { recorded }
     }
 
-    /// The steps that switch audio (`useSystemActivation` and `prepareForAnswer` are configuration, not audio).
+    /// The steps that switch audio (configuration excluded).
     var audioSteps: [Step] {
-        steps.filter {
-            if case .prepared = $0 {
-                return false
-            }
-            return $0 != .systemOwned
-        }
+        steps.filter { !$0.isConfiguration }
     }
 
     func useSystemActivation() {
@@ -34,6 +39,10 @@ final class RecordingCallAudio: CallAudioSessionControlling, @unchecked Sendable
     }
 
     func prepareForAnswer(video: Bool) {
+        lock.withLock { recorded.append(.prepared(video: video)) }
+    }
+
+    func prepareCallAudio(video: Bool) {
         lock.withLock { recorded.append(.prepared(video: video)) }
     }
 
