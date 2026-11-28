@@ -34,6 +34,15 @@ final class RegistrationRestoreStyleTests: XCTestCase {
         XCTAssertGreaterThan(RegistrationRestoreStyle.groupMaxSize, RegistrationRestoreStyle.groupSize)
     }
 
+    /// MSGR-11.198-IOS: the primary button's two-way fill returns the comparable `MsgrAccentFill`, so each branch's
+    /// constant is asserted — the shared accent fade enabled, flat `surface2` disabled.
+    func testThePrimaryFillIsTheAccentFadeEnabledAndSurface2Disabled() {
+        XCTAssertEqual(RegistrationRestoreStyle.primaryEnabledFill, MsgrColor.accentFade)
+        XCTAssertEqual(RegistrationRestoreStyle.primaryDisabledFill, MsgrColor.surface2)
+        XCTAssertEqual(RegistrationRestoreStyle.primaryFill(enabled: true), .fade(MsgrColor.accentFade))
+        XCTAssertEqual(RegistrationRestoreStyle.primaryFill(enabled: false), .flat(MsgrColor.surface2))
+    }
+
     #if canImport(UIKit)
         func testTheCapHoldsTheGroupFaceAtTheLargestAccessibilitySize() {
             let traits = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
