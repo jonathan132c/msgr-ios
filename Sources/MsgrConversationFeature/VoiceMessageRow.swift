@@ -9,9 +9,8 @@ import SwiftUI
 /// The voice note row (design/msgr/Conversation.dc.html, MSGR-5.5-IOS): a 44 pt play button (radius 15, accent-fade
 /// fill, `onAccent` glyph), a 24-bar waveform (3 pt bars, 3 pt gaps, radius 2, at most 28 pt; the played portion the
 /// accent fade, the rest `waveformRest`) and the chip "0:42 · 1x" that cycles the speed 1x → 1.5x → 2x. In an outgoing
-/// (accent)
-/// bubble the colours come from `ConversationStyle.voicePalette(outgoing: true)`: an `onAccent` tile with an `accent`
-/// glyph, played bars `onAccent`, the rest `onAccentMuted`.
+/// (accent-fade) bubble the colours come from `ConversationStyle.voicePalette(outgoing: true)`: an `onAccent` tile with
+/// an `accent1` glyph, played bars `onAccent`, the rest `onAccentMuted`.
 ///
 /// Playback (iOS) decrypts the file to a protected temp file, plays it with `AVAudioPlayer` (`enableRate`), turns the
 /// proximity sensor on while playing and routes to the earpiece while the phone is at the ear (speaker otherwise);
