@@ -17,6 +17,7 @@
         static func installStaticOverrides(arguments: [String] = ProcessInfo.processInfo.arguments) {
             installReduceMotionOverride(arguments: arguments)
             installAttachmentPick(arguments: arguments)
+            installChatBackgroundPick(arguments: arguments)
         }
 
         /// Installs `AttachmentMenuUITestPick.file` when the launch asks for it; every other launch leaves it nil.

@@ -79,6 +79,11 @@ public final class ConversationModel {
     public internal(set) var requestNotice: String?
     /// The last reaction, edit, pin or delete could not be completed.
     public internal(set) var interactionFailed = false
+    /// The STORED chat background photo (MSGR-29.2-IOS, `ConversationModel+ChatBackground`): the snapshot's
+    /// `chatBackground`, nil for the default background.
+    public internal(set) var chatBackground: Data?
+    /// Whether the change-chat-background flow is up (opened by a background long-press or the overflow menu).
+    public var isChatBackgroundFlowPresented = false
 
     // MARK: Message motion (MSGR-21.2-IOS, `ConversationModel+Motion`)
 
@@ -345,6 +350,7 @@ public final class ConversationModel {
         self.snapshot = snapshot
         timerModel?.timerChanged(snapshot.timerSeconds)
         header = presenter.header(for: snapshot)
+        chatBackground = snapshot.chatBackground
         rows = reconcilePendingTexts(with: snapshot)
         rowTopGaps = ConversationStyle.topGaps(rows: rows)
         isSendBlocked = snapshot.safetyNumberChanged

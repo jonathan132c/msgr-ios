@@ -99,6 +99,14 @@ public protocol ConversationMessaging: Sendable {
     /// this account's OTHER devices only — never to the peer. No default: an implementation that silently ignored it
     /// would leave the sheet saving nothing.
     func setNickname(conversationID: String, nickname: String?) async throws
+
+    // MARK: MSGR-29.2-IOS
+
+    /// The change-chat-background flow: stores `imageData` (a photo the user picked; nil restores the default
+    /// background) as the conversation's background, in the local encrypted store. The implementation strips the
+    /// photo's metadata before it is stored. Local only — no request leaves the device. No default: an implementation
+    /// that silently ignored it would leave the flow applying nothing.
+    func setChatBackground(conversationID: String, imageData: Data?) async throws
 }
 
 public extension ConversationMessaging {
@@ -249,4 +257,6 @@ public struct NoopConversationMessaging: ConversationMessaging {
     public func setMuted(conversationID _: String, muted _: Bool) async throws {}
 
     public func setNickname(conversationID _: String, nickname _: String?) async throws {}
+
+    public func setChatBackground(conversationID _: String, imageData _: Data?) async throws {}
 }

@@ -18,6 +18,9 @@ import SwiftUI
 /// MSGR-5.7-IOS: the pinned banner sits above the list (a tap scrolls to the pinned message and advances the counter),
 /// each bubble has the long-press menu, More opens the emoji sheet, and the header's More menu offers Block in an
 /// accepted chat.
+///
+/// MSGR-29.2-IOS: a press held on the list's background (outside every bubble) and the More menu's Change chat
+/// background open `ChatBackgroundFlow`; the stored photo is drawn behind the list (`ConversationBackgroundView`).
 public struct ConversationView: View {
     @Bindable private var model: ConversationModel
     private let onBack: @MainActor () -> Void
@@ -55,7 +58,8 @@ public struct ConversationView: View {
                 onBlock: blockAction,
                 onTimer: timerAction,
                 onVoiceCall: voiceCallAction,
-                onVideoCall: model.videoCallAction
+                onVideoCall: model.videoCallAction,
+                onChangeBackground: model.chatBackgroundAction
             )
             pinnedAndMessages
             ComposerView(model: model)
@@ -63,6 +67,7 @@ public struct ConversationView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(ConversationStyle.screenBackground.ignoresSafeArea())
         .msgrSensitiveScreen(.conversation)
+        .modifier(ChatBackgroundFlow(model: model))
         .onAppear {
             model.reduceMotionChanged(system: systemReduceMotion)
             model.start()
@@ -291,6 +296,7 @@ public struct ConversationView: View {
                     proxy: proxy
                 )
         }
+        .chatBackgroundPhoto(model.chatBackground)
     }
 }
 
@@ -333,6 +339,7 @@ private extension ConversationView {
             .padding(.top, ConversationStyle.listTopPadding)
             .padding(.horizontal, ConversationStyle.listHorizontalPadding)
             .padding(.bottom, ConversationStyle.listBottomPadding)
+            .chatBackgroundPress(model.chatBackgroundAction)
             .conversationScrollSignals(scrolling)
         }
         .conversationSentinelViewport(scrolling)

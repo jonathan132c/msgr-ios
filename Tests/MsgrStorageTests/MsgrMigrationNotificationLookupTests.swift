@@ -75,8 +75,11 @@ final class MsgrMigrationNotificationLookupTests: XCTestCase {
                 db, sql: MessageStore.newestUnannouncedIncomingMessageSQL, arguments: [1000]
             ), "m-first", "the index must preserve the lookback, tie-break and notified exclusion")
             XCTAssertEqual(
-                MsgrMigrations.identifiers.suffix(4),
-                ["v23_story_lists", "v21_notification_lookup", "v24_own_stories", "v25_reaction_notifications"]
+                MsgrMigrations.identifiers.suffix(5),
+                [
+                    "v23_story_lists", "v21_notification_lookup", "v24_own_stories", "v25_reaction_notifications",
+                    "v26_chat_background",
+                ]
             )
         }
     }

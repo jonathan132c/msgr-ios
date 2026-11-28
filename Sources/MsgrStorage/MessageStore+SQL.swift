@@ -364,7 +364,8 @@ extension MessageStore {
             profileName: nonBlank(conversation["peer_profile_name"]),
             username: nonBlank(conversation["peer_username"]),
             nickname: nonBlank(conversation["peer_nickname"]),
-            contactName: nonBlank(conversation["peer_contact_name"])
+            contactName: nonBlank(conversation["peer_contact_name"]),
+            chatBackground: conversation["chat_background"]
         )
     }
 
@@ -377,7 +378,7 @@ extension MessageStore {
         try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked, c.muted,
+            SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked, c.muted, c.chat_background,
                 \(verifiedSQL) AS is_verified,
                 \(peerAvatarTokenSQL),
                 (SELECT p.name FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)

@@ -274,6 +274,15 @@
             try MessageStore(database: database.database()).setMuted(muted, conversationID: conversationID)
         }
 
+        /// MSGR-29.2-IOS: the same stripped write the live messaging performs.
+        func setChatBackground(conversationID: String, imageData: Data?) async throws {
+            try ChatBackgroundWrite.store(
+                imageData,
+                conversationID: conversationID,
+                messages: MessageStore(database: database.database())
+            )
+        }
+
         func block(conversationID: String) async throws {
             try ConversationStore(database: database.database()).setBlocked(true, conversationID: conversationID)
         }
