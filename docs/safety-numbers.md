@@ -57,3 +57,12 @@ save. Try again.". The badge (conversation header, chat-list row) shows only whi
 verified. **Mark as verified** verifies only the device rows holding the key the screen displayed (the lowest device
 id's), so a device with a different or changed key keeps the contact unverified (or blocked) until that key is
 accepted or compared.
+
+## Local contact verification (MSGR-30.4-IOS)
+
+Pickers can match contact ACIs against `MsgrSignalProtocolStore.verifiedContactACIs()`. The stream reads the
+encrypted identity store and observes the initial set and subsequent membership changes after commits. If the
+consumer falls behind, it receives the latest pending set. An ACI is included when it has at least one stored
+device and every stored device is verified. The lookup is read-only and works even when the contact has never
+had a conversation. Clearing verification or replacing a verified device key removes the contact from the set
+while the same subscription is open.
