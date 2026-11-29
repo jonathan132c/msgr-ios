@@ -22,6 +22,10 @@ public extension MsgrSignalProtocolStore {
     func verifiedContactACIs() -> AsyncThrowingStream<Set<String>, any Error> {
         let observation = ValueObservation
             .tracking { db in
+                // Each subscriber can regroup every device row after one trust change, even if an unverified
+                // sibling keeps the contact out. removeDuplicates() compares sets after the query runs.
+                // Only tests subscribe today. Defer shared or incremental observation until a production
+                // workload justifies maintaining that state.
                 let addresses = try String.fetchAll(
                     db,
                     sql: """
