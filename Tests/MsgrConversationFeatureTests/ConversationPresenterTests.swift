@@ -46,7 +46,9 @@ final class ConversationPresenterTests: XCTestCase {
     }
 
     func testEmojiBodyClassificationCountsGraphemesAndIgnoresWhitespace() {
+        let halfGap = String(repeating: " ", count: 2048)
         let cases: [(String, Int?)] = [
+            ("👍\(halfGap)\(halfGap)👍", 2), ("👍\(halfGap)x\(halfGap.dropFirst())👍", nil),
             ("👨‍👩‍👧‍👦", 1), ("👍🏽", 1), (" \t👨‍👩‍👧‍👦\n👍🏽 ", 2), ("🇨🇦1️⃣", 2),
             ("🇪🇺🇺🇳", 2), ("🇦🇦", nil), ("👍🇦🇦", nil), ("🇿🇿", nil),
             ("👍🏽👍🏽👍🏽", nil), ("", nil), (" \n\t", nil), ("1", nil), ("👍🏽!", nil), ("a👍🏽", nil), ("👍🏽a", nil),
