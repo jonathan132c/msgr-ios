@@ -2,9 +2,37 @@ import Foundation
 @testable import MsgrAppShell
 import MsgrChatsFeature
 @testable import MsgrConversationFeature
+@testable import MsgrStorage
 import XCTest
 
 extension LiveAddMembersSeamTests {
+    func testVerificationRecoversFromAReadFailureForTheSameCandidate() async throws {
+        let seam = try AddMembersSeamFixture.make()
+        defer { seam.fixture.remove() }
+        try seam.fixture.seedBadgeIdentity(aci: seam.mara)
+        try seam.fixture.setBadgeVerified(true, aci: seam.mara)
+        let candidates = try await seam.live.addMemberCandidates(conversationID: AddMembersSeamFixture.conversationID)
+        let mara = try XCTUnwrap(candidates.recents.first { $0.name == "Mara Okafor" })
+        var handles: Set<String>?
+        let observation = Task {
+            await seam.live.observeVerifiedMemberHandles(for: [mara.id]) { handles = $0 }
+        }
+        defer { observation.cancel() }
+        _ = try await eventually("initial verified handle") { handles == [mara.id] ? true : nil }
+
+        // Trigger the tracked read at commit while its table is unavailable. Preserve the verified rows for recovery.
+        let queue = seam.fixture.database.queue
+        try await queue.write { db in
+            try db.execute(sql: "UPDATE identity_keys SET trust = trust")
+            try db.execute(sql: "ALTER TABLE identity_keys RENAME TO unavailable_identity_keys")
+        }
+        _ = try await eventually("failed read clears the handle") { handles == [] ? true : nil }
+        try await queue.write { db in
+            try db.execute(sql: "ALTER TABLE unavailable_identity_keys RENAME TO identity_keys")
+        }
+        _ = try await eventually("recovered read restores the same handle") { handles == [mara.id] ? true : nil }
+    }
+
     func testVerificationOnlyPublishesRequestedCandidateHandles() async throws {
         let seam = try AddMembersSeamFixture.make()
         defer { seam.fixture.remove() }

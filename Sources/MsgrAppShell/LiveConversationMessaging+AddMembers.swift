@@ -57,16 +57,26 @@ extension LiveConversationMessaging {
             await update([])
             return
         }
-        do {
-            let peers = try resolve().identities.verifiedContactACIs(in: Set(candidates.map(\.aci)))
-            for try await verified in peers {
+        let addresses = Set(candidates.map(\.aci))
+        var retryDelay = Duration.milliseconds(250)
+        while !Task.isCancelled {
+            do {
+                let peers = try resolve().identities.verifiedContactACIs(in: addresses)
+                for try await verified in peers {
+                    guard !Task.isCancelled else { return }
+                    let handles = Set(candidates.lazy.filter { verified.contains($0.aci) }.map(\.id))
+                    await update(handles)
+                    retryDelay = .milliseconds(250)
+                }
+                return
+            } catch {
                 guard !Task.isCancelled else { return }
-                let handles = Set(candidates.lazy.filter { verified.contains($0.aci) }.map(\.id))
-                await update(handles)
+                await update([])
+                do {
+                    try await Task.sleep(for: retryDelay)
+                } catch { return }
+                retryDelay = min(retryDelay * 2, .seconds(4))
             }
-        } catch {
-            guard !Task.isCancelled else { return }
-            await update([])
         }
     }
 

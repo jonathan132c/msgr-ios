@@ -5,8 +5,12 @@ import XCTest
 
 @MainActor
 enum BadgeSnapshot {
-    /// Read the label on the hosted production button, as an assistive client would.
-    static func rowLabel(_ row: some View, id: String, size: CGSize) async throws -> String {
+    /// Read the label and value from the same hosted production button.
+    static func rowAccessibility(
+        _ row: some View,
+        id: String,
+        size: CGSize
+    ) async throws -> (label: String, value: String?) {
         _ = NSApplication.shared.perform(
             NSSelectorFromString("accessibilitySetValue:forAttribute:"),
             with: true as NSNumber,
@@ -20,14 +24,17 @@ enum BadgeSnapshot {
         window.contentView = host
         window.orderFrontRegardless()
         defer { window.close() }
-        return try await eventually("accessibility label for \(id)") {
+        return try await eventually("accessibility attributes for \(id)") {
             host.layoutSubtreeIfNeeded()
             var nodes: [AnyObject] = [host]
             var seen = Set<ObjectIdentifier>()
             while let node = nodes.popLast() {
                 guard seen.insert(ObjectIdentifier(node)).inserted else { continue }
                 if node.accessibilityIdentifier?() == id {
-                    return node.accessibilityLabel?() ?? node.accessibilityTitle?()
+                    guard let label = node.accessibilityLabel?() ?? node.accessibilityTitle?() else { return nil }
+                    let selector = NSSelectorFromString("accessibilityValue")
+                    let value = node.responds(to: selector) ? node.perform(selector)?.takeUnretainedValue() : nil
+                    return (label, value as? String ?? (value as? NSAttributedString)?.string)
                 }
                 nodes += (node.accessibilityChildren?() ?? []).map { $0 as AnyObject }
             }

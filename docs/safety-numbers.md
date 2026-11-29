@@ -50,21 +50,26 @@ msgr's vector — the same two keys with ACI identifiers:
 ## Verified contact badge (MSGR-30.1-IOS)
 
 Chats, Find contacts and Add members show the seal on the bottom-trailing corner of a verified contact’s avatar.
-VoiceOver includes verification in the row’s spoken label. The conversation header, contact profile and Verify screen
-use the same seal beside their text.
+VoiceOver reads verification in the row label in Chats and Add members. In Find contacts, it reads the contact label
+followed by the button’s verification value. The conversation header, contact profile and Verify screen use the same
+seal beside their text.
 
 Both pickers observe verification for their candidate ACIs. A contact with at least one known device
 qualifies when every stored device key is verified, including before the first chat. Clearing verification or receiving
 a changed key removes the seal while the picker is open. Group and Note to Self avatars are always plain.
 
-The reviewed iPhone 15 / iOS 17.5 run in `.build/ui-gate.xcresult` records two method-level passes:
+The repair’s focused runs recorded one passing method per criterion.
 
-- AC2: `ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch` (40.692 s) toggled
-  the badge both ways in one launch. The companion unit check
-  `IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced` passed for a replaced key.
-- AC5: `ChatListUITests/testVerifiedAvatarSpokenOnceForPhotoAndInitials` (55.659 s) checked the verified and
-  unverified labels for both avatar types. The same method passed with the revised “safety number verified”
-  wording in 55.411 s in `.build/run-targeted-10.xcresult`.
+- **AC1** `LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat`
+  passed in 4.024 s. Both pickers showed the badge before a direct chat existed. The verified Find contacts button
+  exposed its safety-number status once, in its value. The contact named “Mara, initials, safety number verified”
+  had the value “Safety number not verified”.
+- **AC2** `ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch` passed on iPhone 15
+  in 41.041 s. The badge appeared and disappeared in one launch (`.build/run-targeted-12.xcresult`). The
+  companion unit test `IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced`
+  previously passed for key replacement.
+- **AC5** `ChatListUITests/testVerifiedAvatarSpokenOnceForPhotoAndInitials` passed on iPhone 15 in 64.627 s.
+  It checked the verified and unverified labels for both avatar types (`.build/run-targeted-13.xcresult`).
 
 ### Legacy verification glyph audit
 

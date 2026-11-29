@@ -53,6 +53,7 @@ final class LiveContactDiscoveryTests: XCTestCase {
 
     private static let pepper = Data("test-pepper".utf8)
     private static let maraAci = "8c4a2e6b-1f3d-4a5b-9c7d-0e1f2a3b4c5d"
+    private static let keylessName = "Mara, initials, safety number verified"
 
     private var fixture: ShellFixture?
 
@@ -109,7 +110,7 @@ final class LiveContactDiscoveryTests: XCTestCase {
     private func matchedContacts(_ fixture: ShellFixture) throws -> ScriptedSource {
         let source = ScriptedSource(.authorized, [
             AddressBookContact(displayName: "Mara", numbers: ["020 7946 0958"]),
-            AddressBookContact(displayName: "Joe", numbers: ["07700 900123"]),
+            AddressBookContact(displayName: Self.keylessName, numbers: ["07700 900123"]),
         ])
         let number = try XCTUnwrap(E164("+442079460958"))
         let hash = DiscoveryManager.numberHash(number, pepper: Self.pepper)
@@ -147,20 +148,19 @@ final class LiveContactDiscoveryTests: XCTestCase {
         defer { observation.cancel() }
         _ = try await eventually("verified trust for the visible match") { model.isVerified(mara) ? true : nil }
         let contact = try XCTUnwrap(matches.first { $0 == mara })
-        let keyless = try XCTUnwrap(matches.first { $0.displayName == "Joe" })
+        let keyless = try XCTUnwrap(matches.first { $0.displayName == Self.keylessName })
         let view = FindContactsView(model: model) { _ in }
         let size = CGSize(width: 390, height: 68)
         let avatar = CGRect(x: 0, y: 10, width: 48, height: 48)
         let keylessImage = try AccentRender.draw(view.resultRow(keyless), size: size, scheme: .light)
         try BadgeSnapshot.assertPlainAvatar(keylessImage, avatar: avatar, name: "find-keyless")
-        let label = try await BadgeSnapshot.rowLabel(view.resultRow(contact), id: "find-contacts-row", size: size)
-        XCTAssertEqual(label, "Mara, initials, safety number verified")
-        let keylessLabel = try await BadgeSnapshot.rowLabel(
-            view.resultRow(keyless),
-            id: "find-contacts-row",
-            size: size
-        )
-        XCTAssertEqual(keylessLabel, "Joe")
+        let id = "find-contacts-row"
+        let verified = try await BadgeSnapshot.rowAccessibility(view.resultRow(contact), id: id, size: size)
+        let unverified = try await BadgeSnapshot.rowAccessibility(view.resultRow(keyless), id: id, size: size)
+        XCTAssertEqual(verified.label, "Mara, initials")
+        XCTAssertEqual(unverified.label, Self.keylessName)
+        XCTAssertEqual(verified.value, "Safety number verified")
+        XCTAssertEqual(unverified.value, "Safety number not verified")
         let marked = try AccentRender.draw(view.resultRow(contact), size: size, scheme: .light)
         try await checkContactsWithoutChats(in: seam)
         _ = try await eventually("visible Find contacts avatar becomes unverified") {
@@ -193,17 +193,19 @@ final class LiveContactDiscoveryTests: XCTestCase {
         let verified = try await eventually("verified contact without a conversation in Add members") {
             model.rows.first { $0.name == "Mara" && $0.isVerified }
         }
-        let keyless = try XCTUnwrap(model.rows.first { $0.name == "Joe" })
+        let keyless = try XCTUnwrap(model.rows.first { $0.name == Self.keylessName })
         XCTAssertFalse(keyless.isVerified)
         let size = CGSize(width: 390, height: AddMembersStyle.rowHeight)
         let side = AddMembersStyle.avatarSize
         let avatar = CGRect(x: AddMembersStyle.screenPadding, y: (size.height - side) / 2, width: side, height: side)
         let view = AddMembersRowView(row: verified, action: {})
         let keylessView = AddMembersRowView(row: keyless, action: {})
-        let label = try await BadgeSnapshot.rowLabel(view, id: "add-members-row-\(verified.id)", size: size)
-        XCTAssertEqual(label, "Mara, initials, safety number verified, In your contacts")
-        let plainLabel = try await BadgeSnapshot.rowLabel(keylessView, id: "add-members-row-\(keyless.id)", size: size)
-        XCTAssertEqual(plainLabel, "Joe, In your contacts")
+        let markedRow = try await BadgeSnapshot.rowAccessibility(view, id: "add-members-row-\(verified.id)", size: size)
+        XCTAssertEqual(markedRow.label, "Mara, initials, safety number verified, In your contacts")
+        let plainRow = try await BadgeSnapshot.rowAccessibility(
+            keylessView, id: "add-members-row-\(keyless.id)", size: size
+        )
+        XCTAssertEqual(plainRow.label, "\(Self.keylessName), In your contacts")
         let keylessImage = try AccentRender.draw(keylessView, size: size, scheme: .light)
         try BadgeSnapshot.assertPlainAvatar(keylessImage, avatar: avatar, name: "add-keyless")
         let marked = try AccentRender.draw(view, size: size, scheme: .light)

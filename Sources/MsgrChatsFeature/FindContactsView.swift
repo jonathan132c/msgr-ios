@@ -86,8 +86,8 @@ public struct FindContactsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isVerified ? "\(contact.displayName), initials, safety number verified" : contact
-            .displayName)
+        .accessibilityLabel(isVerified ? "\(contact.displayName), initials" : contact.displayName)
+        .accessibilityValue(isVerified ? "Safety number verified" : "Safety number not verified")
         .accessibilityIdentifier("find-contacts-row")
     }
 
