@@ -12,6 +12,7 @@ public struct AddMembersRow: Equatable, Sendable, Identifiable {
     public let isChecked: Bool
     /// Already a member: checked, disabled, dimmed.
     public let isMember: Bool
+    public let isVerified: Bool
 
     public var initials: String {
         AvatarMonogram.initials(for: name)
@@ -62,6 +63,7 @@ public final class AddMembersModel {
     public var query = ""
     public private(set) var recents: [AddMemberCandidate] = []
     public private(set) var contacts: AddMemberContacts = .notDetermined
+    private(set) var verificationCandidateIDs: Set<String> = []
     /// The picked handles, in the order they were picked (the chip row's order).
     public private(set) var selection: [String] = []
     public var isConfirming = false
@@ -96,6 +98,21 @@ public final class AddMembersModel {
         self.calendar = calendar
     }
 
+    private var verifiedHandles: Set<String> = []
+
+    private func refreshVerificationCandidateIDs() {
+        verificationCandidateIDs = Set(recents.lazy.map(\.id)).union(matchedContacts.lazy.map(\.id))
+    }
+
+    func observeVerification(for ids: Set<String>) async {
+        guard !Task.isCancelled else { return }
+        verifiedHandles.formIntersection(ids)
+        await groups.observeVerifiedMemberHandles(for: ids) { handles in
+            guard !Task.isCancelled else { return }
+            self.verifiedHandles = handles
+        }
+    }
+
     // MARK: - Derived
 
     public var subtitle: String {
@@ -119,7 +136,8 @@ public final class AddMembersModel {
                 name: candidate.name,
                 line: line,
                 isChecked: candidate.isMember || picked.contains(candidate.id),
-                isMember: candidate.isMember
+                isMember: candidate.isMember,
+                isVerified: verifiedHandles.contains(candidate.id)
             )
         }
     }
@@ -169,6 +187,7 @@ public final class AddMembersModel {
             if !lookupStarted {
                 contacts = candidates.contacts
             }
+            refreshVerificationCandidateIDs()
             phase = .ready
         } catch {
             phase = .failed
@@ -212,6 +231,7 @@ public final class AddMembersModel {
         let found = await groups.requestContactsAccess(conversationID: conversationID)
         if case let .matched(matches) = found {
             contacts = .matched(matches.map(markJoined))
+            refreshVerificationCandidateIDs()
         } else {
             contacts = found
         }

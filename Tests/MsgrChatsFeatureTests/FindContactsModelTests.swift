@@ -1,5 +1,5 @@
 import Foundation
-import MsgrChatsFeature
+@testable import MsgrChatsFeature
 import XCTest
 
 /// MSGR-2.9-IOS AC5: Find contacts prompts only on Continue, never claims a prompt when iOS will not ask again, reads
@@ -102,5 +102,20 @@ final class FindContactsModelTests: XCTestCase {
         await model.start()
         XCTAssertEqual(model.phase, .failed(.rateLimited))
         XCTAssertTrue(model.explanation.contains("later"))
+    }
+
+    func testMatchesUseTrustDeliveredBeforeDiscovery() async {
+        let discovery = FakeContactDiscovery(.authorized, found: [Self.mara, Self.ada], verified: [Self.mara.aci])
+        let model = makeModel(discovery)
+
+        await model.observeVerification()
+        XCTAssertEqual(discovery.discoveries, 0)
+        await model.start()
+
+        XCTAssertEqual(model.phase, .results([Self.ada, Self.mara]))
+        XCTAssertTrue(model.isVerified(Self.mara))
+        XCTAssertFalse(model.isVerified(Self.ada))
+        XCTAssertEqual(discovery.discoveries, 1)
+        XCTAssertEqual(discovery.requests, 0)
     }
 }

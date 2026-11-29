@@ -153,18 +153,33 @@ final class ChatRowPresenterTests: XCTestCase {
         XCTAssertEqual(read.accessibilityLabel, "Dad, 11:15")
     }
 
-    /// MSGR-2.7-IOS AC4: only a verified contact's row carries the check and says "verified".
+    /// MSGR-30.1-IOS: the single row label describes the verified avatar and keeps typing last.
     func testOnlyAVerifiedContactsRowIsVerified() {
-        let verified = presenter.row(for: entry(unread: 1, at: at(0, 14, 6), verified: true))
+        let contact = entry(unread: 1, at: at(0, 14, 6), body: "Call me", verified: true)
+        let verified = presenter.row(for: contact)
         XCTAssertTrue(verified.isVerified)
-        XCTAssertEqual(verified.accessibilityLabel, "Mara Okafor, verified, 14:06, 1 unread")
+        XCTAssertEqual(verified.preview, "Call me")
+        XCTAssertEqual(
+            ChatRowPresenter.rowAccessibilityLabel(for: verified, avatar: .initials),
+            "Mara Okafor, 14:06, 1 unread, verified initials"
+        )
+        XCTAssertEqual(
+            ChatRowPresenter.rowAccessibilityLabel(for: verified, avatar: .image),
+            "Mara Okafor, 14:06, 1 unread, verified profile picture"
+        )
+        let typing = presenter.row(for: contact, typers: ChatListTypers(firstNames: ["Mara"]))
+        XCTAssertEqual(
+            ChatRowPresenter.rowAccessibilityLabel(for: typing, avatar: .initials),
+            "Mara Okafor, 14:06, 1 unread, verified initials, typing"
+        )
 
         let unverified = presenter.row(for: entry(at: at(0, 14, 6)))
         XCTAssertFalse(unverified.isVerified)
         XCTAssertEqual(unverified.accessibilityLabel, "Mara Okafor, 14:06")
-        XCTAssertFalse(unverified.accessibilityLabel.contains("verified"))
-
-        XCTAssertEqual(presenter.row(for: entry(title: "Dad", verified: true)).accessibilityLabel, "Dad, verified")
+        XCTAssertEqual(
+            ChatRowPresenter.rowAccessibilityLabel(for: unverified, avatar: .image),
+            "Mara Okafor, 14:06, profile picture"
+        )
     }
 
     func testAnUntitledConversationIsUnknownAndNeverShowsDigits() {

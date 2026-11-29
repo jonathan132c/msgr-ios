@@ -21,6 +21,7 @@ public struct AddMembersView: View {
     }
 
     public var body: some View {
+        let candidateIDs = model.verificationCandidateIDs
         VStack(spacing: 0) {
             header
             searchField
@@ -47,6 +48,7 @@ public struct AddMembersView: View {
         }
         .msgrSensitiveScreen(.conversation)
         .task { await model.load() }
+        .task(id: candidateIDs) { await model.observeVerification(for: candidateIDs) }
     }
 
     private var header: some View {

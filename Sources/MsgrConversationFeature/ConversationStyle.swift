@@ -51,8 +51,6 @@ enum ConversationStyle {
     static let nameSize = MsgrMetric.rowNameSize
     static let titleGap = MsgrMetric.conversationTitleGap
     static let titleLineGap = MsgrMetric.conversationTitleLineGap
-    static let verified = MsgrColor.accent
-    static let verifiedIconSize = MsgrMetric.verifiedIconSize
     static let subtitle = MsgrColor.muted
     static let subtitleSize = MsgrMetric.captionSize
     static let subtitleIconSize = MsgrMetric.subtitleIconSize

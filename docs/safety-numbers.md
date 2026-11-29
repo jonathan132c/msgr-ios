@@ -47,6 +47,33 @@ msgr's vector — the same two keys with ACI identifiers:
 | Displayable (either side) | `392684688912706985634899866593617386288076254896458206571583` |
 | Alice's QR payload | `CAISIgogDSfciQRBY/MLyb7pPxjij0i10aOL7wIjxo2Eja7hvH0aIgogoHDwRIrM56ZIwIB4STAejf9gS63EnEt5sa4vIIu/xxc=` |
 
+## Verified contact badge (MSGR-30.1-IOS)
+
+Chats, Find contacts and Add members show the seal on the bottom-trailing corner of a verified contact’s avatar.
+VoiceOver includes verification in the row’s spoken label. The conversation header, contact profile and Verify screen
+use the same seal beside their text.
+
+Both pickers observe `MsgrSignalProtocolStore.verifiedContactACIs()`. A contact with at least one known device
+qualifies when every stored device key is verified, including before the first chat. Clearing verification or receiving
+a changed key removes the seal while the picker is open. Group and Note to Self avatars are always plain.
+
+### Legacy verification glyph audit
+
+The pre-change source had four verification uses of the exact SF Symbol `checkmark` in the chat row, conversation
+header, contact profile and Verify toggle. A search of the candidate's production source found three uses, all for
+other controls.
+
+```text
+$ rg -n --sort path -F '"checkmark"' Sources App NotificationServiceExtension
+Sources/MsgrAppShell/SettingsTab+Appearance.swift:61:                    Image(systemName: "checkmark")
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:69:                Image(systemName: "checkmark")
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:154:                Image(systemName: "checkmark")
+```
+
+The results are the appearance selection, Add members completion and Add members selection indicators, respectively.
+The broader `checkmark` search also found the shield icons for QR matching and safety-number change notices and
+the checkbox for backup setup.
+
 ## Identity changes
 
 A peer's identity key changing (re-registration) is recorded in the same transaction that replaces the key: the row

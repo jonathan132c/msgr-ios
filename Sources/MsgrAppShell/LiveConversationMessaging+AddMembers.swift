@@ -24,7 +24,7 @@ struct AddMemberHandles {
         contactNames[aci.lowercased()]
     }
 
-    /// The handle for `aci` (lowercased), minted on first use.
+    /// Registers `aci` as a candidate by making its opaque handle resolvable by the add action.
     mutating func handle(for aci: String) -> String {
         let key = aci.lowercased()
         if let existing = byAci[key] {
@@ -48,6 +48,28 @@ struct AddMemberHandles {
 /// PATCH, the key to each new member). Blocked peers, this account and Note to Self are never offered. Acis stay here;
 /// each candidate carries only its locally stored username text for search (MSGR-6.6-IOS). Nothing here logs.
 extension LiveConversationMessaging {
+    func observeVerifiedMemberHandles(
+        for ids: Set<String>,
+        _ update: @MainActor @Sendable (Set<String>) -> Void
+    ) async {
+        let candidates = ids.compactMap { id in memberHandles.aci(for: id).map { (id: id, aci: $0) } }
+        guard !candidates.isEmpty else {
+            await update([])
+            return
+        }
+        do {
+            let peers = try resolve().identities.verifiedContactACIs()
+            for try await verified in peers {
+                guard !Task.isCancelled else { return }
+                let handles = Set(candidates.lazy.filter { verified.contains($0.aci) }.map(\.id))
+                await update(handles)
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            await update([])
+        }
+    }
+
     func addMemberCandidates(conversationID: String) async throws -> AddMemberCandidates {
         let parts = try resolve()
         let context = try candidateContext(parts, conversationID: conversationID)

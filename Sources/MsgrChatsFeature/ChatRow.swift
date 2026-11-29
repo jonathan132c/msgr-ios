@@ -31,11 +31,11 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     public let preview: String
     /// The unread count as text, or nil when nothing is unread (no badge).
     public let badgeText: String?
-    /// `<name>[, verified], <time>[, <n> unread]`.
+    /// `<name>, <time>[, <n> unread]`.
     public let accessibilityLabel: String
     /// The folder the conversation is filed under, for the context menu.
     public let folderID: String?
-    /// The peer's safety number was verified (MSGR-2.7-IOS): the row draws the accent check next to the name. False
+    /// The peer's safety number was verified (MSGR-2.7-IOS): the avatar carries the seal. False
     /// for an unverified, changed or key-less contact, a group and note to self.
     public let isVerified: Bool
     /// The peer's decrypted profile picture (MSGR-2.15-IOS), drawn instead of the initials when it decodes; nil (the
@@ -97,7 +97,7 @@ public struct ChatRowPresenter: Sendable {
         let name = Self.name(for: entry)
         let time = timeLabel(for: entry)
         let badge = entry.unreadCount > 0 ? String(entry.unreadCount) : nil
-        var label = entry.isVerified ? "\(name), verified" : name
+        var label = name
         if !time.isEmpty {
             label += ", \(time)"
         }
@@ -115,7 +115,7 @@ public struct ChatRowPresenter: Sendable {
             badgeText: badge,
             accessibilityLabel: label,
             folderID: entry.folderID,
-            isVerified: entry.isVerified,
+            isVerified: entry.kind == .direct && entry.isVerified,
             avatar: entry.kind == .direct ? entry.avatar : nil
         )
     }
@@ -130,12 +130,15 @@ public struct ChatRowPresenter: Sendable {
         row.isNoteToSelf ? "Note to self" : "\(row.name), no profile picture"
     }
 
-    /// The row's ONE VoiceOver label (MSGR-2.15-IOS): `row.accessibilityLabel`, plus ", profile picture" while the tile
-    /// actually draws the picture (`avatar` is the tile's decoded state, so bytes that do not decode add nothing). The
-    /// tile itself is hidden from VoiceOver, so the row is still a single stop. MSGR-22.4-IOS: while someone types, the
-    /// typing copy is the trailing phrase (`<name>, <time>, <n> unread, typing`); nothing is announced.
+    /// The row speaks the verification state of the tile it actually drew, including the initials fallback
+    /// when picture bytes do not decode. Typing stays the trailing phrase. The tile itself is hidden from VoiceOver.
     public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
-        let label = avatar == .image ? "\(row.accessibilityLabel), profile picture" : row.accessibilityLabel
+        var label = row.accessibilityLabel
+        if avatar == .image {
+            label += row.isVerified ? ", verified profile picture" : ", profile picture"
+        } else if row.isVerified {
+            label += ", verified initials"
+        }
         return row.typingText.map { "\(label), \($0)" } ?? label
     }
 

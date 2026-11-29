@@ -256,6 +256,37 @@ final class IdentityVerificationTests: XCTestCase {
         XCTAssertEqual(entries.filter(\.isVerified).map(\.id), [conversationID], "groups and note to self never are")
     }
 
+    func testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced() async throws {
+        let store = try requireStore()
+        let id = try conversation()
+        _ = try store.saveIdentity(newKey(), for: address(), context: context)
+        try store.setVerified(true, forName: Self.peer)
+        let stream = try ConversationStore(database: database()).chatList(ChatListQuery())
+        let verified = expectation(description: "chat list shows the verified peer")
+        let cleared = expectation(description: "chat list removes the seal after key replacement")
+        let consumer = Task {
+            var sawVerified = false
+            for try await snapshot in stream {
+                guard let peer = snapshot.entries.first(where: { $0.id == id }) else { continue }
+                if peer.isVerified, !sawVerified {
+                    sawVerified = true
+                    verified.fulfill()
+                } else if sawVerified, !peer.isVerified {
+                    cleared.fulfill()
+                    return
+                }
+            }
+        }
+        defer { consumer.cancel() }
+        await fulfillment(of: [verified], timeout: 2)
+        _ = try store.saveIdentity(newKey(), for: address(), context: context)
+        await fulfillment(of: [cleared], timeout: 2)
+        XCTAssertEqual(try changeNotices(id).count, 1)
+        XCTAssertFalse(try snapshot(id).isVerified)
+        try store.acceptIdentityChange(forName: Self.peer)
+        XCTAssertFalse(try chatEntry(id).isVerified)
+    }
+
     /// The header redraws when trust changes: the live conversation stream re-emits on an `identity_keys` write,
     /// awaited on the snapshot itself, bounded at 2 s.
     func testTheConversationStreamEmitsAgainWhenTheContactIsVerified() async throws {

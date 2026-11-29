@@ -47,9 +47,16 @@ public enum ContactDiscoveryFailure: Error, Equatable, Sendable {
 /// (Contacts framework + MsgrAPI's DiscoveryManager); this module still links no MsgrAPI, so chat search can never
 /// reach the network and the Chats tab reaches discovery only through this seam.
 public protocol ContactDiscovering: Sendable {
+    func verifiedContactACIs() async throws -> AsyncThrowingStream<Set<String>, any Error>
     func access() async -> ContactsAccess
     /// Shows the system prompt (only meaningful while `.notDetermined`); the access afterwards.
     func requestAccess() async -> ContactsAccess
     /// Looks the permitted contacts' numbers up (only hashes leave the device) and returns the matches.
     func discover() async throws(ContactDiscoveryFailure) -> [DiscoveredContact]
+}
+
+public extension ContactDiscovering {
+    func verifiedContactACIs() async throws -> AsyncThrowingStream<Set<String>, any Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
 }

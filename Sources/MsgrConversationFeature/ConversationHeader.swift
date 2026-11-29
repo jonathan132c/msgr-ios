@@ -6,7 +6,7 @@ import SwiftUI
 /// its Verified slot and the timer subtitle ("Disappears after 1 week"), then Disappearing messages (opens the Timer
 /// screen, MSGR-5.3-IOS), Video call (MSGR-8.4-IOS) and Voice call (MSGR-8.3-IOS). The
 /// avatar and name block is one button (at least 44 pt) that opens the contact profile (MSGR-18.2-IOS, which holds
-/// Verify safety number) — Group info in a group; the accent check is drawn ONLY while `content.isVerified`.
+/// Verify safety number) — Group info in a group; the verified seal is drawn ONLY while `content.isVerified`.
 /// MSGR-5.7-IOS: when `onBlock` is set (an accepted, unblocked chat) a 44 pt More menu offers Block.
 struct ConversationHeader: View {
     let content: ConversationHeaderContent
@@ -107,14 +107,7 @@ struct ConversationHeader: View {
                     .accessibilityAction { onVerify() }
                     .accessibilityIdentifier("conversation-title")
                 if content.isVerified {
-                    Image(systemName: "checkmark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(
-                            width: ConversationStyle.verifiedIconSize,
-                            height: ConversationStyle.verifiedIconSize
-                        )
-                        .foregroundStyle(ConversationStyle.verified)
+                    MsgrVerifiedBadge.besideName(font: ConversationStyle.nameFont)
                         .accessibilityLabel("Verified")
                         .accessibilityIdentifier("conversation-verified")
                 }

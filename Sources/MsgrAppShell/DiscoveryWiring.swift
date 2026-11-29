@@ -2,6 +2,7 @@ import Foundation
 import MsgrAPI
 import MsgrChatsFeature
 import MsgrCore
+import MsgrSecurity
 import MsgrStorage
 
 /// Find contacts' live seam (MSGR-2.9-IOS): the address book (`ContactNumberSource`), each number normalised to E.164
@@ -17,9 +18,14 @@ struct LiveContactDiscovery: ContactDiscovering {
 
     let source: any ContactNumberSource
     let manager: DiscoveryManager
-    let store: @Sendable () throws -> DiscoveredContactStore
+    let database: @Sendable () throws -> MsgrDatabase
+    let keychain: any KeychainStoring
     let region: CallingCode
     let now: @Sendable () -> Date
+
+    func verifiedContactACIs() async throws -> AsyncThrowingStream<Set<String>, any Error> {
+        try MsgrSignalProtocolStore(database: database(), keychain: keychain).verifiedContactACIs()
+    }
 
     func access() async -> ContactsAccess {
         source.access()
@@ -57,7 +63,8 @@ struct LiveContactDiscovery: ContactDiscovering {
             throw .failed
         }
         let matches = outcome.matches.map { DiscoveredMatch(numberHash: $0.numberHash, aci: $0.aci) }
-        try? store().replaceMatches(matches, now: Int64((now().timeIntervalSince1970 * 1000).rounded()))
+        try? DiscoveredContactStore(database: database())
+            .replaceMatches(matches, now: Int64((now().timeIntervalSince1970 * 1000).rounded()))
         var seen = Set<String>()
         return outcome.matches.compactMap { match in
             guard seen.insert(match.aci).inserted else { return nil }
@@ -90,7 +97,8 @@ extension AppEnvironment {
             return LiveContactDiscovery(
                 source: LiveContactsNumberSource(),
                 manager: DiscoveryManager(client: MsgrClient(baseURL: baseURL, credential: credential)),
-                store: { try DiscoveredContactStore(database: launchDatabase.database()) },
+                database: { try launchDatabase.database() },
+                keychain: keychain,
                 region: LiveContactDiscovery.deviceRegion(),
                 now: { Date() }
             )

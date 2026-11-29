@@ -416,10 +416,11 @@ two-device flow need real devices (a simulator has no camera).
 - Step 2: both devices show the same 60 digits in the same order, in a monospaced face.
 - Step 3: the scanner closes on the first code and A shows "Safety numbers match…"; **Mark as verified** is still off.
 - Step 4: A shows "Safety numbers don't match…"; the verified flag is unchanged.
-- Step 5: the accent check appears next to B's name in the conversation header and on B's chat-list row.
-- Step 6/7: A's conversation shows "Your safety number with <B> has changed"; the check is gone from the header and
-  the row; the composer shows the change and **Accept new safety number** instead of Send, and the draft is kept.
-  After Accept the message sends; the check does NOT come back until B is verified again.
+- Step 5: the blue verified seal appears next to B's name in the conversation header and contact profile, and on
+  the bottom-trailing corner of B's avatar in Chats. VoiceOver includes "verified" once in the chat row's label.
+- Step 6/7: A's conversation shows "Your safety number with <B> has changed" and removes the seal from the header
+  and chat avatar. The composer keeps the draft and shows **Accept new safety number**. After accepting the change,
+  the message sends and the seal stays absent until B is verified again.
 - Step 8: the scanner shows "Allow camera access in Settings to scan a safety number." and Cancel closes it — no crash.
 - Nothing of the digits, the QR payload or a camera frame appears in the Xcode console or the device log.
 

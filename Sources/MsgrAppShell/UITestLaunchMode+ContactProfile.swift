@@ -6,12 +6,12 @@
     import MsgrSecurity
     import MsgrStorage
 
-    /// DEBUG builds only (MSGR-18.2-IOS): `-msgr-ui-test-contact-profile [known|unknown]` with
+    /// DEBUG builds only (MSGR-18.2-IOS): `-msgr-ui-test-contact-profile [known|photo|unknown]` with
     /// `-msgr-ui-test-chats conversation` drives the contact profile against the store, never a server:
     /// - Mara gets one stored identity key (trusted on first use), so Mark as verified flips the REAL verified flag
     ///   the snapshot reads (`UITestStoreSafetyNumbers`);
     /// - `known` (the default) also records her decrypted profile name `profileName` and username `username`;
-    ///   `unknown` records neither, so both rows stay hidden;
+    ///   `photo` also seeds a JPEG, and `unknown` records neither name nor username;
     /// - the conversation's messaging is the storage-backed `UITestConversationMessaging` (the fake relay): Block /
     ///   Unblock, the timer and Mute notifications write what the live path stores.
     extension UITestLaunchMode {
@@ -22,6 +22,7 @@
 
         enum ContactProfileFixture: String {
             case known
+            case photo
             case unknown
         }
 
@@ -57,7 +58,7 @@
             return (messaging, safetyNumbers)
         }
 
-        /// Seeds Mara's identity key and, for `known`, her profile name and username. Run after the conversation seed.
+        /// Seeds Mara's identity and optional profile after the conversation seed.
         static func seedContactProfile(into database: MsgrDatabase, arguments: [String]) throws(MsgrStorageError) {
             guard let fixture = contactProfileFixture(arguments: arguments) else { return }
             do {
@@ -65,14 +66,18 @@
             } catch {
                 throw .writeFailed
             }
-            guard fixture == .known else { return }
+            guard fixture != .unknown else { return }
             let peers = PeerProfileStore(database: database)
             let key = Data(repeating: 0x7A, count: PeerProfileStore.keyLength)
             try peers.learnProfileKey(aci: ConversationFixture.peerAci, key: key)
             try peers.recordFetch(
                 aci: ConversationFixture.peerAci,
                 key: key,
-                profile: FetchedProfile(name: ProfileName(contactProfileName), about: nil, avatar: nil),
+                profile: FetchedProfile(
+                    name: ProfileName(contactProfileName),
+                    about: nil,
+                    avatar: fixture == .photo ? UITestFixtureMedia.photo() : nil
+                ),
                 now: 0
             )
             guard let username = Username(contactProfileUsername) else { throw .corruptRecord }

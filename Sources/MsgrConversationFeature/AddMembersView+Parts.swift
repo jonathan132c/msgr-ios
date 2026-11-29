@@ -109,6 +109,7 @@ struct AddMembersRowView: View {
                         tint.background,
                         in: RoundedRectangle(cornerRadius: AddMembersStyle.avatarCornerRadius, style: .continuous)
                     )
+                    .msgrVerifiedAvatar(row.isVerified)
                 VStack(alignment: .leading, spacing: AddMembersStyle.rowLineGap) {
                     Text(row.name)
                         .font(AddMembersStyle.strongFont)
@@ -130,7 +131,10 @@ struct AddMembersRowView: View {
         .opacity(row.isMember ? AddMembersStyle.memberOpacity : 1)
         // The Button itself stays the accessibility element (its label replaced below), so `.disabled` reaches
         // VoiceOver and XCUITest as not-enabled; wrapping it in `.accessibilityElement(children: .ignore)` dropped it.
-        .accessibilityLabel(AddMembersPresenter.rowLabel(name: row.name, line: row.line))
+        .accessibilityLabel(AddMembersPresenter.rowLabel(
+            name: row.isVerified ? "\(row.name), verified initials" : row.name,
+            line: row.line
+        ))
         .accessibilityValue(row.isChecked ? AddMembersPresenter.selected : AddMembersPresenter.notSelected)
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier("add-members-row-\(row.id)")

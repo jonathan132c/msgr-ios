@@ -37,6 +37,7 @@ import MsgrStorage
 /// change and every later delivery or read receipt play nothing. The cue carries no message data and nothing logs.
 actor LiveConversationMessaging: ConversationMessaging {
     struct Parts {
+        let identities: MsgrSignalProtocolStore
         let messages: MessageStore
         let sender: MessageSender
         let receipts: ReadReceiptCoordinator
@@ -304,8 +305,9 @@ actor LiveConversationMessaging: ConversationMessaging {
         let profiles = profiles
         let credential = credential
         let client = MsgrClient(baseURL: baseURL, credential: credential, session: session)
+        let identities = MsgrSignalProtocolStore(database: opened, keychain: keychain)
         let sender = MessageSender(
-            store: MsgrSignalProtocolStore(database: opened, keychain: keychain),
+            store: identities,
             messages: messages,
             client: client,
             preferences: preferences,
@@ -315,6 +317,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         )
         let groups = GroupStore(database: opened)
         let built = Parts(
+            identities: identities,
             messages: messages,
             sender: sender,
             receipts: ReadReceiptCoordinator(messages: messages, sender: sender),

@@ -48,6 +48,25 @@ public final class FindContactsModel {
         self.open = open
     }
 
+    private var verifiedPeers: Set<String> = []
+
+    func isVerified(_ contact: DiscoveredContact) -> Bool {
+        verifiedPeers.contains(contact.aci.lowercased())
+    }
+
+    func observeVerification() async {
+        verifiedPeers = []
+        do {
+            for try await peers in try await discovering.verifiedContactACIs() {
+                guard !Task.isCancelled else { return }
+                verifiedPeers = peers
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+            verifiedPeers = []
+        }
+    }
+
     /// What the screen explains.
     public var explanation: String {
         switch phase {

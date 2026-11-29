@@ -150,6 +150,8 @@ public protocol GroupManaging: Sendable {
     func search(conversationID: String, query: String) async throws -> [GroupMessageMatch]
     /// Messages mentioning this account (`@<your name>`), newest first.
     func mentions(conversationID: String) async throws -> [GroupMessageMatch]
+    /// Reports local safety-number verification for the supplied opaque candidate handles.
+    func observeVerifiedMemberHandles(for ids: Set<String>, _ update: @MainActor @Sendable (Set<String>) -> Void) async
     /// Add members (MSGR-6.5-IOS): the people of this account's 1:1 chats, newest first, and its matched contacts (or
     /// why there are none), each person under ONE opaque handle in both lists. Read locally; never asks for Contacts.
     func addMemberCandidates(conversationID: String) async throws -> AddMemberCandidates
@@ -162,6 +164,12 @@ public protocol GroupManaging: Sendable {
     /// their names exactly as the group's "You added …" row names them, in `memberIDs` order. Throws
     /// `GroupActionError.notAllowed` on a 403, `.conflict` after the one retry, `.failed` otherwise.
     func addMembers(_ memberIDs: [String], conversationID: String) async throws -> [String]
+}
+
+public extension GroupManaging {
+    func observeVerifiedMemberHandles(for _: Set<String>, _ update: @MainActor @Sendable (Set<String>) -> Void) async {
+        await update([])
+    }
 }
 
 /// Group management that does nothing: previews, direct conversations and a shell without a registered device.
