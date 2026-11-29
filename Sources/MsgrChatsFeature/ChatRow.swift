@@ -130,14 +130,17 @@ public struct ChatRowPresenter: Sendable {
         row.isNoteToSelf ? "Note to self" : "\(row.name), no profile picture"
     }
 
-    /// The row speaks the verification state of the tile it actually drew, including the initials fallback
+    /// The row speaks the peer's safety-number verification after the avatar it drew, including the initials fallback
     /// when picture bytes do not decode. Typing stays the trailing phrase. The tile itself is hidden from VoiceOver.
     public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
         var label = row.accessibilityLabel
         if avatar == .image {
-            label += row.isVerified ? ", verified profile picture" : ", profile picture"
+            label += ", profile picture"
         } else if row.isVerified {
-            label += ", verified initials"
+            label += ", initials"
+        }
+        if row.isVerified {
+            label += ", safety number verified"
         }
         return row.typingText.map { "\(label), \($0)" } ?? label
     }

@@ -155,22 +155,28 @@ final class ChatRowPresenterTests: XCTestCase {
 
     /// MSGR-30.1-IOS: the single row label describes the verified avatar and keeps typing last.
     func testOnlyAVerifiedContactsRowIsVerified() {
+        let undated = presenter.row(for: entry(title: "Dad", verified: true))
+        XCTAssertEqual(
+            ChatRowPresenter.rowAccessibilityLabel(for: undated, avatar: .initials),
+            "Dad, initials, safety number verified"
+        )
+
         let contact = entry(unread: 1, at: at(0, 14, 6), body: "Call me", verified: true)
         let verified = presenter.row(for: contact)
         XCTAssertTrue(verified.isVerified)
         XCTAssertEqual(verified.preview, "Call me")
         XCTAssertEqual(
             ChatRowPresenter.rowAccessibilityLabel(for: verified, avatar: .initials),
-            "Mara Okafor, 14:06, 1 unread, verified initials"
+            "Mara Okafor, 14:06, 1 unread, initials, safety number verified"
         )
         XCTAssertEqual(
             ChatRowPresenter.rowAccessibilityLabel(for: verified, avatar: .image),
-            "Mara Okafor, 14:06, 1 unread, verified profile picture"
+            "Mara Okafor, 14:06, 1 unread, profile picture, safety number verified"
         )
         let typing = presenter.row(for: contact, typers: ChatListTypers(firstNames: ["Mara"]))
         XCTAssertEqual(
             ChatRowPresenter.rowAccessibilityLabel(for: typing, avatar: .initials),
-            "Mara Okafor, 14:06, 1 unread, verified initials, typing"
+            "Mara Okafor, 14:06, 1 unread, initials, safety number verified, typing"
         )
 
         let unverified = presenter.row(for: entry(at: at(0, 14, 6)))

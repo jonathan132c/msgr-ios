@@ -104,18 +104,47 @@ final class FindContactsModelTests: XCTestCase {
         XCTAssertTrue(model.explanation.contains("later"))
     }
 
-    func testMatchesUseTrustDeliveredBeforeDiscovery() async {
-        let discovery = FakeContactDiscovery(.authorized, found: [Self.mara, Self.ada], verified: [Self.mara.aci])
+    func testVerificationWaitsForResultsAndRecoversFromAReadFailure() async {
+        let discovery = FakeContactDiscovery(
+            .authorized, found: [Self.mara, Self.ada], verified: [Self.mara.aci], failsFirstVerificationRead: true
+        )
         let model = makeModel(discovery)
 
         await model.observeVerification()
-        XCTAssertEqual(discovery.discoveries, 0)
+        XCTAssertEqual(discovery.verificationSubscriptions, 0)
         await model.start()
+        let recovered = expectation(description: "verification read retried and recovered")
+        let observation = Task {
+            await model.observeVerification()
+            recovered.fulfill()
+        }
+        defer { observation.cancel() }
+        await fulfillment(of: [recovered], timeout: 5)
 
         XCTAssertEqual(model.phase, .results([Self.ada, Self.mara]))
+        XCTAssertEqual(discovery.verificationSubscriptions, 2)
         XCTAssertTrue(model.isVerified(Self.mara))
         XCTAssertFalse(model.isVerified(Self.ada))
         XCTAssertEqual(discovery.discoveries, 1)
         XCTAssertEqual(discovery.requests, 0)
+    }
+
+    func testAccountWideVerificationIsLimitedToDiscoveryCandidates() async throws {
+        let discovery: any ContactDiscovering = FakeContactDiscovery(
+            .authorized, verified: [Self.mara.aci, Self.ada.aci]
+        )
+        let updates = try await discovery.verifiedContactACIs(in: [Self.mara.aci])
+        var iterator = updates.makeAsyncIterator()
+        let peers = try await iterator.next()
+        XCTAssertEqual(peers, [Self.mara.aci])
+    }
+
+    func testEmptyAndFailedDiscoveryNeverSubscribeToVerification() async {
+        for discovery in [FakeContactDiscovery(.authorized), FakeContactDiscovery(.authorized, failure: .failed)] {
+            let model = makeModel(discovery)
+            await model.start()
+            await model.observeVerification()
+            XCTAssertEqual(discovery.verificationSubscriptions, 0)
+        }
     }
 }

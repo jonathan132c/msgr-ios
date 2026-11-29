@@ -27,6 +27,10 @@ struct LiveContactDiscovery: ContactDiscovering {
         try MsgrSignalProtocolStore(database: database(), keychain: keychain).verifiedContactACIs()
     }
 
+    func verifiedContactACIs(in candidates: Set<String>) async throws -> AsyncThrowingStream<Set<String>, any Error> {
+        try MsgrSignalProtocolStore(database: database(), keychain: keychain).verifiedContactACIs(in: candidates)
+    }
+
     func access() async -> ContactsAccess {
         source.access()
     }

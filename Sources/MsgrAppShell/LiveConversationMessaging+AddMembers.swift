@@ -58,7 +58,7 @@ extension LiveConversationMessaging {
             return
         }
         do {
-            let peers = try resolve().identities.verifiedContactACIs()
+            let peers = try resolve().identities.verifiedContactACIs(in: Set(candidates.map(\.aci)))
             for try await verified in peers {
                 guard !Task.isCancelled else { return }
                 let handles = Set(candidates.lazy.filter { verified.contains($0.aci) }.map(\.id))

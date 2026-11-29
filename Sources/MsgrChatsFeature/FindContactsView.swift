@@ -37,7 +37,7 @@ public struct FindContactsView: View {
         .background(ChatListStyle.screenBackground.ignoresSafeArea())
         .navigationTitle("Find contacts")
         .task { await model.start() }
-        .task { await model.observeVerification() }
+        .task(id: model.phase) { await model.observeVerification() }
     }
 
     @ViewBuilder
@@ -86,7 +86,8 @@ public struct FindContactsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isVerified ? "\(contact.displayName), verified initials" : contact.displayName)
+        .accessibilityLabel(isVerified ? "\(contact.displayName), initials, safety number verified" : contact
+            .displayName)
         .accessibilityIdentifier("find-contacts-row")
     }
 

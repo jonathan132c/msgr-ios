@@ -20,21 +20,30 @@ public extension MsgrSignalProtocolStore {
     /// Cancelling the consuming task stops observation.
     /// A failed read ends the stream with `MsgrStorageError.readFailed`.
     func verifiedContactACIs() -> AsyncThrowingStream<Set<String>, any Error> {
+        verifiedContactACIs(in: nil)
+    }
+
+    /// Restricts the device aggregation to the picker's candidates. A nil scope observes all contacts.
+    func verifiedContactACIs(in candidates: Set<String>?) -> AsyncThrowingStream<Set<String>, any Error> {
+        let addresses = candidates.map { $0.map { $0.lowercased() } }
         let observation = ValueObservation
             .tracking { db in
-                // Each subscriber can regroup every device row after one trust change, even if an unverified
-                // sibling keeps the contact out. removeDuplicates() compares sets after the query runs.
-                // Defer shared or incremental observation until picker workloads justify maintaining that state.
-                let addresses = try String.fetchAll(
-                    db,
-                    sql: """
-                    SELECT address FROM identity_keys
-                    GROUP BY address
-                    HAVING COUNT(*) = SUM(CASE WHEN trust = ? THEN 1 ELSE 0 END)
-                    """,
-                    arguments: [IdentityTrust.verified.rawValue]
-                )
-                return Set(addresses)
+                let address = Column("address")
+                let request = Table("identity_keys").select(address, as: String.self)
+                    .group(address)
+                    .having(
+                        sql: "COUNT(*) = SUM(CASE WHEN trust = ? THEN 1 ELSE 0 END)",
+                        arguments: [IdentityTrust.verified.rawValue]
+                    )
+                guard let addresses else { return try request.fetchSet(db) }
+                // Keep bound parameters below SQLite's limit, within the same observed read.
+                let batchSize = 500
+                var verified = Set<String>()
+                for start in stride(from: 0, to: addresses.count, by: batchSize) {
+                    let batch = addresses[start ..< min(start + batchSize, addresses.count)]
+                    try verified.formUnion(request.filter(batch.contains(address)).fetchSet(db))
+                }
+                return verified
             }
             .removeDuplicates()
         let queue = database.queue

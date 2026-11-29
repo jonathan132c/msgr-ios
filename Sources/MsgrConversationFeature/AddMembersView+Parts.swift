@@ -132,7 +132,7 @@ struct AddMembersRowView: View {
         // The Button itself stays the accessibility element (its label replaced below), so `.disabled` reaches
         // VoiceOver and XCUITest as not-enabled; wrapping it in `.accessibilityElement(children: .ignore)` dropped it.
         .accessibilityLabel(AddMembersPresenter.rowLabel(
-            name: row.isVerified ? "\(row.name), verified initials" : row.name,
+            name: row.isVerified ? "\(row.name), initials, safety number verified" : row.name,
             line: row.line
         ))
         .accessibilityValue(row.isChecked ? AddMembersPresenter.selected : AddMembersPresenter.notSelected)

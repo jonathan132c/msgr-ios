@@ -84,11 +84,30 @@ extension IdentityVerificationTests {
         try store.setVerified(true, forName: aci)
     }
 
+    func testScopedLookupOnlyEmitsVerifiedCandidates() async throws {
+        let store = try requireStore()
+        let other = "00000000-0000-4000-8000-000000000003"
+        try seedVerifiedContact(Self.peer, in: store)
+        try seedVerifiedContact(other, in: store)
+
+        let initial = expectation(description: "only the requested peer is included")
+        let changed = expectation(description: "one unverified device removes the candidate")
+        let observation = observeVerifiedContacts(store, candidates: [Self.peer.uppercased()], expecting: [
+            (initial, [Self.peer]),
+            (changed, []),
+        ])
+        defer { observation.cancel() }
+        await fulfillment(of: [initial], timeout: 2)
+        _ = try store.saveIdentity(newKey(), for: address(2), context: context)
+        await fulfillment(of: [changed], timeout: 2)
+    }
+
     private func observeVerifiedContacts(
         _ store: MsgrSignalProtocolStore,
+        candidates: Set<String>? = nil,
         expecting emissions: [(signal: XCTestExpectation, addresses: Set<String>)]
     ) -> Task<Void, Never> {
-        let stream = store.verifiedContactACIs()
+        let stream = candidates.map { store.verifiedContactACIs(in: $0) } ?? store.verifiedContactACIs()
         return Task {
             var iterator = stream.makeAsyncIterator()
             do {

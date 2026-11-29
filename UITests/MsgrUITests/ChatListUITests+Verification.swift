@@ -16,7 +16,7 @@ extension ChatListUITests {
             keepAvatarScreenshot(row, name: "\(fixture)-unverified")
             ContactProfileUITests.setVerification(true, in: app)
             XCTAssertEqual(rows.count, 1)
-            XCTAssertTrue(row.label.contains("verified \(description)"), row.label)
+            XCTAssertTrue(row.label.contains("\(description), safety number verified"), row.label)
             XCTAssertEqual(row.label.components(separatedBy: "verified").count, 2)
             XCTAssertEqual(row.value as? String, unverifiedPreview)
             keepAvatarScreenshot(row, name: "\(fixture)-verified")
