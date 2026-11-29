@@ -323,6 +323,24 @@
     },
     {
       "paths": [
+        "Sources/MsgrAppShell/ShellView+Appearance.swift"
+      ],
+      "tests": [
+        "MsgrUITests/Appearance*",
+        "MsgrUITests/ChatListUITests/testTokensOnScreenTitleSearchSelectedChipAndFab"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/UITestLaunchMode+AttachmentPick.swift"
+      ],
+      "tests": [
+        "MsgrUITests/Appearance*",
+        "MsgrUITests/ChatListTypingUITests/testUnderReduceMotionTheDotsStayStillForTwoSeconds"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrDesign/MsgrAppearance.swift",
         "Sources/MsgrAppShell/AppearanceSetting.swift",
         "Sources/MsgrAppShell/SettingsTab+Appearance.swift",

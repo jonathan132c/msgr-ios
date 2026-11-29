@@ -123,8 +123,8 @@ final class TokensAppearanceTests: XCTestCase {
         }
     }
 
-    /// The viewed story row applies its own dimming after drawing the avatar ring.
     func testLightControlsMeetFourAndAHalfToOneOnTheirDrawnSurfaces() {
+        let viewedRing = MsgrColor.timerInactiveRing.opacity(MsgrStoryMetric.viewedOpacity)
         let pairs: [Legibility] = [
             Legibility("Incoming voice waveform", MsgrColor.waveformRest, on: MsgrColor.surface2),
             Legibility("Timer row radio", MsgrColor.timerInactiveRing, on: MsgrColor.surface),
@@ -132,7 +132,7 @@ final class TokensAppearanceTests: XCTestCase {
             Legibility("Story list editor radio", MsgrColor.timerInactiveRing, on: MsgrColor.surface),
             Legibility("Add Members checkbox", MsgrColor.timerInactiveRing, on: MsgrColor.background),
             Legibility("My Story avatar ring", MsgrColor.timerInactiveRing, on: MsgrColor.surface),
-            Legibility("Viewed story avatar ring", MsgrColor.timerInactiveRing, on: MsgrColor.background),
+            Legibility("Viewed story avatar ring", viewedRing, on: MsgrColor.background),
             Legibility("Chat folder reorder handle", MsgrColor.reorderHandle, on: MsgrColor.surface),
             Legibility("In-app banner handle", MsgrColor.reorderHandle, on: MsgrColor.surface),
         ]

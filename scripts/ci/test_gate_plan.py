@@ -47,28 +47,14 @@ class GatePlan(unittest.TestCase):
 
 
 class UIPolicySelectionTests(unittest.TestCase):
-    """Focused runs defer shared launch changes and still select suites for the Appearance setting."""
+    """The two shared launch paths also exercise behavior outside the Appearance suites."""
 
     def setUp(self):
         self.select = runpy.run_path(str(ROOT / 'scripts/ci/ui-tests.py'))['select']
         self.policy = json.loads((ROOT / 'scripts/ci/ui-policy.json').read_text())
         self.mandatory = set(self.policy['smoke'] + self.policy['always'])
 
-    def assert_shared_gap(self, path):
-        selection = self.select(ROOT, self.policy, [('M', path)], 'focused')
-        self.assertEqual(selection['mode'], 'focused')
-        self.assertTrue(selection['fullSuitePending'])
-        self.assertIn({'reason': 'unmapped-or-shared', 'path': path}, selection['coverageGaps'])
-        self.assertCountEqual(selection['selected'], self.mandatory)
-
-    def test_shell_appearance_path_reports_shared_gap(self):
-        self.assert_shared_gap('Sources/MsgrAppShell/ShellView+Appearance.swift')
-
-    def test_attachment_pick_path_reports_shared_gap(self):
-        self.assert_shared_gap('Sources/MsgrAppShell/UITestLaunchMode+AttachmentPick.swift')
-
-    def test_appearance_settings_keeps_appearance_selection(self):
-        path = 'Sources/MsgrAppShell/SettingsTab+Appearance.swift'
+    def assert_appearance_selection(self, path, *additional):
         selection = self.select(ROOT, self.policy, [('M', path)], 'focused')
         self.assertEqual(selection['mode'], 'focused')
         self.assertNotIn(path, {gap['path'] for gap in selection['coverageGaps']})
@@ -76,7 +62,21 @@ class UIPolicySelectionTests(unittest.TestCase):
             'MsgrUITests/AppearanceSettingUITests',
             'MsgrUITests/AppearanceUITests',
             'MsgrUITests/AppearanceWalkthroughUITests',
+            *additional,
         })
+
+    def test_shell_appearance_also_checks_the_chat_palette(self):
+        self.assert_appearance_selection(
+            'Sources/MsgrAppShell/ShellView+Appearance.swift',
+            'MsgrUITests/ChatListUITests/testTokensOnScreenTitleSearchSelectedChipAndFab')
+
+    def test_attachment_pick_also_checks_the_reduce_motion_override(self):
+        self.assert_appearance_selection(
+            'Sources/MsgrAppShell/UITestLaunchMode+AttachmentPick.swift',
+            'MsgrUITests/ChatListTypingUITests/testUnderReduceMotionTheDotsStayStillForTwoSeconds')
+
+    def test_appearance_settings_keeps_appearance_selection(self):
+        self.assert_appearance_selection('Sources/MsgrAppShell/SettingsTab+Appearance.swift')
 
 
 if __name__ == '__main__':
