@@ -118,14 +118,16 @@ final class ConversationModelMotionTests: XCTestCase {
         let before = model.rows.count
         model.quote(messageID: ConversationFixture.questionID)
         let quoted = try XCTUnwrap(model.quote)
-        model.draft = "Lifted at the bottom"
+        let body = "😶\u{200D}🌫 👍🏽"
+        model.draft = body
         model.send()
         // These are send()'s synchronous effects: no await or messaging completion may precede the assertions.
         XCTAssertEqual(model.draft, "")
         XCTAssertNil(model.quote)
         XCTAssertEqual(model.rows.count, before + 1, "clearing the draft must publish its bubble in the same update")
         let id = try XCTUnwrap(model.rows.last?.id)
-        XCTAssertEqual(model.rows.last?.text, "Lifted at the bottom")
+        XCTAssertEqual(model.rows.last?.text, body)
+        XCTAssertEqual(model.rows.last?.enlargedEmojiCount, 2, "the provisional send must open without a bubble")
         XCTAssertEqual(model.rows.last?.quoteAuthor, quoted.author)
         XCTAssertEqual(model.rows.last?.quoteText, quoted.text)
         XCTAssertEqual(model.rowEntrances[id], MessageEntrance(kind: .send, start: clock.now))
@@ -146,6 +148,7 @@ final class ConversationModelMotionTests: XCTestCase {
         await waitUntil("the stored send replaces the pending row by the same ID", timeout: 5) {
             model.rows.last?.id == id && model.rows.last?.caption.contains("Sent") == true
         }
+        XCTAssertEqual(model.rows.last?.enlargedEmojiCount, 2, "the stored row must keep the pending presentation")
         XCTAssertEqual(model.rows.count, before + 1, "storage duplicated the pending row")
         XCTAssertEqual(model.draft, "The next draft", "storage cleared a newer draft")
         XCTAssertTrue(model.rowEntrances.isEmpty, "storage restarted an entrance that already settled")

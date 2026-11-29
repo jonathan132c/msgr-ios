@@ -1589,6 +1589,20 @@ side while the call rang, so start from the state that leaves the audio session 
 | Video from the same state: audible cadence, speaker / current route | |
 | Deviations / supporting recording or evidence location | |
 
+## MSGR-5.22-IOS — emoji-only messages
+
+1. Send and receive `👍🏽` and `👨‍👩‍👧‍👦 👍🏽`. Each body should appear at twice the regular text size with the
+   conversation background visible around the glyphs, including as the sent message leaves the composer. Spaces
+   between emoji should stay visible.
+2. Compare with `👍🏽👍🏽👍🏽` and `👍🏽 hi`. Both should use the regular size and the usual bubble for their direction.
+3. In light and dark appearances, check the time beneath each emoji-only message and the delivery state beneath
+   sent messages as receipts arrive.
+4. Reply to a message with `👍🏽` and check that the quote stays readable on the conversation background.
+
+`EmojiMessageRowRenderTests` checks the production row's emoji size, bubble fill, and metadata at rest and during
+the outgoing entrance. `ConversationPresenterTests` covers grapheme counting and verifies that attachment captions
+and system rows keep their regular presentation.
+
 ## MSGR-5.18-IOS — reaction selection dismisses the menu and extended picker
 
 **Status: PENDING.** The original live observation has not been verified. This procedure and the seeded UI tests do

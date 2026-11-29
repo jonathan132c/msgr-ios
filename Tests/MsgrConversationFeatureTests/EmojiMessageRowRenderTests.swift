@@ -1,0 +1,224 @@
+import CoreGraphics
+@testable import MsgrConversationFeature
+import MsgrDesign
+import MsgrStorage
+import SwiftUI
+import XCTest
+
+@MainActor
+final class EmojiMessageRowRenderTests: XCTestCase {
+    private let model = ConversationModel(
+        conversationID: ConversationFixture.conversationID,
+        makeStore: { () throws(MsgrStorageError) -> MessageStore in throw .databaseMissing },
+        messaging: RecordingMessaging()
+    )
+
+    func testOneAndTwoEmojiDrawAtDoubleSizeWithoutFill() throws {
+        let backdrop = try backdropPixel()
+        let thumb = "👍🏽"
+        let familyAndThumb = "👨‍👩‍👧‍👦👍🏽"
+        let faceInClouds = "😶\u{200D}🌫"
+        let largeThumb = try bodyReference(thumb, multiplier: 2, includesFamily: false)
+        let captionHeight = try Raster(Text(verbatim: "14:02").font(ConversationStyle.statusFont)).height
+        for body in [thumb, familyAndThumb, faceInClouds, faceInClouds + thumb] {
+            let includesFamily = body == familyAndThumb
+            let large = try bodyReference(body, multiplier: 2, includesFamily: includesFamily)
+            let regular = try bodyReference(body, multiplier: 1, includesFamily: includesFamily)
+            XCTAssertGreaterThan(large.height, regular.height + 2)
+            if includesFamily {
+                XCTAssertGreaterThan(large.width, largeThumb.width + 2, "The reference must capture both glyphs")
+            }
+            for direction in [MessageDirection.incoming, .outgoing] {
+                let image = try snapshot(row(body, direction))
+                let bottom = direction == .incoming
+                    ? ConversationStyle.incomingVerticalPadding : ConversationStyle.outgoingBottomPadding
+                let captionTop = image.height - Int(bottom * Raster.scale) - captionHeight
+                let ink = try image.emojiBounds(in: 0 ..< captionTop, includesFamily: includesFamily)
+                XCTAssertEqual(ink.height, large.height, accuracy: 2, "\(direction) \(body) emoji ink height")
+                XCTAssertEqual(ink.width, large.width, accuracy: 2, "\(direction) \(body) emoji ink width")
+                assertNoFill(image, beside: ink, backdrop: backdrop, label: "\(direction) \(body)")
+            }
+        }
+    }
+
+    func testThreeOrMoreEmojiAndMixedTextKeepRegularBubbles() throws {
+        let backdrop = try backdropPixel()
+        for body in ["👍🏽👍🏽👍🏽", "👍🏽👍🏽👍🏽👍🏽", "👍🏽 hi", "👍\u{200D}©", "👍🇦🇦"] {
+            let regular = try bodyReference(body, multiplier: 1)
+            for direction in [MessageDirection.incoming, .outgoing] {
+                let image = try snapshot(row(body, direction))
+                let ink = try image.emojiBounds()
+                XCTAssertEqual(ink.height, regular.height, accuracy: 2, "\(direction) \(body) emoji ink height")
+
+                // Compare both interior padding samples to a swatch of the same size and gradient direction.
+                let y = Int(ink.midY)
+                XCTAssertEqual(image.pixel(image.width / 2, y), backdrop, "\(direction) \(body) exterior")
+                let fill = try image.bounds(in: y ..< y + 1) { $0.distance(to: backdrop) > 5 }
+                let style = direction == .incoming
+                    ? AnyShapeStyle(ConversationStyle.incomingFill) : AnyShapeStyle(ConversationStyle.outgoingFill)
+                let swatch = try Raster(Rectangle().fill(style).frame(
+                    width: fill.width / Raster.scale, height: CGFloat(image.height) / Raster.scale
+                ))
+                for offset in [6, Int(fill.width) - 7] {
+                    let actual = image.pixel(Int(fill.minX) + offset, y)
+                    let expected = swatch.pixel(offset, y)
+                    let label = "\(direction) \(body), padding at offset \(offset)"
+                    XCTAssertGreaterThan(actual.distance(to: backdrop), 5, label)
+                    XCTAssertLessThanOrEqual(actual.distance(to: expected), 4, "\(label) \(actual) vs \(expected)")
+                }
+            }
+        }
+    }
+
+    func testBubblelessMetadataRemainsVisible() throws {
+        let light = try backdropPixel(scheme: .light)
+        let dark = try backdropPixel(scheme: .dark)
+        XCTAssertNotEqual(light, dark, "The light and dark renders must use different backdrops")
+        try assertMetadata(row("👍🏽", .incoming, status: .read), expected: "14:02")
+        let outgoing: [(MessageStatus?, String)] = [
+            (nil, "14:02"), (.sent, "14:02 · Sent"), (.delivered, "14:02 · Delivered"), (.read, "14:02 · Read"),
+        ]
+        for (status, expected) in outgoing {
+            try assertMetadata(row("👍🏽", .outgoing, status: status), expected: expected)
+        }
+    }
+
+    private func assertMetadata(_ message: ConversationRow, expected: String) throws {
+        XCTAssertEqual(message.caption, expected)
+        let pose = MessageMotion.pose(.send, elapsed: 0.1, reduced: false)
+        let entrance = try XCTUnwrap(MessageEntranceModifier.look(.send, pose: pose))
+        for scheme in [ColorScheme.light, .dark] {
+            let backdrop = try backdropPixel(scheme: scheme)
+            let reference = try Raster(
+                Text(verbatim: expected).font(ConversationStyle.statusFont)
+                    .foregroundStyle(ConversationStyle.incomingTime).padding(2), scheme: scheme
+            )
+            let expectedInk = try reference.captionProfile(below: 0)
+            for look in message.kind == .outgoing ? [nil, entrance] : [nil] {
+                let label = "\(message.kind) \(scheme), entrance \(look != nil), \(expected)"
+                let image = try snapshot(message, scheme: scheme, entrance: look)
+                let emoji = try image.emojiBounds()
+                assertNoFill(image, beside: emoji, backdrop: backdrop, label: label)
+                let bottom = message.kind == .incoming
+                    ? ConversationStyle.incomingVerticalPadding : ConversationStyle.outgoingBottomPadding
+                let captionTop = image.height - Int(bottom * Raster.scale) - reference.height
+                let caption = try image.captionProfile(below: captionTop)
+                XCTAssertEqual(Double(caption.count), Double(expectedInk.count), accuracy: 2, label)
+                let difference = zip(caption, expectedInk).reduce(0) { $0 + abs($1.0 - $1.1) }
+                XCTAssertLessThanOrEqual(difference, expectedInk.reduce(0, +) / 6, label)
+            }
+        }
+    }
+
+    private func assertNoFill(_ image: Raster, beside ink: CGRect, backdrop: Raster.Pixel, label: String) {
+        let y = Int(ink.midY)
+        for x in [Int(ink.minX) - 6, Int(ink.maxX) + 6] {
+            guard (0 ..< image.width).contains(x) else {
+                XCTFail("\(label) padding sample (\(x), \(y)) is outside the row")
+                continue
+            }
+            XCTAssertEqual(image.pixel(x, y), backdrop, "\(label) padding at (\(x), \(y))")
+        }
+    }
+
+    private func backdropPixel(scheme: ColorScheme = .light) throws -> Raster.Pixel {
+        try Raster(Rectangle().fill(ConversationStyle.screenBackground).frame(width: 1, height: 1), scheme: scheme)
+            .pixel(0, 0)
+    }
+
+    private func row(_ body: String, _ direction: MessageDirection, status: MessageStatus? = nil) -> ConversationRow {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let presenter = ConversationPresenter(calendar: calendar, locale: Locale(identifier: "en_GB"))
+        let message = ConversationMessage(
+            id: "emoji", direction: direction, kind: .text, systemType: nil,
+            timestamp: 50_520_000, body: body, status: status, quote: nil
+        )
+        return presenter.row(for: message, peerName: "Mara")
+    }
+
+    private func snapshot(
+        _ row: ConversationRow, scheme: ColorScheme = .light, entrance: MessageEntranceLook? = nil
+    ) throws -> Raster {
+        try Raster(
+            MessageBubbleView(row: row, model: model, onQuote: {})
+                .environment(\.messageEntranceLook, entrance).frame(width: 360), scheme: scheme
+        )
+    }
+
+    private func bodyReference(_ body: String, multiplier: CGFloat, includesFamily: Bool = false) throws -> CGRect {
+        let font = MsgrFont.scaled(MsgrFont.bodyRegular, size: ConversationStyle.bodySize * multiplier)
+        return try Raster(Text(verbatim: body).font(font).padding(4)).emojiBounds(includesFamily: includesFamily)
+    }
+}
+
+/// Samples sRGB pixels at a fixed scale. Warm skin tones distinguish emoji ink from text and either bubble fill.
+private struct Raster {
+    static let scale: CGFloat = 2
+    typealias Pixel = SIMD3<Int>
+    let width: Int
+    let height: Int
+    let bytes: [UInt8]
+
+    @MainActor
+    init(_ view: some View, scheme: ColorScheme = .light) throws {
+        let renderer = ImageRenderer(content: view.background(ConversationStyle.screenBackground)
+            .environment(\.colorScheme, scheme)
+            .environment(\.displayScale, Self.scale)
+            .environment(\.dynamicTypeSize, .large)
+            .environment(\.layoutDirection, .leftToRight))
+        renderer.scale = Self.scale
+        let image = try XCTUnwrap(renderer.cgImage)
+        let width = image.width, height = image.height
+        self.width = width
+        self.height = height
+        let colorSpace = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        ))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let data = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+        bytes = Array(UnsafeBufferPointer(start: data, count: width * height * 4))
+    }
+
+    func pixel(_ x: Int, _ y: Int) -> Pixel {
+        let index = 4 * (y * width + x)
+        return Pixel(Int(bytes[index]), Int(bytes[index + 1]), Int(bytes[index + 2]))
+    }
+
+    func emojiBounds(in rows: Range<Int>? = nil, includesFamily: Bool = false) throws -> CGRect {
+        try bounds(in: rows ?? 0 ..< height) { pixel in
+            let warmInk = pixel.x - pixel.z > 55 && pixel.x - pixel.y > 15
+            // The family glyph also has darker blue ink than either end of the outgoing gradient.
+            let familyInk = includesFamily && pixel.z - pixel.x > 25 && pixel.z < 205
+            return warmInk || familyInk
+        }
+    }
+
+    func bounds(in rows: Range<Int>, matching predicate: (Pixel) -> Bool) throws -> CGRect {
+        var rect = CGRect.null
+        for y in rows {
+            for x in 0 ..< width where predicate(pixel(x, y)) {
+                rect = rect.union(CGRect(x: x, y: y, width: 1, height: 1))
+            }
+        }
+        return try XCTUnwrap(rect.isNull ? nil : rect, "No matching ink in rows \(rows)")
+    }
+
+    /// Each column's total ink contrast in the caption, cropped to the text. This checks the timestamp and suffix.
+    func captionProfile(below y: Int) throws -> [Int] {
+        let backdrop = pixel(width / 2, height - 1)
+        let ink = try bounds(in: y ..< height) { $0.distance(to: backdrop) > 8 }
+        return (Int(ink.minX) ..< Int(ink.maxX)).map { x in
+            (Int(ink.minY) ..< Int(ink.maxY)).reduce(0) { $0 + pixel(x, $1).distance(to: backdrop) }
+        }
+    }
+}
+
+private extension SIMD3<Int> {
+    func distance(to other: Self) -> Int {
+        Swift.max(abs(x - other.x), abs(y - other.y), abs(z - other.z))
+    }
+}
