@@ -174,6 +174,8 @@ public enum MsgrMetric {
     public static let tabLabelSize: CGFloat = 12
     /// Body copy.
     public static let bodySize: CGFloat = 15
+    /// MSGR-5.22-IOS: a message containing one or two emoji uses twice the regular body size.
+    public static let emojiMessageScale: CGFloat = 2
     /// The minimum height and width of anything tappable.
     public static let minHitTarget: CGFloat = 44
     /// Horizontal inset of screen content.
@@ -344,11 +346,9 @@ public enum MsgrMetric {
     public static let composerGap: CGFloat = 8
     /// Horizontal padding inside the message field.
     public static let composerFieldPadding: CGFloat = 14
-    /// The long-press menu's quick-reaction emoji before MSGR-5.24-IOS: the system menu's body title size the palette
-    /// drew them at (default Dynamic Type; the glyphs it drew are measured in ConversationReactionSizeUITests).
+    /// The default system menu title size, the baseline for quick reactions in ConversationReactionSizeUITests.
     public static let quickReactionBaseEmojiSize: CGFloat = 17
-    /// How much larger the long-press menu's quick-reaction emoji draw since MSGR-5.24-IOS: 1.5x (the ticket is the
-    /// design source; no artboard draws the menu).
+    /// MSGR-5.24-IOS specifies 1.5× magnification for the long-press menu's quick reactions.
     public static let quickReactionEmojiScale: CGFloat = 1.5
     /// Transparent room around a quick-reaction emoji drawn as an image: an emoji's ink overhangs its line box.
     public static let quickReactionInkInset: CGFloat = 4

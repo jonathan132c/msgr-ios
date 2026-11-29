@@ -3,47 +3,100 @@ public enum ReactionEmoji {
     public static let maximumUTF8Bytes = 64
 
     public static func isValid(_ value: String) -> Bool {
-        guard !value.isEmpty,
-              value.utf8.prefix(maximumUTF8Bytes + 1).count <= maximumUTF8Bytes,
-              value.count == 1 else { return false }
-        let scalars = Array(value.unicodeScalars)
-        if scalars.last?.value == 0x20E3 {
-            return (scalars.count == 2 || (scalars.count == 3 && scalars[1].value == 0xFE0F))
-                && isKeycapBase(scalars[0])
+        guard value.utf8.prefix(maximumUTF8Bytes + 1).count <= maximumUTF8Bytes,
+              let character = value.first, value.count == 1 else { return false }
+        return EmojiGrapheme.matchesEmojiSyntax(character)
+    }
+}
+
+/// Recognizes one emoji as drawn in message text or selected as a reaction.
+package enum EmojiGrapheme {
+    /// RGI_Emoji_Flag_Sequence from ICU 79.1. Regional indicators also form grapheme pairs for unassigned codes.
+    private static let regionFlags = Set("""
+    🇦🇨 🇦🇩 🇦🇪 🇦🇫 🇦🇬 🇦🇮 🇦🇱 🇦🇲 🇦🇴 🇦🇶 🇦🇷 🇦🇸 🇦🇹 🇦🇺 🇦🇼 🇦🇽
+    🇦🇿 🇧🇦 🇧🇧 🇧🇩 🇧🇪 🇧🇫 🇧🇬 🇧🇭 🇧🇮 🇧🇯 🇧🇱 🇧🇲 🇧🇳 🇧🇴 🇧🇶 🇧🇷
+    🇧🇸 🇧🇹 🇧🇻 🇧🇼 🇧🇾 🇧🇿 🇨🇦 🇨🇨 🇨🇩 🇨🇫 🇨🇬 🇨🇭 🇨🇮 🇨🇰 🇨🇱 🇨🇲
+    🇨🇳 🇨🇴 🇨🇵 🇨🇶 🇨🇷 🇨🇺 🇨🇻 🇨🇼 🇨🇽 🇨🇾 🇨🇿 🇩🇪 🇩🇬 🇩🇯 🇩🇰 🇩🇲
+    🇩🇴 🇩🇿 🇪🇦 🇪🇨 🇪🇪 🇪🇬 🇪🇭 🇪🇷 🇪🇸 🇪🇹 🇪🇺 🇫🇮 🇫🇯 🇫🇰 🇫🇲 🇫🇴
+    🇫🇷 🇬🇦 🇬🇧 🇬🇩 🇬🇪 🇬🇫 🇬🇬 🇬🇭 🇬🇮 🇬🇱 🇬🇲 🇬🇳 🇬🇵 🇬🇶 🇬🇷 🇬🇸
+    🇬🇹 🇬🇺 🇬🇼 🇬🇾 🇭🇰 🇭🇲 🇭🇳 🇭🇷 🇭🇹 🇭🇺 🇮🇨 🇮🇩 🇮🇪 🇮🇱 🇮🇲 🇮🇳
+    🇮🇴 🇮🇶 🇮🇷 🇮🇸 🇮🇹 🇯🇪 🇯🇲 🇯🇴 🇯🇵 🇰🇪 🇰🇬 🇰🇭 🇰🇮 🇰🇲 🇰🇳 🇰🇵
+    🇰🇷 🇰🇼 🇰🇾 🇰🇿 🇱🇦 🇱🇧 🇱🇨 🇱🇮 🇱🇰 🇱🇷 🇱🇸 🇱🇹 🇱🇺 🇱🇻 🇱🇾 🇲🇦
+    🇲🇨 🇲🇩 🇲🇪 🇲🇫 🇲🇬 🇲🇭 🇲🇰 🇲🇱 🇲🇲 🇲🇳 🇲🇴 🇲🇵 🇲🇶 🇲🇷 🇲🇸 🇲🇹
+    🇲🇺 🇲🇻 🇲🇼 🇲🇽 🇲🇾 🇲🇿 🇳🇦 🇳🇨 🇳🇪 🇳🇫 🇳🇬 🇳🇮 🇳🇱 🇳🇴 🇳🇵 🇳🇷
+    🇳🇺 🇳🇿 🇴🇲 🇵🇦 🇵🇪 🇵🇫 🇵🇬 🇵🇭 🇵🇰 🇵🇱 🇵🇲 🇵🇳 🇵🇷 🇵🇸 🇵🇹 🇵🇼
+    🇵🇾 🇶🇦 🇷🇪 🇷🇴 🇷🇸 🇷🇺 🇷🇼 🇸🇦 🇸🇧 🇸🇨 🇸🇩 🇸🇪 🇸🇬 🇸🇭 🇸🇮 🇸🇯
+    🇸🇰 🇸🇱 🇸🇲 🇸🇳 🇸🇴 🇸🇷 🇸🇸 🇸🇹 🇸🇻 🇸🇽 🇸🇾 🇸🇿 🇹🇦 🇹🇨 🇹🇩 🇹🇫
+    🇹🇬 🇹🇭 🇹🇯 🇹🇰 🇹🇱 🇹🇲 🇹🇳 🇹🇴 🇹🇷 🇹🇹 🇹🇻 🇹🇼 🇹🇿 🇺🇦 🇺🇬 🇺🇲
+    🇺🇳 🇺🇸 🇺🇾 🇺🇿 🇻🇦 🇻🇨 🇻🇪 🇻🇬 🇻🇮 🇻🇳 🇻🇺 🇼🇫 🇼🇸 🇽🇰 🇾🇪 🇾🇹
+    🇿🇦 🇿🇲 🇿🇼
+    """.split(whereSeparator: \.isWhitespace).map(String.init))
+
+    /// Unicode's subdivision flags for England, Scotland and Wales use tag scalars.
+    private static let subdivisionFlags = [
+        "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+        "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}",
+        "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}",
+    ]
+
+    package static func isEmoji(_ character: Character) -> Bool {
+        let scalars = character.unicodeScalars
+        if let first = scalars.first, isRegionalIndicator(first) {
+            return matchesEmojiSyntax(character) && regionFlags.contains(String(character))
         }
-        if scalars.count == 2, isRegionalIndicator(scalars[0]), isRegionalIndicator(scalars[1]) {
+        // Only an emoji selector and a skin tone can occur between the first base and its joiner.
+        let separator = scalars.dropFirst().prefix(3).first { $0.value != 0xFE0F && !$0.properties.isEmojiModifier }
+        if separator?.value == 0x200D {
+            return EmojiZWJSequences.contains(character)
+        }
+        let startsWithBlackFlag = scalars.first?.value == 0x1F3F4
+        if startsWithBlackFlag, subdivisionFlags.contains(where: { scalars.elementsEqual($0.unicodeScalars) }) {
             return true
         }
-        return isEmojiSequence(scalars)
+        return matchesEmojiSyntax(character)
     }
 
-    private static func isEmojiSequence(_ scalars: [Unicode.Scalar]) -> Bool {
-        var index = 0
-        while index < scalars.count {
-            let base = scalars[index]
+    fileprivate static func matchesEmojiSyntax(_ character: Character) -> Bool {
+        // Message text can contain a single grapheme with arbitrarily many scalars.
+        var scalars = character.unicodeScalars.makeIterator()
+        guard let first = scalars.next() else { return false }
+        if isKeycapBase(first) {
+            var next = scalars.next()
+            if next?.value == 0xFE0F {
+                next = scalars.next()
+            }
+            return next?.value == 0x20E3 && scalars.next() == nil
+        }
+        if isRegionalIndicator(first) {
+            guard let second = scalars.next(), isRegionalIndicator(second) else { return false }
+            return scalars.next() == nil
+        }
+        return isEmojiSequence(startingWith: first, remaining: &scalars)
+    }
+
+    private static func isEmojiSequence(
+        startingWith first: Unicode.Scalar,
+        remaining scalars: inout Character.UnicodeScalarView.Iterator
+    ) -> Bool {
+        var base = first
+        while true {
             guard base.properties.isEmoji, !base.properties.isEmojiModifier,
                   !isRegionalIndicator(base), !isKeycapBase(base) else { return false }
-            index += 1
-            var selected = false
-            if index < scalars.count, scalars[index].value == 0xFE0F {
-                selected = true
-                index += 1
+            var next = scalars.next()
+            let selected = next?.value == 0xFE0F
+            if selected {
+                next = scalars.next()
             }
-            var modified = false
-            if index < scalars.count, scalars[index].properties.isEmojiModifier {
+            let modified = next?.properties.isEmojiModifier == true
+            if modified {
                 guard base.properties.isEmojiModifierBase else { return false }
-                modified = true
-                index += 1
+                next = scalars.next()
             }
             guard base.properties.isEmojiPresentation || selected || modified else { return false }
-            if index == scalars.count {
-                return true
-            }
-            guard scalars[index].value == 0x200D else { return false }
-            index += 1
-            guard index < scalars.count else { return false }
+            guard let separator = next else { return true }
+            guard separator.value == 0x200D, let nextBase = scalars.next() else { return false }
+            base = nextBase
         }
-        return false
     }
 
     private static func isRegionalIndicator(_ scalar: Unicode.Scalar) -> Bool {

@@ -16,6 +16,9 @@ import SwiftUI
 ///
 /// MSGR-5.13-IOS: a text with a link-preview card draws it under the body (`MessageLinkPreviewView`), from the stored
 /// preview only; a tap on the card opens its persisted url like a link tap.
+///
+/// MSGR-5.22-IOS: a text-only body of one or two emoji doubles in size and draws directly on the conversation
+/// surface. Its time, delivery state and any quote use the ink for that surface, including during the entrance.
 struct MessageBubbleView: View {
     let row: ConversationRow
     let model: ConversationModel
@@ -148,6 +151,9 @@ struct MessageBubbleView: View {
 
     private var bubble: some View {
         let outgoing = row.kind == .outgoing
+        let enlarged = row.enlargedEmojiCount != nil
+        let onAccent = outgoing && !enlarged
+        let bodyInk = onAccent ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText
         return BubbleStack(spacing: outgoing ? ConversationStyle.outgoingSpacing : ConversationStyle.incomingSpacing) {
             if let sender = row.senderName {
                 // MSGR-6.3-IOS: who wrote an incoming group message.
@@ -157,7 +163,7 @@ struct MessageBubbleView: View {
                     .accessibilityIdentifier("message-sender-\(row.id)")
             }
             if let author = row.quoteAuthor {
-                quoteBlock(author: author, text: row.quoteText ?? "", onAccent: outgoing)
+                quoteBlock(author: author, text: row.quoteText ?? "", onAccent: onAccent)
                     .layoutValue(key: BubblePart.self, value: .fillsWidth)
             }
             if let story = row.storyQuote {
@@ -165,9 +171,8 @@ struct MessageBubbleView: View {
                 StoryReplyQuoteView(
                     messageID: row.id,
                     text: story,
-                    ink: outgoing
-                        ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText,
-                    fill: outgoing ? entranceLook?.quoteFill ?? ConversationStyle.quoteOnAccentFill
+                    ink: bodyInk,
+                    fill: onAccent ? entranceLook?.quoteFill ?? ConversationStyle.quoteOnAccentFill
                         : ConversationStyle.quoteOnSurfaceFill
                 )
                 .layoutValue(key: BubblePart.self, value: .fillsWidth)
@@ -180,14 +185,10 @@ struct MessageBubbleView: View {
                 // are the body's own, and only a tap opens one (ConversationView's open handler).
                 // MSGR-21.2-IOS: a sent bubble's link spans follow the entrance ink too (a span's own colour wins
                 // over `foregroundStyle`, so on the field's fill the accent-bubble link colour would not read).
-                let linkColor = outgoing
-                    ? entranceLook?.ink ?? ConversationStyle.linkColor(outgoing: true)
-                    : ConversationStyle.linkColor(outgoing: false)
+                let linkColor = (onAccent ? entranceLook?.ink : nil) ?? ConversationStyle.linkColor(outgoing: onAccent)
                 Text(MessageLinks.attributedBody(row.text, links: linkMemo.links(in: row.text), linkColor: linkColor))
-                    .font(ConversationStyle.bodyFont)
-                    .foregroundStyle(
-                        outgoing ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText
-                    )
+                    .font(enlarged ? ConversationStyle.emojiBodyFont : ConversationStyle.bodyFont)
+                    .foregroundStyle(bodyInk)
                     .tint(linkColor)
                     .accessibilityActions { linkActions }
                     .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
@@ -201,7 +202,7 @@ struct MessageBubbleView: View {
             Text(row.caption)
                 .font(ConversationStyle.statusFont)
                 .foregroundStyle(
-                    outgoing ? entranceLook?.statusInk ?? ConversationStyle.outgoingStatus
+                    onAccent ? entranceLook?.statusInk ?? ConversationStyle.outgoingStatus
                         : ConversationStyle.incomingTime
                 )
                 .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
@@ -217,7 +218,11 @@ struct MessageBubbleView: View {
             .horizontal,
             outgoing ? ConversationStyle.outgoingPadding : ConversationStyle.incomingHorizontalPadding
         )
-        .background(ConversationStyle.bubbleFill(outgoing: outgoing, entrance: entranceLook), in: shape(outgoing))
+        .background {
+            if !enlarged {
+                shape(outgoing).fill(ConversationStyle.bubbleFill(outgoing: outgoing, entrance: entranceLook))
+            }
+        }
         .contentShape(shape(outgoing))
         .frame(maxWidth: ConversationStyle.bubbleMaxWidth, alignment: outgoing ? .trailing : .leading)
         .accessibilityElement(children: .contain)
