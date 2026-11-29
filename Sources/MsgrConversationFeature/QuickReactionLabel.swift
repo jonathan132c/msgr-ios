@@ -10,29 +10,53 @@ import SwiftUI
 /// the glyph's own ink (no transparent margin for the palette to shrink along with it) and shown at the screen's
 /// density: the glyph the palette drew before, exactly 1.5x in every dimension.
 struct QuickReactionLabel: View {
-    let emoji: String
-    var magnification: CGFloat = ConversationStyle.quickReactionEmojiScale
+    private static let sharedCache = QuickReactionRasterCache(capacity: 24)
 
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private let emoji: String
+    private let magnification: CGFloat
+    private let cache: QuickReactionRasterCache
+    private let render: @MainActor (QuickReactionRasterKey) -> CGImage?
+
+    init(
+        emoji: String,
+        magnification: CGFloat = ConversationStyle.quickReactionEmojiScale,
+        cache: QuickReactionRasterCache = QuickReactionLabel.sharedCache,
+        render: @escaping @MainActor (QuickReactionRasterKey) -> CGImage? = QuickReactionLabel.renderRaster
+    ) {
+        self.emoji = emoji
+        self.magnification = magnification
+        self.cache = cache
+        self.render = render
+    }
 
     var body: some View {
-        if let image = Self.image(emoji, magnification: magnification, displayScale: displayScale) {
-            image
+        let key = QuickReactionRasterKey(
+            emoji: emoji,
+            magnification: magnification,
+            displayScale: displayScale,
+            dynamicTypeSize: dynamicTypeSize,
+            font: ConversationStyle.quickReactionBaseFont
+        )
+        if let raster = cache.raster(for: key, render: render) {
+            Image(decorative: raster, scale: displayScale)
         } else {
-            Text(emoji).font(ConversationStyle.quickReactionBaseFont)
+            Text(emoji).font(key.font)
         }
     }
 
     @MainActor
-    static func image(_ emoji: String, magnification: CGFloat, displayScale: CGFloat) -> Image? {
+    static func renderRaster(for key: QuickReactionRasterKey) -> CGImage? {
         // An emoji's ink overhangs its line box, and a render is cut to the view's bounds: the inset keeps it whole.
         let renderer = ImageRenderer(
-            content: Text(emoji)
-                .font(ConversationStyle.quickReactionBaseFont)
+            content: Text(key.emoji)
+                .font(key.font)
                 .padding(ConversationStyle.quickReactionInkInset)
         )
-        renderer.scale = displayScale * magnification
-        return renderer.cgImage.map { Image(decorative: inkCropped($0), scale: displayScale) }
+        renderer.scale = key.displayScale * key.magnification
+        return renderer.cgImage
     }
 
     /// `image` cut to the box of its pixels with any opacity; the image itself when it has none.
@@ -66,5 +90,42 @@ struct QuickReactionLabel: View {
         guard maxX >= minX else { return image }
         let ink = CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
         return image.cropping(to: ink) ?? image
+    }
+}
+
+struct QuickReactionRasterKey: Hashable {
+    let emoji: String
+    let magnification: CGFloat
+    let displayScale: CGFloat
+    let dynamicTypeSize: DynamicTypeSize
+    let font: Font
+}
+
+@MainActor
+final class QuickReactionRasterCache {
+    private let capacity: Int
+    private var rasters: [QuickReactionRasterKey: CGImage] = [:]
+    private var insertionOrder: [QuickReactionRasterKey] = []
+
+    init(capacity: Int) {
+        precondition(capacity > 0, "The raster cache needs at least one entry")
+        self.capacity = capacity
+    }
+
+    func raster(for key: QuickReactionRasterKey, render: @MainActor (QuickReactionRasterKey) -> CGImage?) -> CGImage? {
+        if let raster = rasters[key] {
+            return raster
+        }
+        guard let image = render(key) else {
+            return nil
+        }
+
+        let raster = QuickReactionLabel.inkCropped(image)
+        if insertionOrder.count == capacity {
+            rasters.removeValue(forKey: insertionOrder.removeFirst())
+        }
+        insertionOrder.append(key)
+        rasters[key] = raster
+        return raster
     }
 }
