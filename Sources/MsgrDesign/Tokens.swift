@@ -3,15 +3,10 @@ import SwiftUI
     import UIKit
 #endif
 
-/// The msgr palette. Hex values are the design source of truth; nothing outside this file spells a color.
-///
-/// MSGR-25.4-IOS: every surface, text and control token has a light and a dark variant (`Color(lightHex:darkHex:)`),
-/// resolved by the appearance it is drawn in. Each `darkHex` is the pre-ticket dark-only value, byte for byte (the
-/// design/msgr/*.dc.html artboards). No light artboard exists, so each `lightHex` cites MSGR-25.4-IOS as its design
-/// source: chosen so text and controls stay legible (at least 4.5:1 against the surfaces they sit on, pinned by
-/// TokensAppearanceTests); a design pass may adjust them. Deliberately appearance-independent: the call screen's dark
-/// stage (`callBackground`, `callCaption`), the story viewer's (`storyStage`, `storyChrome`), the scrims and shadows,
-/// and the text-story backgrounds (wire-carried content colors).
+/// The msgr palette. MSGR-25.4-IOS defines light values with at least 4.5:1 contrast for text and controls on their
+/// drawn surfaces (TokensAppearanceTests). The hex values here are the source of truth. Dark values come from the
+/// design/msgr/*.dc.html artboards.
+/// The call and story stages, scrims, shadows, and wire-carried text-story colors are appearance-independent.
 ///
 /// MSGR-27.7-IOS: the accent family is the blue of design/msgr/DesignSystem.dc.html's theme root (both variants);
 /// accent-filled surfaces draw the shared `accentFade` (Tokens+Accent.swift), the flat `accent` drives text, icons,
@@ -46,17 +41,18 @@ public enum MsgrColor {
         light: Color(hex: 0xFFFFFF).opacity(0.2),
         dark: Color(hex: 0xFFFFFF).opacity(0.16)
     )
-    /// The unplayed bars of a voice message's waveform (design/msgr/Conversation.dc.html, the voice-note row's
-    /// `#4A565B`); the played portion is `accent`.
-    public static let waveformRest = Color(lightHex: 0xB3BCBC, darkHex: 0x4A565B)
+    /// Unplayed voice waveform bars (design/msgr/Conversation.dc.html, dark `#4A565B`), with `accent` for played bars.
+    /// The MSGR-25.4-IOS light palette requires at least 4.5:1 contrast on `surface2`.
+    public static let waveformRest = Color(lightHex: 0x5C6767, darkHex: 0x4A565B)
     /// The Username screen's warning panel behind `warn` text (design/msgr/Username.dc.html, `#2A1A14`).
     public static let warnSurface = Color(lightHex: 0xFBE6DE, darkHex: 0x2A1A14)
     /// No fill: an unselected Timer row and an empty radio (design/msgr/Timer.dc.html, `transparent`).
     public static let transparent = Color.clear
     /// The Timer screen's selected radio row fill (design/msgr/Timer.dc.html): `accentSoft` since MSGR-27.7-IOS.
     public static let timerSelectedFill = accentSoft
-    /// The Timer screen's unselected radio ring (design/msgr/Timer.dc.html, `2px solid #4A565B`).
-    public static let timerInactiveRing = Color(lightHex: 0xA0AAAA, darkHex: 0x4A565B)
+    /// Inactive timer, story, and member-selection rings (design/msgr/Timer.dc.html, dark `#4A565B`).
+    /// The MSGR-25.4-IOS light palette requires at least 4.5:1 contrast on `surface` and `background`.
+    public static let timerInactiveRing = Color(lightHex: 0x465152, darkHex: 0x4A565B)
     /// The Group info screen's destructive Leave group button fill, under `warn` text (design/msgr/Group.dc.html,
     /// `#3A1F18`).
     public static let dangerSurface = Color(lightHex: 0xF8DACF, darkHex: 0x3A1F18)
@@ -68,8 +64,9 @@ public enum MsgrColor {
     public static let callCaption = Color(hex: 0x0A0D0E).opacity(0.7)
     /// Text on a `warn` fill: the call screen's End button (Call.dc.html, `#2A120A`), the Delete folder button.
     public static let onWarn = Color(lightHex: 0xFFFFFF, darkHex: 0x2A120A)
-    /// A user folder's drag-to-reorder handle on the Chat folders screen (design/msgr/Folders.dc.html, `#4A565B`).
-    public static let reorderHandle = Color(lightHex: 0xA0AAAA, darkHex: 0x4A565B)
+    /// Folder and banner handles on `surface` (design/msgr/Folders.dc.html, dark `#4A565B`).
+    /// The MSGR-25.4-IOS light palette requires at least 4.5:1 contrast on `surface`.
+    public static let reorderHandle = Color(lightHex: 0x5C6767, darkHex: 0x4A565B)
     /// The dimmed backdrop behind a bottom sheet: Delete folder's (design/msgr/Folders.dc.html, `rgba(5,7,8,0.7)`).
     public static let scrim = Color(hex: 0x050708).opacity(0.7)
     /// The lighter dim behind the folder chip's options menu (design/msgr/FolderMenu.dc.html, `rgba(5,7,8,0.6)`).
