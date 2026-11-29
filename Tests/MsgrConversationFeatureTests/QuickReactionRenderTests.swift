@@ -40,7 +40,7 @@ final class QuickReactionRenderTests: XCTestCase {
 
     @MainActor
     func testChangingEachQuickReactionCacheKeyInputRendersAgain() throws {
-        let cache = QuickReactionRasterCache(capacity: 5)
+        let cache = QuickReactionRasterCache(capacity: 6)
         let originalKey = reactionKey()
         let fixture = try rasterFixture()
         var renderCount = 0
@@ -53,6 +53,7 @@ final class QuickReactionRenderTests: XCTestCase {
             reactionKey(magnification: 1),
             reactionKey(displayScale: 3),
             reactionKey(dynamicTypeSize: .accessibility1),
+            reactionKey(font: .title),
         ]
 
         let original = try XCTUnwrap(cache.raster(for: originalKey, render: render))
@@ -63,7 +64,7 @@ final class QuickReactionRenderTests: XCTestCase {
         let hit = try XCTUnwrap(cache.raster(for: originalKey, render: render))
 
         XCTAssertTrue(hit === original)
-        XCTAssertEqual(renderCount, 5)
+        XCTAssertEqual(renderCount, 6)
     }
 
     @MainActor
@@ -113,7 +114,7 @@ final class QuickReactionRenderTests: XCTestCase {
     @MainActor
     func testQuickReactionLabelShowsBaseFontTextWhenRasterizationFails() throws {
         let emoji = "❤️"
-        let baseText = Text(emoji).font(ConversationStyle.quickReactionBaseFont(for: .large))
+        let baseText = Text(emoji).font(ConversationStyle.quickReactionBaseFont)
         let label = QuickReactionLabel(emoji: emoji, cache: .init(capacity: 2)) { _ in nil }
 
         let baseFrame = try XCTUnwrap(render(baseText))
@@ -128,7 +129,7 @@ final class QuickReactionRenderTests: XCTestCase {
     @MainActor
     func testEachQuickReactionLabelDrawsItsEmojiAtOneAndAHalfTimesItsPreviousSize() throws {
         for emoji in ConversationPresenter.quickReactions {
-            let before = try inkBounds(of: Text(emoji).font(ConversationStyle.quickReactionBaseFont(for: .large)))
+            let before = try inkBounds(of: Text(emoji).font(ConversationStyle.quickReactionBaseFont))
             let after = try inkBounds(of: QuickReactionLabel(emoji: emoji))
             XCTAssertEqual(after.width, before.width * 1.5, accuracy: Self.tolerance, "\(emoji) width")
             XCTAssertEqual(after.height, before.height * 1.5, accuracy: Self.tolerance, "\(emoji) height")
@@ -140,7 +141,7 @@ final class QuickReactionRenderTests: XCTestCase {
     @MainActor
     func testTheLabelFrameIsTheEnlargedGlyph() throws {
         for emoji in ConversationPresenter.quickReactions {
-            let before = try inkBounds(of: Text(emoji).font(ConversationStyle.quickReactionBaseFont(for: .large)))
+            let before = try inkBounds(of: Text(emoji).font(ConversationStyle.quickReactionBaseFont))
             let frame = try XCTUnwrap(render(QuickReactionLabel(emoji: emoji)))
             let width = CGFloat(frame.width) / Self.scale
             let height = CGFloat(frame.height) / Self.scale
@@ -169,13 +170,15 @@ final class QuickReactionRenderTests: XCTestCase {
         emoji: String = "❤️",
         magnification: CGFloat = 1.5,
         displayScale: CGFloat = 2,
-        dynamicTypeSize: DynamicTypeSize = .large
+        dynamicTypeSize: DynamicTypeSize = .large,
+        font: Font = ConversationStyle.quickReactionBaseFont
     ) -> QuickReactionRasterKey {
         QuickReactionRasterKey(
             emoji: emoji,
             magnification: magnification,
             displayScale: displayScale,
-            dynamicTypeSize: dynamicTypeSize
+            dynamicTypeSize: dynamicTypeSize,
+            font: font
         )
     }
 
@@ -192,7 +195,7 @@ final class QuickReactionRenderTests: XCTestCase {
     /// The unmagnified label draws exactly the base glyph, so the comparison above has a real baseline.
     @MainActor
     func testAnUnmagnifiedLabelDrawsTheBaseGlyph() throws {
-        let before = try inkBounds(of: Text("❤️").font(ConversationStyle.quickReactionBaseFont(for: .large)))
+        let before = try inkBounds(of: Text("❤️").font(ConversationStyle.quickReactionBaseFont))
         let same = try inkBounds(of: QuickReactionLabel(emoji: "❤️", magnification: 1))
         XCTAssertEqual(same.width, before.width, accuracy: Self.tolerance)
         XCTAssertEqual(same.height, before.height, accuracy: Self.tolerance)

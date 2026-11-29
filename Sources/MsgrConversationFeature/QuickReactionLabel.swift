@@ -37,12 +37,13 @@ struct QuickReactionLabel: View {
             emoji: emoji,
             magnification: magnification,
             displayScale: displayScale,
-            dynamicTypeSize: dynamicTypeSize
+            dynamicTypeSize: dynamicTypeSize,
+            font: ConversationStyle.quickReactionBaseFont
         )
         if let raster = cache.raster(for: key, render: render) {
             Image(decorative: raster, scale: displayScale)
         } else {
-            Text(emoji).font(ConversationStyle.quickReactionBaseFont(for: dynamicTypeSize))
+            Text(emoji).font(key.font)
         }
     }
 
@@ -51,9 +52,8 @@ struct QuickReactionLabel: View {
         // An emoji's ink overhangs its line box, and a render is cut to the view's bounds: the inset keeps it whole.
         let renderer = ImageRenderer(
             content: Text(key.emoji)
-                .font(ConversationStyle.quickReactionBaseFont(for: key.dynamicTypeSize))
+                .font(key.font)
                 .padding(ConversationStyle.quickReactionInkInset)
-                .environment(\.dynamicTypeSize, key.dynamicTypeSize)
         )
         renderer.scale = key.displayScale * key.magnification
         return renderer.cgImage
@@ -98,6 +98,7 @@ struct QuickReactionRasterKey: Hashable {
     let magnification: CGFloat
     let displayScale: CGFloat
     let dynamicTypeSize: DynamicTypeSize
+    let font: Font
 }
 
 @MainActor
