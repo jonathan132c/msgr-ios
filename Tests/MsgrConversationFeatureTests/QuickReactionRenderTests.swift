@@ -113,7 +113,7 @@ final class QuickReactionRenderTests: XCTestCase {
     @MainActor
     func testQuickReactionLabelShowsBaseFontTextWhenRasterizationFails() throws {
         let emoji = "❤️"
-        let baseText = Text(emoji).font(ConversationStyle.quickReactionBaseFont)
+        let baseText = Text(emoji).font(ConversationStyle.quickReactionBaseFont(for: .large))
         let label = QuickReactionLabel(emoji: emoji, cache: .init(capacity: 2)) { _ in nil }
 
         let baseFrame = try XCTUnwrap(render(baseText))
@@ -128,7 +128,7 @@ final class QuickReactionRenderTests: XCTestCase {
     @MainActor
     func testEachQuickReactionLabelDrawsItsEmojiAtOneAndAHalfTimesItsPreviousSize() throws {
         for emoji in ConversationPresenter.quickReactions {
-            let before = try inkBounds(of: Text(emoji).font(ConversationStyle.quickReactionBaseFont))
+            let before = try inkBounds(of: Text(emoji).font(ConversationStyle.quickReactionBaseFont(for: .large)))
             let after = try inkBounds(of: QuickReactionLabel(emoji: emoji))
             XCTAssertEqual(after.width, before.width * 1.5, accuracy: Self.tolerance, "\(emoji) width")
             XCTAssertEqual(after.height, before.height * 1.5, accuracy: Self.tolerance, "\(emoji) height")
@@ -140,7 +140,7 @@ final class QuickReactionRenderTests: XCTestCase {
     @MainActor
     func testTheLabelFrameIsTheEnlargedGlyph() throws {
         for emoji in ConversationPresenter.quickReactions {
-            let before = try inkBounds(of: Text(emoji).font(ConversationStyle.quickReactionBaseFont))
+            let before = try inkBounds(of: Text(emoji).font(ConversationStyle.quickReactionBaseFont(for: .large)))
             let frame = try XCTUnwrap(render(QuickReactionLabel(emoji: emoji)))
             let width = CGFloat(frame.width) / Self.scale
             let height = CGFloat(frame.height) / Self.scale
@@ -192,7 +192,7 @@ final class QuickReactionRenderTests: XCTestCase {
     /// The unmagnified label draws exactly the base glyph, so the comparison above has a real baseline.
     @MainActor
     func testAnUnmagnifiedLabelDrawsTheBaseGlyph() throws {
-        let before = try inkBounds(of: Text("❤️").font(ConversationStyle.quickReactionBaseFont))
+        let before = try inkBounds(of: Text("❤️").font(ConversationStyle.quickReactionBaseFont(for: .large)))
         let same = try inkBounds(of: QuickReactionLabel(emoji: "❤️", magnification: 1))
         XCTAssertEqual(same.width, before.width, accuracy: Self.tolerance)
         XCTAssertEqual(same.height, before.height, accuracy: Self.tolerance)
