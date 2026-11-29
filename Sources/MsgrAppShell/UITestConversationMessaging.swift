@@ -276,7 +276,7 @@
 
         /// MSGR-29.2-IOS: the same stripped write the live messaging performs.
         func setChatBackground(conversationID: String, imageData: Data?) async throws {
-            try ChatBackgroundWrite.store(
+            try await ChatBackgroundWrite.store(
                 imageData,
                 conversationID: conversationID,
                 messages: MessageStore(database: database.database())

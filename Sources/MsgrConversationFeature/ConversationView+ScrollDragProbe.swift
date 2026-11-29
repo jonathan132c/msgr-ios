@@ -2,16 +2,16 @@
     import SwiftUI
     import UIKit
 
-    /// An empty view inside the list's content that finds the enclosing `UIScrollView` and listens to its pan
-    /// gesture — iOS 17 has no SwiftUI scroll-phase API. If no scroll view is found, nothing is reported and the policy
-    /// falls back to geometry alone.
+    /// An empty view inside the list's content that finds the enclosing `UIScrollView`. It listens to the native pan
+    /// for the scroll coordinator and lets the native scroll view recognize a hold anywhere in its viewport.
     struct ScrollDragProbe: UIViewRepresentable {
         /// Whether a finger is on the list, and at the release how far the end of the messages lies below the viewport.
         let onChange: @MainActor (Bool, CGFloat?) -> Void
+        let onBackgroundPress: (() -> Void)?
 
         func makeUIView(context _: Context) -> ProbeView {
             let view = ProbeView()
-            // Never a touch target: it only listens to the scroll view's own pan recognizer.
+            // The enclosing scroll view receives all touches.
             view.isUserInteractionEnabled = false
             view.backgroundColor = .clear
             return view
@@ -19,12 +19,32 @@
 
         func updateUIView(_ view: ProbeView, context _: Context) {
             view.onChange = onChange
+            view.onBackgroundPress = onBackgroundPress
             view.attach()
         }
 
-        final class ProbeView: UIView {
+        final class ProbeView: UIView, UIGestureRecognizerDelegate {
             var onChange: (@MainActor (Bool, CGFloat?) -> Void)?
-            private weak var observed: UIPanGestureRecognizer?
+            var onBackgroundPress: (() -> Void)? {
+                didSet {
+                    let enabled = onBackgroundPress != nil
+                    if backgroundPress.isEnabled != enabled {
+                        backgroundPress.isEnabled = enabled
+                    }
+                }
+            }
+
+            private weak var scrollView: UIScrollView?
+            private lazy var backgroundPress: UILongPressGestureRecognizer = {
+                let press = UILongPressGestureRecognizer(target: self, action: #selector(backgroundPressed(_:)))
+                press.minimumPressDuration = ConversationStyle.chatBackgroundPressDuration
+                // UIKit fails the hold once the touch moves beyond its default allowable distance.
+                press.cancelsTouchesInView = false
+                press.delaysTouchesEnded = false
+                press.delegate = self
+                press.isEnabled = false
+                return press
+            }()
 
             /// SwiftUI may insert the view first and move it under the scroll view later (same window), so the
             /// enclosing scroll view is looked up again on every move and layout until it is found.
@@ -44,11 +64,34 @@
             }
 
             func attach() {
-                let pan = window == nil ? nil : enclosingScrollView()?.panGestureRecognizer
-                guard pan !== observed else { return }
-                observed?.removeTarget(self, action: #selector(panChanged(_:)))
-                pan?.addTarget(self, action: #selector(panChanged(_:)))
-                observed = pan
+                let enclosing = window == nil ? nil : enclosingScrollView()
+                guard enclosing !== scrollView else { return }
+                scrollView?.panGestureRecognizer.removeTarget(self, action: #selector(panChanged(_:)))
+                scrollView?.removeGestureRecognizer(backgroundPress)
+                scrollView = enclosing
+                enclosing?.panGestureRecognizer.addTarget(self, action: #selector(panChanged(_:)))
+                enclosing?.addGestureRecognizer(backgroundPress)
+            }
+
+            func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+                guard let scrollView, scrollView.bounds.contains(touch.location(in: scrollView)) else {
+                    return false
+                }
+                return !ChatBackgroundBubbleBounds.containsTouch(touch, in: scrollView)
+            }
+
+            func gestureRecognizer(
+                _: UIGestureRecognizer,
+                shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+            ) -> Bool {
+                other === scrollView?.panGestureRecognizer
+            }
+
+            @objc private func backgroundPressed(_ press: UILongPressGestureRecognizer) {
+                guard press.state == .began, let pan = scrollView?.panGestureRecognizer,
+                      pan.state == .possible || pan.state == .failed
+                else { return }
+                onBackgroundPress?()
             }
 
             private func enclosingScrollView() -> UIScrollView? {

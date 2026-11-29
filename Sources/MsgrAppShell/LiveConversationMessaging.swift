@@ -230,7 +230,7 @@ actor LiveConversationMessaging: ConversationMessaging {
 
     /// MSGR-29.2-IOS: the chat background is stripped of its metadata and kept in the encrypted store; nothing is sent.
     func setChatBackground(conversationID: String, imageData: Data?) async throws {
-        try ChatBackgroundWrite.store(imageData, conversationID: conversationID, messages: resolve().messages)
+        try await ChatBackgroundWrite.store(imageData, conversationID: conversationID, messages: resolve().messages)
     }
 
     func fetchPendingAttachments(conversationID: String) async {

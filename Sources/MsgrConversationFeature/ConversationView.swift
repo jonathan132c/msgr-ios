@@ -339,8 +339,7 @@ private extension ConversationView {
             .padding(.top, ConversationStyle.listTopPadding)
             .padding(.horizontal, ConversationStyle.listHorizontalPadding)
             .padding(.bottom, ConversationStyle.listBottomPadding)
-            .chatBackgroundPress(model.chatBackgroundAction)
-            .conversationScrollSignals(scrolling)
+            .conversationScrollSignals(scrolling, onBackgroundPress: model.chatBackgroundAction)
         }
         .conversationSentinelViewport(scrolling)
         .conversationShortContentAlignment()

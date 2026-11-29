@@ -49,3 +49,14 @@ public extension ConversationModel {
         }
     }
 }
+
+extension ConversationModel {
+    /// A picker that throws or returns no photo shows the same feedback as a failed write.
+    func loadChatBackground(_ load: () async throws -> Data?) async {
+        guard let data = try? await load() else {
+            interactionFailed = true
+            return
+        }
+        setChatBackground(data)
+    }
+}

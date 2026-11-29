@@ -9,10 +9,11 @@ public extension MessageStore {
     /// conversation observation re-emits with the new `ConversationSnapshot.chatBackground`. Throws
     /// `.conversationNotFound` for an unknown id.
     func setChatBackground(_ imageData: Data?, conversationID: String) throws(MsgrStorageError) {
+        let revision = imageData.map { _ in UUID().uuidString }
         try write { db in
             try db.execute(
-                sql: "UPDATE conversations SET chat_background = ? WHERE id = ?",
-                arguments: [imageData, conversationID]
+                sql: "UPDATE conversations SET chat_background = ?, chat_background_revision = ? WHERE id = ?",
+                arguments: [imageData, revision, conversationID]
             )
             guard db.changesCount == 1 else { throw MsgrStorageError.conversationNotFound }
         }
@@ -30,5 +31,31 @@ public extension MessageStore {
         }
         guard let row else { throw .conversationNotFound }
         return row["chat_background"]
+    }
+}
+
+/// Keeps only the current photo for one conversation observation. The revision and bytes are read in the same
+/// database snapshot, and the revision changes even when a replacement has the same byte length.
+final class ChatBackgroundSnapshotCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var entry: (revision: String, photo: Data?)?
+
+    func resolve(_ db: Database, _ conversationID: String, revision: String?) throws -> Data? {
+        try lock.withLock {
+            guard let revision else {
+                entry = nil
+                return nil
+            }
+            if let entry, entry.revision == revision {
+                return entry.photo
+            }
+            let photo = try Data.fetchOne(
+                db,
+                sql: "SELECT chat_background FROM conversations WHERE id = ?",
+                arguments: [conversationID]
+            )
+            entry = (revision, photo)
+            return photo
+        }
     }
 }

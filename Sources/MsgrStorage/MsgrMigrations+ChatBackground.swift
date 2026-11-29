@@ -5,11 +5,22 @@ extension MsgrMigrations {
     /// `v25_reaction_notifications`): `conversations.chat_background`, the photo the user chose as that conversation's
     /// background — already metadata-stripped and downscaled by the shell — kept inside the SQLCipher database so it is
     /// encrypted at rest like every other column. Nullable: NULL is the default background, which every existing
-    /// conversation keeps. Written only by `MessageStore.setChatBackground`; local only — never synced, sent, exported
-    /// or backed up.
+    /// conversation keeps. `v27_chat_background_revision` lets live snapshots skip re-reading unchanged photos.
     static func registerChatBackground(_ migrator: inout DatabaseMigrator) {
         migrator.registerMigration("v26_chat_background") { db in
             try db.execute(sql: "ALTER TABLE conversations ADD COLUMN chat_background BLOB")
+        }
+        migrator.registerMigration("v27_chat_background_revision") { db in
+            // An earlier build added this column in v26. Keep its revisions if present.
+            let columns = try db.columns(in: "conversations")
+            if !columns.contains(where: { $0.name == "chat_background_revision" }) {
+                try db.execute(sql: "ALTER TABLE conversations ADD COLUMN chat_background_revision TEXT")
+            }
+            try db.execute(sql: """
+            UPDATE conversations
+            SET chat_background_revision = lower(hex(randomblob(16)))
+            WHERE chat_background IS NOT NULL AND chat_background_revision IS NULL
+            """)
         }
     }
 }

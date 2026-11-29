@@ -32,6 +32,12 @@ public enum MsgrAvatarDecoder {
         return image
     }
 
+    /// Decodes a large picture with the same JPEG and size checks, bypassing the avatar cache.
+    public static func uncachedImage(from data: Data, maxPixelSize: Int) -> CGImage? {
+        guard !data.isEmpty, maxPixelSize > 0 else { return nil }
+        return decode(data, maxPixelSize: maxPixelSize)
+    }
+
     private static func decode(_ data: Data, maxPixelSize: Int) -> CGImage? {
         let hint: [CFString: Any] = [kCGImageSourceTypeIdentifierHint: jpegType]
         guard let source = CGImageSourceCreateWithData(data as CFData, hint as CFDictionary),

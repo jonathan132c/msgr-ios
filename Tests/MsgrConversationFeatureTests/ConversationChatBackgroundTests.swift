@@ -1,5 +1,5 @@
 import Foundation
-import MsgrConversationFeature
+@testable import MsgrConversationFeature
 import MsgrSecurity
 import MsgrStorage
 import XCTest
@@ -131,5 +131,32 @@ final class ConversationChatBackgroundTests: XCTestCase {
         }
         await waitUntil("the failure is shown") { model.interactionFailed }
         XCTAssertNil(model.chatBackground)
+    }
+
+    func testAPickerThatReturnsNoPhotoShowsFailure() async throws {
+        try await assertAPickerFailure { nil }
+    }
+
+    func testAPickerThatThrowsShowsFailure() async throws {
+        try await assertAPickerFailure { throw CocoaError(.fileReadUnknown) }
+    }
+
+    private func assertAPickerFailure(_ load: () async throws -> Data?) async throws {
+        let model = try await openConversation()
+        model.presentChatBackgroundFlow()
+
+        await model.loadChatBackground(load)
+
+        XCTAssertTrue(model.interactionFailed, "a photo that did not load was a silent no-op")
+        XCTAssertFalse(
+            messaging.calls.contains {
+                if case .setChatBackground = $0 {
+                    true
+                } else {
+                    false
+                }
+            },
+            "a failed load wrote a background"
+        )
     }
 }

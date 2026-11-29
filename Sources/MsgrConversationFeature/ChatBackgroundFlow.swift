@@ -39,7 +39,9 @@ struct ChatBackgroundFlow: ViewModifier {
             .onChange(of: pickedItem) { _, item in
                 guard let item else { return }
                 pickedItem = nil
-                Task { await pick(item) }
+                Task {
+                    await model.loadChatBackground { try await item.loadTransferable(type: Data.self) }
+                }
             }
         #endif
     }
@@ -57,13 +59,6 @@ struct ChatBackgroundFlow: ViewModifier {
             showsPicker = true
         #endif
     }
-
-    #if os(iOS)
-        private func pick(_ item: PhotosPickerItem) async {
-            guard let data = try? await item.loadTransferable(type: Data.self) else { return }
-            model.setChatBackground(data)
-        }
-    #endif
 }
 
 #if DEBUG

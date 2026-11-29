@@ -6,6 +6,9 @@ import Foundation
 extension ConversationStyle {
     /// The long edge, in pixels, the stored background is decoded at: the size the shell downscales it to.
     static let chatBackgroundDecodePixels = 1600
+    static let chatBackgroundCaptionRadius: CGFloat = 4
+    static let chatBackgroundCaptionHorizontalInset: CGFloat = 4
+    static let chatBackgroundCaptionVerticalInset: CGFloat = 2
     /// How long a press on the background (outside any bubble) is held before the flow opens: the system's
     /// long-press duration, the same a bubble's context menu takes.
     static let chatBackgroundPressDuration = 0.5

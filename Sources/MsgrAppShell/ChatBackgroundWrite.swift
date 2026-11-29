@@ -8,14 +8,25 @@ import MsgrStorage
 /// long edge at most `maxPixel` — so the encrypted store never holds the original file; nil restores the default
 /// background. Bytes that do not decode as an image are refused and nothing is written. Local only; nothing logs.
 enum ChatBackgroundWrite {
-    /// The long edge a stored background is downscaled to: enough for a full-screen iPhone background, small enough
-    /// that every snapshot re-emit stays light.
+    /// The long edge a stored background is downscaled to for a full-screen iPhone background.
     static let maxPixel = 1600
 
-    static func store(_ imageData: Data?, conversationID: String, messages: MessageStore) throws {
-        let stripped = try imageData.map { data throws(ImageStripError) in
-            try ImageMetadataStripper.strip(data, maxPixel: maxPixel).data
+    /// Keep background writes in enqueue order while letting messaging continue during the re-encode.
+    private static let queue = DispatchQueue(label: "msgr.chat-background.write", qos: .userInitiated)
+
+    static func store(
+        _ imageData: Data?,
+        conversationID: String,
+        messages: MessageStore,
+        isolation: isolated (any Actor)? = #isolation
+    ) async throws {
+        try await withCheckedThrowingContinuation(isolation: isolation) { continuation in
+            queue.async {
+                continuation.resume(with: Result {
+                    let stripped = try imageData.map { try ImageMetadataStripper.strip($0, maxPixel: maxPixel).data }
+                    try messages.setChatBackground(stripped, conversationID: conversationID)
+                })
+            }
         }
-        try messages.setChatBackground(stripped, conversationID: conversationID)
     }
 }

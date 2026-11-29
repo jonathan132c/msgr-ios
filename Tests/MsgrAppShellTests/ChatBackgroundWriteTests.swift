@@ -53,13 +53,14 @@ final class ChatBackgroundWriteTests: XCTestCase {
         return try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
     }
 
-    func testAPickedPhotoIsStoredWithoutItsMetadata() throws {
+    @MainActor
+    func testAPickedPhotoIsStoredWithoutItsMetadata() async throws {
         let original = try Data(contentsOf: Self.gpsFixture)
         let before = try Self.properties(original)
         XCTAssertNotNil(before[kCGImagePropertyGPSDictionary], "the fixture must carry GPS, or this passes vacuously")
         let (messages, id) = try store()
 
-        try ChatBackgroundWrite.store(original, conversationID: id, messages: messages)
+        try await ChatBackgroundWrite.store(original, conversationID: id, messages: messages)
 
         let stored = try XCTUnwrap(messages.chatBackground(conversationID: id), "nothing was stored")
         XCTAssertNotEqual(stored, original, "the picked file was stored as picked")
@@ -70,30 +71,34 @@ final class ChatBackgroundWriteTests: XCTestCase {
         XCTAssertEqual(try messages.snapshot(conversationID: id).chatBackground, stored)
     }
 
-    func testALargePhotoIsDownscaledToTheStoredEdge() throws {
+    @MainActor
+    func testALargePhotoIsDownscaledToTheStoredEdge() async throws {
         let (messages, id) = try store()
 
-        try ChatBackgroundWrite.store(Self.jpeg(width: 3200, height: 200), conversationID: id, messages: messages)
+        try await ChatBackgroundWrite.store(Self.jpeg(width: 3200, height: 200), conversationID: id, messages: messages)
 
         let properties = try Self.properties(XCTUnwrap(messages.chatBackground(conversationID: id)))
         XCTAssertEqual(properties[kCGImagePropertyPixelWidth] as? Int, ChatBackgroundWrite.maxPixel)
     }
 
-    func testBytesThatAreNoImageAreRefusedAndWriteNothing() throws {
+    @MainActor
+    func testBytesThatAreNoImageAreRefusedAndWriteNothing() async throws {
         let (messages, id) = try store()
 
-        XCTAssertThrowsError(
-            try ChatBackgroundWrite.store(Data("not a photo".utf8), conversationID: id, messages: messages)
-        )
-
-        XCTAssertNil(try messages.chatBackground(conversationID: id))
+        do {
+            try await ChatBackgroundWrite.store(Data("not a photo".utf8), conversationID: id, messages: messages)
+            XCTFail("an invalid photo was accepted")
+        } catch {
+            XCTAssertNil(try messages.chatBackground(conversationID: id))
+        }
     }
 
-    func testNilRestoresTheDefaultBackground() throws {
+    @MainActor
+    func testNilRestoresTheDefaultBackground() async throws {
         let (messages, id) = try store()
-        try ChatBackgroundWrite.store(Self.jpeg(width: 40, height: 30), conversationID: id, messages: messages)
+        try await ChatBackgroundWrite.store(Self.jpeg(width: 40, height: 30), conversationID: id, messages: messages)
 
-        try ChatBackgroundWrite.store(nil, conversationID: id, messages: messages)
+        try await ChatBackgroundWrite.store(nil, conversationID: id, messages: messages)
 
         XCTAssertNil(try messages.chatBackground(conversationID: id))
     }

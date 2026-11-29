@@ -193,6 +193,7 @@ final class ConversationScrollCoordinator {
 
     /// The 1 pt sentinel under the last row.
     static let bottomID = "conversation-bottom"
+
     /// MSGR-4.30-IOS: the typing row's scroll id. A re-pin scrolls it to the bottom edge before the sentinel, so the
     /// row ends wholly on screen even when the sentinel under it is not realized yet: at AccessibilityL on iOS 17.5 the
     /// row-then-sentinel follow left the last message on the edge and the row below it (measured). Scrolling to an id
@@ -255,13 +256,18 @@ extension View {
         )
     }
 
-    /// Feeds `coordinator` the list's pan gesture edges and the keyboard's will-show / will-hide / did-hide (iOS); a
-    /// no-op on macOS, where there is neither.
-    func conversationScrollSignals(_ coordinator: ConversationScrollCoordinator) -> some View {
+    /// Feeds the coordinator native pan and keyboard signals and handles long presses in the list's background.
+    func conversationScrollSignals(
+        _ coordinator: ConversationScrollCoordinator,
+        onBackgroundPress: (() -> Void)?
+    ) -> some View {
         #if os(iOS)
             background(
-                ScrollDragProbe { coordinator.dragChanged($0, distanceToBottom: $1) }
-                    .accessibilityHidden(true)
+                ScrollDragProbe(
+                    onChange: { coordinator.dragChanged($0, distanceToBottom: $1) },
+                    onBackgroundPress: onBackgroundPress
+                )
+                .accessibilityHidden(true)
             )
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                 coordinator.keyboardWillChange(showing: true)
@@ -273,7 +279,17 @@ extension View {
                 coordinator.keyboardDidHide()
             }
         #else
-            self
+            background {
+                if let onBackgroundPress {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onLongPressGesture(
+                            minimumDuration: ConversationStyle.chatBackgroundPressDuration,
+                            perform: onBackgroundPress
+                        )
+                        .accessibilityHidden(true)
+                }
+            }
         #endif
     }
 }

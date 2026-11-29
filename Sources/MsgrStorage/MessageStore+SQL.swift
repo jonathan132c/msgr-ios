@@ -314,15 +314,14 @@ extension MessageStore {
             AS peer_avatar_length
     """
 
-    /// The conversation's row, typing state and its newest `limit` messages, oldest first (timestamp, then insertion
-    /// order). Each quote author is resolved here: `peer` when the quote names the conversation's peer, `me` only when
-    /// a local OUTGOING row of this conversation has the quoted timestamp, `unknown` otherwise. The peer's picture
-    /// comes through `avatars` (a fresh, empty cache reads it directly).
+    /// The conversation row, typing state and newest `limit` messages, oldest first by timestamp and insertion.
+    /// Also resolves quote authors and reads the pictures through their caches.
     static func fetchSnapshot(
         _ db: Database,
         _ conversationID: String,
         limit: Int = conversationWindow,
-        avatars: PeerAvatarCache = PeerAvatarCache()
+        avatars: PeerAvatarCache = PeerAvatarCache(),
+        background: ChatBackgroundSnapshotCache = ChatBackgroundSnapshotCache()
     ) throws -> ConversationSnapshot? {
         guard let conversation = try fetchConversationRow(db, conversationID) else { return nil }
         let typingSince = try Int64.fetchOne(
@@ -339,6 +338,7 @@ extension MessageStore {
             throw MsgrStorageError.corruptRecord
         }
         let kind: String = conversation["kind"]
+        let photo = try background.resolve(db, conversationID, revision: conversation["chat_background_revision"])
         return try ConversationSnapshot(
             id: conversation["id"],
             title: conversation["title"],
@@ -365,20 +365,20 @@ extension MessageStore {
             username: nonBlank(conversation["peer_username"]),
             nickname: nonBlank(conversation["peer_nickname"]),
             contactName: nonBlank(conversation["peer_contact_name"]),
-            chatBackground: conversation["chat_background"]
+            chatBackground: photo
         )
     }
 
     /// The conversation's own row for the snapshot: id, title, timer, the muted flag (v19), the peer's verified /
     /// safety-number-changed flags (`IdentityTrust.changedUnverified` is 2) and, for a direct conversation, the peer's
     /// profile name, username (MSGR-18.2-IOS), nickname and address-book contact name (MSGR-18.5-IOS) — read here, so
-    /// the live observation tracks
-    /// `peer_profiles` and a fetched name reaches the contact profile without a relaunch.
+    /// the live observation tracks `peer_profiles` and a fetched name reaches the contact profile without a relaunch.
     private static func fetchConversationRow(_ db: Database, _ conversationID: String) throws -> Row? {
         try Row.fetchOne(
             db,
             sql: """
-            SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked, c.muted, c.chat_background,
+            SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked, c.muted,
+                c.chat_background_revision,
                 \(verifiedSQL) AS is_verified,
                 \(peerAvatarTokenSQL),
                 (SELECT p.name FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)

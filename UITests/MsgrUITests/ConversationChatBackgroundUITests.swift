@@ -36,6 +36,65 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         XCTAssertFalse(element(Self.choose, in: app).exists, "a bubble press opened the background option")
     }
 
+    @MainActor
+    func testBackgroundLongPressInTheTransparentBubbleCornerPresentsOption() {
+        let app = launch()
+        defer { app.terminate() }
+        openMara(in: app)
+
+        let bubble = waitFor("message-bubble-\(Self.messageID)", in: app, hittable: true, "the fixture bubble").frame
+        // Two points inside both edges is in the bubble's rectangular frame but outside its rounded lower corner.
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: bubble.minX + 2, dy: bubble.maxY - 2))
+            .press(forDuration: 1)
+        waitFor(Self.choose, in: app, hittable: true, "the transparent bubble corner opens Change chat background")
+    }
+
+    /// In a short chat the rows fill only part of the list (above them on iOS 18+, where short content is
+    /// bottom-aligned; below them on iOS 17): a press held in that empty stretch, far from every row, opens the flow.
+    @MainActor
+    func testBackgroundLongPressAwayFromTheRowsOfAShortChatPresentsOption() throws {
+        let app = launch()
+        defer { app.terminate() }
+        openMara(in: app)
+
+        try pressBackgroundAwayFromRows(in: app)
+        waitFor(Self.choose, in: app, hittable: true, "a press in the short chat's empty background opens the flow")
+    }
+
+    @MainActor
+    func testBackgroundDragDismissesKeyboardAndScrollsIntoHistory() throws {
+        let screen = ConversationScrollingScreen.open()
+        defer { screen.app.terminate() }
+        screen.showKeyboard()
+        let keyboardUp = screen.settled("before a background drag with the keyboard up")
+
+        // Start both drags in the trailing half of the list's 16 pt side padding, clear of every bubble.
+        screen.drag(
+            x: keyboardUp.list.maxX - 8,
+            from: screen.dragStartY(keyboardUp),
+            to: keyboardUp.window.maxY - 60,
+            hold: 0
+        )
+        XCTAssertTrue(screen.waitForKeyboardHidden(), "the background drag left the keyboard up")
+        let before = screen.settled("after dismissing the keyboard from the background")
+        let oldest = try XCTUnwrap(before.visible.keys.min())
+        let list = before.list
+        screen.drag(
+            x: list.maxX - 8,
+            from: list.minY + list.height * 0.2,
+            to: list.minY + list.height * 0.9,
+            hold: 0.3
+        )
+
+        if case let .failure(last) = screen.waitForLayout(timeout: UIWait.standard, until: { layout in
+            layout.visible.keys.contains { $0 < oldest }
+        }) {
+            XCTFail("the drag on uncovered background never reached older messages: \(last)")
+        }
+        XCTAssertFalse(element(Self.choose, in: screen.app).exists, "dragging opened the background option")
+    }
+
     // MARK: - AC2
 
     @MainActor
@@ -105,19 +164,18 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         waitForAbsence(Self.image, in: app, "Remove restores the default background")
         waitFor("conversation-messages", in: app, "the message list stays on screen")
     }
+}
 
-    // MARK: - Steps
-
-    @MainActor
-    private func launch(extra: [String] = []) -> XCUIApplication {
+@MainActor
+private extension ConversationChatBackgroundUITests {
+    func launch(extra: [String] = []) -> XCUIApplication {
         MsgrLaunch.app(
             arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation", Self.pick]
                 + extra
         )
     }
 
-    @MainActor
-    private func openMara(in app: XCUIApplication, waitForBubble: Bool = true) {
+    func openMara(in app: XCUIApplication, waitForBubble: Bool = true) {
         waitFor("chat-row-mara-okafor", in: app, hittable: true, "Mara's chat row").tap()
         waitFor("conversation-title", in: app, "the conversation")
         if waitForBubble {
@@ -125,14 +183,12 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         }
     }
 
-    @MainActor
-    private func goBackToChats(in app: XCUIApplication) {
+    func goBackToChats(in app: XCUIApplication) {
         waitFor("conversation-back", in: app, hittable: true, "Back to chats").tap()
         waitForAbsence("conversation-title", in: app, "the chat list")
     }
 
-    @MainActor
-    private func waitForTitle(_ title: String, in app: XCUIApplication) {
+    func waitForTitle(_ title: String, in app: XCUIApplication) {
         let titled = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == true AND label == %@", title),
             object: element("conversation-title", in: app)
@@ -142,8 +198,7 @@ final class ConversationChatBackgroundUITests: XCTestCase {
 
     /// Holds a press in the list beside the fixture bubble, on the side its row leaves empty: the background, not the
     /// bubble.
-    @MainActor
-    private func pressBackgroundBesideBubble(in app: XCUIApplication) {
+    func pressBackgroundBesideBubble(in app: XCUIApplication) {
         let list = waitFor("conversation-messages", in: app, "the message list").frame
         let bubble = waitFor("message-bubble-\(Self.messageID)", in: app, hittable: true, "the fixture bubble").frame
         let leading = bubble.minX - list.minX
@@ -155,8 +210,27 @@ final class ConversationChatBackgroundUITests: XCTestCase {
             .press(forDuration: 1)
     }
 
-    @MainActor
-    private func openFlowFromOverflow(in app: XCUIApplication) {
+    /// Holds a press in the middle of the list's stretch that no row reaches — above the rows or below them, whichever
+    /// is larger — so the press lands on the background only.
+    func pressBackgroundAwayFromRows(in app: XCUIApplication) throws {
+        let snapshot = try XCTUnwrap(ConversationTree.messageList(in: app))
+        let list = snapshot.frame
+        let rows = ConversationTree.nodes(snapshot)
+            .filter { $0.identifier.hasPrefix("message-") || $0.identifier == "conversation-typing" }
+            .map(\.frame)
+            .filter { !$0.isEmpty && $0.intersects(list) }
+        let top = try XCTUnwrap(rows.map(\.minY).min())
+        let bottom = try XCTUnwrap(rows.map(\.maxY).max())
+        let above = top - list.minY
+        let below = list.maxY - bottom
+        XCTAssertGreaterThan(max(above, below), 88, "the short chat's rows leave no empty background in the list")
+        let y = above > below ? list.minY + above / 2 : bottom + below / 2
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: list.midX, dy: y))
+            .press(forDuration: 1)
+    }
+
+    func openFlowFromOverflow(in app: XCUIApplication) {
         // The Menu's own control shares this element's frame, so XCUITest resolves the hit point to that inner button
         // and never reports the identified one hittable; a press at its centre is the press a finger makes.
         waitFor("conversation-more", in: app, "the More menu")
@@ -178,16 +252,14 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         waitFor(Self.choose, in: app, hittable: true, "the overflow entry opens the flow")
     }
 
-    @MainActor
-    private func applyBackgroundFromOverflow(in app: XCUIApplication) {
+    func applyBackgroundFromOverflow(in app: XCUIApplication) {
         openFlowFromOverflow(in: app)
         element(Self.choose, in: app).tap()
     }
 
     /// The photo is on screen and lies behind the whole message list: its frame matches the list's, so it is the
     /// list's background rather than an element somewhere on the screen.
-    @MainActor
-    private func assertBackgroundCoversTheList(in app: XCUIApplication, _ context: String) {
+    func assertBackgroundCoversTheList(in app: XCUIApplication, _ context: String) {
         let image = waitFor(Self.image, in: app, context)
         let list = waitFor("conversation-messages", in: app, "the message list").frame
         let frame = image.frame
@@ -202,8 +274,7 @@ final class ConversationChatBackgroundUITests: XCTestCase {
     // MARK: - Waits
 
     @discardableResult
-    @MainActor
-    private func waitFor(
+    func waitFor(
         _ identifier: String,
         in app: XCUIApplication,
         hittable: Bool = false,
@@ -218,8 +289,7 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         return target
     }
 
-    @MainActor
-    private func waitForAbsence(_ identifier: String, in app: XCUIApplication, _ context: String) {
+    func waitForAbsence(_ identifier: String, in app: XCUIApplication, _ context: String) {
         let gone = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == false"),
             object: element(identifier, in: app)
@@ -227,8 +297,7 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         assertCompleted([gone], in: app, context)
     }
 
-    @MainActor
-    private func assertCompleted(_ expectations: [XCTestExpectation], in app: XCUIApplication, _ context: String) {
+    func assertCompleted(_ expectations: [XCTestExpectation], in app: XCUIApplication, _ context: String) {
         let result = XCTWaiter.wait(for: expectations, timeout: UIWait.standard)
         if result != .completed {
             let tree = XCTAttachment(string: app.debugDescription)
@@ -243,8 +312,7 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         XCTAssertEqual(result, .completed, context)
     }
 
-    @MainActor
-    private func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+    func element(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 }

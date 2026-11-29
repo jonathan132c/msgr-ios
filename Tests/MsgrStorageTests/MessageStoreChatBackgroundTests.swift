@@ -127,10 +127,67 @@ final class MessageStoreChatBackgroundTests: XCTestCase {
         consumer.cancel()
         XCTAssertEqual(try store.snapshot(conversationID: id).chatBackground, Self.photo)
     }
+
+    func testLiveSnapshotReadsBackgroundOnlyWhenItChanges() async throws {
+        let database = try XCTUnwrap(database)
+        let id = try conversation()
+        let store = try messages()
+        let photo = Self.photo
+        let replacement = Data(photo.reversed())
+        try store.setChatBackground(photo, conversationID: id)
+
+        let recorder = StatementRecorder()
+        database.queue.inDatabase { db in
+            db.trace { event in
+                if case let .statement(statement) = event {
+                    recorder.record(statement.sql)
+                }
+            }
+        }
+        defer { database.queue.inDatabase { db in db.trace(nil) } }
+
+        let initial = expectation(description: "the stored background on open")
+        let message = expectation(description: "the new message alongside the same background")
+        let replaced = expectation(description: "the replacement background of the same byte length")
+        let removed = expectation(description: "the default background after removal")
+        let stream = store.conversation(id)
+        let consumer = Task {
+            for try await snapshot in stream {
+                switch snapshot.chatBackground {
+                case photo where snapshot.messages.isEmpty: initial.fulfill()
+                case photo: message.fulfill()
+                case replacement: replaced.fulfill()
+                case nil:
+                    removed.fulfill()
+                    return
+                default: break
+                }
+            }
+        }
+        defer { consumer.cancel() }
+
+        func backgroundReadCount() -> Int {
+            recorder.statements.count {
+                $0.contains("c.chat_background,") || $0.hasPrefix("SELECT chat_background FROM ")
+            }
+        }
+
+        await fulfillment(of: [initial], timeout: 5)
+        _ = try store.insertOutgoing(conversationID: id, body: "hello", quote: nil, timestamp: 1)
+        await fulfillment(of: [message], timeout: 5)
+        XCTAssertEqual(backgroundReadCount(), 1, "a new message re-read the unchanged photo")
+
+        try store.setChatBackground(replacement, conversationID: id)
+        await fulfillment(of: [replaced], timeout: 5)
+        try store.setChatBackground(nil, conversationID: id)
+        await fulfillment(of: [removed], timeout: 5)
+        consumer.cancel()
+        try await consumer.value
+        XCTAssertEqual(backgroundReadCount(), 2, "only opening and replacing a photo should read its bytes")
+    }
 }
 
-/// MSGR-29.2-IOS: `v26_chat_background` adds the nullable `conversations.chat_background` after every shipped
-/// migration; an upgraded conversation keeps its row and the default background.
+/// MSGR-29.2-IOS: upgrades keep the conversation, its default or stored background, and any existing revision.
 final class MsgrMigrationChatBackgroundTests: XCTestCase {
     private var directory: URL?
 
@@ -145,13 +202,12 @@ final class MsgrMigrationChatBackgroundTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v26_chat_background")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(2)), ["v25_reaction_notifications", "v26_chat_background"]
+            Array(MsgrMigrations.identifiers.suffix(3)),
+            ["v25_reaction_notifications", "v26_chat_background", "v27_chat_background_revision"]
         )
     }
 
-    /// Red before the migration exists: `upTo: "v26_chat_background"` names no migration.
     func testAnUpgradedConversationKeepsItsRowAndTheDefaultBackground() throws {
         let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
         try MsgrMigrations.migrator.migrate(queue, upTo: "v25_reaction_notifications")
@@ -162,15 +218,67 @@ final class MsgrMigrationChatBackgroundTests: XCTestCase {
             XCTAssertFalse(try db.columns(in: "conversations").contains { $0.name == "chat_background" })
         }
 
-        try MsgrMigrations.migrator.migrate(queue, upTo: "v26_chat_background")
+        try MsgrMigrations.migrator.migrate(queue)
 
         try queue.read { db in
             let row = try XCTUnwrap(try Row.fetchOne(db, sql: "SELECT * FROM conversations WHERE id = 'c1'"))
             XCTAssertNil(row["chat_background"] as Data?, "an upgrade must not invent a background")
+            XCTAssertNil(row["chat_background_revision"] as String?, "the default has no photo revision")
             XCTAssertEqual(row["title"] as String?, "Mara")
             XCTAssertEqual(row["muted"] as Bool?, true, "the upgrade lost the muted flag")
             let column = try XCTUnwrap(try db.columns(in: "conversations").first { $0.name == "chat_background" })
             XCTAssertFalse(column.isNotNull)
         }
+    }
+
+    func testAConversationAlreadyOnV26KeepsItsPhoto() throws {
+        let photo = Self.photo
+        let queue = try v26Database(photo: photo)
+        try MsgrMigrations.migrator.migrate(queue)
+
+        let snapshot = try queue.read { db in try MessageStore.fetchSnapshot(db, "c1") }
+        XCTAssertEqual(snapshot?.chatBackground, photo)
+    }
+
+    func testAV26DatabaseWithARevisionKeepsIt() throws {
+        let photo = Self.photo
+        let queue = try v26Database(photo: photo, revision: "existing-revision")
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.read { db in
+            let revision = try String.fetchOne(
+                db, sql: "SELECT chat_background_revision FROM conversations WHERE id = 'c1'"
+            )
+            XCTAssertEqual(revision, "existing-revision")
+            XCTAssertEqual(try MessageStore.fetchSnapshot(db, "c1")?.chatBackground, photo)
+        }
+    }
+
+    private static let photo = Data([0xFF, 0xD8, 0xFF, 0xD9])
+
+    private func v26Database(photo: Data, revision: String? = nil) throws -> DatabaseQueue {
+        let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
+        let migrator = MsgrMigrations.migrator
+        try migrator.migrate(queue, upTo: "v25_reaction_notifications")
+        try queue.write { db in
+            // Recreate the original v26 schema and record that the migration has already run.
+            try db.execute(sql: "ALTER TABLE conversations ADD COLUMN chat_background BLOB")
+            try db.execute(sql: "INSERT INTO grdb_migrations (identifier) VALUES ('v26_chat_background')")
+            try db.execute(
+                sql: """
+                INSERT INTO conversations (id, kind, recipient_aci, title, chat_background)
+                VALUES ('c1', 'direct', 'a', 'Mara', ?)
+                """,
+                arguments: [photo]
+            )
+            if let revision {
+                try db.execute(sql: "ALTER TABLE conversations ADD COLUMN chat_background_revision TEXT")
+                try db.execute(
+                    sql: "UPDATE conversations SET chat_background_revision = ? WHERE id = 'c1'",
+                    arguments: [revision]
+                )
+            }
+        }
+        return queue
     }
 }

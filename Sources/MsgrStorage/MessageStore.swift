@@ -294,15 +294,14 @@ public final class MessageStore: Sendable {
     /// read fails and `.conversationNotFound` if the conversation is gone; cancelling the consuming task stops it.
     public func conversation(_ conversationID: String) -> AsyncThrowingStream<ConversationSnapshot, any Error> {
         let avatars = database.peerAvatars
+        let background = ChatBackgroundSnapshotCache()
         let observation = ValueObservation
-            .tracking { db in try Self.fetchSnapshot(db, conversationID, avatars: avatars) }
+            .tracking { db in try Self.fetchSnapshot(db, conversationID, avatars: avatars, background: background) }
             .removeDuplicates()
-        let queue = database.queue
-        let scheduler = observationQueue
         return AsyncThrowingStream { continuation in
             let cancellable = observation.start(
-                in: queue,
-                scheduling: .async(onQueue: scheduler),
+                in: database.queue,
+                scheduling: .async(onQueue: observationQueue),
                 onError: { _ in continuation.finish(throwing: MsgrStorageError.readFailed) },
                 onChange: { snapshot in
                     if let snapshot {
