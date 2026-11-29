@@ -2,8 +2,8 @@ import Foundation
 import GRDB
 
 /// Per-contact verification (MSGR-2.7-IOS). A contact is one `name` (an aci, lowercased, as the protocol address
-/// names it) with one `identity_keys` row per device; each method below reads or writes that contact's rows in ONE
-/// write transaction, so the badge, the send block and the Verify screen's toggle never see a half-applied change.
+/// names it) with one `identity_keys` row per device. Verification writes update the contact's rows in one
+/// transaction, so the badge, the send block and the Verify screen's toggle see only committed changes.
 /// Marking verified writes only the rows holding the key the Verify screen displayed (`displayedIdentityKeySQL`).
 extension MsgrSignalProtocolStore {
     /// The key the Verify screen's safety number is computed from: the contact's lowest-device-id `identity_keys` row
@@ -14,6 +14,38 @@ extension MsgrSignalProtocolStore {
 }
 
 public extension MsgrSignalProtocolStore {
+    /// Observes the initial local set of contact ACIs and committed changes to its membership.
+    /// If the consumer falls behind, only the latest pending set is retained.
+    /// An ACI qualifies when it has at least one stored device and every stored device is verified.
+    /// Cancelling the consuming task stops observation.
+    /// A failed read ends the stream with `MsgrStorageError.readFailed`.
+    func verifiedContactACIs() -> AsyncThrowingStream<Set<String>, any Error> {
+        let observation = ValueObservation
+            .tracking { db in
+                let addresses = try String.fetchAll(
+                    db,
+                    sql: """
+                    SELECT address FROM identity_keys
+                    GROUP BY address
+                    HAVING COUNT(*) = SUM(CASE WHEN trust = ? THEN 1 ELSE 0 END)
+                    """,
+                    arguments: [IdentityTrust.verified.rawValue]
+                )
+                return Set(addresses)
+            }
+            .removeDuplicates()
+        let queue = database.queue
+        return AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let cancellable = observation.start(
+                in: queue,
+                scheduling: .async(onQueue: DispatchQueue(label: "msgr.storage.verified-contacts-observation")),
+                onError: { _ in continuation.finish(throwing: MsgrStorageError.readFailed) },
+                onChange: { addresses in continuation.yield(addresses) }
+            )
+            continuation.onTermination = { _ in cancellable.cancel() }
+        }
+    }
+
     /// The contact's aggregate trust: `.changedUnverified` when any device row is, else `.verified` when every row
     /// is, else `.trustedOnFirstUse`; nil when no key is stored for `name`.
     func contactTrust(forName name: String) throws -> IdentityTrust? {
