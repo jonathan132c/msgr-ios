@@ -324,6 +324,8 @@ public struct ConversationPresenter: Sendable {
     /// The presentation shared by provisional sends and stored text rows.
     static func enlargedEmojiCount(in body: String) -> Int? {
         var count = 0
+        // Two emoji can have any amount of whitespace between them. A fixed scan limit could miss
+        // a letter anywhere in that gap, which would make the whole body regular text.
         for character in body where !character.unicodeScalars.allSatisfy(\.properties.isWhitespace) {
             guard count < 2, EmojiGrapheme.isEmoji(character) else { return nil }
             count += 1
