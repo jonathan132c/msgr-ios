@@ -1,5 +1,6 @@
 """Pin the lane's actual commands to the complete Makefile gate, including native isolation."""
 import json
+import runpy
 import shlex
 import subprocess
 import unittest
@@ -43,6 +44,39 @@ class GatePlan(unittest.TestCase):
         result = native[1][native[1].index('-resultBundlePath') + 1]
         prepare = subprocess.check_output(['make', '-n', 'uitest-prepare'], cwd=ROOT, text=True)
         self.assertIn("rm -rf '" + result + "'", prepare)
+
+
+class UIPolicySelectionTests(unittest.TestCase):
+    """The two shared launch paths also exercise behavior outside the Appearance suites."""
+
+    def setUp(self):
+        self.select = runpy.run_path(str(ROOT / 'scripts/ci/ui-tests.py'))['select']
+        self.policy = json.loads((ROOT / 'scripts/ci/ui-policy.json').read_text())
+        self.mandatory = set(self.policy['smoke'] + self.policy['always'])
+
+    def assert_appearance_selection(self, path, *additional):
+        selection = self.select(ROOT, self.policy, [('M', path)], 'focused')
+        self.assertEqual(selection['mode'], 'focused')
+        self.assertNotIn(path, {gap['path'] for gap in selection['coverageGaps']})
+        self.assertCountEqual(selection['selected'], self.mandatory | {
+            'MsgrUITests/AppearanceSettingUITests',
+            'MsgrUITests/AppearanceUITests',
+            'MsgrUITests/AppearanceWalkthroughUITests',
+            *additional,
+        })
+
+    def test_shell_appearance_also_checks_the_chat_palette(self):
+        self.assert_appearance_selection(
+            'Sources/MsgrAppShell/ShellView+Appearance.swift',
+            'MsgrUITests/ChatListUITests/testTokensOnScreenTitleSearchSelectedChipAndFab')
+
+    def test_attachment_pick_also_checks_the_reduce_motion_override(self):
+        self.assert_appearance_selection(
+            'Sources/MsgrAppShell/UITestLaunchMode+AttachmentPick.swift',
+            'MsgrUITests/ChatListTypingUITests/testUnderReduceMotionTheDotsStayStillForTwoSeconds')
+
+    def test_appearance_settings_keeps_appearance_selection(self):
+        self.assert_appearance_selection('Sources/MsgrAppShell/SettingsTab+Appearance.swift')
 
 
 if __name__ == '__main__':

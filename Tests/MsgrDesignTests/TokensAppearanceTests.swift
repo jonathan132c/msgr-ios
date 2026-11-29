@@ -123,6 +123,26 @@ final class TokensAppearanceTests: XCTestCase {
         }
     }
 
+    func testLightControlsMeetFourAndAHalfToOneOnTheirDrawnSurfaces() {
+        let viewedRing = MsgrColor.timerInactiveRing.opacity(MsgrStoryMetric.viewedOpacity)
+        let pairs: [Legibility] = [
+            Legibility("Incoming voice waveform", MsgrColor.waveformRest, on: MsgrColor.surface2),
+            Legibility("Timer row radio", MsgrColor.timerInactiveRing, on: MsgrColor.surface),
+            Legibility("Story audience radio", MsgrColor.timerInactiveRing, on: MsgrColor.surface),
+            Legibility("Story list editor radio", MsgrColor.timerInactiveRing, on: MsgrColor.surface),
+            Legibility("Add Members checkbox", MsgrColor.timerInactiveRing, on: MsgrColor.background),
+            Legibility("My Story avatar ring", MsgrColor.timerInactiveRing, on: MsgrColor.surface),
+            Legibility("Viewed story avatar ring", viewedRing, on: MsgrColor.background),
+            Legibility("Chat folder reorder handle", MsgrColor.reorderHandle, on: MsgrColor.surface),
+            Legibility("In-app banner handle", MsgrColor.reorderHandle, on: MsgrColor.surface),
+        ]
+        for pair in pairs {
+            let foreground = Self.composite(pair.foreground, over: pair.background, .light)
+            let background = Self.hex(pair.background, .light)
+            XCTAssertGreaterThanOrEqual(Self.contrast(foreground, background), 4.5, pair.name)
+        }
+    }
+
     /// The outgoing bubble's quote block and link-preview card lay the translucent `quoteOnAccent` over the accent
     /// fade; the quote text (`onAccent`) and the preview host (`onAccentMuted`) drawn on that blend stay legible at
     /// both ends of the fade (MSGR-27.7-IOS), in light mode and in dark.
@@ -187,13 +207,13 @@ final class TokensAppearanceTests: XCTestCase {
         Variant("text", MsgrColor.text, light: 0x0F1315, dark: 0xEEF1EC),
         Variant("muted", MsgrColor.muted, light: 0x5C6767, dark: 0x9BA7A6),
         Variant("warn", MsgrColor.warn, light: 0xB23B1A, dark: 0xFFB199),
-        Variant("waveformRest", MsgrColor.waveformRest, light: 0xB3BCBC, dark: 0x4A565B),
+        Variant("waveformRest", MsgrColor.waveformRest, light: 0x5C6767, dark: 0x4A565B),
         Variant("warnSurface", MsgrColor.warnSurface, light: 0xFBE6DE, dark: 0x2A1A14),
         Variant("timerSelectedFill", MsgrColor.timerSelectedFill, light: 0xE1EFFC, dark: 0x14263A),
-        Variant("timerInactiveRing", MsgrColor.timerInactiveRing, light: 0xA0AAAA, dark: 0x4A565B),
+        Variant("timerInactiveRing", MsgrColor.timerInactiveRing, light: 0x465152, dark: 0x4A565B),
         Variant("dangerSurface", MsgrColor.dangerSurface, light: 0xF8DACF, dark: 0x3A1F18),
         Variant("onWarn", MsgrColor.onWarn, light: 0xFFFFFF, dark: 0x2A120A),
-        Variant("reorderHandle", MsgrColor.reorderHandle, light: 0xA0AAAA, dark: 0x4A565B),
+        Variant("reorderHandle", MsgrColor.reorderHandle, light: 0x5C6767, dark: 0x4A565B),
     ]
 
     /// MSGR-27.7-IOS: DesignSystem.dc.html's `--accent*` / `--on-accent*` custom properties, dark and light.
