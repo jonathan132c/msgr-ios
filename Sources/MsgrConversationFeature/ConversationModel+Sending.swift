@@ -48,6 +48,7 @@ extension ConversationModel {
             id: id,
             kind: .outgoing,
             text: body,
+            enlargedEmojiCount: ConversationPresenter.enlargedEmojiCount(in: body),
             caption: ConversationPresenter.statusLine(time: presenter.time(timestamp), status: nil),
             quoteAuthor: quote?.author,
             quoteText: quote?.text,
