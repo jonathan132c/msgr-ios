@@ -1,5 +1,6 @@
 """Pin the lane's actual commands to the complete Makefile gate, including native isolation."""
 import json
+import runpy
 import shlex
 import subprocess
 import unittest
@@ -43,6 +44,39 @@ class GatePlan(unittest.TestCase):
         result = native[1][native[1].index('-resultBundlePath') + 1]
         prepare = subprocess.check_output(['make', '-n', 'uitest-prepare'], cwd=ROOT, text=True)
         self.assertIn("rm -rf '" + result + "'", prepare)
+
+
+class UIPolicySelectionTests(unittest.TestCase):
+    """Focused runs defer shared launch changes and still select suites for the Appearance setting."""
+
+    def setUp(self):
+        self.select = runpy.run_path(str(ROOT / 'scripts/ci/ui-tests.py'))['select']
+        self.policy = json.loads((ROOT / 'scripts/ci/ui-policy.json').read_text())
+        self.mandatory = set(self.policy['smoke'] + self.policy['always'])
+
+    def assert_shared_gap(self, path):
+        selection = self.select(ROOT, self.policy, [('M', path)], 'focused')
+        self.assertEqual(selection['mode'], 'focused')
+        self.assertTrue(selection['fullSuitePending'])
+        self.assertIn({'reason': 'unmapped-or-shared', 'path': path}, selection['coverageGaps'])
+        self.assertCountEqual(selection['selected'], self.mandatory)
+
+    def test_shell_appearance_path_reports_shared_gap(self):
+        self.assert_shared_gap('Sources/MsgrAppShell/ShellView+Appearance.swift')
+
+    def test_attachment_pick_path_reports_shared_gap(self):
+        self.assert_shared_gap('Sources/MsgrAppShell/UITestLaunchMode+AttachmentPick.swift')
+
+    def test_appearance_settings_keeps_appearance_selection(self):
+        path = 'Sources/MsgrAppShell/SettingsTab+Appearance.swift'
+        selection = self.select(ROOT, self.policy, [('M', path)], 'focused')
+        self.assertEqual(selection['mode'], 'focused')
+        self.assertNotIn(path, {gap['path'] for gap in selection['coverageGaps']})
+        self.assertCountEqual(selection['selected'], self.mandatory | {
+            'MsgrUITests/AppearanceSettingUITests',
+            'MsgrUITests/AppearanceUITests',
+            'MsgrUITests/AppearanceWalkthroughUITests',
+        })
 
 
 if __name__ == '__main__':
