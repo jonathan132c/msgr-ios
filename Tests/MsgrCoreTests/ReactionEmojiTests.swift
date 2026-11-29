@@ -54,6 +54,13 @@ final class ReactionEmojiTests: XCTestCase {
         }
     }
 
+    func testZWJLookupIncludesBothEndsOfTheTableAndItsLongestSequence() {
+        for emoji: Character in ["⛓‍💥", "🫱🏿‍🫲🏾", "👨🏻‍❤️‍💋‍👨🏻"] {
+            XCTAssertTrue(EmojiGrapheme.isEmoji(emoji), String(emoji))
+        }
+        XCTAssertFalse(EmojiGrapheme.isEmoji("👨🏻‍❤️‍💋‍👨🏻‍👩"))
+    }
+
     func testReactionByteLimitIncludesAnEmojiOfExactly64Bytes() {
         let atLimit = String(repeating: "👩\u{200D}", count: 8) + "👩🏽"
         XCTAssertEqual(atLimit.count, 1)

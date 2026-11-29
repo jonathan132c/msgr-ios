@@ -47,7 +47,7 @@ package enum EmojiGrapheme {
         // Only an emoji selector and a skin tone can occur between the first base and its joiner.
         let separator = scalars.dropFirst().prefix(3).first { $0.value != 0xFE0F && !$0.properties.isEmojiModifier }
         if separator?.value == 0x200D {
-            return EmojiZWJSequences.supported.contains(String(character))
+            return EmojiZWJSequences.contains(character)
         }
         let startsWithBlackFlag = scalars.first?.value == 0x1F3F4
         if startsWithBlackFlag, subdivisionFlags.contains(where: { scalars.elementsEqual($0.unicodeScalars) }) {

@@ -14,16 +14,16 @@ final class EmojiMessageRowRenderTests: XCTestCase {
     )
 
     func testOneAndTwoEmojiDrawAtDoubleSizeWithoutFill() throws {
-        let backdrop = try backdropPixel()
         let thumb = "👍🏽"
         let familyAndThumb = "👨‍👩‍👧‍👦👍🏽"
         let faceInClouds = "😶\u{200D}🌫"
-        let largeThumb = try bodyReference(thumb, multiplier: 2, includesFamily: false)
+        let largeThumb = try bodyReference(thumb, multiplier: 2).emojiBounds()
         let captionHeight = try Raster(Text(verbatim: "14:02").font(ConversationStyle.statusFont)).height
         for body in [thumb, familyAndThumb, faceInClouds, faceInClouds + thumb] {
             let includesFamily = body == familyAndThumb
-            let large = try bodyReference(body, multiplier: 2, includesFamily: includesFamily)
-            let regular = try bodyReference(body, multiplier: 1, includesFamily: includesFamily)
+            let reference = try bodyReference(body, multiplier: 2)
+            let large = try reference.emojiBounds(includesFamily: includesFamily)
+            let regular = try bodyReference(body, multiplier: 1).emojiBounds(includesFamily: includesFamily)
             XCTAssertGreaterThan(large.height, regular.height + 2)
             if includesFamily {
                 XCTAssertGreaterThan(large.width, largeThumb.width + 2, "The reference must capture both glyphs")
@@ -36,7 +36,7 @@ final class EmojiMessageRowRenderTests: XCTestCase {
                 let ink = try image.emojiBounds(in: 0 ..< captionTop, includesFamily: includesFamily)
                 XCTAssertEqual(ink.height, large.height, accuracy: 2, "\(direction) \(body) emoji ink height")
                 XCTAssertEqual(ink.width, large.width, accuracy: 2, "\(direction) \(body) emoji ink width")
-                assertNoFill(image, beside: ink, backdrop: backdrop, label: "\(direction) \(body)")
+                assertNoFill(image, ink: ink, reference: reference, referenceInk: large, label: "\(direction) \(body)")
             }
         }
     }
@@ -44,7 +44,7 @@ final class EmojiMessageRowRenderTests: XCTestCase {
     func testThreeOrMoreEmojiAndMixedTextKeepRegularBubbles() throws {
         let backdrop = try backdropPixel()
         for body in ["👍🏽👍🏽👍🏽", "👍🏽👍🏽👍🏽👍🏽", "👍🏽 hi", "👍\u{200D}©", "👍🇦🇦"] {
-            let regular = try bodyReference(body, multiplier: 1)
+            let regular = try bodyReference(body, multiplier: 1).emojiBounds()
             for direction in [MessageDirection.incoming, .outgoing] {
                 let image = try snapshot(row(body, direction))
                 let ink = try image.emojiBounds()
@@ -88,7 +88,8 @@ final class EmojiMessageRowRenderTests: XCTestCase {
         let pose = MessageMotion.pose(.send, elapsed: 0.1, reduced: false)
         let entrance = try XCTUnwrap(MessageEntranceModifier.look(.send, pose: pose))
         for scheme in [ColorScheme.light, .dark] {
-            let backdrop = try backdropPixel(scheme: scheme)
+            let body = try bodyReference(message.text, multiplier: 2, scheme: scheme)
+            let bodyInk = try body.emojiBounds()
             let reference = try Raster(
                 Text(verbatim: expected).font(ConversationStyle.statusFont)
                     .foregroundStyle(ConversationStyle.incomingTime).padding(2), scheme: scheme
@@ -98,7 +99,7 @@ final class EmojiMessageRowRenderTests: XCTestCase {
                 let label = "\(message.kind) \(scheme), entrance \(look != nil), \(expected)"
                 let image = try snapshot(message, scheme: scheme, entrance: look)
                 let emoji = try image.emojiBounds()
-                assertNoFill(image, beside: emoji, backdrop: backdrop, label: label)
+                assertNoFill(image, ink: emoji, reference: body, referenceInk: bodyInk, label: label)
                 let bottom = message.kind == .incoming
                     ? ConversationStyle.incomingVerticalPadding : ConversationStyle.outgoingBottomPadding
                 let captionTop = image.height - Int(bottom * Raster.scale) - reference.height
@@ -110,14 +111,25 @@ final class EmojiMessageRowRenderTests: XCTestCase {
         }
     }
 
-    private func assertNoFill(_ image: Raster, beside ink: CGRect, backdrop: Raster.Pixel, label: String) {
-        let y = Int(ink.midY)
-        for x in [Int(ink.minX) - 6, Int(ink.maxX) + 6] {
-            guard (0 ..< image.width).contains(x) else {
-                XCTFail("\(label) padding sample (\(x), \(y)) is outside the row")
-                continue
+    private func assertNoFill(_ image: Raster, ink: CGRect, reference: Raster, referenceInk: CGRect, label: String) {
+        let backdrop = reference.pixel(0, 0)
+        let dx = Int(ink.minX - referenceInk.minX)
+        let dy = Int(ink.minY - referenceInk.minY)
+        guard dx >= 0, dy >= 0, dx + reference.width <= image.width, dy + reference.height <= image.height else {
+            return XCTFail("\(label) the padded reference falls outside the row")
+        }
+        // Align the padded standalone glyphs to the row. Check the exposed surface between and around the glyphs.
+        for y in 1 ..< reference.height - 1 {
+            for x in 1 ..< reference.width - 1 where image.pixel(x + dx, y + dy).distance(to: backdrop) > 2 {
+                // Allow a pixel of antialiasing at the reference glyph's edge.
+                let touchesGlyph = (y - 1 ... y + 1).contains { row in
+                    (x - 1 ... x + 1).contains { reference.pixel($0, row).distance(to: backdrop) > 2 }
+                }
+                if !touchesGlyph {
+                    XCTFail("\(label) unexpected fill at (\(x + dx), \(y + dy))")
+                    return
+                }
             }
-            XCTAssertEqual(image.pixel(x, y), backdrop, "\(label) padding at (\(x), \(y))")
         }
     }
 
@@ -146,9 +158,9 @@ final class EmojiMessageRowRenderTests: XCTestCase {
         )
     }
 
-    private func bodyReference(_ body: String, multiplier: CGFloat, includesFamily: Bool = false) throws -> CGRect {
+    private func bodyReference(_ body: String, multiplier: CGFloat, scheme: ColorScheme = .light) throws -> Raster {
         let font = MsgrFont.scaled(MsgrFont.bodyRegular, size: ConversationStyle.bodySize * multiplier)
-        return try Raster(Text(verbatim: body).font(font).padding(4)).emojiBounds(includesFamily: includesFamily)
+        return try Raster(Text(verbatim: body).font(font).padding(4), scheme: scheme)
     }
 }
 
