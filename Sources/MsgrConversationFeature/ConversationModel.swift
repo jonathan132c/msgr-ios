@@ -84,6 +84,7 @@ public final class ConversationModel {
     public internal(set) var chatBackground: Data?
     /// Whether the change-chat-background flow is up (opened by a background long-press or the overflow menu).
     public var isChatBackgroundFlowPresented = false
+    @ObservationIgnored let chatBackgroundChanges: ChatBackgroundChanges
 
     // MARK: Message motion (MSGR-21.2-IOS, `ConversationModel+Motion`)
 
@@ -204,9 +205,11 @@ public final class ConversationModel {
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        typing: (any ConversationTypingObserving)? = nil
+        typing: (any ConversationTypingObserving)? = nil,
+        chatBackgroundChanges: ChatBackgroundChanges = ChatBackgroundChanges()
     ) {
         self.conversationID = conversationID
+        self.chatBackgroundChanges = chatBackgroundChanges
         typingSource = typing
         self.makeStore = makeStore
         self.messaging = messaging

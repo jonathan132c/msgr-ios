@@ -30,6 +30,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
 
     /// MSGR-29.2-IOS: arms the next `setChatBackground` (RecordingMessaging+ChatBackground) to throw.
     let chatBackgroundFailure = OneShotFailure()
+    let chatBackgroundWriteGate = ChatBackgroundWriteGate()
 
     /// MSGR-18.5-IOS: makes the next `setNickname` record its call, then throw.
     private var failNextNickname = false

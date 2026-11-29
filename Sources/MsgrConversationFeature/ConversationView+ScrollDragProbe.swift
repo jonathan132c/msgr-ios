@@ -74,10 +74,20 @@
             }
 
             func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-                guard let scrollView, scrollView.bounds.contains(touch.location(in: scrollView)) else {
-                    return false
-                }
-                return !ChatBackgroundBubbleBounds.containsTouch(touch, in: scrollView)
+                guard let scrollView else { return false }
+                // Reject a touch on a bubble even if the row moves or disappears before the hold is recognized.
+                return isBackground(touch.location(in: scrollView), in: scrollView)
+            }
+
+            override func gestureRecognizerShouldBegin(_ press: UIGestureRecognizer) -> Bool {
+                guard super.gestureRecognizerShouldBegin(press), let scrollView else { return false }
+                let panState = scrollView.panGestureRecognizer.state
+                guard panState == .possible || panState == .failed else { return false }
+                return isBackground(press.location(in: scrollView), in: scrollView)
+            }
+
+            private func isBackground(_ point: CGPoint, in scrollView: UIScrollView) -> Bool {
+                scrollView.bounds.contains(point) && !ChatBackgroundBubbleBounds.containsPoint(point, in: scrollView)
             }
 
             func gestureRecognizer(
@@ -88,10 +98,9 @@
             }
 
             @objc private func backgroundPressed(_ press: UILongPressGestureRecognizer) {
-                guard press.state == .began, let pan = scrollView?.panGestureRecognizer,
-                      pan.state == .possible || pan.state == .failed
-                else { return }
-                onBackgroundPress?()
+                if press.state == .began {
+                    onBackgroundPress?()
+                }
             }
 
             private func enclosingScrollView() -> UIScrollView? {

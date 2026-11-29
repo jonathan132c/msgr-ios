@@ -39,9 +39,7 @@ struct ChatBackgroundFlow: ViewModifier {
             .onChange(of: pickedItem) { _, item in
                 guard let item else { return }
                 pickedItem = nil
-                Task {
-                    await model.loadChatBackground { try await item.loadTransferable(type: Data.self) }
-                }
+                model.loadChatBackground { try await item.loadTransferable(type: Data.self) }
             }
         #endif
     }

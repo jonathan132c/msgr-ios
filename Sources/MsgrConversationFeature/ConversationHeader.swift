@@ -22,8 +22,7 @@ struct ConversationHeader: View {
     var onVoiceCall: (() -> Void)?
     /// Video call (MSGR-8.4-IOS); nil (the button disabled) exactly where Voice call is.
     var onVideoCall: (() -> Void)?
-    /// Change chat background (MSGR-29.2-IOS), offered in the More menu; nil (not offered) in a pending request or a
-    /// blocked chat.
+    /// The More menu's local Change chat background action (MSGR-29.2-IOS).
     var onChangeBackground: (() -> Void)?
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).

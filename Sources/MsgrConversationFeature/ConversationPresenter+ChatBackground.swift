@@ -6,6 +6,6 @@ public extension ConversationPresenter {
     static let chooseChatBackgroundTitle = "Choose photo"
     /// Restores the default background; offered only while a photo is set.
     static let removeChatBackgroundTitle = "Remove photo"
-    /// The drawn photo's VoiceOver label.
+    /// Label for the decoded-photo marker in UI-test launches.
     static let chatBackgroundLabel = "Chat background"
 }

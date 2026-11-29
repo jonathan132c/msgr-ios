@@ -14,6 +14,20 @@ extension RecordingMessaging {
         if fails {
             throw SendFailed()
         }
+        await chatBackgroundWriteGate.waitIfHeld(imageData)
+    }
+}
+
+actor ChatBackgroundWriteGate {
+    private var held: (photo: Data, release: AsyncStream<Void>)?
+
+    func hold(_ photo: Data, until release: AsyncStream<Void>) {
+        held = (photo, release)
+    }
+
+    func waitIfHeld(_ photo: Data?) async {
+        guard let held, photo == held.photo else { return }
+        for await _ in held.release {}
     }
 }
 

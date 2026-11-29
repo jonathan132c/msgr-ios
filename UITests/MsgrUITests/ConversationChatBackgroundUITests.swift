@@ -50,6 +50,20 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         waitFor(Self.choose, in: app, hittable: true, "the transparent bubble corner opens Change chat background")
     }
 
+    @MainActor
+    func testAHoldThatStartsInsideTheBubbleAndDriftsIntoTheGutterDoesNotOpenBackgroundOptions() {
+        let app = launch()
+        defer { app.terminate() }
+        openMara(in: app)
+
+        let bubble = waitFor("message-bubble-\(Self.messageID)", in: app, hittable: true, "the fixture bubble").frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let start = origin.withOffset(CGVector(dx: bubble.minX + 4, dy: bubble.midY))
+        let gutter = origin.withOffset(CGVector(dx: bubble.minX - 3, dy: bubble.midY))
+        start.press(forDuration: 0.05, thenDragTo: gutter, withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssertFalse(element(Self.choose, in: app).waitForExistence(timeout: 1))
+    }
+
     /// In a short chat the rows fill only part of the list (above them on iOS 18+, where short content is
     /// bottom-aligned; below them on iOS 17): a press held in that empty stretch, far from every row, opens the flow.
     @MainActor

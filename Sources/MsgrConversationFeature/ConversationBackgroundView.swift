@@ -6,7 +6,7 @@ import SwiftUI
 
 /// The conversation's background photo (MSGR-29.2-IOS), cropped to fill the message list without taking touches.
 /// ImageIO decodes the stored JPEG off the main actor. The view holds one decoded image and leaves malformed photos
-/// at the default background. The photo reads as one "Chat background" accessibility element.
+/// at the default background. The photo is decorative.
 struct ConversationBackgroundView: View {
     let photo: Data
     @State private var image: CGImage?
@@ -22,9 +22,10 @@ struct ConversationBackgroundView: View {
                 }
             }
             .clipped()
-            // The accessibility element follows the viewport's frame, which the photo may overflow.
+        #if DEBUG
+            // Test marker follows the viewport's frame, which the photo may overflow.
             .overlay {
-                if image != nil {
+                if image != nil, ChatBackgroundUITestPick.photo != nil {
                     Color.clear
                         .accessibilityElement()
                         .accessibilityLabel(ConversationPresenter.chatBackgroundLabel)
@@ -32,6 +33,7 @@ struct ConversationBackgroundView: View {
                         .accessibilityIdentifier(ConversationStyle.chatBackgroundIdentifier)
                 }
             }
+        #endif
             .allowsHitTesting(false)
             .task(id: photo) {
                 await decodePhoto()
@@ -40,7 +42,6 @@ struct ConversationBackgroundView: View {
 
     private func decodePhoto() async {
         guard !Task.isCancelled else { return }
-        image = nil
         let photo = photo
         let decode = Task.detached(priority: .userInitiated) { () -> CGImage? in
             guard !Task.isCancelled else { return nil }
@@ -100,6 +101,7 @@ extension View {
 #if os(iOS)
     /// Marks a realized bubble's hit shape for the background hold, before the row adds any spacers.
     struct ChatBackgroundBubbleBounds: UIViewRepresentable {
+        private static let realizedMarkers = NSHashTable<Marker>.weakObjects()
         let shape: any Shape
 
         func makeUIView(context _: Context) -> Marker {
@@ -114,17 +116,36 @@ extension View {
             view.mirrorsHorizontally = shape.layoutDirectionBehavior == .mirrors(in: layoutDirection)
         }
 
-        static func containsTouch(_ touch: UITouch, in view: UIView) -> Bool {
-            guard !view.isHidden else { return false }
-            if let marker = view as? Marker {
-                return marker.contains(touch.location(in: marker))
+        static func containsPoint(_ point: CGPoint, in scrollView: UIScrollView) -> Bool {
+            guard let window = scrollView.window else { return false }
+            return realizedMarkers.allObjects.contains { marker in
+                guard marker.window === window, marker.contains(marker.convert(point, from: scrollView)) else {
+                    return false
+                }
+                // Only walk ancestors for a shape hit. Other lists and hidden branches cannot claim this touch.
+                var view: UIView? = marker
+                while let candidate = view, !candidate.isHidden {
+                    if candidate === scrollView {
+                        return true
+                    }
+                    view = candidate.superview
+                }
+                return false
             }
-            return view.subviews.contains { containsTouch(touch, in: $0) }
         }
 
         final class Marker: UIView {
             var shape: any Shape = Rectangle()
             var mirrorsHorizontally = false
+
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                if window == nil {
+                    ChatBackgroundBubbleBounds.realizedMarkers.remove(self)
+                } else {
+                    ChatBackgroundBubbleBounds.realizedMarkers.add(self)
+                }
+            }
 
             func contains(_ point: CGPoint) -> Bool {
                 guard bounds.contains(point) else { return false }
