@@ -163,14 +163,15 @@ final class MsgrMigrationMutedTests: XCTestCase {
         // MSGR-23.17-IOS's v24_own_stories follows it.
         // MSGR-19.5-IOS's v25_reaction_notifications follows that.
         // MSGR-29.2-IOS's chat background migrations follow that.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v27_chat_background_revision")
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v28_chat_background_index")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(15)),
+            Array(MsgrMigrations.identifiers.suffix(16)),
             [
                 "v17_onboarding", "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
                 "v21_in_app_sounds", "v21_backup_paid_media", "v21_stories", "v22_story_replies", "v23_story_lists",
                 "v21_notification_lookup", "v24_own_stories", "v25_reaction_notifications", "v26_chat_background",
                 "v27_chat_background_revision",
+                "v28_chat_background_index",
             ]
         )
     }

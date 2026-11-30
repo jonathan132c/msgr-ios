@@ -61,6 +61,10 @@ public struct ConversationView: View {
                 onVideoCall: model.videoCallAction,
                 onChangeBackground: model.chatBackgroundAction
             )
+            if model.isChatBackgroundLoading {
+                ProgressView("Applying chat background…")
+                    .font(ConversationStyle.captionFont)
+            }
             pinnedAndMessages
             ComposerView(model: model)
         }
@@ -339,7 +343,7 @@ private extension ConversationView {
             .padding(.top, ConversationStyle.listTopPadding)
             .padding(.horizontal, ConversationStyle.listHorizontalPadding)
             .padding(.bottom, ConversationStyle.listBottomPadding)
-            .conversationScrollSignals(scrolling, onBackgroundPress: model.chatBackgroundAction)
+            .conversationScrollSignals(scrolling, onBackgroundPress: model.presentChatBackgroundFlow)
         }
         .conversationSentinelViewport(scrolling)
         .conversationShortContentAlignment()

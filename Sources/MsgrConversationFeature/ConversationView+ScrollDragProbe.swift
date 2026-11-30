@@ -103,17 +103,6 @@
                 }
             }
 
-            private func enclosingScrollView() -> UIScrollView? {
-                var ancestor = superview
-                while let candidate = ancestor {
-                    if let scrollView = candidate as? UIScrollView {
-                        return scrollView
-                    }
-                    ancestor = candidate.superview
-                }
-                return nil
-            }
-
             @objc private func panChanged(_ pan: UIPanGestureRecognizer) {
                 switch pan.state {
                 case .began:
@@ -133,6 +122,19 @@
                     - scrollView.adjustedContentInset.bottom
                 return scrollView.contentSize.height - ConversationStyle.listBottomPadding - visibleBottom
             }
+        }
+    }
+
+    extension UIView {
+        func enclosingScrollView() -> UIScrollView? {
+            var ancestor = superview
+            while let candidate = ancestor {
+                if let scrollView = candidate as? UIScrollView {
+                    return scrollView
+                }
+                ancestor = candidate.superview
+            }
+            return nil
         }
     }
 #endif

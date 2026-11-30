@@ -15,7 +15,7 @@ enum ChatBackgroundWrite {
     private static let queue = DispatchQueue(label: "msgr.chat-background.write", qos: .userInitiated)
 
     static func store(
-        _ imageData: Data?,
+        _ photoURL: URL?,
         conversationID: String,
         messages: MessageStore,
         isolation: isolated (any Actor)? = #isolation
@@ -23,7 +23,9 @@ enum ChatBackgroundWrite {
         try await withCheckedThrowingContinuation(isolation: isolation) { continuation in
             queue.async {
                 continuation.resume(with: Result {
-                    let stripped = try imageData.map { try ImageMetadataStripper.strip($0, maxPixel: maxPixel).data }
+                    let stripped = try photoURL.map {
+                        try ImageMetadataStripper.strip(at: $0, maxPixel: maxPixel).data
+                    }
                     try messages.setChatBackground(stripped, conversationID: conversationID)
                 })
             }

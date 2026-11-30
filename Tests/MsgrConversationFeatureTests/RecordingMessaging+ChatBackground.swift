@@ -8,7 +8,8 @@ extension RecordingMessaging {
         chatBackgroundFailure.arm()
     }
 
-    func setChatBackground(conversationID: String, imageData: Data?) async throws {
+    func setChatBackground(conversationID: String, photoURL: URL?) async throws {
+        let imageData = try photoURL.map { try Data(contentsOf: $0) }
         let fails = chatBackgroundFailure.take()
         record(.setChatBackground(conversationID: conversationID, imageData: imageData))
         if fails {

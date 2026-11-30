@@ -101,7 +101,7 @@ extension View {
 #if os(iOS)
     /// Marks a realized bubble's hit shape for the background hold, before the row adds any spacers.
     struct ChatBackgroundBubbleBounds: UIViewRepresentable {
-        private static let realizedMarkers = NSHashTable<Marker>.weakObjects()
+        private static let markersByList = NSMapTable<UIScrollView, NSHashTable<Marker>>.weakToStrongObjects()
         let shape: any Shape
 
         func makeUIView(context _: Context) -> Marker {
@@ -117,11 +117,10 @@ extension View {
         }
 
         static func containsPoint(_ point: CGPoint, in scrollView: UIScrollView) -> Bool {
-            guard let window = scrollView.window else { return false }
-            return realizedMarkers.allObjects.contains { marker in
-                guard marker.window === window, marker.contains(marker.convert(point, from: scrollView)) else {
-                    return false
-                }
+            guard let markers = markersByList.object(forKey: scrollView) else { return false }
+            let enumerator = markers.objectEnumerator()
+            while let marker = enumerator.nextObject() as? Marker {
+                guard marker.contains(marker.convert(point, from: scrollView)) else { continue }
                 // Only walk ancestors for a shape hit. Other lists and hidden branches cannot claim this touch.
                 var view: UIView? = marker
                 while let candidate = view, !candidate.isHidden {
@@ -130,21 +129,42 @@ extension View {
                     }
                     view = candidate.superview
                 }
-                return false
             }
+            return false
         }
 
         final class Marker: UIView {
             var shape: any Shape = Rectangle()
             var mirrorsHorizontally = false
+            private weak var list: UIScrollView?
 
             override func didMoveToWindow() {
                 super.didMoveToWindow()
-                if window == nil {
-                    ChatBackgroundBubbleBounds.realizedMarkers.remove(self)
-                } else {
-                    ChatBackgroundBubbleBounds.realizedMarkers.add(self)
+                registerInList()
+            }
+
+            override func didMoveToSuperview() {
+                super.didMoveToSuperview()
+                registerInList()
+            }
+
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                registerInList()
+            }
+
+            private func registerInList() {
+                let enclosing = window == nil ? nil : enclosingScrollView()
+                guard enclosing !== list else { return }
+                let registry = ChatBackgroundBubbleBounds.markersByList
+                if let list {
+                    registry.object(forKey: list)?.remove(self)
                 }
+                list = enclosing
+                guard let enclosing else { return }
+                let markers = registry.object(forKey: enclosing) ?? .weakObjects()
+                markers.add(self)
+                registry.setObject(markers, forKey: enclosing)
             }
 
             func contains(_ point: CGPoint) -> Bool {

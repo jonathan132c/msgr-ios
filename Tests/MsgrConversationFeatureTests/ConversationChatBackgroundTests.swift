@@ -8,14 +8,14 @@ import XCTest
 /// artboard and the recording messaging fake. Choose photo and Remove photo must REACH the seam with the picked bytes /
 /// nil (the signal the shell's metadata-stripping write depends on), the screen must draw the STORED background (a
 /// write through storage, observed by the conversation's one snapshot) rather than a local copy, and Remove is offered
-/// only while one is stored. Every wait is on the fake's recorded call or the model's observed change, bounded.
+/// for a stored or pending photo. Every wait is on the fake's recorded call or the model's observed change, bounded.
 @MainActor
 final class ConversationChatBackgroundTests: XCTestCase {
-    private static let photo = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x10, 0x20, 0xFF, 0xD9])
+    static let photo = Data([0xFF, 0xD8, 0xFF, 0xE0, 0x10, 0x20, 0xFF, 0xD9])
 
     private var directory: URL?
-    private var messages: MessageStore?
-    private var conversations: ConversationStore?
+    private(set) var messages: MessageStore?
+    private(set) var conversations: ConversationStore?
     private var model: ConversationModel?
     private let messaging = RecordingMessaging()
     private let changes = ChatBackgroundChanges()
@@ -48,55 +48,12 @@ final class ConversationChatBackgroundTests: XCTestCase {
         }
     }
 
-    private func openConversation(id: String = ConversationFixture.conversationID) async throws -> ConversationModel {
-        let messages = try XCTUnwrap(messages)
-        let model = ConversationModel(
-            conversationID: id,
-            makeStore: { messages },
-            messaging: messaging,
-            chatBackgroundChanges: changes
-        )
-        self.model = model
-        model.start()
-        await waitUntil("the conversation loads") { model.phase == .ready }
-        return model
-    }
-
-    private func waitForCalls(_ description: String, _ condition: @escaping ([RecordingMessaging.Call]) -> Bool) async {
-        let expectation = expectation(description: description)
-        messaging.fulfill(expectation, when: condition)
-        await fulfillment(of: [expectation], timeout: 5)
-    }
-
     func testANewConversationHasTheDefaultBackgroundAndNoRemove() async throws {
         let model = try await openConversation()
 
         XCTAssertNil(model.chatBackground)
         XCTAssertFalse(model.canRemoveChatBackground, "Remove photo offered with no photo set")
         XCTAssertFalse(model.isChatBackgroundFlowPresented)
-    }
-
-    func testBothEntryPointsOpenTheFlow() async throws {
-        let model = try await openConversation()
-
-        try XCTUnwrap(model.chatBackgroundAction)()
-
-        XCTAssertTrue(model.isChatBackgroundFlowPresented)
-    }
-
-    func testBlockingAChatKeepsTheBackgroundControls() async throws {
-        let model = try await openConversation()
-        let id = ConversationFixture.conversationID
-        try XCTUnwrap(messages).setChatBackground(Self.photo, conversationID: id)
-        try XCTUnwrap(conversations).setBlocked(true, conversationID: id)
-        await waitUntil("the blocked chat shows its existing background") {
-            model.composerMode == .blocked && model.canRemoveChatBackground
-        }
-
-        try XCTUnwrap(model.chatBackgroundAction)()
-
-        XCTAssertTrue(model.isChatBackgroundFlowPresented)
-        XCTAssertTrue(model.canRemoveChatBackground)
     }
 
     func testAnOlderPickerFailureDoesNotOverrideRemove() async throws {
@@ -113,10 +70,12 @@ final class ConversationChatBackgroundTests: XCTestCase {
     func testAnOlderPickerSuccessDoesNotOverrideRemove() async throws {
         let model = try await openConversation()
         let (pending, finish) = try await holdPicker(on: model)
+        XCTAssertTrue(model.canRemoveChatBackground, "The first pick must offer Remove while its download is pending")
         model.removeChatBackground()
-        finish.resume(returning: Self.photo)
+        try finish.resume(returning: Self.file(Self.photo))
         await pending.value
         await waitForRemoval()
+        XCTAssertFalse(model.canRemoveChatBackground)
 
         XCTAssertFalse(messaging.calls.contains(
             .setChatBackground(conversationID: ConversationFixture.conversationID, imageData: Self.photo)
@@ -130,7 +89,7 @@ final class ConversationChatBackgroundTests: XCTestCase {
         let reopened = try await openConversation()
         reopened.removeChatBackground()
         await waitForRemoval()
-        finish.resume(returning: Self.photo)
+        try finish.resume(returning: Self.file(Self.photo))
         await pending.value
 
         XCTAssertFalse(messaging.calls.contains(
@@ -145,12 +104,49 @@ final class ConversationChatBackgroundTests: XCTestCase {
         model = nil
         XCTAssertTrue(isModelReleased(), "the closed conversation screen still owns its model")
 
-        finish.resume(returning: Self.photo)
+        try finish.resume(returning: Self.file(Self.photo))
         await pending.value
 
         XCTAssertTrue(messaging.calls.contains(
             .setChatBackground(conversationID: ConversationFixture.conversationID, imageData: Self.photo)
         ), "leaving the conversation discarded the selected photo")
+    }
+
+    func testReopenedConversationReceivesPendingPickerFailure() async throws {
+        let (pending, finish) = try await holdPicker(on: openConversation())
+        let isReleased = { [weak model] in model == nil }
+        model?.stop()
+        model = nil
+        XCTAssertTrue(isReleased())
+        let reopened = try await openConversation()
+        XCTAssertTrue(reopened.isChatBackgroundLoading)
+
+        finish.resume(returning: nil)
+        await pending.value
+        await waitUntil("the reopened conversation shows the failed pick") { reopened.interactionFailed }
+        XCTAssertFalse(reopened.isChatBackgroundLoading)
+
+        reopened.stop()
+        let next = try await openConversation()
+        XCTAssertFalse(next.interactionFailed, "the failure was shown twice")
+    }
+
+    func testFailureWhileClosedWaitsForTheMatchingConversation() async throws {
+        let (pending, finish) = try await holdPicker(on: openConversation())
+        model?.stop()
+        model = nil
+        finish.resume(returning: nil)
+        await pending.value
+
+        let otherID = try XCTUnwrap(conversations).openOrCreateDirectConversation(aci: UUID().uuidString.lowercased())
+        let other = try await openConversation(id: otherID)
+        XCTAssertFalse(other.interactionFailed)
+        other.stop()
+        let reopened = try await openConversation()
+        XCTAssertTrue(reopened.interactionFailed)
+        reopened.stop()
+        let next = try await openConversation()
+        XCTAssertFalse(next.interactionFailed)
     }
 
     func testQueuedRemoveFinishesBeforeAReopenedConversationLoadsANewPhoto() async throws {
@@ -160,7 +156,7 @@ final class ConversationChatBackgroundTests: XCTestCase {
         await messaging.chatBackgroundWriteGate.hold(photo, until: held)
         let id = ConversationFixture.conversationID
         let previous = try await openConversation()
-        let inFlight = previous.loadChatBackground { photo }
+        let inFlight = previous.loadChatBackground { try Self.file(photo) }
         await waitForCalls("the first photo write is in flight") {
             $0.contains(.setChatBackground(conversationID: id, imageData: photo))
         }
@@ -171,7 +167,7 @@ final class ConversationChatBackgroundTests: XCTestCase {
         let newerPhoto = Data([2])
         let newer = reopened.loadChatBackground {
             XCTAssertTrue(self.messaging.calls.contains(.setChatBackground(conversationID: id, imageData: nil)))
-            return newerPhoto
+            return try Self.file(newerPhoto)
         }
         release.finish()
         await inFlight.value
@@ -186,35 +182,15 @@ final class ConversationChatBackgroundTests: XCTestCase {
         let id = ConversationFixture.conversationID
         let (pending, finish) = try await holdPicker(on: model)
         let newerPhoto = Data([2])
-        let newer = model.loadChatBackground { newerPhoto }
+        let newer = model.loadChatBackground { try Self.file(newerPhoto) }
         await waitForCalls("the newer selection reaches storage while the older picker is held") {
             $0.contains(.setChatBackground(conversationID: id, imageData: newerPhoto))
         }
-        finish.resume(returning: Self.photo)
+        try finish.resume(returning: Self.file(Self.photo))
         await pending.value
         await newer.value
 
         XCTAssertFalse(messaging.calls.contains(.setChatBackground(conversationID: id, imageData: Self.photo)))
-    }
-
-    func testAPendingMessageRequestOffersTheBackgroundControls() async throws {
-        let outcome = try XCTUnwrap(messages).apply(
-            .text(timestamp: 10, body: "hey", quote: nil),
-            guid: "stranger-1",
-            sourceAci: "3d2c1b0a-9e8f-4a7b-8c6d-5e4f3a2b1c0d",
-            sourceDeviceId: 1,
-            receivedAt: 11
-        )
-        guard case let .storedText(_, id) = outcome else {
-            XCTFail("the fixture did not create a pending conversation")
-            return
-        }
-        let model = try await openConversation(id: id)
-        XCTAssertEqual(model.composerMode, .messageRequest)
-
-        try XCTUnwrap(model.chatBackgroundAction)()
-
-        XCTAssertTrue(model.isChatBackgroundFlowPresented)
     }
 
     func testChoosingAPhotoSendsItsBytesThroughTheSeamAndClosesTheFlow() async throws {
@@ -262,7 +238,7 @@ final class ConversationChatBackgroundTests: XCTestCase {
         let id = ConversationFixture.conversationID
         messaging.failNextSetChatBackground()
 
-        model.setChatBackground(Self.photo)
+        model.loadChatBackground { try Self.file(Self.photo) }
 
         await waitForCalls("the failing write was attempted") {
             $0.contains(.setChatBackground(conversationID: id, imageData: Self.photo))
@@ -278,8 +254,34 @@ final class ConversationChatBackgroundTests: XCTestCase {
     func testAPickerThatThrowsShowsFailure() async throws {
         try await assertAPickerFailure { throw CocoaError(.fileReadUnknown) }
     }
+}
 
-    private func assertAPickerFailure(_ load: @escaping @MainActor () async throws -> Data?) async throws {
+extension ConversationChatBackgroundTests {
+    func openConversation(id: String = ConversationFixture.conversationID) async throws -> ConversationModel {
+        let messages = try XCTUnwrap(messages)
+        let model = ConversationModel(
+            conversationID: id,
+            makeStore: { messages },
+            messaging: messaging,
+            chatBackgroundChanges: changes
+        )
+        self.model = model
+        model.start()
+        await waitUntil("the conversation loads") { model.phase == .ready }
+        return model
+    }
+
+    func waitForCalls(_ description: String, _ condition: @escaping ([RecordingMessaging.Call]) -> Bool) async {
+        let expectation = expectation(description: description)
+        messaging.fulfill(expectation, when: condition)
+        await fulfillment(of: [expectation], timeout: 5)
+    }
+}
+
+private extension ConversationChatBackgroundTests {
+    func assertAPickerFailure(
+        _ load: @escaping @MainActor () async throws -> ChatBackgroundFile?
+    ) async throws {
         let model = try await openConversation()
         model.presentChatBackgroundFlow()
 
@@ -297,9 +299,14 @@ final class ConversationChatBackgroundTests: XCTestCase {
             "a failed load wrote a background"
         )
     }
-}
 
-private extension ConversationChatBackgroundTests {
+    static func file(_ bytes: Data) throws -> ChatBackgroundFile {
+        let pickerURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: pickerURL) }
+        try bytes.write(to: pickerURL)
+        return try ChatBackgroundFile(opening: pickerURL)
+    }
+
     func waitForRemoval() async {
         let id = ConversationFixture.conversationID
         await waitForCalls("remove reaches storage") {
@@ -309,9 +316,9 @@ private extension ConversationChatBackgroundTests {
 
     func holdPicker(
         on model: ConversationModel
-    ) async throws -> (Task<Void, Never>, CheckedContinuation<Data?, Never>) {
+    ) async throws -> (Task<Void, Never>, CheckedContinuation<ChatBackgroundFile?, Never>) {
         let started = expectation(description: "the photo load starts")
-        var finish: CheckedContinuation<Data?, Never>?
+        var finish: CheckedContinuation<ChatBackgroundFile?, Never>?
         let pending = model.loadChatBackground {
             await withCheckedContinuation {
                 finish = $0

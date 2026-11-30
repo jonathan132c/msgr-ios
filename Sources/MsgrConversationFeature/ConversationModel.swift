@@ -82,8 +82,10 @@ public final class ConversationModel {
     /// The STORED chat background photo (MSGR-29.2-IOS, `ConversationModel+ChatBackground`): the snapshot's
     /// `chatBackground`, nil for the default background.
     public internal(set) var chatBackground: Data?
-    /// Whether the change-chat-background flow is up (opened by a background long-press or the overflow menu).
+    var isChatBackgroundLoading = false
+    /// Whether a background long-press is showing the Choose and Remove options.
     public var isChatBackgroundFlowPresented = false
+    var isChatBackgroundPickerPresented = false
     @ObservationIgnored let chatBackgroundChanges: ChatBackgroundChanges
 
     // MARK: Message motion (MSGR-21.2-IOS, `ConversationModel+Motion`)
@@ -228,6 +230,7 @@ public final class ConversationModel {
     /// (MSGR-2.9-IOS; the title then arrives through the same observation). Idempotent while an observation runs.
     public func start() {
         guard observation == nil else { return }
+        chatBackgroundChanges.attach(self)
         // MSGR-21.2-IOS: the first snapshot of an observation is an opening, never an arrival.
         resetMotion()
         let store: MessageStore
@@ -263,6 +266,7 @@ public final class ConversationModel {
     /// Stops observing and every pending timer (the screen went away, e.g. behind the app lock), closes the viewer and
     /// keeps the unsent draft (MSGR-4.26-IOS).
     public func stop() {
+        chatBackgroundChanges.detach(self)
         closeImageViewer()
         cancelLinkPreviewAutoGenerate()
         cancelLinkPreviewFetch()

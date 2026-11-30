@@ -136,14 +136,7 @@ final class MessageStoreChatBackgroundTests: XCTestCase {
         let replacement = Data(photo.reversed())
         try store.setChatBackground(photo, conversationID: id)
 
-        let recorder = StatementRecorder()
-        database.queue.inDatabase { db in
-            db.trace { event in
-                if case let .statement(statement) = event {
-                    recorder.record(statement.sql)
-                }
-            }
-        }
+        let recorder = recordStatements(in: database)
         defer { database.queue.inDatabase { db in db.trace(nil) } }
 
         let initial = expectation(description: "the stored background on open")
@@ -185,6 +178,32 @@ final class MessageStoreChatBackgroundTests: XCTestCase {
         try await consumer.value
         XCTAssertEqual(backgroundReadCount(), 2, "only opening and replacing a photo should read its bytes")
     }
+
+    func testSnapshotReadsTheRevisionFromACoveringIndex() throws {
+        let database = try XCTUnwrap(database)
+        let id = try conversation()
+        let recorder = recordStatements(in: database)
+        defer { database.queue.inDatabase { db in db.trace(nil) } }
+        _ = try messages().snapshot(conversationID: id)
+
+        let query = try XCTUnwrap(recorder.statements.first { $0.hasPrefix("SELECT c.id, c.kind, c.title") })
+        let plan = try database.queue.read { db in
+            try Row.fetchAll(db, sql: "EXPLAIN QUERY PLAN " + query, arguments: [id]).map { $0["detail"] as String }
+        }
+        XCTAssertTrue(plan.contains { $0.contains("COVERING INDEX chat_background_revisions") }, plan.joined())
+    }
+
+    private func recordStatements(in database: MsgrDatabase) -> StatementRecorder {
+        let recorder = StatementRecorder()
+        database.queue.inDatabase { db in
+            db.trace { event in
+                if case let .statement(statement) = event {
+                    recorder.record(statement.sql)
+                }
+            }
+        }
+        return recorder
+    }
 }
 
 /// MSGR-29.2-IOS: upgrades keep the conversation, its default or stored background, and any existing revision.
@@ -203,8 +222,13 @@ final class MsgrMigrationChatBackgroundTests: XCTestCase {
 
     func testItFollowsEveryShippedMigration() {
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(3)),
-            ["v25_reaction_notifications", "v26_chat_background", "v27_chat_background_revision"]
+            Array(MsgrMigrations.identifiers.suffix(4)),
+            [
+                "v25_reaction_notifications",
+                "v26_chat_background",
+                "v27_chat_background_revision",
+                "v28_chat_background_index",
+            ]
         )
     }
 

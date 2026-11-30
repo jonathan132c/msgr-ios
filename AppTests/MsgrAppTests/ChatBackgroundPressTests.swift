@@ -1,9 +1,30 @@
 @testable import MsgrConversationFeature
+import SwiftUI
 import UIKit
 import XCTest
 
 @MainActor
 final class ChatBackgroundPressTests: XCTestCase {
+    func testGutterHitTestingOnlyChecksMarkersInTheTouchedList() throws {
+        try withPressProbe { probe, press, bubble in
+            let otherList = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+            probe.window?.addSubview(otherList)
+            let otherBubble = ChatBackgroundBubbleBounds.Marker(frame: bubble.frame)
+            otherBubble.shape = UnqueriedShape()
+            otherList.addSubview(otherBubble)
+            bubble.removeFromSuperview()
+
+            XCTAssertTrue(probe.gestureRecognizer(press, shouldReceive: StationaryTouch()))
+        }
+    }
+
+    private struct UnqueriedShape: Shape {
+        func path(in _: CGRect) -> Path {
+            XCTFail("A gutter touch queried a bubble in another list")
+            return Path()
+        }
+    }
+
     func testAStationaryHoldThatStartsOnARemovedBubbleCannotOpenBackgroundOptions() throws {
         try withPressProbe { probe, press, bubble in
             let accepted = probe.gestureRecognizer(press, shouldReceive: StationaryTouch())

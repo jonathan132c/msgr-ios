@@ -3,17 +3,11 @@ import SwiftUI
     import PhotosUI
 #endif
 
-/// The change-chat-background flow (MSGR-29.2-IOS): a confirmation dialog titled "Change chat background" with Choose
-/// photo (`chat-background-choose-photo`), Remove photo (`chat-background-remove`, only while a background is set) and
-/// Cancel. Choose photo presents the system photo picker (`PhotosPicker`, images only — out of process, so no
-/// photo-library permission; iOS only, like Add attachment's Photo Library) and hands the picked bytes to
-/// `ConversationModel.setChatBackground`; a DEBUG UI-test launch that installed `ChatBackgroundUITestPick.photo` picks
-/// that photo instead, through the same call. The flow is up while `model.isChatBackgroundFlowPresented`.
+/// A background hold offers Choose and Remove. Both Choose and the overflow entry present the same image picker.
 struct ChatBackgroundFlow: ViewModifier {
     @Bindable var model: ConversationModel
 
     #if os(iOS)
-        @State private var showsPicker = false
         @State private var pickedItem: PhotosPickerItem?
     #endif
 
@@ -24,49 +18,56 @@ struct ChatBackgroundFlow: ViewModifier {
                 isPresented: $model.isChatBackgroundFlowPresented,
                 titleVisibility: .visible
             ) {
-                Button(ConversationPresenter.chooseChatBackgroundTitle, action: choosePhoto)
+                Button(ConversationPresenter.chooseChatBackgroundTitle, action: model.chooseChatBackgroundPhoto)
                     .accessibilityIdentifier("chat-background-choose-photo")
-                if model.canRemoveChatBackground {
-                    Button(ConversationPresenter.removeChatBackgroundTitle, role: .destructive) {
-                        model.removeChatBackground()
-                    }
-                    .accessibilityIdentifier("chat-background-remove")
-                }
+                removePhoto
                 Button("Cancel", role: .cancel) {}
             }
         #if os(iOS)
-            .photosPicker(isPresented: $showsPicker, selection: $pickedItem, matching: .images)
+            .sheet(isPresented: $model.isChatBackgroundPickerPresented) {
+                VStack {
+                    PhotosPicker(
+                        ConversationPresenter.chooseChatBackgroundTitle,
+                        selection: $pickedItem,
+                        matching: .images
+                    )
+                    .photosPickerStyle(.inline)
+                    .accessibilityIdentifier("chat-background-photo-picker")
+                    #if DEBUG
+                        if let fixture = ChatBackgroundUITestPick.photo {
+                            Button("Select fixture photo") {
+                                model.setChatBackground(fixture)
+                            }
+                            .accessibilityIdentifier("chat-background-picker-fixture")
+                        }
+                    #endif
+                    removePhoto
+                    Button("Cancel", role: .cancel) { model.isChatBackgroundPickerPresented = false }
+                }
+            }
             .onChange(of: pickedItem) { _, item in
                 guard let item else { return }
                 pickedItem = nil
-                model.loadChatBackground { try await item.loadTransferable(type: Data.self) }
+                model.loadChatBackground { try await item.loadTransferable(type: ChatBackgroundFile.self) }
             }
         #endif
     }
 
-    /// Presents the photo picker — or, in a DEBUG UI-test launch that installed one, picks
-    /// `ChatBackgroundUITestPick.photo` directly.
-    private func choosePhoto() {
-        #if DEBUG
-            if let fixture = ChatBackgroundUITestPick.photo {
-                model.setChatBackground(fixture)
-                return
+    @ViewBuilder
+    private var removePhoto: some View {
+        if model.canRemoveChatBackground {
+            Button(ConversationPresenter.removeChatBackgroundTitle, role: .destructive) {
+                model.removeChatBackground()
             }
-        #endif
-        #if os(iOS)
-            showsPicker = true
-        #endif
+            .accessibilityIdentifier("chat-background-remove")
+        }
     }
 }
 
 #if DEBUG
-    /// DEBUG builds only (MSGR-29.2-IOS): XCUITest cannot drive the out-of-process photo picker, so a UI-test launch
-    /// with `-msgr-ui-test-chat-background-pick` installs a photo here and Choose photo picks it at once — through the
-    /// same `ConversationModel.setChatBackground` path a real pick takes (the `AttachmentMenuUITestPick` pattern). nil
-    /// in every other launch, and compiled out of Release.
+    /// The fixture offered inside the iOS picker or applied by Choose photo on platforms without a picker.
     @MainActor
     public enum ChatBackgroundUITestPick {
-        /// The photo Choose photo picks instead of presenting the picker; nil presents the picker.
         public static var photo: Data?
     }
 #endif

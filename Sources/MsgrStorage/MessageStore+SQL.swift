@@ -369,16 +369,15 @@ extension MessageStore {
         )
     }
 
-    /// The conversation's own row for the snapshot: id, title, timer, the muted flag (v19), the peer's verified /
-    /// safety-number-changed flags (`IdentityTrust.changedUnverified` is 2) and, for a direct conversation, the peer's
-    /// profile name, username (MSGR-18.2-IOS), nickname and address-book contact name (MSGR-18.5-IOS) — read here, so
-    /// the live observation tracks `peer_profiles` and a fetched name reaches the contact profile without a relaunch.
+    /// Reading peer names here lets the observation track profile changes. The partial index supplies the wallpaper
+    /// revision without traversing the photo's overflow pages in the conversation row.
     private static func fetchConversationRow(_ db: Database, _ conversationID: String) throws -> Row? {
         try Row.fetchOne(
             db,
             sql: """
             SELECT c.id, c.kind, c.title, c.timer_seconds, c.request_state, c.blocked, c.muted,
-                c.chat_background_revision,
+                (SELECT r.chat_background_revision FROM conversations r INDEXED BY chat_background_revisions
+                    WHERE r.id = c.id AND r.chat_background_revision IS NOT NULL) AS chat_background_revision,
                 \(verifiedSQL) AS is_verified,
                 \(peerAvatarTokenSQL),
                 (SELECT p.name FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)

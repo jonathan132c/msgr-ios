@@ -6,7 +6,12 @@ public final class ChatBackgroundChanges {
     @MainActor
     private final class PendingChange {
         var revision = UUID()
-        var load: Task<Void, Never>?
+        weak var screen: ConversationModel?
+        var failed = false
+        var load: Task<Void, Never>? {
+            didSet { screen?.isChatBackgroundLoading = load != nil }
+        }
+
         var write: (revision: UUID, task: Task<Void, Never>)?
     }
 
@@ -14,42 +19,60 @@ public final class ChatBackgroundChanges {
 
     public nonisolated init() {}
 
+    func attach(_ model: ConversationModel) {
+        let id = model.conversationID
+        let change = pending[id] ?? PendingChange()
+        pending[id] = change
+        change.screen = model
+        model.isChatBackgroundLoading = change.load != nil
+        if change.failed {
+            model.interactionFailed = true
+            change.failed = false
+        }
+    }
+
+    func detach(_ model: ConversationModel) {
+        let id = model.conversationID
+        if let change = pending[id], change.screen === model {
+            change.screen = nil
+            finishIfIdle(change, for: id)
+        }
+    }
+
+    private func reportFailure(_ change: PendingChange) {
+        if let model = change.screen {
+            model.interactionFailed = true
+        } else {
+            change.failed = true
+        }
+    }
+
     private func begin(for conversationID: String) -> PendingChange {
         let change = pending[conversationID] ?? PendingChange()
         change.load?.cancel()
         change.load = nil
+        change.failed = false
         change.revision = UUID()
         pending[conversationID] = change
         return change
     }
 
     private func finishIfIdle(_ change: PendingChange, for conversationID: String) {
-        if pending[conversationID] === change, change.load == nil, change.write == nil {
+        guard change.load == nil, change.write == nil, change.screen == nil, !change.failed else { return }
+        if pending[conversationID] === change {
             pending[conversationID] = nil
         }
     }
 
-    fileprivate func write(
-        _ imageData: Data?,
-        for conversationID: String,
-        using messaging: any ConversationMessaging,
-        onFailure: @escaping @MainActor () -> Void
-    ) {
-        enqueueWrite(
-            imageData,
-            for: conversationID,
-            using: messaging,
-            change: begin(for: conversationID),
-            onFailure: onFailure
-        )
+    fileprivate func remove(for conversationID: String, using messaging: any ConversationMessaging) {
+        enqueueWrite(nil, for: conversationID, using: messaging, change: begin(for: conversationID))
     }
 
     /// An accepted selection outlives its screen. A newer action can still supersede it during loading.
     fileprivate func load(
-        _ loadPhoto: @escaping @MainActor () async throws -> Data?,
+        _ loadPhoto: @escaping @MainActor () async throws -> ChatBackgroundFile?,
         for conversationID: String,
-        using messaging: any ConversationMessaging,
-        onFailure: @escaping @MainActor () -> Void
+        using messaging: any ConversationMessaging
     ) -> Task<Void, Never> {
         let change = begin(for: conversationID)
         let revision = change.revision
@@ -61,21 +84,16 @@ public final class ChatBackgroundChanges {
                     finishIfIdle(change, for: conversationID)
                 }
             }
-            // Wait for an in-flight write before loading full-size bytes into memory.
+            // Finish the preceding write before importing the next selection.
             await previous?.value
             guard !Task.isCancelled, change.revision == revision else { return }
-            let data = try? await loadPhoto()
+            let photo = try? await loadPhoto()
             guard !Task.isCancelled, change.revision == revision else { return }
-            if let data {
-                await enqueueWrite(
-                    data,
-                    for: conversationID,
-                    using: messaging,
-                    change: change,
-                    onFailure: onFailure
-                ).value
+            if let photo {
+                defer { withExtendedLifetime(photo) {} }
+                await enqueueWrite(photo.url, for: conversationID, using: messaging, change: change).value
             } else {
-                onFailure()
+                reportFailure(change)
             }
         }
         change.load = selection
@@ -84,21 +102,20 @@ public final class ChatBackgroundChanges {
 
     @discardableResult
     private func enqueueWrite(
-        _ imageData: Data?,
+        _ photoURL: URL?,
         for conversationID: String,
         using messaging: any ConversationMessaging,
-        change: PendingChange,
-        onFailure: @escaping @MainActor () -> Void
+        change: PendingChange
     ) -> Task<Void, Never> {
         let revision = change.revision
         let previous = change.write?.task
         let write = Task {
             await previous?.value
             do {
-                try await messaging.setChatBackground(conversationID: conversationID, imageData: imageData)
+                try await messaging.setChatBackground(conversationID: conversationID, photoURL: photoURL)
             } catch {
                 if change.revision == revision {
-                    onFailure()
+                    reportFailure(change)
                 }
             }
             if change.write?.revision == revision {
@@ -111,54 +128,56 @@ public final class ChatBackgroundChanges {
     }
 }
 
-/// The change-chat-background flow (MSGR-29.2-IOS). Both entry points present the same flow. Writes go through
-/// `ConversationMessaging.setChatBackground`, which strips metadata and stores the photo in the encrypted store.
-/// The screen draws the background from its observed snapshot and reports failures through `interactionFailed`.
 public extension ConversationModel {
-    /// Whether the flow offers Remove photo: only while a background is stored.
     var canRemoveChatBackground: Bool {
-        chatBackground != nil
+        chatBackground != nil || isChatBackgroundLoading
     }
 
-    /// Both entry points open this local-only flow, including in blocked chats and message requests.
+    /// The overflow menu opens the picker on iOS and the background options on platforms without that picker.
     var chatBackgroundAction: (() -> Void)? {
-        presentChatBackgroundFlow
+        #if os(iOS)
+            chooseChatBackgroundPhoto
+        #else
+            presentChatBackgroundFlow
+        #endif
     }
 
-    /// Opens the change-chat-background flow.
     func presentChatBackgroundFlow() {
         isChatBackgroundFlowPresented = true
     }
 
-    /// Stores `imageData` (the picked photo) as this conversation's background.
+    internal func chooseChatBackgroundPhoto() {
+        isChatBackgroundFlowPresented = false
+        #if os(iOS)
+            isChatBackgroundPickerPresented = true
+        #elseif DEBUG
+            if let fixture = ChatBackgroundUITestPick.photo {
+                setChatBackground(fixture)
+            }
+        #endif
+    }
+
+    /// Applies a photo whose encoded bytes the caller already holds.
     func setChatBackground(_ imageData: Data) {
-        writeChatBackground(imageData)
+        loadChatBackground { try await ChatBackgroundFile(data: imageData) }
     }
 
-    /// Restores the default background.
     func removeChatBackground() {
-        writeChatBackground(nil)
+        resetChatBackgroundFlow()
+        chatBackgroundChanges.remove(for: conversationID, using: messaging)
     }
-}
 
-extension ConversationModel {
     @discardableResult
-    func loadChatBackground(_ load: @escaping @MainActor () async throws -> Data?) -> Task<Void, Never> {
+    internal func loadChatBackground(
+        _ load: @escaping @MainActor () async throws -> ChatBackgroundFile?
+    ) -> Task<Void, Never> {
         resetChatBackgroundFlow()
-        return chatBackgroundChanges.load(load, for: conversationID, using: messaging) { [weak self] in
-            self?.interactionFailed = true
-        }
-    }
-
-    private func writeChatBackground(_ imageData: Data?) {
-        resetChatBackgroundFlow()
-        chatBackgroundChanges.write(imageData, for: conversationID, using: messaging) { [weak self] in
-            self?.interactionFailed = true
-        }
+        return chatBackgroundChanges.load(load, for: conversationID, using: messaging)
     }
 
     private func resetChatBackgroundFlow() {
         isChatBackgroundFlowPresented = false
+        isChatBackgroundPickerPresented = false
         interactionFailed = false
     }
 }

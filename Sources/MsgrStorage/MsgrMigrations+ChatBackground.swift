@@ -22,5 +22,11 @@ extension MsgrMigrations {
             WHERE chat_background IS NOT NULL AND chat_background_revision IS NULL
             """)
         }
+        migrator.registerMigration("v28_chat_background_index") { db in
+            try db.execute(sql: """
+            CREATE INDEX chat_background_revisions ON conversations(id, chat_background_revision)
+            WHERE chat_background_revision IS NOT NULL
+            """)
+        }
     }
 }

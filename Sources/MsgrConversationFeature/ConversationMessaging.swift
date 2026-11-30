@@ -102,11 +102,11 @@ public protocol ConversationMessaging: Sendable {
 
     // MARK: MSGR-29.2-IOS
 
-    /// The change-chat-background flow: stores `imageData` (a photo the user picked; nil restores the default
+    /// The change-chat-background flow: imports `photoURL` (a photo the user picked; nil restores the default
     /// background) as the conversation's background, in the local encrypted store. The implementation strips the
     /// photo's metadata before it is stored. Local only — no request leaves the device. No default: an implementation
     /// that silently ignored it would leave the flow applying nothing.
-    func setChatBackground(conversationID: String, imageData: Data?) async throws
+    func setChatBackground(conversationID: String, photoURL: URL?) async throws
 }
 
 public extension ConversationMessaging {
@@ -258,5 +258,5 @@ public struct NoopConversationMessaging: ConversationMessaging {
 
     public func setNickname(conversationID _: String, nickname _: String?) async throws {}
 
-    public func setChatBackground(conversationID _: String, imageData _: Data?) async throws {}
+    public func setChatBackground(conversationID _: String, photoURL _: URL?) async throws {}
 }

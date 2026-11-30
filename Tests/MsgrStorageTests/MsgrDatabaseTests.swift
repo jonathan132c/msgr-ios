@@ -69,6 +69,7 @@ private let shippedMigrationOrder = [
     // MSGR-29.2-IOS: the per-conversation chat background, appended after every shipped migration.
     "v26_chat_background",
     "v27_chat_background_revision",
+    "v28_chat_background_index",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

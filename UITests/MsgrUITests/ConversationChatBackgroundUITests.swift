@@ -1,10 +1,10 @@
 import XCTest
 
 /// MSGR-29.2-IOS: Change chat background on the conversation screen. `-msgr-ui-test-chat-background-pick` makes the
-/// flow's Choose photo pick a fixture photo (XCUITest cannot drive the out-of-process photo picker) and gives the
+/// picker offer a selectable fixture photo (XCUITest cannot choose a system-library asset) and gives the
 /// conversation the storage-backed UI-test messaging, so the pick is stripped and stored in the throwaway encrypted
 /// store exactly like a live one. Every assertion waits on the element's own state, bounded by `UIWait`; the
-/// background is asserted by its measured frame against the message list it lies behind, never by pixels.
+/// overflow test samples the visible fixture gradient in the uncovered margins of the list.
 final class ConversationChatBackgroundUITests: XCTestCase {
     private static let messageID = "mara-okafor-1402"
     private static let pick = "-msgr-ui-test-chat-background-pick"
@@ -112,15 +112,27 @@ final class ConversationChatBackgroundUITests: XCTestCase {
     // MARK: - AC2
 
     @MainActor
-    func testOverflowEntryOpensThePickerAndThePhotoBecomesTheBackground() {
+    func testOverflowEntryOpensThePickerAndThePhotoBecomesTheBackground() throws {
         let app = launch()
         defer { app.terminate() }
+        AppearanceScreen.turnOffBlockScreenshots(in: app)
+        AppearanceScreen.showChats(in: app)
         openMara(in: app)
         XCTAssertFalse(element(Self.image, in: app).exists, "a new conversation drew a photo background")
 
         applyBackgroundFromOverflow(in: app)
 
         assertBackgroundCoversTheList(in: app, "the chosen photo renders as the background")
+        let list = element("conversation-messages", in: app).frame
+        let screen = try XCTUnwrap(CallScreenshot(XCUIScreen.main.screenshot().image))
+        let left = try XCTUnwrap(screen.pixel(at: CGPoint(x: list.minX + 5, y: list.midY)))
+        let right = try XCTUnwrap(screen.pixel(at: CGPoint(x: list.maxX - 5, y: list.midY)))
+        // UITestFixtureMedia.photo has a rising red gradient and constant green and blue.
+        for pixel in [left, right] {
+            XCTAssertEqual(Double(pixel[1]), 153, accuracy: 20)
+            XCTAssertEqual(Double(pixel[2]), 102, accuracy: 20)
+        }
+        XCTAssertGreaterThan(right[0] - left[0], 40, "the list margins should show opposite sides of the fixture")
     }
 
     // MARK: - AC3
@@ -163,13 +175,29 @@ final class ConversationChatBackgroundUITests: XCTestCase {
     // MARK: - AC5
 
     @MainActor
+    func testRemoveFromTheOverflowPickerRestoresTheDefaultBackground() {
+        let app = launch()
+        defer { app.terminate() }
+        openMara(in: app)
+        applyBackgroundFromOverflow(in: app)
+        assertBackgroundCoversTheList(in: app, "the photo before Remove")
+
+        openPickerFromOverflow(in: app)
+        waitFor(Self.remove, in: app, hittable: true, "Remove photo in the picker").tap()
+
+        waitForAbsence(Self.image, in: app, "the picker restores the default background")
+    }
+
+    @MainActor
     func testRemoveRestoresTheDefaultBackground() {
         let app = launch()
         defer { app.terminate() }
         openMara(in: app)
-        openFlowFromOverflow(in: app)
+        pressBackgroundBesideBubble(in: app)
+        waitFor(Self.choose, in: app, hittable: true, "background options")
         XCTAssertFalse(element(Self.remove, in: app).exists, "Remove photo offered with no photo set")
         waitFor(Self.choose, in: app, hittable: true, "Choose photo").tap()
+        selectFixturePhoto(in: app)
         assertBackgroundCoversTheList(in: app, "the photo before Remove")
 
         pressBackgroundBesideBubble(in: app)
@@ -244,7 +272,12 @@ private extension ConversationChatBackgroundUITests {
             .press(forDuration: 1)
     }
 
-    func openFlowFromOverflow(in app: XCUIApplication) {
+    func applyBackgroundFromOverflow(in app: XCUIApplication) {
+        openPickerFromOverflow(in: app)
+        selectFixturePhoto(in: app)
+    }
+
+    func openPickerFromOverflow(in app: XCUIApplication) {
         // The Menu's own control shares this element's frame, so XCUITest resolves the hit point to that inner button
         // and never reports the identified one hittable; a press at its centre is the press a finger makes.
         waitFor("conversation-more", in: app, "the More menu")
@@ -263,12 +296,11 @@ private extension ConversationChatBackgroundUITests {
         )
         assertCompleted([shown], in: app, "the More menu offers Change chat background")
         entry.tap()
-        waitFor(Self.choose, in: app, hittable: true, "the overflow entry opens the flow")
     }
 
-    func applyBackgroundFromOverflow(in app: XCUIApplication) {
-        openFlowFromOverflow(in: app)
-        element(Self.choose, in: app).tap()
+    func selectFixturePhoto(in app: XCUIApplication) {
+        waitFor("chat-background-photo-picker", in: app, "the system image picker appears")
+        waitFor("chat-background-picker-fixture", in: app, hittable: true, "the picker offers its fixture photo").tap()
     }
 
     /// The photo is on screen and lies behind the whole message list: its frame matches the list's, so it is the
