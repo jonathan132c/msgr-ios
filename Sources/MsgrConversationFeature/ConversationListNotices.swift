@@ -14,10 +14,12 @@ struct ConversationListNotices: View {
     var onTypingRowMeasured: (@MainActor (CGFloat?) -> Void)?
 
     var body: some View {
+        let showsPhoto = model.chatBackground != nil
         if let notice = model.requestNotice {
             Text(notice)
                 .font(ConversationStyle.captionFont)
                 .foregroundStyle(ConversationStyle.systemText)
+                .chatBackgroundCaptionSurface(when: showsPhoto)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
                 .accessibilityIdentifier("conversation-request-notice")
@@ -27,6 +29,7 @@ struct ConversationListNotices: View {
             Text(ConversationPresenter.interactionFailedText)
                 .font(ConversationStyle.captionFont)
                 .foregroundStyle(ConversationStyle.systemText)
+                .chatBackgroundCaptionSurface(when: showsPhoto)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityIdentifier("conversation-interaction-failed")
                 .padding(.top, ConversationListSlot.interactionFailed.gap(in: model))
@@ -36,7 +39,7 @@ struct ConversationListNotices: View {
             // a peer's stop still remove it at once; fade cleanup removes its occupied layout slot.
             // MSGR-4.30-IOS: the id lets a re-pin scroll the row itself to the bottom edge (`typingRowID`), and its
             // measured overhang (the sentinel's measure, read off the row) keeps the re-pin going until it is whole.
-            TypingIndicatorView(text: typing, fade: model.typingFade)
+            TypingIndicatorView(text: typing, fade: model.typingFade, showsPhoto: showsPhoto)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.top, ConversationListSlot.typing.gap(in: model))
                 .id(ConversationScrollCoordinator.typingRowID)
@@ -50,6 +53,7 @@ struct ConversationListNotices: View {
             Text(notice)
                 .font(ConversationStyle.captionFont)
                 .foregroundStyle(ConversationStyle.noticeText)
+                .chatBackgroundCaptionSurface(when: showsPhoto)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityIdentifier("conversation-attachment-notice")
                 .padding(.top, ConversationListSlot.attachmentNotice.gap(in: model))
@@ -58,6 +62,7 @@ struct ConversationListNotices: View {
             Text("Message not sent.")
                 .font(ConversationStyle.captionFont)
                 .foregroundStyle(ConversationStyle.systemText)
+                .chatBackgroundCaptionSurface(when: showsPhoto)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityIdentifier("conversation-send-failed")
                 .padding(.top, ConversationListSlot.sendFailed.gap(in: model))
@@ -66,6 +71,7 @@ struct ConversationListNotices: View {
             Text("This conversation could not be loaded.")
                 .font(ConversationStyle.captionFont)
                 .foregroundStyle(ConversationStyle.systemText)
+                .chatBackgroundCaptionSurface(when: showsPhoto)
                 .accessibilityIdentifier("conversation-load-failed")
                 .padding(.top, ConversationListSlot.loadFailed.gap(in: model))
         }
