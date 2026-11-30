@@ -14,8 +14,12 @@ extension LiveAddMembersSeamTests {
         let candidates = try await seam.live.addMemberCandidates(conversationID: AddMembersSeamFixture.conversationID)
         let mara = try XCTUnwrap(candidates.recents.first { $0.name == "Mara Okafor" })
         var handles: Set<String>?
+        var published: [Set<String>] = []
         let observation = Task {
-            await seam.live.observeVerifiedMemberHandles(for: [mara.id]) { handles = $0 }
+            await seam.live.observeVerifiedMemberHandles(for: [mara.id]) {
+                handles = $0
+                published.append($0)
+            }
         }
         defer { observation.cancel() }
         _ = try await eventually("initial verified handle") { handles == [mara.id] ? true : nil }
@@ -31,6 +35,8 @@ extension LiveAddMembersSeamTests {
             try db.execute(sql: "ALTER TABLE unavailable_identity_keys RENAME TO identity_keys")
         }
         _ = try await eventually("recovered read restores the same handle") { handles == [mara.id] ? true : nil }
+        let repeatedClears = zip(published, published.dropFirst()).filter { $0.isEmpty && $1.isEmpty }
+        XCTAssertTrue(repeatedClears.isEmpty, "a run of failed reads republished the cleared state: \(published)")
     }
 
     func testVerificationOnlyPublishesRequestedCandidateHandles() async throws {

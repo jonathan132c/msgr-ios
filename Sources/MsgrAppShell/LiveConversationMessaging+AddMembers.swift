@@ -59,6 +59,8 @@ extension LiveConversationMessaging {
         }
         let addresses = Set(candidates.map(\.aci))
         var retryDelay = Duration.milliseconds(250)
+        // A run of failed reads publishes the cleared state once, not once per retry.
+        var cleared = false
         while !Task.isCancelled {
             do {
                 let peers = try resolve().identities.verifiedContactACIs(in: addresses)
@@ -66,12 +68,16 @@ extension LiveConversationMessaging {
                     guard !Task.isCancelled else { return }
                     let handles = Set(candidates.lazy.filter { verified.contains($0.aci) }.map(\.id))
                     await update(handles)
+                    cleared = false
                     retryDelay = .milliseconds(250)
                 }
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                await update([])
+                if !cleared {
+                    await update([])
+                    cleared = true
+                }
                 do {
                     try await Task.sleep(for: retryDelay)
                 } catch { return }

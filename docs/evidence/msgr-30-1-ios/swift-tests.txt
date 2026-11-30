@@ -15,6 +15,11 @@ Test Case '-[MsgrAppShellTests.LiveContactDiscoveryTests testBothPickersShowVeri
 Gantry targeted check exit code: 0
 
 AC2 — replacing a verified key clears the chat-list badge
+Candidate ba6d9254ff476c02c28aa818b613b7a3c2b0c8c6
+["test","IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced"]
+Test Case '-[MsgrStorageTests.IdentityVerificationTests testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced]' passed (1.759 seconds).
+Gantry targeted check exit code: 0
+
 Candidate d33ece92e9dfd49154dabc052142e8d2bc88b4f5
 ["test","IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced"]
 Test Case '-[MsgrStorageTests.IdentityVerificationTests testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced]' passed (1.816 seconds).

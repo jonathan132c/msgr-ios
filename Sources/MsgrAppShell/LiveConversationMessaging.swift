@@ -262,15 +262,6 @@ actor LiveConversationMessaging: ConversationMessaging {
         )
     }
 
-    /// What a send failure means on screen: too large, rate-limited, or not sent.
-    static func refusal(_ failure: MessageSendFailure) -> AttachmentSendRefusal {
-        switch failure {
-        case .attachmentTooLarge: .tooLarge
-        case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
-        default: .failed
-        }
-    }
-
     func setTimer(conversationID: String, seconds: Int) async throws {
         let parts = try resolve()
         if try parts.groups.group(conversationID: conversationID) != nil {
@@ -346,5 +337,16 @@ actor LiveConversationMessaging: ConversationMessaging {
         )
         parts = built
         return built
+    }
+}
+
+extension LiveConversationMessaging {
+    /// What a send failure means on screen: too large, rate-limited, or not sent.
+    static func refusal(_ failure: MessageSendFailure) -> AttachmentSendRefusal {
+        switch failure {
+        case .attachmentTooLarge: .tooLarge
+        case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
+        default: .failed
+        }
     }
 }
