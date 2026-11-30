@@ -1,10 +1,8 @@
 import MsgrDesign
 import SwiftUI
 
-/// Every visual value the conversation screen draws with, by semantic role, each mapped to a MsgrDesign token
-/// (design/msgr/Conversation.dc.html). Views read colors, faces and sizes ONLY through here, so a design-system swap is
-/// a change to this one file (or to Tokens.swift), and `ConversationStyleTests` pins the values the acceptance
-/// criteria name. No literal color or size is spelled here.
+/// Maps the conversation's visual roles to MsgrDesign tokens (design/msgr/Conversation.dc.html).
+/// `ConversationStyleTests` pins the screen's colors, faces and sizes.
 ///
 /// Deliberate deviations from the artboard, following the ticket:
 /// - the header avatar is 36 pt (the artboard draws 40) and takes the conversation's chat-list tint
@@ -21,14 +19,12 @@ import SwiftUI
 ///   links the timer subtitle instead, but that line is under 44 pt and absent while the timer is Off;
 /// - MSGR-5.7-IOS: the message-request "sheet" is a bottom panel in the composer's place (so the messages stay
 ///   readable above it), and the header gains a More menu holding Block for accepted chats;
-/// - MSGR-5.11-IOS: web links in a body have no artboard; they keep the body face and are underlined, `accent` in an
-///   incoming bubble and `onAccent` in an outgoing one;
+/// - MSGR-5.11-IOS: underlined body links use `accent` in an incoming bubble and `onAccent` in an outgoing one;
 /// - MSGR-4.14-IOS: two adjacent bubbles sit `bubbleGap` (3 pt) apart, whatever their content (text, photo, file,
 ///   voice, view-once), instead of the artboard's 10 pt; system rows, the one-line notices, the typing line and the
 ///   bottom sentinel keep `messageSpacing` (10 pt) from what precedes them (`topGaps(rows:)`, `trailingGaps`);
-/// - MSGR-4.17-IOS: the typing row's dots sit on the text's last baseline (SwiftUI's real baseline alignment), where
-///   the artboard approximates it with a 4 px bottom padding; its fixed 18 px row height is not copied, so Dynamic
-///   Type can grow the row;
+/// - MSGR-4.17-IOS: the typing dots align with the text's last baseline. The row grows with Dynamic Type instead
+///   of using the artboard's 4 px bottom padding and fixed 18 px height;
 /// - MSGR-21.5-IOS: design/msgr/MessageMotion.dc.html names the "New messages" pill in prose but does not draw it,
 ///   so its shape is derived here from the composer's Send button (`accent` fill, `onAccent` ink, 44 pt), as a
 ///   capsule (its radius follows the height, so no size is spelled) centred above the composer.
@@ -307,6 +303,10 @@ enum ConversationStyle {
     /// Message bodies (Hanken 400, 15 pt).
     static var bodyFont: Font {
         MsgrFont.scaled(MsgrFont.bodyRegular, size: bodySize)
+    }
+
+    static var emojiBodyFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: bodySize * MsgrMetric.emojiMessageScale)
     }
 
     /// The header name (Hanken 600, 16 pt).

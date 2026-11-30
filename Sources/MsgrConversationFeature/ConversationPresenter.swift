@@ -27,6 +27,8 @@ public struct ConversationRow: Equatable, Sendable, Identifiable {
     public let kind: Kind
     /// The body (or the system line's text).
     public let text: String
+    /// One or two emoji in a text-only body. All other rows use their regular presentation.
+    var enlargedEmojiCount: Int?
     /// The locale's short time under an incoming bubble ("13:58", "1:58 PM"); that time plus the status under an
     /// outgoing one ("14:02 · Read"); "" on a system row.
     public let caption: String
@@ -291,10 +293,12 @@ public struct ConversationPresenter: Sendable {
         let outgoing = message.direction == .outgoing
         let time = time(message.timestamp)
         let edited = message.editedAt != nil
+        let body = message.body ?? ""
         var row = ConversationRow(
             id: message.id,
             kind: outgoing ? .outgoing : .incoming,
-            text: message.body ?? "",
+            text: body,
+            enlargedEmojiCount: message.attachments.isEmpty ? Self.enlargedEmojiCount(in: body) : nil,
             caption: outgoing ? Self.statusLine(time: time, status: message.status, edited: edited)
                 : Self.editedCaption(time, edited: edited),
             quoteAuthor: message.quote.map { Self.quoteAuthor($0.author, peerName: peerName) },
@@ -310,11 +314,23 @@ public struct ConversationPresenter: Sendable {
         }
         row.senderName = outgoing ? nil : message.senderName
         row.linkPreview = message.linkPreview.flatMap { preview in
-            guard LinkPreviewRules.previewURLMatchesBody(url: preview.url, body: message.body ?? "") else { return nil }
+            guard LinkPreviewRules.previewURLMatchesBody(url: preview.url, body: body) else { return nil }
             return Self.linkPreviewCard(preview)
         }
         row.storyQuote = message.story.map { Self.storyQuote($0, outgoing: outgoing, now: now) }
         return row
+    }
+
+    /// The presentation shared by provisional sends and stored text rows.
+    static func enlargedEmojiCount(in body: String) -> Int? {
+        var count = 0
+        // Two emoji can have any amount of whitespace between them. A fixed scan limit could miss
+        // a letter anywhere in that gap, which would make the whole body regular text.
+        for character in body where !character.unicodeScalars.allSatisfy(\.properties.isWhitespace) {
+            guard count < 2, EmojiGrapheme.isEmoji(character) else { return nil }
+            count += 1
+        }
+        return count == 0 ? nil : count
     }
 
     /// "<time>" while pending, then "<time> · Sent", "· Delivered", "· Read"; prefixed "Edited · " once the body was

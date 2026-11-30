@@ -29,7 +29,8 @@ final class ConversationPresenterTests: XCTestCase {
         system: SystemMessageType? = nil,
         body: String? = "b",
         status: MessageStatus? = nil,
-        quote: QuotePreview? = nil
+        quote: QuotePreview? = nil,
+        attachments: [AttachmentDescriptor] = []
     ) -> ConversationMessage {
         ConversationMessage(
             id: "m",
@@ -39,8 +40,36 @@ final class ConversationPresenterTests: XCTestCase {
             timestamp: at(14, 2),
             body: body,
             status: status,
-            quote: quote
+            quote: quote,
+            attachments: attachments
         )
+    }
+
+    func testEmojiBodyClassificationCountsGraphemesAndIgnoresWhitespace() {
+        let halfGap = String(repeating: " ", count: 2048)
+        let cases: [(String, Int?)] = [
+            ("👍\(halfGap)\(halfGap)👍", 2), ("👍\(halfGap)x\(halfGap.dropFirst())👍", nil),
+            ("👨‍👩‍👧‍👦", 1), ("👍🏽", 1), (" \t👨‍👩‍👧‍👦\n👍🏽 ", 2), ("🇨🇦1️⃣", 2),
+            ("🇪🇺🇺🇳", 2), ("🇦🇦", nil), ("👍🇦🇦", nil), ("🇿🇿", nil),
+            ("👍🏽👍🏽👍🏽", nil), ("", nil), (" \n\t", nil), ("1", nil), ("👍🏽!", nil), ("a👍🏽", nil), ("👍🏽a", nil),
+            ("😶\u{200D}🌫", 1), (" 😶\u{200D}🌫\t👍🏽 ", 2), ("😶\u{200D}🌫👍🏽👍🏽", nil), ("👍🏽 \u{0301}", nil),
+        ]
+        for (body, count) in cases {
+            let row = presenter.row(for: message(.incoming, body: body), peerName: "Mara")
+            XCTAssertEqual(row.enlargedEmojiCount, count, body.debugDescription)
+            XCTAssertEqual(row.text, body)
+        }
+    }
+
+    func testAttachmentCaptionsAndSystemRowsKeepTheirRegularPresentation() {
+        let file = AttachmentDescriptor(
+            position: 0, contentType: "text/plain", fileName: "Note.txt", size: 4, durationMs: nil,
+            width: nil, height: nil, viewOnce: false, state: .pending, waveform: nil
+        )
+        let attachment = message(.outgoing, body: "👍🏽", attachments: [file])
+        let system = message(.incoming, kind: .system, body: "👍🏽")
+        XCTAssertNil(presenter.row(for: attachment, peerName: "Mara").enlargedEmojiCount)
+        XCTAssertNil(presenter.row(for: system, peerName: "Mara").enlargedEmojiCount)
     }
 
     func testTheStatusLineFollowsTheStatus() {
@@ -123,7 +152,6 @@ final class ConversationPresenterTests: XCTestCase {
             for: message(.incoming, kind: .system, system: .undecryptable, body: nil),
             peerName: "Mara"
         )
-
         XCTAssertEqual(row.kind, .system)
         XCTAssertEqual(row.text, "Undecryptable message")
         XCTAssertEqual(row.text, ConversationPresenter.undecryptableText)
