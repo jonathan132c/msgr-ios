@@ -229,6 +229,11 @@ actor LiveConversationMessaging: ConversationMessaging {
         try NicknameWrite.store(nickname, conversationID: conversationID, peers: resolve().peers)
     }
 
+    /// MSGR-29.2-IOS: the chat background is stripped of its metadata and kept in the encrypted store; nothing is sent.
+    func setChatBackground(conversationID: String, photoURL: URL?) async throws {
+        try await ChatBackgroundWrite.store(photoURL, conversationID: conversationID, messages: resolve().messages)
+    }
+
     func fetchPendingAttachments(conversationID: String) async {
         guard let downloader = try? resolve().downloader else { return }
         await downloader.downloadPending(conversationID: conversationID)

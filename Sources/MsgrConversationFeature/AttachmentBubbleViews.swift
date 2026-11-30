@@ -171,7 +171,7 @@ struct ViewOnceBubble: View {
                                 )
                             )
                     }
-                    .contentShape(Rectangle())
+                    .chatBackgroundBubbleShape(Rectangle())
             }
             .buttonStyle(.plain)
             .allowsHitTesting(openable)

@@ -25,7 +25,12 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         case videoCall(conversationID: String)
         case setMuted(conversationID: String, muted: Bool)
         case setNickname(conversationID: String, nickname: String?)
+        case setChatBackground(conversationID: String, imageData: Data?)
     }
+
+    /// MSGR-29.2-IOS: arms the next `setChatBackground` (RecordingMessaging+ChatBackground) to throw.
+    let chatBackgroundFailure = OneShotFailure()
+    let chatBackgroundWriteGate = ChatBackgroundWriteGate()
 
     /// MSGR-18.5-IOS: makes the next `setNickname` record its call, then throw.
     private var failNextNickname = false
@@ -297,7 +302,7 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
         record(.setTimer(conversationID: conversationID, seconds: seconds))
     }
 
-    private func record(_ call: Call) {
+    func record(_ call: Call) {
         let ready = lock.withLock {
             recorded.append(call)
             let calls = recorded

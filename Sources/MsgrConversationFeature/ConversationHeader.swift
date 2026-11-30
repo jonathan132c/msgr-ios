@@ -7,7 +7,8 @@ import SwiftUI
 /// screen, MSGR-5.3-IOS), Video call (MSGR-8.4-IOS) and Voice call (MSGR-8.3-IOS). The
 /// avatar and name block is one button (at least 44 pt) that opens the contact profile (MSGR-18.2-IOS, which holds
 /// Verify safety number) — Group info in a group; the verified seal is drawn ONLY while `content.isVerified`.
-/// MSGR-5.7-IOS: when `onBlock` is set (an accepted, unblocked chat) a 44 pt More menu offers Block.
+/// MSGR-5.7-IOS: when `onBlock` is set (an accepted, unblocked chat) a 44 pt More menu offers Block; MSGR-29.2-IOS:
+/// when `onChangeBackground` is set it also offers Change chat background (and the menu shows for it alone in a group).
 struct ConversationHeader: View {
     let content: ConversationHeaderContent
     let onBack: () -> Void
@@ -21,6 +22,8 @@ struct ConversationHeader: View {
     var onVoiceCall: (() -> Void)?
     /// Video call (MSGR-8.4-IOS); nil (the button disabled) exactly where Voice call is.
     var onVideoCall: (() -> Void)?
+    /// The More menu's local Change chat background action (MSGR-29.2-IOS).
+    var onChangeBackground: (() -> Void)?
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -69,12 +72,21 @@ struct ConversationHeader: View {
                 action: { onVoiceCall?() }
             )
             .disabled(onVoiceCall == nil)
-            if let onBlock {
+            if onBlock != nil || onChangeBackground != nil {
                 Menu {
-                    Button(role: .destructive, action: onBlock) {
-                        Label(ConversationPresenter.blockTitle, systemImage: "hand.raised")
+                    // MSGR-29.2-IOS: the change-chat-background flow, the same one a background long-press opens.
+                    if let onChangeBackground {
+                        Button(action: onChangeBackground) {
+                            Label(ConversationPresenter.changeChatBackgroundTitle, systemImage: "photo")
+                        }
+                        .accessibilityIdentifier("conversation-menu-change-background")
                     }
-                    .accessibilityIdentifier("conversation-menu-block")
+                    if let onBlock {
+                        Button(role: .destructive, action: onBlock) {
+                            Label(ConversationPresenter.blockTitle, systemImage: "hand.raised")
+                        }
+                        .accessibilityIdentifier("conversation-menu-block")
+                    }
                 } label: {
                     Image(systemName: "ellipsis")
                         .resizable()

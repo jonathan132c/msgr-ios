@@ -65,8 +65,17 @@ public enum ImageMetadataStripper {
         _ data: Data,
         maxPixel: Int = AttachmentLimits.maxImagePixel
     ) throws(ImageStripError) -> StrippedImage {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              CGImageSourceGetCount(source) > 0,
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw .undecodable }
+        return try strip(source, maxPixel: maxPixel)
+    }
+
+    public static func strip(at url: URL, maxPixel: Int) throws(ImageStripError) -> StrippedImage {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { throw .undecodable }
+        return try strip(source, maxPixel: maxPixel)
+    }
+
+    private static func strip(_ source: CGImageSource, maxPixel: Int) throws(ImageStripError) -> StrippedImage {
+        guard CGImageSourceGetCount(source) > 0,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int,

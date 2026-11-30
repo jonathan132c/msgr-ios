@@ -41,5 +41,9 @@ extension MsgrMigrations {
         "v21_notification_lookup",
         "v24_own_stories",
         "v25_reaction_notifications",
+        "v26_chat_background",
+        "v27_chat_background_revision",
+        "v28_chat_background_index",
+        "v29_chat_background_photos",
     ]
 }

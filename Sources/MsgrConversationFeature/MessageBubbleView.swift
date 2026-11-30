@@ -50,6 +50,7 @@ struct MessageBubbleView: View {
                 Text(row.caption)
                     .font(ConversationStyle.statusFont)
                     .foregroundStyle(ConversationStyle.incomingTime)
+                    .chatBackgroundCaptionSurface(when: model.chatBackground != nil)
                     .frame(maxWidth: .infinity, alignment: row.kind == .outgoing ? .trailing : .leading)
                     .accessibilityIdentifier("message-time-\(row.id)")
                 if !row.reactions.isEmpty {
@@ -98,38 +99,6 @@ struct MessageBubbleView: View {
         }
     }
 
-    private var systemRow: some View {
-        VStack(spacing: ConversationStyle.systemActionSpacing) {
-            systemLine
-            if row.action == .resetSecureSession {
-                Button(ConversationPresenter.resetSecureSessionTitle, action: onResetSession)
-                    .font(ConversationStyle.systemActionFont)
-                    .foregroundStyle(ConversationStyle.systemActionText)
-                    .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.systemActionHeight)
-                    .contentShape(Rectangle())
-                    .accessibilityIdentifier("message-reset-session-\(row.id)")
-            }
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var systemLine: some View {
-        HStack(spacing: ConversationStyle.systemIconGap) {
-            Image(systemName: Self.systemGlyph(for: row))
-                .resizable()
-                .scaledToFit()
-                .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
-                .accessibilityHidden(true)
-            Text(row.text)
-                .font(ConversationStyle.captionFont)
-                .multilineTextAlignment(.center)
-        }
-        .foregroundStyle(ConversationStyle.systemText)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("message-system-\(row.id)")
-    }
-
     /// The system line's glyph: a warning lock on an Undecryptable row, a shield on a safety-number change
     /// (MSGR-2.7-IOS), the timer otherwise.
     static func systemGlyph(for row: ConversationRow) -> String {
@@ -151,6 +120,7 @@ struct MessageBubbleView: View {
 
     private var bubble: some View {
         let outgoing = row.kind == .outgoing
+        let shape = shape(outgoing)
         let enlarged = row.enlargedEmojiCount != nil
         let onAccent = outgoing && !enlarged
         let bodyInk = onAccent ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText
@@ -220,10 +190,12 @@ struct MessageBubbleView: View {
         )
         .background {
             if !enlarged {
-                shape(outgoing).fill(ConversationStyle.bubbleFill(outgoing: outgoing, entrance: entranceLook))
+                shape.fill(ConversationStyle.bubbleFill(outgoing: outgoing, entrance: entranceLook))
+            } else if model.chatBackground != nil {
+                shape.fill(ConversationStyle.screenBackground)
             }
         }
-        .contentShape(shape(outgoing))
+        .chatBackgroundBubbleShape(shape)
         .frame(maxWidth: ConversationStyle.bubbleMaxWidth, alignment: outgoing ? .trailing : .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("message-bubble-\(row.id)")
@@ -305,6 +277,42 @@ struct MessageBubbleView: View {
                 }
                 withAnimation(.snappy) { dragOffset = 0 }
             }
+    }
+}
+
+private extension MessageBubbleView {
+    var systemRow: some View {
+        VStack(spacing: ConversationStyle.systemActionSpacing) {
+            systemLine
+            if row.action == .resetSecureSession {
+                Button(ConversationPresenter.resetSecureSessionTitle, action: onResetSession)
+                    .font(ConversationStyle.systemActionFont)
+                    .foregroundStyle(ConversationStyle.systemActionText)
+                    .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.systemActionHeight)
+                    .chatBackgroundCaptionSurface(when: model.chatBackground != nil)
+                    .contentShape(Rectangle())
+                    .accessibilityIdentifier("message-reset-session-\(row.id)")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    var systemLine: some View {
+        HStack(spacing: ConversationStyle.systemIconGap) {
+            Image(systemName: Self.systemGlyph(for: row))
+                .resizable()
+                .scaledToFit()
+                .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
+                .accessibilityHidden(true)
+            Text(row.text)
+                .font(ConversationStyle.captionFont)
+                .multilineTextAlignment(.center)
+        }
+        .foregroundStyle(ConversationStyle.systemText)
+        .chatBackgroundCaptionSurface(when: model.chatBackground != nil)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("message-system-\(row.id)")
     }
 }
 

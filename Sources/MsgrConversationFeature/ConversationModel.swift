@@ -79,6 +79,14 @@ public final class ConversationModel {
     public internal(set) var requestNotice: String?
     /// The last reaction, edit, pin or delete could not be completed.
     public internal(set) var interactionFailed = false
+    /// The STORED chat background photo (MSGR-29.2-IOS, `ConversationModel+ChatBackground`): the snapshot's
+    /// `chatBackground`, nil for the default background.
+    public internal(set) var chatBackground: Data?
+    var isChatBackgroundLoading = false
+    /// Whether a background long-press is showing the Choose and Remove options.
+    public var isChatBackgroundFlowPresented = false
+    var isChatBackgroundPickerPresented = false
+    @ObservationIgnored let chatBackgroundChanges: ChatBackgroundChanges
 
     // MARK: Message motion (MSGR-21.2-IOS, `ConversationModel+Motion`)
 
@@ -199,9 +207,11 @@ public final class ConversationModel {
         calendar: Calendar = .autoupdatingCurrent,
         locale: Locale = .autoupdatingCurrent,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        typing: (any ConversationTypingObserving)? = nil
+        typing: (any ConversationTypingObserving)? = nil,
+        chatBackgroundChanges: ChatBackgroundChanges = ChatBackgroundChanges()
     ) {
         self.conversationID = conversationID
+        self.chatBackgroundChanges = chatBackgroundChanges
         typingSource = typing
         self.makeStore = makeStore
         self.messaging = messaging
@@ -220,6 +230,7 @@ public final class ConversationModel {
     /// (MSGR-2.9-IOS; the title then arrives through the same observation). Idempotent while an observation runs.
     public func start() {
         guard observation == nil else { return }
+        chatBackgroundChanges.attach(self)
         // MSGR-21.2-IOS: the first snapshot of an observation is an opening, never an arrival.
         resetMotion()
         let store: MessageStore
@@ -255,6 +266,7 @@ public final class ConversationModel {
     /// Stops observing and every pending timer (the screen went away, e.g. behind the app lock), closes the viewer and
     /// keeps the unsent draft (MSGR-4.26-IOS).
     public func stop() {
+        chatBackgroundChanges.detach(self)
         closeImageViewer()
         cancelLinkPreviewAutoGenerate()
         cancelLinkPreviewFetch()
@@ -345,6 +357,7 @@ public final class ConversationModel {
         self.snapshot = snapshot
         timerModel?.timerChanged(snapshot.timerSeconds)
         header = presenter.header(for: snapshot)
+        chatBackground = snapshot.chatBackground
         rows = reconcilePendingTexts(with: snapshot)
         rowTopGaps = ConversationStyle.topGaps(rows: rows)
         isSendBlocked = snapshot.safetyNumberChanged

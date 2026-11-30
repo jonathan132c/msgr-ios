@@ -16,6 +16,7 @@ import SwiftUI
 struct TypingIndicatorView: View {
     let text: String
     let fade: TypingFade?
+    let showsPhoto: Bool
 
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
@@ -23,9 +24,10 @@ struct TypingIndicatorView: View {
     /// When this row appeared: the animation's time origin.
     @State private var start = TypingIndicatorClock.date(fallback: Date())
 
-    init(text: String, fade: TypingFade? = nil) {
+    init(text: String, fade: TypingFade? = nil, showsPhoto: Bool = false) {
         self.text = text
         self.fade = fade
+        self.showsPhoto = showsPhoto
     }
 
     var body: some View {
@@ -56,6 +58,7 @@ struct TypingIndicatorView: View {
             #if DEBUG
             .modifier(TypingIndicatorFrameObservation(frame: controlledDate == nil ? nil : frame))
             #endif
+            .chatBackgroundCaptionSurface(when: showsPhoto)
             .opacity(frame.fade.opacity)
             .offset(y: frame.fade.offsetY)
         }

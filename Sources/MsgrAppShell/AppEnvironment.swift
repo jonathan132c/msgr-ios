@@ -60,6 +60,8 @@ struct AppEnvironment: Sendable {
     let attachmentDownloads = AttachmentDownloadClaims()
     /// MSGR-22.4-IOS: the ONE typing state, fed by `makeDeliveryParts`, read by the Chats and conversation seams.
     let typing = TypingState()
+    /// Pending wallpaper changes outlive an individual conversation screen.
+    let chatBackgroundChanges = ChatBackgroundChanges()
     /// The cross-process lock live delivery processes every envelope under (MSGR-4.21-IOS); nil without the container.
     var deliveryLock: CrossProcessLock? = AppEnvironment.makeDeliveryLock()
 
@@ -188,13 +190,6 @@ struct AppEnvironment: Sendable {
         )
     }
 
-    #if DEBUG
-        /// The UI-test chats fixtures that seed the conversation screen (and get the fixture's clock and locale).
-        private static let conversationFixtures: [UITestLaunchMode.ChatsFixture] = [
-            .conversation, .conversationPinned, .conversationAttachments, .conversationLinks, .conversationAvatar,
-        ]
-    #endif
-
     /// The conversation screen's model for `conversationID` over the shared database. Messaging is the live pipeline
     /// (`LiveConversationMessaging`: MessageSender + ReadReceiptCoordinator for `credential`), built on first use, and
     /// safety numbers come from `LiveSafetyNumbers` (MSGR-2.7-IOS) for the same credential. A DEBUG UI-test launch
@@ -213,40 +208,8 @@ struct AppEnvironment: Sendable {
         let attachments = LocalConversationAttachmentAccess(database: launchDatabase, store: attachmentStore)
         #if DEBUG
             if UITestLaunchMode.isActive() {
-                let fixture = UITestLaunchMode.chatsFixture()
-                // MSGR-8.3/8.4-IOS: `-msgr-ui-test-call` places Voice and Video call through the fixture call
-                // presentation.
-                // MSGR-18.2-IOS: so does `-msgr-ui-test-contact-profile`, whose verified flag is the store's too.
-                let (fixtureMessaging, fixtureSafetyNumbers) = UITestLaunchMode.conversationSeams(
-                    database: launchDatabase,
-                    attachmentStore: attachmentStore
-                )
-                guard let fixture, Self.conversationFixtures.contains(fixture) else {
-                    // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group; with
-                    // `-msgr-ui-test-add-members` (MSGR-6.5-IOS) Add members is scripted too, on the fixture's clock.
-                    let clock = UITestLaunchMode.groupClock(fixture)
-                    return ConversationModel(
-                        conversationID: conversationID,
-                        makeStore: makeStore,
-                        messaging: fixtureMessaging,
-                        attachments: attachments,
-                        safetyNumbers: FixtureSafetyNumbers(),
-                        groups: UITestLaunchMode.groupManaging(fixture, database: launchDatabase),
-                        now: clock.now,
-                        calendar: clock.calendar
-                    )
-                }
-                let calendar = UITestLaunchMode.fixtureCalendar
-                let now = ConversationFixture.artboardNow(calendar: calendar)
-                return ConversationModel(
-                    conversationID: conversationID,
-                    makeStore: makeStore,
-                    messaging: fixtureMessaging,
-                    attachments: attachments,
-                    safetyNumbers: fixtureSafetyNumbers,
-                    now: { UITestConversationMessaging.isMixed ? UITestConversationClock.now() : now },
-                    calendar: calendar,
-                    locale: Locale(identifier: "en_GB")
+                return makeFixtureConversation(
+                    conversationID: conversationID, makeStore: makeStore, attachments: attachments
                 )
             }
         #endif
@@ -259,7 +222,9 @@ struct AppEnvironment: Sendable {
             attachments: attachments,
             recorder: Self.makeRecorder(),
             safetyNumbers: LiveSafetyNumbers(database: launchDatabase, keychain: keychain, credential: credential),
-            groups: live, typing: makeConversationTyping() // MSGR-22.4-IOS: the Chats tab's typing state.
+            groups: live,
+            typing: makeConversationTyping(), // MSGR-22.4-IOS: the Chats tab's typing state.
+            chatBackgroundChanges: chatBackgroundChanges
         )
     }
 
@@ -366,6 +331,61 @@ struct AppEnvironment: Sendable {
 
         func authenticate(reason _: String) async -> Bool {
             false
+        }
+    }
+#endif
+
+#if DEBUG
+    private extension AppEnvironment {
+        /// The UI-test chats fixtures that seed the conversation screen (and get the fixture's clock and locale).
+        private static let conversationFixtures: [UITestLaunchMode.ChatsFixture] = [
+            .conversation, .conversationPinned, .conversationAttachments, .conversationLinks, .conversationAvatar,
+        ]
+
+        @MainActor
+        func makeFixtureConversation(
+            conversationID: String,
+            makeStore: @escaping @Sendable () throws(MsgrStorageError) -> MessageStore,
+            attachments: LocalConversationAttachmentAccess
+        ) -> ConversationModel {
+            let launchDatabase = database
+            let fixture = UITestLaunchMode.chatsFixture()
+            // MSGR-8.3/8.4-IOS: `-msgr-ui-test-call` places Voice and Video call through the fixture call
+            // presentation.
+            // MSGR-18.2-IOS: so does `-msgr-ui-test-contact-profile`, whose verified flag is the store's too.
+            let (fixtureMessaging, fixtureSafetyNumbers) = UITestLaunchMode.conversationSeams(
+                database: launchDatabase,
+                attachmentStore: attachmentStore
+            )
+            guard let fixture, Self.conversationFixtures.contains(fixture) else {
+                // MSGR-6.3-IOS: the group fixture's info screen comes from the in-memory artboard group; with
+                // `-msgr-ui-test-add-members` (MSGR-6.5-IOS) Add members is scripted too, on the fixture's clock.
+                let clock = UITestLaunchMode.groupClock(fixture)
+                return ConversationModel(
+                    conversationID: conversationID,
+                    makeStore: makeStore,
+                    messaging: fixtureMessaging,
+                    attachments: attachments,
+                    safetyNumbers: FixtureSafetyNumbers(),
+                    groups: UITestLaunchMode.groupManaging(fixture, database: launchDatabase),
+                    now: clock.now,
+                    calendar: clock.calendar,
+                    chatBackgroundChanges: chatBackgroundChanges
+                )
+            }
+            let calendar = UITestLaunchMode.fixtureCalendar
+            let now = ConversationFixture.artboardNow(calendar: calendar)
+            return ConversationModel(
+                conversationID: conversationID,
+                makeStore: makeStore,
+                messaging: fixtureMessaging,
+                attachments: attachments,
+                safetyNumbers: fixtureSafetyNumbers,
+                now: { UITestConversationMessaging.isMixed ? UITestConversationClock.now() : now },
+                calendar: calendar,
+                locale: Locale(identifier: "en_GB"),
+                chatBackgroundChanges: chatBackgroundChanges
+            )
         }
     }
 #endif

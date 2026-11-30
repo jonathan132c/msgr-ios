@@ -66,6 +66,11 @@ private let shippedMigrationOrder = [
     "v24_own_stories",
     // MSGR-19.5-IOS: owed reaction notifications, appended after every shipped migration.
     "v25_reaction_notifications",
+    // MSGR-29.2-IOS: the per-conversation chat background, appended after every shipped migration.
+    "v26_chat_background",
+    "v27_chat_background_revision",
+    "v28_chat_background_index",
+    "v29_chat_background_photos",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

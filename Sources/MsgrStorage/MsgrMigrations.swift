@@ -355,5 +355,8 @@ extension MsgrMigrations {
         // MSGR-19.5-IOS: owed reaction notifications, appended after every shipped migration (so after
         // v24_own_stories).
         registerReactionNotifications(&migrator)
+        // MSGR-29.2-IOS: the per-conversation chat background, appended after every shipped migration (so after
+        // v25_reaction_notifications).
+        registerChatBackground(&migrator)
     }
 }
