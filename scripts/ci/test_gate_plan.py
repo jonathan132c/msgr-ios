@@ -16,7 +16,7 @@ class GatePlan(unittest.TestCase):
             'build', 'gate-checks', 'uitest-prepare', 'uitest-build', 'test',
             'coverage-check', 'uitest', 'framework-check', 'extension-check'])
         self.assertEqual([p['kind'] for p in rows], ['check'] * 4 + ['test'] * 5)
-        commands = subprocess.check_output(['make', '-n', 'gate', 'UI_TEST_MODE=focused'], cwd=ROOT, text=True).replace('\\\n', ' ')
+        commands = subprocess.check_output(['make', '-n', 'gate', 'UI_TEST_MODE=narrow'], cwd=ROOT, text=True).replace('\\\n', ' ')
         for row in rows:
             argv = row['argv']
             if argv[0] == 'make':
@@ -35,7 +35,7 @@ class GatePlan(unittest.TestCase):
         self.assertLess(commands.index('xcodebuild test-without-building'),
                         commands.index('check_call_frameworks.py'))
         execution = next(p['argv'] for p in rows if p['name'] == 'uitest')
-        self.assertEqual(execution[:5], ['python3', 'scripts/ci/ui-tests.py', '--mode', 'focused', '--'])
+        self.assertEqual(execution[:5], ['python3', 'scripts/ci/ui-tests.py', '--mode', 'narrow', '--'])
         native = [p['argv'] for p in rows if p['argv'][0] == 'xcodebuild'] + [execution[5:]]
         for key in ['-workspace', '-scheme', '-destination', '-derivedDataPath']:
             self.assertEqual(native[0][native[0].index(key) + 1],
