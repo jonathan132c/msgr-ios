@@ -11,15 +11,20 @@ enum ChatBackgroundWrite {
     /// The long edge a stored background is downscaled to for a full-screen iPhone background.
     static let maxPixel = 1600
 
-    /// Keep background writes in enqueue order while letting messaging continue during the re-encode.
-    private static let queue = DispatchQueue(label: "msgr.chat-background.write", qos: .userInitiated)
+    /// Keep photo writes in enqueue order while letting messaging continue during the re-encode.
+    static let encodeQueue = DispatchQueue(label: "msgr.chat-background.write", qos: .userInitiated)
 
+    /// MSGR-11.202-IOS: a removal (nil) needs only the database write, so it skips `encodeQueue` and never waits for
+    /// a photo another conversation is still encoding. Ordering holds without the queue: `MessageStore` serializes
+    /// every write on the database's one queue, and `ChatBackgroundChanges` starts a conversation's next write only
+    /// after its previous one returned.
     static func store(
         _ photoURL: URL?,
         conversationID: String,
         messages: MessageStore,
         isolation: isolated (any Actor)? = #isolation
     ) async throws {
+        let queue = photoURL == nil ? DispatchQueue.global(qos: .userInitiated) : encodeQueue
         try await withCheckedThrowingContinuation(isolation: isolation) { continuation in
             queue.async {
                 continuation.resume(with: Result {

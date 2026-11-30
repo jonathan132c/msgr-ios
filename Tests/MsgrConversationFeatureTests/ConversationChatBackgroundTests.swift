@@ -17,7 +17,7 @@ final class ConversationChatBackgroundTests: XCTestCase {
     private(set) var messages: MessageStore?
     private(set) var conversations: ConversationStore?
     private var model: ConversationModel?
-    private let messaging = RecordingMessaging()
+    let messaging = RecordingMessaging()
     private let changes = ChatBackgroundChanges()
 
     override func setUp() async throws {
@@ -64,7 +64,7 @@ final class ConversationChatBackgroundTests: XCTestCase {
         await pending.value
         await waitForRemoval()
 
-        XCTAssertFalse(model.interactionFailed)
+        XCTAssertFalse(model.chatBackgroundFailed)
     }
 
     func testAnOlderPickerSuccessDoesNotOverrideRemove() async throws {
@@ -123,12 +123,12 @@ final class ConversationChatBackgroundTests: XCTestCase {
 
         finish.resume(returning: nil)
         await pending.value
-        await waitUntil("the reopened conversation shows the failed pick") { reopened.interactionFailed }
+        await waitUntil("the reopened conversation shows the failed pick") { reopened.chatBackgroundFailed }
         XCTAssertFalse(reopened.isChatBackgroundLoading)
 
         reopened.stop()
         let next = try await openConversation()
-        XCTAssertFalse(next.interactionFailed, "the failure was shown twice")
+        XCTAssertFalse(next.chatBackgroundFailed, "the failure was shown twice")
     }
 
     func testFailureWhileClosedWaitsForTheMatchingConversation() async throws {
@@ -140,13 +140,13 @@ final class ConversationChatBackgroundTests: XCTestCase {
 
         let otherID = try XCTUnwrap(conversations).openOrCreateDirectConversation(aci: UUID().uuidString.lowercased())
         let other = try await openConversation(id: otherID)
-        XCTAssertFalse(other.interactionFailed)
+        XCTAssertFalse(other.chatBackgroundFailed)
         other.stop()
         let reopened = try await openConversation()
-        XCTAssertTrue(reopened.interactionFailed)
+        XCTAssertTrue(reopened.chatBackgroundFailed)
         reopened.stop()
         let next = try await openConversation()
-        XCTAssertFalse(next.interactionFailed)
+        XCTAssertFalse(next.chatBackgroundFailed)
     }
 
     func testQueuedRemoveFinishesBeforeAReopenedConversationLoadsANewPhoto() async throws {
@@ -246,7 +246,8 @@ final class ConversationChatBackgroundTests: XCTestCase {
         await waitForCalls("the failing write was attempted") {
             $0.contains(.setChatBackground(conversationID: id, imageData: Self.photo))
         }
-        await waitUntil("the failure is shown") { model.interactionFailed }
+        await waitUntil("the failure is shown next to the header") { model.chatBackgroundFailed }
+        XCTAssertFalse(model.interactionFailed, "a background write failure reached the message-list failure row")
         XCTAssertNil(model.chatBackground)
     }
 
@@ -281,7 +282,7 @@ extension ConversationChatBackgroundTests {
     }
 }
 
-private extension ConversationChatBackgroundTests {
+extension ConversationChatBackgroundTests {
     func assertAPickerFailure(
         _ load: @escaping @MainActor () async throws -> ChatBackgroundFile?
     ) async throws {
@@ -290,7 +291,8 @@ private extension ConversationChatBackgroundTests {
 
         await model.loadChatBackground(load).value
 
-        XCTAssertTrue(model.interactionFailed, "a photo that did not load was a silent no-op")
+        XCTAssertTrue(model.chatBackgroundFailed, "a photo that did not load was a silent no-op")
+        XCTAssertFalse(model.interactionFailed, "a background load failure reached the message-list failure row")
         XCTAssertFalse(
             messaging.calls.contains {
                 if case .setChatBackground = $0 {

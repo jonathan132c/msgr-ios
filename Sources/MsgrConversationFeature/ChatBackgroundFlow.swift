@@ -82,6 +82,38 @@ struct ChatBackgroundFlow: ViewModifier {
     }
 }
 
+/// The line under the conversation header: the pending change's progress, named for its latest action, or that the
+/// latest change failed (MSGR-11.202-IOS) — never a message-list row, so a reader of older messages still sees it.
+struct ChatBackgroundStatus: View {
+    let model: ConversationModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if model.isChatBackgroundLoading {
+                let removing = model.isChatBackgroundRemoving
+                ProgressView(ConversationPresenter.chatBackgroundProgressText(removing: removing))
+                    .font(ConversationStyle.captionFont)
+            } else if model.chatBackgroundFailed {
+                Text(ConversationPresenter.chatBackgroundFailedText)
+                    .font(ConversationStyle.captionFont)
+                    .foregroundStyle(ConversationStyle.systemText)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("conversation-chat-background-failed")
+            }
+        }
+        // VoiceOver does not read inserted text by itself (the MSGR-11.32-IOS pattern).
+        .onChange(of: model.chatBackgroundFailed) { previous, current in
+            if let announcement = ConversationPresenter.chatBackgroundFailedAnnouncement(
+                previous: previous,
+                current: current
+            ) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
+    }
+}
+
 #if DEBUG
     /// The fixture offered inside the iOS picker or applied by Choose photo on platforms without a picker.
     @MainActor

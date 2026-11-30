@@ -61,10 +61,7 @@ public struct ConversationView: View {
                 onVideoCall: model.videoCallAction,
                 onChangeBackground: model.chatBackgroundAction
             )
-            if model.isChatBackgroundLoading {
-                ProgressView("Applying chat background…")
-                    .font(ConversationStyle.captionFont)
-            }
+            ChatBackgroundStatus(model: model)
             pinnedAndMessages
             ComposerView(model: model)
         }
