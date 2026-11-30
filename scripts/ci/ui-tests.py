@@ -2,6 +2,8 @@
 """Canonical UI runner. Rollout copies this file; edit this source, never a copy.
 
 Focused = mandatory smoke + native contracts + changed tests + mapped features.
+Narrow = ONLY changed tests + mapped features of the in-`narrowScope` change set (README: modes);
+it never seeds smoke/always, never runs the whole suite, and every outcome writes a full receipt.
 Coverage gaps stay pending for nightly or explicitly requested full suites.
 The caller owns compilation, simulator/device admission, and the overall deadline.
 """
@@ -56,8 +58,13 @@ def inventory(root, policy):
     kind = policy.get('kind')
     if policy.get('version') != 1 or kind not in ('xcode', 'gradle'):
         raise ValueError('unsupported UI policy version or kind')
-    if set(policy) - {'version', 'kind', 'testRoots', 'smoke', 'always', 'features', 'safePaths', 'fullOnly'}:
+    if set(policy) - {'version', 'kind', 'testRoots', 'smoke', 'always', 'features', 'safePaths', 'fullOnly',
+                      'narrowScope'}:
         raise ValueError('unknown UI policy keys')
+    scope = policy.get('narrowScope')  # optional for focused/full; REQUIRED by --mode narrow (narrow())
+    if 'narrowScope' in policy and not (isinstance(scope, list) and scope
+                                        and all(isinstance(g, str) and g for g in scope)):
+        raise ValueError('narrowScope must be a non-empty list of path globs')
     for entry in policy['testRoots']:
         directory = root / entry['path']
         if not directory.is_dir():
@@ -111,12 +118,19 @@ def select(root, policy, changed, mode):
                   or any(fnmatch.fnmatchcase(v, p) or v.startswith(p + '/') or p.startswith(v + '/') for p in patterns)}
     result = {'mode': mode, 'reason': 'explicit-full' if mode == 'full' else 'mapped-changes',
               'selected': [], 'inventoryCount': len(known), 'changedPaths': changed,
-              'coverageGaps': [], 'fullSuitePending': mode == 'focused'}
+              'coverageGaps': [], 'fullSuitePending': mode in ('focused', 'narrow')}
     gaps = result['coverageGaps']
 
     def gap(reason, path=None):
         gaps.append(dict(reason=reason, path=path))
 
+    # Mandatory native contract targets are independent of UI feature selection.
+    ui_classes = {v for v in classes if not any(v == a or v.startswith(a + '/') for a in always)}
+    ui_methods = {v for v in known if any(v.startswith(c + '/') for c in ui_classes)}
+    if mode == 'narrow':
+        selected = narrow(policy, changed, known, test_paths, ui_classes, ui_methods, gap, result)
+        if classes - recognized or set(full_only) - classes:
+            result['warnings'].append(dict(reason='test-inventory-needs-policy-update', path=None))
     if mode == 'focused':
         if changed is None:
             gap('comparison-history-unavailable')
@@ -125,9 +139,6 @@ def select(root, policy, changed, mode):
                 gap('unsupported-test-declaration', path)
         if classes - recognized or set(full_only) - classes:
             gap('test-inventory-needs-policy-update')
-        # Mandatory native contract targets are independent of UI feature selection.
-        ui_classes = {v for v in classes if not any(v == a or v.startswith(a + '/') for a in always)}
-        ui_methods = {v for v in known if any(v.startswith(c + '/') for c in ui_classes)}
         for status, path in changed or []:
             if status not in ('M', 'A'):
                 gap('deleted-or-renamed', path)
@@ -135,33 +146,77 @@ def select(root, policy, changed, mode):
             if path in test_paths and test_paths[path]:
                 selected.update(test_paths[path])
                 continue
-            matched = False
-            for feature in policy.get('features', []):
-                if any(fnmatch.fnmatchcase(path, p) for p in feature['paths']):
-                    tests = {v for v in known if any(fnmatch.fnmatchcase(v, p) for p in feature['tests'])}
-                    matched = True
-                    if not tests:
-                        gap('feature-mapping-selects-no-tests', path)
-                        continue
-                    else:
-                        covered = {v for v in ui_classes if any(v == t or v.startswith(t + '/') for t in tests)}
-                        broad_target = policy['kind'] == 'xcode' and any('/' not in t and t not in always for t in tests)
-                        all_methods = bool(ui_methods) and all(any(m == t or m.startswith(t + '/') for t in tests) for m in ui_methods)
-                        if broad_target or (len(ui_classes) > 1 and (covered == ui_classes or all_methods)):
-                            gap('whole-ui-suite-feature-mapping', path)
-                            continue
-                        else:
-                            selected.update(tests)
-                    break  # first usable ordered rule; deferred scopes cannot hide later coverage
+            matched, tests = mapped(policy, path, known, ui_classes, ui_methods, gap)
+            selected.update(tests)
             if not matched and not any(fnmatch.fnmatchcase(path, p) for p in policy.get('safePaths', [])):
                 gap('unmapped-or-shared', path)
-        if gaps:
-            first = gaps[0]
-            result['reason'] = first['reason'] + (':' + first['path'] if first['path'] else '')
+    if gaps and mode != 'full':
+        first = gaps[0]
+        result['reason'] = first['reason'] + (':' + first['path'] if first['path'] else '')
     # A whole target/class already covers its methods; avoid redundant Xcode selectors.
     selected = {v for v in selected if not any(v.startswith(other + '/') for other in selected if other != v)}
-    result['selected'] = sorted(selected) if result['mode'] == 'focused' else []
+    result['selected'] = sorted(selected) if result['mode'] in ('focused', 'narrow') else []
     return result
+
+
+def mapped(policy, path, known, ui_classes, ui_methods, gap):
+    """(any rule matched, tests of the FIRST usable ordered rule or an empty set)."""
+    matched, always = False, policy.get('always', [])
+    for feature in policy.get('features', []):
+        if not any(fnmatch.fnmatchcase(path, p) for p in feature['paths']):
+            continue
+        tests = {v for v in known if any(fnmatch.fnmatchcase(v, p) for p in feature['tests'])}
+        matched = True
+        if not tests:
+            gap('feature-mapping-selects-no-tests', path)
+            continue
+        covered = {v for v in ui_classes if any(v == t or v.startswith(t + '/') for t in tests)}
+        broad_target = policy['kind'] == 'xcode' and any('/' not in t and t not in always for t in tests)
+        all_methods = bool(ui_methods) and all(any(m == t or m.startswith(t + '/') for t in tests) for m in ui_methods)
+        if broad_target or (len(ui_classes) > 1 and (covered == ui_classes or all_methods)):
+            gap('whole-ui-suite-feature-mapping', path)
+            continue
+        return True, tests  # first usable ordered rule; deferred scopes cannot hide later coverage
+    return matched, set()
+
+
+NARROW_OUTCOMES = ('ran-selected', 'skipped-safe', 'no-ui-change', 'smoke-floor')
+
+
+def narrow(policy, changed, known, test_paths, ui_classes, ui_methods, gap, result):
+    """Only the in-`narrowScope` change set drives the outcome; out-of-scope paths are ignored, and
+    repo-wide inventory findings are `warnings`, never outcome drivers. Never smoke/always seeded:
+    a gap with nothing selected runs exactly `smoke` (`smoke-floor`), never the whole suite."""
+    scope = policy.get('narrowScope')
+    if not scope:
+        raise ValueError('--mode narrow needs the UI policy narrowScope (the UI phase paths)')
+    in_scope = [(s, p) for s, p in changed or [] if any(fnmatch.fnmatchcase(p, g) for g in scope)]
+    roots = tuple(entry['path'].rstrip('/') + '/' for entry in policy['testRoots'])
+    result['warnings'] = [dict(reason='unsupported-test-declaration', path=p) for p, t in test_paths.items()
+                          if t is None and p not in {q for _, q in in_scope}]
+    if changed is None:  # no UI_BASE_SHA (no origin/main default here) or an unreadable diff
+        gap('comparison-history-unavailable')
+    selected = set()
+    for status, path in in_scope:
+        safe = any(fnmatch.fnmatchcase(path, p) for p in policy.get('safePaths', []))
+        if status not in ('M', 'A'):
+            if not (safe or path.startswith(roots)):  # safePaths BEFORE the deleted/renamed gap
+                gap('deleted-or-renamed', path)
+            continue
+        if path in test_paths and test_paths[path] is None:
+            gap('unsupported-test-declaration', path)
+            continue
+        if test_paths.get(path):
+            selected.update(test_paths[path])
+            continue
+        matched, tests = mapped(policy, path, known, ui_classes, ui_methods, gap)
+        selected.update(tests)
+        if not matched and not safe:
+            gap('unmapped-or-shared', path)
+    outcome = ('ran-selected' if selected else 'smoke-floor' if result['coverageGaps']
+               else 'skipped-safe' if in_scope else 'no-ui-change')
+    result.update(narrowOutcome=outcome, inScopePathCount=len(in_scope))
+    return set(policy['smoke']) if outcome == 'smoke-floor' else selected
 
 
 def selection_args(policy, plan):
@@ -187,6 +242,8 @@ def describe_selection(root, policy, changed, plan):
             result['fallbackReasons'].append(plan['reason'])
         features = set()
         for status, path in changed or []:
+            if plan['mode'] == 'narrow' and not any(fnmatch.fnmatchcase(path, g) for g in policy['narrowScope']):
+                continue  # ignored by narrow selection; never reported as a fallback
             matches = [i for i, rule in enumerate(policy.get('features', []))
                        if any(fnmatch.fnmatchcase(path, p) for p in rule['paths'])]
             row = dict(path=path, matchingRules=matches, selectedRule=None)
@@ -208,7 +265,7 @@ def describe_selection(root, policy, changed, plan):
                     result['fallbackReasons'].append(reason)
             result['paths'].append(row)
         result['featureSelectors'] = len(features)
-        if plan['mode'] == 'focused':
+        if plan['mode'] in ('focused', 'narrow'):
             counts = dict(target=0, **{'class': 0}, method=0)
             for value in plan['selected']:
                 unit = ('class' if policy['kind'] == 'gradle' else
@@ -225,8 +282,8 @@ def main():
     started = time.monotonic()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--policy', default=str(Path(__file__).with_name('ui-policy.json')))
-    parser.add_argument('--mode', choices=('focused', 'full'), default='focused')
-    parser.add_argument('--base', default=os.environ.get('UI_BASE_SHA') or 'origin/main')
+    parser.add_argument('--mode', choices=('focused', 'full', 'narrow'), default='focused')
+    parser.add_argument('--base', default=None)
     parser.add_argument('--receipt', default='.build/ui-selection.json')
     parser.add_argument('--plan-only', action='store_true')
     parser.add_argument('--command-suite', action='store_true', help='Run an unfiltered component suite without device selection')
@@ -235,7 +292,11 @@ def main():
     root = Path.cwd()
     policy_bytes = Path(args.policy).read_bytes() if not args.command_suite else None
     policy = json.loads(policy_bytes) if policy_bytes is not None else {}
-    changed, anchor = changes(root, args.base) if args.mode == 'focused' and not args.command_suite else ([], None)
+    # Narrow mode has NO origin/main default: only the lane's UI_BASE_SHA (the ticket's merge-base)
+    # names its change set; without it the change set is unknown and the run takes smoke-floor.
+    base = args.base or os.environ.get('UI_BASE_SHA') or (None if args.mode == 'narrow' else 'origin/main')
+    changed, anchor = (changes(root, base) if base else (None, None)) \
+        if args.mode in ('focused', 'narrow') and not args.command_suite else ([], None)
     plan = (select(root, policy, changed, args.mode) if not args.command_suite else
             {'mode': 'full', 'reason': 'unfiltered-component-suite', 'selected': [],
              'inventoryCount': None, 'changedPaths': []})
@@ -243,7 +304,11 @@ def main():
     if any(v.startswith(('-only-testing', '-skip-testing', '-Pandroid.testInstrumentationRunnerArguments'))
            for v in command):
         raise ValueError('caller-supplied test selectors are forbidden')
-    command += selection_args(policy, plan)
+    # Nothing to run, and nothing silently green: no native call, but the SAME full receipt
+    # (lifecycleRunId, digests, complete, exitCode 0) so admission still binds it to this producer.
+    nothing = plan.get('narrowOutcome') in ('skipped-safe', 'no-ui-change')
+    skip = nothing and not args.plan_only
+    command = [] if nothing else command + selection_args(policy, plan)
     diagnostics = (describe_selection(root, policy, changed, plan) if not args.command_suite else
                    dict(status='available', paths=[], fallbackReasons=[], executedTests=None,
                         selectedSelectors=None, mandatorySmokeSelectors=None,
@@ -260,10 +325,13 @@ def main():
                 diagnostics=diagnostics, executionState='planned' if args.plan_only else 'running',
                 timings=dict(selection=time.monotonic() - started, execution=None, runner=None),
                 environment={k: os.environ[k] for k in ('RUNNER_OS', 'RUNNER_ARCH') if k in os.environ})
+    if skip:
+        plan.update(complete=True, exitCode=0, executionState='completed')
+        plan['timings']['execution'] = 0
     plan['timings']['runner'] = time.monotonic() - started
     atomic(args.receipt, plan)
     print(json.dumps(plan), flush=True)
-    if args.plan_only:
+    if args.plan_only or skip:
         return 0
     if not command:
         plan['executionState'] = 'failed-to-start'
