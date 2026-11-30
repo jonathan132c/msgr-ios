@@ -1,11 +1,15 @@
+AC2 — toggling verification updates the chat-list badge in one launch
+Candidate d33ece92e9dfd49154dabc052142e8d2bc88b4f5
 ["uitest","MsgrUITests/ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch",{"simulator":"iPhone 17 Pro","os":"26.5"}]
-.build/run-targeted-9.xcresult
+.build/run-targeted-17.xcresult
 ** TEST EXECUTE SUCCEEDED **
-Test case 'ContactProfileUITests.testVerificationToggleUpdatesChatAvatarWithoutRelaunch()' passed on 'Clone 1 of iPhone 17 Pro - MsgrUITests-Runner (7503)' (46.832 seconds)
+Test case 'ContactProfileUITests.testVerificationToggleUpdatesChatAvatarWithoutRelaunch()' passed on 'Clone 1 of iPhone 17 Pro - MsgrUITests-Runner (92167)' (56.172 seconds)
 Gantry targeted check exit code: 0
 
+AC5 — verified and unverified VoiceOver labels for photo and initials avatars
+Candidate d33ece92e9dfd49154dabc052142e8d2bc88b4f5
 ["uitest","MsgrUITests/ChatListUITests/testVerifiedAvatarSpokenOnceForPhotoAndInitials",{"simulator":"iPhone 17 Pro","os":"26.5"}]
-.build/run-targeted-11.xcresult
+.build/run-targeted-5.xcresult
 ** TEST EXECUTE SUCCEEDED **
-Test case 'ChatListUITests.testVerifiedAvatarSpokenOnceForPhotoAndInitials()' passed on 'Clone 1 of iPhone 17 Pro - MsgrUITests-Runner (17123)' (65.194 seconds)
+Test case 'ChatListUITests.testVerifiedAvatarSpokenOnceForPhotoAndInitials()' passed on 'Clone 1 of iPhone 17 Pro - MsgrUITests-Runner (81906)' (66.530 seconds)
 Gantry targeted check exit code: 0

@@ -1,8 +1,16 @@
-swift test --enable-code-coverage --filter LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat
-Test Case '-[MsgrAppShellTests.LiveContactDiscoveryTests testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat]' started.
-Test Case '-[MsgrAppShellTests.LiveContactDiscoveryTests testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat]' passed (3.579 seconds).
+AC1 — verified and unverified contacts in both pickers before the first chat
+Candidate d33ece92e9dfd49154dabc052142e8d2bc88b4f5
+["test","LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat"]
+Test Case '-[MsgrAppShellTests.LiveContactDiscoveryTests testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat]' passed (1.779 seconds).
 Gantry targeted check exit code: 0
 
+AC2 — replacing a verified key clears the chat-list badge
+Candidate d33ece92e9dfd49154dabc052142e8d2bc88b4f5
+["test","IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced"]
+Test Case '-[MsgrStorageTests.IdentityVerificationTests testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced]' passed (1.816 seconds).
+Gantry targeted check exit code: 0
+
+Earlier checks
 swift test --enable-code-coverage --filter FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure
 Test Case '-[MsgrChatsFeatureTests.FindContactsModelTests testVerificationWaitsForResultsAndRecoversFromAReadFailure]' started.
 Test Case '-[MsgrChatsFeatureTests.FindContactsModelTests testVerificationWaitsForResultsAndRecoversFromAReadFailure]' passed (0.271 seconds).

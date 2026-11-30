@@ -66,13 +66,13 @@ a changed key removes the seal while the picker is open. Group and Note to Self 
   after selection in Add members. `FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure`
   checks that Find contacts clears the last verification result on a read error and restores it after retry.
   [Swift test results](evidence/msgr-30-1-ios/swift-tests.txt)
-- **AC2** `ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch` passed on iPhone 17 Pro,
-  iOS 26.5. The badge appeared and disappeared in one launch. The
-  companion unit test `IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced`
-  previously passed for key replacement.
-- **AC5** `ChatListUITests/testVerifiedAvatarSpokenOnceForPhotoAndInitials` passed on the same simulator.
-  It checked the verified and unverified labels for both avatar types.
-  [Method-specific UI test results for AC2 and AC5](evidence/msgr-30-1-ios/ui-tests.txt)
+- **AC2** `ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch` checks that the badge
+  appears and disappears in one launch. `IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced`
+  checks that replacing a verified key clears the badge in the live chat list and adds one change notice.
+  [Toggle result](evidence/msgr-30-1-ios/ui-tests.txt) · [Key-replacement result](evidence/msgr-30-1-ios/swift-tests.txt)
+- **AC5** `ChatListUITests/testVerifiedAvatarSpokenOnceForPhotoAndInitials` checks both a photo and an initials
+  avatar. The unverified row label omits “verified”. After verification, each label includes “safety number verified” once.
+  [VoiceOver label result](evidence/msgr-30-1-ios/ui-tests.txt)
 
 ### Legacy verification glyph audit
 
