@@ -44,6 +44,7 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
     private let contacts: AddMemberContacts
     private let granted: AddMemberContacts
     private let verifiedHandles: Set<String>
+    var verificationSnapshots: (@Sendable (Set<String>) -> AsyncStream<Set<String>>)?
     private var holdsNextLookup = false
     private var lookupParked = false
     private var heldLookup: CheckedContinuation<Void, Never>?
@@ -113,6 +114,12 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
         for ids: Set<String>,
         _ update: @MainActor @Sendable (Set<String>) -> Void
     ) async {
+        if let verificationSnapshots {
+            for await handles in verificationSnapshots(ids) {
+                await update(handles)
+            }
+            return
+        }
         await update(verifiedHandles.intersection(ids))
     }
 

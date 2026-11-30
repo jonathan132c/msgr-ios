@@ -99,16 +99,24 @@ public final class AddMembersModel {
     }
 
     private var verifiedHandles: Set<String> = []
+    @ObservationIgnored private var verificationObservationID: UUID?
 
     private func refreshVerificationCandidateIDs() {
-        verificationCandidateIDs = Set(recents.lazy.map(\.id)).union(matchedContacts.lazy.map(\.id))
+        let ids = Set(recents.lazy.map(\.id)).union(matchedContacts.lazy.map(\.id))
+        guard ids != verificationCandidateIDs else { return }
+        // SwiftUI replaces the observation after this change. Retire its snapshot before exposing the new rows.
+        verificationObservationID = nil
+        verifiedHandles = []
+        verificationCandidateIDs = ids
     }
 
     func observeVerification(for ids: Set<String>) async {
-        guard !Task.isCancelled else { return }
-        verifiedHandles.formIntersection(ids)
+        guard !Task.isCancelled, ids == verificationCandidateIDs else { return }
+        let observationID = UUID()
+        verificationObservationID = observationID
+        verifiedHandles = []
         await groups.observeVerifiedMemberHandles(for: ids) { handles in
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, self.verificationObservationID == observationID else { return }
             self.verifiedHandles = handles
         }
     }

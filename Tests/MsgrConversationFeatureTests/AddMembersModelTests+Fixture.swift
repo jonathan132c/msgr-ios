@@ -40,6 +40,30 @@ extension AddMembersModelTests {
         XCTAssertEqual(groups.calls, ["candidates", "contacts"])
     }
 
+    func testLateSnapshotFromRecentChatsCannotOverwriteContactsVerification() async {
+        let groups = ScriptedAddGroups(contacts: .notDetermined)
+        let (recents, oldSnapshot) = AsyncStream<Set<String>>.makeStream()
+        let (contacts, newSnapshot) = AsyncStream<Set<String>>.makeStream()
+        groups.verificationSnapshots = { $0.contains("amir") ? contacts : recents }
+        let (model, _) = await makeModel(groups)
+        let recentIDs = model.verificationCandidateIDs
+        let original = Task { await model.observeVerification(for: recentIDs) }
+        oldSnapshot.yield(["mara"])
+        await waitUntil("Recent chats marks Mara") { model.rows.contains(where: \.isVerified) }
+
+        await model.continueWithContacts()
+        model.tab = .contacts
+        let allIDs = model.verificationCandidateIDs
+        newSnapshot.yield(["amir"])
+        newSnapshot.finish()
+        await model.observeVerification(for: allIDs)
+
+        oldSnapshot.yield(["mara"])
+        oldSnapshot.finish()
+        await original.value
+        XCTAssertEqual(model.rows.filter(\.isVerified).map(\.id), ["amir"])
+    }
+
     func testFixtureCandidateFlagsPreserveUsername() async throws {
         let recent = try XCTUnwrap(AddMembersPeople.recents.first { $0.id == "jonas" })
         let contact = try XCTUnwrap(AddMembersPeople.contacts.first { $0.id == recent.id })
