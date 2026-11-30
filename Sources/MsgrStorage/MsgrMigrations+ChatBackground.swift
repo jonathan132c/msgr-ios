@@ -28,5 +28,16 @@ extension MsgrMigrations {
             WHERE chat_background_revision IS NOT NULL
             """)
         }
+        migrator.registerMigration("v29_chat_background_photos") { db in
+            try db.execute(sql: """
+            CREATE TABLE chat_background_photos (
+                conversation_id TEXT PRIMARY KEY NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+                chat_background BLOB NOT NULL
+            );
+            INSERT INTO chat_background_photos (conversation_id, chat_background)
+                SELECT id, chat_background FROM conversations WHERE chat_background IS NOT NULL;
+            UPDATE conversations SET chat_background = NULL WHERE chat_background IS NOT NULL;
+            """)
+        }
     }
 }

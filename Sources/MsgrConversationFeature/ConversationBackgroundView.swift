@@ -1,8 +1,5 @@
 import MsgrDesign
 import SwiftUI
-#if os(iOS)
-    import UIKit
-#endif
 
 /// The conversation's background photo (MSGR-29.2-IOS), cropped to fill the message list without taking touches.
 /// ImageIO decodes the stored JPEG off the main actor. The view holds one decoded image and leaves malformed photos
@@ -86,10 +83,8 @@ extension View {
 
     func chatBackgroundBubbleShape(_ shape: some Shape) -> some View {
         #if os(iOS)
-            background {
-                ChatBackgroundBubbleBounds(shape: shape)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+            anchorPreference(key: ChatBackgroundBubbleAnchors.self, value: .bounds) {
+                [ChatBackgroundBubbleAnchor(bounds: $0, shape: shape)]
             }
             .contentShape(shape)
         #else
@@ -99,79 +94,18 @@ extension View {
 }
 
 #if os(iOS)
-    /// Marks a realized bubble's hit shape for the background hold, before the row adds any spacers.
-    struct ChatBackgroundBubbleBounds: UIViewRepresentable {
-        private static let markersByList = NSMapTable<UIScrollView, NSHashTable<Marker>>.weakToStrongObjects()
+    struct ChatBackgroundBubbleAnchor {
+        let bounds: Anchor<CGRect>
         let shape: any Shape
+    }
 
-        func makeUIView(context _: Context) -> Marker {
-            let view = Marker()
-            view.isUserInteractionEnabled = false
-            return view
+    struct ChatBackgroundBubbleAnchors: PreferenceKey {
+        static var defaultValue: [ChatBackgroundBubbleAnchor] {
+            []
         }
 
-        func updateUIView(_ view: Marker, context: Context) {
-            let layoutDirection = context.environment.layoutDirection
-            view.shape = shape
-            view.mirrorsHorizontally = shape.layoutDirectionBehavior == .mirrors(in: layoutDirection)
-        }
-
-        static func containsPoint(_ point: CGPoint, in scrollView: UIScrollView) -> Bool {
-            guard let markers = markersByList.object(forKey: scrollView) else { return false }
-            let enumerator = markers.objectEnumerator()
-            while let marker = enumerator.nextObject() as? Marker {
-                guard marker.contains(marker.convert(point, from: scrollView)) else { continue }
-                // Only walk ancestors for a shape hit. Other lists and hidden branches cannot claim this touch.
-                var view: UIView? = marker
-                while let candidate = view, !candidate.isHidden {
-                    if candidate === scrollView {
-                        return true
-                    }
-                    view = candidate.superview
-                }
-            }
-            return false
-        }
-
-        final class Marker: UIView {
-            var shape: any Shape = Rectangle()
-            var mirrorsHorizontally = false
-            private weak var list: UIScrollView?
-
-            override func didMoveToWindow() {
-                super.didMoveToWindow()
-                registerInList()
-            }
-
-            override func didMoveToSuperview() {
-                super.didMoveToSuperview()
-                registerInList()
-            }
-
-            override func layoutSubviews() {
-                super.layoutSubviews()
-                registerInList()
-            }
-
-            private func registerInList() {
-                let enclosing = window == nil ? nil : enclosingScrollView()
-                guard enclosing !== list else { return }
-                let registry = ChatBackgroundBubbleBounds.markersByList
-                if let list {
-                    registry.object(forKey: list)?.remove(self)
-                }
-                list = enclosing
-                guard let enclosing else { return }
-                let markers = registry.object(forKey: enclosing) ?? .weakObjects()
-                markers.add(self)
-                registry.setObject(markers, forKey: enclosing)
-            }
-
-            func contains(_ point: CGPoint) -> Bool {
-                guard bounds.contains(point) else { return false }
-                let x = mirrorsHorizontally ? bounds.minX + bounds.maxX - point.x : point.x
-                return shape.path(in: bounds).contains(CGPoint(x: x, y: point.y))
-            }
+        static func reduce(value: inout [ChatBackgroundBubbleAnchor], nextValue: () -> [ChatBackgroundBubbleAnchor]) {
+            value.append(contentsOf: nextValue())
         }
     }
 #endif

@@ -4,7 +4,7 @@ import MsgrSecurity
 @testable import MsgrStorage
 import XCTest
 
-/// MSGR-29.2-IOS: a conversation's chat background lives in `conversations.chat_background` (v26), written only by
+/// MSGR-29.2-IOS: a conversation's chat background lives in `chat_background_photos` (v29), written only by
 /// `MessageStore.setChatBackground`, read into the conversation snapshot so the screen follows the STORED value, scoped
 /// to its one conversation, and still there after the database is closed and reopened (an app kill + relaunch).
 final class MessageStoreChatBackgroundTests: XCTestCase {
@@ -48,6 +48,12 @@ final class MessageStoreChatBackgroundTests: XCTestCase {
 
         XCTAssertEqual(try store.chatBackground(conversationID: id), Self.photo)
         XCTAssertEqual(try store.snapshot(conversationID: id).chatBackground, Self.photo)
+        try XCTUnwrap(database).queue.read { db in
+            let row = try XCTUnwrap(try Row.fetchOne(
+                db, sql: "SELECT chat_background FROM conversations WHERE id = ?", arguments: [id]
+            ))
+            XCTAssertNil(row["chat_background"] as Data?, "Draft updates would repack the wallpaper")
+        }
     }
 
     func testRemovingRestoresTheDefaultBackground() throws {
@@ -222,12 +228,13 @@ final class MsgrMigrationChatBackgroundTests: XCTestCase {
 
     func testItFollowsEveryShippedMigration() {
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(4)),
+            Array(MsgrMigrations.identifiers.suffix(5)),
             [
                 "v25_reaction_notifications",
                 "v26_chat_background",
                 "v27_chat_background_revision",
                 "v28_chat_background_index",
+                "v29_chat_background_photos",
             ]
         )
     }
@@ -275,6 +282,7 @@ final class MsgrMigrationChatBackgroundTests: XCTestCase {
             )
             XCTAssertEqual(revision, "existing-revision")
             XCTAssertEqual(try MessageStore.fetchSnapshot(db, "c1")?.chatBackground, photo)
+            XCTAssertNil(try Data.fetchOne(db, sql: "SELECT chat_background FROM conversations WHERE id = 'c1'"))
         }
     }
 

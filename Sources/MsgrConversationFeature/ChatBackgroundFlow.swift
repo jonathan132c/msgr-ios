@@ -26,23 +26,27 @@ struct ChatBackgroundFlow: ViewModifier {
         #if os(iOS)
             .sheet(isPresented: $model.isChatBackgroundPickerPresented) {
                 VStack {
-                    PhotosPicker(
-                        ConversationPresenter.chooseChatBackgroundTitle,
-                        selection: $pickedItem,
-                        matching: .images
-                    )
-                    .photosPickerStyle(.inline)
-                    .accessibilityIdentifier("chat-background-photo-picker")
                     #if DEBUG
                         if let fixture = ChatBackgroundUITestPick.photo {
                             Button("Select fixture photo") {
                                 model.setChatBackground(fixture)
                             }
                             .accessibilityIdentifier("chat-background-picker-fixture")
+                        } else {
+                            photoPicker
                         }
+                    #else
+                        photoPicker
                     #endif
-                    removePhoto
-                    Button("Cancel", role: .cancel) { model.isChatBackgroundPickerPresented = false }
+                    if model.canRemoveChatBackground {
+                        Button(role: .destructive, action: model.removeChatBackground) {
+                            pickerLabel(ConversationPresenter.removeChatBackgroundTitle)
+                        }
+                        .accessibilityIdentifier("chat-background-remove")
+                    }
+                    Button(role: .cancel) { model.isChatBackgroundPickerPresented = false } label: {
+                        pickerLabel("Cancel")
+                    }
                 }
             }
             .onChange(of: pickedItem) { _, item in
@@ -52,6 +56,20 @@ struct ChatBackgroundFlow: ViewModifier {
             }
         #endif
     }
+
+    #if os(iOS)
+        private var photoPicker: some View {
+            PhotosPicker(ConversationPresenter.chooseChatBackgroundTitle, selection: $pickedItem, matching: .images)
+                .photosPickerStyle(.inline)
+                .accessibilityIdentifier("chat-background-photo-picker")
+        }
+
+        private func pickerLabel(_ title: String) -> some View {
+            Text(title)
+                .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
+                .contentShape(Rectangle())
+        }
+    #endif
 
     @ViewBuilder
     private var removePhoto: some View {

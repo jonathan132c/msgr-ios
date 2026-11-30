@@ -1,6 +1,6 @@
 #if os(iOS)
     import SwiftUI
-    import UIKit
+    import UIKit.UIGestureRecognizerSubclass
 
     /// An empty view inside the list's content that finds the enclosing `UIScrollView`. It listens to the native pan
     /// for the scroll coordinator and lets the native scroll view recognize a hold anywhere in its viewport.
@@ -8,6 +8,20 @@
         /// Whether a finger is on the list, and at the release how far the end of the messages lies below the viewport.
         let onChange: @MainActor (Bool, CGFloat?) -> Void
         let onBackgroundPress: (() -> Void)?
+        let bubbles: [Bubble]
+
+        struct Bubble {
+            let frame: CGRect
+            let shape: any Shape
+
+            func contains(_ point: CGPoint, direction: LayoutDirection) -> Bool {
+                guard frame.contains(point) else { return false }
+                let x = shape.layoutDirectionBehavior == .mirrors(in: direction) ? frame.maxX - point.x
+                    : point.x - frame.minX
+                return shape.path(in: CGRect(origin: .zero, size: frame.size))
+                    .contains(CGPoint(x: x, y: point.y - frame.minY))
+            }
+        }
 
         func makeUIView(context _: Context) -> ProbeView {
             let view = ProbeView()
@@ -17,13 +31,32 @@
             return view
         }
 
-        func updateUIView(_ view: ProbeView, context _: Context) {
+        func updateUIView(_ view: ProbeView, context: Context) {
             view.onChange = onChange
             view.onBackgroundPress = onBackgroundPress
+            view.bubbles = bubbles
+            view.direction = context.environment.layoutDirection
             view.attach()
         }
 
+        private struct TouchStart {
+            let point: CGPoint
+            let bubbles: [Bubble]
+            let direction: LayoutDirection
+        }
+
+        private final class BackgroundPress: UILongPressGestureRecognizer {
+            var start: TouchStart?
+
+            override func reset() {
+                super.reset()
+                start = nil
+            }
+        }
+
         final class ProbeView: UIView, UIGestureRecognizerDelegate {
+            var bubbles: [Bubble] = []
+            var direction = LayoutDirection.leftToRight
             var onChange: (@MainActor (Bool, CGFloat?) -> Void)?
             var onBackgroundPress: (() -> Void)? {
                 didSet {
@@ -35,8 +68,8 @@
             }
 
             private weak var scrollView: UIScrollView?
-            private lazy var backgroundPress: UILongPressGestureRecognizer = {
-                let press = UILongPressGestureRecognizer(target: self, action: #selector(backgroundPressed(_:)))
+            private lazy var backgroundPress: BackgroundPress = {
+                let press = BackgroundPress(target: self, action: #selector(backgroundPressed(_:)))
                 press.minimumPressDuration = ConversationStyle.chatBackgroundPressDuration
                 // UIKit fails the hold once the touch moves beyond its default allowable distance.
                 press.cancelsTouchesInView = false
@@ -74,20 +107,27 @@
             }
 
             func gestureRecognizer(_: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-                guard let scrollView else { return false }
-                // Reject a touch on a bubble even if the row moves or disappears before the hold is recognized.
-                return isBackground(touch.location(in: scrollView), in: scrollView)
+                guard backgroundPress.start == nil, let scrollView,
+                      scrollView.bounds.contains(touch.location(in: scrollView))
+                else { return false }
+                // Keep the first finger's layout until reset. Taps and pans never need to inspect any bubble shapes.
+                backgroundPress.start = TouchStart(
+                    point: touch.location(in: self),
+                    bubbles: bubbles,
+                    direction: direction
+                )
+                return true
             }
 
             override func gestureRecognizerShouldBegin(_ press: UIGestureRecognizer) -> Bool {
                 guard super.gestureRecognizerShouldBegin(press), let scrollView else { return false }
                 let panState = scrollView.panGestureRecognizer.state
-                guard panState == .possible || panState == .failed else { return false }
-                return isBackground(press.location(in: scrollView), in: scrollView)
-            }
-
-            private func isBackground(_ point: CGPoint, in scrollView: UIScrollView) -> Bool {
-                scrollView.bounds.contains(point) && !ChatBackgroundBubbleBounds.containsPoint(point, in: scrollView)
+                guard panState == .possible || panState == .failed,
+                      let start = backgroundPress.start, scrollView.bounds.contains(press.location(in: scrollView)),
+                      !start.bubbles.contains(where: { $0.contains(start.point, direction: start.direction) })
+                else { return false }
+                let point = press.location(in: self)
+                return !bubbles.contains { $0.contains(point, direction: direction) }
             }
 
             func gestureRecognizer(

@@ -5,30 +5,24 @@ import XCTest
 
 @MainActor
 final class ChatBackgroundPressTests: XCTestCase {
-    func testGutterHitTestingOnlyChecksMarkersInTheTouchedList() throws {
-        try withPressProbe { probe, press, bubble in
-            let otherList = UIScrollView(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
-            probe.window?.addSubview(otherList)
-            let otherBubble = ChatBackgroundBubbleBounds.Marker(frame: bubble.frame)
-            otherBubble.shape = UnqueriedShape()
-            otherList.addSubview(otherBubble)
-            bubble.removeFromSuperview()
-
+    func testTouchDownDefersShapeTestingUntilRecognition() throws {
+        try withPressProbe { probe, press in
+            probe.bubbles = [.init(frame: probe.bounds, shape: UnqueriedShape())]
             XCTAssertTrue(probe.gestureRecognizer(press, shouldReceive: StationaryTouch()))
         }
     }
 
     private struct UnqueriedShape: Shape {
         func path(in _: CGRect) -> Path {
-            XCTFail("A gutter touch queried a bubble in another list")
+            XCTFail("Touch-down evaluated a bubble shape before a long press was recognized")
             return Path()
         }
     }
 
     func testAStationaryHoldThatStartsOnARemovedBubbleCannotOpenBackgroundOptions() throws {
-        try withPressProbe { probe, press, bubble in
+        try withPressProbe { probe, press in
             let accepted = probe.gestureRecognizer(press, shouldReceive: StationaryTouch())
-            bubble.removeFromSuperview()
+            probe.bubbles = []
 
             XCTAssertFalse(
                 accepted && probe.gestureRecognizerShouldBegin(StationaryPress()),
@@ -38,38 +32,52 @@ final class ChatBackgroundPressTests: XCTestCase {
     }
 
     func testAStationaryHoldInTheGutterCannotBeginWhenABubbleMovesUnderIt() throws {
-        try withPressProbe { probe, press, bubble in
-            bubble.frame.origin.x = 120
+        try withPressProbe { probe, press in
+            let bubble = probe.bubbles
+            probe.bubbles = []
             let recognition = StationaryPress()
             XCTAssertTrue(probe.gestureRecognizer(press, shouldReceive: StationaryTouch()))
             XCTAssertTrue(probe.gestureRecognizerShouldBegin(recognition))
 
-            bubble.frame.origin.x = 20
+            probe.bubbles = bubble
 
             XCTAssertFalse(probe.gestureRecognizerShouldBegin(recognition), "The bubble now covers the held point.")
         }
     }
 
+    func testSecondFingerOnABubbleDoesNotReplaceAPendingGutterHold() throws {
+        try withPressProbe { probe, press in
+            probe.bubbles = [.init(frame: CGRect(x: 100, y: 20, width: 80, height: 40), shape: Rectangle())]
+            XCTAssertTrue(probe.gestureRecognizer(press, shouldReceive: StationaryTouch()))
+
+            let secondFinger = StationaryTouch()
+            secondFinger.point = CGPoint(x: 120, y: 40)
+            XCTAssertFalse(probe.gestureRecognizer(press, shouldReceive: secondFinger))
+            XCTAssertTrue(probe.gestureRecognizerShouldBegin(StationaryPress()), "The original gutter hold was lost")
+        }
+    }
+
     private func withPressProbe(
-        _ check: (ScrollDragProbe.ProbeView, UIGestureRecognizer, ChatBackgroundBubbleBounds.Marker) -> Void
+        _ check: (ScrollDragProbe.ProbeView, UIGestureRecognizer) -> Void
     ) throws {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
         let scroll = UIScrollView(frame: window.bounds)
         window.addSubview(scroll)
 
-        let probe = ScrollDragProbe.ProbeView()
+        let probe = ScrollDragProbe.ProbeView(frame: scroll.bounds)
         probe.onBackgroundPress = {}
         scroll.addSubview(probe)
         let press = try XCTUnwrap(scroll.gestureRecognizers?.first { $0.delegate === probe })
-        let bubble = ChatBackgroundBubbleBounds.Marker(frame: CGRect(x: 20, y: 20, width: 80, height: 40))
-        scroll.addSubview(bubble)
+        probe.bubbles = [.init(frame: CGRect(x: 20, y: 20, width: 80, height: 40), shape: Rectangle())]
 
-        withExtendedLifetime(window) { check(probe, press, bubble) }
+        withExtendedLifetime(window) { check(probe, press) }
     }
 
     private final class StationaryTouch: UITouch {
+        var point = CGPoint(x: 40, y: 40)
+
         override func location(in _: UIView?) -> CGPoint {
-            CGPoint(x: 40, y: 40)
+            point
         }
     }
 

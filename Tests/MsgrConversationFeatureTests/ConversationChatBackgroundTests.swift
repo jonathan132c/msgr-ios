@@ -75,7 +75,7 @@ final class ConversationChatBackgroundTests: XCTestCase {
         try finish.resume(returning: Self.file(Self.photo))
         await pending.value
         await waitForRemoval()
-        XCTAssertFalse(model.canRemoveChatBackground)
+        await waitUntil("Remove finishes and restores the default controls") { !model.canRemoveChatBackground }
 
         XCTAssertFalse(messaging.calls.contains(
             .setChatBackground(conversationID: ConversationFixture.conversationID, imageData: Self.photo)
@@ -162,8 +162,10 @@ final class ConversationChatBackgroundTests: XCTestCase {
         }
 
         previous.removeChatBackground()
+        XCTAssertTrue(previous.isChatBackgroundLoading, "A removal queued behind the held write must show progress")
         previous.stop()
         let reopened = try await openConversation()
+        XCTAssertTrue(reopened.isChatBackgroundLoading, "The reopened conversation must show the queued removal")
         let newerPhoto = Data([2])
         let newer = reopened.loadChatBackground {
             XCTAssertTrue(self.messaging.calls.contains(.setChatBackground(conversationID: id, imageData: nil)))
@@ -175,6 +177,7 @@ final class ConversationChatBackgroundTests: XCTestCase {
         await waitForCalls("the new photo reaches storage after Remove") {
             $0.contains(.setChatBackground(conversationID: id, imageData: newerPhoto))
         }
+        XCTAssertFalse(reopened.isChatBackgroundLoading)
     }
 
     func testAnOlderSelectionDoesNotOverrideANewerSelection() async throws {

@@ -262,13 +262,16 @@ extension View {
         onBackgroundPress: (() -> Void)?
     ) -> some View {
         #if os(iOS)
-            background(
-                ScrollDragProbe(
-                    onChange: { coordinator.dragChanged($0, distanceToBottom: $1) },
-                    onBackgroundPress: onBackgroundPress
-                )
-                .accessibilityHidden(true)
-            )
+            backgroundPreferenceValue(ChatBackgroundBubbleAnchors.self) { anchors in
+                GeometryReader { geometry in
+                    ScrollDragProbe(
+                        onChange: { coordinator.dragChanged($0, distanceToBottom: $1) },
+                        onBackgroundPress: onBackgroundPress,
+                        bubbles: anchors.map { .init(frame: geometry[$0.bounds], shape: $0.shape) }
+                    )
+                    .accessibilityHidden(true)
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
                 coordinator.keyboardWillChange(showing: true)
             }

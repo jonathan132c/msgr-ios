@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 
-/// A conversation's chat background photo (MSGR-29.2-IOS, `conversations.chat_background`, v26). The bytes live inside
+/// A conversation's chat background photo (MSGR-29.2-IOS, `chat_background_photos`, v29). The bytes live inside
 /// the SQLCipher database — encrypted at rest, per conversation, kept across launches — and arrive already
 /// metadata-stripped by the shell. Local only: nothing here reaches the relay or another device, and nothing logs.
 public extension MessageStore {
@@ -12,10 +12,23 @@ public extension MessageStore {
         let revision = imageData.map { _ in UUID().uuidString }
         try write { db in
             try db.execute(
-                sql: "UPDATE conversations SET chat_background = ?, chat_background_revision = ? WHERE id = ?",
-                arguments: [imageData, revision, conversationID]
+                sql: "UPDATE conversations SET chat_background_revision = ? WHERE id = ?",
+                arguments: [revision, conversationID]
             )
             guard db.changesCount == 1 else { throw MsgrStorageError.conversationNotFound }
+            if let imageData {
+                try db.execute(
+                    sql: """
+                    INSERT OR REPLACE INTO chat_background_photos (conversation_id, chat_background) VALUES (?, ?)
+                    """,
+                    arguments: [conversationID, imageData]
+                )
+            } else {
+                try db.execute(
+                    sql: "DELETE FROM chat_background_photos WHERE conversation_id = ?",
+                    arguments: [conversationID]
+                )
+            }
         }
     }
 
@@ -25,7 +38,10 @@ public extension MessageStore {
         let row = try read { db in
             try Row.fetchOne(
                 db,
-                sql: "SELECT chat_background FROM conversations WHERE id = ?",
+                sql: """
+                SELECT p.chat_background FROM conversations c
+                LEFT JOIN chat_background_photos p ON p.conversation_id = c.id WHERE c.id = ?
+                """,
                 arguments: [conversationID]
             )
         }
@@ -51,7 +67,7 @@ final class ChatBackgroundSnapshotCache: @unchecked Sendable {
             }
             let photo = try Data.fetchOne(
                 db,
-                sql: "SELECT chat_background FROM conversations WHERE id = ?",
+                sql: "SELECT chat_background FROM chat_background_photos WHERE conversation_id = ?",
                 arguments: [conversationID]
             )
             entry = (revision, photo)

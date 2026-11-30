@@ -370,7 +370,7 @@ extension MessageStore {
     }
 
     /// Reading peer names here lets the observation track profile changes. The partial index supplies the wallpaper
-    /// revision without traversing the photo's overflow pages in the conversation row.
+    /// revision without reading any photo bytes.
     private static func fetchConversationRow(_ db: Database, _ conversationID: String) throws -> Row? {
         try Row.fetchOne(
             db,

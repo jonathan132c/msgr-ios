@@ -9,10 +9,16 @@ public final class ChatBackgroundChanges {
         weak var screen: ConversationModel?
         var failed = false
         var load: Task<Void, Never>? {
-            didSet { screen?.isChatBackgroundLoading = load != nil }
+            didSet { screen?.isChatBackgroundLoading = isPending }
         }
 
-        var write: (revision: UUID, task: Task<Void, Never>)?
+        var write: (revision: UUID, task: Task<Void, Never>)? {
+            didSet { screen?.isChatBackgroundLoading = isPending }
+        }
+
+        var isPending: Bool {
+            load != nil || write != nil
+        }
     }
 
     private var pending: [String: PendingChange] = [:]
@@ -24,7 +30,7 @@ public final class ChatBackgroundChanges {
         let change = pending[id] ?? PendingChange()
         pending[id] = change
         change.screen = model
-        model.isChatBackgroundLoading = change.load != nil
+        model.isChatBackgroundLoading = change.isPending
         if change.failed {
             model.interactionFailed = true
             change.failed = false

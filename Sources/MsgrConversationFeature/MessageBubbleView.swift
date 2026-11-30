@@ -122,7 +122,6 @@ struct MessageBubbleView: View {
         let outgoing = row.kind == .outgoing
         let shape = shape(outgoing)
         let enlarged = row.enlargedEmojiCount != nil
-        let showsPhotoBehindText = enlarged && model.chatBackground != nil
         let onAccent = outgoing && !enlarged
         let bodyInk = onAccent ? entranceLook?.ink ?? ConversationStyle.outgoingText : ConversationStyle.incomingText
         return BubbleStack(spacing: outgoing ? ConversationStyle.outgoingSpacing : ConversationStyle.incomingSpacing) {
@@ -131,7 +130,6 @@ struct MessageBubbleView: View {
                 Text(sender)
                     .font(ConversationStyle.senderNameFont)
                     .foregroundStyle(ConversationStyle.senderName)
-                    .chatBackgroundCaptionSurface(when: showsPhotoBehindText)
                     .accessibilityIdentifier("message-sender-\(row.id)")
             }
             if let author = row.quoteAuthor {
@@ -177,7 +175,6 @@ struct MessageBubbleView: View {
                     onAccent ? entranceLook?.statusInk ?? ConversationStyle.outgoingStatus
                         : ConversationStyle.incomingTime
                 )
-                .chatBackgroundCaptionSurface(when: showsPhotoBehindText)
                 .padding(.horizontal, outgoing ? ConversationStyle.outgoingTextInset : 0)
                 .layoutValue(key: BubblePart.self, value: .trailing)
                 .accessibilityIdentifier(outgoing ? "message-status-\(row.id)" : "message-time-\(row.id)")
@@ -194,6 +191,8 @@ struct MessageBubbleView: View {
         .background {
             if !enlarged {
                 shape.fill(ConversationStyle.bubbleFill(outgoing: outgoing, entrance: entranceLook))
+            } else if model.chatBackground != nil {
+                shape.fill(ConversationStyle.screenBackground)
             }
         }
         .chatBackgroundBubbleShape(shape)

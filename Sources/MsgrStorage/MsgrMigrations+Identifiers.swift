@@ -44,5 +44,6 @@ extension MsgrMigrations {
         "v26_chat_background",
         "v27_chat_background_revision",
         "v28_chat_background_index",
+        "v29_chat_background_photos",
     ]
 }

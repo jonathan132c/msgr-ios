@@ -111,6 +111,19 @@ final class ConversationChatBackgroundUITests: XCTestCase {
 
     // MARK: - AC2
 
+    #if targetEnvironment(simulator)
+        @MainActor
+        func testOverflowEntryPresentsTheSystemPhotoPicker() {
+            let app = launch(useFixturePhoto: false)
+            defer { app.terminate() }
+            openMara(in: app)
+
+            openPickerFromOverflow(in: app)
+
+            waitFor("chat-background-photo-picker", in: app, "the overflow entry presents the system photo picker")
+        }
+    #endif
+
     @MainActor
     func testOverflowEntryOpensThePickerAndThePhotoBecomesTheBackground() throws {
         let app = launch()
@@ -183,7 +196,10 @@ final class ConversationChatBackgroundUITests: XCTestCase {
         assertBackgroundCoversTheList(in: app, "the photo before Remove")
 
         openPickerFromOverflow(in: app)
-        waitFor(Self.remove, in: app, hittable: true, "Remove photo in the picker").tap()
+        let remove = waitFor(Self.remove, in: app, hittable: true, "Remove photo in the picker")
+        XCTAssertGreaterThanOrEqual(remove.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(app.buttons["Cancel"].firstMatch.frame.height, 44)
+        remove.tap()
 
         waitForAbsence(Self.image, in: app, "the picker restores the default background")
     }
@@ -210,10 +226,10 @@ final class ConversationChatBackgroundUITests: XCTestCase {
 
 @MainActor
 private extension ConversationChatBackgroundUITests {
-    func launch(extra: [String] = []) -> XCUIApplication {
+    func launch(useFixturePhoto: Bool = true, extra: [String] = []) -> XCUIApplication {
         MsgrLaunch.app(
-            arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation", Self.pick]
-                + extra
+            arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation"]
+                + (useFixturePhoto ? [Self.pick] : []) + extra
         )
     }
 
@@ -235,7 +251,7 @@ private extension ConversationChatBackgroundUITests {
             predicate: NSPredicate(format: "exists == true AND label == %@", title),
             object: element("conversation-title", in: app)
         )
-        assertCompleted([titled], in: app, "the conversation titled \(title)")
+        assertCompleted([titled], "the conversation titled \(title)")
     }
 
     /// Holds a press in the list beside the fixture bubble, on the side its row leaves empty: the background, not the
@@ -294,13 +310,14 @@ private extension ConversationChatBackgroundUITests {
             predicate: NSPredicate(format: "exists == true AND hittable == true"),
             object: entry
         )
-        assertCompleted([shown], in: app, "the More menu offers Change chat background")
+        assertCompleted([shown], "the More menu offers Change chat background")
         entry.tap()
     }
 
     func selectFixturePhoto(in app: XCUIApplication) {
-        waitFor("chat-background-photo-picker", in: app, "the system image picker appears")
-        waitFor("chat-background-picker-fixture", in: app, hittable: true, "the picker offers its fixture photo").tap()
+        let fixture = waitFor("chat-background-picker-fixture", in: app, hittable: true, "the fixture picker opens")
+        XCTAssertFalse(element("chat-background-photo-picker", in: app).exists, "Fixture mode exposed the library")
+        fixture.tap()
     }
 
     /// The photo is on screen and lies behind the whole message list: its frame matches the list's, so it is the
@@ -331,7 +348,7 @@ private extension ConversationChatBackgroundUITests {
             predicate: NSPredicate(format: hittable ? "exists == true AND hittable == true" : "exists == true"),
             object: target
         )
-        assertCompleted([present], in: app, context)
+        assertCompleted([present], context)
         return target
     }
 
@@ -340,21 +357,11 @@ private extension ConversationChatBackgroundUITests {
             predicate: NSPredicate(format: "exists == false"),
             object: element(identifier, in: app)
         )
-        assertCompleted([gone], in: app, context)
+        assertCompleted([gone], context)
     }
 
-    func assertCompleted(_ expectations: [XCTestExpectation], in app: XCUIApplication, _ context: String) {
+    func assertCompleted(_ expectations: [XCTestExpectation], _ context: String) {
         let result = XCTWaiter.wait(for: expectations, timeout: UIWait.standard)
-        if result != .completed {
-            let tree = XCTAttachment(string: app.debugDescription)
-            tree.name = "chat-background-\(context)-accessibility-tree"
-            tree.lifetime = .keepAlways
-            add(tree)
-            let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "chat-background-\(context)-failure"
-            screenshot.lifetime = .keepAlways
-            add(screenshot)
-        }
         XCTAssertEqual(result, .completed, context)
     }
 

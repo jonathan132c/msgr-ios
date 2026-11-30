@@ -41,6 +41,21 @@ final class EmojiMessageRowRenderTests: XCTestCase {
         }
     }
 
+    func testWallpaperKeepsAnOpaqueSurfaceAroundEnlargedEmoji() throws {
+        model.chatBackground = Data([1])
+        let surface = try backdropPixel()
+        for direction in [MessageDirection.incoming, .outgoing] {
+            let image = try Raster(
+                MessageBubbleView(row: row("👍🏽", direction), model: model, onQuote: {})
+                    .frame(width: 360).background(Color.green)
+            )
+            let ink = try image.emojiBounds()
+            let y = Int(ink.midY)
+            XCTAssertNotEqual(image.pixel(image.width / 2, y), surface)
+            XCTAssertEqual(image.pixel(Int(ink.minX) - 4, y), surface)
+        }
+    }
+
     func testThreeOrMoreEmojiAndMixedTextKeepRegularBubbles() throws {
         let backdrop = try backdropPixel()
         for body in ["👍🏽👍🏽👍🏽", "👍🏽👍🏽👍🏽👍🏽", "👍🏽 hi", "👍\u{200D}©", "👍🇦🇦"] {
