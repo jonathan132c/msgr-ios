@@ -196,11 +196,13 @@ final class LiveAddMembersSeamTests: XCTestCase {
     }
 }
 
+private typealias Seam = AddMembersSeamFixture
+
 /// A registered account's real store with a group (this account and Bob), four 1:1 chats — Mara and Bob titled, one
 /// untitled, one blocked — and a Contacts permission that matches Amir (no 1:1 chat), the blocked peer and this
 /// account.
 @MainActor
-private struct Seam {
+struct AddMembersSeamFixture {
     static let groupID = "6a1f2b3c-4d5e-4f60-8a7b-9c0d1e2f3a4b"
     static let conversationID = "add-members-live-group"
 
@@ -218,8 +220,11 @@ private struct Seam {
         "PATCH /v1/groups/\(Self.groupID)"
     }
 
-    static func make() throws -> Seam {
-        let fixture = try ShellFixture()
+    static func make(
+        fixture existingFixture: ShellFixture? = nil,
+        discovery: (any ContactDiscovering)? = nil
+    ) throws -> AddMembersSeamFixture {
+        let fixture = try existingFixture ?? ShellFixture()
         let contacts = ScriptedContactDiscovery()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RouteStubURLProtocol.self]
@@ -236,9 +241,9 @@ private struct Seam {
             attachmentStore: EncryptedAttachmentStore(root: fixture.directory.appendingPathComponent("attachments")),
             downloadClaims: AttachmentDownloadClaims(now: { Date(timeIntervalSince1970: 1) }),
             session: session,
-            contactDiscovery: contacts
+            contactDiscovery: discovery ?? contacts
         )
-        let seam = Seam(
+        let seam = AddMembersSeamFixture(
             fixture: fixture,
             live: live,
             contacts: contacts,
@@ -341,9 +346,14 @@ private struct Seam {
 }
 
 /// Contacts already authorized, discovering `found` (or failing with the scripted failure).
-private final class ScriptedContactDiscovery: ContactDiscovering, @unchecked Sendable {
+final class ScriptedContactDiscovery: ContactDiscovering, @unchecked Sendable {
     private let lock = NSLock()
     private var matches: [DiscoveredContact] = []
+    private var requests = 0
+    var lookupCount: Int {
+        lock.withLock { requests }
+    }
+
     private var failure: ContactDiscoveryFailure?
 
     var found: [DiscoveredContact] {
@@ -364,7 +374,10 @@ private final class ScriptedContactDiscovery: ContactDiscovering, @unchecked Sen
     }
 
     func discover() async throws(ContactDiscoveryFailure) -> [DiscoveredContact] {
-        let (found, failure) = lock.withLock { (matches, self.failure) }
+        let (found, failure) = lock.withLock {
+            requests += 1
+            return (matches, self.failure)
+        }
         if let failure {
             throw failure
         }

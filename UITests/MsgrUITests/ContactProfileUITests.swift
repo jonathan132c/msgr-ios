@@ -240,3 +240,71 @@ final class ContactProfileUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 }
+
+@MainActor
+extension ContactProfileUITests {
+    static func launchChats(fixture: String) -> XCUIApplication {
+        MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "conversation",
+            "-msgr-ui-test-contact-profile", fixture,
+        ])
+    }
+
+    /// Navigate by tapping the avatar, change the stored flag, then return through the same navigation stack.
+    static func setVerification(_ verified: Bool, in app: XCUIApplication) {
+        let row = app.buttons["chat-row-mara-okafor"]
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 44 / row.frame.width, dy: 0.5)).tap()
+        let header = element("conversation-contact-profile", in: app)
+        XCTAssertTrue(header.waitForExistence(timeout: UIWait.standard))
+        header.tap()
+        let verify = element("contact-profile-verify", in: app)
+        scrollIntoView(verify, in: app)
+        verify.tap()
+        let toggle = app.switches["safety-number-mark-verified"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: UIWait.standard))
+        let control = toggle.switches.firstMatch.exists ? toggle.switches.firstMatch : toggle
+        control.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        wait(for: toggle, value: verified ? "1" : "0", "verification switch did not update")
+        app.buttons["safety-number-back"].tap()
+        wait(for: verify, value: verified ? "Verified" : "Not verified", "profile trust did not update")
+        app.buttons["contact-profile-back"].tap()
+        let back = app.buttons["conversation-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: UIWait.standard))
+        back.tap()
+        let predicate = NSPredicate(format: verified ? "exists == true AND label CONTAINS 'verified'" :
+            "exists == true AND NOT (label CONTAINS 'verified')")
+        let state = XCTNSPredicateExpectation(predicate: predicate, object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: UIWait.standard), .completed, "chat avatar trust")
+    }
+
+    func testVerificationToggleUpdatesChatAvatarWithoutRelaunch() throws {
+        let app = Self.launchChats(fixture: "known")
+        let row = app.buttons["chat-row-mara-okafor"]
+        XCTAssertTrue(row.waitForExistence(timeout: UIWait.standard))
+        ChatListUITests.turnOffBlockScreenshots(in: app)
+        for (index, verified) in [false, true, false].enumerated() {
+            if index > 0 {
+                Self.setVerification(verified, in: app)
+            }
+            let screenshot = row.screenshot()
+            let attachment = XCTAttachment(screenshot: screenshot)
+            attachment.name = "Mara-avatar-\(index)-\(verified ? "verified" : "unverified")"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            let bitmap = try XCTUnwrap(ChatListUITests.Bitmap(screenshot.image))
+            let frame = row.frame
+            let scale = CGFloat(bitmap.width) / frame.width / bitmap.scale
+            // The seal's blue fill extends beyond the 48 pt avatar's trailing edge (x = 68).
+            let y = (frame.height / 2 + 20) * scale
+            let fill = try XCTUnwrap(bitmap.pixel(at: CGPoint(x: 70 * scale, y: y)))
+            let background = try XCTUnwrap(bitmap.pixel(at: CGPoint(x: 75 * scale, y: y)))
+            if verified {
+                XCTAssertGreaterThan(fill.blue - fill.red, 45)
+                XCTAssertGreaterThan(abs(fill.blue - background.blue) + abs(fill.red - background.red), 60)
+            } else {
+                XCTAssertLessThan(abs(fill.blue - background.blue) + abs(fill.red - background.red), 8)
+            }
+        }
+    }
+}

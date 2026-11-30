@@ -21,7 +21,7 @@ public enum ContactProfileStyle {
     public static let headerForeground = MsgrColor.text
     public static let backIconSize = MsgrMetric.iconSize
 
-    // MARK: Hero (avatar, name, verified check)
+    // MARK: Hero (avatar, name, verified seal)
 
     public static let avatarSize = MsgrMetric.contactProfileAvatarSize
     public static let avatarCornerRadius = MsgrMetric.contactProfileAvatarCornerRadius
@@ -31,9 +31,6 @@ public enum ContactProfileStyle {
     public static let nameSize = MsgrMetric.navTitleSize
     public static let nameTracking = MsgrMetric.navTitleTracking
     public static let titleGap = MsgrMetric.conversationTitleGap
-    /// The accent verified check beside the name (the conversation header's).
-    public static let verified = MsgrColor.accent
-    public static let verifiedIconSize = MsgrMetric.verifiedIconSize
 
     /// The initials tile uses the conversation's `ConversationHeaderContent.tintIndex`, matching the header and
     /// Group info (MSGR-11.93-IOS). The shared lookup wraps indices, including negative ones; index 0 keeps the

@@ -46,10 +46,16 @@ final class AddMembersUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(row.frame.height, 64, "\(id) is shorter than 64 pt")
             previousY = row.frame.minY
         }
-        XCTAssertTrue(Self.row("add-mara", in: app).label.hasPrefix("Mara Okafor, Messaged today"))
-        XCTAssertTrue(Self.row("add-jonas", in: app).label.hasPrefix("Jonas Reyes, Messaged yesterday"))
+        XCTAssertEqual(
+            Self.row("add-mara", in: app).label,
+            "No verification mark. Contact name, Mara Okafor, Messaged today"
+        )
+        XCTAssertEqual(
+            Self.row("add-jonas", in: app).label,
+            "No verification mark. Contact name, Jonas Reyes, Messaged yesterday"
+        )
         let priya = Self.row("add-priya", in: app)
-        XCTAssertEqual(priya.label, "Priya Lal, Already in this group")
+        XCTAssertEqual(priya.label, "No verification mark. Contact name, Priya Lal, Already in this group")
         XCTAssertEqual(priya.value as? String, "selected")
         XCTAssertFalse(priya.isEnabled, "a member can be picked")
         XCTAssertFalse(Self.row("add-blocked", in: app).exists, "a blocked person was offered")
@@ -97,7 +103,7 @@ final class AddMembersUITests: XCTestCase {
         Self.element("add-members-tab-contacts", in: app).tap()
         XCTAssertTrue(Self.element("add-members-footnote", in: app).waitForExistence(timeout: UIWait.standard))
         let inContacts = Self.row("add-jonas", in: app)
-        XCTAssertTrue(inContacts.label.hasPrefix("Jonas Reyes, In your contacts"))
+        XCTAssertEqual(inContacts.label, "No verification mark. Contact name, Jonas Reyes, In your contacts")
         XCTAssertEqual(inContacts.value as? String, "selected", "Contacts lost the Recent chats pick")
         XCTAssertEqual(Self.row("add-mara", in: app).value as? String, "not selected")
     }

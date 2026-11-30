@@ -2,8 +2,8 @@ import MsgrDesign
 import SwiftUI
 
 /// Every visual value the Verify safety number screen and the blocked-send banner draw with (MSGR-2.7-IOS), mapped to
-/// MsgrDesign tokens only. The digits are JetBrains Mono 500 (`MsgrFont.monoMedium`); the verified badge is the same
-/// accent check the conversation header and the chat list draw. No literal color or size is spelled here.
+/// MsgrDesign tokens only. The digits are JetBrains Mono 500 (`MsgrFont.monoMedium`); the verified badge is the shared
+/// seal the conversation header and the chat list draw. No literal color or size is spelled here.
 enum SafetyNumberStyle {
     // MARK: Screen
 
@@ -55,8 +55,6 @@ enum SafetyNumberStyle {
     static let matchForeground = MsgrColor.onAccent
     static let mismatchFill = MsgrColor.surface2
     static let mismatchForeground = MsgrColor.warn
-    static let verified = MsgrColor.accent
-    static let verifiedIconSize = MsgrMetric.verifiedIconSize
 
     // MARK: Scanner
 
