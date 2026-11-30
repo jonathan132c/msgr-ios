@@ -41,6 +41,27 @@ extension ConversationChatBackgroundTests {
         await waitForRemoval()
     }
 
+    /// The failure line lasts no longer than the interaction-failure row it replaced: the next ordinary interaction
+    /// clears it, as it clears `interactionFailed`.
+    func testTheNextInteractionClearsABackgroundFailure() async throws {
+        let model = try await openConversation()
+        messaging.failNextSetChatBackground()
+        await model.loadChatBackground { try Self.file(Self.photo) }.value
+        await waitUntil("the write failure is reported") { model.chatBackgroundFailed }
+        let row = try XCTUnwrap(model.rows.first { $0.kind != .system })
+
+        model.react(messageID: row.id, emoji: "👍")
+        XCTAssertFalse(model.chatBackgroundFailed, "a reaction left the background failure up")
+
+        await model.loadChatBackground { try Self.file(Self.photo) }.value
+        messaging.failNextSetChatBackground()
+        await model.loadChatBackground { try Self.file(Self.photo) }.value
+        await waitUntil("the second write failure is reported") { model.chatBackgroundFailed }
+
+        model.deleteForMe(messageID: row.id)
+        XCTAssertFalse(model.chatBackgroundFailed, "Delete for me left the background failure up")
+    }
+
     func testRepeatedRemoveWhileAPhotoWriteIsPendingEnqueuesOneNilWrite() async throws {
         let id = ConversationFixture.conversationID
         let (held, release) = AsyncStream<Void>.makeStream()
