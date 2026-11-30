@@ -91,8 +91,7 @@ struct AddMembersTabs: View {
     }
 }
 
-/// One person: tile, name, line and checkbox — a toggle VoiceOver reads as "<name>, <line>", "selected" / "not
-/// selected". A member is checked, disabled and dimmed.
+/// VoiceOver announces the verification mark before the name and detail. A member is checked, disabled and dimmed.
 struct AddMembersRowView: View {
     let row: AddMembersRow
     let action: () -> Void
@@ -100,6 +99,8 @@ struct AddMembersRowView: View {
     var body: some View {
         let tint = AddMembersStyle.tint(id: row.id)
         let selection = row.isChecked ? AddMembersPresenter.selected : AddMembersPresenter.notSelected
+        let mark = row.isVerified ? "Safety number verified" : "No verification mark"
+        let detail = AddMembersPresenter.rowLabel(name: row.name, line: row.line)
         Button(action: action) {
             HStack(spacing: AddMembersStyle.rowGap) {
                 Text(row.initials)
@@ -132,10 +133,7 @@ struct AddMembersRowView: View {
         .opacity(row.isMember ? AddMembersStyle.memberOpacity : 1)
         // The Button itself stays the accessibility element (its label replaced below), so `.disabled` reaches
         // VoiceOver and XCUITest as not-enabled; wrapping it in `.accessibilityElement(children: .ignore)` dropped it.
-        .accessibilityLabel(AddMembersPresenter.rowLabel(
-            name: row.isVerified ? "\(row.name), initials, safety number verified" : row.name,
-            line: row.line
-        ))
+        .accessibilityLabel("\(mark). Contact name, \(detail)")
         .accessibilityValue(row.isVerified ? "Marked by you, \(selection)" : selection)
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier("add-members-row-\(row.id)")

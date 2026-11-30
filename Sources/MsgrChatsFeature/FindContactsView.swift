@@ -65,6 +65,7 @@ public struct FindContactsView: View {
 
     func resultRow(_ contact: DiscoveredContact) -> some View {
         let verified = model.isVerified(contact)
+        let mark = verified == true ? "Safety number verified" : "No verification mark"
         let verificationValue = switch verified {
         case true?: "Marked by you"
         case false?: "Safety number not verified"
@@ -91,9 +92,7 @@ public struct FindContactsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(
-            verified == true ? "\(contact.displayName), initials, safety number verified" : contact.displayName
-        )
+        .accessibilityLabel("\(mark). Contact name, \(contact.displayName)")
         .accessibilityValue(verificationValue)
         .accessibilityIdentifier("find-contacts-row")
     }

@@ -148,7 +148,7 @@ final class LiveContactDiscoveryTests: XCTestCase {
         let size = CGSize(width: 390, height: 68)
         let id = "find-contacts-row"
         let pending = try await BadgeSnapshot.rowAccessibility(view.resultRow(mara), id: id, size: size)
-        XCTAssertEqual(pending.label, "Mara")
+        XCTAssertEqual(pending.label, "No verification mark. Contact name, Mara")
         XCTAssertEqual(pending.value, "Safety number status unavailable")
         let observation = Task { await model.observeVerification() }
         defer { observation.cancel() }
@@ -160,8 +160,9 @@ final class LiveContactDiscoveryTests: XCTestCase {
         try BadgeSnapshot.assertPlainAvatar(keylessImage, avatar: avatar, name: "find-keyless")
         let verified = try await BadgeSnapshot.rowAccessibility(view.resultRow(contact), id: id, size: size)
         let unverified = try await BadgeSnapshot.rowAccessibility(view.resultRow(keyless), id: id, size: size)
-        XCTAssertEqual(verified.label, "Mara, initials, safety number verified")
-        XCTAssertEqual(unverified.label, Self.keylessName)
+        XCTAssertNotEqual(verified.label, unverified.label)
+        XCTAssertEqual(verified.label, "Safety number verified. Contact name, Mara")
+        XCTAssertEqual(unverified.label, "No verification mark. Contact name, \(Self.keylessName)")
         XCTAssertEqual(verified.value, "Marked by you")
         XCTAssertEqual(unverified.value, "Safety number not verified")
         let marked = try AccentRender.draw(view.resultRow(contact), size: size, scheme: .light)
@@ -268,11 +269,12 @@ private extension LiveContactDiscoveryTests {
         let view = AddMembersRowView(row: verified, action: {})
         let keylessView = AddMembersRowView(row: keyless, action: {})
         let markedRow = try await BadgeSnapshot.rowAccessibility(view, id: "add-members-row-\(verified.id)", size: size)
-        XCTAssertEqual(markedRow.label, "Mara, initials, safety number verified, In your contacts")
         let plainRow = try await BadgeSnapshot.rowAccessibility(
             keylessView, id: "add-members-row-\(keyless.id)", size: size
         )
-        XCTAssertEqual(plainRow.label, "\(Self.keylessName), In your contacts")
+        XCTAssertNotEqual(markedRow.label, plainRow.label)
+        XCTAssertEqual(markedRow.label, "Safety number verified. Contact name, Mara, In your contacts")
+        XCTAssertEqual(plainRow.label, "No verification mark. Contact name, \(Self.keylessName), In your contacts")
         XCTAssertEqual(markedRow.value, "Marked by you, not selected")
         XCTAssertEqual(plainRow.value, "not selected")
         model.toggle(verified.id)

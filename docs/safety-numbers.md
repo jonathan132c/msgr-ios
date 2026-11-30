@@ -62,8 +62,9 @@ a changed key removes the seal while the picker is open. Group and Note to Self 
 
 - **AC1** `LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat`
   checks the rendered seal and accessibility attributes in both pickers before a direct chat exists. Its keyless
-  fixture has the same spoken label as the verified contact. The button values distinguish the two, including
-  after selection in Add members. `FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure`
+  contact’s name is “Mara, initials, safety number verified”. The test checks that both pickers announce
+  “Safety number verified” or “No verification mark” before introducing the contact name, and that Add members
+  reports selection in the button value. `FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure`
   checks that Find contacts clears the last verification result on a read error and restores it after retry.
   [Swift test results](evidence/msgr-30-1-ios/swift-tests.txt)
 - **AC2** `ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch` checks that the badge
@@ -84,7 +85,7 @@ other controls.
 $ rg -n --sort path -F '"checkmark"' Sources App NotificationServiceExtension
 Sources/MsgrAppShell/SettingsTab+Appearance.swift:61:                    Image(systemName: "checkmark")
 Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:69:                Image(systemName: "checkmark")
-Sources/MsgrConversationFeature/AddMembersView+Parts.swift:155:                Image(systemName: "checkmark")
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:153:                Image(systemName: "checkmark")
 ```
 
 The results are the appearance selection, Add members completion and Add members selection indicators, respectively.
