@@ -106,13 +106,21 @@ final class FindContactsModelTests: XCTestCase {
 
     func testVerificationWaitsForResultsAndRecoversFromAReadFailure() async {
         let discovery = FakeContactDiscovery(
-            .authorized, found: [Self.mara, Self.ada], verified: [Self.mara.aci], failsFirstVerificationRead: true
+            .authorized, found: [Self.mara, Self.ada], verified: [Self.mara.aci]
         )
         let model = makeModel(discovery)
+        discovery.verificationReadError = { [weak model] read in
+            if read == 1 {
+                return .failed
+            }
+            XCTAssertNil(model?.isVerified(Self.mara), "a failed stream must clear its last snapshot before retry")
+            return nil
+        }
 
         await model.observeVerification()
         XCTAssertEqual(discovery.verificationSubscriptions, 0)
         await model.start()
+        XCTAssertNil(model.isVerified(Self.mara))
         let recovered = expectation(description: "verification read retried and recovered")
         let observation = Task {
             await model.observeVerification()
@@ -123,8 +131,8 @@ final class FindContactsModelTests: XCTestCase {
 
         XCTAssertEqual(model.phase, .results([Self.ada, Self.mara]))
         XCTAssertEqual(discovery.verificationSubscriptions, 2)
-        XCTAssertTrue(model.isVerified(Self.mara))
-        XCTAssertFalse(model.isVerified(Self.ada))
+        XCTAssertEqual(model.isVerified(Self.mara), true)
+        XCTAssertEqual(model.isVerified(Self.ada), false)
         XCTAssertEqual(discovery.discoveries, 1)
         XCTAssertEqual(discovery.requests, 0)
     }

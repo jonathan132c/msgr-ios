@@ -1,0 +1,22 @@
+swift test --enable-code-coverage --filter LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat
+Test Case '-[MsgrAppShellTests.LiveContactDiscoveryTests testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat]' started.
+Test Case '-[MsgrAppShellTests.LiveContactDiscoveryTests testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat]' passed (3.579 seconds).
+Gantry targeted check exit code: 0
+
+swift test --enable-code-coverage --filter FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure
+Test Case '-[MsgrChatsFeatureTests.FindContactsModelTests testVerificationWaitsForResultsAndRecoversFromAReadFailure]' started.
+Test Case '-[MsgrChatsFeatureTests.FindContactsModelTests testVerificationWaitsForResultsAndRecoversFromAReadFailure]' passed (0.271 seconds).
+Gantry targeted check exit code: 0
+
+After moving the Add members helper to a private extension:
+["gate-checks"]
+Done linting! Found 0 violations, 0 serious in 1459 files.
+0/1460 files require formatting, 38 files skipped.
+Gantry targeted check exit code: 0
+
+["test","LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat"]
+Gantry targeted check exit code: 0
+
+["test","FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure"]
+Test Case '-[MsgrChatsFeatureTests.FindContactsModelTests testVerificationWaitsForResultsAndRecoversFromAReadFailure]' passed (0.259 seconds).
+Gantry targeted check exit code: 0

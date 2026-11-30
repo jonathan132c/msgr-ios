@@ -97,7 +97,7 @@ final class FakeContactDiscovery: ContactDiscovering, @unchecked Sendable {
     private let found: [DiscoveredContact]
     private let failure: ContactDiscoveryFailure?
     private let verified: Set<String>
-    private let failsFirstVerificationRead: Bool
+    @MainActor var verificationReadError: (@MainActor @Sendable (Int) -> ContactDiscoveryFailure?)?
     private var verificationReads = 0
     private var prompts = 0
     private var runs = 0
@@ -107,15 +107,13 @@ final class FakeContactDiscovery: ContactDiscovering, @unchecked Sendable {
         afterPrompt: ContactsAccess = .authorized,
         found: [DiscoveredContact] = [],
         failure: ContactDiscoveryFailure? = nil,
-        verified: Set<String> = [],
-        failsFirstVerificationRead: Bool = false
+        verified: Set<String> = []
     ) {
         current = access
         self.afterPrompt = afterPrompt
         self.found = found
         self.failure = failure
         self.verified = verified
-        self.failsFirstVerificationRead = failsFirstVerificationRead
     }
 
     var requests: Int {
@@ -131,17 +129,14 @@ final class FakeContactDiscovery: ContactDiscovering, @unchecked Sendable {
     }
 
     func verifiedContactACIs() async throws -> AsyncThrowingStream<Set<String>, any Error> {
-        let shouldFail = lock.withLock {
+        let read = lock.withLock {
             verificationReads += 1
-            return failsFirstVerificationRead && verificationReads == 1
+            return verificationReads
         }
+        let error = await verificationReadError?(read)
         return AsyncThrowingStream { continuation in
-            if shouldFail {
-                continuation.finish(throwing: ContactDiscoveryFailure.failed)
-                return
-            }
             continuation.yield(verified)
-            continuation.finish()
+            continuation.finish(throwing: error)
         }
     }
 

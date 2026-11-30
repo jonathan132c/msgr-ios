@@ -64,7 +64,12 @@ public struct FindContactsView: View {
     }
 
     func resultRow(_ contact: DiscoveredContact) -> some View {
-        let isVerified = model.isVerified(contact)
+        let verified = model.isVerified(contact)
+        let verificationValue = switch verified {
+        case true?: "Marked by you"
+        case false?: "Safety number not verified"
+        case nil: "Safety number status unavailable"
+        }
         return Button {
             if let id = model.choose(contact) {
                 onOpened(id)
@@ -76,7 +81,7 @@ public struct FindContactsView: View {
                     .foregroundStyle(ChatListStyle.chipText)
                     .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
                     .background(ChatListStyle.requestIconBackground, in: Circle())
-                    .msgrVerifiedAvatar(isVerified)
+                    .msgrVerifiedAvatar(verified == true)
                 Text(contact.displayName)
                     .font(ChatListStyle.nameFont)
                     .foregroundStyle(ChatListStyle.name)
@@ -86,8 +91,10 @@ public struct FindContactsView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isVerified ? "\(contact.displayName), initials" : contact.displayName)
-        .accessibilityValue(isVerified ? "Safety number verified" : "Safety number not verified")
+        .accessibilityLabel(
+            verified == true ? "\(contact.displayName), initials, safety number verified" : contact.displayName
+        )
+        .accessibilityValue(verificationValue)
         .accessibilityIdentifier("find-contacts-row")
     }
 

@@ -1,0 +1,11 @@
+["uitest","MsgrUITests/ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch",{"simulator":"iPhone 17 Pro","os":"26.5"}]
+.build/run-targeted-9.xcresult
+** TEST EXECUTE SUCCEEDED **
+Test case 'ContactProfileUITests.testVerificationToggleUpdatesChatAvatarWithoutRelaunch()' passed on 'Clone 1 of iPhone 17 Pro - MsgrUITests-Runner (7503)' (46.832 seconds)
+Gantry targeted check exit code: 0
+
+["uitest","MsgrUITests/ChatListUITests/testVerifiedAvatarSpokenOnceForPhotoAndInitials",{"simulator":"iPhone 17 Pro","os":"26.5"}]
+.build/run-targeted-11.xcresult
+** TEST EXECUTE SUCCEEDED **
+Test case 'ChatListUITests.testVerifiedAvatarSpokenOnceForPhotoAndInitials()' passed on 'Clone 1 of iPhone 17 Pro - MsgrUITests-Runner (17123)' (65.194 seconds)
+Gantry targeted check exit code: 0

@@ -50,26 +50,29 @@ msgr's vector — the same two keys with ACI identifiers:
 ## Verified contact badge (MSGR-30.1-IOS)
 
 Chats, Find contacts and Add members show the seal on the bottom-trailing corner of a verified contact’s avatar.
-VoiceOver reads verification in the row label in Chats and Add members. In Find contacts, it reads the contact label
-followed by the button’s verification value. The conversation header, contact profile and Verify screen use the same
-seal beside their text.
+VoiceOver reads “safety number verified” in the row label when the seal is visible. Both pickers also expose
+“Marked by you” in the button’s value, so an address-book name cannot supply that value. Add members includes
+the selection state in the same value. Find contacts reports “Safety number status unavailable” until the store
+supplies a snapshot and after a read failure. The conversation header, contact profile and Verify screen use the
+same seal beside their text.
 
 Both pickers observe verification for their candidate ACIs. A contact with at least one known device
 qualifies when every stored device key is verified, including before the first chat. Clearing verification or receiving
 a changed key removes the seal while the picker is open. Group and Note to Self avatars are always plain.
 
-The repair’s focused runs recorded one passing method per criterion.
-
 - **AC1** `LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat`
-  passed in 4.024 s. Both pickers showed the badge before a direct chat existed. The verified Find contacts button
-  exposed its safety-number status once, in its value. The contact named “Mara, initials, safety number verified”
-  had the value “Safety number not verified”.
-- **AC2** `ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch` passed on iPhone 15
-  in 41.041 s. The badge appeared and disappeared in one launch (`.build/run-targeted-12.xcresult`). The
+  checks the rendered seal and accessibility attributes in both pickers before a direct chat exists. Its keyless
+  fixture has the same spoken label as the verified contact. The button values distinguish the two, including
+  after selection in Add members. `FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure`
+  checks that Find contacts clears the last verification result on a read error and restores it after retry.
+  [Swift test results](evidence/msgr-30-1-ios/swift-tests.txt)
+- **AC2** `ContactProfileUITests/testVerificationToggleUpdatesChatAvatarWithoutRelaunch` passed on iPhone 17 Pro,
+  iOS 26.5. The badge appeared and disappeared in one launch. The
   companion unit test `IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced`
   previously passed for key replacement.
-- **AC5** `ChatListUITests/testVerifiedAvatarSpokenOnceForPhotoAndInitials` passed on iPhone 15 in 64.627 s.
-  It checked the verified and unverified labels for both avatar types (`.build/run-targeted-13.xcresult`).
+- **AC5** `ChatListUITests/testVerifiedAvatarSpokenOnceForPhotoAndInitials` passed on the same simulator.
+  It checked the verified and unverified labels for both avatar types.
+  [Method-specific UI test results for AC2 and AC5](evidence/msgr-30-1-ios/ui-tests.txt)
 
 ### Legacy verification glyph audit
 
@@ -81,7 +84,7 @@ other controls.
 $ rg -n --sort path -F '"checkmark"' Sources App NotificationServiceExtension
 Sources/MsgrAppShell/SettingsTab+Appearance.swift:61:                    Image(systemName: "checkmark")
 Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:69:                Image(systemName: "checkmark")
-Sources/MsgrConversationFeature/AddMembersView+Parts.swift:154:                Image(systemName: "checkmark")
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:155:                Image(systemName: "checkmark")
 ```
 
 The results are the appearance selection, Add members completion and Add members selection indicators, respectively.

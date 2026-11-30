@@ -99,6 +99,7 @@ struct AddMembersRowView: View {
 
     var body: some View {
         let tint = AddMembersStyle.tint(id: row.id)
+        let selection = row.isChecked ? AddMembersPresenter.selected : AddMembersPresenter.notSelected
         Button(action: action) {
             HStack(spacing: AddMembersStyle.rowGap) {
                 Text(row.initials)
@@ -135,7 +136,7 @@ struct AddMembersRowView: View {
             name: row.isVerified ? "\(row.name), initials, safety number verified" : row.name,
             line: row.line
         ))
-        .accessibilityValue(row.isChecked ? AddMembersPresenter.selected : AddMembersPresenter.notSelected)
+        .accessibilityValue(row.isVerified ? "Marked by you, \(selection)" : selection)
         .accessibilityAddTraits(.isToggle)
         .accessibilityIdentifier("add-members-row-\(row.id)")
     }
