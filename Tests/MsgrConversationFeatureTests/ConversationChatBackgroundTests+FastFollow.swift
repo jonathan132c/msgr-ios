@@ -27,7 +27,9 @@ extension ConversationChatBackgroundTests {
         XCTAssertFalse(model.interactionFailed, "the background failure fed the message-list failure row")
     }
 
-    func testANewBackgroundActionClearsTheFailureButNotAnInteractionFailure() async throws {
+    /// A background action clears its own previous failure and, as before MSGR-11.202-IOS, the message list's
+    /// interaction failure too.
+    func testANewBackgroundActionClearsBothFailures() async throws {
         let model = try await openConversation()
         messaging.failNextSetChatBackground()
         await model.loadChatBackground { try Self.file(Self.photo) }.value
@@ -37,7 +39,7 @@ extension ConversationChatBackgroundTests {
         model.removeChatBackground()
 
         XCTAssertFalse(model.chatBackgroundFailed, "a new background action kept the previous failure")
-        XCTAssertTrue(model.interactionFailed, "a background action cleared an unrelated interaction failure")
+        XCTAssertFalse(model.interactionFailed, "a background action left the interaction failure up")
         await waitForRemoval()
     }
 

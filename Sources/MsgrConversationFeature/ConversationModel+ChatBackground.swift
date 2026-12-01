@@ -206,6 +206,7 @@ public extension ConversationModel {
     private func resetChatBackgroundFlow() {
         isChatBackgroundFlowPresented = false
         isChatBackgroundPickerPresented = false
+        interactionFailed = false
         chatBackgroundFailed = false
     }
 }
