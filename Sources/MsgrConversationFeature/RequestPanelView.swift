@@ -98,7 +98,7 @@ struct BlockedLineView: View {
                     .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(MsgrPressStyle())
+            .buttonStyle(MsgrPressStyle(raised: ConversationStyle.surface2PressFill))
             .accessibilityIdentifier("conversation-unblock")
         }
         .frame(maxWidth: .infinity)

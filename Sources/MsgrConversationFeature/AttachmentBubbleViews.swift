@@ -69,7 +69,7 @@ struct AttachmentContentView: View {
                                 await model.retryImageDownload(messageID: messageID, position: content.position)
                             }
                         }
-                        .buttonStyle(MsgrPressStyle())
+                        .buttonStyle(MsgrPressStyle(raised: ConversationStyle.bubblePressFill(outgoing: outgoing)))
                         .foregroundStyle(MsgrColor.accent)
                         .frame(minHeight: ConversationStyle.minHitTarget)
                         .accessibilityIdentifier("attachment-download-retry")

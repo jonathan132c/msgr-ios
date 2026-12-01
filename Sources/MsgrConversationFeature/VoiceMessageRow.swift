@@ -113,7 +113,7 @@ struct VoiceMessageRow: View {
                 .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(MsgrPressStyle())
+        .buttonStyle(MsgrPressStyle(raised: ConversationStyle.bubblePressFill(outgoing: outgoing)))
         .accessibilityLabel(text)
         .accessibilityHint("Changes the playback speed")
         .accessibilityIdentifier("voice-speed-chip")

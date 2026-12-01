@@ -23,6 +23,31 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(resolved.opacity, opacity, accuracy: 0.001, "\(role) opacity", file: file, line: line)
     }
 
+    /// MSGR-27.1-IOS: a ghost control's held fill must differ from its host, in both themes. Dark `raised` equals
+    /// `surface2`, so the blocked line's Unblock and the controls inside an incoming bubble (the voice speed chip, a
+    /// file row, Retry) hold `surface2PressFill`; inside an outgoing bubble the default `raised` shows on the fade.
+    func testTheHeldFillShowsOnSurface2Hosts() {
+        XCTAssertEqual(ConversationStyle.surface2PressFill, MsgrColor.border)
+        assertColor(ConversationStyle.surface2PressFill, 0x2A3338, "surface2 press fill")
+        XCTAssertEqual(ConversationStyle.bubblePressFill(outgoing: false), ConversationStyle.surface2PressFill)
+        XCTAssertNil(ConversationStyle.bubblePressFill(outgoing: true))
+        for scheme in [ColorScheme.dark, .light] {
+            let environment = MsgrAppearance.environment(scheme)
+            let held = (ConversationStyle.bubblePressFill(outgoing: false) ?? MsgrColor.raised).resolve(in: environment)
+            for (role, host) in [
+                ("request panel", ConversationStyle.requestFill), ("incoming bubble", ConversationStyle.incomingFill),
+                ("surface2", MsgrColor.surface2), ("raised", MsgrColor.raised),
+            ] {
+                XCTAssertNotEqual(held, host.resolve(in: environment), "\(role) \(scheme)")
+            }
+            let outgoingHeld = (ConversationStyle.bubblePressFill(outgoing: true) ?? MsgrColor.raised)
+                .resolve(in: environment)
+            for (role, end) in [("accent1", MsgrColor.accent1), ("accent2", MsgrColor.accent2)] {
+                XCTAssertNotEqual(outgoingHeld, end.resolve(in: environment), "outgoing \(role) \(scheme)")
+            }
+        }
+    }
+
     func testIncomingBubblesAreSurface2WithMutedTimes() {
         assertColor(ConversationStyle.incomingFill, 0x1F262A, "incomingFill")
         assertColor(ConversationStyle.incomingText, 0xEEF1EC, "incomingText")
