@@ -126,6 +126,8 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
     /// MSGR-5.13-IOS: the card each `sendText` carried, and the scripted, counting Generate preview.
     private var sentPreviews: [LinkPreviewDraft?] = []
     let linkPreviews = FakeLinkPreviews()
+    /// MSGR-4.31-IOS: holds `sendText` in flight until the test releases it, as a success or a throw (SendTextGate).
+    let textSends = SendTextGate()
 
     init(storeSentText: (@Sendable (String, String, String?) async throws -> Void)? = nil) {
         self.storeSentText = storeSentText
@@ -172,7 +174,8 @@ final class RecordingMessaging: ConversationMessaging, @unchecked Sendable {
             return failNextText
         }
         record(.text(body: body, quoteMessageID: quoteMessageID))
-        if fails {
+        let releasedAsFailure = await textSends.pass()
+        if fails || releasedAsFailure {
             throw SendFailed()
         }
         try await storeSentText?(conversationID, body, messageID)

@@ -305,7 +305,9 @@ public final class ConversationModel {
         let stop = throttle.messageSent(at: now())
         idleStop?.cancel()
         let messageID = publishPendingText(body: body, card: card)
-        // No suspension between publishing the row / entrance above and clearing the composer.
+        // No suspension between publishing the row / entrance above and clearing the composer. MSGR-4.31-IOS: the
+        // cleared text is remembered first, so the field's stale re-commit of it is refused (`+SendClear`).
+        armSendEcho(body: body)
         quote = nil
         draft = ""
         clearStoredDraft()
