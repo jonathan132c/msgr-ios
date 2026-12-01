@@ -88,28 +88,19 @@ struct ChatBackgroundStatus: View {
     let model: ConversationModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            if model.isChatBackgroundLoading {
-                let removing = model.isChatBackgroundRemoving
-                ProgressView(ConversationPresenter.chatBackgroundProgressText(removing: removing))
-                    .font(ConversationStyle.captionFont)
-            } else if model.chatBackgroundFailed {
-                Text(ConversationPresenter.chatBackgroundFailedText)
-                    .font(ConversationStyle.captionFont)
-                    .foregroundStyle(ConversationStyle.systemText)
-                    .frame(maxWidth: .infinity)
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("conversation-chat-background-failed")
-            }
-        }
-        // VoiceOver does not read inserted text by itself (the MSGR-11.32-IOS pattern).
-        .onChange(of: model.chatBackgroundFailed) { previous, current in
-            if let announcement = ConversationPresenter.chatBackgroundFailedAnnouncement(
-                previous: previous,
-                current: current
-            ) {
-                AccessibilityNotification.Announcement(announcement).post()
-            }
+        // VoiceOver does not read inserted text by itself (the MSGR-11.32-IOS pattern): `ConversationView` announces
+        // the failure, since this view exists only while it has a line to show.
+        if model.isChatBackgroundLoading {
+            let removing = model.isChatBackgroundRemoving
+            ProgressView(ConversationPresenter.chatBackgroundProgressText(removing: removing))
+                .font(ConversationStyle.captionFont)
+        } else if model.chatBackgroundFailed {
+            Text(ConversationPresenter.chatBackgroundFailedText)
+                .font(ConversationStyle.captionFont)
+                .foregroundStyle(ConversationStyle.systemText)
+                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("conversation-chat-background-failed")
         }
     }
 }

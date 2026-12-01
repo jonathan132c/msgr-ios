@@ -61,7 +61,10 @@ public struct ConversationView: View {
                 onVideoCall: model.videoCallAction,
                 onChangeBackground: model.chatBackgroundAction
             )
-            ChatBackgroundStatus(model: model)
+            // Inserted only while it has a line to show, so an idle screen keeps the pre-ticket list layout.
+            if model.isChatBackgroundLoading || model.chatBackgroundFailed {
+                ChatBackgroundStatus(model: model)
+            }
             pinnedAndMessages
             ComposerView(model: model)
         }
@@ -359,6 +362,15 @@ private extension ConversationView {
         }
         .onChange(of: model.interactionFailed) { previous, current in
             if let announcement = ConversationPresenter.interactionFailedAnnouncement(
+                previous: previous,
+                current: current
+            ) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
+        // MSGR-11.202-IOS: the inserted background failure line (`ChatBackgroundStatus`) is announced here.
+        .onChange(of: model.chatBackgroundFailed) { previous, current in
+            if let announcement = ConversationPresenter.chatBackgroundFailedAnnouncement(
                 previous: previous,
                 current: current
             ) {
