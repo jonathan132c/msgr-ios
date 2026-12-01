@@ -300,4 +300,10 @@ final class TimerStyleTests: XCTestCase {
         assertColor(TimerStyle.footnoteLabel, 0x7DBDF8, "footnote label")
         assertColor(TimerStyle.footnoteText, 0x9BA7A6, "footnote text")
     }
+
+    /// `MsgrPressStyle` neither tints nor dims, so the custom picker's Set carries its own disabled colour.
+    func testADisabledPickerActionIsMuted() {
+        XCTAssertEqual(TimerStyle.pickerActionForeground(isEnabled: true), MsgrColor.accent)
+        XCTAssertEqual(TimerStyle.pickerActionForeground(isEnabled: false), MsgrColor.muted)
+    }
 }

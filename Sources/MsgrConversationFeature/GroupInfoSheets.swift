@@ -14,6 +14,10 @@ struct GroupEditSheet: View {
     @State private var name = ""
     @State private var description = ""
 
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: GroupInfoStyle.screenGap) {
             HStack {
@@ -21,10 +25,14 @@ struct GroupEditSheet: View {
                     .frame(minHeight: GroupInfoStyle.minHitTarget)
                     .accessibilityIdentifier("group-edit-cancel")
                 Spacer()
-                Button(GroupInfoPresenter.save) { model.saveEdit(name: name, description: description) }
-                    .frame(minHeight: GroupInfoStyle.minHitTarget)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("group-edit-save")
+                Button { model.saveEdit(name: name, description: description) } label: {
+                    Text(GroupInfoPresenter.save)
+                        .foregroundStyle(GroupInfoStyle.editActionForeground(isEnabled: canSave))
+                        .frame(minHeight: GroupInfoStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .disabled(!canSave)
+                .accessibilityIdentifier("group-edit-save")
             }
             .buttonStyle(MsgrPressStyle())
             .foregroundStyle(GroupInfoStyle.editForeground)

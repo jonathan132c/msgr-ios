@@ -31,18 +31,10 @@
         "Sources/MsgrAppShell/ShellView+MenuPress.swift",
         "Sources/MsgrDesign/PressActionMetrics.swift",
         "Sources/MsgrDesign/MsgrURLShareSheet.swift",
-        "Sources/MsgrDesign/Tokens.swift",
         "Sources/MsgrAppShell/TabBar*.swift",
         "Sources/MsgrAppShell/UITestPressProbe.swift",
         "Sources/MsgrAppShell/Registration/PrimaryButton.swift",
-        "Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift",
         "Sources/MsgrConversationFeature/ConversationHeader.swift",
-        "Sources/MsgrConversationFeature/GroupInfoSheets.swift",
-        "Sources/MsgrConversationFeature/QRScannerView.swift",
-        "Sources/MsgrChatsFeature/ChatListView.swift",
-        "Sources/MsgrChatsFeature/ChatFoldersView.swift",
-        "Sources/MsgrChatsFeature/FolderChipMenu.swift",
-        "Sources/MsgrChatsFeature/*FolderMenu.swift",
         "UITests/MsgrUITests/NativeMenuPressUITests.swift",
         "UITests/MsgrUITests/PressFeedbackUITests*.swift"
       ],
@@ -125,7 +117,8 @@
       ],
       "tests": [
         "MsgrUITests/ConversationAttachmentUITests",
-        "MsgrUITests/ConversationGestureUITests"
+        "MsgrUITests/ConversationGestureUITests",
+        "MsgrUITests/PressFeedbackUITests"
       ]
     },
     {
@@ -151,7 +144,8 @@
       ],
       "tests": [
         "MsgrUITests/GroupInfoUITests",
-        "MsgrUITests/AddMembersUITests"
+        "MsgrUITests/AddMembersUITests",
+        "MsgrUITests/PressFeedbackUITests"
       ]
     },
     {
@@ -161,7 +155,8 @@
       ],
       "tests": [
         "MsgrUITests/ConversationUITests",
-        "MsgrUITests/ContactProfileUITests"
+        "MsgrUITests/ContactProfileUITests",
+        "MsgrUITests/PressFeedbackUITests"
       ]
     },
     {
@@ -269,7 +264,9 @@
       ],
       "tests": [
         "MsgrUITests/Chat*",
-        "MsgrUITests/FindContacts*"
+        "MsgrUITests/FindContacts*",
+        "MsgrUITests/PressFeedbackUITests",
+        "MsgrUITests/NativeMenuPressUITests"
       ]
     },
     {

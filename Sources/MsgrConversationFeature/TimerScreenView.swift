@@ -177,11 +177,15 @@ private struct DurationPickerSheet: View {
                     .foregroundStyle(TimerStyle.headerForeground)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button(TimerPresenter.customConfirm) { model.confirmCustom() }
-                    .buttonStyle(MsgrPressStyle())
-                    .frame(minHeight: TimerStyle.minHitTarget)
-                    .disabled(!model.canConfirmCustom)
-                    .accessibilityIdentifier("timer-custom-set")
+                Button { model.confirmCustom() } label: {
+                    Text(TimerPresenter.customConfirm)
+                        .foregroundStyle(TimerStyle.pickerActionForeground(isEnabled: model.canConfirmCustom))
+                        .frame(minHeight: TimerStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(MsgrPressStyle())
+                .disabled(!model.canConfirmCustom)
+                .accessibilityIdentifier("timer-custom-set")
             }
             .foregroundStyle(TimerStyle.pickerAction)
             HStack(spacing: 0) {

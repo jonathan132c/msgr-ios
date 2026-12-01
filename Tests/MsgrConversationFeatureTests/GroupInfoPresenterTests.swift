@@ -104,4 +104,10 @@ final class GroupInfoPresenterTests: XCTestCase {
         XCTAssertEqual(GroupInfoStyle.leaveHeight, 48)
         XCTAssertGreaterThanOrEqual(GroupInfoStyle.headerHeight, MsgrMetric.minHitTarget)
     }
+
+    /// `MsgrPressStyle` neither tints nor dims, so the edit sheet's Save carries its own disabled colour.
+    func testADisabledEditActionIsMuted() {
+        XCTAssertEqual(GroupInfoStyle.editActionForeground(isEnabled: true), MsgrColor.accent)
+        XCTAssertEqual(GroupInfoStyle.editActionForeground(isEnabled: false), MsgrColor.muted)
+    }
 }
