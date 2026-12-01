@@ -11,6 +11,7 @@ public struct ProfileView: View {
     @Bindable private var model: ProfileModel
     private let onBack: @MainActor () -> Void
     @State private var pickedItem: PhotosPickerItem?
+    @State private var showsPhotoPicker = false
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -67,7 +68,9 @@ public struct ProfileView: View {
                 .frame(width: MsgrMetric.avatarSize, height: MsgrMetric.avatarSize)
                 .clipShape(Circle())
                 .accessibilityHidden(true)
-            PhotosPicker(selection: $pickedItem, matching: .images) {
+            Button {
+                showsPhotoPicker = true
+            } label: {
                 Text(pickTitle)
                     .font(PrivacySettingsStyle.font(
                         PrivacySettingsStyle.secondaryButtonFace,
@@ -76,6 +79,8 @@ public struct ProfileView: View {
                     .foregroundStyle(PrivacySettingsStyle.secondaryButtonText)
                     .frame(minHeight: PrivacySettingsStyle.minHitTarget)
             }
+            .buttonStyle(MsgrPressStyle())
+            .photosPicker(isPresented: $showsPhotoPicker, selection: $pickedItem, matching: .images)
             .accessibilityIdentifier("profile-photo")
             if model.avatar != nil {
                 Button("Remove") { model.removeAvatar() }
@@ -85,7 +90,7 @@ public struct ProfileView: View {
                     ))
                     .foregroundStyle(PrivacySettingsStyle.secondaryButtonText)
                     .frame(minHeight: PrivacySettingsStyle.minHitTarget)
-                    .buttonStyle(.plain)
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityIdentifier("profile-photo-remove")
             }
             Spacer(minLength: 0)

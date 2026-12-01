@@ -102,6 +102,24 @@ final class AddMembersUITests: XCTestCase {
         XCTAssertEqual(Self.row("add-mara", in: app).value as? String, "not selected")
     }
 
+    @MainActor
+    func testTappingTheConfirmationScrimCancelsAndKeepsTheSelection() {
+        let app = Self.openAddMembers()
+        let mara = Self.row("add-mara", in: app)
+        mara.tap()
+        Self.wait(mara, value: "selected")
+        Self.element("add-members-add", in: app).tap()
+        let title = Self.element("add-members-confirm-title", in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: UIWait.standard))
+        let distanceAboveTitle = (title.frame.minY - app.frame.minY) / 2
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: app.frame.width / 2, dy: distanceAboveTitle))
+            .tap()
+
+        XCTAssertTrue(title.waitForNonExistence(timeout: UIWait.standard))
+        Self.wait(mara, value: "selected")
+    }
+
     // MARK: AC6 (UI half; the PATCH and key proof is GroupAddMembersTests)
 
     @MainActor

@@ -47,6 +47,21 @@ final class StoryComposerUITests: XCTestCase {
     }
 
     @MainActor
+    func testTappingOutsideTheLinkEditorKeepsItOpen() {
+        let screen = StoryComposerScreen.openComposer()
+        let app = screen.app
+        app.buttons["story-composer-add-link"].tap()
+        let editor = screen.expectLinkEditor()
+
+        let outside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.1))
+        XCTAssertFalse(editor.frame.contains(outside.screenPoint))
+        outside.tap()
+        XCTAssertTrue(editor.exists)
+        app.buttons["story-composer-link-cancel"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: UIWait.standard))
+    }
+
+    @MainActor
     func testSevenHundredAndOneTypedCharactersLeaveSevenHundred() {
         let screen = StoryComposerScreen.openComposer()
 
@@ -154,17 +169,18 @@ final class StoryComposerUITests: XCTestCase {
         screen.cancel.tap()
         let dialog = screen.app.alerts["Discard this story?"]
         XCTAssertTrue(dialog.waitForExistence(timeout: UIWait.standard))
-        XCTAssertTrue(dialog.buttons["Discard"].exists)
-        XCTAssertTrue(dialog.buttons["Keep editing"].exists)
+        XCTAssertTrue(dialog.staticTexts["Discard this story?"].exists)
+        XCTAssertTrue(dialog.buttons["Discard"].firstMatch.exists)
+        XCTAssertTrue(dialog.buttons["Keep editing"].firstMatch.exists)
 
-        dialog.buttons["Keep editing"].tap()
+        dialog.buttons["Keep editing"].firstMatch.tap()
         XCTAssertTrue(dialog.waitForNonExistence(timeout: UIWait.standard))
         XCTAssertTrue(screen.post.exists, "back in the composer")
         screen.expectFieldText("Moving day")
 
         screen.cancel.tap()
         XCTAssertTrue(dialog.waitForExistence(timeout: UIWait.standard))
-        dialog.buttons["Discard"].tap()
+        dialog.buttons["Discard"].firstMatch.tap()
         screen.expectClosed()
         screen.expectLabel(screen.element("stories-probe-posted"), "none")
     }
@@ -180,8 +196,10 @@ struct StoryComposerScreen {
 
     /// Launches registered with the Stories fixture on the Stories tab; `postOutcome` scripts the recorder and
     /// `media` (MSGR-23.9-IOS) the fixture the pick button picks instead of the system picker.
-    static func openStoriesTab(postOutcome: String? = nil, media: String? = nil) -> XCUIApplication {
-        var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-stories"]
+    static func openStoriesTab(
+        postOutcome: String? = nil, media: String? = nil, arguments: [String] = []
+    ) -> XCUIApplication {
+        var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-stories"] + arguments
         if let postOutcome {
             arguments += ["-msgr-ui-test-story-post", postOutcome]
         }
@@ -239,13 +257,22 @@ struct StoryComposerScreen {
     /// Add link › types `url` › Add.
     func addLink(_ url: String) {
         app.buttons["story-composer-add-link"].tap()
-        let alert = app.alerts["Add link"]
-        XCTAssertTrue(alert.waitForExistence(timeout: UIWait.standard))
-        let entry = alert.textFields.firstMatch
+        let editor = expectLinkEditor()
+        let entry = element("story-composer-link-field")
         entry.tap()
         entry.typeText(url)
-        alert.buttons["Add"].tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: UIWait.standard))
+        app.buttons["story-composer-link-add"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: UIWait.standard))
+    }
+
+    /// The in-screen link editor (`msgrPressDialog`), matched by identifier whatever element type it is exposed as;
+    /// a miss reports the live hierarchy.
+    @discardableResult
+    func expectLinkEditor() -> XCUIElement {
+        let editor = element("msgr-press-dialog")
+        let shown = editor.waitForExistence(timeout: UIWait.standard)
+        XCTAssertTrue(shown, "no link editor in:\n\(app.debugDescription)")
+        return editor
     }
 
     /// AC5's inventory, each read off the live screen; Post's height is MEASURED, not just present.

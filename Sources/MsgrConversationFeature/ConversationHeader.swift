@@ -27,6 +27,7 @@ struct ConversationHeader: View {
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @GestureState private var profilePressed = false
 
     var body: some View {
         HStack(spacing: ConversationStyle.headerGap) {
@@ -45,7 +46,15 @@ struct ConversationHeader: View {
             }
             .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget, alignment: .leading)
             .contentShape(Rectangle())
+            .msgrPressFill(isPressed: profilePressed)
             .onTapGesture(perform: onVerify)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($profilePressed) { value, pressed, _ in
+                        let tapSlop = ConversationStyle.iconSize / 2
+                        pressed = abs(value.translation.width) < tapSlop && abs(value.translation.height) < tapSlop
+                    }
+            )
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(content.isGroup ? "conversation-group-info" : "conversation-contact-profile")
             // Disappearing messages (MSGR-5.3-IOS): the Timer screen.
@@ -73,7 +82,7 @@ struct ConversationHeader: View {
             )
             .disabled(onVoiceCall == nil)
             if onBlock != nil || onChangeBackground != nil {
-                Menu {
+                MsgrPressMenu {
                     // MSGR-29.2-IOS: the change-chat-background flow, the same one a background long-press opens.
                     if let onChangeBackground {
                         Button(action: onChangeBackground) {
@@ -199,7 +208,7 @@ private struct HeaderButton: View {
                 .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(traceID: identifier))
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }

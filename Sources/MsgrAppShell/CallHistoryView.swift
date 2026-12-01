@@ -46,6 +46,7 @@ struct CallHistoryView: View {
                     .font(CallHistoryStyle.detailFont)
                     .foregroundStyle(CallHistoryStyle.retry)
                     .frame(minWidth: CallHistoryStyle.minHitTarget, minHeight: CallHistoryStyle.minHitTarget)
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityIdentifier("calls-retry")
             }
             .frame(maxWidth: .infinity, minHeight: CallHistoryStyle.rowHeight)

@@ -71,7 +71,7 @@ public struct CallScreenView: View {
                 .frame(width: CallStyle.minimizeSize, height: CallStyle.minimizeSize)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .disabled(model.phase == .ended)
         .accessibilityLabel(CallPresenter.minimizeLabel)
         .accessibilityIdentifier("call-minimize")
@@ -183,13 +183,13 @@ public struct CallScreenView: View {
                     .foregroundStyle(CallStyle.endForeground)
                     .padding(.horizontal, CallStyle.endPadding)
                     .frame(minWidth: CallStyle.minHitTarget, minHeight: CallStyle.controlSize)
-                    .background(
+                    .msgrPressFill(
                         CallStyle.endFill,
                         in: RoundedRectangle(cornerRadius: CallStyle.controlCornerRadius, style: .continuous)
                     )
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .disabled(model.phase == .ended)
             .accessibilityIdentifier("call-end")
         }
@@ -239,13 +239,13 @@ public struct CallScreenView: View {
                 .frame(width: CallStyle.iconSize, height: CallStyle.iconSize)
                 .foregroundStyle(isActive ? CallStyle.activeControlForeground : CallStyle.controlForeground)
                 .frame(width: CallStyle.controlSize, height: CallStyle.controlSize)
-                .background(
+                .msgrPressFill(
                     isActive ? AnyShapeStyle(CallStyle.activeControlFill) : AnyShapeStyle(CallStyle.controlFill),
                     in: RoundedRectangle(cornerRadius: CallStyle.controlCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }

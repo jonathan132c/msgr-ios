@@ -75,7 +75,7 @@ public struct SafetyNumberView: View {
                     .frame(width: SafetyNumberStyle.minHitTarget, height: SafetyNumberStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(backLabel)
             .accessibilityIdentifier("safety-number-back")
             Text(SafetyNumberPresenter.title)
@@ -209,13 +209,13 @@ public struct SafetyNumberView: View {
                 .font(SafetyNumberStyle.labelFont)
                 .foregroundStyle(SafetyNumberStyle.actionForeground)
                 .frame(maxWidth: .infinity, minHeight: SafetyNumberStyle.minHitTarget)
-                .background(
+                .msgrPressFill(
                     SafetyNumberStyle.actionFill,
                     in: RoundedRectangle(cornerRadius: SafetyNumberStyle.actionCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier("safety-number-scan")
     }
 

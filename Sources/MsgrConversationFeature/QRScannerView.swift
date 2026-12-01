@@ -10,6 +10,7 @@
         let onScan: @MainActor (String) -> Void
         let onCancel: @MainActor () -> Void
         @State private var cameraDenied = false
+        @State private var cancelPressed = false
 
         var body: some View {
             ZStack {
@@ -34,10 +35,15 @@
                     Button("Cancel", action: onCancel)
                         .font(SafetyNumberStyle.labelFont)
                         .foregroundStyle(SafetyNumberStyle.actionForeground)
+                        .buttonStyle(MsgrPressStyle(paintsLabel: false) { cancelPressed = $0 })
                         .frame(maxWidth: .infinity, minHeight: SafetyNumberStyle.minHitTarget)
-                        .background(
+                        .msgrPressFill(
                             SafetyNumberStyle.actionFill,
-                            in: RoundedRectangle(cornerRadius: SafetyNumberStyle.actionCornerRadius, style: .continuous)
+                            in: RoundedRectangle(
+                                cornerRadius: SafetyNumberStyle.actionCornerRadius, style: .continuous
+                            ),
+                            isPressed: cancelPressed,
+                            traceID: "safety-number-scan-cancel"
                         )
                         .padding(SafetyNumberStyle.screenPadding)
                         .accessibilityIdentifier("safety-number-scan-cancel")

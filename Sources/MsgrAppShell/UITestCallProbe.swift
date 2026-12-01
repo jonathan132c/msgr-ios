@@ -1,4 +1,5 @@
 #if DEBUG
+    import MsgrDesign
     import SwiftUI
 
     /// DEBUG UI-test launches with the call fixture only (MSGR-8.6-IOS): what CallMinimizeUITests reads and drives that
@@ -28,7 +29,7 @@
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel("Remote hangup")
                 .accessibilityIdentifier(Self.hangupIdentifier)
             }

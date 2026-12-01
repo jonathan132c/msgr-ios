@@ -79,11 +79,11 @@ struct StoryComposerCanvas: View {
                 Text(StoryComposerPresenter.fontGlyph)
                     .font(Style.toolFont).foregroundStyle(Style.canvasText)
                     .frame(width: Metric.toolSize, height: Metric.toolSize)
-                    .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+                    .msgrPressFill(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
                     .frame(width: Style.toolHitSize, height: Style.toolHitSize)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .accessibilityLabel(StoryComposerPresenter.fontStyle)
             .accessibilityValue(StoryComposerPresenter.fontName(model.font))
             .accessibilityIdentifier("story-composer-font")
@@ -92,11 +92,11 @@ struct StoryComposerCanvas: View {
                     .frame(width: Metric.toolIconSize, height: Metric.toolIconSize)
                     .foregroundStyle(Style.canvasText)
                     .frame(width: Metric.toolSize, height: Metric.toolSize)
-                    .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+                    .msgrPressFill(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
                     .frame(width: Style.toolHitSize, height: Style.toolHitSize)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .accessibilityLabel(StoryComposerPresenter.addLink)
             .accessibilityIdentifier("story-composer-add-link")
         }
@@ -123,9 +123,9 @@ struct StoryComposerSwatches: View {
     private func swatchButton(_ id: String, name: String) -> some View {
         let selected = model.background == id
         return Button { model.selectBackground(id) } label: {
-            RoundedRectangle(cornerRadius: Metric.swatchRadius)
-                .fill(Style.canvasFill(id))
+            MsgrColor.transparent
                 .frame(width: Metric.swatchSize, height: Metric.swatchSize)
+                .msgrPressFill(Style.canvasFill(id), in: RoundedRectangle(cornerRadius: Metric.swatchRadius))
                 .overlay {
                     if selected {
                         RoundedRectangle(cornerRadius: Style.swatchRingRadius)
@@ -136,7 +136,7 @@ struct StoryComposerSwatches: View {
                 .frame(width: Style.swatchHitSize, height: Style.swatchHitSize)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(name)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("story-composer-background-\(name.lowercased())")
@@ -199,7 +199,7 @@ struct StoryComposerSendTo: View {
                     .frame(minWidth: Metric.rowMinHeight, minHeight: Metric.rowMinHeight)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .disabled(model.isLoadingGroups)
             .accessibilityLabel(StoryComposerPresenter.groupsRetry)
             .accessibilityIdentifier("story-composer-groups-retry")
@@ -228,7 +228,7 @@ struct StoryComposerSendTo: View {
             .frame(minHeight: Metric.rowMinHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(StoryComposerPresenter.newList)
         .accessibilityHint(StoryComposerPresenter.newListSubtitle)

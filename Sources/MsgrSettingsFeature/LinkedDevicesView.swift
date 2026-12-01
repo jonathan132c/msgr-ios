@@ -17,6 +17,7 @@ public struct LinkedDevicesView: View {
     private let now: () -> Date
     private let calendar: Calendar
     private let locale: Locale
+    @State private var revealedDeviceID: Int?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -69,6 +70,7 @@ public struct LinkedDevicesView: View {
             }
             .accessibilityIdentifier("linked-devices-unlink-confirm")
             Button("Cancel", role: .cancel) { model.cancelUnlink() }
+                .accessibilityIdentifier("msgr-alert-cancel")
         } message: { _ in
             Text("It will stop receiving your messages.")
         }
@@ -140,7 +142,7 @@ public struct LinkedDevicesView: View {
                         .frame(width: LinkedDevicesStyle.minHitTarget, height: LinkedDevicesStyle.minHitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel("Back to Privacy")
                 .accessibilityIdentifier("linked-devices-back")
                 Text(LinkedDevicesPresenter.title)
@@ -184,13 +186,13 @@ public struct LinkedDevicesView: View {
                 .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
                 .foregroundStyle(LinkedDevicesStyle.retryText)
                 .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
-                .background(
+                .msgrPressFill(
                     LinkedDevicesStyle.retryFill,
                     in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .padding(.horizontal, LinkedDevicesStyle.screenPadding)
         .padding(.top, LinkedDevicesStyle.sectionGap)
         .accessibilityIdentifier("linked-devices-retry")
@@ -230,13 +232,12 @@ public struct LinkedDevicesView: View {
     private var list: some View {
         List {
             ForEach(LinkedDevicesPresenter.rows(model.devices, now: now(), calendar: calendar, locale: locale)) { row in
-                LinkedDeviceRowView(row: row)
-                    .listRowBackground(LinkedDevicesStyle.rowBackground)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button("Unlink") { model.requestUnlink(deviceId: row.id) }
-                            .tint(LinkedDevicesStyle.unlinkTint)
-                            .accessibilityIdentifier("linked-device-unlink-\(row.id)")
-                    }
+                SwipeableLinkedDeviceRow(
+                    row: row,
+                    revealedDeviceID: $revealedDeviceID,
+                    onUnlink: { model.requestUnlink(deviceId: row.id) }
+                )
+                .listRowBackground(LinkedDevicesStyle.rowBackground)
             }
         }
         .listStyle(.plain)
@@ -268,17 +269,102 @@ public struct LinkedDevicesView: View {
                         model.canLinkNewDevice ? LinkedDevicesStyle.buttonText : LinkedDevicesStyle.disabledText
                     )
                     .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.buttonHeight)
-                    .background(
+                    .msgrPressFill(
                         LinkedDevicesStyle.buttonBackground(isEnabled: model.canLinkNewDevice),
                         in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
                     )
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .disabled(!model.canLinkNewDevice)
             .accessibilityIdentifier("linked-devices-link")
         }
         .padding(LinkedDevicesStyle.screenPadding)
+    }
+}
+
+private struct SwipeableLinkedDeviceRow: View {
+    @Environment(\.layoutDirection) private var layoutDirection
+    @State private var unlinkWidth: CGFloat = 0
+    @GestureState private var dragWidth: CGFloat = 0
+
+    let row: LinkedDeviceRow
+    @Binding var revealedDeviceID: Int?
+    let onUnlink: () -> Void
+
+    var body: some View {
+        let isRevealed = revealedDeviceID == row.id
+        let leading: CGFloat = layoutDirection == .rightToLeft ? 1 : -1
+        let reveal = min(unlinkWidth, max(0, (isRevealed ? unlinkWidth : 0) + leading * dragWidth))
+        // The row keeps its original text layout. The overlay receives the row's actual height.
+        LinkedDeviceRowView(row: row)
+            .fixedSize(horizontal: false, vertical: true)
+        #if DEBUG
+            .modifier(DeviceSwipeProbe(rowID: row.id, isDragging: dragWidth != 0, actionWidth: unlinkWidth))
+        #endif
+            // SwiftUI mirrors drawing offsets in RTL. The gesture translation above uses screen coordinates.
+            .offset(x: -reveal)
+            .clipped()
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 20)
+                    .updating($dragWidth) { value, width, _ in
+                        let delta = value.translation
+                        if abs(delta.width) > abs(delta.height) {
+                            width = delta.width
+                        }
+                    }
+                    .onEnded { value in
+                        let delta = value.translation
+                        guard abs(delta.width) > abs(delta.height) else { return }
+                        withAnimation(.default) {
+                            revealedDeviceID = leading * delta.width > 0 ? row.id : nil
+                        }
+                    }
+            )
+            .accessibilityAction(named: Text("Unlink"), requestUnlink)
+            .overlay(alignment: .trailing) {
+                unlinkLabel.hidden()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { unlinkWidth = $0 }
+                    .overlay(alignment: .trailing) {
+                        if reveal > 0 {
+                            unlinkButton(width: reveal)
+                                .allowsHitTesting(isRevealed)
+                        }
+                    }
+            }
+        #if DEBUG
+            .coordinateSpace(name: row.id)
+        #endif
+    }
+
+    private func unlinkButton(width: CGFloat) -> some View {
+        Button(action: requestUnlink) {
+            unlinkLabel
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(width: width, alignment: .leading)
+                .clipped()
+                .msgrPressFill(
+                    LinkedDevicesStyle.unlinkTint,
+                    in: Rectangle(),
+                    traceID: "linked-device-unlink-\(row.id)"
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .accessibilityIdentifier("linked-device-unlink-\(row.id)")
+    }
+
+    private var unlinkLabel: some View {
+        Text("Unlink")
+            .foregroundStyle(MsgrColor.onWarn)
+            .padding(.horizontal, LinkedDevicesStyle.screenPadding)
+            .frame(minWidth: LinkedDevicesStyle.minHitTarget, maxHeight: .infinity)
+    }
+
+    private func requestUnlink() {
+        revealedDeviceID = nil
+        onUnlink()
     }
 }
 

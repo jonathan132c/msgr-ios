@@ -13,6 +13,11 @@ final class TokensAppearanceTests: XCTestCase {
         XCTAssertNotEqual(Self.hex(light), Self.hex(dark), "background must have a light variant")
     }
 
+    func testRaisedPressFillMatchesTheDesignInBothAppearances() {
+        XCTAssertEqual(Self.hex(MsgrColor.raised, .light), 0xE9ECE6)
+        XCTAssertEqual(Self.hex(MsgrColor.raised, .dark), 0x1F262A)
+    }
+
     /// Dark mode is unchanged: every adaptive token resolves to its pre-ticket hex under the dark appearance.
     func testDarkAppearanceResolvesTheLegacyPalette() {
         for token in Self.adaptive {

@@ -22,7 +22,7 @@ struct SettingsScreenHeader: View {
                     .frame(width: PrivacySettingsStyle.minHitTarget, height: PrivacySettingsStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel("Back to settings")
             .accessibilityIdentifier("\(identifier)-back")
             Text(title)
@@ -54,13 +54,13 @@ struct SettingsPrimaryButton: View {
                 .foregroundStyle(isEnabled ? PrivacySettingsStyle.primaryButtonText
                     : PrivacySettingsStyle.disabledButtonText)
                 .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.minHitTarget)
-                .background(
+                .msgrPressFill(
                     PrivacySettingsStyle.primaryButtonBackground(isEnabled: isEnabled),
                     in: Capsule()
                 )
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(!isEnabled)
         .accessibilityIdentifier(identifier)
     }

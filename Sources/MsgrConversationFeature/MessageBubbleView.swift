@@ -66,7 +66,7 @@ struct MessageBubbleView: View {
     @ViewBuilder
     private func withMenu(_ view: some View) -> some View {
         if let menu {
-            view.contextMenu { MessageContextMenu(row: row, actions: menu) }
+            view.msgrPressContextMenu { MessageContextMenu(row: row, actions: menu) }
         } else {
             view
         }
@@ -291,6 +291,7 @@ private extension MessageBubbleView {
                     .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.systemActionHeight)
                     .chatBackgroundCaptionSurface(when: model.chatBackground != nil)
                     .contentShape(Rectangle())
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityIdentifier("message-reset-session-\(row.id)")
             }
         }

@@ -90,7 +90,7 @@ final class StoryComposerStyleTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(segment, MsgrMetric.minHitTarget)
         XCTAssertEqual(StoryComposerStyle.segmentHitOutset, 4)
         XCTAssertEqual(StoryComposerStyle.segmentFill(selected: true), MsgrColor.surface2)
-        XCTAssertEqual(StoryComposerStyle.segmentFill(selected: false), Color.clear)
+        XCTAssertNil(StoryComposerStyle.segmentFill(selected: false))
         XCTAssertEqual(StoryComposerStyle.segmentForeground(selected: true), MsgrColor.text)
         XCTAssertEqual(StoryComposerStyle.segmentForeground(selected: false), MsgrColor.muted)
         XCTAssertEqual(StoryComposerStyle.mediaCanvasFill, MsgrColor.storyStage)

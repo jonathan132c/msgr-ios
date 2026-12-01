@@ -76,10 +76,12 @@ struct NewFolderSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .buttonStyle(MsgrPressStyle())
                         .accessibilityIdentifier("new-folder-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(mode.confirmTitle, action: save)
+                        .buttonStyle(MsgrPressStyle())
                         .accessibilityIdentifier("new-folder-create")
                 }
             }

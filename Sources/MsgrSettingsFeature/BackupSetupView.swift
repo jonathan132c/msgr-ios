@@ -97,7 +97,7 @@ public struct BackupSetupView: View {
                     .frame(width: BackupSetupStyle.minHitTarget, height: BackupSetupStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(model.step == .confirm ? "Back to recovery key" : BackupSetupPresenter.backLabel)
             .accessibilityIdentifier("backup-setup-back")
             VStack(alignment: .leading, spacing: 0) {
@@ -242,13 +242,13 @@ public struct BackupSetupView: View {
                 .font(BackupSetupStyle.font(BackupSetupStyle.primaryFace, BackupSetupStyle.primarySize))
                 .foregroundStyle(BackupSetupStyle.primaryForeground(enabled: enabled))
                 .frame(maxWidth: .infinity, minHeight: BackupSetupStyle.primaryHeight)
-                .background(
+                .msgrPressFill(
                     BackupSetupStyle.primaryFill(enabled: enabled),
                     in: RoundedRectangle(cornerRadius: BackupSetupStyle.primaryCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(!enabled)
         .accessibilityIdentifier(id)
     }

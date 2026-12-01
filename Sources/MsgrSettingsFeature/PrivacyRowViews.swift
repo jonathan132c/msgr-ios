@@ -36,7 +36,7 @@ struct PrivacyValueRow: View {
     var body: some View {
         if row.isInteractive {
             Button(action: action) { content }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(row.label)
                 .accessibilityValue(row.valueText)
@@ -178,13 +178,13 @@ struct MsgrSwitchToggleStyle: ToggleStyle {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
     }
 
     private func track(isOn: Bool) -> some View {
-        Capsule()
-            .fill(PrivacySettingsStyle.switchTrack(isOn: isOn))
+        Color.clear
             .frame(width: PrivacySettingsStyle.switchTrackWidth, height: PrivacySettingsStyle.switchTrackHeight)
+            .msgrPressFill(PrivacySettingsStyle.switchTrack(isOn: isOn), in: Capsule())
             .overlay(alignment: isOn ? .trailing : .leading) {
                 Circle()
                     .fill(isOn ? PrivacySettingsStyle.switchOnKnob : PrivacySettingsStyle.switchOffKnob)

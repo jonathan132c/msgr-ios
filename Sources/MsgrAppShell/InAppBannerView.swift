@@ -80,7 +80,7 @@ struct InAppBannerView: View {
             }
             model.open()
         } label: { openContent(banner) }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             // On the Button itself: a wrapper element around it is replaced by the Button's own merged node, which
             // then exposes the children's text and identifiers instead of this label, value and identifier.
             .accessibilityLabel(banner.openLabel)
@@ -93,13 +93,22 @@ struct InAppBannerView: View {
                     .inAppBannerFrame("handle")
                     .padding(.bottom, Metric.handleBottom).accessibilityHidden(true).allowsHitTesting(false)
             }
-            .overlay(alignment: .bottomLeading) { timerLine.padding(.bottom, Metric.border) }
-            .background(Style.surface)
-            .clipShape(RoundedRectangle(cornerRadius: Metric.corner))
+            .overlay {
+                MsgrColor.transparent
+                    .overlay(alignment: .bottomLeading) { timerLine.padding(.bottom, Metric.border) }
+                    .clipShape(RoundedRectangle(cornerRadius: Metric.corner))
+                    .allowsHitTesting(false)
+            }
             .overlay {
                 RoundedRectangle(cornerRadius: Metric.corner).strokeBorder(Style.border, lineWidth: Metric.border)
             }
-            .shadow(color: Style.shadow, radius: Metric.shadowRadius, y: Metric.shadowY)
+            // One shadow, cast by the opaque card shape behind everything: per-layer shadows would shade the surface
+            // under the timer line, and a compositingGroup re-rasterized the whole card offscreen on every frame,
+            // which dropped the entry's first animated frame.
+            .background {
+                RoundedRectangle(cornerRadius: Metric.corner).fill(Style.surface)
+                    .shadow(color: Style.shadow, radius: Metric.shadowRadius, y: Metric.shadowY)
+            }
             .inAppBannerFrame("card")
             .onPreferenceChange(InAppBannerLayoutKey.self) { frames in
                 onLayout?(frames)
@@ -141,6 +150,7 @@ struct InAppBannerView: View {
         .padding(.top, Metric.padding)
         .padding(.bottom, Metric.bottomPadding)
         .frame(maxWidth: .infinity, minHeight: Style.target, alignment: .leading)
+        .msgrPressFill(Style.surface, in: RoundedRectangle(cornerRadius: Metric.corner))
         .contentShape(Rectangle())
     }
 
@@ -161,7 +171,7 @@ struct InAppBannerView: View {
                 .frame(width: Style.target, height: Style.target)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).foregroundStyle(Style.muted)
+        .buttonStyle(MsgrPressStyle()).foregroundStyle(Style.muted)
         .inAppBannerFrame("dismiss")
         .padding(Metric.closeInset)
         .accessibilityLabel("Dismiss").accessibilityIdentifier("in-app-banner-dismiss")

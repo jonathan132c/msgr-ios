@@ -11,7 +11,7 @@ struct AddMembersChips: View {
             HStack(spacing: AddMembersStyle.chipGap) {
                 ForEach(model.selectedPeople) { person in
                     Button { model.toggle(person.id) } label: { chip(person) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MsgrPressStyle(paintsLabel: false))
                         .frame(minHeight: AddMembersStyle.minHitTarget)
                         .contentShape(Rectangle())
                         .accessibilityLabel(AddMembersPresenter.removeLabel(name: person.name))
@@ -49,7 +49,8 @@ struct AddMembersChips: View {
         .padding(.leading, AddMembersStyle.chipLeadingPadding)
         .padding(.trailing, AddMembersStyle.chipTrailingPadding)
         .frame(height: AddMembersStyle.chipHeight)
-        .background(AddMembersStyle.chipFill, in: Capsule())
+        .msgrPressFill(AddMembersStyle.chipFill, in: Capsule())
+        .contentShape(Capsule())
     }
 }
 
@@ -82,10 +83,10 @@ struct AddMembersTabs: View {
                 .font(AddMembersStyle.strongFont)
                 .foregroundStyle(selected ? AddMembersStyle.tabSelectedText : AddMembersStyle.tabText)
                 .frame(maxWidth: .infinity, minHeight: AddMembersStyle.tabHeight)
-                .background(selected ? AddMembersStyle.tabSelectedFill : AddMembersStyle.tabFill, in: shape)
+                .msgrPressFill(selected ? AddMembersStyle.tabSelectedFill : nil, in: shape)
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier(identifier)
     }
@@ -125,7 +126,7 @@ struct AddMembersRowView: View {
             .frame(maxWidth: .infinity, minHeight: AddMembersStyle.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .disabled(row.isMember)
         .opacity(row.isMember ? AddMembersStyle.memberOpacity : 1)
         // The Button itself stays the accessibility element (its label replaced below), so `.disabled` reaches
@@ -228,10 +229,10 @@ struct AddMembersButton: View {
                 .font(kind == .primary ? AddMembersStyle.buttonFont : AddMembersStyle.strongFont)
                 .foregroundStyle(foreground)
                 .frame(maxWidth: .infinity, minHeight: max(height, AddMembersStyle.minHitTarget))
-                .background(fill, in: shape)
+                .msgrPressFill(fill, in: shape)
                 .contentShape(shape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier(identifier)
     }
 
@@ -243,11 +244,11 @@ struct AddMembersButton: View {
         }
     }
 
-    private var fill: AnyShapeStyle {
+    private var fill: AnyShapeStyle? {
         switch kind {
         case .primary: AnyShapeStyle(AddMembersStyle.primaryFill)
         case .secondary, .disabled: AnyShapeStyle(AddMembersStyle.secondaryFill)
-        case .quiet: AnyShapeStyle(AddMembersStyle.tabFill)
+        case .quiet: nil
         }
     }
 }

@@ -69,13 +69,13 @@ struct ComposerView: View {
                     .font(ConversationStyle.systemActionFont)
                     .foregroundStyle(ConversationStyle.sendForeground)
                     .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
-                    .background(
+                    .msgrPressFill(
                         ConversationStyle.sendFill,
                         in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
                     )
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .accessibilityIdentifier("conversation-accept-safety-number")
             if model.acceptFailed {
                 Text(ConversationPresenter.acceptSafetyNumberFailedText)
@@ -188,7 +188,7 @@ struct ComposerView: View {
         Button(action: action) {
             tileLabel(systemName: systemName)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
@@ -197,7 +197,7 @@ struct ComposerView: View {
         glyph(systemName)
             .foregroundStyle(ConversationStyle.attachmentForeground)
             .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
-            .background(
+            .msgrPressFill(
                 ConversationStyle.attachmentFill,
                 in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
             )
@@ -214,13 +214,13 @@ struct ComposerView: View {
             glyph(systemName)
                 .foregroundStyle(ConversationStyle.sendForeground)
                 .frame(width: ConversationStyle.sendButtonSize, height: ConversationStyle.sendButtonSize)
-                .background(
+                .msgrPressFill(
                     ConversationStyle.sendFill,
                     in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
@@ -239,21 +239,20 @@ extension ComposerView {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: ConversationStyle.composerGap) {
                 ForEach(model.mentionCandidates, id: \.self) { name in
+                    let outline = RoundedRectangle(
+                        cornerRadius: ConversationStyle.quoteCornerRadius,
+                        style: .continuous
+                    )
                     Button { model.insertMention(name) } label: {
                         Text("@\(name)")
                             .font(ConversationStyle.quoteAuthorFont)
                             .foregroundStyle(ConversationStyle.fieldText)
                             .padding(.horizontal, ConversationStyle.quoteHorizontalPadding)
                             .frame(minHeight: ConversationStyle.minHitTarget)
-                            .background(
-                                ConversationStyle.quoteOnSurfaceFill,
-                                in: RoundedRectangle(
-                                    cornerRadius: ConversationStyle.quoteCornerRadius,
-                                    style: .continuous
-                                )
-                            )
+                            .msgrPressFill(ConversationStyle.quoteOnSurfaceFill, in: outline)
+                            .contentShape(.interaction, outline)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MsgrPressStyle(paintsLabel: false))
                     .accessibilityIdentifier("conversation-mention-\(name)")
                 }
             }

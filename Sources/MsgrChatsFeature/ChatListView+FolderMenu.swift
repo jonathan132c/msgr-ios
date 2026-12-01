@@ -1,3 +1,4 @@
+import MsgrDesign
 import MsgrStorage
 import SwiftUI
 
@@ -78,8 +79,8 @@ extension ChatListView {
 /// with `onAccent` text, and carries the `.isSelected` trait; the others are outlined.
 ///
 /// A user folder's chip also has `options` (MSGR-4.16-IOS): a 0.5 s long press and the "Folder options" VoiceOver
-/// action open its menu, it scales while held and it reports its capsule's bounds for the menu's anchor. The built-in
-/// All and Unread chips have none of that.
+/// action open its menu. It reports its capsule's bounds for the menu's anchor. All chips paint their shared press
+/// feedback at the capsule boundary.
 struct FilterChip: View {
     struct Options {
         let folderID: String
@@ -96,26 +97,31 @@ struct FilterChip: View {
     var body: some View {
         if let options {
             chip
-                .buttonStyle(FolderChipButtonStyle())
                 .simultaneousGesture(
                     LongPressGesture(minimumDuration: ChatListStyle.folderLongPressDuration)
                         .onEnded { _ in options.open() }
                 )
                 .accessibilityAction(named: Text(ChatFoldersPresenter.folderOptionsAction)) { options.open() }
         } else {
-            chip.buttonStyle(.plain)
+            chip
         }
     }
 
     private var chip: some View {
         Button(action: action) {
-            FolderChipLabel(title: title, isSelected: isSelected, isRinged: options?.isOpen == true)
-                .anchorPreference(key: FolderChipAnchors.self, value: .bounds) { bounds in
-                    options.map { [$0.folderID: bounds] } ?? [:]
-                }
-                .frame(minHeight: ChatListStyle.minHitTarget)
-                .contentShape(Rectangle())
+            FolderChipLabel(
+                title: title,
+                isSelected: isSelected,
+                isRinged: options?.isOpen == true,
+                traceID: identifier
+            )
+            .anchorPreference(key: FolderChipAnchors.self, value: .bounds) { bounds in
+                options.map { [$0.folderID: bounds] } ?? [:]
+            }
+            .frame(minHeight: ChatListStyle.minHitTarget)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier(identifier)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

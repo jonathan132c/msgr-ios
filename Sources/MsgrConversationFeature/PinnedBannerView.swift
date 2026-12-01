@@ -32,13 +32,13 @@ struct PinnedBannerView: View {
             }
             .padding(.horizontal, ConversationStyle.pinnedHorizontalPadding)
             .frame(minHeight: ConversationStyle.pinnedHeight)
-            .background(
+            .msgrPressFill(
                 ConversationStyle.pinnedFill,
                 in: RoundedRectangle(cornerRadius: ConversationStyle.pinnedCornerRadius, style: .continuous)
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityElement(children: .contain)
         .accessibilityHint("Shows the pinned message")
         .accessibilityIdentifier("conversation-pinned-banner")

@@ -67,7 +67,7 @@ struct StoryComposerRadioRow<Label: View>: View {
             .frame(minHeight: Metric.rowMinHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }

@@ -26,7 +26,7 @@ public extension BackupSetupPresenter {
 
 /// Turn off on the configured Secure backups screen (MSGR-9.7-IOS). The artboard draws no Turn off control, so this
 /// reuses its key-action button role (surface2, 48 pt, semibold) in the warn color the setup uses for consequences,
-/// and a system alert naming the consequence. Every value comes from `BackupSetupStyle`, every string from
+/// and a confirmation naming the consequence. Every value comes from `BackupSetupStyle`, every string from
 /// `BackupSetupPresenter`.
 struct BackupOffSection: View {
     @Bindable var model: BackupOffModel
@@ -45,13 +45,13 @@ struct BackupOffSection: View {
                     .font(BackupSetupStyle.font(BackupSetupStyle.turnOffFace, BackupSetupStyle.bodySize))
                     .foregroundStyle(BackupSetupStyle.turnOffForeground)
                     .frame(maxWidth: .infinity, minHeight: BackupSetupStyle.turnOffHeight)
-                    .background(
+                    .msgrPressFill(
                         BackupSetupStyle.turnOffFill,
                         in: RoundedRectangle(cornerRadius: BackupSetupStyle.actionCornerRadius, style: .continuous)
                     )
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .disabled(model.isWorking)
             .accessibilityIdentifier("backup-turn-off")
         }
@@ -59,7 +59,9 @@ struct BackupOffSection: View {
             Button(BackupSetupPresenter.turnOffConfirmAction, role: .destructive) {
                 Task { await model.confirmTurnOff() }
             }
+            .accessibilityIdentifier("msgr-alert-backup-delete")
             Button(BackupSetupPresenter.turnOffCancel, role: .cancel) { model.cancelTurnOff() }
+                .accessibilityIdentifier("msgr-alert-backup-cancel")
         } message: {
             Text(BackupSetupPresenter.turnOffConfirmMessage)
         }

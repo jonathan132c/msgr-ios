@@ -123,7 +123,7 @@ struct ImageViewer: View {
                     .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityIdentifier("image-viewer-retry")
         }
     }
@@ -145,7 +145,7 @@ struct ImageViewer: View {
                 .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityLabel(ConversationPresenter.closeTitle)
         .accessibilityIdentifier("image-viewer-close")
         .padding(ConversationStyle.composerHorizontalPadding)

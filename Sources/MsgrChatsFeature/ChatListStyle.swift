@@ -208,11 +208,9 @@ enum ChatListStyle {
 
     // MARK: Folder chip menu (design/msgr/FolderMenu.dc.html, MSGR-4.16-IOS)
 
-    /// A user folder chip: held for 0.5 s it opens its menu, scaling to 0.94 while held; while its menu is open it
+    /// A user folder chip: held for 0.5 s it opens its menu; while its menu is open it
     /// keeps a 4 pt `accent` ring at 45 %.
     static let folderLongPressDuration = MsgrMetric.folderChipLongPress
-    static let folderChipPressedScale = MsgrMetric.folderChipPressedScale
-    static let folderChipPressAnimation = MsgrMetric.folderChipPressAnimation
     static let folderChipRing = MsgrColor.chipRing
     static let folderChipRingWidth = MsgrMetric.folderChipRingWidth
     /// The dim behind the menu (lighter than the Delete folder sheet's `scrim`).

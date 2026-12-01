@@ -71,6 +71,7 @@ final class BackupSetupPresenterTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(BackupSetupStyle.primaryHeight, 44)
         XCTAssertGreaterThanOrEqual(BackupSetupStyle.fieldHeight, 44)
         XCTAssertEqual(BackupSetupStyle.tierFill(selected: true), MsgrColor.timerSelectedFill)
+        XCTAssertNil(BackupSetupStyle.tierFill(selected: false))
         XCTAssertEqual(BackupSetupStyle.tierBorder(selected: true), MsgrColor.accent)
         XCTAssertEqual(BackupSetupStyle.tierBorder(selected: false), MsgrColor.border)
         XCTAssertEqual(BackupSetupStyle.ackBackground, MsgrColor.warnSurface)

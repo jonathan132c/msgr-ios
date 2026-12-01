@@ -61,10 +61,6 @@ public extension MsgrMetric {
 
     /// How long a user folder chip must be held before its options menu opens (the artboard's 500 ms timer).
     static let folderChipLongPress: Double = 0.5
-    /// The chip's scale while it is held (`transform: scale(0.94)`).
-    static let folderChipPressedScale: CGFloat = 0.94
-    /// The press scale's animation (`transition: transform 160ms ease-out`).
-    static let folderChipPressAnimation: Double = 0.16
     /// Width of the highlight ring around the chip whose menu is open (`box-shadow: 0 0 0 4px`).
     static let folderChipRingWidth: CGFloat = 4
     /// Gap between the chip's capsule and the menu below it (the chip ends at 212 px, the menu starts at 218 px).

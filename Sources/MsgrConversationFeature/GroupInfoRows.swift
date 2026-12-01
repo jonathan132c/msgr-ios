@@ -33,7 +33,7 @@ struct GroupValueRow: View {
     var body: some View {
         if let action {
             Button(action: action) { content }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel(title)
                 .accessibilityValue(value)
                 .accessibilityIdentifier(identifier)
@@ -116,7 +116,7 @@ struct GroupMembersSection: View {
                             .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityLabel(GroupInfoPresenter.addMembers)
                     .accessibilityIdentifier("group-add-members")
                 }
@@ -184,7 +184,7 @@ struct GroupRequestsSection: View {
                         .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
                         .accessibilityIdentifier("group-request-approve-\(member.id)")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .font(GroupInfoStyle.strongFont)
                 .frame(minHeight: GroupInfoStyle.memberRowHeight)
                 .accessibilityElement(children: .contain)

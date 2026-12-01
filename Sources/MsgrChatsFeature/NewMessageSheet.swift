@@ -49,7 +49,7 @@ struct NewMessageSheet: View {
                             .frame(maxWidth: .infinity, minHeight: ChatListStyle.minHitTarget, alignment: .leading)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MsgrPressStyle())
                     .foregroundStyle(ChatListStyle.accent)
                     .accessibilityIdentifier("new-message-find-contacts")
                 }
@@ -86,9 +86,12 @@ struct NewMessageSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .buttonStyle(MsgrPressStyle())
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Find", action: find)
+                        .buttonStyle(MsgrPressStyle())
+                        .foregroundStyle(canFind ? ChatListStyle.accent : MsgrColor.muted)
                         .disabled(!canFind)
                         .accessibilityIdentifier("new-message-find")
                 }
@@ -124,6 +127,7 @@ struct NewMessageSheet: View {
             VStack(alignment: .leading, spacing: ChatListStyle.chipSpacing) {
                 SheetField(placeholder: "Developer: ACI", text: $developerAci, identifier: "new-message-developer-aci")
                 Button("Open", action: openDeveloperAci)
+                    .buttonStyle(MsgrPressStyle())
                     .font(ChatListStyle.bodySemiBoldFont)
                     .frame(minHeight: ChatListStyle.minHitTarget)
                     .disabled(model == nil)
@@ -174,6 +178,7 @@ private struct NewGroupSection: View {
                 .frame(minHeight: ChatListStyle.minHitTarget)
                 .accessibilityIdentifier("new-group-approval")
             Button("Create group", action: create)
+                .buttonStyle(MsgrPressStyle())
                 .font(ChatListStyle.bodySemiBoldFont)
                 .frame(minHeight: ChatListStyle.minHitTarget)
                 .disabled(isCreating || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

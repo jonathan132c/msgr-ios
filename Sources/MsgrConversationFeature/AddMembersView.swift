@@ -60,7 +60,7 @@ public struct AddMembersView: View {
                     .frame(width: AddMembersStyle.minHitTarget, height: AddMembersStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(AddMembersPresenter.backLabel)
             .accessibilityIdentifier("add-members-back")
             VStack(alignment: .leading, spacing: 0) {

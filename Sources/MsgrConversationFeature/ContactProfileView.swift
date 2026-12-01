@@ -56,11 +56,15 @@ public struct ContactProfileView: View {
             isPresented: $model.isConfirmingBlock,
             titleVisibility: .visible
         ) {
-            Button(ContactProfilePresenter.blockButtonTitle(name: model.name, isBlocked: false), role: .destructive) {
+            Button(
+                ContactProfilePresenter.blockButtonTitle(name: model.name, isBlocked: false),
+                role: .destructive
+            ) {
                 model.confirmBlock()
             }
             .accessibilityIdentifier("contact-profile-block-confirm")
             Button("Cancel", role: .cancel) { model.cancelBlock() }
+                .accessibilityIdentifier("msgr-alert-cancel")
         } message: {
             Text(ContactProfilePresenter.blockConfirmMessage)
         }
@@ -103,7 +107,7 @@ public struct ContactProfileView: View {
                     .frame(width: ContactProfileStyle.minHitTarget, height: ContactProfileStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(ContactProfilePresenter.backLabel)
             .accessibilityIdentifier("contact-profile-back")
             Spacer(minLength: 0)
@@ -309,10 +313,10 @@ extension ContactProfileView {
                 .font(ContactProfileStyle.strongFont)
                 .foregroundStyle(ContactProfileStyle.blockForeground)
                 .frame(maxWidth: .infinity, minHeight: ContactProfileStyle.blockHeight)
-                .background(ContactProfileStyle.blockFill, in: ContactProfileView.cardShape)
+                .msgrPressFill(ContactProfileStyle.blockFill, in: ContactProfileView.cardShape)
                 .contentShape(ContactProfileView.cardShape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(model.blockButtonTitle)
         .accessibilityIdentifier("contact-profile-block")
     }

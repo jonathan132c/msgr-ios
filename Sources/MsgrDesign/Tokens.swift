@@ -8,13 +8,13 @@ import SwiftUI
 /// design/msgr/*.dc.html artboards.
 /// The call and story stages, scrims, shadows, and wire-carried text-story colors are appearance-independent.
 ///
-/// MSGR-27.7-IOS: the accent family is the blue of design/msgr/DesignSystem.dc.html's theme root (both variants);
-/// accent-filled surfaces draw the shared `accentFade` (Tokens+Accent.swift), the flat `accent` drives text, icons,
-/// links, rings, the active tab, focus outlines and the 4 pt-or-thinner progress bars.
+/// MSGR-27.7-IOS: the accent family follows DesignSystem.dc.html. Filled surfaces use `accentFade`, while text,
+/// icons, links, rings, the active tab, focus outlines and progress bars up to 4 pt use the flat `accent`.
 public enum MsgrColor {
     public static let background = Color(lightHex: 0xF6F7F4, darkHex: 0x0F1315)
     public static let surface = Color(lightHex: 0xFFFFFF, darkHex: 0x171C1F)
     public static let surface2 = Color(lightHex: 0xEBEEE9, darkHex: 0x1F262A)
+    public static let raised = Color(lightHex: 0xE9ECE6, darkHex: 0x1F262A) // DesignSystem.dc.html `--raised`
     public static let border = Color(lightHex: 0xD5DBD6, darkHex: 0x2A3338)
     public static let text = Color(lightHex: 0x0F1315, darkHex: 0xEEF1EC)
     public static let muted = Color(lightHex: 0x5C6767, darkHex: 0x9BA7A6)

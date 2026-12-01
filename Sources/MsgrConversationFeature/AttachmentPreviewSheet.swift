@@ -7,6 +7,7 @@ import SwiftUI
 struct AttachmentPreviewSheet: View {
     @Bindable var model: ConversationModel
     let draft: AttachmentDraft
+    @State private var sendPressed = false
 
     private var presenter: ConversationPresenter {
         ConversationPresenter(calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
@@ -48,19 +49,23 @@ struct AttachmentPreviewSheet: View {
                     .foregroundStyle(ConversationStyle.headerForeground)
                     .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
                     .contentShape(Rectangle())
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityIdentifier("attachment-cancel")
                 Button("Send", action: model.sendAttachment)
                     .font(ConversationStyle.nameFont)
                     .foregroundStyle(ConversationStyle.sendForeground)
+                    .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { sendPressed = $0 }))
                     .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
-                    .background(
+                    .msgrPressFill(
                         ConversationStyle.sendFill,
-                        in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
+                        in: RoundedRectangle(
+                            cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous
+                        ),
+                        isPressed: sendPressed
                     )
                     .contentShape(Rectangle())
                     .accessibilityIdentifier("attachment-send")
             }
-            .buttonStyle(.plain)
         }
         .padding(ConversationStyle.composerHorizontalPadding * 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

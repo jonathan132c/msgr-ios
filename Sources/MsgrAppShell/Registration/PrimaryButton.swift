@@ -7,6 +7,8 @@ import SwiftUI
 /// `MsgrColor.surface2` and ignores taps. While `isBusy` (its request is in flight) a progress indicator shows beside
 /// the title.
 struct PrimaryButton: View {
+    static let interactionShape = Capsule()
+
     let title: String
     let identifier: String
     let isEnabled: Bool
@@ -25,16 +27,50 @@ struct PrimaryButton: View {
                     .font(MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.bodySize))
                     .foregroundStyle(isEnabled ? MsgrColor.onAccent : MsgrColor.muted)
             }
+            #if DEBUG
+            .msgrRecordPressFrame("label")
+            #endif
             .frame(maxWidth: .infinity, minHeight: MsgrMetric.minHitTarget)
-            .background(
+            .msgrPressFill(
                 isEnabled ? AnyShapeStyle(MsgrColor.accentFade) : AnyShapeStyle(MsgrColor.surface2),
-                in: Capsule()
+                in: Self.interactionShape,
+                traceID: identifier
             )
-            .contentShape(Capsule())
+            .modifier(PrimaryButtonInteraction(outline: Self.interactionShape))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(!isEnabled)
         .accessibilityIdentifier(identifier)
+    }
+}
+
+private struct PrimaryButtonInteraction<Outline: Shape>: ViewModifier {
+    let outline: Outline
+    #if DEBUG
+        @Environment(\.msgrButtonPressed) private var pressed
+
+        private struct Evaluation: Equatable {
+            let pressed: Bool
+            let path: Path
+        }
+    #endif
+
+    func body(content: Content) -> some View {
+        content.contentShape(.interaction, outline)
+        #if DEBUG
+            .background {
+                if UITestPressProbe.tracesInteractionPath {
+                    GeometryReader { geometry in
+                        let rect = geometry.frame(in: .local)
+                        let hit = Evaluation(pressed: pressed, path: outline.path(in: rect))
+                        Color.clear.onChange(of: hit, initial: true) { _, hit in
+                            UITestPressProbe.shared.recordInteractionPath(hit.path, pressed: hit.pressed)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+        #endif
     }
 }
 
@@ -52,7 +88,7 @@ struct TextActionButton: View {
                 .foregroundStyle(isEnabled ? MsgrColor.accent : MsgrColor.muted)
                 .frame(minHeight: MsgrMetric.minHitTarget)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .disabled(!isEnabled)
         .accessibilityIdentifier(identifier)
     }

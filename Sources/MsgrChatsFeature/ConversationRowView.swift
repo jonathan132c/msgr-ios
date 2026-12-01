@@ -42,19 +42,23 @@ struct ConversationRowView: View {
             .frame(minHeight: ChatListStyle.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         // MSGR-22.4-IOS: while typing, the label's trailing phrase is the copy; the hidden preview is not read.
         .accessibilityValue(row.typingText == nil ? row.preview : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("chat-row-\(row.id)")
-        .contextMenu {
-            ForEach(folders.filter { $0.id != row.folderID }) { folder in
-                Button("Move to \(folder.name)") { onAssign(folder.id) }
+        .msgrPressContextMenu(isEnabled: row.folderID != nil || !folders.isEmpty) {
+            ForEach(folders) { folder in
+                if folder.id != row.folderID {
+                    Button("Move to \(folder.name)") { onAssign(folder.id) }
+                        .accessibilityIdentifier("msgr-menu-move-\(folder.id)")
+                }
             }
             if row.folderID != nil {
                 Button("Remove from folder") { onAssign(nil) }
+                    .accessibilityIdentifier("msgr-menu-remove-folder")
             }
         }
     }

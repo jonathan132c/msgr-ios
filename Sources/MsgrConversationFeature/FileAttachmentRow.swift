@@ -36,7 +36,7 @@ struct FileAttachmentRow: View {
             .frame(minHeight: ConversationStyle.minHitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(name), \(size)")
         .accessibilityIdentifier("attachment-file")

@@ -1,0 +1,660 @@
+# MSGR-27.1-IOS press-feedback source search and ownership map
+# rg -n --sort path -m 1000 -g '*.swift' '\b(Button|NavigationLink|EditButton|Menu|ControlGroup|ShareLink|PhotosPicker|Link|Picker|Toggle|TabView|UITabBarItem|UIAction|UIButton|UIBarButtonItem|MsgrPressMenu|MsgrPressAction|SettingsPrimaryButton|AddMembersButton|TextActionButton|PrimaryButton|HeaderButton|VoiceRecorderButton|FilterChip|SheetButton|MsgrPressActionButton|AttachmentMenu|SettingsScreenHeader)\s*[(\{]|\.(buttonStyle|tabItem|onTapGesture|onLongPressGesture|gesture|simultaneousGesture|highPriorityGesture|toolbar|contextMenu|swipeActions|confirmationDialog|alert|photosPicker|addTarget|addGestureRecognizer|accessibilityAction|accessibilityActions|toggleStyle|fileImporter|msgrPressContextMenu|msgrPressDialog|msgrPressFill)\b|struct (PrimaryButton|TextActionButton|SettingsPrimaryButton|AddMembersButton|HeaderButton|VoiceRecorderButton|FilterChip|SheetButton|AttachmentMenu|SettingsScreenHeader)\b|MsgrPressStyle|FolderChipButtonStyle|MsgrURLShareSheet|UIActivityViewController|accessibilityAddTraits\(\.isButton|MsgrPressOutline\(' App Sources
+Location	Search match	Press path or ownership
+Sources/MsgrAppShell/AppEnvironment+Stories.swift:23	    /// UI-test launch with `-msgr-ui-test-story-media` replaces the composer's PhotosPicker (`UITestStoryPickedMedia`).	Source comment
+Sources/MsgrAppShell/AppLockView.swift:16	                Button {	Sources/MsgrAppShell/AppLockView.swift:26 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrAppShell/AppLockView.swift:23 .msgrPressFill
+Sources/MsgrAppShell/AppLockView.swift:23	                        .msgrPressFill(MsgrColor.accentFade, in: Capsule())	Shared style or paint wiring
+Sources/MsgrAppShell/AppLockView.swift:26	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrAppShell/CallHistoryView.swift:45	                Button(CallHistoryPresenter.retryText) { model.start() }	Sources/MsgrAppShell/CallHistoryView.swift:49 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/CallHistoryView.swift:49	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/FinishingSetupBanner.swift:62	            PrimaryButton(title: "Re-register", identifier: "reregister", isEnabled: true, action: onReregister)	Registration/PrimaryButton.swift → PrimaryButton → MsgrPressStyle and accent fill
+Sources/MsgrAppShell/GroupInviteLinks.swift:65	        Button(action: onDismiss) {	Sources/MsgrAppShell/GroupInviteLinks.swift:77 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrAppShell/GroupInviteLinks.swift:71 .msgrPressFill
+Sources/MsgrAppShell/GroupInviteLinks.swift:71	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrAppShell/GroupInviteLinks.swift:77	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrAppShell/InAppBannerView.swift:43	                .simultaneousGesture(touch)	Banner hold/dismiss tracking. Open and Dismiss have separate MsgrPressStyle buttons
+Sources/MsgrAppShell/InAppBannerView.swift:74	        Button {	Sources/MsgrAppShell/InAppBannerView.swift:83 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrAppShell/InAppBannerView.swift:147 .msgrPressFill
+Sources/MsgrAppShell/InAppBannerView.swift:83	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrAppShell/InAppBannerView.swift:147	        .msgrPressFill(Style.surface, in: RoundedRectangle(cornerRadius: Metric.corner))	Shared style or paint wiring
+Sources/MsgrAppShell/InAppBannerView.swift:159	        Button { model.dismiss() } label: {	Sources/MsgrAppShell/InAppBannerView.swift:168 .buttonStyle(MsgrPressStyle()).foregroundStyle(Style.muted)
+Sources/MsgrAppShell/InAppBannerView.swift:168	        .buttonStyle(MsgrPressStyle()).foregroundStyle(Style.muted)	Shared style or paint wiring
+Sources/MsgrAppShell/LiveNotificationAuthorizer.swift:11	    /// `requestAuthorization([.alert, .sound])` for the prompt. It is never mocked in the UI test that proves the	Source comment
+Sources/MsgrAppShell/LiveNotificationAuthorizer.swift:27	            await (try? UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false	System permission prompt
+Sources/MsgrAppShell/MainTabView.swift:40	    /// Held here, not in the tab: the Stories switch changes `visibleTabs`, which rebuilds the TabView (`.id`).	Source comment
+Sources/MsgrAppShell/MainTabView.swift:47	        TabView(selection: $selection) {	TabBarIdentifiers → TabBarPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrAppShell/MainTabView.swift:73	                .tabItem {	TabBarIdentifiers → TabBarPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrAppShell/MainTabView.swift:143	/// the tab bar buttons through the `.tabItem` label and, where SwiftUI does not carry it over, `TabBarIdentifiers`.	Source comment
+Sources/MsgrAppShell/MenuPressObserver.swift:55	            window.addGestureRecognizer(observer)	Passive native menu touch observation → MsgrNativePressPaint
+Sources/MsgrAppShell/MenuPressObserver.swift:207	                            pan.addTarget(self, action: #selector(pendingPanBegan(_:)))	Delayed menu slide → native pan handoff → MsgrNativePressPaint
+Sources/MsgrAppShell/MenuPressObserver.swift:243	            pan.addTarget(self, action: #selector(menuPanChanged(_:)))	UIKit menu pan → action under the finger → MsgrNativePressPaint
+Sources/MsgrAppShell/OnboardingView.swift:80	                Button(action: model.back) {	Sources/MsgrAppShell/OnboardingView.swift:89 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/OnboardingView.swift:89	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/OnboardingView.swift:232	                Button(action: model.skip) {	Sources/MsgrAppShell/OnboardingView.swift:239 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/OnboardingView.swift:239	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/OnboardingView.swift:248	        Button {	Sources/MsgrAppShell/OnboardingView.swift:261 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrAppShell/OnboardingView.swift:255 .msgrPressFill
+Sources/MsgrAppShell/OnboardingView.swift:255	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrAppShell/OnboardingView.swift:261	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrAppShell/Registration/CodeEntryScreen.swift:34	                PrimaryButton(	Registration/PrimaryButton.swift → PrimaryButton → MsgrPressStyle and accent fill
+Sources/MsgrAppShell/Registration/CodeEntryScreen.swift:44	                TextActionButton(	Registration/PrimaryButton.swift → TextActionButton → MsgrPressStyle
+Sources/MsgrAppShell/Registration/CodeEntryScreen.swift:74	            TextActionButton(	Registration/PrimaryButton.swift → TextActionButton → MsgrPressStyle
+Sources/MsgrAppShell/Registration/NumberEntryScreen.swift:26	            PrimaryButton(	Registration/PrimaryButton.swift → PrimaryButton → MsgrPressStyle and accent fill
+Sources/MsgrAppShell/Registration/NumberEntryScreen.swift:43	        MsgrPressMenu(traceID: "registration-country") {	MsgrPressMenu → native Menu with passive touch tracking → shared label paint
+Sources/MsgrAppShell/Registration/NumberEntryScreen.swift:45	                Button("\(code.displayName) \(code.prefix)") {	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrAppShell/Registration/PinEntryScreen.swift:26	                PrimaryButton(title: "Continue", identifier: "registration-pin-continue", isEnabled: canSubmit) {	Registration/PrimaryButton.swift → PrimaryButton → MsgrPressStyle and accent fill
+Sources/MsgrAppShell/Registration/PinEntryScreen.swift:32	                TextActionButton(title: "Use another number", identifier: "registration-start-over", isEnabled: true) {	Registration/PrimaryButton.swift → TextActionButton → MsgrPressStyle
+Sources/MsgrAppShell/Registration/PrimaryButton.swift:9	struct PrimaryButton: View {	Registration/PrimaryButton.swift → PrimaryButton → MsgrPressStyle and accent fill
+Sources/MsgrAppShell/Registration/PrimaryButton.swift:19	        Button(action: action) {	Sources/MsgrAppShell/Registration/PrimaryButton.swift:41 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrAppShell/Registration/PrimaryButton.swift:34 .msgrPressFill
+Sources/MsgrAppShell/Registration/PrimaryButton.swift:34	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrAppShell/Registration/PrimaryButton.swift:41	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrAppShell/Registration/PrimaryButton.swift:78	struct TextActionButton: View {	Registration/PrimaryButton.swift → TextActionButton → MsgrPressStyle
+Sources/MsgrAppShell/Registration/PrimaryButton.swift:85	        Button(action: action) {	Sources/MsgrAppShell/Registration/PrimaryButton.swift:91 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/Registration/PrimaryButton.swift:91	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/Registration/RegistrationRestoreScreen.swift:201	        Button(action: action) {	Sources/MsgrAppShell/Registration/RegistrationRestoreScreen.swift:215 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrAppShell/Registration/RegistrationRestoreScreen.swift:209 .msgrPressFill
+Sources/MsgrAppShell/Registration/RegistrationRestoreScreen.swift:209	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrAppShell/Registration/RegistrationRestoreScreen.swift:215	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrAppShell/Registration/RegistrationRestoreScreen.swift:221	        Button(action: action) {	Sources/MsgrAppShell/Registration/RegistrationRestoreScreen.swift:231 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/Registration/RegistrationRestoreScreen.swift:231	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/Registration/RegistrationRootView.swift:88	            PrimaryButton(	Registration/PrimaryButton.swift → PrimaryButton → MsgrPressStyle and accent fill
+Sources/MsgrAppShell/SettingsTab+Appearance.swift:52	        return Button {	Sources/MsgrAppShell/SettingsTab+Appearance.swift:73 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/SettingsTab+Appearance.swift:73	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/SettingsTab.swift:80	                .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/SettingsTab.swift:87	        Button {	Sources/MsgrAppShell/SettingsTab.swift:111 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrAppShell/SettingsTab.swift:105 .msgrPressFill
+Sources/MsgrAppShell/SettingsTab.swift:105	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrAppShell/SettingsTab.swift:111	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrAppShell/SettingsTab.swift:358	            .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/SettingsTab.swift:359	            .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/ShellView.swift:144	                    Button(action: retryLaunch) {	Sources/MsgrAppShell/ShellView.swift:147 .buttonStyle(MsgrPressStyle()).accessibilityIdentifier("launch-retry")
+Sources/MsgrAppShell/ShellView.swift:147                    .buttonStyle(MsgrPressStyle()).accessibilityIdentifier("launch-retry")	Shared style or paint wiring
+Sources/MsgrAppShell/TabBarIdentifiers.swift:8	/// SwiftUI does not reliably carry an `.accessibilityIdentifier` set inside `.tabItem { }` over to the	Source comment
+Sources/MsgrAppShell/TabBarIdentifiers.swift:83	            /// SwiftUI re-applies the `.tabItem`s whenever the tab view re-renders (a notification route, a pushed	Source comment
+Sources/MsgrAppShell/TabBarPressObserver.swift:18	            bar.addGestureRecognizer(observer)	Passive native tab touch observer → shared msgrPressFill
+Sources/MsgrAppShell/TabScreens.swift:65	                .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/TabScreens.swift:136	            .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/TabScreens.swift:137	            .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/TabScreens.swift:162	            .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/TabScreens.swift:163	            .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/TabScreens.swift:192	            .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/TabScreens.swift:193	            .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrAppShell/UITestCallProbe.swift:25	                Button {	Sources/MsgrAppShell/UITestCallProbe.swift:32 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/UITestCallProbe.swift:32	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/UITestHistoryProbe.swift:19	                Button {	Sources/MsgrAppShell/UITestHistoryProbe.swift:24 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/UITestHistoryProbe.swift:24	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/UITestHistoryProbe.swift:27	                Button {	Sources/MsgrAppShell/UITestHistoryProbe.swift:32 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/UITestHistoryProbe.swift:32	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrAppShell/UITestInAppBannerProbeButton.swift:21	                Button(action: perform) {	Sources/MsgrAppShell/UITestInAppBannerProbeButton.swift:24 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/UITestInAppBannerProbeButton.swift:24	                .buttonStyle(MsgrPressStyle()).accessibilityLabel(label).accessibilityIdentifier(identifier)	Shared style or paint wiring
+Sources/MsgrAppShell/UITestInAppBannerProbeButton.swift:41	            func makeUIView(context: Context) -> UIButton {	UIButton → touchDown/touchDragEnter/release targets → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrAppShell/UITestInAppBannerProbeButton.swift:42	                let button = UIButton(type: .custom)	Sources/MsgrAppShell/UITestInAppBannerProbeButton.swift:44 MsgrNativePressPaint.attached(to: button, identifier:)
+Sources/MsgrAppShell/UITestInAppBannerProbeButton.swift:45	                button.addTarget(coordinator, action: #selector(Coordinator.tapped), for: .touchUpInside)	Activation; the press and release targets drive MsgrNativePressPaint.isPressed
+Sources/MsgrAppShell/UITestNotificationBanner.swift:81	            let granted = await (try? center.requestAuthorization(options: [.alert, .sound])) ?? false	DEBUG test fixture or gesture instrumentation
+Sources/MsgrAppShell/UITestPressProbe.swift:133	                trace.gesture += 1	DEBUG test fixture or gesture instrumentation
+Sources/MsgrAppShell/UITestPressProbe.swift:145	                } else if trace.gesture > 0 {	DEBUG test fixture or gesture instrumentation
+Sources/MsgrAppShell/UITestPressProbe.swift:154	                  trace.gesture == 0 || trace.samples.contains(where: \.paint.pressed) else { return }	DEBUG test fixture or gesture instrumentation
+Sources/MsgrAppShell/UITestPressProbe.swift:332	                    PrimaryButton(title: "Continue", identifier: "press-primary", isEnabled: true) {	DEBUG test fixture or gesture instrumentation
+Sources/MsgrAppShell/UITestPressProbe.swift:348	            Button(action: UITestPressProbe.shared.activateBoundary) {	DEBUG test fixture or gesture instrumentation
+Sources/MsgrAppShell/UITestPressProbe.swift:354	            .buttonStyle(MsgrPressStyle())	DEBUG test fixture or gesture instrumentation
+Sources/MsgrAppShell/UITestStoriesProbeView.swift:24	                        Button { UITestStoriesSource.shared.resume() } label: {	Sources/MsgrAppShell/UITestStoriesProbeView.swift:57 .buttonStyle(MsgrPressStyle()) on the enclosing VStack
+Sources/MsgrAppShell/UITestStoriesProbeView.swift:29	                        Button { UITestStoriesSource.shared.fail() } label: {	Sources/MsgrAppShell/UITestStoriesProbeView.swift:57 .buttonStyle(MsgrPressStyle()) on the enclosing VStack
+Sources/MsgrAppShell/UITestStoriesProbeView.swift:36	                Button("Deliver story") {	Sources/MsgrAppShell/UITestStoriesProbeView.swift:57 .buttonStyle(MsgrPressStyle()) on the enclosing VStack
+Sources/MsgrAppShell/UITestStoryViewerProbe.swift:95	            Button {	Sources/MsgrAppShell/UITestStoryViewerProbe.swift:103 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/UITestStoryViewerProbe.swift:109	                Button { stepOnHold = true } label: {	Sources/MsgrAppShell/UITestStoryViewerProbe.swift:114 .buttonStyle(MsgrPressStyle())
+Sources/MsgrAppShell/UITestStoryViewerProbe.swift:127	                    Button { UITestStoryClock.step(step) } label: {	Sources/MsgrAppShell/UITestStoryViewerProbe.swift:132 .buttonStyle(MsgrPressStyle())
+Sources/MsgrCallFeature/ActiveCallBanner.swift:34	            Button(action: onReturn) {	Sources/MsgrCallFeature/ActiveCallBanner.swift:56 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrCallFeature/ActiveCallBanner.swift:53 .msgrPressFill
+Sources/MsgrCallFeature/ActiveCallBanner.swift:53	                .msgrPressFill(CallStyle.bannerFill, in: Rectangle())	Shared style or paint wiring
+Sources/MsgrCallFeature/ActiveCallBanner.swift:56	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrCallFeature/CallScreenView.swift:65	        Button(action: onMinimize) {	Sources/MsgrCallFeature/CallScreenView.swift:74 .buttonStyle(MsgrPressStyle())
+Sources/MsgrCallFeature/CallScreenView.swift:74	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrCallFeature/CallScreenView.swift:178	            Button {	Sources/MsgrCallFeature/CallScreenView.swift:192 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrCallFeature/CallScreenView.swift:186 .msgrPressFill
+Sources/MsgrCallFeature/CallScreenView.swift:186	                    .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrCallFeature/CallScreenView.swift:192	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrCallFeature/CallScreenView.swift:235	        Button(action: action) {	Sources/MsgrCallFeature/CallScreenView.swift:248 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrCallFeature/CallScreenView.swift:242 .msgrPressFill
+Sources/MsgrCallFeature/CallScreenView.swift:242	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrCallFeature/CallScreenView.swift:248	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrCallFeature/CallVideoTiles.swift:56	                    .gesture(	Reposition the self-view tile via drag or VoiceOver
+Sources/MsgrCallFeature/CallVideoTiles.swift:71	                    .accessibilityAction(named: CallPresenter.moveSelfViewLabel) {	Reposition the self-view tile via drag or VoiceOver
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:22	            Button(action: onCancel) {	Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:27 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:24 .msgrPressFill
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:24	                    .msgrPressFill(ChatListStyle.foldersSheetScrim, in: Rectangle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:27	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:43	                SheetButton(	ChatFolderDeleteViews.swift → SheetButton → MsgrPressStyle and shared fill
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:50	                SheetButton(	ChatFolderDeleteViews.swift → SheetButton → MsgrPressStyle and shared fill
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:75	            .accessibilityAction(.escape) { onCancel() }	VoiceOver escape dismisses the presented confirmation
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:81	private struct SheetButton: View {	ChatFolderDeleteViews.swift → SheetButton → MsgrPressStyle and shared fill
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:89	        Button(action: action) {	Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:100 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:94 .msgrPressFill
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:94	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:100	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:122	            Button(action: onUndo) {	Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:130 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/ChatFolderDeleteViews.swift:130	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFoldersView.swift:69	            Button(action: onBack) {	Sources/MsgrChatsFeature/ChatFoldersView.swift:78 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/ChatFoldersView.swift:78	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFoldersView.swift:185	        Button {	Sources/MsgrChatsFeature/ChatFoldersView.swift:216 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/ChatFoldersView.swift:200 .msgrPressFill
+Sources/MsgrChatsFeature/ChatFoldersView.swift:200	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFoldersView.swift:216	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFoldersView.swift:339	                .accessibilityAction(named: "Move up") { onStep(-1) }	VoiceOver reorder commands for the drag handle
+Sources/MsgrChatsFeature/ChatFoldersView.swift:340	                .accessibilityAction(named: "Move down") { onStep(1) }	VoiceOver reorder commands for the drag handle
+Sources/MsgrChatsFeature/ChatFoldersView.swift:346	            Button(action: onEdit) {	Sources/MsgrChatsFeature/ChatFoldersView.swift:355 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/ChatFoldersView.swift:355	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatFoldersView.swift:358	            Button(action: onDelete) {	Sources/MsgrChatsFeature/ChatFoldersView.swift:367 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/ChatFoldersView.swift:367	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView+FolderMenu.swift:84	struct FilterChip: View {	ChatListView+FolderMenu.swift → FilterChip → MsgrPressStyle and capsule paint
+Sources/MsgrChatsFeature/ChatListView+FolderMenu.swift:100	                .simultaneousGesture(	Folder options gesture and VoiceOver equivalent on FilterChip. Chip and menu buttons use shared paint
+Sources/MsgrChatsFeature/ChatListView+FolderMenu.swift:104	                .accessibilityAction(named: Text(ChatFoldersPresenter.folderOptionsAction)) { options.open() }	Folder options gesture and VoiceOver equivalent on FilterChip. Chip and menu buttons use shared paint
+Sources/MsgrChatsFeature/ChatListView+FolderMenu.swift:111	        Button(action: action) {	Sources/MsgrChatsFeature/ChatListView+FolderMenu.swift:124 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/FolderChipMenu.swift:198 .msgrPressFill
+Sources/MsgrChatsFeature/ChatListView+FolderMenu.swift:124	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:109	                Button(action: onCamera) {	Sources/MsgrChatsFeature/ChatListView.swift:112 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/ChatListView.swift:292 .msgrPressFill
+Sources/MsgrChatsFeature/ChatListView.swift:112	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:115	                MsgrPressMenu(paintsLabel: false) {	MsgrPressMenu → native Menu with passive touch tracking → shared label paint
+Sources/MsgrChatsFeature/ChatListView.swift:116	                    Button("New folder") { showsNewFolder = true }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrChatsFeature/ChatListView.swift:171	                FilterChip(title: "All", identifier: "chip-all", isSelected: filter == .all) {	ChatListView+FolderMenu.swift → FilterChip → MsgrPressStyle and capsule paint
+Sources/MsgrChatsFeature/ChatListView.swift:175	                    FilterChip(	ChatListView+FolderMenu.swift → FilterChip → MsgrPressStyle and capsule paint
+Sources/MsgrChatsFeature/ChatListView.swift:188	                FilterChip(title: "Unread", identifier: "chip-unread", isSelected: filter == .unread) {	ChatListView+FolderMenu.swift → FilterChip → MsgrPressStyle and capsule paint
+Sources/MsgrChatsFeature/ChatListView.swift:193	                Button(action: onEditFolders) {	Sources/MsgrChatsFeature/ChatListView.swift:213 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/ChatListView.swift:200 .msgrPressFill
+Sources/MsgrChatsFeature/ChatListView.swift:200	                        .msgrPressFill(in: Circle(), traceID: "chip-edit-folders")	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:213	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:260	        Button {	Sources/MsgrChatsFeature/ChatListView.swift:275 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/ChatListView.swift:269 .msgrPressFill
+Sources/MsgrChatsFeature/ChatListView.swift:269	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:275	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:292	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:306	        Button(action: action) {	Sources/MsgrChatsFeature/ChatListView.swift:342 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/ChatListView.swift:336 .msgrPressFill
+Sources/MsgrChatsFeature/ChatListView.swift:336	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:342	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/ChatListView.swift:347	        .accessibilityAddTraits(.isButton)	Filter chip accessibility trait. The chip button uses MsgrPressStyle and capsule paint
+Sources/MsgrChatsFeature/ConversationRowView.swift:35	        Button(action: onOpen) {	Sources/MsgrChatsFeature/ConversationRowView.swift:45 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/ConversationRowView.swift:45	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/ConversationRowView.swift:50	        .accessibilityAddTraits(.isButton)	Role annotation on the styled button mapped above
+Sources/MsgrChatsFeature/ConversationRowView.swift:52	        .msgrPressContextMenu(isEnabled: row.folderID != nil || !folders.isEmpty) {	Native context menu → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrChatsFeature/ConversationRowView.swift:55	                    Button("Move to \(folder.name)") { onAssign(folder.id) }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrChatsFeature/ConversationRowView.swift:60	                Button("Remove from folder") { onAssign(nil) }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrChatsFeature/FindContactsView.swift:54	                Button {	Sources/MsgrChatsFeature/FindContactsView.swift:73 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/FindContactsView.swift:73	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/FindContactsView.swift:90	        Button(action: action) {	Sources/MsgrChatsFeature/FindContactsView.swift:98 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/FindContactsView.swift:95 .msgrPressFill
+Sources/MsgrChatsFeature/FindContactsView.swift:95	                .msgrPressFill(ChatListStyle.selectedChipFill, in: Capsule())	Shared style or paint wiring
+Sources/MsgrChatsFeature/FindContactsView.swift:98	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrChatsFeature/FolderChipMenu.swift:62	        .accessibilityAction(.escape) { onClose() }	VoiceOver escape dismisses the folder menu
+Sources/MsgrChatsFeature/FolderChipMenu.swift:66	        Button(action: onClose) {	Sources/MsgrChatsFeature/FolderChipMenu.swift:71 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrChatsFeature/FolderChipMenu.swift:68 .msgrPressFill
+Sources/MsgrChatsFeature/FolderChipMenu.swift:68	                .msgrPressFill(ChatListStyle.folderMenuScrim, in: Rectangle(), traceID: "folder-menu-scrim")	Shared painter at the full scrim boundary
+Sources/MsgrChatsFeature/FolderChipMenu.swift:71	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared button press state; native button activation provides the labeled accessibility action
+Sources/MsgrChatsFeature/FolderChipMenu.swift:159	        Button(action: action) {	Sources/MsgrChatsFeature/FolderChipMenu.swift:176 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/FolderChipMenu.swift:176	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/FolderChipMenu.swift:198	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrChatsFeature/MessageRequestsView.swift:63	            Button(action: onBack) {	Sources/MsgrChatsFeature/MessageRequestsView.swift:72 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/MessageRequestsView.swift:72	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/NewFolderSheet.swift:76	            .toolbar {	Toolbar contains the styled Buttons mapped below
+Sources/MsgrChatsFeature/NewFolderSheet.swift:78	                    Button("Cancel") { dismiss() }	Sources/MsgrChatsFeature/NewFolderSheet.swift:79 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/NewFolderSheet.swift:79	                        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/NewFolderSheet.swift:83	                    Button(mode.confirmTitle, action: save)	Sources/MsgrChatsFeature/NewFolderSheet.swift:84 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/NewFolderSheet.swift:84	                        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/NewMessageSheet.swift:44	                    Button {	Sources/MsgrChatsFeature/NewMessageSheet.swift:52 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/NewMessageSheet.swift:52	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/NewMessageSheet.swift:86	            .toolbar {	Toolbar contains the styled Buttons mapped below
+Sources/MsgrChatsFeature/NewMessageSheet.swift:88	                    Button("Cancel") { dismiss() }	Sources/MsgrChatsFeature/NewMessageSheet.swift:89 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/NewMessageSheet.swift:89	                        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/NewMessageSheet.swift:92	                    Button("Find", action: find)	Sources/MsgrChatsFeature/NewMessageSheet.swift:93 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/NewMessageSheet.swift:93	                        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/NewMessageSheet.swift:129	                Button("Open", action: openDeveloperAci)	Sources/MsgrChatsFeature/NewMessageSheet.swift:130 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/NewMessageSheet.swift:130	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrChatsFeature/NewMessageSheet.swift:175	            Toggle("Admin approval", isOn: $approval)	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrChatsFeature/NewMessageSheet.swift:177	                .toggleStyle(ChatListStyle.switchStyle)	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrChatsFeature/NewMessageSheet.swift:180	            Button("Create group", action: create)	Sources/MsgrChatsFeature/NewMessageSheet.swift:181 .buttonStyle(MsgrPressStyle())
+Sources/MsgrChatsFeature/NewMessageSheet.swift:181	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:12	            Button {	Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:19 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:16 .msgrPressFill
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:16	                    .msgrPressFill(AddMembersStyle.scrim, in: Rectangle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:19	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:34	                AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:39	                AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:59	            .accessibilityAction(.escape) { model.cancelConfirm() }	VoiceOver escape dismisses the presented confirmation
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:101	            AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView+Overlays.swift:106	            AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:13	                    Button { model.toggle(person.id) } label: { chip(person) }	Sources/MsgrConversationFeature/AddMembersView+Parts.swift:14 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/AddMembersView+Parts.swift:52 .msgrPressFill
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:14	                        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:52	        .msgrPressFill(AddMembersStyle.chipFill, in: Capsule())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:81	        return Button { model.tab = value } label: {	Sources/MsgrConversationFeature/AddMembersView+Parts.swift:89 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/AddMembersView+Parts.swift:86 .msgrPressFill
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:86	                .msgrPressFill(selected ? AddMembersStyle.tabSelectedFill : nil, in: shape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:89	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:103	        Button(action: action) {	Sources/MsgrConversationFeature/AddMembersView+Parts.swift:129 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:129	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:183	                AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:189	                AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:197	                AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:210	struct AddMembersButton: View {	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:227	        Button(action: action) {	Sources/MsgrConversationFeature/AddMembersView+Parts.swift:235 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/AddMembersView+Parts.swift:232 .msgrPressFill
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:232	                .msgrPressFill(fill, in: shape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView+Parts.swift:235	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView.swift:54	            Button(action: onBack) {	Sources/MsgrConversationFeature/AddMembersView.swift:63 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/AddMembersView.swift:63	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AddMembersView.swift:171	                    AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AddMembersView.swift:183	            AddMembersButton(	AddMembersView+Parts.swift → AddMembersButton → MsgrPressStyle and shared fill
+Sources/MsgrConversationFeature/AnimatedGIFView.swift:26	                Button {	Sources/MsgrConversationFeature/AnimatedGIFView.swift:31 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/AnimatedGIFView.swift:31	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:26	            Button {	Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:31 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:31	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:64	                        Button(ConversationPresenter.retryTitle) {	Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:72 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:72	                        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:158	            Button {	Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:181 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:166 .msgrPressFill
+Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:166	                    .msgrPressFill(in: RoundedRectangle(	Shared style or paint wiring
+Sources/MsgrConversationFeature/AttachmentBubbleViews.swift:181	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/AttachmentMenu.swift:10	    /// permission), Camera (`UIImagePickerController`, offered only where a camera exists) and File (`.fileImporter`,	Source comment
+Sources/MsgrConversationFeature/AttachmentMenu.swift:15	    struct AttachmentMenu<Label: View>: View {	AttachmentMenu → MsgrPressMenu trigger and native menu action observer
+Sources/MsgrConversationFeature/AttachmentMenu.swift:25	            MsgrPressMenu(paintsLabel: false) {	MsgrPressMenu → native Menu with passive touch tracking → shared label paint
+Sources/MsgrConversationFeature/AttachmentMenu.swift:26	                Button("Photo Library", systemImage: "photo.on.rectangle") { showsLibrary = true }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/AttachmentMenu.swift:29	                    Button("Camera", systemImage: "camera") { showsCamera = true }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/AttachmentMenu.swift:32	                Button("File", systemImage: "doc", action: chooseFile)	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/AttachmentMenu.swift:37	            .photosPicker(isPresented: $showsLibrary, selection: $libraryItem, matching: .images)	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrConversationFeature/AttachmentMenu.swift:58	            .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.item]) { result in	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:39	                Toggle("View once", isOn: $model.attachmentViewOnce)	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:42	                    .toggleStyle(ConversationStyle.switchStyle)	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:47	                Button("Cancel", action: model.cancelAttachment)	Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:52 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:52	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:54	                Button("Send", action: model.sendAttachment)	Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:57 .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { sendPressed = $0 })) → Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:59 .msgrPressFill
+Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:57	                    .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { sendPressed = $0 }))	Shared style or paint wiring
+Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift:59	                    .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:22	                Button(ConversationPresenter.chooseChatBackgroundTitle, action: model.chooseChatBackgroundPhoto)	Native confirmation dialog action → window observer → MsgrNativePressPaint
+Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:25	                Button("Cancel", role: .cancel) {}	Native confirmation dialog action → window observer → MsgrNativePressPaint
+Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:32	                            Button("Select fixture photo") {	Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:52 .buttonStyle(MsgrPressStyle()) on the picker sheet's VStack
+Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:43	                        Button(role: .destructive, action: model.removeChatBackground) {	Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:52 .buttonStyle(MsgrPressStyle()) on the picker sheet's VStack
+Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:48	                    Button(role: .cancel) { model.isChatBackgroundPickerPresented = false } label: {	Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:52 .buttonStyle(MsgrPressStyle()) on the picker sheet's VStack
+Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:52	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ChatBackgroundFlow.swift:79	            Button(ConversationPresenter.removeChatBackgroundTitle, role: .destructive) {	removePhoto is confirmation dialog content → window observer → MsgrNativePressPaint
+Sources/MsgrConversationFeature/ComposerView+Bars.swift:16	            Button(action: model.cancelEdit) {	Sources/MsgrConversationFeature/ComposerView+Bars.swift:25 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ComposerView+Bars.swift:25	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView+Bars.swift:126	        Button(action: model.removeLinkPreview) {	Sources/MsgrConversationFeature/ComposerView+Bars.swift:135 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ComposerView+Bars.swift:135	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView+Bars.swift:154	            Button(action: model.clearQuote) {	Sources/MsgrConversationFeature/ComposerView+Bars.swift:163 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ComposerView+Bars.swift:163	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView.swift:8	/// MSGR-5.5-IOS (iOS): Add attachment is a menu of Photo Library (`PhotosPicker`), Camera and File (`.fileImporter`);	Source comment
+Sources/MsgrConversationFeature/ComposerView.swift:67	            Button(action: model.acceptSafetyNumber) {	Sources/MsgrConversationFeature/ComposerView.swift:78 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/ComposerView.swift:72 .msgrPressFill
+Sources/MsgrConversationFeature/ComposerView.swift:72	                    .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView.swift:78	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView.swift:116	                    AttachmentMenu(model: model) {	AttachmentMenu → MsgrPressMenu trigger and native menu action observer
+Sources/MsgrConversationFeature/ComposerView.swift:140	                        VoiceRecorderButton(model: model)	VoiceRecorderButton.swift → gesture state → msgrPressFill
+Sources/MsgrConversationFeature/ComposerView.swift:188	        Button(action: action) {	Sources/MsgrConversationFeature/ComposerView.swift:191 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/ComposerView.swift:200 .msgrPressFill
+Sources/MsgrConversationFeature/ComposerView.swift:191	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView.swift:200	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView.swift:213	        Button(action: action) {	Sources/MsgrConversationFeature/ComposerView.swift:223 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/ComposerView.swift:217 .msgrPressFill
+Sources/MsgrConversationFeature/ComposerView.swift:217	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView.swift:223	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView.swift:246	                    Button { model.insertMention(name) } label: {	Sources/MsgrConversationFeature/ComposerView.swift:255 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/ComposerView.swift:252 .msgrPressFill
+Sources/MsgrConversationFeature/ComposerView.swift:252	                            .msgrPressFill(ConversationStyle.quoteOnSurfaceFill, in: outline)	Shared style or paint wiring
+Sources/MsgrConversationFeature/ComposerView.swift:255	                    .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:13	        Button(action: action) {	Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:51 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:51	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:181	            Button { _ = model.saveNickname() } label: {	Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:189 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:186 .msgrPressFill
+Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:186	                    .msgrPressFill(colors.fill, in: ContactProfileView.cardShape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:189	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:215	        Button(action: action) {	Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:222 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ContactProfileNicknameSheet.swift:222	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:15	        Button(action: action) {	Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:31 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:28 .msgrPressFill
+Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:28	            .msgrPressFill(ContactProfileStyle.actionFill, in: ContactProfileView.cardShape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:31	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:55	            Button(action: action) { content }	Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:56 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:56	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileView+Parts.swift:110	                .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/ContactProfileView.swift:54	        .confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/ContactProfileView.swift:59	            Button(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/ContactProfileView.swift:66	            Button("Cancel", role: .cancel) { model.cancelBlock() }	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/ContactProfileView.swift:101	            Button(action: onBack) {	Sources/MsgrConversationFeature/ContactProfileView.swift:110 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ContactProfileView.swift:110	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileView.swift:311	        Button { model.blockButtonTapped() } label: {	Sources/MsgrConversationFeature/ContactProfileView.swift:319 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/ContactProfileView.swift:316 .msgrPressFill
+Sources/MsgrConversationFeature/ContactProfileView.swift:316	                .msgrPressFill(ContactProfileStyle.blockFill, in: ContactProfileView.cardShape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/ContactProfileView.swift:319	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ConversationHeader.swift:31	            HeaderButton(	ConversationHeader.swift → HeaderButton → MsgrPressStyle
+Sources/MsgrConversationFeature/ConversationHeader.swift:46	            .msgrPressFill(isPressed: profilePressed)	Shared style or paint wiring
+Sources/MsgrConversationFeature/ConversationHeader.swift:47	            .onTapGesture(perform: onVerify)	ConversationHeader → msgrPressFill
+Sources/MsgrConversationFeature/ConversationHeader.swift:48	            .simultaneousGesture(	Profile gesture or VoiceOver equivalent → shared msgrPressFill on the header control
+Sources/MsgrConversationFeature/ConversationHeader.swift:58	            HeaderButton(	ConversationHeader.swift → HeaderButton → MsgrPressStyle
+Sources/MsgrConversationFeature/ConversationHeader.swift:66	            HeaderButton(	ConversationHeader.swift → HeaderButton → MsgrPressStyle
+Sources/MsgrConversationFeature/ConversationHeader.swift:74	            HeaderButton(	ConversationHeader.swift → HeaderButton → MsgrPressStyle
+Sources/MsgrConversationFeature/ConversationHeader.swift:82	                MsgrPressMenu {	MsgrPressMenu → native Menu with passive touch tracking → shared label paint
+Sources/MsgrConversationFeature/ConversationHeader.swift:83	                    Button(ConversationPresenter.blockTitle, systemImage: "hand.raised", role: .destructive) {	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/ConversationHeader.swift:111	                    .accessibilityAddTraits(.isButton)	Profile gesture or VoiceOver equivalent → shared msgrPressFill on the header control
+Sources/MsgrConversationFeature/ConversationHeader.swift:116	                    .accessibilityAction { onVerify() }	Profile gesture or VoiceOver equivalent → shared msgrPressFill on the header control
+Sources/MsgrConversationFeature/ConversationHeader.swift:183	private struct HeaderButton: View {	ConversationHeader.swift → HeaderButton → MsgrPressStyle
+Sources/MsgrConversationFeature/ConversationHeader.swift:190	        Button(action: action) {	Sources/MsgrConversationFeature/ConversationHeader.swift:199 .buttonStyle(MsgrPressStyle(traceID: identifier))
+Sources/MsgrConversationFeature/ConversationHeader.swift:199	        .buttonStyle(MsgrPressStyle(traceID: identifier))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ConversationNewMessagesPill.swift:12	        Button(action: action) {	Sources/MsgrConversationFeature/ConversationNewMessagesPill.swift:22 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/ConversationNewMessagesPill.swift:19 .msgrPressFill
+Sources/MsgrConversationFeature/ConversationNewMessagesPill.swift:19	                .msgrPressFill(ConversationStyle.newMessagesFill, in: Capsule())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ConversationNewMessagesPill.swift:22	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ConversationView+ScrollDragProbe.swift:50	                pan?.addTarget(self, action: #selector(panChanged(_:)))	DEBUG test fixture or gesture instrumentation
+Sources/MsgrConversationFeature/ConversationView.swift:112	                    .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/ConversationView.swift:113	                    .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/ConversationView.swift:122	                    .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/ConversationView.swift:123	                    .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/FileAttachmentRow.swift:21	        Button(action: open) {	Sources/MsgrConversationFeature/FileAttachmentRow.swift:39 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/FileAttachmentRow.swift:39	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoRows.swift:35	            Button(action: action) { content }	Sources/MsgrConversationFeature/GroupInfoRows.swift:36 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/GroupInfoRows.swift:36	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoRows.swift:112	                    Button(action: onAddMembers) {	Sources/MsgrConversationFeature/GroupInfoRows.swift:119 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/GroupInfoRows.swift:119	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoRows.swift:178	                    Button(GroupInfoPresenter.reject) { model.reject(member) }	Inherits the enclosing requests HStack's .buttonStyle at line 187
+Sources/MsgrConversationFeature/GroupInfoRows.swift:182	                    Button(GroupInfoPresenter.approve) { model.approve(member) }	Inherits the enclosing requests HStack's .buttonStyle at line 187
+Sources/MsgrConversationFeature/GroupInfoRows.swift:187	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:59	        .confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:65	                Button(GroupInfoPresenter.value(access)) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:72	            Button(GroupInfoPresenter.cancel, role: .cancel) {}	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:75	        .confirmationDialog(GroupInfoPresenter.leave, isPresented: $model.isConfirmingLeave) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:76	            Button(GroupInfoPresenter.leaveConfirm, role: .destructive) { model.leave() }	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:78	            Button(GroupInfoPresenter.cancel, role: .cancel) {}	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:85	                    .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:86	                    .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:95	                    .toolbar(.hidden, for: .navigationBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:96	                    .toolbar(.hidden, for: .tabBar)	Navigation chrome visibility setting
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:164	        Button { model.isConfirmingLeave = true } label: {	Sources/MsgrConversationFeature/GroupInfoScreenView.swift:172 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/GroupInfoScreenView.swift:169 .msgrPressFill
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:169	                .msgrPressFill(GroupInfoStyle.leaveFill, in: cardShape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:172	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:183	            Button(action: onBack) {	Sources/MsgrConversationFeature/GroupInfoScreenView.swift:192 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:192	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:197	                Button(GroupInfoPresenter.edit) { model.isEditing = true }	Sources/MsgrConversationFeature/GroupInfoScreenView.swift:198 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:198	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:247	                Button { perform(action.identifier) } label: {	Sources/MsgrConversationFeature/GroupInfoScreenView.swift:261 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/GroupInfoScreenView.swift:258 .msgrPressFill
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:258	                    .msgrPressFill(GroupInfoStyle.actionFill, in: cardShape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoScreenView.swift:261	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:20	                Button(GroupInfoPresenter.cancel) { model.isEditing = false }	Inherits the enclosing edit sheet HStack's .buttonStyle at line 29
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:24	                Button(GroupInfoPresenter.save) { model.saveEdit(name: name, description: description) }	Inherits the enclosing edit sheet HStack's .buttonStyle at line 29
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:29	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:70	        @State private var shareSheet: MsgrURLShareSheet?	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:77	                Toggle(GroupInfoPresenter.inviteLinkTitle, isOn: Binding(	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:81	                .toggleStyle(GroupInfoStyle.switchStyle)	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:84	                Toggle(GroupInfoPresenter.approvalToggle, isOn: Binding(	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:88	                .toggleStyle(GroupInfoStyle.switchStyle)	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:100	                    Button { Self.copy(link) } label: {	Sources/MsgrConversationFeature/GroupInfoSheets.swift:103 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:103	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:132	            let trigger = Button {	The iOS trigger receives .buttonStyle(MsgrPressStyle(traceID:)) at line 147
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:139	                shareSheet = MsgrURLShareSheet(url: link)	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:144	            let trigger = ShareLink(item: link) { label }	macOS fallback → MsgrPressStyle on line 147
+Sources/MsgrConversationFeature/GroupInfoSheets.swift:147	            .buttonStyle(MsgrPressStyle(traceID: "invite-link-share"))	Shared style or paint wiring
+Sources/MsgrConversationFeature/ImageViewer.swift:74	                .onTapGesture(count: 2) {	Double-tap zoom gesture
+Sources/MsgrConversationFeature/ImageViewer.swift:77	                .simultaneousGesture(pinchGesture(in: size).simultaneously(with: panGesture(in: size)))	Image zoom and pan
+Sources/MsgrConversationFeature/ImageViewer.swift:119	            Button(action: onRetry) {	Sources/MsgrConversationFeature/ImageViewer.swift:126 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ImageViewer.swift:126	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/ImageViewer.swift:139	        Button(action: onClose) {	Sources/MsgrConversationFeature/ImageViewer.swift:148 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ImageViewer.swift:148	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/LinkPreviewCardView.swift:52	        .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/LinkPreviewCardView.swift:72	        Button {	Sources/MsgrConversationFeature/LinkPreviewCardView.swift:84 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/LinkPreviewCardView.swift:52 .msgrPressFill
+Sources/MsgrConversationFeature/LinkPreviewCardView.swift:84	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/LinkPreviewCardView.swift:88	        .accessibilityAction(named: ConversationPresenter.openLinkPreviewAction) {	VoiceOver equivalent for the styled link-preview card
+Sources/MsgrConversationFeature/MessageBubbleView.swift:65	            view.msgrPressContextMenu { MessageContextMenu(row: row, actions: menu) }	Native context menu → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrConversationFeature/MessageBubbleView.swift:102	                Button(ConversationPresenter.resetSecureSessionTitle, action: onResetSession)	Sources/MsgrConversationFeature/MessageBubbleView.swift:107 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/MessageBubbleView.swift:107	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/MessageBubbleView.swift:193	                    .accessibilityActions { linkActions }	VoiceOver actions for the message's inline links
+Sources/MsgrConversationFeature/MessageBubbleView.swift:226	        .accessibilityAction(named: "Reply") {	Swipe-to-quote or its VoiceOver equivalent. The native Reply menu item uses MenuPressObserver.
+Sources/MsgrConversationFeature/MessageBubbleView.swift:245	            Button(MessageLinks.accessibilityActionName(for: links[index], in: row.text)) {	VoiceOver-only action for an inline text link
+Sources/MsgrConversationFeature/MessageContextMenu.swift:37	            ControlGroup {	Native reaction palette → MenuPressObserver on each reaction cell
+Sources/MsgrConversationFeature/MessageContextMenu.swift:39	                    Button { actions.react(emoji) } label: {	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/MessageContextMenu.swift:49	        Button(action: actions.more) { Label("More reactions", systemImage: "face.smiling") }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/MessageContextMenu.swift:51	        Button(action: actions.reply) { Label("Reply", systemImage: "arrowshape.turn.up.left") }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/MessageContextMenu.swift:54	            Button(action: actions.edit) { Label("Edit", systemImage: "pencil") }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/MessageContextMenu.swift:57	        Button(action: actions.togglePin) {	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/MessageContextMenu.swift:61	        Button(action: actions.copy) { Label("Copy", systemImage: "doc.on.doc") }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/MessageContextMenu.swift:63	        Button(role: .destructive, action: actions.deleteForMe) { Label("Delete for me", systemImage: "trash") }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrConversationFeature/MessageContextMenu.swift:112	                    Button { onPick(emoji) } label: {	Sources/MsgrConversationFeature/MessageContextMenu.swift:121 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/MessageContextMenu.swift:121	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/PinnedBannerView.swift:14	        Button(action: onTap) {	Sources/MsgrConversationFeature/PinnedBannerView.swift:41 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/PinnedBannerView.swift:35 .msgrPressFill
+Sources/MsgrConversationFeature/PinnedBannerView.swift:35	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/PinnedBannerView.swift:41	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/QRScannerView.swift:35	                    Button("Cancel", action: onCancel)	Sources/MsgrConversationFeature/QRScannerView.swift:38 .buttonStyle(MsgrPressStyle(paintsLabel: false) { cancelPressed = $0 }) → Sources/MsgrConversationFeature/QRScannerView.swift:40 .msgrPressFill
+Sources/MsgrConversationFeature/QRScannerView.swift:38	                        .buttonStyle(MsgrPressStyle(paintsLabel: false) { cancelPressed = $0 })	Shared style supplies press state; the label stays inside the original Button
+Sources/MsgrConversationFeature/QRScannerView.swift:40	                        .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/RequestPanelView.swift:33	                Button(action: onAccept) {	Sources/MsgrConversationFeature/RequestPanelView.swift:41 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/RequestPanelView.swift:38 .msgrPressFill
+Sources/MsgrConversationFeature/RequestPanelView.swift:38	                        .msgrPressFill(ConversationStyle.sendFill, in: buttonShape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/RequestPanelView.swift:41	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/RequestPanelView.swift:64	        Button(action: action) {	Sources/MsgrConversationFeature/RequestPanelView.swift:75 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/RequestPanelView.swift:69 .msgrPressFill
+Sources/MsgrConversationFeature/RequestPanelView.swift:69	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/RequestPanelView.swift:75	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/RequestPanelView.swift:94	            Button(action: onUnblock) {	Sources/MsgrConversationFeature/RequestPanelView.swift:101 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/RequestPanelView.swift:101	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/SafetyNumberView.swift:69	            Button(action: onBack) {	Sources/MsgrConversationFeature/SafetyNumberView.swift:78 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/SafetyNumberView.swift:78	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/SafetyNumberView.swift:204	        Button {	Sources/MsgrConversationFeature/SafetyNumberView.swift:218 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/SafetyNumberView.swift:212 .msgrPressFill
+Sources/MsgrConversationFeature/SafetyNumberView.swift:212	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/SafetyNumberView.swift:218	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/SafetyNumberView.swift:223	        Toggle(isOn: Binding(	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrConversationFeature/SafetyNumberView.swift:241	        .toggleStyle(SafetyNumberStyle.toggleStyle)	MsgrAccentSwitchStyle → MsgrPressStyle → capsule fill
+Sources/MsgrConversationFeature/SwipeToQuoteModifier.swift:18	                    .gesture(QuotePanGesture(isEnabled: isEnabled, offset: $offset, onQuote: onQuote))	Swipe-to-quote or its VoiceOver equivalent. The native Reply menu item uses MenuPressObserver.
+Sources/MsgrConversationFeature/SwipeToQuoteModifier.swift:30	                content.simultaneousGesture(legacy, including: isEnabled ? .all : .subviews)	Swipe-to-quote or its VoiceOver equivalent. The native Reply menu item uses MenuPressObserver.
+Sources/MsgrConversationFeature/SwipeToQuoteModifier.swift:33	            content.simultaneousGesture(legacy, including: isEnabled ? .all : .subviews)	Swipe-to-quote or its VoiceOver equivalent. The native Reply menu item uses MenuPressObserver.
+Sources/MsgrConversationFeature/TimerScreenView.swift:55	            Button(action: onBack) {	Sources/MsgrConversationFeature/TimerScreenView.swift:64 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/TimerScreenView.swift:64	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/TimerScreenView.swift:128	        Button(action: action) {	Sources/MsgrConversationFeature/TimerScreenView.swift:155 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/TimerScreenView.swift:147 .msgrPressFill
+Sources/MsgrConversationFeature/TimerScreenView.swift:147	            .msgrPressFill(row.isSelected ? TimerStyle.rowFill(isSelected: true) : nil, in: Rectangle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/TimerScreenView.swift:155	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/TimerScreenView.swift:170	                Button(TimerPresenter.customCancel) { model.cancelCustom() }	Sources/MsgrConversationFeature/TimerScreenView.swift:171 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/TimerScreenView.swift:171	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/TimerScreenView.swift:180	                Button(TimerPresenter.customConfirm) { model.confirmCustom() }	Sources/MsgrConversationFeature/TimerScreenView.swift:181 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/TimerScreenView.swift:181	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/TimerScreenView.swift:209	        Picker(unit.rawValue, selection: value) {	System duration wheel
+Sources/MsgrConversationFeature/ViewOnceViewer.swift:31	                Button(action: onClose) {	Sources/MsgrConversationFeature/ViewOnceViewer.swift:40 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/ViewOnceViewer.swift:40	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/VoiceMessageRow.swift:67	        Button(action: togglePlayback) {	Sources/MsgrConversationFeature/VoiceMessageRow.swift:80 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/VoiceMessageRow.swift:74 .msgrPressFill
+Sources/MsgrConversationFeature/VoiceMessageRow.swift:74	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrConversationFeature/VoiceMessageRow.swift:80	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrConversationFeature/VoiceMessageRow.swift:106	        return Button {	Sources/MsgrConversationFeature/VoiceMessageRow.swift:116 .buttonStyle(MsgrPressStyle())
+Sources/MsgrConversationFeature/VoiceMessageRow.swift:116	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrConversationFeature/VoiceRecorderButton.swift:10	struct VoiceRecorderButton: View {	VoiceRecorderButton.swift → gesture state → msgrPressFill
+Sources/MsgrConversationFeature/VoiceRecorderButton.swift:35	            .msgrPressFill(ConversationStyle.sendFill, in: fillShape, isPressed: isHolding)	Shared style or paint wiring
+Sources/MsgrConversationFeature/VoiceRecorderButton.swift:36	            .gesture(	Microphone hold, recording gesture or VoiceOver equivalent → shared msgrPressFill
+Sources/MsgrConversationFeature/VoiceRecorderButton.swift:58	            .accessibilityAddTraits(.isButton)	Microphone hold, recording gesture or VoiceOver equivalent → shared msgrPressFill
+Sources/MsgrConversationFeature/VoiceRecorderButton.swift:59	            .accessibilityAction {	Microphone hold, recording gesture or VoiceOver equivalent → shared msgrPressFill
+Sources/MsgrConversationFeature/VoiceRecorderButton.swift:73	        Button(action: action) {	Sources/MsgrConversationFeature/VoiceRecorderButton.swift:77 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrConversationFeature/VoiceRecorderButton.swift:75 .msgrPressFill
+Sources/MsgrConversationFeature/VoiceRecorderButton.swift:75	                .msgrPressFill(ConversationStyle.sendFill, in: fillShape)	Shared style or paint wiring
+Sources/MsgrConversationFeature/VoiceRecorderButton.swift:77	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrDesign/MenuTriggerContact.swift:33	                ((owner as? UIViewController)?.view ?? window).addGestureRecognizer(contact)	Passive menu trigger contact → msgrButtonPressed → shared label paint
+Sources/MsgrDesign/MsgrAccentSwitchStyle.swift:44	            Button {	Sources/MsgrDesign/MsgrAccentSwitchStyle.swift:49 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrDesign/MsgrAccentSwitchStyle.swift:63 .msgrPressFill
+Sources/MsgrDesign/MsgrAccentSwitchStyle.swift:49	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrDesign/MsgrAccentSwitchStyle.swift:57	        .accessibilityAction { configuration.isOn.toggle() }	VoiceOver activation for the switch with shared track paint
+Sources/MsgrDesign/MsgrAccentSwitchStyle.swift:63	            .msgrPressFill(trackFill(isOn: isOn), in: Capsule())	Shared style or paint wiring
+Sources/MsgrDesign/MsgrNativePressPaint.swift:102            let outline = MsgrPressOutline(	Native layer draws the shared path with the shared spring
+Sources/MsgrDesign/MsgrPressActions.swift:27	        MsgrPressActionButton(role: role, action: action) {	MsgrPressActions.swift → presented action Button → MsgrPressStyle
+Sources/MsgrDesign/MsgrPressActions.swift:62	        Button(role: role) {	Sources/MsgrDesign/MsgrPressActions.swift:71 .buttonStyle(MsgrPressStyle())
+Sources/MsgrDesign/MsgrPressActions.swift:71	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrDesign/MsgrPressActions.swift:97	        Menu(content: actions) {	Menu trigger → MenuTriggerContact → msgrPressFill on its supplied label
+Sources/MsgrDesign/MsgrPressActions.swift:100	                    label.msgrPressFill(	Menu trigger paints its supplied label at the original layout boundary
+Sources/MsgrDesign/MsgrPressActions.swift:112	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrDesign/MsgrPressActions.swift:217	                Button { isPresented = false } label: {	Sources/MsgrDesign/MsgrPressActions.swift:222 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrDesign/MsgrPressActions.swift:219 .msgrPressFill
+Sources/MsgrDesign/MsgrPressActions.swift:219	                        .msgrPressFill(MsgrColor.scrim, in: Rectangle())	Shared style or paint wiring
+Sources/MsgrDesign/MsgrPressActions.swift:222	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrDesign/MsgrPressActions.swift:226	                MsgrColor.scrim.ignoresSafeArea().onTapGesture {}.accessibilityHidden(true)	Non-dismissable dialog backdrop absorbs taps without activating an action
+Sources/MsgrDesign/MsgrPressActions.swift:240	            .accessibilityAction(.escape) { isPresented = false }	VoiceOver escape dismisses the confirmation
+Sources/MsgrDesign/MsgrPressStyle.swift:8	public struct MsgrPressStyle: ButtonStyle {	Shared style or paint wiring
+Sources/MsgrDesign/MsgrPressStyle.swift:31	                configuration.label.msgrPressFill(isPressed: pressed, traceID: traceID)	Shared style or paint wiring
+Sources/MsgrDesign/MsgrPressStyle.swift:152	        MsgrPressOutline(outline: outline, outset: outset, traceID: traceID, pressed: pressed, opacity: alpha)	SwiftUI draws the shared outline
+Sources/MsgrDesign/MsgrURLShareSheet.swift:6	    public struct MsgrURLShareSheet: UIViewControllerRepresentable, Identifiable {	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrDesign/MsgrURLShareSheet.swift:17	        public func makeUIViewController(context _: Context) -> UIActivityViewController {	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrDesign/MsgrURLShareSheet.swift:18	            UIActivityViewController(activityItems: [url], applicationActivities: nil)	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrDesign/MsgrURLShareSheet.swift:21	        public func updateUIViewController(_: UIActivityViewController, context _: Context) {}	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/BackupNowSection.swift:54	        return Button {	Sources/MsgrSettingsFeature/BackupNowSection.swift:67 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/BackupNowSection.swift:61 .msgrPressFill
+Sources/MsgrSettingsFeature/BackupNowSection.swift:61	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupNowSection.swift:67	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupOffViews.swift:43	            Button(action: model.requestTurnOff) {	Sources/MsgrSettingsFeature/BackupOffViews.swift:54 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/BackupOffViews.swift:48 .msgrPressFill
+Sources/MsgrSettingsFeature/BackupOffViews.swift:48	                    .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupOffViews.swift:54	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupOffViews.swift:58	        .alert(BackupSetupPresenter.turnOffConfirmTitle, isPresented: $model.isConfirming) {	Native backup alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/BackupOffViews.swift:59	            Button(BackupSetupPresenter.turnOffConfirmAction, role: .destructive) {	Native backup alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/BackupOffViews.swift:63	            Button(BackupSetupPresenter.turnOffCancel, role: .cancel) { model.cancelTurnOff() }	Native backup alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:28	                Button(action: onCopy) {	Sources/MsgrSettingsFeature/BackupSetupParts.swift:37 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:37	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:79	        Button(action: action) {	Sources/MsgrSettingsFeature/BackupSetupParts.swift:90 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/BackupSetupParts.swift:84 .msgrPressFill
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:84	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:90	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:103	                Button {	Sources/MsgrSettingsFeature/BackupSetupParts.swift:141 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/BackupSetupParts.swift:128 .msgrPressFill
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:128	                    .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:141	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:162	        Button {	Sources/MsgrSettingsFeature/BackupSetupParts.swift:185 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/BackupSetupParts.swift:179 .msgrPressFill
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:179	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupParts.swift:185	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupServices.swift:205	        func activityViewControllerPlaceholderItem(_: UIActivityViewController) -> Any {	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/BackupSetupServices.swift:210	            _: UIActivityViewController,	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/BackupSetupServices.swift:217	            _: UIActivityViewController,	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/BackupSetupServices.swift:229	        func makeUIViewController(context _: Context) -> UIActivityViewController {	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/BackupSetupServices.swift:233	        func activityController() -> UIActivityViewController {	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/BackupSetupServices.swift:234	            let controller = UIActivityViewController(	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/BackupSetupServices.swift:244	        func updateUIViewController(_: UIActivityViewController, context _: Context) {}	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/BackupSetupView.swift:84	            Button {	Sources/MsgrSettingsFeature/BackupSetupView.swift:100 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/BackupSetupView.swift:100	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupView.swift:240	        Button(action: action) {	Sources/MsgrSettingsFeature/BackupSetupView.swift:251 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/BackupSetupView.swift:245 .msgrPressFill
+Sources/MsgrSettingsFeature/BackupSetupView.swift:245	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/BackupSetupView.swift:251	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkedDevicesHistoryDecision.swift:10	        content.confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesHistoryDecision.swift:17	            Button(LinkedDevicesPresenter.historyTransferButton) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesHistoryDecision.swift:21	            Button(LinkedDevicesPresenter.historyStartFreshButton) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesHistoryDecision.swift:25	            Button(LinkedDevicesPresenter.historyCancelButton, role: .cancel) { model.cancelHistoryTransfer() }	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:61	        .confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:68	            Button("Unlink", role: .destructive) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:72	            Button("Cancel", role: .cancel) { model.cancelUnlink() }	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:77	        .confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:84	            Button(LinkedDevicesPresenter.linkConfirmButton) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:88	            Button(LinkedDevicesPresenter.linkCancelButton, role: .cancel) { model.cancelLink() }	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:136	                Button(action: onBack) {	Sources/MsgrSettingsFeature/LinkedDevicesView.swift:145 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:145	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:182	        Button {	Sources/MsgrSettingsFeature/LinkedDevicesView.swift:195 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/LinkedDevicesView.swift:189 .msgrPressFill
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:189	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:195	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:263	            Button {	Sources/MsgrSettingsFeature/LinkedDevicesView.swift:278 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/LinkedDevicesView.swift:272 .msgrPressFill
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:272	                    .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:278	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:309	            .simultaneousGesture(	Swipe reveals the styled Unlink button. VoiceOver can request the same confirmation
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:325	            .accessibilityAction(named: Text("Unlink"), requestUnlink)	Swipe reveals the styled Unlink button. VoiceOver can request the same confirmation
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:342	        Button(action: requestUnlink) {	Sources/MsgrSettingsFeature/LinkedDevicesView.swift:354 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/LinkedDevicesView.swift:347 .msgrPressFill
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:347	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkedDevicesView.swift:354	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkingScannerView.swift:35	                    Button(action: onCancel) {	Sources/MsgrSettingsFeature/LinkingScannerView.swift:49 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/LinkingScannerView.swift:40 .msgrPressFill
+Sources/MsgrSettingsFeature/LinkingScannerView.swift:40	                            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/LinkingScannerView.swift:49	                    .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/NotificationSetupView.swift:22	            SettingsScreenHeader(title: "Notifications", identifier: "notifications", onBack: onBack)	SettingsScreenParts.swift → SettingsScreenHeader → Back Button → MsgrPressStyle
+Sources/MsgrSettingsFeature/NotificationSetupView.swift:48	                    SettingsPrimaryButton(	SettingsScreenParts.swift → MsgrPressStyle and shared fill
+Sources/MsgrSettingsFeature/NotificationSetupView.swift:77	        return Toggle(isOn: isOn) {	MsgrSwitchToggleStyle → MsgrPressStyle → capsule fill
+Sources/MsgrSettingsFeature/NotificationSetupView.swift:82	        .toggleStyle(MsgrSwitchToggleStyle())	MsgrSwitchToggleStyle → MsgrPressStyle → capsule fill
+Sources/MsgrSettingsFeature/NotificationSetupView.swift:89	        .accessibilityAction { isOn.wrappedValue.toggle() }	VoiceOver activation for the switch with shared track paint
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:38	            Button(action: action) { content }	Sources/MsgrSettingsFeature/PrivacyRowViews.swift:39 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:39	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:43	                .accessibilityAddTraits(.isButton)	Role annotation on the styled button mapped above
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:111	        Toggle(isOn: isOn) {	MsgrSwitchToggleStyle → MsgrPressStyle → capsule fill
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:116	        .toggleStyle(MsgrSwitchToggleStyle())	MsgrSwitchToggleStyle → MsgrPressStyle → capsule fill
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:124	        .accessibilityAction { isOn.wrappedValue.toggle() }	VoiceOver activation for the switch with shared track paint
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:170	        Button {	Sources/MsgrSettingsFeature/PrivacyRowViews.swift:181 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/PrivacyRowViews.swift:187 .msgrPressFill
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:181	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/PrivacyRowViews.swift:187	            .msgrPressFill(PrivacySettingsStyle.switchTrack(isOn: isOn), in: Capsule())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:79	        .confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:85	                Button(visibility.displayName) { model.setNumberVisibility(visibility) }	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:88	            Button("Cancel", role: .cancel) {}	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:91	        .confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:97	                Button(value.displayName) { Task { await model.setFindByNumber(value) } }	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:100	            Button("Cancel", role: .cancel) {}	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:107	        .confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:112	            Button("Change PIN") { model.beginPinEntry() }	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:114	            Button("Turn off registration lock", role: .destructive) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:118	            Button("Cancel", role: .cancel) {}	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:136	            Button(action: onBack) {	Sources/MsgrSettingsFeature/PrivacySettingsView.swift:145 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/PrivacySettingsView.swift:145	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/ProfileView.swift:25	            SettingsScreenHeader(title: "Profile", identifier: "profile", onBack: onBack)	SettingsScreenParts.swift → SettingsScreenHeader → Back Button → MsgrPressStyle
+Sources/MsgrSettingsFeature/ProfileView.swift:39	                    SettingsPrimaryButton(	SettingsScreenParts.swift → MsgrPressStyle and shared fill
+Sources/MsgrSettingsFeature/ProfileView.swift:71	            Button {	Sources/MsgrSettingsFeature/ProfileView.swift:82 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/ProfileView.swift:82	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/ProfileView.swift:83	            .photosPicker(isPresented: $showsPhotoPicker, selection: $pickedItem, matching: .images)	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/ProfileView.swift:86	                Button("Remove") { model.removeAvatar() }	Sources/MsgrSettingsFeature/ProfileView.swift:93 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/ProfileView.swift:93	                    .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/RegistrationLockPinSheet.swift:39	            Button {	Sources/MsgrSettingsFeature/RegistrationLockPinSheet.swift:58 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/RegistrationLockPinSheet.swift:52 .msgrPressFill
+Sources/MsgrSettingsFeature/RegistrationLockPinSheet.swift:52	                    .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/RegistrationLockPinSheet.swift:58	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/RegistrationLockPinSheet.swift:61	            Button {	Sources/MsgrSettingsFeature/RegistrationLockPinSheet.swift:72 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/RegistrationLockPinSheet.swift:72	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/SettingsScreenParts.swift:7	struct SettingsScreenHeader: View {	SettingsScreenParts.swift → SettingsScreenHeader → Back Button → MsgrPressStyle
+Sources/MsgrSettingsFeature/SettingsScreenParts.swift:16	            Button(action: onBack) {	Sources/MsgrSettingsFeature/SettingsScreenParts.swift:25 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/SettingsScreenParts.swift:25	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/SettingsScreenParts.swift:42	struct SettingsPrimaryButton: View {	SettingsScreenParts.swift → MsgrPressStyle and shared fill
+Sources/MsgrSettingsFeature/SettingsScreenParts.swift:51	        Button(action: action) {	Sources/MsgrSettingsFeature/SettingsScreenParts.swift:63 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/SettingsScreenParts.swift:57 .msgrPressFill
+Sources/MsgrSettingsFeature/SettingsScreenParts.swift:57	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/SettingsScreenParts.swift:63	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:27	            .confirmationDialog("Delete username?", isPresented: $model.isConfirmingDelete, titleVisibility: .visible) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/UsernameView.swift:28	                Button("Delete username", role: .destructive) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/UsernameView.swift:32	                Button("Cancel", role: .cancel) {}	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrSettingsFeature/UsernameView.swift:40	                    MsgrURLShareSheet(url: link)	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrSettingsFeature/UsernameView.swift:83	            Button(action: onBack) {	Sources/MsgrSettingsFeature/UsernameView.swift:92 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/UsernameView.swift:92	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:179	        Button {	Sources/MsgrSettingsFeature/UsernameView.swift:192 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/UsernameView.swift:186 .msgrPressFill
+Sources/MsgrSettingsFeature/UsernameView.swift:186	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:192	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:212	                Button(action: model.share) {	Sources/MsgrSettingsFeature/UsernameView.swift:222 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/UsernameView.swift:214 .msgrPressFill
+Sources/MsgrSettingsFeature/UsernameView.swift:214	                        .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:222	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:224	                Button(action: model.copyLink) {	Sources/MsgrSettingsFeature/UsernameView.swift:234 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/UsernameView.swift:226 .msgrPressFill
+Sources/MsgrSettingsFeature/UsernameView.swift:226	                        .msgrPressFill(in: RoundedRectangle(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:234	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:281	            Button {} label: {	Sources/MsgrSettingsFeature/UsernameView.swift:291 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrSettingsFeature/UsernameView.swift:286 .msgrPressFill
+Sources/MsgrSettingsFeature/UsernameView.swift:286	                    .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:291	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrSettingsFeature/UsernameView.swift:299	            Button {	Sources/MsgrSettingsFeature/UsernameView.swift:308 .buttonStyle(MsgrPressStyle())
+Sources/MsgrSettingsFeature/UsernameView.swift:308	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/MyStoryCard.swift:19	        Button(action: action) {	Sources/MsgrStoriesFeature/MyStoryCard.swift:42 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/MyStoryCard.swift:39 .msgrPressFill
+Sources/MsgrStoriesFeature/MyStoryCard.swift:39	            .msgrPressFill(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.cardRadius))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/MyStoryCard.swift:42	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/MyStoryCard.swift:84	        Button(action: play) {	Sources/MsgrStoriesFeature/MyStoryCard.swift:102 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/MyStoryCard.swift:99 .msgrPressFill
+Sources/MsgrStoriesFeature/MyStoryCard.swift:99	            .msgrPressFill(in: Circle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/MyStoryCard.swift:102	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoriesModel.swift:72	        /// presenting the out-of-process PhotosPicker (`-msgr-ui-test-story-media`); nil everywhere else.	Source comment
+Sources/MsgrStoriesFeature/StoriesView.swift:56	                Button { Task { await model?.appear() } } label: {	Sources/MsgrStoriesFeature/StoriesView.swift:62 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoriesView.swift:62	                .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoriesView.swift:93	        Button(action: action) {	Sources/MsgrStoriesFeature/StoriesView.swift:101 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoriesView.swift:98 .msgrPressFill
+Sources/MsgrStoriesFeature/StoriesView.swift:98	                .msgrPressFill(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoriesView.swift:101	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerCardParts.swift:60	        Button(action: action) {	Sources/MsgrStoriesFeature/StoryComposerCardParts.swift:70 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryComposerCardParts.swift:70	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:68	            Button { model.beginPicking() } label: {	Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:81 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:81	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:108	        Button { model.beginPicking() } label: {	Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:117 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:113 .msgrPressFill
+Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:113	                .msgrPressFill(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:117	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerMediaParts.swift:224	                .photosPicker(	System chooser or share service. Initiating app-owned buttons mapped at their call sites
+Sources/MsgrStoriesFeature/StoryComposerModel+Media.swift:4	/// MSGR-23.9-IOS: the Photo and Video tabs. Media arrives as plain data (`StoryMedia`) from the view's PhotosPicker (or	Source comment
+Sources/MsgrStoriesFeature/StoryComposerModel.swift:73	        /// DEBUG builds only: a UI-test launch's stand-in for the PhotosPicker (`StoriesModel.composerMediaSource`).	Source comment
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:78	            Button { model.cycleFont() } label: {	Sources/MsgrStoriesFeature/StoryComposerParts.swift:86 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryComposerParts.swift:82 .msgrPressFill
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:82	                    .msgrPressFill(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:86	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:90	            Button(action: onAddLink) {	Sources/MsgrStoriesFeature/StoryComposerParts.swift:99 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryComposerParts.swift:95 .msgrPressFill
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:95	                    .msgrPressFill(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:99	            .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:125	        return Button { model.selectBackground(id) } label: {	Sources/MsgrStoriesFeature/StoryComposerParts.swift:139 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryComposerParts.swift:128 .msgrPressFill
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:128	                .msgrPressFill(Style.canvasFill(id), in: RoundedRectangle(cornerRadius: Metric.swatchRadius))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:139	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:195	            Button {	Sources/MsgrStoriesFeature/StoryComposerParts.swift:202 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:202	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:214	        Button { model.beginNewList() } label: {	Sources/MsgrStoriesFeature/StoryComposerParts.swift:231 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:231	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerParts.swift:235	        .accessibilityAddTraits(.isButton)	Role annotation on the styled button mapped above
+Sources/MsgrStoriesFeature/StoryComposerView.swift:83	        .alert(StoryComposerPresenter.discardTitle, isPresented: $model.isConfirmingDiscard) {	Native discard alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryComposerView.swift:84	            Button(StoryComposerPresenter.discard, role: .destructive) { model.discard() }	Native discard alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryComposerView.swift:86	            Button(StoryComposerPresenter.keepEditing, role: .cancel) { model.keepEditing() }	Native discard alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryComposerView.swift:89	        .msgrPressDialog(	MsgrPressActions.swift → presented action Button → MsgrPressStyle
+Sources/MsgrStoriesFeature/StoryComposerView.swift:101	            MsgrPressAction(StoryComposerPresenter.linkAdd) { model.submitLink(linkDraft) }	MsgrPressActions.swift → presented action Button → MsgrPressStyle
+Sources/MsgrStoriesFeature/StoryComposerView.swift:102	            MsgrPressAction(StoryComposerPresenter.cancel, role: .cancel) {}	MsgrPressActions.swift → presented action Button → MsgrPressStyle
+Sources/MsgrStoriesFeature/StoryComposerView.swift:122	            Button { model.requestCancel() } label: {	Sources/MsgrStoriesFeature/StoryComposerView.swift:132 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryComposerView.swift:132	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerView.swift:162	        return Button { model.selectTab(tab) } label: {	Sources/MsgrStoriesFeature/StoryComposerView.swift:176 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryComposerView.swift:168 .msgrPressFill
+Sources/MsgrStoriesFeature/StoryComposerView.swift:168	                .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerView.swift:176	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerView.swift:205	        Button { Task { await model.post() } } label: {	Sources/MsgrStoriesFeature/StoryComposerView.swift:225 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryComposerView.swift:219 .msgrPressFill
+Sources/MsgrStoriesFeature/StoryComposerView.swift:219	            .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryComposerView.swift:225	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryListEditorView.swift:51	            Button(action: onCancel) {	Sources/MsgrStoriesFeature/StoryListEditorView.swift:57 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryListEditorView.swift:57	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryListEditorView.swift:65	            Button { Task { await model.save() } } label: {	Sources/MsgrStoriesFeature/StoryListEditorView.swift:71 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryListEditorView.swift:71	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryListEditorView.swift:131	            Button {	Sources/MsgrStoriesFeature/StoryListEditorView.swift:138 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryListEditorView.swift:138	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryReplyBar.swift:35	            .onTapGesture { isFocused = true }	Tap focuses the text field
+Sources/MsgrStoriesFeature/StoryReplyBar.swift:39	                Button {	Sources/MsgrStoriesFeature/StoryReplyBar.swift:51 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryReplyBar.swift:45 .msgrPressFill
+Sources/MsgrStoriesFeature/StoryReplyBar.swift:45	                        .msgrPressFill(	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryReplyBar.swift:51	                .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryRowView.swift:10	        Button(action: open) {	Sources/MsgrStoriesFeature/StoryRowView.swift:24 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryRowView.swift:24	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryRowView.swift:28	        .accessibilityAddTraits(.isButton)	Role annotation on the styled button mapped above
+Sources/MsgrStoriesFeature/StoryViewerStage.swift:30	                        .accessibilityAction(named: StoryViewerPresenter.previousStory) { model.previous() }	Story viewing/navigation gestures or VoiceOver equivalents
+Sources/MsgrStoriesFeature/StoryViewerStage.swift:31	                        .accessibilityAction(named: StoryViewerPresenter.nextStory) { model.next() }	Story viewing/navigation gestures or VoiceOver equivalents
+Sources/MsgrStoriesFeature/StoryViewerStage.swift:94	        Button { onLink(url) } label: {	Sources/MsgrStoriesFeature/StoryViewerStage.swift:102 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryViewerStage.swift:99 .msgrPressFill
+Sources/MsgrStoriesFeature/StoryViewerStage.swift:99	                .msgrPressFill(StoryViewerStyle.linkChipFill, in: Capsule())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryViewerStage.swift:102	        .buttonStyle(MsgrPressStyle(paintsLabel: false))	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryViewerView.swift:47	            .confirmationDialog(	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryViewerView.swift:62	                Button(StoryViewerPresenter.openLink) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryViewerView.swift:67	                Button(StoryViewerPresenter.cancel, role: .cancel) {	Native confirmation action → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryViewerView.swift:196	                MsgrPressMenu {	MsgrPressMenu → native Menu with passive touch tracking → shared label paint
+Sources/MsgrStoriesFeature/StoryViewerView.swift:197	                    Button(StoryViewerPresenter.goToChat) { model.goToChat() }	Native menu action → MenuPressObserver → MsgrNativePressPaint → MsgrPressOutline + MsgrPressMotion.spring
+Sources/MsgrStoriesFeature/StoryViewerView.swift:219	        Button(action: action) {	Sources/MsgrStoriesFeature/StoryViewerView.swift:222 .buttonStyle(MsgrPressStyle())
+Sources/MsgrStoriesFeature/StoryViewerView.swift:222	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
+Sources/MsgrStoriesFeature/StoryViewerView.swift:252	                .gesture(DragGesture(minimumDistance: 0).onChanged { _ in	Story viewing/navigation gestures or VoiceOver equivalents

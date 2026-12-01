@@ -61,7 +61,7 @@ public struct TimerScreenView: View {
                     .frame(width: TimerStyle.minHitTarget, height: TimerStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(model.backLabel)
             .accessibilityIdentifier("timer-back")
             Text(TimerPresenter.title)
@@ -144,7 +144,7 @@ private struct TimerOptionRowView: View {
             }
             .padding(.horizontal, TimerStyle.rowPadding)
             .frame(maxWidth: .infinity, minHeight: TimerStyle.rowHeight)
-            .background(TimerStyle.rowFill(isSelected: row.isSelected))
+            .msgrPressFill(row.isSelected ? TimerStyle.rowFill(isSelected: true) : nil, in: Rectangle())
             .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(TimerStyle.rowDivider)
@@ -152,7 +152,7 @@ private struct TimerOptionRowView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(row.label)
         .accessibilityValue(row.accessibilityValue)
         .accessibilityAddTraits(row.isSelected ? .isSelected : [])
@@ -168,6 +168,7 @@ private struct DurationPickerSheet: View {
         VStack(spacing: TimerStyle.screenGap) {
             HStack {
                 Button(TimerPresenter.customCancel) { model.cancelCustom() }
+                    .buttonStyle(MsgrPressStyle())
                     .frame(minHeight: TimerStyle.minHitTarget)
                     .accessibilityIdentifier("timer-custom-cancel")
                 Spacer()
@@ -177,6 +178,7 @@ private struct DurationPickerSheet: View {
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(TimerPresenter.customConfirm) { model.confirmCustom() }
+                    .buttonStyle(MsgrPressStyle())
                     .frame(minHeight: TimerStyle.minHitTarget)
                     .disabled(!model.canConfirmCustom)
                     .accessibilityIdentifier("timer-custom-set")

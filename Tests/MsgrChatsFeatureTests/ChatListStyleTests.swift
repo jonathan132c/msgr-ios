@@ -72,7 +72,6 @@ final class ChatListStyleTests: XCTestCase {
     /// MSGR-4.16-IOS: the folder chip menu's values (design/msgr/FolderMenu.dc.html) and the ticket's press timings.
     func testTheFolderChipMenuMatchesTheArtboard() {
         XCTAssertEqual(ChatListStyle.folderLongPressDuration, 0.5)
-        XCTAssertEqual(ChatListStyle.folderChipPressedScale, 0.94)
         XCTAssertEqual(ChatListStyle.folderChipRingWidth, 4)
         XCTAssertEqual(ChatListStyle.folderMenuWidth, 232)
         XCTAssertEqual(ChatListStyle.folderMenuCornerRadius, 20)

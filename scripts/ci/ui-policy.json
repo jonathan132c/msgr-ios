@@ -24,6 +24,38 @@
   "features": [
     {
       "paths": [
+        "Sources/MsgrDesign/MsgrPress*.swift",
+        "Sources/MsgrDesign/MsgrNativePressPaint.swift",
+        "Sources/MsgrDesign/MenuTriggerContact.swift",
+        "Sources/MsgrAppShell/MenuPressObserver.swift",
+        "Sources/MsgrAppShell/ShellView+MenuPress.swift",
+        "Sources/MsgrDesign/PressActionMetrics.swift",
+        "Sources/MsgrDesign/MsgrURLShareSheet.swift",
+        "Sources/MsgrDesign/Tokens.swift",
+        "Sources/MsgrAppShell/TabBar*.swift",
+        "Sources/MsgrAppShell/UITestPressProbe.swift",
+        "Sources/MsgrAppShell/Registration/PrimaryButton.swift",
+        "Sources/MsgrConversationFeature/AttachmentPreviewSheet.swift",
+        "Sources/MsgrConversationFeature/ConversationHeader.swift",
+        "Sources/MsgrConversationFeature/GroupInfoSheets.swift",
+        "Sources/MsgrConversationFeature/QRScannerView.swift",
+        "Sources/MsgrChatsFeature/ChatListView.swift",
+        "Sources/MsgrChatsFeature/ChatFoldersView.swift",
+        "Sources/MsgrChatsFeature/FolderChipMenu.swift",
+        "Sources/MsgrChatsFeature/*FolderMenu.swift",
+        "UITests/MsgrUITests/NativeMenuPressUITests.swift",
+        "UITests/MsgrUITests/PressFeedbackUITests*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/PressFeedbackUITests",
+        "MsgrUITests/NativeMenuPressUITests",
+        "MsgrUITests/TabBarUITests",
+        "MsgrUITests/ChatFolderChipMenuUITests",
+        "MsgrUITests/PrivacyUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrStoriesFeature/**",
         "Sources/MsgrDesign/StoryMetrics.swift",
         "Sources/MsgrDesign/StoryViewerMetrics.swift",

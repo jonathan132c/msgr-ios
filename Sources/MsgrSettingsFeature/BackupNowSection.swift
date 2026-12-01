@@ -58,13 +58,13 @@ struct BackupNowSection: View {
                 .font(BackupSetupStyle.font(BackupSetupStyle.primaryFace, BackupSetupStyle.primarySize))
                 .foregroundStyle(BackupSetupStyle.primaryForeground(enabled: enabled))
                 .frame(maxWidth: .infinity, minHeight: BackupSetupStyle.backUpNowHeight)
-                .background(
+                .msgrPressFill(
                     BackupSetupStyle.primaryFill(enabled: enabled),
                     in: RoundedRectangle(cornerRadius: BackupSetupStyle.primaryCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(!enabled)
         .accessibilityIdentifier("backup-now")
     }

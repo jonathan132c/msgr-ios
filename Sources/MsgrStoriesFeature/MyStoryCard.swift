@@ -1,3 +1,4 @@
+import MsgrDesign
 import MsgrStorage
 import SwiftUI
 
@@ -35,9 +36,10 @@ struct MyStoryCard: View {
             }
             .padding(.horizontal, StoriesStyle.cardHorizontalPadding)
             .padding(.vertical, StoriesStyle.cardVerticalPadding)
-            .background(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.cardRadius))
+            .msgrPressFill(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.cardRadius))
+            .contentShape(RoundedRectangle(cornerRadius: StoriesStyle.cardRadius))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier("stories-my-card")
         .accessibilityElement(children: .contain)
         .overlay(alignment: .leading) {
@@ -94,9 +96,10 @@ struct MyStoryCard: View {
                     .accessibilityIdentifier("stories-my-ring")
             }
             .frame(width: StoriesStyle.avatarSize, height: StoriesStyle.avatarSize)
+            .msgrPressFill(in: Circle())
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Play your story")
         .accessibilityValue("active story")

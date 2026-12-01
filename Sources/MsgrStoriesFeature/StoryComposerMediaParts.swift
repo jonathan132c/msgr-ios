@@ -78,7 +78,7 @@ struct StoryComposerMediaCanvas: View {
                 .padding(Metric.captionPadding)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityIdentifier("story-composer-pick")
             mediaErrorLine
         }
@@ -110,11 +110,11 @@ struct StoryComposerMediaCanvas: View {
                 .frame(width: Metric.toolIconSize, height: Metric.toolIconSize)
                 .foregroundStyle(Style.canvasText)
                 .frame(width: Metric.toolSize, height: Metric.toolSize)
-                .background(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
+                .msgrPressFill(Style.toolFill, in: RoundedRectangle(cornerRadius: Metric.toolRadius))
                 .frame(width: Style.minHitTarget, height: Style.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .padding(Metric.toolInset - (Style.minHitTarget - Metric.toolSize) / 2)
         .accessibilityLabel(kind == .photo ? StoryComposerPresenter.changePhoto : StoryComposerPresenter.changeVideo)
         .accessibilityIdentifier("story-composer-change-media")

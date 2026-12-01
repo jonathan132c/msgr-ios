@@ -130,7 +130,7 @@ public struct ShellView: View {
         Group {
             switch route {
             case .needsRegistration:
-                RegistrationRootView { credential in
+                registrationOrPressFixture { credential in
                     // A new account: its onboarding row is read again, never answered by the last one's memo.
                     AppEnvironment.launch.forgetOnboardingSettled()
                     installRegistration(credential)
@@ -142,10 +142,9 @@ public struct ShellView: View {
                     Text("Unlock your device to continue. If it is already unlocked, try again.")
                 } actions: {
                     Button(action: retryLaunch) {
-                        Text("Try again")
-                            .frame(minHeight: MsgrMetric.minHitTarget)
+                        Text("Try again").frame(minHeight: MsgrMetric.minHitTarget)
                     }
-                    .accessibilityIdentifier("launch-retry")
+                    .buttonStyle(MsgrPressStyle()).accessibilityIdentifier("launch-retry")
                 }
             case .registered:
                 if preKeySetup?.state == .reregisterRequired {
@@ -233,6 +232,7 @@ public struct ShellView: View {
         }
         .modifier(ProtectedDataRecovery(onAvailable: retryLaunch))
         .onOpenURL(perform: openInviteLink)
+        .menuPressInstallation()
         .overlay(alignment: .bottomTrailing) { uiTestProbe }
         .overlay(alignment: .leading) { uiTestCallProbe }
         .uiTestNotificationTap()

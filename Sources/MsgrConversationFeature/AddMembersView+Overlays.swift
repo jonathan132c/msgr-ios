@@ -9,10 +9,16 @@ struct AddMembersConfirmSheet: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            AddMembersStyle.scrim
-                .ignoresSafeArea()
-                .onTapGesture { model.cancelConfirm() }
-                .accessibilityHidden(true)
+            Button {
+                model.cancelConfirm()
+            } label: {
+                MsgrColor.transparent
+                    .msgrPressFill(AddMembersStyle.scrim, in: Rectangle())
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: AddMembersStyle.sheetGap) {
                 Text(model.confirmTitle)
                     .font(AddMembersStyle.sheetTitleFont)

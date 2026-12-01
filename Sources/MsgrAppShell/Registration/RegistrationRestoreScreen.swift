@@ -206,13 +206,13 @@ struct RegistrationRestoreScreen: View {
                 ))
                 .foregroundStyle(RegistrationRestoreStyle.primaryForeground(enabled: enabled))
                 .frame(maxWidth: .infinity, minHeight: RegistrationRestoreStyle.primaryHeight)
-                .background(
+                .msgrPressFill(
                     RegistrationRestoreStyle.primaryFill(enabled: enabled),
                     in: RoundedRectangle(cornerRadius: RegistrationRestoreStyle.primaryCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(!enabled)
         .accessibilityIdentifier(id)
     }
@@ -228,7 +228,7 @@ struct RegistrationRestoreScreen: View {
                 .frame(maxWidth: .infinity, minHeight: RegistrationRestoreStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityIdentifier(id)
     }
 }

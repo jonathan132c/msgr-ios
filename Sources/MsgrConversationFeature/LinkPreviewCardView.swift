@@ -49,7 +49,7 @@ struct LinkPreviewCardView: View {
         }
         .padding(ConversationStyle.linkPreviewPadding)
         .frame(maxWidth: .infinity, minHeight: ConversationStyle.linkPreviewMinHeight, alignment: .leading)
-        .background(
+        .msgrPressFill(
             palette.fill,
             in: RoundedRectangle(cornerRadius: ConversationStyle.linkPreviewCornerRadius, style: .continuous)
         )
@@ -81,7 +81,7 @@ struct MessageLinkPreviewView: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(card.label)
         .accessibilityAddTraits(.isLink)

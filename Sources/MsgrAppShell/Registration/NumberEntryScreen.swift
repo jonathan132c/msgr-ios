@@ -40,11 +40,12 @@ struct NumberEntryScreen: View {
     }
 
     private var countryPicker: some View {
-        Menu {
+        MsgrPressMenu(traceID: "registration-country") {
             ForEach(CallingCode.all) { code in
                 Button("\(code.displayName) \(code.prefix)") {
                     text = PhoneNumberFormatter.format(code.prefix + nationalDigits)
                 }
+                .accessibilityIdentifier("msgr-menu-country-\(code.region)")
             }
         } label: {
             Text(currentCode?.prefix ?? "+")

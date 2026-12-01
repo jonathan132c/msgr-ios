@@ -1,3 +1,4 @@
+import MsgrDesign
 import SwiftUI
 
 /// The bars `ComposerView` stacks above or in place of its field: the "Editing message" bar (MSGR-5.7-IOS), the reply
@@ -21,7 +22,7 @@ extension ComposerView {
                     .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel("Cancel edit")
             .accessibilityIdentifier("conversation-editing-cancel")
         }
@@ -131,7 +132,7 @@ extension ComposerView {
                 .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityLabel(ConversationPresenter.removeLinkPreviewTitle)
         .accessibilityIdentifier("conversation-link-preview-remove")
     }
@@ -159,7 +160,7 @@ extension ComposerView {
                     .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel("Cancel reply")
             .accessibilityIdentifier("conversation-quote-clear")
         }

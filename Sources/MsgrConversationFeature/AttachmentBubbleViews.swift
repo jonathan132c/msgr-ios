@@ -28,7 +28,7 @@ struct AttachmentContentView: View {
             } label: {
                 AttachmentImageView(messageID: messageID, position: content.position, model: model)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(content.label)
             .accessibilityHint(ConversationPresenter.openPhotoHint)
             .accessibilityIdentifier("attachment-photo")
@@ -69,6 +69,8 @@ struct AttachmentContentView: View {
                                 await model.retryImageDownload(messageID: messageID, position: content.position)
                             }
                         }
+                        .buttonStyle(MsgrPressStyle())
+                        .foregroundStyle(MsgrColor.accent)
                         .frame(minHeight: ConversationStyle.minHitTarget)
                         .accessibilityIdentifier("attachment-download-retry")
                     }
@@ -161,6 +163,9 @@ struct ViewOnceBubble: View {
                     .foregroundStyle(ConversationStyle.viewOnceText)
                     .padding(.horizontal, ConversationStyle.incomingHorizontalPadding)
                     .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.viewOnceHeight)
+                    .msgrPressFill(in: RoundedRectangle(
+                        cornerRadius: ConversationStyle.bubbleCornerRadius, style: .continuous
+                    ))
                     .overlay {
                         RoundedRectangle(cornerRadius: ConversationStyle.bubbleCornerRadius, style: .continuous)
                             .strokeBorder(
@@ -173,7 +178,7 @@ struct ViewOnceBubble: View {
                     }
                     .chatBackgroundBubbleShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .allowsHitTesting(openable)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(content.label)

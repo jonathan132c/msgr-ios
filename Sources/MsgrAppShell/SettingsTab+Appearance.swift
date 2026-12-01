@@ -70,7 +70,7 @@ struct SettingsAppearanceGroup: View {
             .frame(minHeight: MsgrMetric.minHitTarget)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier("appearance-option-\(choice.rawValue)")
     }
