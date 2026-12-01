@@ -3,6 +3,7 @@ import Foundation
 import MsgrCore
 import MsgrSecurity
 import MsgrStorage
+import Observation
 import XCTest
 
 /// MSGR-4.31-IOS: the composer is empty immediately after every send and stays empty once the sent message is in the
@@ -236,6 +237,23 @@ final class ConversationSendClearTests: XCTestCase {
         assertEmpty(model, "once every sent message appeared in the thread")
     }
 
+    /// A refused re-commit leaves `draft` at "", so it changes no value — yet the field still shows the text it just
+    /// committed. The refusal must still invalidate what the field's binding reads, so SwiftUI pushes "" back into it.
+    func testARefusedRecommitInvalidatesTheFieldsBinding() async throws {
+        let model = try await opened()
+        type("On my way", into: model)
+        model.send()
+        let invalidated = LockedFlag()
+        withObservationTracking {
+            _ = model.composerText
+        } onChange: {
+            invalidated.set()
+        }
+        model.composerText = "On my way"
+        assertEmpty(model, "after the refused re-commit")
+        XCTAssertTrue(invalidated.isSet, "the refused re-commit left the field's binding valid, so it keeps the text")
+    }
+
     func testTheFirstKeystrokeAfterASendAlwaysLands() async throws {
         let model = try await opened()
         type("On my way", into: model)
@@ -262,6 +280,14 @@ final class ConversationSendClearTests: XCTestCase {
         XCTAssertEqual(model.draft, "Pasted something else")
     }
 
+    func testAPasteChangingOnlyTheLastWordToAnotherWordIsApplied() async throws {
+        let model = try await opened()
+        type("Meet at 5", into: model)
+        model.send()
+        model.composerText = "Meet at 6"
+        XCTAssertEqual(model.draft, "Meet at 6", "a paste that only changed the last word was dropped")
+    }
+
     func testTheSentTextWrittenAfterTheWindowIsApplied() async throws {
         let model = try await opened()
         type("On my way", into: model)
@@ -278,5 +304,19 @@ final class ConversationSendClearTests: XCTestCase {
         model.composerText = ""
         model.composerText = "On my way"
         assertEmpty(model, "after an empty write followed by the re-commit")
+    }
+}
+
+/// Set once from `withObservationTracking`'s `onChange`, which may run on any thread.
+private final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    var isSet: Bool {
+        lock.withLock { value }
+    }
+
+    func set() {
+        lock.withLock { value = true }
     }
 }

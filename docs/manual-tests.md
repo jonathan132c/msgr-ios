@@ -2281,10 +2281,17 @@ has appeared.
    pending type a second one and send it. The second text must not be lost while the first is in flight, and neither
    send may refill the composer when it completes or fails.
 6. Send a message, then immediately type a new first letter: that letter must stay in the composer.
+7. Repeat step 1, then look at the FIELD itself (not the Send button): it must display nothing — no sent text, no
+   autocorrected word. Type one letter: the field must hold only that letter, never the sent text plus it (a refused
+   re-commit that left the field showing the old text would bring it back here as `See you tomorrowx`).
+8. Send `Meet at 5`, then within a second paste `Meet at 6`: the paste must land. Known limit: a paste within 1 s of
+   a send that keeps the sent text and changes only its last word to one with the SAME first letter (`Meet at noon`
+   → `Meet at nine`) is taken for the autocorrection and dropped; paste again after a second.
 
 `ConversationSendClearTests` covers the single send, rapid consecutive sends, a send while the previous one is held in
 flight (succeeding or throwing), text typed after a send, and the field's re-commit (the sent text, its untrimmed
-form, the last word autocorrected) against the production model over the encrypted store.
+form, the last word autocorrected), that a refused re-commit still invalidates the field's binding, and that a paste
+changing the last word lands, against the production model over the encrypted store.
 `ConversationDraftUITests/testRapidSendsLeaveTheComposerEmptyAfterEachOne` sends rapidly through the real field on the
 `-msgr-ui-test-scroll` launch; XCUITest typing raises no autocorrection or marked text, so only this procedure can
 observe the device trigger.
@@ -2301,3 +2308,5 @@ observe the device trigger.
 | Step 4: dictation | |
 | Step 5: in-flight send on a bad network | |
 | Step 6: first letter after a send | |
+| Step 7: field shows nothing after a refused re-commit | |
+| Step 8: paste changing the last word | |

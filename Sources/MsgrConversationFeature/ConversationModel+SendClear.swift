@@ -11,9 +11,12 @@ import Foundation
 /// - The field writes only through `composerText`; every other writer (restore, edit, mentions, tests) sets `draft`.
 /// - Only the FIRST field write after a send is examined, only within `sendEchoWindow` of that send on the injected
 ///   clock, and only into a composer that is still empty. It is refused when it is the sent text again: the draft as
-///   it was sent, the sent body, or the sent body with only its last word changed (an autocorrection committed on the
-///   way out). Anything else — the user's next keystroke, a paste of other text — is applied and ends the check, so
-///   text typed after initiating a send always survives.
+///   it was sent, the sent body, or the sent body with only its last word changed to a word with the same first letter
+///   (an autocorrection committed on the way out). Anything else — the user's next keystroke, a paste of other text,
+///   a paste changing the last word to one with another first letter — is applied and ends the check, so text typed
+///   after initiating a send always survives.
+/// - A refused write still announces a change of `draft`, so the field re-reads its binding and shows "" again rather
+///   than the text it just committed.
 /// - A single-character write is never refused: a keystroke into the emptied field always lands.
 /// - A write equal to the current draft changes nothing and leaves the check armed.
 /// - Nothing here touches the stored draft, the typing throttle or the link-preview debounce, and nothing logs.
@@ -42,6 +45,9 @@ extension ConversationModel {
         if let echo = draftState.sendEcho {
             draftState.sendEcho = nil
             if draft.isEmpty, now().timeIntervalSince(echo.clearedAt) <= Self.sendEchoWindow, echo.isEcho(of: text) {
+                // `draft` stays "", so no value changes and SwiftUI would leave the field showing the re-committed
+                // text; announce a mutation of `draft` so the binding is re-read and "" is pushed back into the field.
+                withMutation(keyPath: \.draft) {}
                 return
             }
         }
@@ -60,17 +66,21 @@ extension ConversationModel.SendEcho {
         if trimmed == body {
             return true
         }
-        guard let sentHead = Self.headBeforeLastWord(body), let head = Self.headBeforeLastWord(trimmed) else {
+        guard let sent = Self.splitLastWord(body), let written = Self.splitLastWord(trimmed) else {
             return false
         }
-        return head == sentHead
+        // An autocorrection fixes the word the user was typing, which keeps its first letter ("tomorow" → "tomorrow");
+        // a paste that changes the last word outright ("Meet at 5" → "Meet at 6") is new input and lands.
+        return written.head == sent.head &&
+            written.lastWord.first?.lowercased() == sent.lastWord.first?.lowercased()
     }
 
-    /// Everything before the last whitespace-separated word, or nil for a one-word text.
-    private static func headBeforeLastWord(_ text: String) -> Substring? {
+    /// Everything before the last whitespace-separated word and that word, or nil for a one-word text.
+    private static func splitLastWord(_ text: String) -> (head: Substring, lastWord: Substring)? {
         guard let split = text.lastIndex(where: \.isWhitespace) else { return nil }
         let head = text[..<split]
-        return head.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : head
+        guard !head.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return (head, text[text.index(after: split)...])
     }
 }
 
