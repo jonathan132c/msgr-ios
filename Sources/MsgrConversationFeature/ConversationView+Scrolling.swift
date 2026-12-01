@@ -262,6 +262,11 @@ extension View {
         onBackgroundPress: (() -> Void)?
     ) -> some View {
         #if os(iOS)
+            // MSGR-11.202-IOS (declined review nit: resolve the bubble frames lazily instead of on every anchor
+            // change): an `Anchor` resolves only through the `GeometryProxy` of the update pass that delivered it, and
+            // SwiftUI does not guarantee a proxy captured for a later touch, so deferring this to touch-down could
+            // test stale or invalid frames. The probe also needs the CURRENT layout at recognition (both layouts are
+            // checked, MSGR-29.2-IOS). The array holds only the lazy stack's realized rows, rebuilt once per pass.
             backgroundPreferenceValue(ChatBackgroundBubbleAnchors.self) { anchors in
                 GeometryReader { geometry in
                     ScrollDragProbe(

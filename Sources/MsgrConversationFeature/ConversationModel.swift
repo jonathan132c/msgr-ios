@@ -82,7 +82,12 @@ public final class ConversationModel {
     /// The STORED chat background photo (MSGR-29.2-IOS, `ConversationModel+ChatBackground`): the snapshot's
     /// `chatBackground`, nil for the default background.
     public internal(set) var chatBackground: Data?
+    /// The latest chat background change could not be applied (MSGR-11.202-IOS): shown under the header beside the
+    /// change's progress, never in the message list, so a reader of older messages still sees it.
+    public internal(set) var chatBackgroundFailed = false
     var isChatBackgroundLoading = false
+    /// The pending change's latest action is Remove photo, so the progress reads "Removing" (MSGR-11.202-IOS).
+    var isChatBackgroundRemoving = false
     /// Whether a background long-press is showing the Choose and Remove options.
     public var isChatBackgroundFlowPresented = false
     var isChatBackgroundPickerPresented = false

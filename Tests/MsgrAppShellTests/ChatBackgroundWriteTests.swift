@@ -115,6 +115,26 @@ final class ChatBackgroundWriteTests: XCTestCase {
         XCTAssertNil(try messages.chatBackground(conversationID: id))
     }
 
+    /// MSGR-11.202-IOS: a removal needs only the database write, so a photo still encoding (here: the encode queue
+    /// held by the test until the removal is observed) must not delay it.
+    @MainActor
+    func testARemovalDoesNotWaitOnThePhotoEncodeQueue() async throws {
+        let (messages, id) = try store()
+        try messages.setChatBackground(Self.jpeg(width: 40, height: 30), conversationID: id)
+        let encoding = DispatchSemaphore(value: 0)
+        ChatBackgroundWrite.encodeQueue.async { encoding.wait() }
+        defer { encoding.signal() }
+
+        let removed = expectation(description: "the removal finishes while a photo encode holds the queue")
+        Task { @MainActor in
+            try await ChatBackgroundWrite.store(nil, conversationID: id, messages: messages)
+            removed.fulfill()
+        }
+        await fulfillment(of: [removed], timeout: 5)
+
+        XCTAssertNil(try messages.chatBackground(conversationID: id))
+    }
+
     private func writePhoto(_ data: Data) throws -> URL {
         let url = try XCTUnwrap(directory).appendingPathComponent("import")
         try data.write(to: url)

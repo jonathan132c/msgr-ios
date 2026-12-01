@@ -9,15 +9,28 @@ public final class ChatBackgroundChanges {
         weak var screen: ConversationModel?
         var failed = false
         var load: Task<Void, Never>? {
-            didSet { screen?.isChatBackgroundLoading = isPending }
+            didSet { show() }
         }
 
         var write: (revision: UUID, task: Task<Void, Never>)? {
-            didSet { screen?.isChatBackgroundLoading = isPending }
+            didSet { show() }
+        }
+
+        /// Whether the latest action is Remove photo (MSGR-11.202-IOS), so its progress never names the photo it
+        /// may still be waiting behind.
+        var isRemoval = false {
+            didSet { show() }
         }
 
         var isPending: Bool {
             load != nil || write != nil
+        }
+
+        /// Mirrors the pending state onto the attached screen.
+        func show() {
+            guard let model = screen else { return }
+            model.isChatBackgroundLoading = isPending
+            model.isChatBackgroundRemoving = isPending && isRemoval
         }
     }
 
@@ -30,9 +43,9 @@ public final class ChatBackgroundChanges {
         let change = pending[id] ?? PendingChange()
         pending[id] = change
         change.screen = model
-        model.isChatBackgroundLoading = change.isPending
+        change.show()
         if change.failed {
-            model.interactionFailed = true
+            model.chatBackgroundFailed = true
             change.failed = false
         }
     }
@@ -45,20 +58,23 @@ public final class ChatBackgroundChanges {
         }
     }
 
+    /// MSGR-11.202-IOS: reported beside the header's progress, not in the message list's interaction row, which a
+    /// reader of older messages would not see.
     private func reportFailure(_ change: PendingChange) {
         if let model = change.screen {
-            model.interactionFailed = true
+            model.chatBackgroundFailed = true
         } else {
             change.failed = true
         }
     }
 
-    private func begin(for conversationID: String) -> PendingChange {
+    private func begin(for conversationID: String, removal: Bool) -> PendingChange {
         let change = pending[conversationID] ?? PendingChange()
         change.load?.cancel()
         change.load = nil
         change.failed = false
         change.revision = UUID()
+        change.isRemoval = removal
         pending[conversationID] = change
         return change
     }
@@ -70,8 +86,14 @@ public final class ChatBackgroundChanges {
         }
     }
 
+    /// MSGR-11.202-IOS: a Remove repeated while the previous removal's write is still queued adds no second write —
+    /// that write already ends at the default background. A removal is the latest action, so no load is pending to
+    /// cancel, and its revision is kept, so its own failure is still reported once.
     fileprivate func remove(for conversationID: String, using messaging: any ConversationMessaging) {
-        enqueueWrite(nil, for: conversationID, using: messaging, change: begin(for: conversationID))
+        if let change = pending[conversationID], change.isRemoval, change.write != nil {
+            return
+        }
+        enqueueWrite(nil, for: conversationID, using: messaging, change: begin(for: conversationID, removal: true))
     }
 
     /// An accepted selection outlives its screen. A newer action can still supersede it during loading.
@@ -80,7 +102,7 @@ public final class ChatBackgroundChanges {
         for conversationID: String,
         using messaging: any ConversationMessaging
     ) -> Task<Void, Never> {
-        let change = begin(for: conversationID)
+        let change = begin(for: conversationID, removal: false)
         let revision = change.revision
         let previous = change.write?.task
         let selection = Task {
@@ -185,5 +207,6 @@ public extension ConversationModel {
         isChatBackgroundFlowPresented = false
         isChatBackgroundPickerPresented = false
         interactionFailed = false
+        chatBackgroundFailed = false
     }
 }
