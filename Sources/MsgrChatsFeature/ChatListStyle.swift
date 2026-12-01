@@ -75,9 +75,6 @@ enum ChatListStyle {
     static let badgeFill = MsgrColor.accentFade
     static let badgeText = MsgrColor.onAccent
     static let badgeSize = MsgrMetric.badgeSize
-    /// The verified contact's check after the name (MSGR-2.7-IOS): the conversation header's accent check and size.
-    static let verified = MsgrColor.accent
-    static let verifiedIconSize = MsgrMetric.verifiedIconSize
 
     // MARK: Typing in the chat list (design/msgr/ChatListTyping.dc.html, MSGR-22.4-IOS)
 

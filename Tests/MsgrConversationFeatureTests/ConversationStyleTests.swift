@@ -39,13 +39,13 @@ final class ConversationStyleTests: XCTestCase {
         assertColor(ConversationStyle.quoteOnAccentFill, 0xFFFFFF, opacity: 0.16, "quoteOnAccentFill")
     }
 
-    /// AC5's token leg: links, rings, the view-once outline, pins and the verified check stay the FLAT blue accent —
+    /// AC5's token leg: links, rings, the view-once outline and pins stay the FLAT blue accent —
     /// never the fade, which only fills surfaces.
     func testLinksRingsAndOutlinesStayTheFlatAccent() {
         for (role, color) in [
             ("incomingLink", ConversationStyle.incomingLink), ("viewOnceBorder", ConversationStyle.viewOnceBorder),
             ("reactionMineBorder", ConversationStyle.reactionMineBorder), ("pinnedIcon", ConversationStyle.pinnedIcon),
-            ("verified", ConversationStyle.verified), ("senderName", ConversationStyle.senderName),
+            ("senderName", ConversationStyle.senderName),
             ("accentTint", ConversationStyle.accentTint),
         ] {
             XCTAssertEqual(color, MsgrColor.accent, role)
@@ -169,7 +169,7 @@ final class ConversationStyleTests: XCTestCase {
     }
 
     /// MSGR-2.7-IOS: the blocked-send banner and the Verify screen map to MsgrDesign tokens; the digits are
-    /// JetBrains Mono and the badge is the header's accent check.
+    /// JetBrains Mono.
     func testSafetyNumberTokens() {
         assertColor(ConversationStyle.sendBlockedFill, 0x1F262A, "sendBlockedFill")
         assertColor(ConversationStyle.sendBlockedText, 0xFFB199, "sendBlockedText")
@@ -178,8 +178,6 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(SafetyNumberStyle.digitSize, 20)
         XCTAssertEqual(SafetyNumberStyle.qrSize, 200)
         XCTAssertGreaterThanOrEqual(SafetyNumberStyle.minHitTarget, 44)
-        assertColor(SafetyNumberStyle.verified, 0x7DBDF8, "verified")
-        XCTAssertEqual(SafetyNumberStyle.verifiedIconSize, ConversationStyle.verifiedIconSize)
         assertColor(SafetyNumberStyle.mismatchForeground, 0xFFB199, "mismatchForeground")
         XCTAssertEqual(SafetyNumberStyle.matchFill, MsgrColor.accentFade, "matchFill")
         XCTAssertEqual(SafetyNumberStyle.actionFill, MsgrColor.accentFade, "actionFill")

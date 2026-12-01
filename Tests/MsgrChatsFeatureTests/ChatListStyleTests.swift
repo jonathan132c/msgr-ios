@@ -62,11 +62,10 @@ final class ChatListStyleTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ChatListStyle.minHitTarget, 44)
     }
 
-    /// MSGR-2.7-IOS: the verified check is the header's accent check at the header's 16 pt.
-    func testTheVerifiedCheckIsTheAccentAt16Points() {
-        assertColor(ChatListStyle.verified, 0x7DBDF8, "verified")
-        XCTAssertEqual(ChatListStyle.verifiedIconSize, 16)
-        XCTAssertEqual(ChatListStyle.verifiedIconSize, MsgrMetric.verifiedIconSize)
+    @MainActor
+    func testAvatarSealMatchesTheMainArtboard() {
+        XCTAssertEqual(MsgrVerifiedBadge.avatarDiameter, 18)
+        XCTAssertEqual(MsgrVerifiedBadge.avatarOverhang, 5)
     }
 
     /// MSGR-4.16-IOS: the folder chip menu's values (design/msgr/FolderMenu.dc.html) and the ticket's press timings.

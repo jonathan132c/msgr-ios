@@ -8,7 +8,7 @@ import XCTest
 /// that both keep the selection (AC7). MSGR-6.6-IOS also pins local username search and username preservation.
 @MainActor
 final class AddMembersModelTests: XCTestCase {
-    private func makeModel(
+    func makeModel(
         _ groups: ScriptedAddGroups = ScriptedAddGroups()
     ) async -> (AddMembersModel, ScriptedAddGroups) {
         let now = AddMembersPeople.now

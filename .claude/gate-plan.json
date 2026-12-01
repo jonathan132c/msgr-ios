@@ -81,7 +81,7 @@
         "python3",
         "scripts/ci/ui-tests.py",
         "--mode",
-        "focused",
+        "narrow",
         "--",
         "xcodebuild",
         "test-without-building",

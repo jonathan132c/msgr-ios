@@ -5,8 +5,8 @@ import SwiftUI
 /// One 68 pt conversation row (design/msgr/Main.dc.html): the 48 pt circular avatar (the peer's profile picture,
 /// MSGR-2.15-IOS, else initials, or the document icon for Note to Self, on the conversation's tint), the name and
 /// trailing time, then the one-line muted preview and the
-/// unread badge; a verified contact (MSGR-2.7-IOS) gets the accent check after the name. VoiceOver reads it as one
-/// element: `<name>[, verified], <time>[, <n> unread][, profile picture]`, with the preview as its value.
+/// unread badge; a verified contact (MSGR-2.7-IOS) gets a seal on the avatar. VoiceOver reads it as one
+/// element: `<name>, <time>[, <n> unread][, avatar description]`, with the preview as its value.
 /// Its context menu files it under a folder or removes it from one.
 struct ConversationRowView: View {
     let row: ChatRow
@@ -26,6 +26,7 @@ struct ConversationRowView: View {
         ZStack(alignment: .leading) {
             rowButton(label: ChatRowPresenter.rowAccessibilityLabel(for: row, avatar: tile.state))
             tile
+                .msgrVerifiedAvatar(row.isVerified, identifier: "chat-row-verified-\(row.id)")
                 .padding(.leading, ChatListStyle.screenPadding)
                 .allowsHitTesting(false)
         }
@@ -63,7 +64,7 @@ struct ConversationRowView: View {
         }
     }
 
-    /// The name (+ verified check) and time over the preview and the unread badge.
+    /// The name and time over the preview and the unread badge.
     private var rowText: some View {
         VStack(alignment: .leading, spacing: ChatListStyle.rowTextSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: ChatListStyle.chipSpacing) {
@@ -71,14 +72,6 @@ struct ConversationRowView: View {
                     .font(ChatListStyle.nameFont)
                     .foregroundStyle(ChatListStyle.name)
                     .lineLimit(1)
-                if row.isVerified {
-                    Image(systemName: "checkmark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: ChatListStyle.verifiedIconSize, height: ChatListStyle.verifiedIconSize)
-                        .foregroundStyle(ChatListStyle.verified)
-                        .accessibilityIdentifier("chat-row-verified-\(row.id)")
-                }
                 Spacer(minLength: 0)
                 Text(row.timeLabel)
                     .font(ChatListStyle.captionFont)

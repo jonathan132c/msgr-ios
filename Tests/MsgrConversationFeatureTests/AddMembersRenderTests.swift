@@ -126,6 +126,45 @@
             XCTAssertNil(search.element("add-members-row-dad"), "the search drew a row that does not match")
         }
 
+        func testGrantingContactsClearsVerificationUntilTheReplacementSnapshot() async throws {
+            let groups = ScriptedAddGroups(contacts: .notDetermined)
+            let (snapshots, replacement) = AsyncStream<Set<String>>.makeStream()
+            defer { replacement.finish() }
+            let observingContacts = expectation(description: "Observing the expanded candidate set")
+            groups.verificationSnapshots = { ids in
+                if ids.contains("amir") {
+                    observingContacts.fulfill()
+                    return snapshots
+                }
+                return AsyncStream { continuation in
+                    continuation.yield(["mara"])
+                    continuation.finish()
+                }
+            }
+            let model = await model(groups)
+            let screen = try render(model)
+            await waitUntil("Mara has the verified seal in Recent chats") {
+                model.rows.first { $0.id == "mara" }?.isVerified == true
+            }
+
+            await model.continueWithContacts()
+            model.tab = .contacts
+            XCTAssertEqual(model.rows.first { $0.id == "mara" }?.isVerified, false, "Grant retained Mara's old seal")
+            await fulfillment(of: [observingContacts], timeout: 10)
+            let amir = await screen.waitFor("add-members-row-amir")
+            XCTAssertNotNil(amir, "The Contacts rows did not render")
+            let mara = try XCTUnwrap(screen.element("add-members-row-mara"))
+            XCTAssertEqual(
+                mara.accessibilityLabel?(), "No verification mark. Contact name, Mara Okafor, In your contacts"
+            )
+            XCTAssertEqual(AddMembersRender.stringValue(of: mara), "not selected")
+
+            replacement.yield(["amir"])
+            await waitUntil("Only Amir has the verified seal after the replacement snapshot") {
+                model.rows.filter(\.isVerified).map(\.id) == ["amir"]
+            }
+        }
+
         func testAForbiddenAddDrawsItsLineAndKeepsTheSelection() async throws {
             let groups = ScriptedAddGroups()
             groups.failAdd(with: GroupActionError.notAllowed)

@@ -37,6 +37,7 @@ public struct FindContactsView: View {
         .background(ChatListStyle.screenBackground.ignoresSafeArea())
         .navigationTitle("Find contacts")
         .task { await model.start() }
+        .task(id: model.phase) { await model.observeVerification() }
     }
 
     @ViewBuilder
@@ -51,27 +52,7 @@ public struct FindContactsView: View {
             }
         case let .results(found):
             ForEach(found) { contact in
-                Button {
-                    if let id = model.choose(contact) {
-                        onOpened(id)
-                    }
-                } label: {
-                    HStack(spacing: ChatListStyle.rowSpacing) {
-                        Text(AvatarMonogram.initials(for: contact.displayName))
-                            .font(ChatListStyle.bodySemiBoldFont)
-                            .foregroundStyle(ChatListStyle.chipText)
-                            .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
-                            .background(ChatListStyle.requestIconBackground, in: Circle())
-                        Text(contact.displayName)
-                            .font(ChatListStyle.nameFont)
-                            .foregroundStyle(ChatListStyle.name)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(minHeight: ChatListStyle.rowHeight)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(MsgrPressStyle())
-                .accessibilityIdentifier("find-contacts-row")
+                resultRow(contact)
             }
         case .failed:
             actionButton("Try again", identifier: "find-contacts-retry") {
@@ -80,6 +61,40 @@ public struct FindContactsView: View {
         case .blocked:
             EmptyView()
         }
+    }
+
+    func resultRow(_ contact: DiscoveredContact) -> some View {
+        let verified = model.isVerified(contact)
+        let mark = verified == true ? "Safety number verified" : "No verification mark"
+        let verificationValue = switch verified {
+        case true?: "Marked by you"
+        case false?: "Safety number not verified"
+        case nil: "Safety number status unavailable"
+        }
+        return Button {
+            if let id = model.choose(contact) {
+                onOpened(id)
+            }
+        } label: {
+            HStack(spacing: ChatListStyle.rowSpacing) {
+                Text(AvatarMonogram.initials(for: contact.displayName))
+                    .font(ChatListStyle.bodySemiBoldFont)
+                    .foregroundStyle(ChatListStyle.chipText)
+                    .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
+                    .background(ChatListStyle.requestIconBackground, in: Circle())
+                    .msgrVerifiedAvatar(verified == true)
+                Text(contact.displayName)
+                    .font(ChatListStyle.nameFont)
+                    .foregroundStyle(ChatListStyle.name)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: ChatListStyle.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle())
+        .accessibilityLabel("\(mark). Contact name, \(contact.displayName)")
+        .accessibilityValue(verificationValue)
+        .accessibilityIdentifier("find-contacts-row")
     }
 
     private func actionButton(

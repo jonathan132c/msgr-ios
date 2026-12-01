@@ -410,5 +410,19 @@
     "MsgrUITests/LiveMessagingUITests",
     "MsgrUITests/NotificationSetupUITests",
     "MsgrUITests/NoteToSelfLiveUITests"
+  ],
+  "narrowScope": [
+    "UITests/*",
+    "AppTests/*",
+    "App/*",
+    "NotificationServiceExtension/*",
+    "project.yml",
+    "xcode/*",
+    "Sources/MsgrAppShell/*",
+    "Sources/MsgrDesign/*",
+    "Sources/Msgr*Feature/*",
+    "Sources/MsgrCalls/*",
+    "scripts/ci/ui-tests.py",
+    "scripts/ci/ui-policy.json"
   ]
 }

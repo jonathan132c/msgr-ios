@@ -1,7 +1,8 @@
 import Foundation
 import MsgrAPI
 @testable import MsgrAppShell
-import MsgrChatsFeature
+@testable import MsgrChatsFeature
+@testable import MsgrConversationFeature
 import MsgrCore
 import MsgrStorage
 import XCTest
@@ -52,6 +53,7 @@ final class LiveContactDiscoveryTests: XCTestCase {
 
     private static let pepper = Data("test-pepper".utf8)
     private static let maraAci = "8c4a2e6b-1f3d-4a5b-9c7d-0e1f2a3b4c5d"
+    private static let keylessName = "Mara, initials, safety number verified"
 
     private var fixture: ShellFixture?
 
@@ -65,7 +67,8 @@ final class LiveContactDiscoveryTests: XCTestCase {
         return LiveContactDiscovery(
             source: source,
             manager: DiscoveryManager(client: fixture.server.client, sleep: { _ in }),
-            store: { DiscoveredContactStore(database: database) },
+            database: { database },
+            keychain: fixture.keychain,
             region: CallingCode.forRegion("GB") ?? .unitedStates,
             now: { Date(timeIntervalSince1970: 5) }
         )
@@ -102,6 +105,77 @@ final class LiveContactDiscoveryTests: XCTestCase {
             try DiscoveredContactStore(database: fixture.database).matches(),
             [DiscoveredMatch(numberHash: maraHash, aci: Self.maraAci)]
         )
+    }
+
+    private func matchedContacts(_ fixture: ShellFixture) throws -> ScriptedSource {
+        let source = ScriptedSource(.authorized, [
+            AddressBookContact(displayName: "Mara", numbers: ["020 7946 0958"]),
+            AddressBookContact(displayName: Self.keylessName, numbers: ["07700 900123"]),
+        ])
+        let number = try XCTUnwrap(E164("+442079460958"))
+        let hash = DiscoveryManager.numberHash(number, pepper: Self.pepper)
+        let joe = try XCTUnwrap(E164("+447700900123"))
+        let joeHash = DiscoveryManager.numberHash(joe, pepper: Self.pepper)
+        let joeAci = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+        fixture.server.on("GET /v1/discovery/pepper", .json(200, #"{"pepper":"dGVzdC1wZXBwZXI="}"#))
+        fixture.server.on(
+            "POST /v1/discovery/numbers",
+            .json(
+                200,
+                #"{"matches":[{"numberHash":"\#(hash)","aci":"\#(Self.maraAci)"}, "#
+                    + #"{"numberHash":"\#(joeHash)","aci":"\#(joeAci)"}]}"#
+            )
+        )
+        return source
+    }
+
+    @MainActor
+    func testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat() async throws {
+        let fixture = try ShellFixture()
+        defer { fixture.remove() }
+        let source = try matchedContacts(fixture)
+        try fixture.seedBadgeIdentity(aci: Self.maraAci)
+        try fixture.setBadgeVerified(true, aci: Self.maraAci)
+        let live = discovery(source, fixture)
+        let seam = try AddMembersSeamFixture.make(fixture: fixture, discovery: live)
+        let chats = ConversationStore(database: fixture.database)
+        let before = try chats.snapshot(ChatListQuery()).entries
+        let model = FindContactsModel(discovering: live, openSettings: {}, open: { _, _ in nil })
+        let mara = DiscoveredContact(aci: Self.maraAci, displayName: "Mara", contactName: "Mara")
+        await model.start()
+        guard case let .results(matches) = model.phase else { return XCTFail("missing contact matches") }
+        let view = FindContactsView(model: model) { _ in }
+        let size = CGSize(width: 390, height: 68)
+        let id = "find-contacts-row"
+        let pending = try await BadgeSnapshot.rowAccessibility(view.resultRow(mara), id: id, size: size)
+        XCTAssertEqual(pending.label, "No verification mark. Contact name, Mara")
+        XCTAssertEqual(pending.value, "Safety number status unavailable")
+        let observation = Task { await model.observeVerification() }
+        defer { observation.cancel() }
+        _ = try await eventually("verified trust for the visible match") { model.isVerified(mara) == true ? true : nil }
+        let contact = try XCTUnwrap(matches.first { $0 == mara })
+        let keyless = try XCTUnwrap(matches.first { $0.displayName == Self.keylessName })
+        let avatar = CGRect(x: 0, y: 10, width: 48, height: 48)
+        let keylessImage = try AccentRender.draw(view.resultRow(keyless), size: size, scheme: .light)
+        try BadgeSnapshot.assertPlainAvatar(keylessImage, avatar: avatar, name: "find-keyless")
+        let verified = try await BadgeSnapshot.rowAccessibility(view.resultRow(contact), id: id, size: size)
+        let unverified = try await BadgeSnapshot.rowAccessibility(view.resultRow(keyless), id: id, size: size)
+        XCTAssertNotEqual(verified.label, unverified.label)
+        XCTAssertEqual(verified.label, "Safety number verified. Contact name, Mara")
+        XCTAssertEqual(unverified.label, "No verification mark. Contact name, \(Self.keylessName)")
+        XCTAssertEqual(verified.value, "Marked by you")
+        XCTAssertEqual(unverified.value, "Safety number not verified")
+        let marked = try AccentRender.draw(view.resultRow(contact), size: size, scheme: .light)
+        try await checkContactsWithoutChats(in: seam)
+        _ = try await eventually("visible Find contacts avatar becomes unverified") {
+            model.isVerified(contact) == false ? true : nil
+        }
+        let plain = try AccentRender.draw(view.resultRow(contact), size: size, scheme: .light)
+        try BadgeSnapshot.assertPicker(marked, plain: plain, avatar: avatar, name: "find-contacts")
+        XCTAssertEqual(source.requestCount, 0)
+        XCTAssertEqual(source.readCount, 2, "one lookup per picker")
+        XCTAssertEqual(fixture.server.requests("POST /v1/discovery/numbers").count, 2)
+        XCTAssertEqual(try chats.snapshot(ChatListQuery()).entries, before, "opening the pickers created a chat")
     }
 
     /// MSGR-2.12-IOS: a match the address book has no (or a blank) name for shows the picker placeholder and carries
@@ -169,5 +243,55 @@ final class LiveContactDiscoveryTests: XCTestCase {
     func testTheRegionDefaultsToTheDeviceLocaleThenTheUS() {
         XCTAssertEqual(LiveContactDiscovery.deviceRegion(Locale(identifier: "en_GB")).dialCode, "44")
         XCTAssertEqual(LiveContactDiscovery.deviceRegion(Locale(identifier: "en_ZZ")).dialCode, "1")
+    }
+}
+
+@MainActor
+private extension LiveContactDiscoveryTests {
+    func checkContactsWithoutChats(in seam: AddMembersSeamFixture) async throws {
+        let model = AddMembersModel(
+            conversationID: AddMembersSeamFixture.conversationID, groupName: "Friends", memberCount: 2,
+            groups: seam.live
+        )
+        await model.load()
+        model.tab = .contacts
+        let ids = model.verificationCandidateIDs
+        let observation = Task { await model.observeVerification(for: ids) }
+        defer { observation.cancel() }
+        let verified = try await eventually("verified contact without a conversation in Add members") {
+            model.rows.first { $0.name == "Mara" && $0.isVerified }
+        }
+        let keyless = try XCTUnwrap(model.rows.first { $0.name == Self.keylessName })
+        XCTAssertFalse(keyless.isVerified)
+        let size = CGSize(width: 390, height: AddMembersStyle.rowHeight)
+        let side = AddMembersStyle.avatarSize
+        let avatar = CGRect(x: AddMembersStyle.screenPadding, y: (size.height - side) / 2, width: side, height: side)
+        let view = AddMembersRowView(row: verified, action: {})
+        let keylessView = AddMembersRowView(row: keyless, action: {})
+        let markedRow = try await BadgeSnapshot.rowAccessibility(view, id: "add-members-row-\(verified.id)", size: size)
+        let plainRow = try await BadgeSnapshot.rowAccessibility(
+            keylessView, id: "add-members-row-\(keyless.id)", size: size
+        )
+        XCTAssertNotEqual(markedRow.label, plainRow.label)
+        XCTAssertEqual(markedRow.label, "Safety number verified. Contact name, Mara, In your contacts")
+        XCTAssertEqual(plainRow.label, "No verification mark. Contact name, \(Self.keylessName), In your contacts")
+        XCTAssertEqual(markedRow.value, "Marked by you, not selected")
+        XCTAssertEqual(plainRow.value, "not selected")
+        model.toggle(verified.id)
+        let selected = try XCTUnwrap(model.rows.first { $0.id == verified.id })
+        let selectedRow = try await BadgeSnapshot.rowAccessibility(
+            AddMembersRowView(row: selected, action: {}), id: "add-members-row-\(selected.id)", size: size
+        )
+        XCTAssertEqual(selectedRow.value, "Marked by you, selected")
+        model.toggle(verified.id)
+        let keylessImage = try AccentRender.draw(keylessView, size: size, scheme: .light)
+        try BadgeSnapshot.assertPlainAvatar(keylessImage, avatar: avatar, name: "add-keyless")
+        let marked = try AccentRender.draw(view, size: size, scheme: .light)
+        try seam.fixture.setBadgeVerified(false, aci: Self.maraAci)
+        let cleared = try await eventually("cleared verification in Add members") {
+            model.rows.first { $0.id == verified.id && !$0.isVerified }
+        }
+        let plain = try AccentRender.draw(AddMembersRowView(row: cleared, action: {}), size: size, scheme: .light)
+        try BadgeSnapshot.assertPicker(marked, plain: plain, avatar: avatar, name: "add-members-without-chat")
     }
 }

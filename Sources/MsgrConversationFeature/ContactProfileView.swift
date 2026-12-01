@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The contact profile (MSGR-18.2-IOS), the Contact info artboard top to bottom: the back control; the large
 /// rounded-square avatar (the shared picture, else the initials on the accent-dim fill); the displayed name with the
-/// accent verified check while the safety number is verified (MSGR-18.5-IOS: and "Nickname · profile name …" under it
+/// seal while the safety number is verified (MSGR-18.5-IOS: and "Nickname · profile name …" under it
 /// while a nickname is set); Message, Voice and Video; the Nickname row (always first, opening the nickname sheet),
 /// then
 /// the Profile name and Username rows (each hidden while unknown); the Disappearing messages, Verify safety number and
@@ -147,14 +147,7 @@ public struct ContactProfileView: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("contact-profile-name")
                 if model.isVerified {
-                    Image(systemName: "checkmark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(
-                            width: ContactProfileStyle.verifiedIconSize,
-                            height: ContactProfileStyle.verifiedIconSize
-                        )
-                        .foregroundStyle(ContactProfileStyle.verified)
+                    MsgrVerifiedBadge.besideName(font: ContactProfileStyle.nameFont)
                         .accessibilityLabel(ContactProfilePresenter.verifiedCheckLabel)
                         .accessibilityIdentifier("contact-profile-verified")
                 }
