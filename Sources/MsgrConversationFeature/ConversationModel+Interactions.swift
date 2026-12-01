@@ -66,6 +66,7 @@ public extension ConversationModel {
     /// database queue, so an in-flight envelope apply would otherwise stall the tap.
     func deleteForMe(messageID: String) {
         interactionFailed = false
+        chatBackgroundFailed = false
         guard let store else {
             interactionFailed = true
             return
@@ -151,9 +152,11 @@ public extension ConversationModel {
         }
     }
 
-    /// Runs a fire-and-forget interaction; a throw sets `interactionFailed`.
+    /// Runs a fire-and-forget interaction; a throw sets `interactionFailed`. Like `deleteForMe`, it also clears a
+    /// shown chat-background failure (MSGR-11.202-IOS), which used to share `interactionFailed`'s lifetime.
     private func run(_ body: @escaping @Sendable (any ConversationMessaging, String) async throws -> Void) {
         interactionFailed = false
+        chatBackgroundFailed = false
         let messaging = messaging
         let conversationID = conversationID
         Task { [weak self] in
