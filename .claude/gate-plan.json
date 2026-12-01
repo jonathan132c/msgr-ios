@@ -98,7 +98,7 @@
         "-parallel-testing-enabled",
         "YES",
         "-parallel-testing-worker-count",
-        "1",
+        "2",
         "-maximum-concurrent-test-simulator-destinations",
         "1",
         "-retry-tests-on-failure",
