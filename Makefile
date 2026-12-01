@@ -110,7 +110,7 @@ uitest-build: uitest-prepare
 
 uitest-run:
 	python3 scripts/ci/ui-tests.py --mode $(UI_TEST_MODE) -- xcodebuild test-without-building $(XCODE_TEST_FLAGS) -resultBundlePath '$(UITEST_RESULT)' \
-		-parallel-testing-enabled YES -parallel-testing-worker-count 3 -maximum-concurrent-test-simulator-destinations 1 \
+		-parallel-testing-enabled YES -parallel-testing-worker-count 2 -maximum-concurrent-test-simulator-destinations 1 \
 		-retry-tests-on-failure -test-iterations 2 $(XCODE_PACKAGE_FLAGS) \
 		$(UITEST_ARGS)
 
