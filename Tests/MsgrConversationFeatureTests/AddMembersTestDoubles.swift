@@ -43,6 +43,8 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
     private var addFailure: (any Error)?
     private let contacts: AddMemberContacts
     private let granted: AddMemberContacts
+    private let verifiedHandles: Set<String>
+    var verificationSnapshots: (@Sendable (Set<String>) -> AsyncStream<Set<String>>)?
     private var holdsNextLookup = false
     private var lookupParked = false
     private var heldLookup: CheckedContinuation<Void, Never>?
@@ -53,10 +55,12 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
 
     init(
         contacts: AddMemberContacts = .matched(AddMembersPeople.contacts),
-        granted: AddMemberContacts = .matched(AddMembersPeople.contacts)
+        granted: AddMemberContacts = .matched(AddMembersPeople.contacts),
+        verifiedHandles: Set<String> = []
     ) {
         self.contacts = contacts
         self.granted = granted
+        self.verifiedHandles = verifiedHandles
     }
 
     var calls: [String] {
@@ -104,6 +108,19 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
 
     private func record(_ call: String) {
         lock.withLock { recorded.append(call) }
+    }
+
+    func observeVerifiedMemberHandles(
+        for ids: Set<String>,
+        _ update: @MainActor @Sendable (Set<String>) -> Void
+    ) async {
+        if let verificationSnapshots {
+            for await handles in verificationSnapshots(ids) {
+                await update(handles)
+            }
+            return
+        }
+        await update(verifiedHandles.intersection(ids))
     }
 
     func addMemberCandidates(conversationID _: String) async throws -> AddMemberCandidates {

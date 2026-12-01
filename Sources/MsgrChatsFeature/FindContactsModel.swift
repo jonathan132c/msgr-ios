@@ -48,6 +48,36 @@ public final class FindContactsModel {
         self.open = open
     }
 
+    /// Nil until the store supplies a snapshot, or while a failed read is being retried.
+    private var verifiedPeers: Set<String>?
+
+    func isVerified(_ contact: DiscoveredContact) -> Bool? {
+        verifiedPeers?.contains(contact.aci.lowercased())
+    }
+
+    func observeVerification() async {
+        guard case let .results(matches) = phase, !matches.isEmpty else { return }
+        let candidates = Set(matches.map { $0.aci.lowercased() })
+        var retryDelay = Duration.milliseconds(250)
+        while !Task.isCancelled {
+            do {
+                for try await peers in try await discovering.verifiedContactACIs(in: candidates) {
+                    guard !Task.isCancelled else { return }
+                    verifiedPeers = peers
+                    retryDelay = .milliseconds(250)
+                }
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                verifiedPeers = nil
+                do {
+                    try await Task.sleep(for: retryDelay)
+                } catch { return }
+                retryDelay = min(retryDelay * 2, .seconds(4))
+            }
+        }
+    }
+
     /// What the screen explains.
     public var explanation: String {
         switch phase {
@@ -84,6 +114,7 @@ public final class FindContactsModel {
 
     /// Reads the permission (the screen's `.task`) and discovers when allowed. Never prompts.
     public func start() async {
+        verifiedPeers = nil
         phase = .checking
         await proceed(with: discovering.access())
     }

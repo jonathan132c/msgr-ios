@@ -1,5 +1,5 @@
 import Foundation
-import MsgrChatsFeature
+@testable import MsgrChatsFeature
 import XCTest
 
 /// MSGR-2.9-IOS AC5: Find contacts prompts only on Continue, never claims a prompt when iOS will not ask again, reads
@@ -102,5 +102,57 @@ final class FindContactsModelTests: XCTestCase {
         await model.start()
         XCTAssertEqual(model.phase, .failed(.rateLimited))
         XCTAssertTrue(model.explanation.contains("later"))
+    }
+
+    func testVerificationWaitsForResultsAndRecoversFromAReadFailure() async {
+        let discovery = FakeContactDiscovery(
+            .authorized, found: [Self.mara, Self.ada], verified: [Self.mara.aci]
+        )
+        let model = makeModel(discovery)
+        discovery.verificationReadError = { [weak model] read in
+            if read == 1 {
+                return .failed
+            }
+            XCTAssertNil(model?.isVerified(Self.mara), "a failed stream must clear its last snapshot before retry")
+            return nil
+        }
+
+        await model.observeVerification()
+        XCTAssertEqual(discovery.verificationSubscriptions, 0)
+        await model.start()
+        XCTAssertNil(model.isVerified(Self.mara))
+        let recovered = expectation(description: "verification read retried and recovered")
+        let observation = Task {
+            await model.observeVerification()
+            recovered.fulfill()
+        }
+        defer { observation.cancel() }
+        await fulfillment(of: [recovered], timeout: 5)
+
+        XCTAssertEqual(model.phase, .results([Self.ada, Self.mara]))
+        XCTAssertEqual(discovery.verificationSubscriptions, 2)
+        XCTAssertEqual(model.isVerified(Self.mara), true)
+        XCTAssertEqual(model.isVerified(Self.ada), false)
+        XCTAssertEqual(discovery.discoveries, 1)
+        XCTAssertEqual(discovery.requests, 0)
+    }
+
+    func testAccountWideVerificationIsLimitedToDiscoveryCandidates() async throws {
+        let discovery: any ContactDiscovering = FakeContactDiscovery(
+            .authorized, verified: [Self.mara.aci, Self.ada.aci]
+        )
+        let updates = try await discovery.verifiedContactACIs(in: [Self.mara.aci])
+        var iterator = updates.makeAsyncIterator()
+        let peers = try await iterator.next()
+        XCTAssertEqual(peers, [Self.mara.aci])
+    }
+
+    func testEmptyAndFailedDiscoveryNeverSubscribeToVerification() async {
+        for discovery in [FakeContactDiscovery(.authorized), FakeContactDiscovery(.authorized, failure: .failed)] {
+            let model = makeModel(discovery)
+            await model.start()
+            await model.observeVerification()
+            XCTAssertEqual(discovery.verificationSubscriptions, 0)
+        }
     }
 }

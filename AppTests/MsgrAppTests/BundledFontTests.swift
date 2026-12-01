@@ -55,6 +55,28 @@ final class BundledFontTests: XCTestCase {
         XCTAssertEqual(atLarge.fontName, MsgrFont.bodyRegular)
     }
 
+    @MainActor
+    func testVerifiedSealFollowsBundledNameLineHeightAcrossDynamicType() {
+        let header = (MsgrFont.bodySemiBold, MsgrMetric.rowNameSize)
+        let profile = (MsgrFont.displayBold, MsgrMetric.navTitleSize)
+        let proposal = CGSize(width: 600, height: 600)
+        for (face, size) in [header, profile] {
+            var heights: [CGFloat] = []
+            for category in [UIContentSizeCategory.large, .accessibilityMedium] {
+                let traits = UITraitCollection(preferredContentSizeCategory: category)
+                let font = Font(MsgrFont.scaledUIFont(face, size: size, compatibleWith: traits))
+                let text = UIHostingController(rootView: Text("Mara").font(font).lineLimit(1))
+                let seal = UIHostingController(rootView: MsgrVerifiedBadge.besideName(font: font))
+                let line = text.sizeThatFits(in: proposal).height
+                let badge = seal.sizeThatFits(in: proposal)
+                XCTAssertEqual(badge.width, line, accuracy: 1 / 3, face)
+                XCTAssertEqual(badge.height, line, accuracy: 1 / 3, face)
+                heights.append(badge.height)
+            }
+            XCTAssertGreaterThan(heights[1], heights[0], face)
+        }
+    }
+
     private static func label(identifiedBy identifier: String, in view: UIView) -> UILabel? {
         if let label = view as? UILabel, label.accessibilityIdentifier == identifier {
             return label

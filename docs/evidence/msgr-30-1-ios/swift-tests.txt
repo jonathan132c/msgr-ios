@@ -1,0 +1,45 @@
+AC1 — verified and unverified contacts in both pickers before the first chat
+Picker label regression, working tree based on ea04479efea03d25257ff9ebb1dffc3703c2141e
+["test","LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat"]
+Before the picker fix, the rendered-label assertions failed in both pickers:
+Find contacts: XCTAssertNotEqual failed: ("Mara, initials, safety number verified") is equal to ("Mara, initials, safety number verified")
+Add members: XCTAssertNotEqual failed: ("Mara, initials, safety number verified, In your contacts") is equal to ("Mara, initials, safety number verified, In your contacts")
+Gantry targeted check exit code: 1
+After the picker fix, the same selector and assertions passed:
+Test Case '-[MsgrAppShellTests.LiveContactDiscoveryTests testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat]' passed (0.946 seconds).
+Gantry targeted check exit code: 0
+
+Candidate d33ece92e9dfd49154dabc052142e8d2bc88b4f5
+["test","LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat"]
+Test Case '-[MsgrAppShellTests.LiveContactDiscoveryTests testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat]' passed (1.779 seconds).
+Gantry targeted check exit code: 0
+
+AC2 — replacing a verified key clears the chat-list badge
+Candidate ba6d9254ff476c02c28aa818b613b7a3c2b0c8c6
+["test","IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced"]
+Test Case '-[MsgrStorageTests.IdentityVerificationTests testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced]' passed (1.759 seconds).
+Gantry targeted check exit code: 0
+
+Candidate d33ece92e9dfd49154dabc052142e8d2bc88b4f5
+["test","IdentityVerificationTests/testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced"]
+Test Case '-[MsgrStorageTests.IdentityVerificationTests testChatListEmitsUnverifiedWhenVerifiedKeyIsReplaced]' passed (1.816 seconds).
+Gantry targeted check exit code: 0
+
+Earlier checks
+swift test --enable-code-coverage --filter FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure
+Test Case '-[MsgrChatsFeatureTests.FindContactsModelTests testVerificationWaitsForResultsAndRecoversFromAReadFailure]' started.
+Test Case '-[MsgrChatsFeatureTests.FindContactsModelTests testVerificationWaitsForResultsAndRecoversFromAReadFailure]' passed (0.271 seconds).
+Gantry targeted check exit code: 0
+
+After moving the Add members helper to a private extension:
+["gate-checks"]
+Done linting! Found 0 violations, 0 serious in 1459 files.
+0/1460 files require formatting, 38 files skipped.
+Gantry targeted check exit code: 0
+
+["test","LiveContactDiscoveryTests/testBothPickersShowVerifiedAvatarsAndLabelsWithoutAnExistingChat"]
+Gantry targeted check exit code: 0
+
+["test","FindContactsModelTests/testVerificationWaitsForResultsAndRecoversFromAReadFailure"]
+Test Case '-[MsgrChatsFeatureTests.FindContactsModelTests testVerificationWaitsForResultsAndRecoversFromAReadFailure]' passed (0.259 seconds).
+Gantry targeted check exit code: 0

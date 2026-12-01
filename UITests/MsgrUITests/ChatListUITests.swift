@@ -225,14 +225,14 @@ final class ChatListUITests: XCTestCase {
         return XCTWaiter.wait(for: [expectation], timeout: UIWait.standard) == .completed
     }
 
-    private struct RGB {
+    struct RGB {
         let red: Int
         let green: Int
         let blue: Int
     }
 
     /// A screenshot decoded ONCE into sRGB RGBA bytes, addressed in points.
-    private struct Bitmap {
+    struct Bitmap {
         let width: Int
         let height: Int
         let scale: CGFloat
@@ -325,7 +325,7 @@ final class ChatListUITests: XCTestCase {
 /// Block screenshots (MSGR-11.13-IOS): the chat list is a sensitive screen, so the token test turns the preference off
 /// before it samples pixels.
 @MainActor
-private extension ChatListUITests {
+extension ChatListUITests {
     /// Settings > Privacy > Block screenshots off (the row is one button; its accessibility value is "1"/"0"), then
     /// Back and the Chats tab. Each step waits on its own element, bounded by `UIWait.standard`.
     static func turnOffBlockScreenshots(in app: XCUIApplication) {

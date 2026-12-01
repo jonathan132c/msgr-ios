@@ -229,11 +229,7 @@ public struct SafetyNumberView: View {
                     .font(SafetyNumberStyle.labelFont)
                     .foregroundStyle(SafetyNumberStyle.labelForeground)
                 if model.isVerified {
-                    Image(systemName: "checkmark")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: SafetyNumberStyle.verifiedIconSize, height: SafetyNumberStyle.verifiedIconSize)
-                        .foregroundStyle(SafetyNumberStyle.verified)
+                    MsgrVerifiedBadge.besideName(font: SafetyNumberStyle.labelFont)
                         .accessibilityHidden(true)
                 }
             }

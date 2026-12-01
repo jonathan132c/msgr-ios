@@ -129,7 +129,7 @@
 
         /// `accessibilityValue` is declared with three return types across AppKit's protocols, so it is sent by
         /// selector and kept only when it is a string.
-        private static func stringValue(of node: AnyObject) -> String? {
+        static func stringValue(of node: AnyObject) -> String? {
             let selector = NSSelectorFromString("accessibilityValue")
             guard let object = node as? NSObject, object.responds(to: selector) else { return nil }
             return object.perform(selector)?.takeUnretainedValue() as? String
