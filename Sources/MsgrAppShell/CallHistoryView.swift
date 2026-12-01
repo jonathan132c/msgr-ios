@@ -42,12 +42,18 @@ struct CallHistoryView: View {
                     .font(CallHistoryStyle.detailFont)
                     .foregroundStyle(CallHistoryStyle.errorText)
                     .accessibilityIdentifier("calls-load-failed")
-                Button(CallHistoryPresenter.retryText) { model.start() }
-                    .font(CallHistoryStyle.detailFont)
-                    .foregroundStyle(CallHistoryStyle.retry)
-                    .frame(minWidth: CallHistoryStyle.minHitTarget, minHeight: CallHistoryStyle.minHitTarget)
-                    .buttonStyle(MsgrPressStyle())
-                    .accessibilityIdentifier("calls-retry")
+                // The frame sits inside the label so the press fill covers the 44 pt target, not just the text.
+                Button {
+                    model.start()
+                } label: {
+                    Text(CallHistoryPresenter.retryText)
+                        .frame(minWidth: CallHistoryStyle.minHitTarget, minHeight: CallHistoryStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .font(CallHistoryStyle.detailFont)
+                .foregroundStyle(CallHistoryStyle.retry)
+                .buttonStyle(MsgrPressStyle())
+                .accessibilityIdentifier("calls-retry")
             }
             .frame(maxWidth: .infinity, minHeight: CallHistoryStyle.rowHeight)
             Spacer(minLength: 0)

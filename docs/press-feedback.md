@@ -4,7 +4,9 @@ The design source is `design/msgr/DesignSystem.dc.html`. `MsgrPressStyle` paints
 ghost controls during a press. A filled button places `msgrPressFill` at its existing paint boundary and uses
 `MsgrPressStyle(paintsLabel: false)` to pass the press state through its label. The background path grows 1 pt
 on each edge and 1 pt at each corner. The paint uses a 0.20 s spring with 0.15 bounce. Reduce Motion applies the
-paint changes immediately on both touch-down and release.
+paint changes immediately on both touch-down and release. A ghost control on a `surface2` host (the folder menu card,
+the folder Undo toast) passes `MsgrPressStyle(raised: ChatListStyle.surface2PressFill)`, because dark `raised` and
+`surface2` are the same colour.
 
 | Control | Press state and paint |
 | --- | --- |

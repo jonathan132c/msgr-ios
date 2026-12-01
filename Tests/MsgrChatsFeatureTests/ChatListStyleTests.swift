@@ -98,6 +98,22 @@ final class ChatListStyleTests: XCTestCase {
         assertOpacity(ChatListStyle.folderMenuShadow, 0.6, "menu shadow")
     }
 
+    /// MSGR-27.1-IOS: dark `raised` equals `surface2`, so a press on the folder menu card or the Undo toast would paint
+    /// the card's own colour; those buttons hold `surface2PressFill`, which differs from both hosts in both themes.
+    func testTheHeldFillShowsOnSurface2Hosts() {
+        XCTAssertEqual(ChatListStyle.surface2PressFill, MsgrColor.border)
+        assertColor(ChatListStyle.surface2PressFill, 0x2A3338, "surface2 press fill")
+        for scheme in [ColorScheme.dark, .light] {
+            let environment = MsgrAppearance.environment(scheme)
+            let fill = ChatListStyle.surface2PressFill.resolve(in: environment)
+            for (role, host) in [
+                ("menu card", ChatListStyle.folderMenuBackground), ("Undo toast", ChatListStyle.foldersToastFill),
+            ] {
+                XCTAssertNotEqual(fill, host.resolve(in: environment), "\(role) \(scheme)")
+            }
+        }
+    }
+
     private func assertOpacity(_ color: Color, _ opacity: Float, _ role: String, line: UInt = #line) {
         let resolved = color.resolve(in: MsgrAppearance.environment(.dark))
         XCTAssertEqual(resolved.opacity, opacity, accuracy: 0.01, role, line: line)

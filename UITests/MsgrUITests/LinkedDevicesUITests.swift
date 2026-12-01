@@ -52,6 +52,7 @@ final class LinkedDevicesUITests: XCTestCase, PressTraceReading {
         unlink.tap()
         let confirm = app.buttons["linked-devices-unlink-confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: UIWait.standard), "no confirmation before unlinking")
+        XCTAssertFalse(Self.isAbsent("linked-device-row-3", in: app), "the row went before the confirmation")
         let confirmFrame = confirm.frame
         let cancel = app.buttons["Cancel"].firstMatch
         if cancel.exists {

@@ -173,7 +173,7 @@ private struct FolderMenuItem: View {
             .frame(maxWidth: .infinity, minHeight: ChatListStyle.folderMenuItemHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(MsgrPressStyle())
+        .buttonStyle(MsgrPressStyle(raised: ChatListStyle.surface2PressFill))
         .accessibilityLabel(title)
         .accessibilityIdentifier(identifier)
     }

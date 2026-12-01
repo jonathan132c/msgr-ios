@@ -196,6 +196,9 @@ enum ChatListStyle {
     static let foldersToastFill = MsgrColor.surface2
     static let foldersToastText = MsgrColor.text
     static let foldersUndo = MsgrColor.accent
+    /// The held fill of a button on a `surface2` host (the Undo toast, the folder menu card): `raised` is the same dark
+    /// colour as `surface2`, so these use `border`, which shows against the card in both themes.
+    static let surface2PressFill = MsgrColor.border
     static let foldersToastHeight = MsgrMetric.folderToastHeight
     static let foldersToastCornerRadius = MsgrMetric.folderToastCornerRadius
     static let foldersToastLeading = MsgrMetric.folderToastLeading

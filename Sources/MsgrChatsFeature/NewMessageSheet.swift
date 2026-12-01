@@ -126,12 +126,12 @@ struct NewMessageSheet: View {
         private var developerSection: some View {
             VStack(alignment: .leading, spacing: ChatListStyle.chipSpacing) {
                 SheetField(placeholder: "Developer: ACI", text: $developerAci, identifier: "new-message-developer-aci")
-                Button("Open", action: openDeveloperAci)
-                    .buttonStyle(MsgrPressStyle())
-                    .font(ChatListStyle.bodySemiBoldFont)
-                    .frame(minHeight: ChatListStyle.minHitTarget)
-                    .disabled(model == nil)
-                    .accessibilityIdentifier("new-message-developer-open")
+                Button(action: openDeveloperAci) {
+                    SheetTextButtonLabel(title: "Open", isEnabled: model != nil)
+                }
+                .buttonStyle(MsgrPressStyle())
+                .disabled(model == nil)
+                .accessibilityIdentifier("new-message-developer-open")
                 if aciRefused {
                     Text("That is not an ACI.")
                         .font(ChatListStyle.captionFont)
@@ -177,12 +177,12 @@ private struct NewGroupSection: View {
                 .toggleStyle(ChatListStyle.switchStyle)
                 .frame(minHeight: ChatListStyle.minHitTarget)
                 .accessibilityIdentifier("new-group-approval")
-            Button("Create group", action: create)
-                .buttonStyle(MsgrPressStyle())
-                .font(ChatListStyle.bodySemiBoldFont)
-                .frame(minHeight: ChatListStyle.minHitTarget)
-                .disabled(isCreating || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityIdentifier("new-group-create")
+            Button(action: create) {
+                SheetTextButtonLabel(title: "Create group", isEnabled: canCreate)
+            }
+            .buttonStyle(MsgrPressStyle())
+            .disabled(!canCreate)
+            .accessibilityIdentifier("new-group-create")
             if failed {
                 Text("The group could not be created. Try again.")
                     .font(ChatListStyle.captionFont)
@@ -190,6 +190,10 @@ private struct NewGroupSection: View {
                     .accessibilityIdentifier("new-group-error")
             }
         }
+    }
+
+    private var canCreate: Bool {
+        !isCreating && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     private func create() {
@@ -207,5 +211,20 @@ private struct NewGroupSection: View {
                 failed = true
             }
         }
+    }
+}
+
+/// A text button's label under `MsgrPressStyle`: the accent while enabled and muted while disabled (the style neither
+/// tints nor dims), with the 44 pt frame inside the label so the press fill covers the whole target.
+private struct SheetTextButtonLabel: View {
+    let title: String
+    let isEnabled: Bool
+
+    var body: some View {
+        Text(title)
+            .font(ChatListStyle.bodySemiBoldFont)
+            .foregroundStyle(isEnabled ? ChatListStyle.accent : MsgrColor.muted)
+            .frame(minHeight: ChatListStyle.minHitTarget)
+            .contentShape(Rectangle())
     }
 }

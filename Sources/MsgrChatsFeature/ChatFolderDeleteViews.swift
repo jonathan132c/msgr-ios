@@ -127,7 +127,7 @@ struct FolderUndoToast: View {
                     .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(MsgrPressStyle())
+            .buttonStyle(MsgrPressStyle(raised: ChatListStyle.surface2PressFill))
             .accessibilityIdentifier("folders-undo")
         }
         .padding(.leading, ChatListStyle.foldersToastLeading)

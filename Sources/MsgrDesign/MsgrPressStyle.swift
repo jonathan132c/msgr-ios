@@ -9,16 +9,21 @@ public struct MsgrPressStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     private let paintsLabel: Bool
+    private let raised: Color?
     private let traceID: String?
     private let onPressChange: (@MainActor (Bool) -> Void)?
 
-    /// Whether the label's entire frame receives the raised fill while held. `traceID` identifies DEBUG UI samples.
+    /// Whether the label's entire frame receives the raised fill while held. `raised` replaces `MsgrColor.raised` for a
+    /// label hosted on a surface of that same colour, where the default fill would not show. `traceID` identifies
+    /// DEBUG UI samples.
     public init(
         paintsLabel: Bool = true,
+        raised: Color? = nil,
         traceID: String? = nil,
         onPressChange: (@MainActor (Bool) -> Void)? = nil
     ) {
         self.paintsLabel = paintsLabel
+        self.raised = raised
         self.traceID = traceID
         self.onPressChange = onPressChange
     }
@@ -28,7 +33,7 @@ public struct MsgrPressStyle: ButtonStyle {
         let pressed = configuration.isPressed && isEnabled
         Group {
             if paintsLabel {
-                configuration.label.msgrPressFill(isPressed: pressed, traceID: traceID)
+                configuration.label.msgrPressFill(isPressed: pressed, raised: raised, traceID: traceID)
             } else {
                 configuration.label
             }
@@ -54,17 +59,16 @@ public extension View {
         traceID: String? = nil
     ) -> some View {
         modifier(MsgrPressFillModifier(
-            fill: fill.map { AnyShapeStyle($0) }, outline: outline, isPressed: isPressed, traceID: traceID
+            fill: fill.map { AnyShapeStyle($0) }, raised: nil, outline: outline, isPressed: isPressed, traceID: traceID
         ))
     }
 
-    /// Paints the raised fill in the default icon-button shape using an existing control's press state.
-    func msgrPressFill(isPressed: Bool, traceID: String? = nil) -> some View {
-        msgrPressFill(
-            in: MsgrPressMotion.raisedOutline,
-            isPressed: isPressed,
-            traceID: traceID
-        )
+    /// Paints the raised fill (`raised`, else `MsgrColor.raised`) in the default icon-button shape, only while held,
+    /// using an existing control's press state.
+    func msgrPressFill(isPressed: Bool, raised: Color? = nil, traceID: String? = nil) -> some View {
+        modifier(MsgrPressFillModifier(
+            fill: nil, raised: raised, outline: MsgrPressMotion.raisedOutline, isPressed: isPressed, traceID: traceID
+        ))
     }
 }
 
@@ -86,6 +90,7 @@ private struct MsgrPressFillModifier<Outline: InsettableShape>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let fill: AnyShapeStyle?
+    let raised: Color?
     let outline: Outline
     let isPressed: Bool?
     let traceID: String?
@@ -97,7 +102,7 @@ private struct MsgrPressFillModifier<Outline: InsettableShape>: ViewModifier {
         #endif
         let painted = content.background {
             MsgrPressPaint(
-                outline: outline, fill: fill ?? AnyShapeStyle(MsgrColor.raised),
+                outline: outline, fill: fill ?? AnyShapeStyle(raised ?? MsgrColor.raised),
                 outset: pressed ? MsgrPressMotion.outset : 0,
                 opacity: fill != nil || pressed ? 1 : 0, traceID: traceID, pressed: pressed
             )
