@@ -141,10 +141,7 @@ public struct ShellView: View {
                 } description: {
                     Text("Unlock your device to continue. If it is already unlocked, try again.")
                 } actions: {
-                    Button(action: retryLaunch) {
-                        Text("Try again").frame(minHeight: MsgrMetric.minHitTarget)
-                    }
-                    .buttonStyle(MsgrPressStyle()).accessibilityIdentifier("launch-retry")
+                    LaunchRetryButton(action: retryLaunch).accessibilityIdentifier("launch-retry")
                 }
             case .registered:
                 if preKeySetup?.state == .reregisterRequired {
