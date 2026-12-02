@@ -89,7 +89,8 @@ struct SwipeableLinkedDeviceRow: View {
 
     private var unlinkLabel: some View {
         Text("Unlink")
-            .foregroundStyle(MsgrColor.onWarn)
+            .font(LinkedDevicesStyle.font(LinkedDevicesStyle.unlinkFace, LinkedDevicesStyle.unlinkSize))
+            .foregroundStyle(LinkedDevicesStyle.unlinkText)
             .padding(.horizontal, LinkedDevicesStyle.screenPadding)
             .frame(minWidth: LinkedDevicesStyle.minHitTarget, maxHeight: .infinity)
     }

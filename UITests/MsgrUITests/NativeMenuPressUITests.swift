@@ -134,6 +134,29 @@ final class NativeMenuPressUITests: XCTestCase, PressTraceReading {
         try assertActionPaint("msgr-alert-story-discard", size: discardFrame.size, in: app)
     }
 
+    func testAddLinkAlertPaintsItsNativeActionTargets() throws {
+        let app = StoryComposerScreen.openStoriesTab(arguments: ["-msgr-ui-test-press-probe"])
+        app.buttons["New text story"].tap()
+        let screen = StoryComposerScreen(app: app)
+        XCTAssertTrue(screen.post.waitForExistence(timeout: UIWait.standard))
+        let addLink = app.buttons["story-composer-add-link"]
+        addLink.tap()
+        let alert = app.alerts["Add link"]
+        XCTAssertTrue(alert.waitForExistence(timeout: UIWait.standard))
+        let cancel = alert.buttons["Cancel"].firstMatch
+        let cancelFrame = cancel.frame
+        cancel.press(forDuration: 0.8)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: UIWait.standard))
+        addLink.tap()
+        XCTAssertTrue(alert.waitForExistence(timeout: UIWait.standard))
+        let add = alert.buttons["Add"].firstMatch
+        let addFrame = add.frame
+        add.press(forDuration: 0.8)
+        XCTAssertTrue(alert.waitForNonExistence(timeout: UIWait.standard))
+        try assertActionPaint("msgr-alert-story-link-cancel", size: cancelFrame.size, in: app)
+        try assertActionPaint("msgr-alert-story-link-add", size: addFrame.size, in: app)
+    }
+
     private func assertActionPaint(_ id: String, size: CGSize, in app: XCUIApplication) throws {
         let trace = try waitForRelease(id, in: app)
         let held = try XCTUnwrap(trace.last { $0.paint.pressed && $0.paint.isExpanded && $0.paint.opacity == 1 })

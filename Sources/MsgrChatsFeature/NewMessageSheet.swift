@@ -94,7 +94,7 @@ struct NewMessageSheet: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(MsgrPressStyle())
-                    .foregroundStyle(canFind ? ChatListStyle.accent : MsgrColor.muted)
+                    .foregroundStyle(canFind ? ChatListStyle.accent : ChatListStyle.disabledAction)
                     .disabled(!canFind)
                     .accessibilityIdentifier("new-message-find")
                 }
@@ -226,7 +226,7 @@ private struct SheetTextButtonLabel: View {
     var body: some View {
         Text(title)
             .font(ChatListStyle.bodySemiBoldFont)
-            .foregroundStyle(isEnabled ? ChatListStyle.accent : MsgrColor.muted)
+            .foregroundStyle(isEnabled ? ChatListStyle.accent : ChatListStyle.disabledAction)
             .frame(minHeight: ChatListStyle.minHitTarget)
             .contentShape(Rectangle())
     }

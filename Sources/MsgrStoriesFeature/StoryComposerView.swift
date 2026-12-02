@@ -13,7 +13,6 @@ public struct StoryComposerView: View {
     /// the platform field showing the extra character).
     @State private var draft = ""
     @State private var linkDraft = ""
-    @FocusState private var linkFieldFocused: Bool
     /// The caption field's text, cut back to `StoryRules.maxCaptionLength` the same way (MSGR-23.9-IOS).
     @State private var captionDraft = ""
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -40,6 +39,9 @@ public struct StoryComposerView: View {
             footer
         }
         .background(StoryComposerStyle.background.ignoresSafeArea())
+        // MSGR-11.174-IOS: an unsent story's text, link, media and caption are the plaintext the viewer protects once
+        // posted; registering here covers the iOS full-screen cover and the other platforms' sheet alike.
+        .msgrSensitiveScreen(.storyComposer)
         // MSGR-11.174-IOS: the failure line is inserted, so VoiceOver would not read it by itself (as the new-messages
         // pill and the typing row); the announcement tells a VoiceOver user who tapped Post that it failed.
         .onChange(of: model.postFailed) { _, failed in
@@ -86,25 +88,18 @@ public struct StoryComposerView: View {
             Button(StoryComposerPresenter.keepEditing, role: .cancel) { model.keepEditing() }
                 .accessibilityIdentifier("msgr-alert-story-keep")
         }
-        .msgrPressDialog(
-            StoryComposerPresenter.linkTitle,
-            isPresented: $model.isEnteringLink,
-            dismissOnOutsideTap: false
-        ) {
+        // MSGR-11.174-IOS, known gap: a SwiftUI alert is a system-presented controller that no SecureContainer can
+        // host, so the Add link field (pre-filled with the story's link) is NOT covered by Block screenshots; only
+        // moving link entry into the protected screen or a registered sheet would close it.
+        .alert(StoryComposerPresenter.linkTitle, isPresented: $model.isEnteringLink) {
             TextField(StoryComposerPresenter.linkPrompt, text: $linkDraft)
                 .storyComposerURLEntry()
-                .textFieldStyle(.roundedBorder)
-                .padding(.horizontal, MsgrMetric.screenPadding)
-                .focused($linkFieldFocused)
-                .onAppear { linkFieldFocused = true }
                 .accessibilityIdentifier("story-composer-link-field")
-            MsgrPressAction(StoryComposerPresenter.linkAdd) { model.submitLink(linkDraft) }
-                .accessibilityIdentifier("story-composer-link-add")
-            MsgrPressAction(StoryComposerPresenter.cancel, role: .cancel) {}
-                .accessibilityIdentifier("story-composer-link-cancel")
+            Button(StoryComposerPresenter.linkAdd) { model.submitLink(linkDraft) }
+                .accessibilityIdentifier("msgr-alert-story-link-add")
+            Button(StoryComposerPresenter.cancel, role: .cancel) {}
+                .accessibilityIdentifier("msgr-alert-story-link-cancel")
         }
-        // The prefilled link belongs to the protected composer.
-        .msgrSensitiveScreen(.storyComposer)
     }
 
     /// The New custom list sheet's content. A sheet is presented as its own controller, outside the composer's secure

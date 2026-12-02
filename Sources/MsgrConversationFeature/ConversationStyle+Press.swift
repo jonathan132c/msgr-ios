@@ -9,11 +9,12 @@ import SwiftUI
 /// of `ConversationStyle`.
 extension ConversationStyle {
     /// A held fill that differs from `surface2` and `raised` in both themes.
-    static let surface2PressFill = MsgrColor.border
+    static let surface2PressFill = MsgrColor.surface2PressFill
 
-    /// The held fill of a ghost control inside a bubble: `surface2PressFill` on an incoming (`surface2`) bubble; nil,
-    /// the default `raised`, on an outgoing one, where it already stands out from the accent fade.
+    /// The held fill of a ghost control inside a bubble: `surface2PressFill` on an incoming (`surface2`) bubble;
+    /// `accentPressFill` on an outgoing one, which keeps its `onAccent` label legible in both themes (dark `raised`
+    /// under dark `onAccent` was ~1.15:1).
     static func bubblePressFill(outgoing: Bool) -> Color? {
-        outgoing ? nil : surface2PressFill
+        outgoing ? MsgrColor.accentPressFill : surface2PressFill
     }
 }

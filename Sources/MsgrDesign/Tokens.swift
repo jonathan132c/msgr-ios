@@ -33,6 +33,9 @@ public enum MsgrColor {
     public static let warn = Color(lightHex: 0xB23B1A, darkHex: 0xFFB199)
     /// Meta text on the fade, e.g. the sent bubble's status line (`--on-accent-muted`, `#0E2A47` in both themes).
     public static let onAccentMuted = Color(lightHex: 0x0E2A47, darkHex: 0x0E2A47)
+    /// MSGR-27.1-IOS: the held fill of a ghost control in a sent bubble: light `raised`, dark the flat `accent` (dark
+    /// `raised` under `onAccent` is ~1.15:1); `onAccent` / `onAccentMuted` stay ≥ 4.5:1, distinct from both fade ends.
+    public static let accentPressFill = Color(lightHex: 0xE9ECE6, darkHex: 0x7DBDF8)
     /// The quoted-reply block inside an outgoing bubble (and its link-preview card): a white veil over the fade, 20 %
     /// light / 16 % dark. MSGR-27.7-IOS: the text on the fade is now dark navy, so the block LIGHTENS the fade (the
     /// former `onAccent` tint darkened it under white light-mode text); `onAccent` quote text and the `onAccentMuted`

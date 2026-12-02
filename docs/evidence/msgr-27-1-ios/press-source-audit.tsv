@@ -618,12 +618,12 @@ Sources/MsgrStoriesFeature/StoryComposerParts.swift:202	            .buttonStyle
 Sources/MsgrStoriesFeature/StoryComposerParts.swift:214	        Button { model.beginNewList() } label: {	Sources/MsgrStoriesFeature/StoryComposerParts.swift:231 .buttonStyle(MsgrPressStyle())
 Sources/MsgrStoriesFeature/StoryComposerParts.swift:231	        .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
 Sources/MsgrStoriesFeature/StoryComposerParts.swift:235	        .accessibilityAddTraits(.isButton)	Role annotation on the styled button mapped above
-Sources/MsgrStoriesFeature/StoryComposerView.swift:83	        .alert(StoryComposerPresenter.discardTitle, isPresented: $model.isConfirmingDiscard) {	Native discard alert → MenuPressObserver → MsgrNativePressPaint
-Sources/MsgrStoriesFeature/StoryComposerView.swift:84	            Button(StoryComposerPresenter.discard, role: .destructive) { model.discard() }	Native discard alert → MenuPressObserver → MsgrNativePressPaint
-Sources/MsgrStoriesFeature/StoryComposerView.swift:86	            Button(StoryComposerPresenter.keepEditing, role: .cancel) { model.keepEditing() }	Native discard alert → MenuPressObserver → MsgrNativePressPaint
-Sources/MsgrStoriesFeature/StoryComposerView.swift:89	        .msgrPressDialog(	MsgrPressActions.swift → presented action Button → MsgrPressStyle
-Sources/MsgrStoriesFeature/StoryComposerView.swift:101	            MsgrPressAction(StoryComposerPresenter.linkAdd) { model.submitLink(linkDraft) }	MsgrPressActions.swift → presented action Button → MsgrPressStyle
-Sources/MsgrStoriesFeature/StoryComposerView.swift:102	            MsgrPressAction(StoryComposerPresenter.cancel, role: .cancel) {}	MsgrPressActions.swift → presented action Button → MsgrPressStyle
+Sources/MsgrStoriesFeature/StoryComposerView.swift:85	        .alert(StoryComposerPresenter.discardTitle, isPresented: $model.isConfirmingDiscard) {	Native discard alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryComposerView.swift:86	            Button(StoryComposerPresenter.discard, role: .destructive) { model.discard() }	Native discard alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryComposerView.swift:88	            Button(StoryComposerPresenter.keepEditing, role: .cancel) { model.keepEditing() }	Native discard alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryComposerView.swift:94	        .alert(StoryComposerPresenter.linkTitle, isPresented: $model.isEnteringLink) {	Native Add link alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryComposerView.swift:98	            Button(StoryComposerPresenter.linkAdd) { model.submitLink(linkDraft) }	Native Add link alert → MenuPressObserver → MsgrNativePressPaint
+Sources/MsgrStoriesFeature/StoryComposerView.swift:100	            Button(StoryComposerPresenter.cancel, role: .cancel) {}	Native Add link alert → MenuPressObserver → MsgrNativePressPaint
 Sources/MsgrStoriesFeature/StoryComposerView.swift:122	            Button { model.requestCancel() } label: {	Sources/MsgrStoriesFeature/StoryComposerView.swift:132 .buttonStyle(MsgrPressStyle())
 Sources/MsgrStoriesFeature/StoryComposerView.swift:132	            .buttonStyle(MsgrPressStyle())	Shared style or paint wiring
 Sources/MsgrStoriesFeature/StoryComposerView.swift:162	        return Button { model.selectTab(tab) } label: {	Sources/MsgrStoriesFeature/StoryComposerView.swift:176 .buttonStyle(MsgrPressStyle(paintsLabel: false)) → Sources/MsgrStoriesFeature/StoryComposerView.swift:168 .msgrPressFill

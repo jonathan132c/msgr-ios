@@ -47,21 +47,6 @@ final class StoryComposerUITests: XCTestCase {
     }
 
     @MainActor
-    func testTappingOutsideTheLinkEditorKeepsItOpen() {
-        let screen = StoryComposerScreen.openComposer()
-        let app = screen.app
-        app.buttons["story-composer-add-link"].tap()
-        let editor = screen.expectLinkEditor()
-
-        let outside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.1))
-        XCTAssertFalse(editor.frame.contains(outside.screenPoint))
-        outside.tap()
-        XCTAssertTrue(editor.exists)
-        app.buttons["story-composer-link-cancel"].tap()
-        XCTAssertTrue(editor.waitForNonExistence(timeout: UIWait.standard))
-    }
-
-    @MainActor
     func testSevenHundredAndOneTypedCharactersLeaveSevenHundred() {
         let screen = StoryComposerScreen.openComposer()
 
@@ -257,22 +242,13 @@ struct StoryComposerScreen {
     /// Add link › types `url` › Add.
     func addLink(_ url: String) {
         app.buttons["story-composer-add-link"].tap()
-        let editor = expectLinkEditor()
-        let entry = element("story-composer-link-field")
+        let alert = app.alerts["Add link"]
+        XCTAssertTrue(alert.waitForExistence(timeout: UIWait.standard))
+        let entry = alert.textFields.firstMatch
         entry.tap()
         entry.typeText(url)
-        app.buttons["story-composer-link-add"].tap()
-        XCTAssertTrue(editor.waitForNonExistence(timeout: UIWait.standard))
-    }
-
-    /// The in-screen link editor (`msgrPressDialog`), matched by identifier whatever element type it is exposed as;
-    /// a miss reports the live hierarchy.
-    @discardableResult
-    func expectLinkEditor() -> XCUIElement {
-        let editor = element("msgr-press-dialog")
-        let shown = editor.waitForExistence(timeout: UIWait.standard)
-        XCTAssertTrue(shown, "no link editor in:\n\(app.debugDescription)")
-        return editor
+        alert.buttons["Add"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: UIWait.standard))
     }
 
     /// AC5's inventory, each read off the live screen; Post's height is MEASURED, not just present.

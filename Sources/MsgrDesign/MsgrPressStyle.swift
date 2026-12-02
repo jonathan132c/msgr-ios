@@ -72,6 +72,12 @@ public extension View {
     }
 }
 
+public extension MsgrColor {
+    /// The held fill of a ghost control on a `surface2` host. Dark `raised` equals `surface2`, so the default held fill
+    /// would not show there; `border` differs from both in both themes. Feature Style types map to this one token.
+    static let surface2PressFill = border
+}
+
 enum MsgrPressMotion {
     static let duration: TimeInterval = 0.20
     static let bounce = 0.15

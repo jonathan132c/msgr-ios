@@ -73,7 +73,7 @@ struct AttachmentContentView: View {
                                 .frame(minHeight: ConversationStyle.minHitTarget)
                         }
                         .buttonStyle(MsgrPressStyle(raised: ConversationStyle.bubblePressFill(outgoing: outgoing)))
-                        .foregroundStyle(MsgrColor.accent)
+                        .foregroundStyle(ConversationStyle.accentTint)
                         .accessibilityIdentifier("attachment-download-retry")
                     }
                 }

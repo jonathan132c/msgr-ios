@@ -38,6 +38,8 @@ enum ChatListStyle {
 
     /// The flat accent for tints (the sheets' controls) and accent text; never a fill.
     static let accent = MsgrColor.accent
+    /// A sheet's text action while it is disabled (New message's Find, Open and Create group; MSGR-27.1-IOS).
+    static let disabledAction = MsgrColor.muted
     /// MSGR-27.7-IOS: the sheets' switches (New group's Admin approval) are the shared accent-fade switch.
     static let switchStyle = MsgrAccentSwitchStyle()
     /// MSGR-27.7-IOS: the selected chip is filled with the shared accent fade.
@@ -197,8 +199,9 @@ enum ChatListStyle {
     static let foldersToastText = MsgrColor.text
     static let foldersUndo = MsgrColor.accent
     /// The held fill of a button on a `surface2` host (the Undo toast, the folder menu card): `raised` is the same dark
-    /// colour as `surface2`, so these use `border`, which shows against the card in both themes.
-    static let surface2PressFill = MsgrColor.border
+    /// colour as `surface2`, so these use MsgrDesign's `surface2PressFill`, which shows against the card in both
+    /// themes.
+    static let surface2PressFill = MsgrColor.surface2PressFill
     static let foldersToastHeight = MsgrMetric.folderToastHeight
     static let foldersToastCornerRadius = MsgrMetric.folderToastCornerRadius
     static let foldersToastLeading = MsgrMetric.folderToastLeading
