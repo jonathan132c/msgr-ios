@@ -194,14 +194,16 @@ public struct GroupInfoScreenView: View {
             .accessibilityIdentifier("group-back")
             Spacer(minLength: 0)
             if model.info?.canEditInfo == true {
-                Button(GroupInfoPresenter.edit) { model.isEditing = true }
-                    .buttonStyle(MsgrPressStyle())
-                    .font(GroupInfoStyle.strongFont)
-                    .foregroundStyle(GroupInfoStyle.editForeground)
-                    .padding(.horizontal, GroupInfoStyle.editPadding)
-                    .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
-                    .contentShape(Rectangle())
-                    .accessibilityIdentifier("group-edit")
+                Button { model.isEditing = true } label: {
+                    Text(GroupInfoPresenter.edit)
+                        .padding(.horizontal, GroupInfoStyle.editPadding)
+                        .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(MsgrPressStyle())
+                .font(GroupInfoStyle.strongFont)
+                .foregroundStyle(GroupInfoStyle.editForeground)
+                .accessibilityIdentifier("group-edit")
             }
         }
         .padding(.horizontal, GroupInfoStyle.headerInset)

@@ -175,14 +175,18 @@ struct GroupRequestsSection: View {
                         .font(GroupInfoStyle.strongFont)
                         .foregroundStyle(GroupInfoStyle.memberName)
                     Spacer(minLength: 0)
-                    Button(GroupInfoPresenter.reject) { model.reject(member) }
-                        .foregroundStyle(GroupInfoStyle.reject)
-                        .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
-                        .accessibilityIdentifier("group-request-reject-\(member.id)")
-                    Button(GroupInfoPresenter.approve) { model.approve(member) }
-                        .foregroundStyle(GroupInfoStyle.approve)
-                        .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
-                        .accessibilityIdentifier("group-request-approve-\(member.id)")
+                    Button { model.reject(member) } label: {
+                        Text(GroupInfoPresenter.reject)
+                            .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
+                    }
+                    .foregroundStyle(GroupInfoStyle.reject)
+                    .accessibilityIdentifier("group-request-reject-\(member.id)")
+                    Button { model.approve(member) } label: {
+                        Text(GroupInfoPresenter.approve)
+                            .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
+                    }
+                    .foregroundStyle(GroupInfoStyle.approve)
+                    .accessibilityIdentifier("group-request-approve-\(member.id)")
                 }
                 .buttonStyle(MsgrPressStyle())
                 .font(GroupInfoStyle.strongFont)

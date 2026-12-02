@@ -88,11 +88,15 @@ struct NewMessageSheet: View {
                     SheetToolbarButton(title: "Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Find", action: find)
-                        .buttonStyle(MsgrPressStyle())
-                        .foregroundStyle(canFind ? ChatListStyle.accent : MsgrColor.muted)
-                        .disabled(!canFind)
-                        .accessibilityIdentifier("new-message-find")
+                    Button(action: find) {
+                        Text("Find")
+                            .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(MsgrPressStyle())
+                    .foregroundStyle(canFind ? ChatListStyle.accent : MsgrColor.muted)
+                    .disabled(!canFind)
+                    .accessibilityIdentifier("new-message-find")
                 }
             }
         }

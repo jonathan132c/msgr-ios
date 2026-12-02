@@ -21,9 +21,11 @@ struct GroupEditSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: GroupInfoStyle.screenGap) {
             HStack {
-                Button(GroupInfoPresenter.cancel) { model.isEditing = false }
-                    .frame(minHeight: GroupInfoStyle.minHitTarget)
-                    .accessibilityIdentifier("group-edit-cancel")
+                Button { model.isEditing = false } label: {
+                    Text(GroupInfoPresenter.cancel)
+                        .frame(minHeight: GroupInfoStyle.minHitTarget)
+                }
+                .accessibilityIdentifier("group-edit-cancel")
                 Spacer()
                 Button { model.saveEdit(name: name, description: description) } label: {
                     Text(GroupInfoPresenter.save)

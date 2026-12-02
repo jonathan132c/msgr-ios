@@ -61,17 +61,19 @@ struct AttachmentContentView: View {
                         ProgressView(ConversationPresenter.imageLoadingText)
                             .accessibilityIdentifier("attachment-download-loading")
                     } else {
-                        Button(ConversationPresenter.retryTitle) {
+                        Button {
                             guard !retrying else { return }
                             retrying = true
                             Task {
                                 defer { retrying = false }
                                 await model.retryImageDownload(messageID: messageID, position: content.position)
                             }
+                        } label: {
+                            Text(ConversationPresenter.retryTitle)
+                                .frame(minHeight: ConversationStyle.minHitTarget)
                         }
                         .buttonStyle(MsgrPressStyle(raised: ConversationStyle.bubblePressFill(outgoing: outgoing)))
                         .foregroundStyle(MsgrColor.accent)
-                        .frame(minHeight: ConversationStyle.minHitTarget)
                         .accessibilityIdentifier("attachment-download-retry")
                     }
                 }

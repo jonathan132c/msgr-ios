@@ -83,15 +83,17 @@ public struct ProfileView: View {
             .photosPicker(isPresented: $showsPhotoPicker, selection: $pickedItem, matching: .images)
             .accessibilityIdentifier("profile-photo")
             if model.avatar != nil {
-                Button("Remove") { model.removeAvatar() }
-                    .font(PrivacySettingsStyle.font(
-                        PrivacySettingsStyle.secondaryButtonFace,
-                        PrivacySettingsStyle.labelSize
-                    ))
-                    .foregroundStyle(PrivacySettingsStyle.secondaryButtonText)
-                    .frame(minHeight: PrivacySettingsStyle.minHitTarget)
-                    .buttonStyle(MsgrPressStyle())
-                    .accessibilityIdentifier("profile-photo-remove")
+                Button { model.removeAvatar() } label: {
+                    Text("Remove")
+                        .font(PrivacySettingsStyle.font(
+                            PrivacySettingsStyle.secondaryButtonFace,
+                            PrivacySettingsStyle.labelSize
+                        ))
+                        .foregroundStyle(PrivacySettingsStyle.secondaryButtonText)
+                        .frame(minHeight: PrivacySettingsStyle.minHitTarget)
+                }
+                .buttonStyle(MsgrPressStyle())
+                .accessibilityIdentifier("profile-photo-remove")
             }
             Spacer(minLength: 0)
         }

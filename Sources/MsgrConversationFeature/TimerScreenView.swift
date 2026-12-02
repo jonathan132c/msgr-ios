@@ -167,10 +167,12 @@ private struct DurationPickerSheet: View {
     var body: some View {
         VStack(spacing: TimerStyle.screenGap) {
             HStack {
-                Button(TimerPresenter.customCancel) { model.cancelCustom() }
-                    .buttonStyle(MsgrPressStyle())
-                    .frame(minHeight: TimerStyle.minHitTarget)
-                    .accessibilityIdentifier("timer-custom-cancel")
+                Button { model.cancelCustom() } label: {
+                    Text(TimerPresenter.customCancel)
+                        .frame(minHeight: TimerStyle.minHitTarget)
+                }
+                .buttonStyle(MsgrPressStyle())
+                .accessibilityIdentifier("timer-custom-cancel")
                 Spacer()
                 Text(TimerPresenter.customTitle)
                     .font(TimerStyle.rowFont(isSelected: true))

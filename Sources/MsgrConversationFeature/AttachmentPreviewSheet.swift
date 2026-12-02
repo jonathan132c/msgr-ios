@@ -8,6 +8,7 @@ struct AttachmentPreviewSheet: View {
     @Bindable var model: ConversationModel
     let draft: AttachmentDraft
     @State private var sendPressed = false
+    @State private var cancelPressed = false
 
     private var presenter: ConversationPresenter {
         ConversationPresenter(calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
@@ -44,12 +45,19 @@ struct AttachmentPreviewSheet: View {
                     .accessibilityIdentifier("attachment-view-once-toggle")
             }
             HStack(spacing: ConversationStyle.composerGap) {
+                // The fill is painted on the whole cell, as for Send, while only the label takes taps.
                 Button("Cancel", action: model.cancelAttachment)
                     .font(ConversationStyle.bodyFont)
                     .foregroundStyle(ConversationStyle.headerForeground)
+                    .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { cancelPressed = $0 }))
                     .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
+                    .msgrPressFill(
+                        in: RoundedRectangle(
+                            cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous
+                        ),
+                        isPressed: cancelPressed
+                    )
                     .contentShape(Rectangle())
-                    .buttonStyle(MsgrPressStyle())
                     .accessibilityIdentifier("attachment-cancel")
                 Button("Send", action: model.sendAttachment)
                     .font(ConversationStyle.nameFont)
