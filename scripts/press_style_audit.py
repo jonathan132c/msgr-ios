@@ -22,7 +22,7 @@ BUTTON = re.compile(r"(?<![.\w])Button\s*[({]")
 UIBUTTON = re.compile(r"(?<![.\w])UIButton\s*\(")
 NATIVE_CONTAINERS = {
     "Menu", "MsgrPressMenu", "contextMenu", "msgrPressContextMenu",
-    "confirmationDialog", "alert", "msgrPressDialog",
+    "confirmationDialog", "alert",
     # Not drawn at all: VoiceOver custom actions.
     "accessibilityActions",
 }
