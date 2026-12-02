@@ -90,6 +90,31 @@ final class AddMembersUITests: XCTestCase {
         XCTAssertFalse(Self.button(labeled: "Remove Mara", in: app).exists)
     }
 
+    /// MSGR-27.12-IOS AC3 (UI half; the flat render is NeutralFadeRenderTests): the disabled "Select people to add"
+    /// does not react to a press. After tapping it, picking Mara must still reach the row behind it and relabel the
+    /// button — so no confirmation sheet (which would cover the list) came up from the tap — and none is on screen.
+    @MainActor
+    func testTheDisabledSelectPeopleButtonDoesNotReactToAPress() {
+        let app = Self.openAddMembers()
+        let add = Self.element("add-members-add", in: app)
+        XCTAssertTrue(add.waitForExistence(timeout: UIWait.standard))
+        XCTAssertEqual(add.label, "Select people to add")
+        XCTAssertFalse(add.isEnabled, "the empty selection's button is enabled")
+
+        add.tap()
+
+        let mara = Self.row("add-mara", in: app)
+        XCTAssertTrue(mara.isHittable, "something covered the list after the disabled button was pressed")
+        mara.tap()
+        Self.wait(mara, value: "selected")
+        Self.wait(add, label: "Add 1 person")
+        XCTAssertFalse(
+            Self.element("add-members-confirm-title", in: app).exists,
+            "the disabled button's press opened the confirmation"
+        )
+        XCTAssertFalse(Self.element("add-members-failure", in: app).exists, "the disabled button's press ran an add")
+    }
+
     // MARK: AC4
 
     @MainActor

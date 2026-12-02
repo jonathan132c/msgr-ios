@@ -116,8 +116,9 @@ public enum AddMembersStyle {
     /// The enabled primary button: the accent fade (MSGR-27.7-IOS) with `onAccent` text.
     public static let primaryFill = MsgrColor.accentFade
     public static let primaryText = MsgrColor.onAccent
-    /// The disabled Add button and Cancel: `background: #1F262A` (`color: #9BA7A6` disabled, `#EEF1EC` Cancel).
-    public static let secondaryFill = MsgrColor.surface2
+    /// Cancel and the other secondary buttons: the shared neutral fade (MSGR-27.12-IOS, DesignSystem.dc.html),
+    /// `#EEF1EC` text. The disabled Add button stays the flat `background: #1F262A` (`surface2`), `color: #9BA7A6`.
+    public static let secondaryFill = MsgrNeutralFill(disabled: MsgrColor.surface2)
     public static let failure = MsgrColor.warn
 
     // MARK: Confirmation sheet and done state

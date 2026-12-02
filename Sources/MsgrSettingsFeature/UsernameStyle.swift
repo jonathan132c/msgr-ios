@@ -100,7 +100,8 @@ enum UsernameStyle {
     static let footerButtonHeight = MsgrMetric.usernameFooterButtonHeight
     static let footerButtonCornerRadius = MsgrMetric.usernameFooterButtonCornerRadius
     static let footerButtonFace = MsgrFont.bodySemiBold
-    static let resetFill = MsgrColor.surface
+    /// MSGR-27.12-IOS: the secondary footer button on the shared neutral fade (flat `surface` while disabled).
+    static let resetFill = MsgrNeutralFill(disabled: MsgrColor.surface)
     static let resetText = MsgrColor.text
     static let deleteText = MsgrColor.warn
     /// MSGR-27.7-IOS: Confirm username is filled with the shared accent fade.

@@ -66,7 +66,8 @@ enum BackupSetupStyle {
     static let actionGap = MsgrMetric.backupKeyColumnGap
     static let actionHeight = MsgrMetric.backupActionHeight
     static let actionCornerRadius = MsgrMetric.backupActionCornerRadius
-    static let actionFill = MsgrColor.surface2
+    /// MSGR-27.12-IOS: the key actions are secondary buttons on the shared neutral fade (flat `surface2` disabled).
+    static let actionFill = MsgrNeutralFill(disabled: MsgrColor.surface2)
     static let actionForeground = MsgrColor.text
     static let actionFace = MsgrFont.bodySemiBold
 
@@ -132,7 +133,7 @@ enum BackupSetupStyle {
 
     // MARK: Turn off (MSGR-9.7-IOS: the key-action button's roles, in the warn color)
 
-    static let turnOffFill = MsgrColor.surface2
+    static let turnOffFill = actionFill
     static let turnOffForeground = MsgrColor.warn
     static let turnOffFace = MsgrFont.bodySemiBold
     /// Turn off is a key-action-sized button, never below the 44 pt hit target.

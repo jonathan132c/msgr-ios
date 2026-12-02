@@ -123,7 +123,9 @@ public enum CallStyle {
     public static let barCornerRadius = MsgrMetric.callBarCornerRadius
     public static let controlSize = MsgrMetric.callControlSize
     public static let controlCornerRadius = MsgrMetric.callControlCornerRadius
-    public static let controlFill = MsgrColor.surface2
+    /// MSGR-27.12-IOS: an inactive control (Mute, Speaker, Camera, Flip) on the shared neutral fade; a disabled one
+    /// stays flat `surface2`.
+    public static let controlFill = MsgrNeutralFill(disabled: MsgrColor.surface2)
     public static let controlForeground = MsgrColor.text
     /// Mute while muted, and Accept: `onAccent` on the shared accent fade (MSGR-27.7-IOS).
     public static let activeControlFill = MsgrColor.accentFade

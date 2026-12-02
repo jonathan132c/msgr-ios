@@ -25,7 +25,7 @@ struct ContactProfileAction: View {
                 isEnabled ? ContactProfileStyle.actionForeground : ContactProfileStyle.actionDisabledForeground
             )
             .frame(maxWidth: .infinity, minHeight: ContactProfileStyle.actionHeight)
-            .msgrPressFill(ContactProfileStyle.actionFill, in: ContactProfileView.cardShape)
+            .msgrPressFill(ContactProfileStyle.actionFill.fill(isEnabled: isEnabled), in: ContactProfileView.cardShape)
             .contentShape(ContactProfileView.cardShape)
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))

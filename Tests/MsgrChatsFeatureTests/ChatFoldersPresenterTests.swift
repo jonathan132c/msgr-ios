@@ -61,7 +61,12 @@ final class ChatFoldersPresenterTests: XCTestCase {
         // MSGR-27.8-IOS: the Delete folder confirmation is filled with the shared warn fade under white text.
         XCTAssertEqual(ChatListStyle.foldersConfirmFill, MsgrColor.warnFade)
         assertColor(ChatListStyle.foldersConfirmText, 0xFFFFFF, "Delete folder text")
-        assertColor(ChatListStyle.foldersCancelFill, 0x1F262A, "Cancel fill")
+        // MSGR-27.12-IOS: Cancel is a secondary button on the neutral fade (DesignSystem.dc.html's Cancel), flat
+        // `surface2` (#1F262A) only while disabled.
+        XCTAssertEqual(ChatListStyle.foldersCancelFill.fill(isEnabled: true), .fade(MsgrColor.neutralFade))
+        XCTAssertEqual(ChatListStyle.foldersCancelFill.fill(isEnabled: false), .flat(MsgrColor.surface2))
+        assertColor(MsgrColor.neutralFade.start, 0x283036, "Cancel fill start")
+        assertColor(MsgrColor.neutralFade.end, 0x191F22, "Cancel fill end")
         assertColor(ChatListStyle.foldersCancelText, 0xEEF1EC, "Cancel text")
         assertColor(ChatListStyle.foldersToastFill, 0x1F262A, "toast")
         assertColor(ChatListStyle.foldersToastText, 0xEEF1EC, "toast text")

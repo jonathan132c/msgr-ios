@@ -87,7 +87,7 @@ final class GroupInfoPresenterTests: XCTestCase {
         XCTAssertEqual(GroupInfoStyle.editForeground, MsgrColor.accent)
         XCTAssertEqual(GroupInfoStyle.memberLine, MsgrColor.muted)
         XCTAssertEqual(GroupInfoStyle.cardFill, MsgrColor.surface)
-        XCTAssertEqual(GroupInfoStyle.actionFill, MsgrColor.surface)
+        XCTAssertEqual(GroupInfoStyle.actionFill, MsgrNeutralFill(disabled: MsgrColor.surface))
         XCTAssertEqual(GroupInfoStyle.rowDivider, MsgrColor.background)
         XCTAssertEqual(GroupInfoStyle.rowIcon, MsgrColor.accent)
         XCTAssertEqual(GroupInfoStyle.badge, MsgrColor.accent)

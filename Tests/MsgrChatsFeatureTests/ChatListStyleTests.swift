@@ -41,6 +41,24 @@ final class ChatListStyleTests: XCTestCase {
         }
     }
 
+    /// MSGR-27.12-IOS: the header icon buttons, an unselected chip and the Delete folder sheet's Cancel are the shared
+    /// neutral fade while enabled and their former flat token while disabled; the selected chip, rows, the search field
+    /// and the menu card keep their own fills.
+    func testSecondaryControlsAreTheNeutralFadeAndStayFlatWhileDisabled() {
+        for (role, fill, flat) in [
+            ("header button", ChatListStyle.headerButtonBackground, MsgrColor.surface),
+            ("unselected chip", ChatListStyle.chipFill, MsgrColor.transparent),
+            ("Delete folder Cancel", ChatListStyle.foldersCancelFill, MsgrColor.surface2),
+        ] {
+            XCTAssertEqual(fill.fill(isEnabled: true), .fade(MsgrColor.neutralFade), role)
+            XCTAssertEqual(fill.fill(isEnabled: false), .flat(flat), role)
+        }
+        XCTAssertEqual(ChatListStyle.selectedChipFill, MsgrColor.accentFade)
+        XCTAssertEqual(ChatListStyle.searchBackground, MsgrColor.surface2)
+        XCTAssertEqual(ChatListStyle.folderMenuBackground, MsgrColor.surface2)
+        XCTAssertEqual(ChatListStyle.requestBackground, MsgrColor.surface)
+    }
+
     func testFabIs56PointsInTheAccent() {
         XCTAssertEqual(ChatListStyle.fabSize, 56)
         XCTAssertEqual(ChatListStyle.fabFill, MsgrColor.accentFade)

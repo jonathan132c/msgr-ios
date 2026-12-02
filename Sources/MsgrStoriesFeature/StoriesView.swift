@@ -95,7 +95,10 @@ public struct StoriesView: View {
                 .frame(width: StoriesStyle.iconSize, height: StoriesStyle.iconSize)
                 .foregroundStyle(StoriesStyle.foreground)
                 .frame(width: StoriesStyle.buttonSize, height: StoriesStyle.buttonSize)
-                .msgrPressFill(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
+                .msgrPressFill(
+                    StoriesStyle.headerButtonFill,
+                    in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius)
+                )
                 .contentShape(RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
