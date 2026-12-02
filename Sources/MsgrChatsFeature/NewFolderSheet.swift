@@ -112,15 +112,20 @@ struct NewFolderSheet: View {
 }
 
 /// A sheet toolbar's always-enabled text button (Cancel, Create / Save). `MsgrPressStyle` neither tints nor dims, so
-/// the label takes the accent itself, as the system toolbar button drew it.
+/// the label takes the accent itself, as the system toolbar button drew it. The label is framed at the 44 pt minimum
+/// hit target, like the New message sheet's Find button, so the press fill and the tap area cover the whole target.
 struct SheetToolbarButton: View {
     let title: String
     let action: () -> Void
 
     var body: some View {
-        Button(title, action: action)
-            .buttonStyle(MsgrPressStyle())
-            .foregroundStyle(ChatListStyle.accent)
+        Button(action: action) {
+            Text(title)
+                .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle())
+        .foregroundStyle(ChatListStyle.accent)
     }
 }
 

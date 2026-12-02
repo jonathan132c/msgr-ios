@@ -29,7 +29,6 @@
         "Sources/MsgrDesign/MenuTriggerContact.swift",
         "Sources/MsgrAppShell/MenuPressObserver.swift",
         "Sources/MsgrAppShell/ShellView+MenuPress.swift",
-        "Sources/MsgrDesign/PressActionMetrics.swift",
         "Sources/MsgrDesign/MsgrURLShareSheet.swift",
         "Sources/MsgrAppShell/TabBar*.swift",
         "Sources/MsgrAppShell/UITestPressProbe.swift",

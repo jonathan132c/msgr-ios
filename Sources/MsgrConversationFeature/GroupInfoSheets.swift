@@ -135,6 +135,11 @@ struct InviteLinkSheet: View {
         #endif
     }
 
+    /// Share for the invite link. On iOS this is deliberately an app-owned Button presenting `MsgrURLShareSheet`
+    /// (UIActivityViewController in a `.sheet`) rather than the native `ShareLink`: the MSGR-27.1-IOS press doctrine
+    /// requires this control to paint `MsgrPressStyle(traceID: "invite-link-share")` press feedback, which `ShareLink`
+    /// does not host on iOS, and PressFeedbackUITests+Surfaces pins that trace together with the DEBUG
+    /// `UITestGroupInviteShare.intercept` boundary. Other platforms keep `ShareLink` (MSGR-11.208-IOS, declined nit).
     private func shareButton(_ link: URL) -> some View {
         let label = Text(GroupInfoPresenter.share)
             .frame(maxWidth: .infinity, minHeight: GroupInfoStyle.minHitTarget)
