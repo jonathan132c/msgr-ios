@@ -71,6 +71,7 @@ private let shippedMigrationOrder = [
     "v27_chat_background_revision",
     "v28_chat_background_index",
     "v29_chat_background_photos",
+    "v30_pending_shares",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

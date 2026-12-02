@@ -186,7 +186,14 @@ private struct ConversationScreen: View {
 
     var body: some View {
         ConversationView(model: model, onBack: onBack)
-            .onAppear { onVisibility(conversationID, true) }
+            .onAppear {
+                onVisibility(conversationID, true)
+                // MSGR-28.4-IOS: an image shared into this conversation from another app opens as its pending
+                // attachment (the preview sheet; Send goes through the existing encrypted attachment path).
+                if let shared = ShareInbox.shared.takeImage(for: conversationID) {
+                    model.pickAttachment(shared)
+                }
+            }
             .onDisappear { onVisibility(conversationID, false) }
         #if os(iOS)
             .toolbar(.hidden, for: .navigationBar)

@@ -27,6 +27,8 @@ App/Info.plist
 App/Msgr.entitlements
 NotificationServiceExtension/Info.plist
 NotificationServiceExtension/NotificationService.entitlements
+ShareExtension/Info.plist
+ShareExtension/ShareExtension.entitlements
 
 # The app workspace owns its three-pin iOS graph; the generated project stays ignored.
 !xcode/Msgr.xcworkspace/
