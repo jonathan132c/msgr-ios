@@ -48,7 +48,7 @@
         ) -> (any ConversationMessaging, any SafetyNumberVerifying) {
             let profile = contactProfileFixture() != nil
             let local = UITestConversationMessaging.isActive || UITestCallFixture.isRequested || profile ||
-                UITestInAppBanner.isRequested || chatBackgroundPickRequested()
+                UITestInAppBanner.isRequested || chatBackgroundStoreRequested()
             let messaging: any ConversationMessaging = local
                 ? UITestConversationMessaging(database: database, attachmentStore: attachmentStore)
                 : NoopConversationMessaging()
