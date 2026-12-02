@@ -64,6 +64,31 @@ final class PendingShareStoreTests: XCTestCase {
         XCTAssertEqual(try store().pending(), [])
     }
 
+    /// MSGR-11.207-IOS (MSGR-28.4-IOS review nit): the picker's `shareTargets` rule — accepted and unblocked — holds at
+    /// the write too, so a conversation that became a message request is refused and nothing is written.
+    func testAPendingRequestConversationIsRefused() throws {
+        try XCTUnwrap(database).queue.write { db in
+            try db.execute(sql: "UPDATE conversations SET request_state = 'pending' WHERE id = 'chat'")
+        }
+
+        XCTAssertThrowsError(try store().insert([.text("a")], conversationID: "chat")) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .conversationNotFound)
+        }
+        XCTAssertEqual(try store().pending(), [])
+    }
+
+    /// MSGR-11.207-IOS: a conversation blocked after the picker listed it is refused, and nothing is written.
+    func testABlockedConversationIsRefused() throws {
+        try XCTUnwrap(database).queue.write { db in
+            try db.execute(sql: "UPDATE conversations SET blocked = 1 WHERE id = 'chat'")
+        }
+
+        XCTAssertThrowsError(try store().insert([.text("a"), .text("b")], conversationID: "chat")) { error in
+            XCTAssertEqual(error as? MsgrStorageError, .conversationNotFound)
+        }
+        XCTAssertEqual(try store().pending(), [])
+    }
+
     func testDeleteIsIdempotentSoARerunDrainIsANoOp() throws {
         let share = try XCTUnwrap(store().insert([.text("once")], conversationID: "chat").first)
 

@@ -112,7 +112,7 @@ struct ChatBackgroundStatus: View {
                         .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel(ConversationPresenter.chatBackgroundFailedDismissLabel)
                 .accessibilityIdentifier("conversation-chat-background-failed-dismiss")
             }

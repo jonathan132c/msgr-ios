@@ -9,7 +9,8 @@ public enum ShareOutboxError: Error, Equatable, Sendable {
     case nothingToShare
     /// The image is over the attachment cap (`AttachmentLimits`); nothing was sealed.
     case tooLarge
-    /// The chosen conversation no longer exists; nothing was written.
+    /// The chosen conversation no longer exists or can no longer be shared into (a message request or blocked,
+    /// MSGR-11.207-IOS); nothing was written.
     case conversationNotFound
     /// The share was stopped (the user cancelled, or the system is ending the extension); nothing was written.
     case cancelled

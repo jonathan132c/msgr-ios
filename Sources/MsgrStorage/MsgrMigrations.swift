@@ -361,5 +361,7 @@ extension MsgrMigrations {
         // MSGR-28.4-IOS: the share extension's pending hand-off, appended after every shipped migration (so after
         // v29_chat_background_photos).
         registerPendingShares(&migrator)
+        // MSGR-11.207-IOS: the index the pending shares' ON DELETE CASCADE searches, appended after v30_pending_shares.
+        registerPendingSharesConversationIndex(&migrator)
     }
 }
