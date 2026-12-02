@@ -11,7 +11,8 @@
     /// - It opens only the app's EXISTING encrypted store in the App Group container, keyed from the shared access
     ///   group's Keychain (`ShareExtensionEnvironment.production()`); without one the picker reads "Open msgr to finish
     ///   setting up" and nothing is written. The open runs off the main thread, in the picker's detached load
-    ///   (`ShareStoreOpener`).
+    ///   (`ShareStoreOpener`). With the stored App lock on (or unreadable) the picker lists nothing and reads
+    ///   "App lock is on. Open msgr to share.", so nothing can be chosen or staged.
     /// - A refused or failed share (too large, the chat gone, …) is shown in the picker
     ///   (`SharePickerModel.shareFailed`), and the request is cancelled only when the user dismisses that notice.
     /// - Choosing a conversation hands the extension context's providers to `ShareFlow` → `ShareOutbox`, the ONE
@@ -42,7 +43,12 @@
             let opener = ShareStoreOpener(environment)
             let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? [])
                 .flatMap { $0.attachments ?? [] }
-            let model = SharePickerModel(conversations: { try opener.parts().conversations })
+            // The stored App lock gates the list (unreadable = locked), as it gates the Notification Service
+            // Extension's preview.
+            let model = SharePickerModel(
+                conversations: { try opener.parts().conversations },
+                preferences: { try opener.parts().preferences.read() }
+            )
             model.onCancel = { [weak self] in self?.finish(self?.flow?.cancel() ?? .cancelled) }
             model.onDismiss = { [weak self] in self?.finish(.cancelled) }
             model.onChoose = { [weak self, weak model] conversationID in

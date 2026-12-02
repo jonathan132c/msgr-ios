@@ -53,6 +53,8 @@ struct ShareInboxDrain: Sendable {
 ///   attachment (`ConversationModel.pickAttachment` → the preview sheet → Send → the existing encrypted
 ///   `sendAttachment` path); the share is removed only once the screen took it.
 /// - It answers the conversation to open: the newest share's that was placed.
+/// - Only a share no pass has tried yet closes an open conversation (`hasUntriedShare`), so one that cannot be
+///   placed never closes the user's chat on every activation.
 /// - Nothing here sends, logs or writes outside the encrypted store.
 @MainActor
 final class ShareInbox {
@@ -65,6 +67,8 @@ final class ShareInbox {
     }
 
     private var images: [String: HeldImage] = [:]
+    /// Every share a `placePending` pass has tried this launch (placed or not).
+    private var triedShareIDs: Set<String> = []
     /// The removal `takeImage` started last: the signal a test waits on (nothing in the app awaits it).
     private(set) var lastRemoval: Task<Void, Never>?
 
@@ -79,10 +83,12 @@ final class ShareInbox {
         return true
     }
 
-    /// Whether any share is waiting (read off the main actor; an unreadable store answers no).
-    func hasPending(using drain: ShareInboxDrain) async -> Bool {
+    /// Whether a share is waiting that no `placePending` pass has tried yet (read off the main actor; an unreadable
+    /// store answers no). A share a pass could not place (an unreadable image, a second image for a screen holding
+    /// one) stays pending for a later pass but never answers yes again, so it closes an open conversation at most once.
+    func hasUntriedShare(using drain: ShareInboxDrain) async -> Bool {
         let shares = try? await Task.detached(operation: { try drain.pending() }).value
-        return shares?.isEmpty == false
+        return shares?.contains { !triedShareIDs.contains($0.id) } == true
     }
 
     /// Places every pending share and answers the conversation to open (nil when nothing was placed).
@@ -90,6 +96,7 @@ final class ShareInbox {
         guard let shares = try? await Task.detached(operation: { try drain.pending() }).value, !shares.isEmpty,
               let messages = try? await Task.detached(operation: { try drain.messages() }).value
         else { return nil }
+        triedShareIDs.formUnion(shares.map(\.id))
         var target: String?
         for share in shares {
             let placed = await place(share, drain: drain, messages: messages)

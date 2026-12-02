@@ -34,7 +34,8 @@ public struct ShareExtensionEnvironment: Sendable {
     }
 
     /// Opens the app's EXISTING encrypted store (never creating one — `.databaseMissing` before the app's first run)
-    /// and the attachment store beside it, and returns the picker's conversation source and the one outbox.
+    /// and the attachment store beside it, and returns the picker's conversation source, the stored preferences (App
+    /// lock, Block screenshots) and the one outbox.
     public func open() throws(MsgrStorageError) -> ShareExtensionParts {
         let root = try containerRoot()
         let database = try MsgrDatabase.openExisting(at: SharedContainer.databaseURL(in: root), keychain: keychain)
@@ -43,14 +44,17 @@ public struct ShareExtensionEnvironment: Sendable {
         )
         return ShareExtensionParts(
             conversations: ConversationStore(database: database),
+            preferences: PreferencesStore(database: database),
             outbox: ShareOutbox(shares: PendingShareStore(database: database), attachmentStore: attachments)
         )
     }
 }
 
-/// The opened stores the share extension uses: the conversation list it offers and the ONE outbox it writes through.
+/// The opened stores the share extension uses: the conversation list it offers, the preferences it obeys (read, never
+/// written) and the ONE outbox it writes through.
 public struct ShareExtensionParts: Sendable {
     public let conversations: ConversationStore
+    public let preferences: PreferencesStore
     public let outbox: ShareOutbox
 }
 

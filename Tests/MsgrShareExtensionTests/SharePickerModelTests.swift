@@ -33,7 +33,7 @@ final class SharePickerModelTests: XCTestCase {
             isMessageRequest: true
         ))
         let parts = fixture.parts
-        let model = SharePickerModel(conversations: { parts.conversations })
+        let model = Self.model(over: parts)
 
         await model.load()
 
@@ -48,7 +48,7 @@ final class SharePickerModelTests: XCTestCase {
     }
 
     func testAStoreThatCannotBeOpenedIsUnavailableNotEmpty() async {
-        let model = SharePickerModel(conversations: nil)
+        let model = SharePickerModel(conversations: nil, preferences: nil)
 
         await model.load()
 
@@ -57,7 +57,7 @@ final class SharePickerModelTests: XCTestCase {
 
     func testChoosingAnswersOnceWithAListedConversation() async throws {
         let parts = try XCTUnwrap(fixture).parts
-        let model = SharePickerModel(conversations: { parts.conversations })
+        let model = Self.model(over: parts)
         var chosen: [String] = []
         model.onChoose = { chosen.append($0) }
         await model.load()
@@ -73,7 +73,7 @@ final class SharePickerModelTests: XCTestCase {
 
     func testCancelAnswersOnceAndBlocksALaterChoice() async throws {
         let parts = try XCTUnwrap(fixture).parts
-        let model = SharePickerModel(conversations: { parts.conversations })
+        let model = Self.model(over: parts)
         var cancels = 0
         var chosen: [String] = []
         model.onCancel = { cancels += 1 }
@@ -90,7 +90,7 @@ final class SharePickerModelTests: XCTestCase {
 
     func testAFailedShareIsShownAndAnsweredOnlyWhenDismissed() async throws {
         let parts = try XCTUnwrap(fixture).parts
-        let model = SharePickerModel(conversations: { parts.conversations })
+        let model = Self.model(over: parts)
         var dismissals = 0
         var cancels = 0
         model.onDismiss = { dismissals += 1 }
@@ -119,7 +119,7 @@ final class SharePickerModelTests: XCTestCase {
 
     func testDismissingWithoutAFailureDoesNothing() async throws {
         let parts = try XCTUnwrap(fixture).parts
-        let model = SharePickerModel(conversations: { parts.conversations })
+        let model = Self.model(over: parts)
         var dismissals = 0
         model.onDismiss = { dismissals += 1 }
         await model.load()
@@ -129,6 +129,71 @@ final class SharePickerModelTests: XCTestCase {
         XCTAssertEqual(dismissals, 0)
     }
 
+    /// Red while the picker ignored App lock: it listed every conversation title and let one be chosen.
+    func testWithAppLockOnNothingIsListedOrChoosable() async throws {
+        let fixture = try XCTUnwrap(fixture)
+        let preferences = PreferencesStore(database: fixture.appDatabase)
+        var stored = try preferences.read()
+        stored.appLock = true
+        stored.blockScreenshots = false
+        try preferences.write(stored)
+        let model = Self.model(over: fixture.parts)
+        var chosen: [String] = []
+        model.onChoose = { chosen.append($0) }
+
+        await model.load()
+        model.choose("mara")
+
+        XCTAssertEqual(model.state, .locked)
+        XCTAssertEqual(chosen, [])
+        XCTAssertFalse(model.blockScreenshots, "the stored Block screenshots preference is still published")
+        XCTAssertTrue(model.showsCancel)
+    }
+
+    func testUnreadablePreferencesReadAsLocked() async throws {
+        let parts = try XCTUnwrap(fixture).parts
+        let model = SharePickerModel(
+            conversations: { parts.conversations },
+            preferences: { throw MsgrStorageError.corruptRecord }
+        )
+
+        await model.load()
+
+        XCTAssertEqual(model.state, .locked)
+        XCTAssertTrue(model.blockScreenshots)
+    }
+
+    func testTheStoredBlockScreenshotsPreferenceIsPublished() async throws {
+        let fixture = try XCTUnwrap(fixture)
+        let preferences = PreferencesStore(database: fixture.appDatabase)
+        var stored = try preferences.read()
+        stored.blockScreenshots = false
+        try preferences.write(stored)
+        let model = Self.model(over: fixture.parts)
+        XCTAssertTrue(model.blockScreenshots, "blocked until the preference is read")
+
+        await model.load()
+
+        XCTAssertFalse(model.blockScreenshots)
+        guard case .ready = model.state else { return XCTFail("not ready: \(model.state)") }
+    }
+
+    func testCancelIsOfferedOnlyWhileItCanAnswer() async throws {
+        let model = try Self.model(over: XCTUnwrap(fixture).parts)
+        XCTAssertTrue(model.showsCancel)
+        await model.load()
+        XCTAssertTrue(model.showsCancel)
+
+        model.choose("mara")
+        XCTAssertFalse(model.showsCancel, "a running share cannot be cancelled")
+        model.shareFailed(.failed)
+        XCTAssertFalse(model.showsCancel, "Done answers a failed share")
+    }
+
+    private static func model(over parts: ShareExtensionParts) -> SharePickerModel {
+        SharePickerModel(conversations: { parts.conversations }, preferences: { try parts.preferences.read() })
+    }
+
     func testTheStoreIsOpenedOnceOffTheMainThreadByTheLoad() async throws {
         let parts = try XCTUnwrap(fixture).parts
         let opens = OpenLog()
@@ -136,7 +201,10 @@ final class SharePickerModelTests: XCTestCase {
             opens.record(onMain: Thread.isMainThread)
             return parts
         })
-        let model = SharePickerModel(conversations: { try opener.parts().conversations })
+        let model = SharePickerModel(
+            conversations: { try opener.parts().conversations },
+            preferences: { try opener.parts().preferences.read() }
+        )
         XCTAssertNil(opener.opened)
 
         await model.load()
@@ -155,7 +223,10 @@ final class SharePickerModelTests: XCTestCase {
             opens.record(onMain: Thread.isMainThread)
             throw MsgrStorageError.databaseMissing
         })
-        let model = SharePickerModel(conversations: { try opener.parts().conversations })
+        let model = SharePickerModel(
+            conversations: { try opener.parts().conversations },
+            preferences: { try opener.parts().preferences.read() }
+        )
 
         await model.load()
 

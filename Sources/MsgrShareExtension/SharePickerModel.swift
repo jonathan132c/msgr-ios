@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 import MsgrStorage
 import Observation
 
@@ -21,9 +22,14 @@ public struct SharePickerRow: Equatable, Sendable, Identifiable {
 ///
 /// Invariants:
 /// - It lists exactly the chat list's conversations (pinned first, then most recent; message requests are never
-///   listed) minus blocked ones, read once, off the main actor, through `ConversationStore` — no network, no logging.
+///   listed) minus blocked ones, read once, off the main actor, through `ConversationStore.shareTargets` (ids and
+///   titles only, no avatar) — no network, no logging.
 /// - A store that cannot be opened or read (the app was never set up on this phone, or it is locked) shows
 ///   `.unavailable`, never an empty list that looks like "no chats".
+/// - The stored App lock is obeyed like the Notification Service Extension obeys it: while it is on — or cannot be
+///   read — the picker is `.locked`, no conversation is read and none can be chosen (so nothing can be staged).
+/// - The stored Block screenshots preference is published as `blockScreenshots` (unreadable = on) for the view's
+///   sensitive-screen container.
 /// - Choosing a row or Cancel is answered once; the extension's principal class does the rest (`ShareFlow`).
 @Observable
 @MainActor
@@ -32,6 +38,8 @@ public final class SharePickerModel {
         case loading
         case ready([SharePickerRow])
         case unavailable
+        /// App lock is on (or unreadable): nothing listed, nothing choosable.
+        case locked
         /// A conversation was chosen; the share is being written.
         case sending
         /// The chosen share was refused or failed; the text says why. Nothing was written.
@@ -39,6 +47,9 @@ public final class SharePickerModel {
     }
 
     public private(set) var state: State = .loading
+    /// Whether screenshots of the picker are blocked: the stored preference once read, on until then and when it
+    /// cannot be read.
+    public private(set) var blockScreenshots = true
     /// Called once with the chosen conversation's id.
     public var onChoose: @MainActor (String) -> Void = { _ in }
     /// Called once when the user cancels.
@@ -46,24 +57,51 @@ public final class SharePickerModel {
     /// Called once when the user dismisses a failed share's notice.
     public var onDismiss: @MainActor () -> Void = {}
 
-    private let readRows: @Sendable () throws -> [SharePickerRow]
+    /// What the detached load settled on.
+    struct Loaded: Sendable {
+        let state: State
+        let blockScreenshots: Bool
+    }
+
+    private let read: @Sendable () -> Loaded
     private var answered = false
     private var dismissed = false
 
-    /// `conversations` opens (or hands back) the store; nil when the extension could not open one.
-    public init(conversations: (@Sendable () throws -> ConversationStore)?) {
-        readRows = {
-            guard let conversations else { throw MsgrStorageError.databaseMissing }
-            return try Self.rows(from: conversations().snapshot(ChatListQuery()))
+    /// `conversations` opens (or hands back) the store; nil when the extension could not open one. `preferences` reads
+    /// the stored preferences from that store; nil, or a throw, reads as App lock on.
+    public init(
+        conversations: (@Sendable () throws -> ConversationStore)?,
+        preferences: (@Sendable () throws -> PrivacyPreferences)?
+    ) {
+        read = {
+            guard let conversations, let store = try? conversations() else {
+                return Loaded(state: .unavailable, blockScreenshots: true)
+            }
+            guard let stored = try? preferences?() else { return Loaded(state: .locked, blockScreenshots: true) }
+            guard !stored.appLock else { return Loaded(state: .locked, blockScreenshots: stored.blockScreenshots) }
+            guard let targets = try? store.shareTargets() else {
+                return Loaded(state: .unavailable, blockScreenshots: stored.blockScreenshots)
+            }
+            return Loaded(state: .ready(Self.rows(from: targets)), blockScreenshots: stored.blockScreenshots)
         }
     }
 
-    /// Reads the conversations off the main actor.
+    /// Reads the App lock and the conversations off the main actor.
     public func load() async {
-        let readRows = readRows
-        let rows = try? await Task.detached { try readRows() }.value
+        let read = read
+        let loaded = await Task.detached { read() }.value
         guard state == .loading else { return }
-        state = rows.map(State.ready) ?? .unavailable
+        blockScreenshots = loaded.blockScreenshots
+        state = loaded.state
+    }
+
+    /// Whether the header's Cancel is offered: not while a chosen share is being written (it can no longer be
+    /// cancelled) nor on a failed share's notice (Done answers that).
+    public var showsCancel: Bool {
+        switch state {
+        case .sending, .failed: false
+        case .loading, .ready, .unavailable, .locked: true
+        }
     }
 
     /// The user picked `conversationID`.
@@ -110,11 +148,12 @@ public final class SharePickerModel {
         }
     }
 
-    /// The picker's rows: the chat list's entries minus blocked conversations, in the chat list's order.
-    nonisolated static func rows(from snapshot: ChatListSnapshot) -> [SharePickerRow] {
-        snapshot.entries.filter { !$0.isBlocked }.map { entry in
-            let title = entry.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return SharePickerRow(id: entry.id, name: title.isEmpty ? SharePickerRow.unknownName : title)
+    /// The picker's rows: the share targets (the chat list minus blocked conversations), in that order, named by their
+    /// trimmed title or "Unknown".
+    nonisolated static func rows(from targets: [ShareTarget]) -> [SharePickerRow] {
+        targets.map { target in
+            let title = target.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return SharePickerRow(id: target.id, name: title.isEmpty ? SharePickerRow.unknownName : title)
         }
     }
 }

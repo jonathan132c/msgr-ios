@@ -4,9 +4,10 @@ import SwiftUI
 
 /// The share sheet's conversation picker (MSGR-28.4-IOS): a "Send to" header with Cancel, then one row per
 /// conversation (`SharePickerModel`). Every visual value comes from `SharePickerStyle`; every row and button is at
-/// least 44 pt tall. Identifiers: `share-picker`, `share-picker-cancel`, `share-picker-row-<id>`,
-/// `share-picker-unavailable`, `share-picker-empty`, `share-picker-sending`, `share-picker-failed`,
-/// `share-picker-done`.
+/// least 44 pt tall, its whole 44 pt frame tappable. It lists conversation names, so it is registered as the sensitive
+/// `.chatList` screen, protected while the stored Block screenshots preference (`SharePickerModel.blockScreenshots`)
+/// is on. Identifiers: `share-picker`, `share-picker-cancel`, `share-picker-row-<id>`, `share-picker-unavailable`,
+/// `share-picker-locked`, `share-picker-empty`, `share-picker-sending`, `share-picker-failed`, `share-picker-done`.
 public struct SharePickerView: View {
     @Bindable private var model: SharePickerModel
 
@@ -18,6 +19,8 @@ public struct SharePickerView: View {
     static let title = "Send to"
     /// Shown when the app's store cannot be opened from the extension.
     static let unavailableText = "Open msgr to finish setting up, then share again."
+    /// Shown while App lock is on: the list stays hidden until msgr itself is unlocked.
+    static let lockedText = "App lock is on. Open msgr to share."
     static let sendingText = "Adding to the chat…"
     /// Shown for a set-up account with no chats to share into.
     static let emptyText = "No chats yet. Start a chat in msgr, then share again."
@@ -31,15 +34,18 @@ public struct SharePickerView: View {
         }
         .background(SharePickerStyle.background.ignoresSafeArea())
         .accessibilityIdentifier("share-picker")
+        .msgrSensitiveScreen(.chatList)
+        .environment(\.msgrBlockScreenshots, model.blockScreenshots)
         .task { await model.load() }
     }
 
     private var header: some View {
         HStack {
-            Button("Cancel") { model.cancel() }
-                .font(MsgrFont.scaled(SharePickerStyle.cancelFace, size: SharePickerStyle.cancelSize))
-                .foregroundStyle(SharePickerStyle.cancelColor)
-                .frame(minWidth: SharePickerStyle.cancelMinSize, minHeight: SharePickerStyle.cancelMinSize)
+            // Hidden (not removed) while a share is being written or has failed, so the title never moves.
+            headerButton("Cancel") { model.cancel() }
+                .opacity(model.showsCancel ? 1 : 0)
+                .disabled(!model.showsCancel)
+                .accessibilityHidden(!model.showsCancel)
                 .accessibilityIdentifier("share-picker-cancel")
             Spacer()
             Text(Self.title)
@@ -47,10 +53,25 @@ public struct SharePickerView: View {
                 .foregroundStyle(SharePickerStyle.titleColor)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            Color.clear.frame(width: SharePickerStyle.cancelMinSize, height: SharePickerStyle.cancelMinSize)
+            // An invisible twin of Cancel, scaled with it, so the title is centred at every text size.
+            headerButton("Cancel") {}
+                .hidden()
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, SharePickerStyle.screenPadding)
         .frame(minHeight: SharePickerStyle.headerHeight)
+    }
+
+    /// A text button whose whole 44 pt frame takes taps (the frame and its content shape sit inside the label).
+    private func headerButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(MsgrFont.scaled(SharePickerStyle.cancelFace, size: SharePickerStyle.cancelSize))
+                .foregroundStyle(SharePickerStyle.cancelColor)
+                .frame(minWidth: SharePickerStyle.cancelMinSize, minHeight: SharePickerStyle.cancelMinSize)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -62,15 +83,14 @@ public struct SharePickerView: View {
             notice(Self.sendingText, identifier: "share-picker-sending")
         case .unavailable:
             notice(Self.unavailableText, identifier: "share-picker-unavailable")
+        case .locked:
+            notice(Self.lockedText, identifier: "share-picker-locked")
         case .ready([]):
             notice(Self.emptyText, identifier: "share-picker-empty")
         case let .failed(text):
             VStack(spacing: SharePickerStyle.screenPadding) {
                 notice(text, identifier: "share-picker-failed")
-                Button(Self.doneText) { model.dismissFailure() }
-                    .font(MsgrFont.scaled(SharePickerStyle.cancelFace, size: SharePickerStyle.cancelSize))
-                    .foregroundStyle(SharePickerStyle.cancelColor)
-                    .frame(minWidth: SharePickerStyle.cancelMinSize, minHeight: SharePickerStyle.cancelMinSize)
+                headerButton(Self.doneText) { model.dismissFailure() }
                     .accessibilityIdentifier("share-picker-done")
             }
         case let .ready(rows):

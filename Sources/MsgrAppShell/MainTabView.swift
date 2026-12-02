@@ -126,13 +126,14 @@ struct MainTabView: View {
     }
 
     /// MSGR-28.4-IOS: places what the share extension handed over and opens its conversation — only while the tabs are
-    /// active and no conversation screen is up (one that is up is closed first, so its own draft write is queued before
-    /// the shared text is merged into the stored draft).
+    /// active and no conversation screen is up (one that is up is closed first — only for a share no pass has tried
+    /// yet, so a share that cannot be placed never closes it again — so its own draft write is queued before the
+    /// shared text is merged into the stored draft).
     private func placeShares() async {
         guard makeConversation != nil, scenePhase == .active, ShareInbox.drainsShares else { return }
         let drain = AppEnvironment.launch.shareInboxDrain
         guard appearedConversation == nil else {
-            if await ShareInbox.shared.hasPending(using: drain), scenePhase == .active {
+            if await ShareInbox.shared.hasUntriedShare(using: drain), scenePhase == .active {
                 chatPath = []
             }
             return

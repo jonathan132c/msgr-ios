@@ -114,6 +114,26 @@ final class ShareInboxDrainTests: XCTestCase {
         XCTAssertNil(inbox.takeImage(for: "chat"))
     }
 
+    /// Red while every pending row closed the open conversation: a share that already failed to place (an unreadable
+    /// image, a second image for a screen holding one) closed the open chat on every activation.
+    func testAShareThatCouldNotBePlacedNeverClosesTheOpenScreenAgain() async throws {
+        let missing = AttachmentLocalFile(
+            fileID: UUID().uuidString.lowercased(),
+            key: Data(repeating: 1, count: 32),
+            nonce: Data(repeating: 2, count: 12)
+        )
+        try shares.insert([.image(file: missing, contentType: "image/jpeg", byteCount: 3)], conversationID: "chat")
+        let inbox = ShareInbox()
+        let arrived = try await inbox.hasUntriedShare(using: drain())
+        XCTAssertTrue(arrived, "a share not yet tried closes the open screen once, so it can be placed")
+
+        _ = try await inbox.placePending(using: drain())
+        let again = try await inbox.hasUntriedShare(using: drain())
+
+        XCTAssertFalse(again)
+        XCTAssertEqual(try shares.pending().count, 1, "it stays pending for a later pass on the chat list")
+    }
+
     /// Red before the sweep read `pending_shares`: the pending image's sealed file was an "orphan" and was deleted.
     func testTheOrphanSweepKeepsAPendingSharesSealedFile() throws {
         let store = try XCTUnwrap(store)
@@ -139,7 +159,7 @@ final class ShareInboxDrainTests: XCTestCase {
         let inbox = ShareInbox()
 
         let target = try await inbox.placePending(using: drain())
-        let waiting = try await inbox.hasPending(using: drain())
+        let waiting = try await inbox.hasUntriedShare(using: drain())
 
         XCTAssertNil(target)
         XCTAssertFalse(waiting)
