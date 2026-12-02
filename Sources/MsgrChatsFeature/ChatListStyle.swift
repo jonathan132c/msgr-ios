@@ -20,7 +20,9 @@ enum ChatListStyle {
 
     /// The title's family (it renders through `MsgrScreenTitle` in `MsgrFont.displayBold`).
     static let titleFamily = MsgrFont.display
-    static let headerButtonBackground = MsgrColor.surface
+    /// MSGR-27.12-IOS: the header icon buttons (Camera, More options) fill with the shared neutral fade; a disabled
+    /// one keeps its flat `surface`.
+    static let headerButtonBackground = MsgrNeutralFill(disabled: MsgrColor.surface)
     static let headerButtonForeground = MsgrColor.text
     static let headerButtonSize = MsgrMetric.headerButtonSize
     static let headerButtonCornerRadius = MsgrMetric.headerButtonCornerRadius
@@ -45,6 +47,9 @@ enum ChatListStyle {
     /// MSGR-27.7-IOS: the selected chip is filled with the shared accent fade.
     static let selectedChipFill = MsgrColor.accentFade
     static let selectedChipText = MsgrColor.onAccent
+    /// MSGR-27.12-IOS: an unselected chip fills with the shared neutral fade under its `chipBorder` outline (a disabled
+    /// one stays unfilled); the selected chip keeps `selectedChipFill`.
+    static let chipFill = MsgrNeutralFill(disabled: MsgrColor.transparent)
     static let chipText = MsgrColor.text
     static let chipBorder = MsgrColor.border
     static let chipHeight = MsgrMetric.chipHeight
@@ -187,11 +192,11 @@ enum ChatListStyle {
     static let foldersSheetTitleFace = MsgrFont.displayBold
     static let foldersSheetTitleSize = MsgrMetric.folderSheetTitleSize
     static let foldersSheetBody = MsgrColor.muted
-    /// Delete folder: the shared warn fade, `onWarn` (white) text (MSGR-27.8-IOS); Cancel: `surface2` filled, `text`.
-    /// Both 52 pt, radius 18.
+    /// Delete folder: the shared warn fade, `onWarn` (white) text (MSGR-27.8-IOS); Cancel: the shared neutral fade
+    /// (MSGR-27.12-IOS; flat `surface2` while disabled), `text`. Both 52 pt, radius 18.
     static let foldersConfirmFill = MsgrColor.warnFade
     static let foldersConfirmText = MsgrColor.onWarn
-    static let foldersCancelFill = MsgrColor.surface2
+    static let foldersCancelFill = MsgrNeutralFill(disabled: MsgrColor.surface2)
     static let foldersCancelText = MsgrColor.text
     static let foldersSheetButtonHeight = MsgrMetric.folderSheetButtonHeight
     static let foldersSheetButtonCornerRadius = MsgrMetric.folderSheetButtonCornerRadius

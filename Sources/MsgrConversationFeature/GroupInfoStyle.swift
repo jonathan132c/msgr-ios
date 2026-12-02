@@ -55,7 +55,8 @@ public enum GroupInfoStyle {
     public static let actionGap = MsgrMetric.groupActionGap
     public static let actionInnerGap = MsgrMetric.groupActionInnerGap
     public static let actionTopPadding = MsgrMetric.groupActionTopPadding
-    public static let actionFill = MsgrColor.surface
+    /// MSGR-27.12-IOS: the action shortcuts on the shared neutral fade (flat `surface` while disabled).
+    public static let actionFill = MsgrNeutralFill(disabled: MsgrColor.surface)
     public static let actionForeground = MsgrColor.text
     public static let actionLabelSize = MsgrMetric.captionSize
     public static let iconSize = MsgrMetric.groupIconSize

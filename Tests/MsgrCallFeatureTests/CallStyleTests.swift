@@ -10,7 +10,9 @@ final class CallStyleTests: XCTestCase {
         XCTAssertEqual(CallStyle.screenBackground, MsgrColor.callBackground)
         XCTAssertEqual(CallStyle.status, MsgrColor.accent)
         XCTAssertEqual(CallStyle.barFill, MsgrColor.surface)
-        XCTAssertEqual(CallStyle.controlFill, MsgrColor.surface2)
+        // MSGR-27.12-IOS: an inactive control is a secondary control on the neutral fade, flat `surface2` disabled.
+        XCTAssertEqual(CallStyle.controlFill, MsgrNeutralFill(disabled: MsgrColor.surface2))
+        XCTAssertEqual(CallStyle.controlFill.fill(isEnabled: true), .fade(MsgrColor.neutralFade))
         XCTAssertEqual(CallStyle.selfTileFill, MsgrColor.surface2)
         // MSGR-27.8-IOS: End / Decline is a destructive fill, so it takes the shared warn fade under white text.
         XCTAssertEqual(CallStyle.endFill, MsgrColor.warnFade)

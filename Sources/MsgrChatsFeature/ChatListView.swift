@@ -278,8 +278,8 @@ public struct ChatListView: View {
     }
 }
 
-/// A 44 pt header button tile (Camera, More options).
-private struct HeaderIcon: View {
+/// A 44 pt header button tile (Camera, More options) on the neutral fade (MSGR-27.12-IOS; the render tests draw it).
+struct HeaderIcon: View {
     let systemName: String
 
     var body: some View {

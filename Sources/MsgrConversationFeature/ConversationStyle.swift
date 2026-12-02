@@ -70,8 +70,8 @@ enum ConversationStyle {
     static let bodySize = MsgrMetric.bodySize
     static let statusSize = MsgrMetric.statusSize
 
-    // Incoming: left, `surface2`, the time beneath at the trailing edge.
-    static let incomingFill = MsgrColor.surface2
+    // Incoming: left, the shared neutral fade (MSGR-27.12-IOS), the time beneath at the trailing edge.
+    static let incomingFill = MsgrColor.neutralFade
     static let incomingText = MsgrColor.text
     static let incomingTime = MsgrColor.muted
     /// The sender's name above an incoming bubble in a group (MSGR-6.3-IOS): accent, like the Edit and badge accents.
@@ -272,8 +272,9 @@ enum ConversationStyle {
     /// The More sheet's emoji buttons: at least 44 pt.
     static let reactionPickerCell = MsgrMetric.minHitTarget
 
-    /// The pinned banner at the top of the list: `surface` with `text`, the counter `muted`, at least 44 pt tall.
-    static let pinnedFill = MsgrColor.surface
+    /// The pinned banner at the top of the list: a tappable card on the shared neutral fade (MSGR-27.12-IOS; flat
+    /// `surface` while disabled) with `text`, the counter `muted`, at least 44 pt tall.
+    static let pinnedFill = MsgrNeutralFill(disabled: MsgrColor.surface)
     static let pinnedText = MsgrColor.text
     static let pinnedCounter = MsgrColor.muted
     static let pinnedIcon = MsgrColor.accent
@@ -289,7 +290,8 @@ enum ConversationStyle {
     static let requestDestructive = MsgrColor.warn
     static let requestCornerRadius = MsgrMetric.safetyNumberBannerCornerRadius
     static let requestPadding = MsgrMetric.safetyNumberBannerPadding
-    static let requestButtonFill = MsgrColor.surface
+    /// MSGR-27.12-IOS: the panel's secondary buttons on the shared neutral fade (flat `surface` while disabled).
+    static let requestButtonFill = MsgrNeutralFill(disabled: MsgrColor.surface)
 
     // MARK: Type
 

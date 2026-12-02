@@ -36,7 +36,7 @@ struct MyStoryCard: View {
             }
             .padding(.horizontal, StoriesStyle.cardHorizontalPadding)
             .padding(.vertical, StoriesStyle.cardVerticalPadding)
-            .msgrPressFill(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.cardRadius))
+            .msgrPressFill(StoriesStyle.cardFill, in: RoundedRectangle(cornerRadius: StoriesStyle.cardRadius))
             .contentShape(RoundedRectangle(cornerRadius: StoriesStyle.cardRadius))
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))

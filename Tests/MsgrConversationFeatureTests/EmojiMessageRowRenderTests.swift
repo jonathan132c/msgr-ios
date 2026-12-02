@@ -65,20 +65,26 @@ final class EmojiMessageRowRenderTests: XCTestCase {
                 let ink = try image.emojiBounds()
                 XCTAssertEqual(ink.height, regular.height, accuracy: 2, "\(direction) \(body) emoji ink height")
 
-                // Compare both interior padding samples to a swatch of the same size and gradient direction.
+                // Compare both interior padding samples to a swatch of the same size and gradient direction. The light
+                // incoming bubble's neutral fade starts within a few 1/255 steps of the light background
+                // (MSGR-27.12-IOS), so the bubble is found as anything more than 2/255 off it, and only its trailing
+                // (darker) padding is required to stand off the background.
                 let y = Int(ink.midY)
                 XCTAssertEqual(image.pixel(image.width / 2, y), backdrop, "\(direction) \(body) exterior")
-                let fill = try image.bounds(in: y ..< y + 1) { $0.distance(to: backdrop) > 5 }
+                let fill = try image.bounds(in: y ..< y + 1) { $0.distance(to: backdrop) > 2 }
                 let style = direction == .incoming
                     ? AnyShapeStyle(ConversationStyle.incomingFill) : AnyShapeStyle(ConversationStyle.outgoingFill)
                 let swatch = try Raster(Rectangle().fill(style).frame(
                     width: fill.width / Raster.scale, height: CGFloat(image.height) / Raster.scale
                 ))
-                for offset in [6, Int(fill.width) - 7] {
+                let trailing = Int(fill.width) - 7
+                for offset in [6, trailing] {
                     let actual = image.pixel(Int(fill.minX) + offset, y)
                     let expected = swatch.pixel(offset, y)
                     let label = "\(direction) \(body), padding at offset \(offset)"
-                    XCTAssertGreaterThan(actual.distance(to: backdrop), 5, label)
+                    if offset == trailing {
+                        XCTAssertGreaterThan(actual.distance(to: backdrop), 5, label)
+                    }
                     XCTAssertLessThanOrEqual(actual.distance(to: expected), 4, "\(label) \(actual) vs \(expected)")
                 }
             }
