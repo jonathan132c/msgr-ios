@@ -65,6 +65,27 @@ final class ConversationDraftUITests: XCTestCase {
         assertComposer(screen, doesNotContain: text, "reopening after the send")
     }
 
+    /// MSGR-4.31-IOS: rapid consecutive sends through the real field leave it empty after each one and once every
+    /// sent message is in the thread. Asserts the field's VALUE, never the Send button's visibility.
+    @MainActor
+    func testRapidSendsLeaveTheComposerEmptyAfterEachOne() {
+        let bodies = ["Rapid send one", "Rapid send two", "Rapid send three"]
+        let screen = ConversationScrollingScreen.open()
+        screen.showKeyboard()
+        for body in bodies {
+            screen.composer.typeText(body)
+            screen.app.buttons["conversation-send"].tap()
+            assertComposer(screen, doesNotContain: body, "sending \"\(body)\"")
+        }
+        for body in bodies {
+            let sent = screen.app.staticTexts.matching(NSPredicate(format: "label == %@", body)).firstMatch
+            XCTAssertTrue(sent.waitForExistence(timeout: UIWait.standard), "\"\(body)\" is not in the conversation")
+        }
+        for body in bodies {
+            assertComposer(screen, doesNotContain: body, "every sent message appeared")
+        }
+    }
+
     // MARK: - Helpers
 
     @MainActor

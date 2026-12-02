@@ -32,6 +32,9 @@ extension ConversationModel {
         var isRestoring = false
         /// Writes already queued: a later clear or save must follow them even if it matches `stored` now.
         var pendingWrites = 0
+        /// MSGR-4.31-IOS: what the last send cleared, so the field's stale re-commit of it is refused
+        /// (`ConversationModel+SendClear`); kept here for the class body's length limit, never stored.
+        var sendEcho: SendEcho?
     }
 
     /// The text that should survive the screen going away: the stashed draft while editing, else the composer's.
