@@ -1,8 +1,6 @@
+import CoreTransferable
 import Foundation
-#if os(iOS)
-    import CoreTransferable
-    import UniformTypeIdentifiers
-#endif
+import UniformTypeIdentifiers
 
 /// Keep the provider file open while ImageIO reads it. The provider can unlink its URL after the import returns.
 final class ChatBackgroundFile: Sendable {
@@ -29,12 +27,14 @@ final class ChatBackgroundFile: Sendable {
     }
 }
 
-#if os(iOS)
-    extension ChatBackgroundFile: Transferable {
-        static var transferRepresentation: some TransferRepresentation {
-            FileRepresentation(importedContentType: .image, shouldAttemptToOpenInPlace: true) { received in
-                try ChatBackgroundFile(opening: received.file)
-            }
+/// MSGR-29.3-IOS: never opened in place. An in-place file can be the provider's original outside this app's container,
+/// readable only inside a security scope this import never opens, which fails a valid pick; a copy is always the app's
+/// own file, and the open descriptor still outlives the provider's unlink. Built on every platform (PhotosPicker is
+/// iOS-only) so `swift test` drives this exact import through `NSItemProvider.loadTransferable`.
+extension ChatBackgroundFile: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(importedContentType: .image, shouldAttemptToOpenInPlace: false) { received in
+            try ChatBackgroundFile(opening: received.file)
         }
     }
-#endif
+}

@@ -100,7 +100,7 @@ enum BackupSetupStyle {
 
     // MARK: Acknowledgment
 
-    static let ackBackground = MsgrColor.warnSurface
+    static let ackBackground = MsgrColor.warnTint
     static let ackForeground = MsgrColor.warn
     static let ackPadding = MsgrMetric.backupAckPadding
     static let ackCornerRadius = MsgrMetric.backupAckCornerRadius

@@ -78,7 +78,7 @@ public enum ContactProfileStyle {
     // MARK: Block
 
     /// The full-width destructive button (Group info's Leave group fill and text).
-    public static let blockFill = MsgrColor.dangerSurface
+    public static let blockFill = MsgrColor.warnSoft
     public static let blockForeground = MsgrColor.warn
     public static let blockHeight = MsgrMetric.groupLeaveHeight
 

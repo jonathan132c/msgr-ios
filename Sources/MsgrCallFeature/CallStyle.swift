@@ -129,8 +129,8 @@ public enum CallStyle {
     public static let activeControlFill = MsgrColor.accentFade
     public static let activeControlForeground = MsgrColor.onAccent
     public static let iconSize = MsgrMetric.iconSize
-    /// The coral End button (the artboard's Leave: `#FFB199` on `#2A120A`).
-    public static let endFill = MsgrColor.warn
+    /// The End / Decline button: `onWarn` (white) on the shared warn fade (MSGR-27.8-IOS).
+    public static let endFill = MsgrColor.warnFade
     public static let endForeground = MsgrColor.onWarn
     public static let endPadding = MsgrMetric.callEndPadding
 

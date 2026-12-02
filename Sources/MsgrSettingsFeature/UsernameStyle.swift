@@ -86,7 +86,7 @@ enum UsernameStyle {
 
     // MARK: Warning
 
-    static let warningBackground = MsgrColor.warnSurface
+    static let warningBackground = MsgrColor.warnTint
     static let warningForeground = MsgrColor.warn
     static let warningPadding = MsgrMetric.usernameWarningPadding
     static let warningGap = MsgrMetric.usernameWarningGap

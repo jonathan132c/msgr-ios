@@ -12,7 +12,8 @@ final class CallStyleTests: XCTestCase {
         XCTAssertEqual(CallStyle.barFill, MsgrColor.surface)
         XCTAssertEqual(CallStyle.controlFill, MsgrColor.surface2)
         XCTAssertEqual(CallStyle.selfTileFill, MsgrColor.surface2)
-        XCTAssertEqual(CallStyle.endFill, MsgrColor.warn)
+        // MSGR-27.8-IOS: End / Decline is a destructive fill, so it takes the shared warn fade under white text.
+        XCTAssertEqual(CallStyle.endFill, MsgrColor.warnFade)
         XCTAssertEqual(CallStyle.endForeground, MsgrColor.onWarn)
         XCTAssertEqual(CallStyle.captionFill, MsgrColor.callCaption)
         XCTAssertNotEqual(MsgrColor.callBackground, MsgrColor.background, "the call backdrop is darker than the app's")
