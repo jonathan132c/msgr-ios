@@ -86,7 +86,7 @@ struct OnboardingView: View {
                         .frame(width: OnboardingStyle.minHitTarget, height: OnboardingStyle.minHitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .disabled(!model.canGoBack)
                 .accessibilityLabel(model.step == .profile ? "Back to username" : "Back to profile")
                 .accessibilityIdentifier("onboarding-back")
@@ -236,7 +236,7 @@ struct OnboardingView: View {
                         .frame(maxWidth: .infinity, minHeight: OnboardingStyle.buttonHeight)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .disabled(!model.canSkip)
                 .accessibilityIdentifier("onboarding-skip")
             }
@@ -252,13 +252,13 @@ struct OnboardingView: View {
                 .font(OnboardingStyle.font(OnboardingStyle.buttonFace, OnboardingStyle.bodySize))
                 .foregroundStyle(model.canAdvance ? OnboardingStyle.primaryText : OnboardingStyle.disabledText)
                 .frame(maxWidth: .infinity, minHeight: OnboardingStyle.buttonHeight)
-                .background(
+                .msgrPressFill(
                     OnboardingStyle.primaryBackground(isEnabled: model.canAdvance),
                     in: RoundedRectangle(cornerRadius: OnboardingStyle.buttonCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(!model.canAdvance)
         .accessibilityIdentifier("onboarding-next")
     }

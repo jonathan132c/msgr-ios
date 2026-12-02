@@ -42,12 +42,13 @@ struct StoryReplyBar: View {
                     Text(emoji)
                         .font(StoryViewerStyle.reactEmojiFont)
                         .frame(width: StoryViewerStyle.reactButtonSize, height: StoryViewerStyle.reactButtonSize)
-                        .background(
+                        .msgrPressFill(
                             StoryViewerStyle.reactButtonFill,
                             in: RoundedRectangle(cornerRadius: StoryViewerStyle.reactButtonRadius)
                         )
+                        .contentShape(RoundedRectangle(cornerRadius: StoryViewerStyle.reactButtonRadius))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityLabel(StoryViewerPresenter.reactLabel(emoji))
                 .accessibilityIdentifier("story-viewer-react-\(name)")
             }

@@ -71,7 +71,7 @@ public struct SharePickerView: View {
                 .frame(minWidth: SharePickerStyle.cancelMinSize, minHeight: SharePickerStyle.cancelMinSize)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
     }
 
     @ViewBuilder
@@ -132,11 +132,14 @@ private struct SharePickerRowView: View {
             }
             .padding(.horizontal, SharePickerStyle.rowSpacing)
             .frame(minHeight: max(SharePickerStyle.rowHeight, SharePickerStyle.rowMinHeight))
-            .background(SharePickerStyle.rowBackground)
-            .clipShape(RoundedRectangle(cornerRadius: SharePickerStyle.rowCornerRadius))
+            // The row's own rounded fill, grown 1 pt by the shared press style while held (MSGR-27.1-IOS).
+            .msgrPressFill(
+                SharePickerStyle.rowBackground,
+                in: RoundedRectangle(cornerRadius: SharePickerStyle.rowCornerRadius)
+            )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier("share-picker-row-\(row.id)")
         .accessibilityLabel(row.name)
     }

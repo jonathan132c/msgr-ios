@@ -34,8 +34,13 @@ final class RegistrationUITests: XCTestCase {
         field.typeText("+1791234567")
         XCTAssertFalse(app.buttons["registration-continue"].isEnabled)
         app.buttons["registration-country"].tap()
-        app.buttons["Switzerland +41"].tap()
-        XCTAssertEqual(field.value as? String, "+41 791 234 567")
+        let switzerland = app.buttons["Switzerland +41"]
+        XCTAssertTrue(switzerland.waitForExistence(timeout: UIWait.standard))
+        switzerland.tap()
+        let formatted = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %@", "+41 791 234 567"), object: field
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [formatted], timeout: UIWait.standard), .completed)
         XCTAssertTrue(app.buttons["registration-continue"].isEnabled)
     }
 

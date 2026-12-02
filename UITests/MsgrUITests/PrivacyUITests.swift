@@ -114,7 +114,7 @@ final class PrivacyUITests: XCTestCase {
         let seeNumber = Self.element("privacy-row-number-visibility", in: app).value as? String
         row.tap()
 
-        let nobody = app.buttons["Nobody"]
+        let nobody = app.buttons["msgr-alert-find-by-number-nobody"].firstMatch
         XCTAssertTrue(nobody.waitForExistence(timeout: UIWait.standard), "the chooser never opened")
         nobody.tap()
 
@@ -126,6 +126,24 @@ final class PrivacyUITests: XCTestCase {
             seeNumber,
             "Who can see my number changed"
         )
+    }
+
+    @MainActor
+    func testFindByNumberDialogKeepsCancelReachableAtTheLargestTextSize() {
+        let app = Self.openPrivacy(extra: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
+        let row = Self.element("privacy-row-find-by-number", in: app)
+        row.tap()
+        let choice = app.buttons["msgr-alert-find-by-number-nobody"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: UIWait.standard))
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.exists {
+            XCTAssertTrue(cancel.isHittable)
+        }
+        app.cancelDialog()
+        XCTAssertTrue(choice.waitForNonExistence(timeout: UIWait.standard))
+        XCTAssertEqual(row.value as? String, "Choose…")
     }
 
     // MARK: - Default timer (MSGR-5.3-IOS)
@@ -177,8 +195,10 @@ final class PrivacyUITests: XCTestCase {
     // MARK: - Helpers
 
     @MainActor
-    private static func openPrivacy() -> XCUIApplication {
-        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"])
+    private static func openPrivacy(extra: [String] = []) -> XCUIApplication {
+        let app = MsgrLaunch.app(arguments: [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty",
+        ] + extra)
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]

@@ -1,3 +1,4 @@
+import MsgrDesign
 import SwiftUI
 #if canImport(UIKit)
     import UIKit
@@ -20,13 +21,14 @@ import SwiftUI
                 Button(action: perform) {
                     Color.clear.frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityLabel(label).accessibilityIdentifier(identifier)
+                .buttonStyle(MsgrPressStyle()).accessibilityLabel(label).accessibilityIdentifier(identifier)
             #endif
         }
     }
 
     #if canImport(UIKit)
-        /// A clear UIKit button: as a real view above the shell it alone receives its touch.
+        /// A clear UIKit button: as a real view above the shell it alone receives its touch. Its press paints the
+        /// shared outline (MSGR-27.1-IOS) through `MsgrNativePressPaint`, driven by the control's own touch events.
         private struct UITestProbeButton: UIViewRepresentable {
             let label: String
             let identifier: String
@@ -38,7 +40,16 @@ import SwiftUI
 
             func makeUIView(context: Context) -> UIButton {
                 let button = UIButton(type: .custom)
-                button.addTarget(context.coordinator, action: #selector(Coordinator.tapped), for: .touchUpInside)
+                let coordinator = context.coordinator
+                coordinator.paint = MsgrNativePressPaint.attached(to: button, identifier: identifier)
+                button.addTarget(coordinator, action: #selector(Coordinator.tapped), for: .touchUpInside)
+                button.addTarget(
+                    coordinator, action: #selector(Coordinator.pressed), for: [.touchDown, .touchDragEnter]
+                )
+                button.addTarget(
+                    coordinator, action: #selector(Coordinator.released),
+                    for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit]
+                )
                 return button
             }
 
@@ -51,9 +62,18 @@ import SwiftUI
             @MainActor
             final class Coordinator: NSObject {
                 var perform: () -> Void = {}
+                weak var paint: MsgrNativePressPaint?
 
                 @objc func tapped() {
                     perform()
+                }
+
+                @objc func pressed() {
+                    paint?.isPressed = true
+                }
+
+                @objc func released() {
+                    paint?.isPressed = false
                 }
             }
         }

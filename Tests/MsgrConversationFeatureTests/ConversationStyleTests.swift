@@ -23,6 +23,59 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(resolved.opacity, opacity, accuracy: 0.001, "\(role) opacity", file: file, line: line)
     }
 
+    /// WCAG 2.x contrast of two resolved, opaque colours.
+    private func contrast(_ first: Color.Resolved, _ second: Color.Resolved) -> Double {
+        func luminance(_ color: Color.Resolved) -> Double {
+            let linear = [color.red, color.green, color.blue].map { channel -> Double in
+                let value = Double(channel)
+                return value <= 0.039_28 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+        }
+        let (lighter, darker) = (max(luminance(first), luminance(second)), min(luminance(first), luminance(second)))
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    /// MSGR-27.1-IOS: a ghost control's held fill must differ from its host, in both themes. Dark `raised` equals
+    /// `surface2`, so the blocked line's Unblock and the controls inside an incoming bubble (the voice speed chip, a
+    /// file row, Retry) hold `surface2PressFill`; inside an outgoing bubble they hold `accentPressFill`.
+    func testTheHeldFillShowsOnSurface2Hosts() {
+        XCTAssertEqual(ConversationStyle.surface2PressFill, MsgrColor.border)
+        assertColor(ConversationStyle.surface2PressFill, 0x2A3338, "surface2 press fill")
+        XCTAssertEqual(ConversationStyle.bubblePressFill(outgoing: false), ConversationStyle.surface2PressFill)
+        XCTAssertEqual(ConversationStyle.bubblePressFill(outgoing: true), MsgrColor.accentPressFill)
+        for scheme in [ColorScheme.dark, .light] {
+            let environment = MsgrAppearance.environment(scheme)
+            let held = (ConversationStyle.bubblePressFill(outgoing: false) ?? MsgrColor.raised).resolve(in: environment)
+            for (role, host) in [
+                ("request panel", ConversationStyle.requestFill), ("incoming bubble", ConversationStyle.incomingFill),
+                ("surface2", MsgrColor.surface2), ("raised", MsgrColor.raised),
+            ] {
+                XCTAssertNotEqual(held, host.resolve(in: environment), "\(role) \(scheme)")
+            }
+            let outgoingHeld = (ConversationStyle.bubblePressFill(outgoing: true) ?? MsgrColor.raised)
+                .resolve(in: environment)
+            for (role, end) in [("accent1", MsgrColor.accent1), ("accent2", MsgrColor.accent2)] {
+                XCTAssertNotEqual(outgoingHeld, end.resolve(in: environment), "outgoing \(role) \(scheme)")
+            }
+        }
+    }
+
+    /// MSGR-27.1-IOS: a held control inside an outgoing bubble keeps its `onAccent` label (and an `onAccentMuted` meta
+    /// line) legible on the held fill, at least 4.5:1 in both themes. Dark `raised` under dark `onAccent` was ~1.15:1.
+    func testTheOutgoingHeldFillKeepsOnAccentTextLegible() {
+        for scheme in [ColorScheme.dark, .light] {
+            let environment = MsgrAppearance.environment(scheme)
+            let held = (ConversationStyle.bubblePressFill(outgoing: true) ?? MsgrColor.raised).resolve(in: environment)
+            for (role, ink) in [
+                ("outgoingText", ConversationStyle.outgoingText), ("outgoingStatus", ConversationStyle.outgoingStatus),
+            ] {
+                let ratio = contrast(held, ink.resolve(in: environment))
+                XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(role) on the outgoing held fill, \(scheme): \(ratio)")
+            }
+        }
+    }
+
     func testIncomingBubblesAreSurface2WithMutedTimes() {
         assertColor(ConversationStyle.incomingFill, 0x1F262A, "incomingFill")
         assertColor(ConversationStyle.incomingText, 0xEEF1EC, "incomingText")

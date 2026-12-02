@@ -118,8 +118,8 @@ enum StoryComposerStyle {
     }
 
     /// The selected segment's fill (`raised`); the others have none.
-    static func segmentFill(selected: Bool) -> Color {
-        selected ? raised : .clear
+    static func segmentFill(selected: Bool) -> Color? {
+        selected ? raised : nil
     }
 
     /// The Photo / Video canvas behind the media (the viewer's stage, so a letterboxed photo reads like a story).

@@ -91,7 +91,7 @@ public struct FindContactsView: View {
             .frame(minHeight: ChatListStyle.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityLabel("\(mark). Contact name, \(contact.displayName)")
         .accessibilityValue(verificationValue)
         .accessibilityIdentifier("find-contacts-row")
@@ -107,10 +107,10 @@ public struct FindContactsView: View {
                 .font(ChatListStyle.bodySemiBoldFont)
                 .foregroundStyle(ChatListStyle.selectedChipText)
                 .frame(maxWidth: .infinity, minHeight: ChatListStyle.minHitTarget)
-                .background(ChatListStyle.selectedChipFill, in: Capsule())
+                .msgrPressFill(ChatListStyle.selectedChipFill, in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier(identifier)
     }
 }

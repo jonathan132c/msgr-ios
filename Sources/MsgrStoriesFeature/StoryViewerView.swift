@@ -63,10 +63,12 @@ public struct StoryViewerView: View {
                     pendingLink = nil
                     model.openLink(prompted)
                 }
+                .accessibilityIdentifier("msgr-alert-open-story-link")
                 Button(StoryViewerPresenter.cancel, role: .cancel) {
                     pendingLink = nil
                     model.setConfirmingLink(false)
                 }
+                .accessibilityIdentifier("msgr-alert-cancel")
             }
             .onChange(of: systemReduceMotion, initial: true) { _, system in
                 model.reducesMotion = StoryViewerMotion.isReduced(system: system)
@@ -191,7 +193,7 @@ struct StoryViewerHeader: View {
             ) { model.togglePause() }
             // MSGR-23.17-IOS: your own stories have no chat to go to.
             if !model.isOwn {
-                Menu {
+                MsgrPressMenu {
                     Button(StoryViewerPresenter.goToChat) { model.goToChat() }
                         .accessibilityIdentifier("story-viewer-go-to-chat")
                 } label: {
@@ -217,7 +219,7 @@ struct StoryViewerHeader: View {
         Button(action: action) {
             icon(symbol, size: size)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
     }

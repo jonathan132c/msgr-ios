@@ -75,7 +75,7 @@ public struct ChatFoldersView: View {
                     .frame(width: ChatListStyle.minHitTarget, height: ChatListStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(ChatFoldersPresenter.backLabel)
             .accessibilityIdentifier("folders-back")
             Text(ChatFoldersPresenter.title)
@@ -197,6 +197,10 @@ public struct ChatFoldersView: View {
             }
             .foregroundStyle(ChatListStyle.foldersCreateText)
             .frame(maxWidth: .infinity, minHeight: ChatListStyle.foldersCreateHeight)
+            .msgrPressFill(
+                in: RoundedRectangle(cornerRadius: ChatListStyle.foldersCreateCornerRadius, style: .continuous),
+                traceID: "folders-create"
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: ChatListStyle.foldersCreateCornerRadius, style: .continuous)
                     .strokeBorder(
@@ -209,7 +213,7 @@ public struct ChatFoldersView: View {
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier("folders-create")
     }
 }
@@ -348,7 +352,7 @@ private struct UserFolderRow: View {
                     .frame(width: ChatListStyle.minHitTarget, height: ChatListStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(ChatFoldersPresenter.editLabel(folder))
             .accessibilityIdentifier("folders-edit-\(folder.name)")
             Button(action: onDelete) {
@@ -360,7 +364,7 @@ private struct UserFolderRow: View {
                     .frame(width: ChatListStyle.minHitTarget, height: ChatListStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(ChatFoldersPresenter.deleteLabel(folder))
             .accessibilityIdentifier("folders-delete-\(folder.name)")
         }

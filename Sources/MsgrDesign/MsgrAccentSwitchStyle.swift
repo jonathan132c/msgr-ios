@@ -46,7 +46,7 @@ public struct MsgrAccentSwitchStyle: ToggleStyle, Sendable {
             } label: {
                 Self.track(isOn: configuration.isOn)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .frame(width: Self.switchSize.width, height: Self.switchSize.height)
             .contentShape(Rectangle())
         }
@@ -58,9 +58,9 @@ public struct MsgrAccentSwitchStyle: ToggleStyle, Sendable {
     }
 
     private static func track(isOn: Bool) -> some View {
-        Capsule()
-            .fill(trackFill(isOn: isOn))
+        Color.clear
             .frame(width: switchSize.width, height: switchSize.height)
+            .msgrPressFill(trackFill(isOn: isOn), in: Capsule())
             .overlay(alignment: isOn ? .trailing : .leading) {
                 Circle()
                     .fill(isOn ? onKnob : offKnob)

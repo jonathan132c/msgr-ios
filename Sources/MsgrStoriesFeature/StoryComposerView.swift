@@ -84,7 +84,9 @@ public struct StoryComposerView: View {
         }
         .alert(StoryComposerPresenter.discardTitle, isPresented: $model.isConfirmingDiscard) {
             Button(StoryComposerPresenter.discard, role: .destructive) { model.discard() }
+                .accessibilityIdentifier("msgr-alert-story-discard")
             Button(StoryComposerPresenter.keepEditing, role: .cancel) { model.keepEditing() }
+                .accessibilityIdentifier("msgr-alert-story-keep")
         }
         // MSGR-11.174-IOS, known gap: a SwiftUI alert is a system-presented controller that no SecureContainer can
         // host, so the Add link field (pre-filled with the story's link) is NOT covered by Block screenshots; only
@@ -94,7 +96,9 @@ public struct StoryComposerView: View {
                 .storyComposerURLEntry()
                 .accessibilityIdentifier("story-composer-link-field")
             Button(StoryComposerPresenter.linkAdd) { model.submitLink(linkDraft) }
+                .accessibilityIdentifier("msgr-alert-story-link-add")
             Button(StoryComposerPresenter.cancel, role: .cancel) {}
+                .accessibilityIdentifier("msgr-alert-story-link-cancel")
         }
     }
 
@@ -122,7 +126,7 @@ public struct StoryComposerView: View {
                     .frame(width: StoryComposerStyle.Metric.cancelSize, height: StoryComposerStyle.Metric.cancelSize)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(StoryComposerPresenter.cancel)
             .accessibilityIdentifier("story-composer-cancel")
             Spacer(minLength: 0)
@@ -158,7 +162,7 @@ public struct StoryComposerView: View {
                 .foregroundStyle(StoryComposerStyle.segmentForeground(selected: selected))
                 .padding(.vertical, StoryComposerStyle.Metric.segmentVerticalPadding)
                 .padding(.horizontal, StoryComposerStyle.Metric.segmentHorizontalPadding)
-                .background(
+                .msgrPressFill(
                     StoryComposerStyle.segmentFill(selected: selected),
                     in: RoundedRectangle(cornerRadius: StoryComposerStyle.Metric.segmentRadius)
                 )
@@ -166,7 +170,7 @@ public struct StoryComposerView: View {
                 .frame(minHeight: StoryComposerStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(StoryComposerPresenter.tabTitle(tab))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(StoryComposerPresenter.tabIdentifier(tab))
@@ -209,13 +213,13 @@ public struct StoryComposerView: View {
             .foregroundStyle(StoryComposerStyle.onAccent)
             .padding(.horizontal, StoryComposerStyle.Metric.postPadding)
             .frame(minHeight: StoryComposerStyle.Metric.postHeight)
-            .background(
+            .msgrPressFill(
                 StoryComposerStyle.accentFill,
                 in: RoundedRectangle(cornerRadius: StoryComposerStyle.Metric.postRadius)
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(!model.canPost)
         .opacity(model.canPost ? 1 : StoryComposerStyle.Metric.postDisabledOpacity)
         .accessibilityLabel(StoryComposerPresenter.postButtonLabel(isPosting: model.isPosting))

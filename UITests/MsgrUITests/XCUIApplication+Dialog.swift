@@ -6,11 +6,18 @@ extension XCUIApplication {
     /// never reaches the hierarchy); earlier runtimes show a tappable "Cancel" button. The nightly runs iOS 26.2
     /// while `make uitest` runs the iOS 17 floor, so every dialog cancel goes through here.
     func cancelDialog() {
-        let cancel = buttons["Cancel"]
+        let cancel = buttons["Cancel"].firstMatch
         if cancel.exists {
             cancel.tap()
         } else {
-            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            let popover = popovers.firstMatch
+            XCTAssertTrue(popover.waitForExistence(timeout: UIWait.standard))
+            let panel = popover.frame
+            let leadingMargin = panel.minX - frame.minX
+            let offset = leadingMargin > 1
+                ? CGVector(dx: leadingMargin / 2, dy: panel.midY - frame.minY)
+                : CGVector(dx: panel.midX - frame.minX, dy: panel.minY - frame.minY - 1)
+            coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
         }
     }
 }

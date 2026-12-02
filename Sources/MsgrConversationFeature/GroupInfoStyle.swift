@@ -20,6 +20,12 @@ public enum GroupInfoStyle {
     public static let backIconSize = MsgrMetric.iconSize
     /// The Edit button's text (the flat accent, weight 600).
     public static let editForeground = MsgrColor.accent
+
+    /// Save's text: the accent while enabled, muted while disabled (`MsgrPressStyle` neither tints nor dims).
+    public static func editActionForeground(isEnabled: Bool) -> Color {
+        isEnabled ? editForeground : MsgrColor.muted
+    }
+
     public static let editPadding = MsgrMetric.groupEditPadding
     /// MSGR-27.7-IOS: the invite-link and Admin approval switches are the shared accent-fade switch.
     public static let switchStyle = MsgrAccentSwitchStyle()

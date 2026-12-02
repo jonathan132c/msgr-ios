@@ -35,10 +35,10 @@ struct RequestPanelView: View {
                         .font(ConversationStyle.systemActionFont)
                         .foregroundStyle(ConversationStyle.sendForeground)
                         .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
-                        .background(ConversationStyle.sendFill, in: buttonShape)
+                        .msgrPressFill(ConversationStyle.sendFill, in: buttonShape)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityIdentifier("conversation-request-accept")
             }
         }
@@ -66,13 +66,13 @@ struct RequestPanelView: View {
                 .font(ConversationStyle.systemActionFont)
                 .foregroundStyle(destructive ? ConversationStyle.requestDestructive : ConversationStyle.requestText)
                 .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
-                .background(
+                .msgrPressFill(
                     ConversationStyle.requestButtonFill,
                     in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier(identifier)
     }
 }
@@ -98,7 +98,7 @@ struct BlockedLineView: View {
                     .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(raised: ConversationStyle.surface2PressFill))
             .accessibilityIdentifier("conversation-unblock")
         }
         .frame(maxWidth: .infinity)

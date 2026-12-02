@@ -1,3 +1,4 @@
+import MsgrDesign
 import SwiftUI
 #if os(iOS)
     import PhotosUI
@@ -48,6 +49,7 @@ struct ChatBackgroundFlow: ViewModifier {
                         pickerLabel("Cancel")
                     }
                 }
+                .buttonStyle(MsgrPressStyle())
             }
             .onChange(of: pickedItem) { _, item in
                 guard let item else { return }

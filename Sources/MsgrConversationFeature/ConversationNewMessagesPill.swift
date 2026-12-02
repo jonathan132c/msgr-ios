@@ -1,3 +1,4 @@
+import MsgrDesign
 import SwiftUI
 
 /// MSGR-21.5-IOS: the "N new messages" pill centred above the composer while messages arrive during a read of
@@ -15,10 +16,10 @@ struct ConversationNewMessagesPill: View {
                 .lineLimit(1)
                 .padding(.horizontal, ConversationStyle.newMessagesHorizontalPadding)
                 .frame(minHeight: ConversationStyle.newMessagesHeight)
-                .background(Capsule().fill(ConversationStyle.newMessagesFill))
+                .msgrPressFill(ConversationStyle.newMessagesFill, in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(text)
         .accessibilityIdentifier("conversation-new-messages")
     }

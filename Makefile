@@ -1,6 +1,6 @@
 .PHONY: build test lint lint-selftest format format-check format-portability no-direct-launch nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
 	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check \
-	extension-check archive-check archive-run
+	extension-check archive-check archive-run press-style-check
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -206,6 +206,13 @@ gate-checks:
 	@$(MAKE) --no-print-directory no-direct-launch
 	@$(MAKE) --no-print-directory nightly-check
 	@$(MAKE) --no-print-directory plist-check
+	@$(MAKE) --no-print-directory press-style-check
+
+# MSGR-27.1-IOS: every Button in App + Sources draws MsgrPressStyle (or is a native menu / dialog action);
+# the self-test proves the audit goes red on an unstyled or plain button.
+press-style-check:
+	python3 scripts/press_style_audit.py --self-test
+	python3 scripts/press_style_audit.py
 
 gate: build test
 	@$(MAKE) --no-print-directory gate-checks

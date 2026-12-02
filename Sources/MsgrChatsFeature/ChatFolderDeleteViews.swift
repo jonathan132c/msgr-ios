@@ -19,11 +19,14 @@ struct DeleteFolderSheet: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            ChatListStyle.foldersSheetScrim
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { onCancel() }
-                .accessibilityHidden(true)
+            Button(action: onCancel) {
+                MsgrColor.transparent
+                    .msgrPressFill(ChatListStyle.foldersSheetScrim, in: Rectangle())
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: ChatListStyle.foldersSheetGap) {
                 Text(ChatFoldersPresenter.confirmTitle(folder.name))
                     .font(ChatListStyle.foldersSheetTitleFont)
@@ -88,13 +91,13 @@ private struct SheetButton: View {
                 .font(ChatListStyle.bodySemiBoldFont)
                 .foregroundStyle(text)
                 .frame(maxWidth: .infinity, minHeight: ChatListStyle.foldersSheetButtonHeight)
-                .background(
+                .msgrPressFill(
                     fill,
                     in: RoundedRectangle(cornerRadius: ChatListStyle.foldersSheetButtonCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier(identifier)
     }
 }
@@ -124,7 +127,7 @@ struct FolderUndoToast: View {
                     .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(MsgrPressStyle(raised: ChatListStyle.surface2PressFill))
             .accessibilityIdentifier("folders-undo")
         }
         .padding(.leading, ChatListStyle.foldersToastLeading)

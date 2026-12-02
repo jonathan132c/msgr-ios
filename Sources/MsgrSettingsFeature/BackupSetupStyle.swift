@@ -86,8 +86,8 @@ enum BackupSetupStyle {
     static let tierDetailSize = MsgrMetric.captionSize
     static let tierDetailForeground = MsgrColor.muted
 
-    static func tierFill(selected: Bool) -> Color {
-        selected ? MsgrColor.timerSelectedFill : MsgrColor.transparent
+    static func tierFill(selected: Bool) -> Color? {
+        selected ? MsgrColor.timerSelectedFill : nil
     }
 
     static func tierBorder(selected: Bool) -> Color {

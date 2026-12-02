@@ -154,17 +154,18 @@ final class StoryComposerUITests: XCTestCase {
         screen.cancel.tap()
         let dialog = screen.app.alerts["Discard this story?"]
         XCTAssertTrue(dialog.waitForExistence(timeout: UIWait.standard))
-        XCTAssertTrue(dialog.buttons["Discard"].exists)
-        XCTAssertTrue(dialog.buttons["Keep editing"].exists)
+        XCTAssertTrue(dialog.staticTexts["Discard this story?"].exists)
+        XCTAssertTrue(dialog.buttons["Discard"].firstMatch.exists)
+        XCTAssertTrue(dialog.buttons["Keep editing"].firstMatch.exists)
 
-        dialog.buttons["Keep editing"].tap()
+        dialog.buttons["Keep editing"].firstMatch.tap()
         XCTAssertTrue(dialog.waitForNonExistence(timeout: UIWait.standard))
         XCTAssertTrue(screen.post.exists, "back in the composer")
         screen.expectFieldText("Moving day")
 
         screen.cancel.tap()
         XCTAssertTrue(dialog.waitForExistence(timeout: UIWait.standard))
-        dialog.buttons["Discard"].tap()
+        dialog.buttons["Discard"].firstMatch.tap()
         screen.expectClosed()
         screen.expectLabel(screen.element("stories-probe-posted"), "none")
     }
@@ -180,8 +181,10 @@ struct StoryComposerScreen {
 
     /// Launches registered with the Stories fixture on the Stories tab; `postOutcome` scripts the recorder and
     /// `media` (MSGR-23.9-IOS) the fixture the pick button picks instead of the system picker.
-    static func openStoriesTab(postOutcome: String? = nil, media: String? = nil) -> XCUIApplication {
-        var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-stories"]
+    static func openStoriesTab(
+        postOutcome: String? = nil, media: String? = nil, arguments: [String] = []
+    ) -> XCUIApplication {
+        var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-stories"] + arguments
         if let postOutcome {
             arguments += ["-msgr-ui-test-story-post", postOutcome]
         }

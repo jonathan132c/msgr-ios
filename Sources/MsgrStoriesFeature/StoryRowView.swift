@@ -1,3 +1,4 @@
+import MsgrDesign
 import SwiftUI
 
 /// One Stories row: a tap opens the full-screen story viewer at the row's first unviewed story (MSGR-23.12-IOS).
@@ -20,7 +21,7 @@ struct StoryRowView: View {
             .padding(.horizontal, StoriesStyle.screenPadding)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .opacity(row.isViewed ? StoriesStyle.viewedOpacity : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.accessibilityLabel)

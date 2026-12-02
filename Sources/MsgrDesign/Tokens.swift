@@ -8,13 +8,13 @@ import SwiftUI
 /// design/msgr/*.dc.html artboards.
 /// The call and story stages, scrims, shadows, and wire-carried text-story colors are appearance-independent.
 ///
-/// MSGR-27.7-IOS: the accent family is the blue of design/msgr/DesignSystem.dc.html's theme root (both variants);
-/// accent-filled surfaces draw the shared `accentFade` (Tokens+Accent.swift), the flat `accent` drives text, icons,
-/// links, rings, the active tab, focus outlines and the 4 pt-or-thinner progress bars.
+/// MSGR-27.7-IOS: the accent family follows DesignSystem.dc.html. Filled surfaces use `accentFade`, while text,
+/// icons, links, rings, the active tab, focus outlines and progress bars up to 4 pt use the flat `accent`.
 public enum MsgrColor {
     public static let background = Color(lightHex: 0xF6F7F4, darkHex: 0x0F1315)
     public static let surface = Color(lightHex: 0xFFFFFF, darkHex: 0x171C1F)
     public static let surface2 = Color(lightHex: 0xEBEEE9, darkHex: 0x1F262A)
+    public static let raised = Color(lightHex: 0xE9ECE6, darkHex: 0x1F262A) // DesignSystem.dc.html `--raised`
     public static let border = Color(lightHex: 0xD5DBD6, darkHex: 0x2A3338)
     public static let text = Color(lightHex: 0x0F1315, darkHex: 0xEEF1EC)
     public static let muted = Color(lightHex: 0x5C6767, darkHex: 0x9BA7A6)
@@ -33,6 +33,9 @@ public enum MsgrColor {
     public static let warn = Color(lightHex: 0xB23B1A, darkHex: 0xFFB199)
     /// Meta text on the fade, e.g. the sent bubble's status line (`--on-accent-muted`, `#0E2A47` in both themes).
     public static let onAccentMuted = Color(lightHex: 0x0E2A47, darkHex: 0x0E2A47)
+    /// MSGR-27.1-IOS: the held fill of a ghost control in a sent bubble: light `raised`, dark the flat `accent` (dark
+    /// `raised` under `onAccent` is ~1.15:1); `onAccent` / `onAccentMuted` stay ≥ 4.5:1, distinct from both fade ends.
+    public static let accentPressFill = Color(lightHex: 0xE9ECE6, darkHex: 0x7DBDF8)
     /// The quoted-reply block inside an outgoing bubble (and its link-preview card): a white veil over the fade, 20 %
     /// light / 16 % dark. MSGR-27.7-IOS: the text on the fade is now dark navy, so the block LIGHTENS the fade (the
     /// former `onAccent` tint darkened it under white light-mode text); `onAccent` quote text and the `onAccentMuted`

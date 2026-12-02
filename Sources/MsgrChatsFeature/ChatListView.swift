@@ -19,9 +19,9 @@ import SwiftUI
 /// MSGR-4.18-IOS) and `onCamera` (no behavior is specified yet) default to no-ops.
 ///
 /// MSGR-4.16-IOS (design/msgr/FolderMenu.dc.html): holding a USER folder chip for 0.5 s — or VoiceOver's
-/// "Folder options" action on it — opens `FolderChipMenu` below it; All and Unread have neither. The held chip
-/// scales to 0.94, an impact haptic fires as the menu opens, and the press that opened it never also selects the chip
-/// (a chip's tap does nothing while a menu is open). Edit folder and Reorder folders call `onEditFolders`; Delete
+/// "Folder options" action on it — opens `FolderChipMenu` below it. All and Unread have no options menu.
+/// Chips use the shared press fill. The menu opens with an impact haptic and consumes the selecting tap.
+/// Edit folder and Reorder folders call `onEditFolders`; Delete
 /// folder raises the same `DeleteFolderSheet` through `FolderStore`, whose confirmation deletes with the toast
 /// `Deleted "<name>". Chats kept in All.` shown here with Undo for the store's undo window.
 public struct ChatListView: View {
@@ -109,10 +109,12 @@ public struct ChatListView: View {
                 Button(action: onCamera) {
                     HeaderIcon(systemName: "camera")
                 }
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityLabel("Camera")
                 .accessibilityIdentifier("chats-camera")
-                Menu {
+                MsgrPressMenu(paintsLabel: false) {
                     Button("New folder") { showsNewFolder = true }
+                        .accessibilityIdentifier("msgr-menu-new-folder")
                         .disabled(model == nil)
                 } label: {
                     HeaderIcon(systemName: "ellipsis")
@@ -195,6 +197,7 @@ public struct ChatListView: View {
                         .frame(width: ChatListStyle.smallIconSize, height: ChatListStyle.smallIconSize)
                         .foregroundStyle(ChatListStyle.editFoldersForeground)
                         .frame(width: ChatListStyle.chipHeight, height: ChatListStyle.chipHeight)
+                        .msgrPressFill(in: Circle(), traceID: "chip-edit-folders")
                         .overlay(
                             Circle().strokeBorder(
                                 ChatListStyle.chipBorder,
@@ -207,7 +210,7 @@ public struct ChatListView: View {
                         .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .disabled(model == nil)
                 .accessibilityLabel("Edit folders")
                 .accessibilityIdentifier("chip-edit-folders")
@@ -263,13 +266,13 @@ public struct ChatListView: View {
                 .frame(width: ChatListStyle.fabIconSize, height: ChatListStyle.fabIconSize)
                 .foregroundStyle(ChatListStyle.fabForeground)
                 .frame(width: ChatListStyle.fabSize, height: ChatListStyle.fabSize)
-                .background(
+                .msgrPressFill(
                     ChatListStyle.fabFill,
                     in: RoundedRectangle(cornerRadius: ChatListStyle.fabCornerRadius, style: .continuous)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: ChatListStyle.fabCornerRadius, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel("New message")
         .accessibilityIdentifier("chats-new-message")
     }
@@ -286,7 +289,7 @@ private struct HeaderIcon: View {
             .frame(width: ChatListStyle.iconSize, height: ChatListStyle.iconSize)
             .foregroundStyle(ChatListStyle.headerButtonForeground)
             .frame(width: ChatListStyle.headerButtonSize, height: ChatListStyle.headerButtonSize)
-            .background(
+            .msgrPressFill(
                 ChatListStyle.headerButtonBackground,
                 in: RoundedRectangle(cornerRadius: ChatListStyle.headerButtonCornerRadius, style: .continuous)
             )
@@ -330,13 +333,13 @@ private struct MessageRequestRow: View {
             }
             .padding(.horizontal, ChatListStyle.requestRowPadding)
             .frame(minHeight: ChatListStyle.requestRowHeight)
-            .background(
+            .msgrPressFill(
                 ChatListStyle.requestBackground,
                 in: RoundedRectangle(cornerRadius: ChatListStyle.requestCornerRadius, style: .continuous)
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
             "\(ChatRowPresenter.requestTitle(count: count)), \(ChatRowPresenter.requestSubtitle)"

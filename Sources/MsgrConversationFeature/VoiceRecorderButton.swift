@@ -9,6 +9,7 @@ import SwiftUI
 /// like Send.
 struct VoiceRecorderButton: View {
     @Bindable var model: ConversationModel
+    @GestureState private var isHolding = false
 
     /// How far up the finger must slide to lock the recording.
     static let lockDistance = ConversationStyle.minHitTarget * 1.5
@@ -31,8 +32,12 @@ struct VoiceRecorderButton: View {
 
     private var holdToRecord: some View {
         glyph(model.recording == .recording ? "mic.fill" : "mic")
+            .msgrPressFill(ConversationStyle.sendFill, in: fillShape, isPressed: isHolding)
             .gesture(
                 DragGesture(minimumDistance: 0)
+                    .updating($isHolding) { _, isHolding, _ in
+                        isHolding = true
+                    }
                     .onChanged { value in
                         if model.recording == .idle {
                             model.beginRecording()
@@ -67,8 +72,9 @@ struct VoiceRecorderButton: View {
     ) -> some View {
         Button(action: action) {
             glyph(systemName)
+                .msgrPressFill(ConversationStyle.sendFill, in: fillShape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
@@ -80,11 +86,11 @@ struct VoiceRecorderButton: View {
             .frame(width: ConversationStyle.iconSize, height: ConversationStyle.iconSize)
             .foregroundStyle(ConversationStyle.sendForeground)
             .frame(width: ConversationStyle.sendButtonSize, height: ConversationStyle.sendButtonSize)
-            .background(
-                ConversationStyle.sendFill,
-                in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
-            )
             .contentShape(Rectangle())
+    }
+
+    private var fillShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
     }
 }
 

@@ -37,7 +37,7 @@ struct ViewOnceViewer: View {
                         .frame(width: ConversationStyle.minHitTarget, height: ConversationStyle.minHitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel("Close")
                 .accessibilityIdentifier("view-once-close")
                 .padding(ConversationStyle.composerHorizontalPadding)

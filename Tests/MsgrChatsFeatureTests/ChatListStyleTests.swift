@@ -71,7 +71,6 @@ final class ChatListStyleTests: XCTestCase {
     /// MSGR-4.16-IOS: the folder chip menu's values (design/msgr/FolderMenu.dc.html) and the ticket's press timings.
     func testTheFolderChipMenuMatchesTheArtboard() {
         XCTAssertEqual(ChatListStyle.folderLongPressDuration, 0.5)
-        XCTAssertEqual(ChatListStyle.folderChipPressedScale, 0.94)
         XCTAssertEqual(ChatListStyle.folderChipRingWidth, 4)
         XCTAssertEqual(ChatListStyle.folderMenuWidth, 232)
         XCTAssertEqual(ChatListStyle.folderMenuCornerRadius, 20)
@@ -97,6 +96,22 @@ final class ChatListStyleTests: XCTestCase {
         assertOpacity(ChatListStyle.folderChipRing, 0.45, "chip ring")
         assertColor(ChatListStyle.folderMenuShadow, 0x000000, "menu shadow")
         assertOpacity(ChatListStyle.folderMenuShadow, 0.6, "menu shadow")
+    }
+
+    /// MSGR-27.1-IOS: dark `raised` equals `surface2`, so a press on the folder menu card or the Undo toast would paint
+    /// the card's own colour; those buttons hold `surface2PressFill`, which differs from both hosts in both themes.
+    func testTheHeldFillShowsOnSurface2Hosts() {
+        XCTAssertEqual(ChatListStyle.surface2PressFill, MsgrColor.border)
+        assertColor(ChatListStyle.surface2PressFill, 0x2A3338, "surface2 press fill")
+        for scheme in [ColorScheme.dark, .light] {
+            let environment = MsgrAppearance.environment(scheme)
+            let fill = ChatListStyle.surface2PressFill.resolve(in: environment)
+            for (role, host) in [
+                ("menu card", ChatListStyle.folderMenuBackground), ("Undo toast", ChatListStyle.foldersToastFill),
+            ] {
+                XCTAssertNotEqual(fill, host.resolve(in: environment), "\(role) \(scheme)")
+            }
+        }
     }
 
     private func assertOpacity(_ color: Color, _ opacity: Float, _ role: String, line: UInt = #line) {

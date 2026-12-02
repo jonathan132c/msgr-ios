@@ -69,7 +69,7 @@ public struct MessageRequestsView: View {
                     .frame(width: ChatListStyle.minHitTarget, height: ChatListStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel("Back to chats")
             .accessibilityIdentifier("message-requests-back")
             Text("Message requests")

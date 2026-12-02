@@ -1,4 +1,5 @@
 #if DEBUG
+    import MsgrDesign
     import MsgrSettingsFeature
     import SwiftUI
 
@@ -20,7 +21,7 @@
                 } label: {
                     target
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel("Scan fixture linking code")
                 .accessibilityIdentifier(Self.scanIdentifier)
                 Button {
@@ -28,7 +29,7 @@
                 } label: {
                     target
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel("Finish history transfer")
                 .accessibilityIdentifier(Self.finishIdentifier)
             }

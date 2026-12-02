@@ -17,6 +17,7 @@ public struct LinkedDevicesView: View {
     private let now: () -> Date
     private let calendar: Calendar
     private let locale: Locale
+    @State private var revealedDeviceID: Int?
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -69,6 +70,7 @@ public struct LinkedDevicesView: View {
             }
             .accessibilityIdentifier("linked-devices-unlink-confirm")
             Button("Cancel", role: .cancel) { model.cancelUnlink() }
+                .accessibilityIdentifier("msgr-alert-cancel")
         } message: { _ in
             Text("It will stop receiving your messages.")
         }
@@ -140,7 +142,7 @@ public struct LinkedDevicesView: View {
                         .frame(width: LinkedDevicesStyle.minHitTarget, height: LinkedDevicesStyle.minHitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel("Back to Privacy")
                 .accessibilityIdentifier("linked-devices-back")
                 Text(LinkedDevicesPresenter.title)
@@ -184,13 +186,13 @@ public struct LinkedDevicesView: View {
                 .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
                 .foregroundStyle(LinkedDevicesStyle.retryText)
                 .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
-                .background(
+                .msgrPressFill(
                     LinkedDevicesStyle.retryFill,
                     in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .padding(.horizontal, LinkedDevicesStyle.screenPadding)
         .padding(.top, LinkedDevicesStyle.sectionGap)
         .accessibilityIdentifier("linked-devices-retry")
@@ -230,13 +232,12 @@ public struct LinkedDevicesView: View {
     private var list: some View {
         List {
             ForEach(LinkedDevicesPresenter.rows(model.devices, now: now(), calendar: calendar, locale: locale)) { row in
-                LinkedDeviceRowView(row: row)
-                    .listRowBackground(LinkedDevicesStyle.rowBackground)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button("Unlink") { model.requestUnlink(deviceId: row.id) }
-                            .tint(LinkedDevicesStyle.unlinkTint)
-                            .accessibilityIdentifier("linked-device-unlink-\(row.id)")
-                    }
+                SwipeableLinkedDeviceRow(
+                    row: row,
+                    revealedDeviceID: $revealedDeviceID,
+                    onUnlink: { model.requestUnlink(deviceId: row.id) }
+                )
+                .listRowBackground(LinkedDevicesStyle.rowBackground)
             }
         }
         .listStyle(.plain)
@@ -268,13 +269,13 @@ public struct LinkedDevicesView: View {
                         model.canLinkNewDevice ? LinkedDevicesStyle.buttonText : LinkedDevicesStyle.disabledText
                     )
                     .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.buttonHeight)
-                    .background(
+                    .msgrPressFill(
                         LinkedDevicesStyle.buttonBackground(isEnabled: model.canLinkNewDevice),
                         in: RoundedRectangle(cornerRadius: LinkedDevicesStyle.buttonCornerRadius, style: .continuous)
                     )
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .disabled(!model.canLinkNewDevice)
             .accessibilityIdentifier("linked-devices-link")
         }

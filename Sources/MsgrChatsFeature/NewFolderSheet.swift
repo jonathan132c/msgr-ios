@@ -75,11 +75,11 @@ struct NewFolderSheet: View {
             .navigationTitle(mode.title)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    SheetToolbarButton(title: "Cancel") { dismiss() }
                         .accessibilityIdentifier("new-folder-cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(mode.confirmTitle, action: save)
+                    SheetToolbarButton(title: mode.confirmTitle, action: save)
                         .accessibilityIdentifier("new-folder-create")
                 }
             }
@@ -108,6 +108,19 @@ struct NewFolderSheet: View {
         case .folderNameTaken: "A folder with that name already exists."
         default: mode == .create ? "The folder could not be created." : "The folder could not be renamed."
         }
+    }
+}
+
+/// A sheet toolbar's always-enabled text button (Cancel, Create / Save). `MsgrPressStyle` neither tints nor dims, so
+/// the label takes the accent itself, as the system toolbar button drew it.
+struct SheetToolbarButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(title, action: action)
+            .buttonStyle(MsgrPressStyle())
+            .foregroundStyle(ChatListStyle.accent)
     }
 }
 

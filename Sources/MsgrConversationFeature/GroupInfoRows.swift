@@ -33,7 +33,7 @@ struct GroupValueRow: View {
     var body: some View {
         if let action {
             Button(action: action) { content }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel(title)
                 .accessibilityValue(value)
                 .accessibilityIdentifier(identifier)
@@ -116,7 +116,7 @@ struct GroupMembersSection: View {
                             .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityLabel(GroupInfoPresenter.addMembers)
                     .accessibilityIdentifier("group-add-members")
                 }
@@ -175,16 +175,20 @@ struct GroupRequestsSection: View {
                         .font(GroupInfoStyle.strongFont)
                         .foregroundStyle(GroupInfoStyle.memberName)
                     Spacer(minLength: 0)
-                    Button(GroupInfoPresenter.reject) { model.reject(member) }
-                        .foregroundStyle(GroupInfoStyle.reject)
-                        .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
-                        .accessibilityIdentifier("group-request-reject-\(member.id)")
-                    Button(GroupInfoPresenter.approve) { model.approve(member) }
-                        .foregroundStyle(GroupInfoStyle.approve)
-                        .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
-                        .accessibilityIdentifier("group-request-approve-\(member.id)")
+                    Button { model.reject(member) } label: {
+                        Text(GroupInfoPresenter.reject)
+                            .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
+                    }
+                    .foregroundStyle(GroupInfoStyle.reject)
+                    .accessibilityIdentifier("group-request-reject-\(member.id)")
+                    Button { model.approve(member) } label: {
+                        Text(GroupInfoPresenter.approve)
+                            .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
+                    }
+                    .foregroundStyle(GroupInfoStyle.approve)
+                    .accessibilityIdentifier("group-request-approve-\(member.id)")
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .font(GroupInfoStyle.strongFont)
                 .frame(minHeight: GroupInfoStyle.memberRowHeight)
                 .accessibilityElement(children: .contain)

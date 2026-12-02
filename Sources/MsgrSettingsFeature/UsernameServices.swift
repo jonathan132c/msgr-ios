@@ -4,9 +4,6 @@ import MsgrCore
     import UIKit
     import UniformTypeIdentifiers
 #endif
-#if os(iOS)
-    import SwiftUI
-#endif
 
 /// Where the confirmed username is kept on this device (MSGR-4.9-IOS): the app shell fills it with the encrypted
 /// store's `preferences.username` column (MsgrStorage's `v8_username`); tests use an in-memory fake. This target links
@@ -40,18 +37,5 @@ public protocol UsernamePasteboard: Sendable {
                 ]
             )
         }
-    }
-#endif
-
-#if os(iOS)
-    /// The system share sheet (`UIActivityViewController`) for one URL: Share link's destination.
-    struct ActivityShareSheet: UIViewControllerRepresentable {
-        let url: URL
-
-        func makeUIViewController(context _: Context) -> UIActivityViewController {
-            UIActivityViewController(activityItems: [url], applicationActivities: nil)
-        }
-
-        func updateUIViewController(_: UIActivityViewController, context _: Context) {}
     }
 #endif
