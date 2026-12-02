@@ -54,12 +54,13 @@ final class ChatFoldersPresenterTests: XCTestCase {
     }
 
     func testDeleteIsStyledWarnAndTheSheetAndToastAreTheArtboards() {
-        assertColor(ChatListStyle.foldersDelete, 0xFFB199, "Delete <name>")
-        assertColor(MsgrColor.warn, 0xFFB199, "MsgrColor.warn")
+        assertColor(ChatListStyle.foldersDelete, 0xFF6B6B, "Delete <name>")
+        assertColor(MsgrColor.warn, 0xFF6B6B, "MsgrColor.warn")
         assertColor(ChatListStyle.foldersSheetBackground, 0x171C1F, "sheet")
         assertColor(ChatListStyle.foldersSheetBody, 0x9BA7A6, "sheet body")
-        assertColor(ChatListStyle.foldersConfirmFill, 0xFFB199, "Delete folder fill")
-        assertColor(ChatListStyle.foldersConfirmText, 0x2A120A, "Delete folder text")
+        // MSGR-27.8-IOS: the Delete folder confirmation is filled with the shared warn fade under white text.
+        XCTAssertEqual(ChatListStyle.foldersConfirmFill, MsgrColor.warnFade)
+        assertColor(ChatListStyle.foldersConfirmText, 0xFFFFFF, "Delete folder text")
         assertColor(ChatListStyle.foldersCancelFill, 0x1F262A, "Cancel fill")
         assertColor(ChatListStyle.foldersCancelText, 0xEEF1EC, "Cancel text")
         assertColor(ChatListStyle.foldersToastFill, 0x1F262A, "toast")

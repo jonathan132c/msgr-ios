@@ -89,7 +89,9 @@ final class ChatListStyleTests: XCTestCase {
         assertColor(ChatListStyle.folderMenuTitle, 0xEEF1EC, "menu title")
         assertColor(ChatListStyle.folderMenuMeta, 0x9BA7A6, "menu count")
         assertColor(ChatListStyle.folderMenuItemText, 0xEEF1EC, "menu item")
-        assertColor(ChatListStyle.folderMenuDelete, 0xFFB199, "Delete folder")
+        // MSGR-27.8-IOS: destructive text on the menu card stays the FLAT warn, never the fade.
+        XCTAssertEqual(ChatListStyle.folderMenuDelete, MsgrColor.warn)
+        assertColor(ChatListStyle.folderMenuDelete, 0xFF6B6B, "Delete folder")
         assertColor(ChatListStyle.folderMenuScrim, 0x050708, "menu scrim")
         assertOpacity(ChatListStyle.folderMenuScrim, 0.6, "menu scrim")
         assertColor(ChatListStyle.folderChipRing, 0x7DBDF8, "chip ring")

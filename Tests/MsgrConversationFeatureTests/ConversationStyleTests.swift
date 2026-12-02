@@ -225,13 +225,13 @@ final class ConversationStyleTests: XCTestCase {
     /// JetBrains Mono.
     func testSafetyNumberTokens() {
         assertColor(ConversationStyle.sendBlockedFill, 0x1F262A, "sendBlockedFill")
-        assertColor(ConversationStyle.sendBlockedText, 0xFFB199, "sendBlockedText")
+        assertColor(ConversationStyle.sendBlockedText, 0xFF6B6B, "sendBlockedText")
         XCTAssertGreaterThanOrEqual(ConversationStyle.sendBlockedMinHeight, ConversationStyle.minHitTarget)
         XCTAssertEqual(MsgrFont.monoMedium, "JetBrainsMono-Medium")
         XCTAssertEqual(SafetyNumberStyle.digitSize, 20)
         XCTAssertEqual(SafetyNumberStyle.qrSize, 200)
         XCTAssertGreaterThanOrEqual(SafetyNumberStyle.minHitTarget, 44)
-        assertColor(SafetyNumberStyle.mismatchForeground, 0xFFB199, "mismatchForeground")
+        assertColor(SafetyNumberStyle.mismatchForeground, 0xFF6B6B, "mismatchForeground")
         XCTAssertEqual(SafetyNumberStyle.matchFill, MsgrColor.accentFade, "matchFill")
         XCTAssertEqual(SafetyNumberStyle.actionFill, MsgrColor.accentFade, "actionFill")
     }

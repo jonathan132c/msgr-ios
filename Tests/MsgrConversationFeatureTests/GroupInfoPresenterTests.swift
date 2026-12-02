@@ -91,7 +91,7 @@ final class GroupInfoPresenterTests: XCTestCase {
         XCTAssertEqual(GroupInfoStyle.rowDivider, MsgrColor.background)
         XCTAssertEqual(GroupInfoStyle.rowIcon, MsgrColor.accent)
         XCTAssertEqual(GroupInfoStyle.badge, MsgrColor.accent)
-        XCTAssertEqual(GroupInfoStyle.leaveFill, MsgrColor.dangerSurface)
+        XCTAssertEqual(GroupInfoStyle.leaveFill, MsgrColor.warnSoft)
         XCTAssertEqual(GroupInfoStyle.leaveForeground, MsgrColor.warn)
         XCTAssertEqual(GroupInfoStyle.avatarSize, 72, "the ticket's 72 pt avatar")
         XCTAssertEqual(GroupInfoStyle.avatarCornerRadius, 22)

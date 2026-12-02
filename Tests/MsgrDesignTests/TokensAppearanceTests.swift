@@ -135,8 +135,8 @@ final class TokensAppearanceTests: XCTestCase {
             Legibility("onAccent/accent2", MsgrColor.onAccent, on: MsgrColor.accent2),
             Legibility("onAccentMuted/accent2", MsgrColor.onAccentMuted, on: MsgrColor.accent2),
             Legibility("warn/background", MsgrColor.warn, on: MsgrColor.background),
-            Legibility("warn/warnSurface", MsgrColor.warn, on: MsgrColor.warnSurface),
-            Legibility("warn/dangerSurface", MsgrColor.warn, on: MsgrColor.dangerSurface),
+            Legibility("warn/warnSoft", MsgrColor.warn, on: MsgrColor.warnSoft),
+            Legibility("warn/warnTint", MsgrColor.warn, on: MsgrColor.warnTint),
             Legibility("onWarn/warn", MsgrColor.onWarn, on: MsgrColor.warn),
             Legibility("text/timerSelectedFill", MsgrColor.text, on: MsgrColor.timerSelectedFill),
         ] + MsgrColor.avatarTints.enumerated().map { index, tint in
@@ -231,15 +231,11 @@ final class TokensAppearanceTests: XCTestCase {
         Variant("border", MsgrColor.border, light: 0xD5DBD6, dark: 0x2A3338),
         Variant("text", MsgrColor.text, light: 0x0F1315, dark: 0xEEF1EC),
         Variant("muted", MsgrColor.muted, light: 0x5C6767, dark: 0x9BA7A6),
-        Variant("warn", MsgrColor.warn, light: 0xB23B1A, dark: 0xFFB199),
         Variant("waveformRest", MsgrColor.waveformRest, light: 0x5C6767, dark: 0x4A565B),
-        Variant("warnSurface", MsgrColor.warnSurface, light: 0xFBE6DE, dark: 0x2A1A14),
         Variant("timerSelectedFill", MsgrColor.timerSelectedFill, light: 0xE1EFFC, dark: 0x14263A),
         Variant("timerInactiveRing", MsgrColor.timerInactiveRing, light: 0x465152, dark: 0x4A565B),
-        Variant("dangerSurface", MsgrColor.dangerSurface, light: 0xF8DACF, dark: 0x3A1F18),
-        Variant("onWarn", MsgrColor.onWarn, light: 0xFFFFFF, dark: 0x2A120A),
         Variant("reorderHandle", MsgrColor.reorderHandle, light: 0x5C6767, dark: 0x4A565B),
-    ]
+    ] + warnFamily.filter { $0.light != $0.dark }
 
     /// MSGR-27.7-IOS: DesignSystem.dc.html's `--accent*` / `--on-accent*` custom properties, dark and light.
     static let accentFamily: [Variant] = [

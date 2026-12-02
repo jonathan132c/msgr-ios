@@ -187,8 +187,9 @@ enum ChatListStyle {
     static let foldersSheetTitleFace = MsgrFont.displayBold
     static let foldersSheetTitleSize = MsgrMetric.folderSheetTitleSize
     static let foldersSheetBody = MsgrColor.muted
-    /// Delete folder: `warn` filled, `onWarn` text; Cancel: `surface2` filled, `text`. Both 52 pt, radius 18.
-    static let foldersConfirmFill = MsgrColor.warn
+    /// Delete folder: the shared warn fade, `onWarn` (white) text (MSGR-27.8-IOS); Cancel: `surface2` filled, `text`.
+    /// Both 52 pt, radius 18.
+    static let foldersConfirmFill = MsgrColor.warnFade
     static let foldersConfirmText = MsgrColor.onWarn
     static let foldersCancelFill = MsgrColor.surface2
     static let foldersCancelText = MsgrColor.text
