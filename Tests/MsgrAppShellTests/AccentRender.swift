@@ -105,6 +105,17 @@ struct AccentRender {
         samples(in: region).max { $0.saturation < $1.saturation }
     }
 
+    /// MSGR-27.8-IOS: the brightest pixel (highest luminance) in `region`: the core of a white glyph on a dark fill.
+    func brightest(in region: CGRect) -> SampledColor? {
+        samples(in: region).max { $0.luminance < $1.luminance }
+    }
+
+    /// MSGR-27.8-IOS: the reddest pixel (red above both other channels by the most) in `region`: the core of a warn
+    /// glyph drawn on a grey surface, never the blue accent ring beside it.
+    func reddest(in region: CGRect) -> SampledColor? {
+        samples(in: region).max { $0.redness < $1.redness }
+    }
+
     private func samples(in region: CGRect) -> [SampledColor] {
         stride(from: region.minY, to: region.maxY, by: 1 / scale).flatMap { y in
             stride(from: region.minX, to: region.maxX, by: 1 / scale).compactMap { x in rgb(at: CGPoint(x: x, y: y)) }
@@ -185,6 +196,10 @@ struct SampledColor: CustomStringConvertible {
 
     var saturation: Double {
         max(red, green, blue) - min(red, green, blue)
+    }
+
+    var redness: Double {
+        red - max(green, blue)
     }
 
     /// The largest per-channel difference to `other`.

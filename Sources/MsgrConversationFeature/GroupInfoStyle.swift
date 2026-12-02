@@ -105,9 +105,9 @@ public enum GroupInfoStyle {
 
     // MARK: Leave group
 
-    /// `background: #3A1F18`.
-    public static let leaveFill = MsgrColor.dangerSurface
-    /// `color: #FFB199`.
+    /// A soft destructive button: the flat `warn` on `warnSoft` (MSGR-27.8-IOS; DesignSystem.dc.html's `--warn-soft`
+    /// role, formerly `#3A1F18`).
+    public static let leaveFill = MsgrColor.warnSoft
     public static let leaveForeground = MsgrColor.warn
     public static let leaveHeight = MsgrMetric.groupLeaveHeight
     public static let leaveBottomPadding = MsgrMetric.groupLeaveBottomPadding
