@@ -2254,3 +2254,59 @@ Jennings" as B sees it; Xcode's Console (or `log stream`) attached to B.
 | Step 4: banner over another chat / none on A's chat | |
 | Step 5: any notification on B? (yes / no) | |
 | Step 6: wake payload contents | |
+
+## MSGR-4.31-IOS — the composer clears after every send
+
+**Status: PENDING.** The intermittent on-device symptom has not been reproduced or re-checked on hardware; this
+procedure and the automated tests below do not establish a device pass.
+
+The reported bug: after tapping Send the composer sometimes kept (or got back) the sent text. `send()` empties the
+model synchronously, so the suspected trigger is the field itself — the UIKit text view under
+`TextField(axis: .vertical)` committing pending input (a QuickType autocorrection, IME marked text, dictation) back
+through its binding after the model cleared. The field now writes through `ConversationModel.composerText`, which
+refuses that re-commit for the first field write within `sendEchoWindow` (1 s) of a send
+(`ConversationModel+SendClear`).
+
+On a registered iPhone running iOS 17+, in an accepted conversation with a reachable relay, with Predictive and
+Auto-Correction on (Settings → General → Keyboard). After every Send below: the composer is empty, Send has turned back
+into Record voice message, and the sent message appears in the thread exactly once — check the composer again once it
+has appeared.
+
+1. Type `See you tomorow` (misspelt, so the autocorrection is pending) and tap Send without accepting the suggestion.
+2. Type and send three short messages as fast as possible, tapping Send right after the last keystroke each time.
+3. Add the Japanese (Kana or Romaji) keyboard. Type `こんにちは` and tap Send while the text is still underlined (marked,
+   not yet committed).
+4. Tap the microphone key, dictate a sentence, and tap Send as soon as the text appears, before dictation ends.
+5. Turn on Settings → Developer → Network Link Conditioner (Very Bad Network). Send a message, and while it is still
+   pending type a second one and send it. The second text must not be lost while the first is in flight, and neither
+   send may refill the composer when it completes or fails.
+6. Send a message, then immediately type a new first letter: that letter must stay in the composer.
+7. Repeat step 1, then look at the FIELD itself (not the Send button): it must display nothing — no sent text, no
+   autocorrected word. Type one letter: the field must hold only that letter, never the sent text plus it (a refused
+   re-commit that left the field showing the old text would bring it back here as `See you tomorrowx`).
+8. Send `Meet at 5`, then within a second paste `Meet at 6`: the paste must land. Known limit: a paste within 1 s of
+   a send that keeps the sent text and changes only its last word to one with the SAME first letter (`Meet at noon`
+   → `Meet at nine`) is taken for the autocorrection and dropped; paste again after a second.
+
+`ConversationSendClearTests` covers the single send, rapid consecutive sends, a send while the previous one is held in
+flight (succeeding or throwing), text typed after a send, and the field's re-commit (the sent text, its untrimmed
+form, the last word autocorrected), that a refused re-commit still invalidates the field's binding, and that a paste
+changing the last word lands, against the production model over the encrypted store.
+`ConversationDraftUITests/testRapidSendsLeaveTheComposerEmptyAfterEachOne` sends rapidly through the real field on the
+`-msgr-ui-test-scroll` launch; XCUITest typing raises no autocorrection or marked text, so only this procedure can
+observe the device trigger.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: pending autocorrection | |
+| Step 2: rapid sends | |
+| Step 3: marked text | |
+| Step 4: dictation | |
+| Step 5: in-flight send on a bad network | |
+| Step 6: first letter after a send | |
+| Step 7: field shows nothing after a refused re-commit | |
+| Step 8: paste changing the last word | |

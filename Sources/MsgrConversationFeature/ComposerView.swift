@@ -11,6 +11,7 @@ import SwiftUI
 /// build`) both stay inert.
 ///
 /// The field sets `textContentType(.none)`, so no AutoFill or other system text service is offered message text.
+/// It writes through `model.composerText` (MSGR-4.31-IOS), never `draft` directly.
 ///
 /// While a changed safety number blocks sending (`model.isSendBlocked`, MSGR-2.7-IOS), a banner with the change
 /// ("Your safety number with X has changed") and an "Accept new safety number" button replaces the composer row; the
@@ -158,7 +159,8 @@ struct ComposerView: View {
     private var field: some View {
         TextField(
             "Message",
-            text: $model.draft,
+            // MSGR-4.31-IOS: through `composerText`, so a stale re-commit after Send never refills the field.
+            text: $model.composerText,
             prompt: Text("Message").foregroundStyle(ConversationStyle.placeholder),
             axis: .vertical
         )
