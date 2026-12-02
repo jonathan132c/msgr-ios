@@ -42,7 +42,7 @@ targets:
     dependencies:
       - package: Msgr
         products:
-          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrStoriesFeature, MsgrConversationFeature, MsgrCallFeature, MsgrNotificationService, MsgrAppShell]
+          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrStoriesFeature, MsgrConversationFeature, MsgrCallFeature, MsgrNotificationService, MsgrShareExtension, MsgrAppShell]
       # MSGR-8.3-IOS: the WebRTC peer connections the shell's call coordinator drives (ShellView(callMedia:)).
       - target: MsgrCalls
       # MsgrCalls loads this dynamic runtime; the application must embed and sign it itself.
@@ -51,6 +51,8 @@ targets:
       # MSGR-4.21-IOS: the Notification Service Extension, built and embedded in Msgr.app/PlugIns (an app-extension
       # dependency embeds by default), so `make gate`'s build-for-testing and the TestFlight archive both carry it.
       - target: NotificationService
+      # MSGR-28.4-IOS: the share extension, embedded in Msgr.app/PlugIns the same way, so the release archive carries it.
+      - target: ShareExtension
     # Push Notifications (MSGR-4.7-IOS): xcodegen generates App/Msgr.entitlements (gitignored, like Info.plist) with
     # the APNs environment. The App ID must have the Push Notifications capability enabled for signing to succeed.
     # Invite links (MSGR-6.3-IOS): Associated Domains registers applinks for the server host, so <base>/g/<linkId>
@@ -239,6 +241,55 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.uitests
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Msgr
+  # MSGR-28.4-IOS: the share extension. It offers msgr in the system share sheet for text, web links and one image,
+  # shows a conversation picker over the App Group's shared encrypted database, and hands the content to the app ONLY
+  # through MsgrShareExtension's ShareOutbox (sealed into the encrypted attachment store / the database's pending_shares
+  # rows); the app places it into that conversation's composer and sends it through its existing encrypted path. Its
+  # only source is the thin principal-class shim in ShareExtension/; every behaviour is the MsgrShareExtension package
+  # library (swift test-covered). It links no MsgrAppShell or WebRTC (an extension's memory is small) and transmits
+  # nothing. The App ID com.jonathanecole.msgr.ShareExtension needs App Groups with this group on team C7NXXNYHK8 (the
+  # TestFlight archive's -allowProvisioningUpdates mints its profile). Info.plist and entitlements are generated and
+  # gitignored; scripts/check_extension_plist.sh asserts them.
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+    dependencies:
+      - package: Msgr
+        products: [MsgrShareExtension]
+    entitlements:
+      path: ShareExtension/ShareExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.jonathanecole.msgr
+        # Only the shared group: never the app's own, so the extension cannot read the secure-backup keys.
+        keychain-access-groups:
+          - $(AppIdentifierPrefix)com.jonathanecole.msgr.shared
+    info:
+      path: ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: msgr
+        # Must equal the app's: App Store Connect rejects an extension whose build or version differs from its app.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          # Text, web links and one image as a dictionary of supported types — never the match-everything predicate
+          # string (App Review refuses it), never files or video.
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsText: true
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsImageWithMaxCount: 1
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.ShareExtension
+        TARGETED_DEVICE_FAMILY: "1"
+        # CURRENT_PROJECT_VERSION / MARKETING_VERSION come from the project-level settings, shared with the app.
 schemes:
   Msgr:
     build:

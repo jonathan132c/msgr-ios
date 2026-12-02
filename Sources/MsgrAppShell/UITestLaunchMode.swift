@@ -273,6 +273,8 @@
             // MSGR-19.2-IOS: the banner fixture's visual captures may turn Block screenshots off.
             try UITestInAppBanner.seedScreenshotPreference(into: database, arguments: arguments)
             try seedStories(into: database, arguments: arguments)
+            // MSGR-28.4-IOS: `-msgr-ui-test-share text|image` adds one pending share for the seeded conversation.
+            try seedShares(into: database, attachmentStore: attachmentStore, arguments: arguments)
             return database
         }
 

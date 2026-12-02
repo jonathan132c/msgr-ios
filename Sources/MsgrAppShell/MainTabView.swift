@@ -120,6 +120,26 @@ struct MainTabView: View {
                 #endif
             }
         }
+        .task(id: ShareRoute(active: scenePhase == .active, openConversation: appearedConversation)) {
+            await placeShares()
+        }
+    }
+
+    /// MSGR-28.4-IOS: places what the share extension handed over and opens its conversation — only while the tabs are
+    /// active and no conversation screen is up (one that is up is closed first, so its own draft write is queued before
+    /// the shared text is merged into the stored draft).
+    private func placeShares() async {
+        guard makeConversation != nil, scenePhase == .active, ShareInbox.drainsShares else { return }
+        let drain = AppEnvironment.launch.shareInboxDrain
+        guard appearedConversation == nil else {
+            if await ShareInbox.shared.hasPending(using: drain), scenePhase == .active {
+                chatPath = []
+            }
+            return
+        }
+        guard let conversation = await ShareInbox.shared.placePending(using: drain) else { return }
+        selection = .chats
+        chatPath = [.conversation(conversation)]
     }
 
     private func openStoryChat() {
@@ -226,4 +246,10 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
 private struct TapRoute: Equatable {
     let messageID: String?
     let active: Bool
+}
+
+/// The share inbox's task identity (MSGR-28.4-IOS): every activation, and the open conversation closing.
+private struct ShareRoute: Equatable {
+    let active: Bool
+    let openConversation: String?
 }

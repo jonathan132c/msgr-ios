@@ -24,7 +24,8 @@ XCODE_PACKAGE_FLAGS = -disableAutomaticPackageResolution -onlyUsePackageVersions
 # MsgrDesign.swiftmodule built hours before they landed. `uitest` removes them first; the build re-emits whichever
 # this configuration really produces there.
 PACKAGE_MODULES := MsgrCore MsgrDesign MsgrAPI MsgrSecurity MsgrRegistration MsgrStorage MsgrProtocol \
-	MsgrChatsFeature MsgrStoriesFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrNotificationService MsgrAppShell
+	MsgrChatsFeature MsgrStoriesFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrNotificationService \
+	MsgrShareExtension MsgrAppShell
 SIM_PRODUCTS = $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator
 # Extra `xcodebuild test-without-building` arguments for `make uitest-run`, e.g. an -only-testing selection
 # (scripts/call-history-evidence.sh). Empty for the gate: every test runs. The result bundle is UITEST_RESULT
@@ -99,7 +100,7 @@ plist-check:
 # stays beside the fresh one with the SAME bundle id, and the simulator refuses to install the app. Start each run
 # from a fresh app bundle; the compiled modules in DerivedData stay incremental.
 uitest-prepare: xcodeproj
-	rm -rf '$(SIM_PRODUCTS)/Msgr.app' '$(SIM_PRODUCTS)/NotificationService.appex'
+	rm -rf '$(SIM_PRODUCTS)/Msgr.app' '$(SIM_PRODUCTS)/NotificationService.appex' '$(SIM_PRODUCTS)/ShareExtension.appex'
 	rm -rf $(foreach module,$(PACKAGE_MODULES),'$(SIM_PRODUCTS)/$(module).swiftmodule' '$(SIM_PRODUCTS)/$(module).o')
 	rm -rf '$(UITEST_RESULT)'
 
@@ -120,7 +121,8 @@ ui-full:
 framework-check:
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
 
-# MSGR-4.21-IOS: the built app embeds the Notification Service Extension (PlugIns/NotificationService.appex).
+# MSGR-4.21-IOS: the built app embeds the Notification Service Extension (PlugIns/NotificationService.appex);
+# MSGR-28.4-IOS: and the share extension (PlugIns/ShareExtension.appex).
 extension-check:
 	sh scripts/check_extension_embedded.sh '$(SIM_PRODUCTS)/Msgr.app'
 

@@ -15,7 +15,8 @@
 # rule: a `print(text)` planted under Sources/MsgrNotificationService must be flagged. Then the MSGR-20.8-IOS
 # `no_logging_in_message_sounds` rule: a `print(messageID)` planted as a MessageSounds file under Sources/MsgrAppShell
 # must be flagged, and so must the same plant as a DeliveryModel file there (the incoming-message integration) and,
-# MSGR-20.2-IOS, as a LiveConversationMessaging file there (the outgoing-message integration).
+# MSGR-20.2-IOS, as a LiveConversationMessaging file there (the outgoing-message integration). Then the MSGR-28.4-IOS
+# `no_logging_in_share_extension` rule: a `print(text)` planted under Sources/MsgrShareExtension must be flagged.
 # Skips (exit 0) without swiftlint,
 # like the lint leg itself —
 # a skipped step proves nothing and the output says so.
@@ -38,14 +39,16 @@ nse_plant=Sources/MsgrNotificationService/LintSelftestNotificationServicePlant.s
 sounds_plant=Sources/MsgrAppShell/MessageSoundsLintSelftestPlant.swift
 delivery_sounds_plant=Sources/MsgrAppShell/DeliveryModelLintSelftestPlant.swift
 outgoing_sounds_plant=Sources/MsgrAppShell/LiveConversationMessagingLintSelftestPlant.swift
+share_plant=Sources/MsgrShareExtension/LintSelftestShareExtensionPlant.swift
 for f in "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" \
-  "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant" "$outgoing_sounds_plant"; do
+  "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant" "$outgoing_sounds_plant" \
+  "$share_plant"; do
   if [ -e "$f" ]; then
     echo "refusing: $f already exists"
     exit 2
   fi
 done
-trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant" "$outgoing_sounds_plant"' EXIT
+trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant" "$outgoing_sounds_plant" "$share_plant"' EXIT
 printf 'let lintSelftestPlant = 1 as Any as! Int\n' > "$plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$plant:" | grep -q '(force_cast)'; then
@@ -146,6 +149,16 @@ else
   exit 1
 fi
 rm -f "$nse_plant"
+printf 'func lintSelftestShareExtensionPlant(_ text: String) {\n    print(text)\n}\n' > "$share_plant"
+out=$(swiftlint lint --strict --quiet 2>&1)
+if printf '%s\n' "$out" | grep -F "/$share_plant:2:" | grep -q '(no_logging_in_share_extension)'; then
+  echo "ok: swiftlint --strict rejects a print(text) in the share extension"
+else
+  echo "FAIL: swiftlint --strict did not flag no_logging_in_share_extension in $share_plant"
+  printf '%s\n' "$out"
+  exit 1
+fi
+rm -f "$share_plant"
 printf 'func lintSelftestMessageSoundsPlant(_ messageID: String) {\n    print(messageID)\n}\n' > "$sounds_plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$sounds_plant:2:" | grep -q '(no_logging_in_message_sounds)'; then
