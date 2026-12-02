@@ -274,8 +274,12 @@
             try MessageStore(database: database.database()).setMuted(muted, conversationID: conversationID)
         }
 
-        /// MSGR-29.2-IOS: the same stripped write the live messaging performs.
+        /// MSGR-29.2-IOS: the same stripped write the live messaging performs. MSGR-29.3-IOS: throws once, writing
+        /// nothing, when `-msgr-ui-test-chat-background-outcome fail` armed it.
         func setChatBackground(conversationID: String, photoURL: URL?) async throws {
+            if UITestChatBackgroundFailure.shared.take() {
+                throw UITestChatBackgroundWriteFailed()
+            }
             try await ChatBackgroundWrite.store(
                 photoURL,
                 conversationID: conversationID,

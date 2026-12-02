@@ -22,7 +22,7 @@ struct ConversationBackgroundView: View {
         #if DEBUG
             // Test marker follows the viewport's frame, which the photo may overflow.
             .overlay {
-                if image != nil, ChatBackgroundUITestPick.photo != nil {
+                if image != nil, ChatBackgroundUITestPick.exposesMarker || ChatBackgroundUITestPick.photo != nil {
                     Color.clear
                         .accessibilityElement()
                         .accessibilityLabel(ConversationPresenter.chatBackgroundLabel)
