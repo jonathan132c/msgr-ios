@@ -358,5 +358,8 @@ extension MsgrMigrations {
         // MSGR-29.2-IOS: the per-conversation chat background, appended after every shipped migration (so after
         // v25_reaction_notifications).
         registerChatBackground(&migrator)
+        // MSGR-28.4-IOS: the share extension's pending hand-off, appended after every shipped migration (so after
+        // v29_chat_background_photos).
+        registerPendingShares(&migrator)
     }
 }

@@ -3,6 +3,7 @@ included:
   - Tests
   - App
   - NotificationServiceExtension
+  - ShareExtension
   - AppTests
   - UITests
 excluded:
@@ -160,6 +161,20 @@ custom_rules:
       - doccomment
       - string
     message: "No logging in the Notification Service Extension: decrypted text, keys and message ids never reach a log."
+    severity: error
+  # MSGR-28.4-IOS: the share extension handles shared content (text, links, photos) and the per-file keys it seals
+  # them under; none of it may reach a log.
+  no_logging_in_share_extension:
+    name: "No logging in the share extension"
+    included:
+      - "Sources/MsgrShareExtension/.*\\.swift"
+      - "ShareExtension/.*\\.swift"
+    regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
+    message: "No logging in the share extension: shared content and its keys never reach a log."
     severity: error
   # MSGR-20.8-IOS: the in-app message cues (MessageSounds) and live delivery's signal path (DeliveryModel and its
   # extensions, incl. the incoming-cue integration) handle message ids and read message rows; none of it has a logging

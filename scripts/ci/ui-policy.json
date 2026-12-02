@@ -357,6 +357,17 @@
       "tests": [
         "MsgrUITests/Appearance*"
       ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/ShareInbox*.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+Share.swift",
+        "Sources/MsgrStorage/PendingShareStore.swift",
+        "Sources/MsgrStorage/MsgrMigrations+PendingShares.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ShareInboxUITests"
+      ]
     }
   ],
   "safePaths": [
