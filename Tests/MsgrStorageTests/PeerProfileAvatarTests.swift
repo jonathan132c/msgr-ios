@@ -269,7 +269,7 @@ final class MsgrMigrationV16Tests: XCTestCase {
         // v17_onboarding, then MSGR-4.21-IOS's v18_extension_notified, MSGR-18.2-IOS's v19_muted and MSGR-9.4-IOS's
         // v19_backup_last_success, are appended after it.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(22)),
+            Array(MsgrMigrations.identifiers.suffix(23)),
             [
                 "v15_folder_index", "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
                 "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
@@ -280,6 +280,7 @@ final class MsgrMigrationV16Tests: XCTestCase {
                 "v28_chat_background_index",
                 "v29_chat_background_photos",
                 "v30_pending_shares",
+                "v31_pending_shares_conversation",
             ]
         )
     }

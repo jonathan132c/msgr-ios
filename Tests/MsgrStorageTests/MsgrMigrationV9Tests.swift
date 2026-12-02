@@ -130,6 +130,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
             "v28_chat_background_index",
             "v29_chat_background_photos",
             "v30_pending_shares",
+            "v31_pending_shares_conversation",
         ])
         let firstKey = try ProfileStore(database: first).ensureLocalProfileKey()
         XCTAssertEqual(firstKey.count, 32)
@@ -213,7 +214,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
             // MSGR-2.12-IOS's v16_contact_names, then MSGR-4.19-IOS's v17_onboarding, MSGR-4.21-IOS's
             // v18_extension_notified, MSGR-18.2-IOS's v19_muted and MSGR-9.4-IOS's v19_backup_last_success, are
             // appended after every shipped migration.
-            MsgrMigrations.identifiers.suffix(30),
+            MsgrMigrations.identifiers.suffix(31),
             [
                 "v9_profiles", "v9_discovery", "v10_discoverability_intent", "v10_interactions_requests",
                 "v12_message_previews", "v13_backups", "v14_link_previews", "v13_call_history", "v15_folder_index",
@@ -225,6 +226,7 @@ final class MsgrMigrationV9Tests: XCTestCase {
                 "v28_chat_background_index",
                 "v29_chat_background_photos",
                 "v30_pending_shares",
+                "v31_pending_shares_conversation",
             ]
         )
     }

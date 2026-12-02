@@ -86,16 +86,80 @@ final class ShareInboxDrainTests: XCTestCase {
         XCTAssertEqual(target, "chat")
         // Not removed until the conversation screen takes it: a kill before then loses nothing.
         XCTAssertEqual(try shares.pending().count, 1)
-        let draft = try XCTUnwrap(inbox.takeImage(for: "chat"))
+        let taken = await inbox.takeImage(for: "chat")
+        let draft = try XCTUnwrap(taken)
         XCTAssertEqual(draft.content, .data(photo), "the image is handed over in memory, never as a plaintext file")
         XCTAssertEqual(draft.contentType, "image/png")
         XCTAssertEqual(draft.byteCount, Int64(photo.count))
-        XCTAssertNil(inbox.takeImage(for: "chat"))
+        let again = await inbox.takeImage(for: "chat")
+        XCTAssertNil(again)
         await inbox.lastRemoval?.value
         XCTAssertEqual(try shares.pending(), [])
         XCTAssertNil(try XCTUnwrap(store).url(for: file.fileID).flatMap { url in
             FileManager.default.fileExists(atPath: url.path) ? url : nil
         })
+    }
+
+    /// MSGR-11.207-IOS (MSGR-28.4-IOS review nit): placing an image holds only its sealed reference; the plaintext is
+    /// read when the screen takes it. Red while `placePending` decrypted every pending image into memory up front: the
+    /// sealed file deleted after placing was still answered from the cached bytes.
+    func testAnImageIsDecryptedOnlyWhenItsScreenTakesIt() async throws {
+        let store = try XCTUnwrap(store)
+        let file = try store.storeOutgoing(plaintext: Data("photo".utf8))
+        try shares.insert([.image(file: file, contentType: "image/png", byteCount: 5)], conversationID: "chat")
+        let inbox = ShareInbox()
+        let target = try await inbox.placePending(using: drain())
+        XCTAssertEqual(target, "chat")
+
+        try store.delete(fileID: file.fileID)
+        let taken = await inbox.takeImage(for: "chat")
+
+        XCTAssertNil(taken, "nothing was decrypted before the screen asked for it")
+        XCTAssertEqual(try shares.pending().count, 1, "an image the screen could not open stays pending")
+    }
+
+    /// MSGR-11.207-IOS: leaving the conversation while its image is still decrypting cancels the take; the share is
+    /// neither handed to the gone screen nor removed, and the next opening of that screen takes it. Red while the
+    /// removal started regardless of whether the screen was still there.
+    func testLeavingTheScreenWhileItsImageDecryptsKeepsTheShare() async throws {
+        let photo = Data("photo".utf8)
+        let file = try XCTUnwrap(store).storeOutgoing(plaintext: photo)
+        try shares.insert([.image(file: file, contentType: "image/png", byteCount: 5)], conversationID: "chat")
+        let inbox = ShareInbox()
+        _ = try await inbox.placePending(using: drain())
+
+        // The screen's take task, cancelled by its `onDisappear` before the off-main decrypt returns.
+        let take = Task { await inbox.takeImage(for: "chat") }
+        take.cancel()
+        let taken = await take.value
+
+        XCTAssertNil(taken, "nothing is handed to a screen that went away")
+        XCTAssertNil(inbox.lastRemoval, "no removal was started")
+        XCTAssertEqual(try shares.pending().count, 1, "the share stays pending")
+        let reopened = await inbox.takeImage(for: "chat")
+        XCTAssertEqual(reopened?.content, .data(photo), "the screen's next opening takes it")
+        await inbox.lastRemoval?.value
+        XCTAssertEqual(try shares.pending(), [])
+    }
+
+    /// MSGR-11.207-IOS: an image whose sealed file exists but does not decrypt never reopens its conversation on the
+    /// next activation. Red while placing only checked the file's presence: every pass named "chat" again.
+    func testAnUndecryptableImageDoesNotReopenItsConversation() async throws {
+        let store = try XCTUnwrap(store)
+        let file = try store.storeOutgoing(plaintext: Data("photo".utf8))
+        try shares.insert([.image(file: file, contentType: "image/png", byteCount: 5)], conversationID: "chat")
+        let url = try XCTUnwrap(store.url(for: file.fileID))
+        try Data(repeating: 0, count: 64).write(to: url)
+        let inbox = ShareInbox()
+        let first = try await inbox.placePending(using: drain())
+        XCTAssertEqual(first, "chat")
+        let taken = await inbox.takeImage(for: "chat")
+        XCTAssertNil(taken)
+
+        let next = try await inbox.placePending(using: drain())
+
+        XCTAssertNil(next, "a share that cannot be decrypted names no conversation to open")
+        XCTAssertEqual(try shares.pending().count, 1, "it stays pending")
     }
 
     func testAShareThatCannotBePlacedStaysPending() async throws {
@@ -111,7 +175,8 @@ final class ShareInboxDrainTests: XCTestCase {
 
         XCTAssertNil(target)
         XCTAssertEqual(try shares.pending().count, 1)
-        XCTAssertNil(inbox.takeImage(for: "chat"))
+        let taken = await inbox.takeImage(for: "chat")
+        XCTAssertNil(taken)
     }
 
     /// Red while every pending row closed the open conversation: a share that already failed to place (an unreadable
