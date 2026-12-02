@@ -54,6 +54,7 @@
                 .accessibilityIdentifier("stories-probe-deliver")
             }
             .font(MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.captionSize))
+            .buttonStyle(MsgrPressStyle())
             .padding(.bottom, MsgrMetric.rowHeight * 2)
             .task(id: storiesEnabled) {
                 let environment = AppEnvironment.launch

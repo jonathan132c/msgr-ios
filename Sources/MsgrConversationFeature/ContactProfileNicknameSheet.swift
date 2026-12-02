@@ -48,7 +48,7 @@ struct ContactProfileNicknameRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .accessibilityLabel(title)
         .accessibilityValue(ContactProfilePresenter.nicknameRowDetail)
         .accessibilityIdentifier("contact-profile-nickname")
@@ -183,10 +183,10 @@ struct ContactProfileNicknameSheet: View {
                     .font(ContactProfileStyle.strongFont)
                     .foregroundStyle(colors.foreground)
                     .frame(maxWidth: .infinity, minHeight: ContactProfileStyle.buttonHeight)
-                    .background(colors.fill, in: ContactProfileView.cardShape)
+                    .msgrPressFill(colors.fill, in: ContactProfileView.cardShape)
                     .contentShape(ContactProfileView.cardShape)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .disabled(!model.canSaveNickname)
             .accessibilityIdentifier("contact-profile-nickname-save")
             sheetButton(
@@ -219,7 +219,7 @@ struct ContactProfileNicknameSheet: View {
                 .frame(maxWidth: .infinity, minHeight: ContactProfileStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle())
         .disabled(disabled)
         .accessibilityIdentifier(identifier)
     }

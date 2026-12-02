@@ -38,6 +38,8 @@ enum ChatListStyle {
 
     /// The flat accent for tints (the sheets' controls) and accent text; never a fill.
     static let accent = MsgrColor.accent
+    /// A sheet's text action while it is disabled (New message's Find, Open and Create group; MSGR-27.1-IOS).
+    static let disabledAction = MsgrColor.muted
     /// MSGR-27.7-IOS: the sheets' switches (New group's Admin approval) are the shared accent-fade switch.
     static let switchStyle = MsgrAccentSwitchStyle()
     /// MSGR-27.7-IOS: the selected chip is filled with the shared accent fade.
@@ -185,8 +187,9 @@ enum ChatListStyle {
     static let foldersSheetTitleFace = MsgrFont.displayBold
     static let foldersSheetTitleSize = MsgrMetric.folderSheetTitleSize
     static let foldersSheetBody = MsgrColor.muted
-    /// Delete folder: `warn` filled, `onWarn` text; Cancel: `surface2` filled, `text`. Both 52 pt, radius 18.
-    static let foldersConfirmFill = MsgrColor.warn
+    /// Delete folder: the shared warn fade, `onWarn` (white) text (MSGR-27.8-IOS); Cancel: `surface2` filled, `text`.
+    /// Both 52 pt, radius 18.
+    static let foldersConfirmFill = MsgrColor.warnFade
     static let foldersConfirmText = MsgrColor.onWarn
     static let foldersCancelFill = MsgrColor.surface2
     static let foldersCancelText = MsgrColor.text
@@ -196,6 +199,10 @@ enum ChatListStyle {
     static let foldersToastFill = MsgrColor.surface2
     static let foldersToastText = MsgrColor.text
     static let foldersUndo = MsgrColor.accent
+    /// The held fill of a button on a `surface2` host (the Undo toast, the folder menu card): `raised` is the same dark
+    /// colour as `surface2`, so these use MsgrDesign's `surface2PressFill`, which shows against the card in both
+    /// themes.
+    static let surface2PressFill = MsgrColor.surface2PressFill
     static let foldersToastHeight = MsgrMetric.folderToastHeight
     static let foldersToastCornerRadius = MsgrMetric.folderToastCornerRadius
     static let foldersToastLeading = MsgrMetric.folderToastLeading
@@ -205,11 +212,9 @@ enum ChatListStyle {
 
     // MARK: Folder chip menu (design/msgr/FolderMenu.dc.html, MSGR-4.16-IOS)
 
-    /// A user folder chip: held for 0.5 s it opens its menu, scaling to 0.94 while held; while its menu is open it
+    /// A user folder chip: held for 0.5 s it opens its menu; while its menu is open it
     /// keeps a 4 pt `accent` ring at 45 %.
     static let folderLongPressDuration = MsgrMetric.folderChipLongPress
-    static let folderChipPressedScale = MsgrMetric.folderChipPressedScale
-    static let folderChipPressAnimation = MsgrMetric.folderChipPressAnimation
     static let folderChipRing = MsgrColor.chipRing
     static let folderChipRingWidth = MsgrMetric.folderChipRingWidth
     /// The dim behind the menu (lighter than the Delete folder sheet's `scrim`).

@@ -1,6 +1,6 @@
 .PHONY: build test lint lint-selftest format format-check format-portability no-direct-launch nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
 	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check \
-	extension-check archive-check archive-run
+	extension-check archive-check archive-run press-style-check
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -24,7 +24,8 @@ XCODE_PACKAGE_FLAGS = -disableAutomaticPackageResolution -onlyUsePackageVersions
 # MsgrDesign.swiftmodule built hours before they landed. `uitest` removes them first; the build re-emits whichever
 # this configuration really produces there.
 PACKAGE_MODULES := MsgrCore MsgrDesign MsgrAPI MsgrSecurity MsgrRegistration MsgrStorage MsgrProtocol \
-	MsgrChatsFeature MsgrStoriesFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrNotificationService MsgrAppShell
+	MsgrChatsFeature MsgrStoriesFeature MsgrConversationFeature MsgrSettingsFeature MsgrCallFeature MsgrNotificationService \
+	MsgrShareExtension MsgrAppShell
 SIM_PRODUCTS = $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator
 # Extra `xcodebuild test-without-building` arguments for `make uitest-run`, e.g. an -only-testing selection
 # (scripts/call-history-evidence.sh). Empty for the gate: every test runs. The result bundle is UITEST_RESULT
@@ -99,7 +100,7 @@ plist-check:
 # stays beside the fresh one with the SAME bundle id, and the simulator refuses to install the app. Start each run
 # from a fresh app bundle; the compiled modules in DerivedData stay incremental.
 uitest-prepare: xcodeproj
-	rm -rf '$(SIM_PRODUCTS)/Msgr.app' '$(SIM_PRODUCTS)/NotificationService.appex'
+	rm -rf '$(SIM_PRODUCTS)/Msgr.app' '$(SIM_PRODUCTS)/NotificationService.appex' '$(SIM_PRODUCTS)/ShareExtension.appex'
 	rm -rf $(foreach module,$(PACKAGE_MODULES),'$(SIM_PRODUCTS)/$(module).swiftmodule' '$(SIM_PRODUCTS)/$(module).o')
 	rm -rf '$(UITEST_RESULT)'
 
@@ -120,7 +121,8 @@ ui-full:
 framework-check:
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
 
-# MSGR-4.21-IOS: the built app embeds the Notification Service Extension (PlugIns/NotificationService.appex).
+# MSGR-4.21-IOS: the built app embeds the Notification Service Extension (PlugIns/NotificationService.appex);
+# MSGR-28.4-IOS: and the share extension (PlugIns/ShareExtension.appex).
 extension-check:
 	sh scripts/check_extension_embedded.sh '$(SIM_PRODUCTS)/Msgr.app'
 
@@ -204,6 +206,13 @@ gate-checks:
 	@$(MAKE) --no-print-directory no-direct-launch
 	@$(MAKE) --no-print-directory nightly-check
 	@$(MAKE) --no-print-directory plist-check
+	@$(MAKE) --no-print-directory press-style-check
+
+# MSGR-27.1-IOS: every Button in App + Sources draws MsgrPressStyle (or is a native menu / dialog action);
+# the self-test proves the audit goes red on an unstyled or plain button.
+press-style-check:
+	python3 scripts/press_style_audit.py --self-test
+	python3 scripts/press_style_audit.py
 
 gate: build test
 	@$(MAKE) --no-print-directory gate-checks

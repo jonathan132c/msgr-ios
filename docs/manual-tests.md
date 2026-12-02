@@ -2310,3 +2310,45 @@ observe the device trigger.
 | Step 6: first letter after a send | |
 | Step 7: field shows nothing after a refused re-commit | |
 | Step 8: paste changing the last word | |
+
+## MSGR-28.4-IOS — share a photo from Photos and a link from Safari into a chat
+
+**Status: PENDING.** This is AC1's attended device demo for the system share sheet, which XCUITest does not drive
+here (another app's activity view, and msgr possibly behind its More list on first install). Nothing below has been
+run on hardware yet; a blank field means not observed, never passed.
+
+What is automated: `make extension-check` asserts the built app embeds `PlugIns/ShareExtension.appex` with point
+`com.apple.share-services`, and `make plist-check` its plist (activation rule: text, one web link, one image) and
+entitlements (the App Group, ONLY the shared keychain group); `ShareFlowTests` / `ShareOutboxEncryptionTests` drive
+the extension's production hand-off with real `NSItemProvider`s (nothing readable is written outside the encrypted
+stores; Cancel writes nothing; an abort deletes what it sealed); `ShareInboxUITests` drives the app half on a
+simulator (a pending link opens the chat with the link in its composer, a pending photo opens its attachment preview).
+
+On a registered iPhone running iOS 17+ with a TestFlight (or locally signed Release) build of this commit, a peer device
+registered in an accepted 1:1 conversation, and a reachable relay:
+
+1. Open Photos, select one photo, tap Share. msgr is offered in the app row (if not, tap More and turn msgr on).
+2. Tap msgr: the "Send to" picker lists the chat list's conversations (no blocked chat, no message request); every row
+   and Cancel is comfortably tappable.
+3. Tap Cancel: the sheet closes, msgr shows nothing new when opened (no draft, no attachment preview).
+4. Repeat step 1, tap msgr, choose the peer's conversation: the sheet closes.
+5. Open msgr: it opens that conversation with the photo in the attachment preview. Tap Send: the photo arrives on the
+   peer device (metadata stripped, as every photo send), shown as a normal message with the padlock state of any other.
+6. Open Safari on any https page, tap Share → msgr → the same conversation; open msgr: the link is in that chat's
+   composer (after any draft it already had). Tap Send: it arrives on the peer as a normal text message.
+7. Share a photo, choose a chat, and before opening msgr, check Files → On My iPhone and a Mac's Finder backup browse:
+   no copy of the photo or the link exists outside msgr (the App Group container is not user-visible; the sealed file
+   is excluded from backups).
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: msgr offered for a photo | |
+| Step 2: picker lists the right chats | |
+| Step 3: Cancel leaves nothing | |
+| Step 5: photo arrives on the peer | |
+| Step 6: Safari link placed and arrives on the peer | |
+| Step 7: no plaintext copy visible | |

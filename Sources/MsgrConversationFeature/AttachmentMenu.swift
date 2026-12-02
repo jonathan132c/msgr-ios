@@ -22,12 +22,15 @@
         @State private var libraryItem: PhotosPickerItem?
 
         var body: some View {
-            Menu {
+            MsgrPressMenu(paintsLabel: false) {
                 Button("Photo Library", systemImage: "photo.on.rectangle") { showsLibrary = true }
+                    .accessibilityIdentifier("msgr-menu-library")
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button("Camera", systemImage: "camera") { showsCamera = true }
+                        .accessibilityIdentifier("msgr-menu-camera")
                 }
                 Button("File", systemImage: "doc", action: chooseFile)
+                    .accessibilityIdentifier("msgr-menu-file")
             } label: {
                 label()
             }

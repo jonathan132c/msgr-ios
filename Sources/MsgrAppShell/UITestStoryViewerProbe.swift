@@ -100,6 +100,7 @@
                     .font(MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.captionSize))
                     .frame(minWidth: MsgrMetric.minHitTarget, minHeight: MsgrMetric.minHitTarget)
             }
+            .buttonStyle(MsgrPressStyle())
             .accessibilityIdentifier(id)
         }
 
@@ -110,6 +111,7 @@
                         .font(MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.captionSize))
                         .frame(minWidth: MsgrMetric.minHitTarget, minHeight: MsgrMetric.minHitTarget)
                 }
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityIdentifier("story-viewer-probe-step-on-hold")
                 value("\(model.items.count)", id: "story-viewer-probe-bars")
                 value(String(format: "%.2f", model.displayedProgress), id: "story-viewer-probe-fill")
@@ -127,6 +129,7 @@
                             .font(MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.captionSize))
                             .frame(minWidth: MsgrMetric.minHitTarget, minHeight: MsgrMetric.minHitTarget)
                     }
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityIdentifier("story-viewer-probe-step-\(step)")
                 }
             }

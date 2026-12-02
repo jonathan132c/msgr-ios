@@ -31,14 +31,15 @@ final class MsgrMigrationStoryListsTests: XCTestCase {
         // MSGR-4.27-IOS's v21_notification_lookup is appended right after it, then MSGR-23.17-IOS's v24_own_stories.
         // MSGR-19.5-IOS's v25_reaction_notifications follows that.
         // MSGR-29.2-IOS's chat background migrations follow that.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v29_chat_background_photos")
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v30_pending_shares")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(9)),
+            Array(MsgrMigrations.identifiers.suffix(10)),
             [
                 "v22_story_replies", "v23_story_lists", "v21_notification_lookup", "v24_own_stories",
                 "v25_reaction_notifications", "v26_chat_background", "v27_chat_background_revision",
                 "v28_chat_background_index",
                 "v29_chat_background_photos",
+                "v30_pending_shares",
             ]
         )
     }

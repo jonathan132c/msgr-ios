@@ -34,7 +34,7 @@ struct RecoveryKeyCard: View {
                         .frame(width: BackupSetupStyle.minHitTarget, height: BackupSetupStyle.minHitTarget)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel(BackupSetupPresenter.copyLabel)
                 .accessibilityIdentifier("backup-setup-copy")
             }
@@ -81,13 +81,13 @@ struct KeyActionButtons: View {
                 .font(BackupSetupStyle.font(BackupSetupStyle.actionFace, BackupSetupStyle.bodySize))
                 .foregroundStyle(BackupSetupStyle.actionForeground)
                 .frame(maxWidth: .infinity, minHeight: BackupSetupStyle.actionHeight)
-                .background(
+                .msgrPressFill(
                     BackupSetupStyle.actionFill,
                     in: RoundedRectangle(cornerRadius: BackupSetupStyle.actionCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier(id)
     }
 }
@@ -125,7 +125,7 @@ struct TierCards: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: BackupSetupStyle.minHitTarget, alignment: .topLeading)
                     .padding(BackupSetupStyle.tierPadding)
-                    .background(
+                    .msgrPressFill(
                         BackupSetupStyle.tierFill(selected: selected),
                         in: RoundedRectangle(cornerRadius: BackupSetupStyle.tierCornerRadius, style: .continuous)
                     )
@@ -138,7 +138,7 @@ struct TierCards: View {
                     )
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : [.isButton])
                 .accessibilityIdentifier(card.accessibilityIdentifier)
@@ -176,13 +176,13 @@ struct AcknowledgmentRow: View {
             .foregroundStyle(BackupSetupStyle.ackForeground)
             .padding(BackupSetupStyle.ackPadding)
             .frame(minHeight: BackupSetupStyle.minHitTarget)
-            .background(
+            .msgrPressFill(
                 BackupSetupStyle.ackBackground,
                 in: RoundedRectangle(cornerRadius: BackupSetupStyle.ackCornerRadius, style: .continuous)
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(BackupSetupPresenter.acknowledgment)
         .accessibilityValue(isChecked ? "Checked" : "Not checked")
         .accessibilityAddTraits(isChecked ? [.isButton, .isSelected] : [.isButton])

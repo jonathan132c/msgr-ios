@@ -71,13 +71,13 @@ struct VoiceMessageRow: View {
                 .frame(width: ConversationStyle.systemIconSize, height: ConversationStyle.systemIconSize)
                 .foregroundStyle(palette.playGlyph)
                 .frame(width: ConversationStyle.voicePlaySize, height: ConversationStyle.voicePlaySize)
-                .background(
+                .msgrPressFill(
                     palette.playFill,
                     in: RoundedRectangle(cornerRadius: ConversationStyle.voicePlayCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(isPlaying ? "Pause voice message" : "Play voice message")
         .accessibilityIdentifier("voice-play")
     }
@@ -113,7 +113,7 @@ struct VoiceMessageRow: View {
                 .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(raised: ConversationStyle.bubblePressFill(outgoing: outgoing)))
         .accessibilityLabel(text)
         .accessibilityHint("Changes the playback speed")
         .accessibilityIdentifier("voice-speed-chip")

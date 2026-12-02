@@ -54,7 +54,7 @@ struct StoryListEditorView: View {
                     .frame(minWidth: Style.minHitTarget, minHeight: Style.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityIdentifier("story-list-editor-cancel")
             Spacer(minLength: 0)
             Text(StoryComposerPresenter.newList)
@@ -68,7 +68,7 @@ struct StoryListEditorView: View {
                     .frame(minWidth: Style.minHitTarget, minHeight: Style.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .disabled(!model.canSave)
             .opacity(model.canSave ? 1 : Metric.postDisabledOpacity)
             .accessibilityIdentifier("story-list-editor-save")
@@ -135,7 +135,7 @@ struct StoryListEditorView: View {
                     .frame(minWidth: Metric.rowMinHeight, minHeight: Metric.rowMinHeight)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .disabled(model.isLoading)
             .accessibilityLabel(StoryComposerPresenter.listPeopleRetry)
             .accessibilityIdentifier("story-list-editor-people-retry")

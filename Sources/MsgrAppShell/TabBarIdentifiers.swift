@@ -76,6 +76,7 @@ struct TabBarIdentifiers: View {
                 for (item, identifier) in pairs {
                     item.accessibilityIdentifier = identifier
                 }
+                TabBarPressObserver.install(on: tabBar)
                 watch(tabBar)
             }
 

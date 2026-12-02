@@ -66,7 +66,7 @@ struct MessageBubbleView: View {
     @ViewBuilder
     private func withMenu(_ view: some View) -> some View {
         if let menu {
-            view.contextMenu { MessageContextMenu(row: row, actions: menu) }
+            view.msgrPressContextMenu { MessageContextMenu(row: row, actions: menu) }
         } else {
             view
         }
@@ -285,13 +285,19 @@ private extension MessageBubbleView {
         VStack(spacing: ConversationStyle.systemActionSpacing) {
             systemLine
             if row.action == .resetSecureSession {
-                Button(ConversationPresenter.resetSecureSessionTitle, action: onResetSession)
-                    .font(ConversationStyle.systemActionFont)
-                    .foregroundStyle(ConversationStyle.systemActionText)
-                    .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.systemActionHeight)
-                    .chatBackgroundCaptionSurface(when: model.chatBackground != nil)
-                    .contentShape(Rectangle())
-                    .accessibilityIdentifier("message-reset-session-\(row.id)")
+                Button(action: onResetSession) {
+                    Text(ConversationPresenter.resetSecureSessionTitle)
+                        .frame(
+                            minWidth: ConversationStyle.minHitTarget,
+                            minHeight: ConversationStyle.systemActionHeight
+                        )
+                        .contentShape(Rectangle())
+                }
+                .font(ConversationStyle.systemActionFont)
+                .foregroundStyle(ConversationStyle.systemActionText)
+                .buttonStyle(MsgrPressStyle())
+                .chatBackgroundCaptionSurface(when: model.chatBackground != nil)
+                .accessibilityIdentifier("message-reset-session-\(row.id)")
             }
         }
         .frame(maxWidth: .infinity)

@@ -20,18 +20,21 @@ struct EncryptedAttachmentFileRemover: AttachmentFileRemoving {
         }
     }
 
-    /// The orphan sweep: deletes every sealed file in the store that no `attachments` row of `database` names and that
-    /// was last modified more than `orphanGrace` before `now` — the files an earlier `removeAttachmentFiles` could not
-    /// delete. The disk is listed FIRST and the referenced ids read SECOND, so a file whose row commits in between is
-    /// still kept; a failed read deletes nothing. Returns the ids it deleted.
+    /// The orphan sweep: deletes every sealed file in the store that no `attachments` row of `database` names (nor a
+    /// story, nor — MSGR-28.4-IOS — a pending share the share extension handed over) and that was last modified more
+    /// than `orphanGrace` before `now` — the files an earlier `removeAttachmentFiles` could not delete, and an image a
+    /// share extension killed mid-share sealed without a row. The disk is listed FIRST and the referenced ids read
+    /// SECOND, so a file whose row commits in between is still kept; a failed read deletes nothing. Returns the ids it
+    /// deleted.
     @discardableResult
     func removeOrphans(in database: MsgrDatabase, now: Date) -> [String] {
         let candidates = store.sealedFileIDs(modifiedBefore: now.addingTimeInterval(-Self.orphanGrace))
         guard !candidates.isEmpty,
               let messages = try? MessageStore(database: database).referencedLocalFileIDs(),
-              let stories = try? StoryStore(database: database).referencedLocalFileIDs()
+              let stories = try? StoryStore(database: database).referencedLocalFileIDs(),
+              let shares = try? PendingShareStore(database: database).referencedLocalFileIDs()
         else { return [] }
-        let referenced = messages.union(stories)
+        let referenced = messages.union(stories).union(shares)
         let orphans = candidates.filter { !referenced.contains($0) }
         return orphans.filter { (try? store.delete(fileID: $0)) != nil }
     }

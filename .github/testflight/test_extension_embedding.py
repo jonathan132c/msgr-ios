@@ -105,6 +105,26 @@ class ExtensionEmbedding(unittest.TestCase):
         extension = spec.split("\n  NotificationService:\n", 1)[1].split("\n  MsgrAppTests:\n", 1)[0]
         self.assertNotIn("- $(AppIdentifierPrefix)com.jonathanecole.msgr\n", extension)
 
+    def test_the_app_target_embeds_the_share_extension_with_only_the_shared_keychain_group(self):
+        # MSGR-28.4-IOS: the share extension ships in the same app (PlugIns/ShareExtension.appex), with the App Group
+        # and ONLY the shared keychain group — never the app's own, where the secure-backup keys live.
+        spec = (ROOT / "project.yml").read_text()
+        app = spec.split("\n  Msgr:\n", 1)[1].split("\n  MsgrCalls:\n", 1)[0]
+        self.assertIn("- target: ShareExtension", app)
+        self.assertIn("MsgrShareExtension", app)
+        share = spec.split("\n  ShareExtension:\n", 1)[1].split("\nschemes:\n", 1)[0]
+        self.assertIn("type: app-extension", share)
+        self.assertIn("PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.ShareExtension", share)
+        self.assertIn("NSExtensionPointIdentifier: com.apple.share-services", share)
+        self.assertNotIn("TRUEPREDICATE", share)
+        self.assertIn("- group.com.jonathanecole.msgr", share)
+        self.assertIn("- $(AppIdentifierPrefix)com.jonathanecole.msgr.shared\n", share)
+        self.assertNotIn("- $(AppIdentifierPrefix)com.jonathanecole.msgr\n", share)
+        self.assertIn("products: [MsgrShareExtension]", share)
+        self.assertNotIn("MsgrAppShell", share.split("dependencies:", 1)[1].split("entitlements:", 1)[0])
+        check = (ROOT / "scripts/check_extension_embedded.sh").read_text()
+        self.assertIn("check_appex ShareExtension com.apple.share-services", check)
+
     def test_plist_check_covers_the_extension(self):
         recipe = subprocess.check_output(["make", "--no-print-directory", "-n", "plist-check"], cwd=ROOT, text=True)
         self.assertIn("sh scripts/check_extension_plist.sh", recipe)

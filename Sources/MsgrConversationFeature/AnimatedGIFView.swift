@@ -28,7 +28,7 @@ struct AnimatedGIFView: View {
                 } label: {
                     frames(animation)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityLabel(content.label)
                 .accessibilityHint(ConversationPresenter.gifHint(reduceMotion: reduceMotion))
                 .accessibilityIdentifier("attachment-gif")

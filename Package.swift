@@ -4,8 +4,9 @@
 // One library per responsibility, a dependency graph that only points DOWN
 // (Core ← {Design, API, Security} ← {Registration, Storage} ← {Protocol, ChatsFeature, ConversationFeature} ←
 // AppShell, {Core, Design, API, Security} ← SettingsFeature ← AppShell, and {Core, API, Security, Registration,
-// Storage, Protocol} ← NotificationService ← AppShell — NotificationService is also the extension's whole library),
-// and no third-party UI frameworks.
+// Storage, Protocol} ← NotificationService ← AppShell — NotificationService is also the extension's whole library;
+// MSGR-28.4-IOS: {Core, Design, Security, Storage, Protocol} ← ShareExtension, the share extension's whole library,
+// which nothing above it imports), and no third-party UI frameworks.
 // Every package also builds for macOS so `swift build` and `swift test` run on any Mac (and on the hosted CI
 // runner) without a simulator; the app shell itself is an xcodegen-generated Xcode project (see project.yml + README).
 // UI tests and app-hosted tests live only in project.yml, never here, so `swift test` stays simulator-free.
@@ -46,6 +47,7 @@ let package = Package(
         .library(name: "MsgrSettingsFeature", targets: ["MsgrSettingsFeature"]),
         .library(name: "MsgrCallFeature", targets: ["MsgrCallFeature"]),
         .library(name: "MsgrNotificationService", targets: ["MsgrNotificationService"]),
+        .library(name: "MsgrShareExtension", targets: ["MsgrShareExtension"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
     ],
     dependencies: [
@@ -345,6 +347,39 @@ let package = Package(
                 "MsgrAPI",
                 "MsgrSecurity",
                 "MsgrRegistration",
+                "MsgrStorage",
+                "MsgrProtocol",
+            ]
+        ),
+
+        // The share extension's whole behaviour (MSGR-28.4-IOS): the conversation picker (SharePickerModel / View /
+        // Style over the App Group's shared encrypted database, opened only if it exists), ShareFlow and
+        // SharedItemLoader (the share sheet's text, web links and images), and ShareOutbox — the ONE hand-off path,
+        // writing only into the encrypted store (an image sealed by EncryptedAttachmentStore, text / links / key
+        // material in PendingShareStore's rows). ShareExtensionCore is the iOS principal class the extension target's
+        // shim subclasses. It depends only DOWNWARD and deliberately links NO MsgrAPI (the extension can never
+        // transmit:
+        // the app sends through its existing encrypted path), no MsgrAppShell and no WebRTC (the extension's memory is
+        // small). MsgrProtocol (for EncryptedAttachmentStore) links MsgrAPI below it, so ShareExtensionIsolationTests
+        // pins that no source here imports MsgrAPI or reaches a URLSession / MessageSender. No logging (SwiftLint
+        // no_logging_in_share_extension).
+        .target(
+            name: "MsgrShareExtension",
+            dependencies: [
+                "MsgrCore",
+                "MsgrDesign",
+                "MsgrSecurity",
+                "MsgrStorage",
+                "MsgrProtocol",
+            ]
+        ),
+        .testTarget(
+            name: "MsgrShareExtensionTests",
+            dependencies: [
+                "MsgrShareExtension",
+                "MsgrCore",
+                "MsgrDesign",
+                "MsgrSecurity",
                 "MsgrStorage",
                 "MsgrProtocol",
             ]

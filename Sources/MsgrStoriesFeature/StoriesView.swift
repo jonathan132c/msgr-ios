@@ -59,7 +59,7 @@ public struct StoriesView: View {
                         .frame(minWidth: StoriesStyle.buttonSize, minHeight: StoriesStyle.buttonSize)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .accessibilityIdentifier("stories-retry")
             }
             .padding(StoriesStyle.screenPadding)
@@ -95,9 +95,10 @@ public struct StoriesView: View {
                 .frame(width: StoriesStyle.iconSize, height: StoriesStyle.iconSize)
                 .foregroundStyle(StoriesStyle.foreground)
                 .frame(width: StoriesStyle.buttonSize, height: StoriesStyle.buttonSize)
-                .background(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
+                .msgrPressFill(StoriesStyle.surface, in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
+                .contentShape(RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(label)
     }
 

@@ -36,9 +36,11 @@ struct MessageContextMenu: View {
         ForEach(Self.quickReactionRows, id: \.self) { emojiRow in
             ControlGroup {
                 ForEach(emojiRow, id: \.self) { emoji in
-                    Button { actions.react(emoji) } label: { QuickReactionLabel(emoji: emoji) }
-                        .accessibilityLabel("React \(emoji)")
-                        .accessibilityIdentifier("message-react-\(emoji)")
+                    Button { actions.react(emoji) } label: {
+                        Label { Text("React \(emoji)") } icon: { QuickReactionLabel(emoji: emoji) }
+                    }
+                    .accessibilityLabel("React \(emoji)")
+                    .accessibilityIdentifier("message-react-\(emoji)")
                 }
             }
             .controlGroupStyle(.palette)
@@ -116,7 +118,7 @@ struct ReactionPickerSheet: View {
                             )
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityLabel("React \(emoji)")
                     .accessibilityIdentifier("reaction-picker-\(emoji)")
                 }

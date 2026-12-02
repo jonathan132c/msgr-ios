@@ -79,6 +79,11 @@ public enum TimerStyle {
 
     public static let pickerAction = MsgrColor.accent
 
+    /// Set's text: the accent while enabled, muted while disabled (`MsgrPressStyle` neither tints nor dims).
+    public static func pickerActionForeground(isEnabled: Bool) -> Color {
+        isEnabled ? pickerAction : MsgrColor.muted
+    }
+
     // MARK: Type
 
     /// The title (Bricolage 700, 26 pt).

@@ -83,8 +83,10 @@ public struct PrivacySettingsView: View {
         ) {
             ForEach(NumberVisibility.allCases, id: \.self) { visibility in
                 Button(visibility.displayName) { model.setNumberVisibility(visibility) }
+                    .accessibilityIdentifier("msgr-alert-number-visibility-\(visibility.rawValue)")
             }
             Button("Cancel", role: .cancel) {}
+                .accessibilityIdentifier("msgr-alert-cancel")
         }
         .confirmationDialog(
             "Who can find me by number",
@@ -93,8 +95,10 @@ public struct PrivacySettingsView: View {
         ) {
             ForEach(FindByNumber.allCases, id: \.self) { value in
                 Button(value.displayName) { Task { await model.setFindByNumber(value) } }
+                    .accessibilityIdentifier("msgr-alert-find-by-number-\(value.rawValue)")
             }
             Button("Cancel", role: .cancel) {}
+                .accessibilityIdentifier("msgr-alert-cancel")
         } message: {
             Text(
                 "People who already have your number can find you on msgr. Your number is never shown on your profile."
@@ -106,10 +110,13 @@ public struct PrivacySettingsView: View {
             titleVisibility: .visible
         ) {
             Button("Change PIN") { model.beginPinEntry() }
+                .accessibilityIdentifier("msgr-alert-change-pin")
             Button("Turn off registration lock", role: .destructive) {
                 Task { await model.clearRegistrationLock() }
             }
+            .accessibilityIdentifier("msgr-alert-disable-pin")
             Button("Cancel", role: .cancel) {}
+                .accessibilityIdentifier("msgr-alert-cancel")
         }
         .sheet(
             isPresented: $model.isEditingPin,
@@ -135,7 +142,7 @@ public struct PrivacySettingsView: View {
                     .frame(width: PrivacySettingsStyle.minHitTarget, height: PrivacySettingsStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel("Back to chats")
             .accessibilityIdentifier("privacy-back")
             Text("Privacy")

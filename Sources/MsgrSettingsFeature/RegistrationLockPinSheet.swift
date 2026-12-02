@@ -49,13 +49,13 @@ struct RegistrationLockPinSheet: View {
                             : PrivacySettingsStyle.disabledButtonText
                     )
                     .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.minHitTarget)
-                    .background(
+                    .msgrPressFill(
                         PrivacySettingsStyle.primaryButtonBackground(isEnabled: model.canSubmitPin),
                         in: Capsule()
                     )
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .disabled(!model.canSubmitPin)
             .accessibilityIdentifier("registration-lock-submit")
             Button {
@@ -69,7 +69,7 @@ struct RegistrationLockPinSheet: View {
                     .foregroundStyle(PrivacySettingsStyle.secondaryButtonText)
                     .frame(maxWidth: .infinity, minHeight: PrivacySettingsStyle.minHitTarget)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityIdentifier("registration-lock-cancel")
         }
         .padding(PrivacySettingsStyle.screenPadding)

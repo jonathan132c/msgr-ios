@@ -108,16 +108,17 @@ final class StoryComposerMediaUITests: XCTestCase {
         screen.cancel.tap()
         let dialog = screen.app.alerts["Discard this story?"]
         XCTAssertTrue(dialog.waitForExistence(timeout: UIWait.standard))
-        XCTAssertTrue(dialog.buttons["Discard"].exists)
-        XCTAssertTrue(dialog.buttons["Keep editing"].exists)
+        XCTAssertTrue(dialog.staticTexts["Discard this story?"].exists)
+        XCTAssertTrue(dialog.buttons["Discard"].firstMatch.exists)
+        XCTAssertTrue(dialog.buttons["Keep editing"].firstMatch.exists)
 
-        dialog.buttons["Keep editing"].tap()
+        dialog.buttons["Keep editing"].firstMatch.tap()
         XCTAssertTrue(dialog.waitForNonExistence(timeout: UIWait.standard))
         XCTAssertTrue(screen.element("story-composer-photo").exists, "the photo is kept")
 
         screen.cancel.tap()
         XCTAssertTrue(dialog.waitForExistence(timeout: UIWait.standard))
-        dialog.buttons["Discard"].tap()
+        dialog.buttons["Discard"].firstMatch.tap()
         screen.expectClosed()
         screen.expectLabel(screen.element("stories-probe-posted"), "none")
     }

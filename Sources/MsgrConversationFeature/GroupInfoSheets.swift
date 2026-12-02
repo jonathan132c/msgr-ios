@@ -14,18 +14,29 @@ struct GroupEditSheet: View {
     @State private var name = ""
     @State private var description = ""
 
+    private var canSave: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: GroupInfoStyle.screenGap) {
             HStack {
-                Button(GroupInfoPresenter.cancel) { model.isEditing = false }
-                    .frame(minHeight: GroupInfoStyle.minHitTarget)
-                    .accessibilityIdentifier("group-edit-cancel")
+                Button { model.isEditing = false } label: {
+                    Text(GroupInfoPresenter.cancel)
+                        .frame(minHeight: GroupInfoStyle.minHitTarget)
+                }
+                .accessibilityIdentifier("group-edit-cancel")
                 Spacer()
-                Button(GroupInfoPresenter.save) { model.saveEdit(name: name, description: description) }
-                    .frame(minHeight: GroupInfoStyle.minHitTarget)
-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("group-edit-save")
+                Button { model.saveEdit(name: name, description: description) } label: {
+                    Text(GroupInfoPresenter.save)
+                        .foregroundStyle(GroupInfoStyle.editActionForeground(isEnabled: canSave))
+                        .frame(minHeight: GroupInfoStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .disabled(!canSave)
+                .accessibilityIdentifier("group-edit-save")
             }
+            .buttonStyle(MsgrPressStyle())
             .foregroundStyle(GroupInfoStyle.editForeground)
             TextField("Group name", text: $name)
                 .font(GroupInfoStyle.bodyFont)
@@ -65,6 +76,10 @@ struct GroupEditSheet: View {
 struct InviteLinkSheet: View {
     let model: GroupInfoModel
 
+    #if os(iOS)
+        @State private var shareSheet: MsgrURLShareSheet?
+    #endif
+
     var body: some View {
         VStack(alignment: .leading, spacing: GroupInfoStyle.screenGap) {
             GroupSectionHeader(title: GroupInfoPresenter.inviteLinkTitle, identifier: "invite-link-title")
@@ -91,19 +106,13 @@ struct InviteLinkSheet: View {
                     .textSelection(.enabled)
                     .accessibilityIdentifier("invite-link-url")
                 HStack(spacing: GroupInfoStyle.actionGap) {
-                    ShareLink(item: link) {
-                        Text(GroupInfoPresenter.share).frame(
-                            maxWidth: .infinity,
-                            minHeight: GroupInfoStyle.minHitTarget
-                        )
-                    }
-                    .accessibilityIdentifier("invite-link-share")
+                    shareButton(link)
                     Button { Self.copy(link) } label: {
                         Text(GroupInfoPresenter.copy).frame(maxWidth: .infinity, minHeight: GroupInfoStyle.minHitTarget)
                     }
+                    .buttonStyle(MsgrPressStyle())
                     .accessibilityIdentifier("invite-link-copy")
                 }
-                .buttonStyle(.plain)
                 .font(GroupInfoStyle.strongFont)
                 .foregroundStyle(GroupInfoStyle.editForeground)
             }
@@ -121,6 +130,32 @@ struct InviteLinkSheet: View {
         .background(GroupInfoStyle.screenBackground.ignoresSafeArea())
         .msgrSensitiveScreen(.conversation)
         .presentationDetents([.medium])
+        #if os(iOS)
+            .sheet(item: $shareSheet) { $0 }
+        #endif
+    }
+
+    private func shareButton(_ link: URL) -> some View {
+        let label = Text(GroupInfoPresenter.share)
+            .frame(maxWidth: .infinity, minHeight: GroupInfoStyle.minHitTarget)
+        #if os(iOS)
+            let trigger = Button {
+                #if DEBUG
+                    if let intercept = UITestGroupInviteShare.intercept {
+                        intercept(link)
+                        return
+                    }
+                #endif
+                shareSheet = MsgrURLShareSheet(url: link)
+            } label: {
+                label.contentShape(Rectangle())
+            }
+        #else
+            let trigger = ShareLink(item: link) { label }
+        #endif
+        return trigger
+            .buttonStyle(MsgrPressStyle(traceID: "invite-link-share"))
+            .accessibilityIdentifier("invite-link-share")
     }
 
     /// Copies the link for 60 s, this device only (the Username screen's rule).
@@ -133,6 +168,14 @@ struct InviteLinkSheet: View {
         #endif
     }
 }
+
+#if DEBUG
+    /// Captures the fixture URL at the share boundary during a press UI test.
+    @MainActor
+    public enum UITestGroupInviteShare {
+        public static var intercept: ((URL) -> Void)?
+    }
+#endif
 
 /// Mentions / Search: the matching messages, newest first.
 struct GroupMatchesSheet: View {

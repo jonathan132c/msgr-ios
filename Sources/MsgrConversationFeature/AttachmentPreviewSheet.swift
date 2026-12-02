@@ -7,6 +7,8 @@ import SwiftUI
 struct AttachmentPreviewSheet: View {
     @Bindable var model: ConversationModel
     let draft: AttachmentDraft
+    @State private var sendPressed = false
+    @State private var cancelPressed = false
 
     private var presenter: ConversationPresenter {
         ConversationPresenter(calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
@@ -43,24 +45,35 @@ struct AttachmentPreviewSheet: View {
                     .accessibilityIdentifier("attachment-view-once-toggle")
             }
             HStack(spacing: ConversationStyle.composerGap) {
+                // The fill is painted on the whole cell, as for Send, while only the label takes taps.
                 Button("Cancel", action: model.cancelAttachment)
                     .font(ConversationStyle.bodyFont)
                     .foregroundStyle(ConversationStyle.headerForeground)
+                    .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { cancelPressed = $0 }))
                     .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
+                    .msgrPressFill(
+                        in: RoundedRectangle(
+                            cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous
+                        ),
+                        isPressed: cancelPressed
+                    )
                     .contentShape(Rectangle())
                     .accessibilityIdentifier("attachment-cancel")
                 Button("Send", action: model.sendAttachment)
                     .font(ConversationStyle.nameFont)
                     .foregroundStyle(ConversationStyle.sendForeground)
+                    .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { sendPressed = $0 }))
                     .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
-                    .background(
+                    .msgrPressFill(
                         ConversationStyle.sendFill,
-                        in: RoundedRectangle(cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous)
+                        in: RoundedRectangle(
+                            cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous
+                        ),
+                        isPressed: sendPressed
                     )
                     .contentShape(Rectangle())
                     .accessibilityIdentifier("attachment-send")
             }
-            .buttonStyle(.plain)
         }
         .padding(ConversationStyle.composerHorizontalPadding * 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

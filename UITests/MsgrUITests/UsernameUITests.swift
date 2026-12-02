@@ -48,7 +48,7 @@ final class UsernameUITests: XCTestCase {
         let visibility = Self.element("privacy-row-number-visibility", in: app)
         XCTAssertTrue(visibility.waitForExistence(timeout: UIWait.standard))
         visibility.tap()
-        let everyone = app.buttons["Everyone"]
+        let everyone = app.buttons["msgr-alert-number-visibility-everyone"].firstMatch
         XCTAssertTrue(everyone.waitForExistence(timeout: UIWait.standard), "the visibility picker never appeared")
         everyone.tap()
         XCTAssertTrue(

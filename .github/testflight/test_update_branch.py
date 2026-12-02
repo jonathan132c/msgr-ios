@@ -1,8 +1,8 @@
 """Pin the quality gate's `update-branch` job: a behind pull request is brought up to date before the suite runs.
 
 Strict branch protection re-runs CI after every update-branch, so a suite run on a behind head is spent twice. The
-gate's first job merges the base into a behind pull request branch, dispatches the gate on the updated head and
-cancels itself; every refusal leaves the branch alone and the suite runs as before. This pins the parts whose loss
+gate's first job merges the base into a behind pull request branch, approves the pull_request run GitHub parks for
+that push (a workflow_dispatch run's checks never reach the PR's status rollup) and cancels itself; every refusal leaves the branch alone and the suite runs as before. This pins the parts whose loss
 would be silent: it is the first job, every gate job waits for it with no condition (nothing is ever skipped), it
 holds exactly the three write scopes it needs and never checks out pull request code, it acts only on a
 same-repository pull_request run's first attempt, passes values through env rather than `${{ }}` in the script,
@@ -42,6 +42,11 @@ def update_branch_problems(gate):
     problems += [f"update-branch lacks {guard!r}" for guard in GUARDS if guard not in script]
     if "${{" in script:
         problems.append("update-branch interpolates an expression into its script")
+    if "actions/runs/$id/approve" not in script:
+        problems.append("update-branch does not approve the parked pull_request run")
+    # A workflow_dispatch run's checks never reach the pull request's status rollup, so the lane would see no CI.
+    if "gh workflow run" in script:
+        problems.append("update-branch dispatches a run the pull request cannot see")
     for name in TEST_JOBS:
         test_job = jobs.get(name) or {}
         if test_job.get("needs") != ["update-branch"]:
@@ -109,6 +114,16 @@ class UpdateBranchJob(unittest.TestCase):
                 step["run"] = step["run"].replace(guard, "true")
             with self.subTest(guard=guard):
                 self.assertIn(f"update-branch lacks {guard!r}", self.mutated(drop))
+
+    def test_dispatching_instead_of_approving_is_red(self):
+        def dispatch(jobs):
+            step = jobs["update-branch"]["steps"][0]
+            step["run"] = step["run"].replace('gh api -X POST "repos/$GH_REPO/actions/runs/$id/approve"',
+                                              'gh workflow run "$WORKFLOW_FILE" --ref "$HEAD_REF"')
+        problems = self.mutated(dispatch)
+        self.assertIn("update-branch does not approve the parked pull_request run", problems)
+        self.assertIn("update-branch dispatches a run the pull request cannot see", problems)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -68,12 +68,13 @@ struct GroupJoinBanner: View {
                 .foregroundStyle(MsgrColor.text)
                 .padding(.horizontal, MsgrMetric.screenPadding)
                 .frame(maxWidth: .infinity, minHeight: MsgrMetric.minHitTarget)
-                .background(
+                .msgrPressFill(
                     MsgrColor.surface,
                     in: RoundedRectangle(cornerRadius: MsgrMetric.groupCardCornerRadius, style: .continuous)
                 )
+                .contentShape(RoundedRectangle(cornerRadius: MsgrMetric.groupCardCornerRadius, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .padding(.horizontal, MsgrMetric.requestRowInset)
         .accessibilityIdentifier("group-join-banner")
     }

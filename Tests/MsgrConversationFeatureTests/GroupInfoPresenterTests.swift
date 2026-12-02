@@ -91,7 +91,7 @@ final class GroupInfoPresenterTests: XCTestCase {
         XCTAssertEqual(GroupInfoStyle.rowDivider, MsgrColor.background)
         XCTAssertEqual(GroupInfoStyle.rowIcon, MsgrColor.accent)
         XCTAssertEqual(GroupInfoStyle.badge, MsgrColor.accent)
-        XCTAssertEqual(GroupInfoStyle.leaveFill, MsgrColor.dangerSurface)
+        XCTAssertEqual(GroupInfoStyle.leaveFill, MsgrColor.warnSoft)
         XCTAssertEqual(GroupInfoStyle.leaveForeground, MsgrColor.warn)
         XCTAssertEqual(GroupInfoStyle.avatarSize, 72, "the ticket's 72 pt avatar")
         XCTAssertEqual(GroupInfoStyle.avatarCornerRadius, 22)
@@ -103,5 +103,11 @@ final class GroupInfoPresenterTests: XCTestCase {
         XCTAssertEqual(GroupInfoStyle.badgeHeight, 24)
         XCTAssertEqual(GroupInfoStyle.leaveHeight, 48)
         XCTAssertGreaterThanOrEqual(GroupInfoStyle.headerHeight, MsgrMetric.minHitTarget)
+    }
+
+    /// `MsgrPressStyle` neither tints nor dims, so the edit sheet's Save carries its own disabled colour.
+    func testADisabledEditActionIsMuted() {
+        XCTAssertEqual(GroupInfoStyle.editActionForeground(isEnabled: true), MsgrColor.accent)
+        XCTAssertEqual(GroupInfoStyle.editActionForeground(isEnabled: false), MsgrColor.muted)
     }
 }

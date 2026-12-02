@@ -1,3 +1,4 @@
+import MsgrAPI
 import SwiftUI
 
 extension ShellView {
@@ -22,6 +23,22 @@ extension ShellView {
             if UITestAppearanceProbeView.isRequested() {
                 UITestAppearanceProbeView()
             }
+            if UITestPressProbe.isRequested {
+                UITestPressTraceView()
+            }
+        #endif
+    }
+
+    @ViewBuilder
+    func registrationOrPressFixture(onRegistered: @escaping (DeviceCredential) -> Void) -> some View {
+        #if DEBUG
+            if UITestPressProbe.showsPrimaryFixture {
+                UITestPrimaryPressFixture()
+            } else {
+                RegistrationRootView(onRegistered: onRegistered)
+            }
+        #else
+            RegistrationRootView(onRegistered: onRegistered)
         #endif
     }
 

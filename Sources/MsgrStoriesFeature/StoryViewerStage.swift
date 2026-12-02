@@ -96,9 +96,10 @@ struct StoryViewerStage: View {
                 .font(StoryViewerStyle.captionFont)
                 .padding(.horizontal, StoryViewerStyle.linkChipPadding)
                 .frame(minHeight: StoryViewerStyle.linkChipHeight)
-                .background(StoryViewerStyle.linkChipFill, in: Capsule())
+                .msgrPressFill(StoryViewerStyle.linkChipFill, in: Capsule())
+                .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier("story-viewer-link")
     }
 }

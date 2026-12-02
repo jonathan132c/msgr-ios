@@ -67,10 +67,16 @@ public struct GroupInfoScreenView: View {
                         model.setPermission(row.kind, to: access)
                     }
                 }
+                .accessibilityIdentifier("msgr-alert-group-permission-\(access.rawValue)")
             }
+            Button(GroupInfoPresenter.cancel, role: .cancel) {}
+                .accessibilityIdentifier("msgr-alert-cancel")
         }
         .confirmationDialog(GroupInfoPresenter.leave, isPresented: $model.isConfirmingLeave) {
             Button(GroupInfoPresenter.leaveConfirm, role: .destructive) { model.leave() }
+                .accessibilityIdentifier("msgr-alert-leave-group")
+            Button(GroupInfoPresenter.cancel, role: .cancel) {}
+                .accessibilityIdentifier("msgr-alert-cancel")
         }
         .navigationDestination(isPresented: isShowingTimer) {
             if let timer {
@@ -160,10 +166,10 @@ public struct GroupInfoScreenView: View {
                 .font(GroupInfoStyle.strongFont)
                 .foregroundStyle(GroupInfoStyle.leaveForeground)
                 .frame(maxWidth: .infinity, minHeight: GroupInfoStyle.leaveHeight)
-                .background(GroupInfoStyle.leaveFill, in: cardShape)
+                .msgrPressFill(GroupInfoStyle.leaveFill, in: cardShape)
                 .contentShape(cardShape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .padding(.horizontal, GroupInfoStyle.screenPadding)
         .accessibilityIdentifier("group-leave")
     }
@@ -183,19 +189,21 @@ public struct GroupInfoScreenView: View {
                     .frame(width: GroupInfoStyle.minHitTarget, height: GroupInfoStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(GroupInfoPresenter.backLabel)
             .accessibilityIdentifier("group-back")
             Spacer(minLength: 0)
             if model.info?.canEditInfo == true {
-                Button(GroupInfoPresenter.edit) { model.isEditing = true }
-                    .buttonStyle(.plain)
-                    .font(GroupInfoStyle.strongFont)
-                    .foregroundStyle(GroupInfoStyle.editForeground)
-                    .padding(.horizontal, GroupInfoStyle.editPadding)
-                    .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
-                    .contentShape(Rectangle())
-                    .accessibilityIdentifier("group-edit")
+                Button { model.isEditing = true } label: {
+                    Text(GroupInfoPresenter.edit)
+                        .padding(.horizontal, GroupInfoStyle.editPadding)
+                        .frame(minWidth: GroupInfoStyle.minHitTarget, minHeight: GroupInfoStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(MsgrPressStyle())
+                .font(GroupInfoStyle.strongFont)
+                .foregroundStyle(GroupInfoStyle.editForeground)
+                .accessibilityIdentifier("group-edit")
             }
         }
         .padding(.horizontal, GroupInfoStyle.headerInset)
@@ -249,10 +257,10 @@ extension GroupInfoScreenView {
                     }
                     .foregroundStyle(GroupInfoStyle.actionForeground)
                     .frame(maxWidth: .infinity, minHeight: GroupInfoStyle.actionHeight)
-                    .background(GroupInfoStyle.actionFill, in: cardShape)
+                    .msgrPressFill(GroupInfoStyle.actionFill, in: cardShape)
                     .contentShape(cardShape)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 // Call waits for group calls (MSGR-10.4-XREPO); Poll is a future ticket.
                 .disabled(!action.isEnabled)
                 .accessibilityLabel(action.label)

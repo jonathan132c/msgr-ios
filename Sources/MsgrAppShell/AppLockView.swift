@@ -20,10 +20,10 @@ struct AppLockView: View {
                         .font(MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.bodySize))
                         .foregroundStyle(MsgrColor.onAccent)
                         .frame(maxWidth: .infinity, minHeight: MsgrMetric.minHitTarget)
-                        .background(MsgrColor.accentFade, in: Capsule())
+                        .msgrPressFill(MsgrColor.accentFade, in: Capsule())
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .disabled(controller.isAuthenticating)
                 .accessibilityIdentifier("app-lock-unlock")
                 .padding(.horizontal, MsgrMetric.screenPadding)

@@ -37,7 +37,7 @@
                             .font(LinkedDevicesStyle.font(LinkedDevicesStyle.buttonFace, LinkedDevicesStyle.buttonSize))
                             .foregroundStyle(LinkedDevicesStyle.cancelText)
                             .frame(maxWidth: .infinity, minHeight: LinkedDevicesStyle.minHitTarget)
-                            .background(
+                            .msgrPressFill(
                                 LinkedDevicesStyle.cancelFill,
                                 in: RoundedRectangle(
                                     cornerRadius: LinkedDevicesStyle.buttonCornerRadius,
@@ -46,7 +46,7 @@
                             )
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MsgrPressStyle(paintsLabel: false))
                     .padding(LinkedDevicesStyle.screenPadding)
                     .accessibilityIdentifier("linking-scan-cancel")
                 }

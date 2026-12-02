@@ -3,7 +3,7 @@ import XCTest
 /// MSGR-7.3-IOS: Linked devices on the DEBUG-only seeded launch (`-msgr-ui-test-keychain registered`,
 /// `-msgr-ui-test-chats empty`), whose device service is the fixture's five devices (this phone + four linked) and
 /// never reaches a server.
-final class LinkedDevicesUITests: XCTestCase {
+final class LinkedDevicesUITests: XCTestCase, PressTraceReading {
     override func setUp() {
         continueAfterFailure = false
     }
@@ -39,22 +39,38 @@ final class LinkedDevicesUITests: XCTestCase {
 
     /// AC4: swiping device 3's row offers Unlink; after the confirmation the row is gone and the count follows.
     @MainActor
-    func testUnlinkingDevice3AfterTheConfirmationRemovesItsRow() {
-        let app = Self.openPrivacy()
+    func testUnlinkingDevice3AfterTheConfirmationRemovesItsRow() throws {
+        let app = Self.openPrivacy(extra: ["-msgr-ui-test-press-probe"])
         Self.element("privacy-row-linked-devices", in: app).tap()
         let device3 = Self.element("linked-device-row-3", in: app)
         XCTAssertTrue(device3.waitForExistence(timeout: UIWait.standard), "device 3 is not listed")
 
         device3.swipeLeft()
-        let unlink = app.buttons["Unlink"].firstMatch
+        let unlink = app.buttons["linked-device-unlink-3"]
         XCTAssertTrue(unlink.waitForExistence(timeout: UIWait.standard), "the swipe offered no Unlink")
+        XCTAssertGreaterThan(unlink.frame.midX, device3.frame.midX, "Unlink appears on the trailing side")
         unlink.tap()
-        // The iOS 26 confirmation dialog exposes its action twice in the accessibility tree (as it does the swipe's
-        // Unlink above), so an exact-one query cannot be tapped: take the first match.
         let confirm = app.buttons["linked-devices-unlink-confirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: UIWait.standard), "no confirmation before unlinking")
         XCTAssertFalse(Self.isAbsent("linked-device-row-3", in: app), "the row went before the confirmation")
-        confirm.tap()
+        let confirmFrame = confirm.frame
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.exists {
+            let frame = cancel.frame
+            XCTAssertFalse(frame.intersects(confirmFrame.insetBy(dx: 1, dy: 1)))
+            try pressNativeAction(cancel, traceID: "msgr-alert-cancel", in: app)
+        } else {
+            // iOS 26 uses the area outside its native confirmation to cancel.
+            app.cancelDialog()
+        }
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: UIWait.standard))
+        XCTAssertTrue(device3.waitForExistence(timeout: UIWait.standard), "cancel removed the device")
+        device3.swipeLeft()
+        XCTAssertTrue(unlink.waitForExistence(timeout: UIWait.standard))
+        unlink.tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: UIWait.standard))
+        XCTAssertEqual(confirm.frame, confirmFrame)
+        try pressNativeAction(confirm, traceID: "linked-devices-unlink-confirm", in: app)
 
         let gone = NSPredicate(format: "exists == false")
         expectation(
@@ -77,11 +93,100 @@ final class LinkedDevicesUITests: XCTestCase {
         )
     }
 
+    @MainActor
+    func testDeviceRowMovesBeforeTheSwipeEnds() throws {
+        let app = Self.openPrivacy(extra: ["-msgr-ui-test-device-swipe"])
+        Self.element("privacy-row-linked-devices", in: app).tap()
+        let row = Self.element("linked-device-row-3", in: app)
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        start.press(
+            forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: -40, dy: 0)),
+            withVelocity: .slow, thenHoldForDuration: 0.4
+        )
+        let unlink = app.buttons["linked-device-unlink-3"]
+        XCTAssertTrue(unlink.waitForExistence(timeout: UIWait.standard))
+        let offset = try XCTUnwrap((row.value as? String).flatMap(Double.init))
+        XCTAssertGreaterThan(offset, 0)
+        XCTAssertLessThan(offset, unlink.frame.width)
+    }
+
+    @MainActor
+    func testUnlinkFillsTheEntireRowAtLargeTextSizes() throws {
+        let app = Self.openPrivacy(extra: [
+            "-msgr-ui-test-press-probe",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL",
+        ])
+        Self.element("privacy-row-linked-devices", in: app).tap()
+        let device = Self.element("linked-device-row-2", in: app)
+        device.swipeLeft()
+
+        let unlink = app.buttons["linked-device-unlink-2"]
+        XCTAssertTrue(unlink.waitForExistence(timeout: UIWait.standard))
+        let row = device.frame
+        XCTAssertGreaterThan(row.height, 52, "the fixture must exceed the minimum row height")
+        XCTAssertEqual(unlink.frame.minY, row.minY, accuracy: 0.5)
+        XCTAssertEqual(unlink.frame.maxY, row.maxY, accuracy: 0.5)
+
+        let frame = unlink.frame
+        holdAndDragOff(
+            from: unlink.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)),
+            offset: CGVector(dx: -180, dy: 0)
+        )
+        let trace = try waitForRelease("linked-device-unlink-2", in: app)
+        XCTAssertTrue(trace.contains { $0.paint.pressed && $0.paint.isExpanded })
+        let held = try capture("linked-device-unlink-2-held", in: app)
+        let restored = try capture("linked-device-unlink-2-restored", in: app)
+        let tint = try XCTUnwrap(restored.pixel(at: CGPoint(x: 7, y: 2 + frame.height / 2)))
+        // Both crops include a 2 pt margin. Compare the first exterior pixel on each side with the
+        // action's interior, allowing for resampling the simulator's display into the 2x window crop.
+        let edges = [
+            CGPoint(x: -0.25, y: frame.height / 2), CGPoint(x: frame.width + 0.25, y: frame.height / 2),
+            CGPoint(x: frame.width / 2, y: -0.25), CGPoint(x: frame.width / 2, y: frame.height + 0.25),
+        ]
+        for edge in edges {
+            let position = CGPoint(x: 2 + edge.x, y: 2 + edge.y)
+            let releasedPixel = try XCTUnwrap(restored.pixel(at: position))
+            let pressedPixel = try XCTUnwrap(held.pixel(at: position))
+            let releasedDistance = zip(releasedPixel, tint).map { abs($0 - $1) }.reduce(0, +)
+            let pressedDistance = zip(pressedPixel, tint).map { abs($0 - $1) }.reduce(0, +)
+            XCTAssertLessThan(pressedDistance * 2, releasedDistance, "Unlink edge \(edge)")
+        }
+    }
+
+    @MainActor
+    func testRightToLeftSwipeRevealsUnlinkOnTheLeft() {
+        let app = Self.openPrivacy(extra: [
+            "-AppleLanguages", "(ar)", "-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES",
+        ])
+        Self.element("privacy-row-linked-devices", in: app).tap()
+        let device = Self.element("linked-device-row-3", in: app)
+        let unlink = app.buttons["linked-device-unlink-3"]
+        device.swipeLeft()
+        XCTAssertFalse(unlink.exists, "Swiping toward trailing should keep Unlink closed")
+        device.swipeRight()
+        XCTAssertTrue(unlink.waitForExistence(timeout: UIWait.standard), "Swiping toward leading should reveal Unlink")
+        XCTAssertLessThan(unlink.frame.midX, device.frame.midX)
+        unlink.tap()
+        XCTAssertTrue(app.buttons["linked-devices-unlink-confirm"].waitForExistence(timeout: UIWait.standard))
+    }
+
     // MARK: - Helpers
 
     @MainActor
-    private static func openPrivacy() -> XCUIApplication {
-        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"])
+    private func pressNativeAction(_ button: XCUIElement, traceID: String, in app: XCUIApplication) throws {
+        let frame = button.frame
+        // Activate the native row through its padding, away from the action label.
+        button.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).press(forDuration: 0.8)
+        let trace = try waitForRelease(traceID, in: app)
+        let held = try XCTUnwrap(trace.last { $0.paint.pressed && $0.paint.isExpanded })
+        XCTAssertEqual(held.paint.nominal.width, frame.width, accuracy: 1)
+        XCTAssertEqual(held.paint.nominal.height, frame.height, accuracy: 1)
+    }
+
+    @MainActor
+    private static func openPrivacy(extra: [String] = []) -> XCUIApplication {
+        let app = MsgrLaunch
+            .app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "empty"] + extra)
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Chats never appeared")
         app.tabBars.buttons["tab-settings"].tap()
         let privacy = app.buttons["settings-row-privacy"]

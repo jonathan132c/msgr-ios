@@ -50,9 +50,10 @@ public struct ActiveCallBanner: View {
                 .foregroundStyle(CallStyle.bannerForeground)
                 .padding(.horizontal, CallStyle.bannerInset)
                 .frame(maxWidth: .infinity, minHeight: CallStyle.bannerHeight)
+                .msgrPressFill(CallStyle.bannerFill, in: Rectangle())
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .accessibilityLabel(CallPresenter.bannerLabel(peerName: model.peerName))
             .accessibilityValue(stateText)
             .accessibilityHint(CallPresenter.returnToCallHint)
@@ -64,9 +65,6 @@ public struct ActiveCallBanner: View {
                 second &+= 1
             }
         }
-        // The fill stays inside the bar: it never runs under the status bar, whose glyphs stay light in the shell's
-        // forced dark scheme and would be unreadable on the lime accent.
-        .background(CallStyle.bannerFill)
         .msgrSensitiveBar()
     }
 

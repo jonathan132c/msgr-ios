@@ -166,8 +166,9 @@ extension InAppBannerUITests {
         XCTAssertGreaterThan(pixels.distance(pixels.accent, pixels.surface), 80)
         XCTAssertGreaterThan(pixels.distance(pixels.accent, pixels.border), 80)
         XCTAssertGreaterThan(pixels.distance(pixels.border, pixels.surface), 8)
+        // MSGR-27.7-IOS: the accent is blue in both themes (blue > green > red).
+        XCTAssertGreaterThan(pixels.accent[2], pixels.accent[1])
         XCTAssertGreaterThan(pixels.accent[1], pixels.accent[0])
-        XCTAssertGreaterThan(pixels.accent[0], pixels.accent[2])
         for column in columns {
             try verifyTimerColumn(column, scale: pixels.scale)
         }

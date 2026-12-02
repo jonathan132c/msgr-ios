@@ -122,6 +122,34 @@ public extension ConversationModel {
     var isDraftLoaded: Bool {
         draftState.isLoaded
     }
+
+    /// MSGR-28.4-IOS: places `text` (shared from another app) into `conversationID`'s composer by appending it to the
+    /// stored draft (`sharedDraft(stored:appending:)`), through the SAME ordered `DraftStoreQueue` every screen's draft
+    /// read and write uses — so a screen torn down before the call has its draft written first, and a screen opened
+    /// after it restores the merged text. Answers whether the draft is stored; an unknown conversation or a failed
+    /// write stores nothing.
+    static func placeSharedText(_ text: String, conversationID: String, store: MessageStore) async -> Bool {
+        let job = DraftStoreQueue.run {
+            do {
+                let stored = try store.draft(conversationID: conversationID)
+                let merged = sharedDraft(stored: stored, appending: text)
+                if merged != stored {
+                    try store.setDraft(merged, conversationID: conversationID)
+                }
+                return true
+            } catch {
+                return false
+            }
+        } completion: { _ in }
+        return await job.value
+    }
+
+    /// The draft after a share: the shared text alone when nothing is stored, the stored draft unchanged when it
+    /// already ends with the shared text (a re-placed share is not doubled), else the stored draft, a newline and it.
+    nonisolated static func sharedDraft(stored: String?, appending shared: String) -> String {
+        guard let stored, !stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return shared }
+        return stored.hasSuffix(shared) ? stored : stored + "\n" + shared
+    }
 }
 
 /// MSGR-4.26-IOS: the process's draft reads and writes, run one at a time in the order they were queued, each off the

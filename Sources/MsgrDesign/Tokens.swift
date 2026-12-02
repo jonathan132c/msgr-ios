@@ -8,13 +8,13 @@ import SwiftUI
 /// design/msgr/*.dc.html artboards.
 /// The call and story stages, scrims, shadows, and wire-carried text-story colors are appearance-independent.
 ///
-/// MSGR-27.7-IOS: the accent family is the blue of design/msgr/DesignSystem.dc.html's theme root (both variants);
-/// accent-filled surfaces draw the shared `accentFade` (Tokens+Accent.swift), the flat `accent` drives text, icons,
-/// links, rings, the active tab, focus outlines and the 4 pt-or-thinner progress bars.
+/// MSGR-27.7-IOS: the accent family follows DesignSystem.dc.html. Filled surfaces use `accentFade`, while text,
+/// icons, links, rings, the active tab, focus outlines and progress bars up to 4 pt use the flat `accent`.
 public enum MsgrColor {
     public static let background = Color(lightHex: 0xF6F7F4, darkHex: 0x0F1315)
     public static let surface = Color(lightHex: 0xFFFFFF, darkHex: 0x171C1F)
     public static let surface2 = Color(lightHex: 0xEBEEE9, darkHex: 0x1F262A)
+    public static let raised = Color(lightHex: 0xE9ECE6, darkHex: 0x1F262A) // DesignSystem.dc.html `--raised`
     public static let border = Color(lightHex: 0xD5DBD6, darkHex: 0x2A3338)
     public static let text = Color(lightHex: 0x0F1315, darkHex: 0xEEF1EC)
     public static let muted = Color(lightHex: 0x5C6767, darkHex: 0x9BA7A6)
@@ -30,9 +30,17 @@ public enum MsgrColor {
     public static let accentHover = Color(lightHex: 0x154F86, darkHex: 0xC4E4FF)
     /// Text and icons on the accent fade: dark navy in both themes (`--on-accent`: dark `#061A2E`, light `#04213D`).
     public static let onAccent = Color(lightHex: 0x04213D, darkHex: 0x061A2E)
-    public static let warn = Color(lightHex: 0xB23B1A, darkHex: 0xFFB199)
+    /// The warn family (MSGR-27.8-IOS, Main.dc.html `--warn*`): roles and `warnFade` in Tokens+Warn.swift.
+    public static let warn = Color(lightHex: 0xC81E28, darkHex: 0xFF6B6B)
+    public static let warn1 = Color(lightHex: 0xDE2D35, darkHex: 0xDE2D35)
+    public static let warn2 = Color(lightHex: 0xB01820, darkHex: 0xB01820)
+    public static let warnSoft = Color(lightHex: 0xFDE3E4, darkHex: 0x3A1A1C)
+    public static let warnTint = Color(lightHex: 0xFDECEC, darkHex: 0x2A1517)
     /// Meta text on the fade, e.g. the sent bubble's status line (`--on-accent-muted`, `#0E2A47` in both themes).
     public static let onAccentMuted = Color(lightHex: 0x0E2A47, darkHex: 0x0E2A47)
+    /// MSGR-27.1-IOS: the held fill of a ghost control in a sent bubble: light `raised`, dark the flat `accent` (dark
+    /// `raised` under `onAccent` is ~1.15:1); `onAccent` / `onAccentMuted` stay ≥ 4.5:1, distinct from both fade ends.
+    public static let accentPressFill = Color(lightHex: 0xE9ECE6, darkHex: 0x7DBDF8)
     /// The quoted-reply block inside an outgoing bubble (and its link-preview card): a white veil over the fade, 20 %
     /// light / 16 % dark. MSGR-27.7-IOS: the text on the fade is now dark navy, so the block LIGHTENS the fade (the
     /// former `onAccent` tint darkened it under white light-mode text); `onAccent` quote text and the `onAccentMuted`
@@ -44,8 +52,6 @@ public enum MsgrColor {
     /// Unplayed voice waveform bars (design/msgr/Conversation.dc.html, dark `#4A565B`), with `accent` for played bars.
     /// The MSGR-25.4-IOS light palette requires at least 4.5:1 contrast on `surface2`.
     public static let waveformRest = Color(lightHex: 0x5C6767, darkHex: 0x4A565B)
-    /// The Username screen's warning panel behind `warn` text (design/msgr/Username.dc.html, `#2A1A14`).
-    public static let warnSurface = Color(lightHex: 0xFBE6DE, darkHex: 0x2A1A14)
     /// No fill: an unselected Timer row and an empty radio (design/msgr/Timer.dc.html, `transparent`).
     public static let transparent = Color.clear
     /// The Timer screen's selected radio row fill (design/msgr/Timer.dc.html): `accentSoft` since MSGR-27.7-IOS.
@@ -53,17 +59,14 @@ public enum MsgrColor {
     /// Inactive timer, story, and member-selection rings (design/msgr/Timer.dc.html, dark `#4A565B`).
     /// The MSGR-25.4-IOS light palette requires at least 4.5:1 contrast on `surface` and `background`.
     public static let timerInactiveRing = Color(lightHex: 0x465152, darkHex: 0x4A565B)
-    /// The Group info screen's destructive Leave group button fill, under `warn` text (design/msgr/Group.dc.html,
-    /// `#3A1F18`).
-    public static let dangerSurface = Color(lightHex: 0xF8DACF, darkHex: 0x3A1F18)
     /// The call screen's backdrop (design/msgr/Call.dc.html, `#0A0D0E`), darker than `background`. Always dark: the
     /// call screen is a dark stage in both appearances.
     public static let callBackground = Color(hex: 0x0A0D0E)
     /// A call tile's caption chip ("Camera off", the peer name): `callBackground` at 70 % (Call.dc.html,
     /// `rgba(10,13,14,0.7)`). Always dark, like `callBackground`.
     public static let callCaption = Color(hex: 0x0A0D0E).opacity(0.7)
-    /// Text on a `warn` fill: the call screen's End button (Call.dc.html, `#2A120A`), the Delete folder button.
-    public static let onWarn = Color(lightHex: 0xFFFFFF, darkHex: 0x2A120A)
+    /// Text and icons on `warnFade`: white in both themes (MSGR-27.8-IOS, Main.dc.html `--on-warn`).
+    public static let onWarn = Color(lightHex: 0xFFFFFF, darkHex: 0xFFFFFF)
     /// Folder and banner handles on `surface` (design/msgr/Folders.dc.html, dark `#4A565B`).
     /// The MSGR-25.4-IOS light palette requires at least 4.5:1 contrast on `surface`.
     public static let reorderHandle = Color(lightHex: 0x5C6767, darkHex: 0x4A565B)

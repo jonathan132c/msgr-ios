@@ -13,6 +13,31 @@ final class TokensAppearanceTests: XCTestCase {
         XCTAssertNotEqual(Self.hex(light), Self.hex(dark), "background must have a light variant")
     }
 
+    func testRaisedPressFillMatchesTheDesignInBothAppearances() {
+        XCTAssertEqual(Self.hex(MsgrColor.raised, .light), 0xE9ECE6)
+        XCTAssertEqual(Self.hex(MsgrColor.raised, .dark), 0x1F262A)
+    }
+
+    /// MSGR-27.1-IOS: the one held fill for `surface2` hosts differs from `surface2` and `raised` in both themes.
+    func testSurface2PressFillShowsOnSurface2() {
+        for scheme in [ColorScheme.light, .dark] {
+            let fill = Self.hex(MsgrColor.surface2PressFill, scheme)
+            XCTAssertNotEqual(fill, Self.hex(MsgrColor.surface2, scheme))
+            XCTAssertNotEqual(fill, Self.hex(MsgrColor.raised, scheme))
+        }
+    }
+
+    /// MSGR-27.1-IOS: the held fill on the accent fade keeps `onAccent` and `onAccentMuted` at least 4.5:1.
+    func testAccentPressFillKeepsOnAccentLegible() {
+        XCTAssertEqual(Self.hex(MsgrColor.accentPressFill, .light), 0xE9ECE6)
+        XCTAssertEqual(Self.hex(MsgrColor.accentPressFill, .dark), 0x7DBDF8)
+        for (fill, inks) in [(0xE9ECE6 as UInt32, [0x04213D as UInt32, 0x0E2A47]), (0x7DBDF8, [0x061A2E, 0x0E2A47])] {
+            for ink in inks {
+                XCTAssertGreaterThanOrEqual(Self.contrast(fill, ink), 4.5, String(format: "%06X on %06X", ink, fill))
+            }
+        }
+    }
+
     /// Dark mode is unchanged: every adaptive token resolves to its pre-ticket hex under the dark appearance.
     func testDarkAppearanceResolvesTheLegacyPalette() {
         for token in Self.adaptive {
@@ -110,8 +135,8 @@ final class TokensAppearanceTests: XCTestCase {
             Legibility("onAccent/accent2", MsgrColor.onAccent, on: MsgrColor.accent2),
             Legibility("onAccentMuted/accent2", MsgrColor.onAccentMuted, on: MsgrColor.accent2),
             Legibility("warn/background", MsgrColor.warn, on: MsgrColor.background),
-            Legibility("warn/warnSurface", MsgrColor.warn, on: MsgrColor.warnSurface),
-            Legibility("warn/dangerSurface", MsgrColor.warn, on: MsgrColor.dangerSurface),
+            Legibility("warn/warnSoft", MsgrColor.warn, on: MsgrColor.warnSoft),
+            Legibility("warn/warnTint", MsgrColor.warn, on: MsgrColor.warnTint),
             Legibility("onWarn/warn", MsgrColor.onWarn, on: MsgrColor.warn),
             Legibility("text/timerSelectedFill", MsgrColor.text, on: MsgrColor.timerSelectedFill),
         ] + MsgrColor.avatarTints.enumerated().map { index, tint in
@@ -206,15 +231,11 @@ final class TokensAppearanceTests: XCTestCase {
         Variant("border", MsgrColor.border, light: 0xD5DBD6, dark: 0x2A3338),
         Variant("text", MsgrColor.text, light: 0x0F1315, dark: 0xEEF1EC),
         Variant("muted", MsgrColor.muted, light: 0x5C6767, dark: 0x9BA7A6),
-        Variant("warn", MsgrColor.warn, light: 0xB23B1A, dark: 0xFFB199),
         Variant("waveformRest", MsgrColor.waveformRest, light: 0x5C6767, dark: 0x4A565B),
-        Variant("warnSurface", MsgrColor.warnSurface, light: 0xFBE6DE, dark: 0x2A1A14),
         Variant("timerSelectedFill", MsgrColor.timerSelectedFill, light: 0xE1EFFC, dark: 0x14263A),
         Variant("timerInactiveRing", MsgrColor.timerInactiveRing, light: 0x465152, dark: 0x4A565B),
-        Variant("dangerSurface", MsgrColor.dangerSurface, light: 0xF8DACF, dark: 0x3A1F18),
-        Variant("onWarn", MsgrColor.onWarn, light: 0xFFFFFF, dark: 0x2A120A),
         Variant("reorderHandle", MsgrColor.reorderHandle, light: 0x5C6767, dark: 0x4A565B),
-    ]
+    ] + warnFamily.filter { $0.light != $0.dark }
 
     /// MSGR-27.7-IOS: DesignSystem.dc.html's `--accent*` / `--on-accent*` custom properties, dark and light.
     static let accentFamily: [Variant] = [

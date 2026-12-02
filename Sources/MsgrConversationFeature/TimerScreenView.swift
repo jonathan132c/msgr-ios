@@ -61,7 +61,7 @@ public struct TimerScreenView: View {
                     .frame(width: TimerStyle.minHitTarget, height: TimerStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel(model.backLabel)
             .accessibilityIdentifier("timer-back")
             Text(TimerPresenter.title)
@@ -144,7 +144,7 @@ private struct TimerOptionRowView: View {
             }
             .padding(.horizontal, TimerStyle.rowPadding)
             .frame(maxWidth: .infinity, minHeight: TimerStyle.rowHeight)
-            .background(TimerStyle.rowFill(isSelected: row.isSelected))
+            .msgrPressFill(row.isSelected ? TimerStyle.rowFill(isSelected: true) : nil, in: Rectangle())
             .overlay(alignment: .bottom) {
                 Rectangle()
                     .fill(TimerStyle.rowDivider)
@@ -152,7 +152,7 @@ private struct TimerOptionRowView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(row.label)
         .accessibilityValue(row.accessibilityValue)
         .accessibilityAddTraits(row.isSelected ? .isSelected : [])
@@ -167,19 +167,27 @@ private struct DurationPickerSheet: View {
     var body: some View {
         VStack(spacing: TimerStyle.screenGap) {
             HStack {
-                Button(TimerPresenter.customCancel) { model.cancelCustom() }
-                    .frame(minHeight: TimerStyle.minHitTarget)
-                    .accessibilityIdentifier("timer-custom-cancel")
+                Button { model.cancelCustom() } label: {
+                    Text(TimerPresenter.customCancel)
+                        .frame(minHeight: TimerStyle.minHitTarget)
+                }
+                .buttonStyle(MsgrPressStyle())
+                .accessibilityIdentifier("timer-custom-cancel")
                 Spacer()
                 Text(TimerPresenter.customTitle)
                     .font(TimerStyle.rowFont(isSelected: true))
                     .foregroundStyle(TimerStyle.headerForeground)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button(TimerPresenter.customConfirm) { model.confirmCustom() }
-                    .frame(minHeight: TimerStyle.minHitTarget)
-                    .disabled(!model.canConfirmCustom)
-                    .accessibilityIdentifier("timer-custom-set")
+                Button { model.confirmCustom() } label: {
+                    Text(TimerPresenter.customConfirm)
+                        .foregroundStyle(TimerStyle.pickerActionForeground(isEnabled: model.canConfirmCustom))
+                        .frame(minHeight: TimerStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(MsgrPressStyle())
+                .disabled(!model.canConfirmCustom)
+                .accessibilityIdentifier("timer-custom-set")
             }
             .foregroundStyle(TimerStyle.pickerAction)
             HStack(spacing: 0) {

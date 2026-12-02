@@ -102,13 +102,13 @@ public struct SettingsView: View {
             }
             .padding(.horizontal, MsgrMetric.screenPadding)
             .frame(minHeight: MsgrMetric.minHitTarget)
-            .background(
+            .msgrPressFill(
                 MsgrColor.surface,
                 in: RoundedRectangle(cornerRadius: MsgrMetric.requestRowCornerRadius, style: .continuous)
             )
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier(identifier)
         .padding(.horizontal, MsgrMetric.requestRowInset)
     }

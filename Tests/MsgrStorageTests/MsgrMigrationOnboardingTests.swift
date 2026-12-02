@@ -58,9 +58,9 @@ final class MsgrMigrationOnboardingTests: XCTestCase {
         // MSGR-23.17-IOS's v24_own_stories follows it.
         // MSGR-19.5-IOS's v25_reaction_notifications follows that.
         // MSGR-29.2-IOS's chat background migrations follow that.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v29_chat_background_photos")
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v30_pending_shares")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(19)),
+            Array(MsgrMigrations.identifiers.suffix(20)),
             [
                 "v16_account_state", "v16_contact_names", "v17_onboarding", "v18_extension_notified", "v19_muted",
                 "v19_backup_last_success", "v20_nicknames",
@@ -69,6 +69,7 @@ final class MsgrMigrationOnboardingTests: XCTestCase {
                 "v27_chat_background_revision",
                 "v28_chat_background_index",
                 "v29_chat_background_photos",
+                "v30_pending_shares",
             ]
         )
     }

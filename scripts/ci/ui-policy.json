@@ -24,6 +24,30 @@
   "features": [
     {
       "paths": [
+        "Sources/MsgrDesign/MsgrPress*.swift",
+        "Sources/MsgrDesign/MsgrNativePressPaint.swift",
+        "Sources/MsgrDesign/MenuTriggerContact.swift",
+        "Sources/MsgrAppShell/MenuPressObserver.swift",
+        "Sources/MsgrAppShell/ShellView+MenuPress.swift",
+        "Sources/MsgrDesign/PressActionMetrics.swift",
+        "Sources/MsgrDesign/MsgrURLShareSheet.swift",
+        "Sources/MsgrAppShell/TabBar*.swift",
+        "Sources/MsgrAppShell/UITestPressProbe.swift",
+        "Sources/MsgrAppShell/Registration/PrimaryButton.swift",
+        "Sources/MsgrConversationFeature/ConversationHeader.swift",
+        "UITests/MsgrUITests/NativeMenuPressUITests.swift",
+        "UITests/MsgrUITests/PressFeedbackUITests*.swift"
+      ],
+      "tests": [
+        "MsgrUITests/PressFeedbackUITests",
+        "MsgrUITests/NativeMenuPressUITests",
+        "MsgrUITests/TabBarUITests",
+        "MsgrUITests/ChatFolderChipMenuUITests",
+        "MsgrUITests/PrivacyUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrStoriesFeature/**",
         "Sources/MsgrDesign/StoryMetrics.swift",
         "Sources/MsgrDesign/StoryViewerMetrics.swift",
@@ -93,7 +117,8 @@
       ],
       "tests": [
         "MsgrUITests/ConversationAttachmentUITests",
-        "MsgrUITests/ConversationGestureUITests"
+        "MsgrUITests/ConversationGestureUITests",
+        "MsgrUITests/PressFeedbackUITests"
       ]
     },
     {
@@ -119,7 +144,8 @@
       ],
       "tests": [
         "MsgrUITests/GroupInfoUITests",
-        "MsgrUITests/AddMembersUITests"
+        "MsgrUITests/AddMembersUITests",
+        "MsgrUITests/PressFeedbackUITests"
       ]
     },
     {
@@ -129,7 +155,8 @@
       ],
       "tests": [
         "MsgrUITests/ConversationUITests",
-        "MsgrUITests/ContactProfileUITests"
+        "MsgrUITests/ContactProfileUITests",
+        "MsgrUITests/PressFeedbackUITests"
       ]
     },
     {
@@ -237,7 +264,9 @@
       ],
       "tests": [
         "MsgrUITests/Chat*",
-        "MsgrUITests/FindContacts*"
+        "MsgrUITests/FindContacts*",
+        "MsgrUITests/PressFeedbackUITests",
+        "MsgrUITests/NativeMenuPressUITests"
       ]
     },
     {
@@ -356,6 +385,17 @@
       ],
       "tests": [
         "MsgrUITests/Appearance*"
+      ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/ShareInbox*.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+Share.swift",
+        "Sources/MsgrStorage/PendingShareStore.swift",
+        "Sources/MsgrStorage/MsgrMigrations+PendingShares.swift"
+      ],
+      "tests": [
+        "MsgrUITests/ShareInboxUITests"
       ]
     }
   ],

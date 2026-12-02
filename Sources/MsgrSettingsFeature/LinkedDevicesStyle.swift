@@ -40,7 +40,12 @@ enum LinkedDevicesStyle {
     static let detailSize = MsgrMetric.captionSize
     static let detailForeground = MsgrColor.muted
     static let rowBackground = MsgrColor.background
-    static let unlinkTint = MsgrColor.warn
+    /// The swipe action's destructive fill: the shared warn fade (MSGR-27.8-IOS).
+    static let unlinkTint = MsgrColor.warnFade
+    /// The swipe action's Unlink label on `unlinkTint` (MSGR-27.1-IOS).
+    static let unlinkText = MsgrColor.onWarn
+    static let unlinkFace = MsgrFont.bodySemiBold
+    static let unlinkSize = MsgrMetric.bodySize
     static let emptyForeground = MsgrColor.muted
     static let emptyFace = MsgrFont.bodyRegular
     static let emptySize = MsgrMetric.bodySize

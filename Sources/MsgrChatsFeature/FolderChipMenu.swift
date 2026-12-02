@@ -63,15 +63,15 @@ struct FolderChipMenu: View {
     }
 
     private var scrim: some View {
-        ChatListStyle.folderMenuScrim
-            .ignoresSafeArea()
-            .contentShape(Rectangle())
-            .onTapGesture { onClose() }
-            .accessibilityElement()
-            .accessibilityLabel(ChatFoldersPresenter.menuClose)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { onClose() }
-            .accessibilityIdentifier("folder-menu-scrim")
+        Button(action: onClose) {
+            MsgrColor.transparent
+                .msgrPressFill(ChatListStyle.folderMenuScrim, in: Rectangle(), traceID: "folder-menu-scrim")
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .ignoresSafeArea()
+        .accessibilityLabel(ChatFoldersPresenter.menuClose)
+        .accessibilityIdentifier("folder-menu-scrim")
     }
 
     private var card: some View {
@@ -173,7 +173,7 @@ private struct FolderMenuItem: View {
             .frame(maxWidth: .infinity, minHeight: ChatListStyle.folderMenuItemHeight, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(raised: ChatListStyle.surface2PressFill))
         .accessibilityLabel(title)
         .accessibilityIdentifier(identifier)
     }
@@ -186,6 +186,7 @@ struct FolderChipLabel: View {
     let title: String
     let isSelected: Bool
     var isRinged = false
+    var traceID: String?
 
     var body: some View {
         Text(title)
@@ -194,9 +195,10 @@ struct FolderChipLabel: View {
             .lineLimit(1)
             .padding(.horizontal, ChatListStyle.chipHorizontalPadding)
             .frame(minHeight: ChatListStyle.chipHeight)
-            .background(
-                isSelected ? AnyShapeStyle(ChatListStyle.selectedChipFill) : AnyShapeStyle(Color.clear),
-                in: Capsule()
+            .msgrPressFill(
+                isSelected ? AnyShapeStyle(ChatListStyle.selectedChipFill) : nil,
+                in: Capsule(),
+                traceID: traceID
             )
             .overlay {
                 if !isSelected {
@@ -210,15 +212,6 @@ struct FolderChipLabel: View {
                         .padding(-ChatListStyle.folderChipRingWidth)
                 }
             }
-    }
-}
-
-/// A user folder chip's press feedback: the label scales to 0.94 while held (160 ms ease-out).
-struct FolderChipButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? ChatListStyle.folderChipPressedScale : 1)
-            .animation(.easeOut(duration: ChatListStyle.folderChipPressAnimation), value: configuration.isPressed)
     }
 }
 

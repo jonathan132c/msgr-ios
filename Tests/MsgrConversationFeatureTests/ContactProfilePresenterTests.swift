@@ -127,7 +127,7 @@ final class ContactProfileStyleTests: XCTestCase {
         XCTAssertEqual(ContactProfileStyle.cardFill, MsgrColor.surface)
         XCTAssertEqual(ContactProfileStyle.rowLabel, MsgrColor.text)
         XCTAssertEqual(ContactProfileStyle.rowValue, MsgrColor.muted)
-        XCTAssertEqual(ContactProfileStyle.blockFill, MsgrColor.dangerSurface)
+        XCTAssertEqual(ContactProfileStyle.blockFill, MsgrColor.warnSoft)
         XCTAssertEqual(ContactProfileStyle.blockForeground, MsgrColor.warn)
         XCTAssertEqual(ContactProfileStyle.usernameSize, MsgrMetric.settingsValueMonoSize)
     }

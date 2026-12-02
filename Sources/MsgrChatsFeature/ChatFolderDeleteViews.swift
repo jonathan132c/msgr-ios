@@ -4,8 +4,8 @@ import SwiftUI
 
 /// The Delete folder confirmation (MSGR-4.15-IOS), laid out as design/msgr/Folders.dc.html's dialog: the screen dimmed
 /// by `scrim`, and a bottom sheet on `surface` (rounded 28 pt at the top) holding `Delete "<name>"?` in the display
-/// face, the body copy, the destructive Delete folder (`warn` fill) and Cancel (`surface2`), both 52 pt. It only calls
-/// back; `FolderStore` does the deleting.
+/// face, the body copy, the destructive Delete folder (the warn fade) and Cancel (`surface2`), both 52 pt. It only
+/// calls back; `FolderStore` does the deleting.
 ///
 /// MSGR-11.51-IOS: a hand-built overlay gets none of a system sheet's ways out, so it adds them itself, both routed to
 /// `onCancel` (which writes nothing): a tap on the scrim above the sheet and VoiceOver's escape gesture (the
@@ -19,11 +19,14 @@ struct DeleteFolderSheet: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            ChatListStyle.foldersSheetScrim
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .onTapGesture { onCancel() }
-                .accessibilityHidden(true)
+            Button(action: onCancel) {
+                MsgrColor.transparent
+                    .msgrPressFill(ChatListStyle.foldersSheetScrim, in: Rectangle())
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: ChatListStyle.foldersSheetGap) {
                 Text(ChatFoldersPresenter.confirmTitle(folder.name))
                     .font(ChatListStyle.foldersSheetTitleFont)
@@ -74,10 +77,10 @@ struct DeleteFolderSheet: View {
     }
 }
 
-/// A full-width 52 pt sheet button.
+/// A full-width 52 pt sheet button: a flat token (Cancel) or the warn fade (Delete folder, MSGR-27.8-IOS).
 private struct SheetButton: View {
     let title: String
-    let fill: Color
+    let fill: any ShapeStyle
     let text: Color
     let identifier: String
     let action: @MainActor () -> Void
@@ -88,13 +91,13 @@ private struct SheetButton: View {
                 .font(ChatListStyle.bodySemiBoldFont)
                 .foregroundStyle(text)
                 .frame(maxWidth: .infinity, minHeight: ChatListStyle.foldersSheetButtonHeight)
-                .background(
+                .msgrPressFill(
                     fill,
                     in: RoundedRectangle(cornerRadius: ChatListStyle.foldersSheetButtonCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityIdentifier(identifier)
     }
 }
@@ -124,7 +127,7 @@ struct FolderUndoToast: View {
                     .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(MsgrPressStyle(raised: ChatListStyle.surface2PressFill))
             .accessibilityIdentifier("folders-undo")
         }
         .padding(.leading, ChatListStyle.foldersToastLeading)

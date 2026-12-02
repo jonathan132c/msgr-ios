@@ -25,10 +25,10 @@ struct ContactProfileAction: View {
                 isEnabled ? ContactProfileStyle.actionForeground : ContactProfileStyle.actionDisabledForeground
             )
             .frame(maxWidth: .infinity, minHeight: ContactProfileStyle.actionHeight)
-            .background(ContactProfileStyle.actionFill, in: ContactProfileView.cardShape)
+            .msgrPressFill(ContactProfileStyle.actionFill, in: ContactProfileView.cardShape)
             .contentShape(ContactProfileView.cardShape)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
     }
@@ -53,7 +53,7 @@ struct ContactProfileRow: View {
     var body: some View {
         if let action {
             Button(action: action) { content }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle())
                 .disabled(isDisabled)
                 .accessibilityLabel(title)
                 .accessibilityValue(value)

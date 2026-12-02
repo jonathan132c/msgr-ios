@@ -28,14 +28,16 @@ public struct UsernameView: View {
                 Button("Delete username", role: .destructive) {
                     Task { await model.deleteUsername() }
                 }
+                .accessibilityIdentifier("msgr-alert-delete-username")
                 Button("Cancel", role: .cancel) {}
+                    .accessibilityIdentifier("msgr-alert-cancel")
             } message: {
                 Text("People who have your link or QR code will no longer be able to start a chat with you.")
             }
         #if os(iOS)
             .sheet(isPresented: $model.isSharing) {
                 if let link = model.shareLink {
-                    ActivityShareSheet(url: link)
+                    MsgrURLShareSheet(url: link)
                 }
             }
         #endif
@@ -87,7 +89,7 @@ public struct UsernameView: View {
                     .frame(width: UsernameStyle.minHitTarget, height: UsernameStyle.minHitTarget)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .accessibilityLabel("Back to privacy")
             .accessibilityIdentifier("username-back")
             Text("Username")
@@ -181,13 +183,13 @@ public struct UsernameView: View {
                 .font(UsernameStyle.font(UsernameStyle.footerButtonFace, UsernameStyle.bodySize))
                 .foregroundStyle(model.isWorking ? UsernameStyle.disabledText : UsernameStyle.confirmText)
                 .frame(maxWidth: .infinity, minHeight: UsernameStyle.footerButtonHeight)
-                .background(
+                .msgrPressFill(
                     UsernameStyle.confirmBackground(isWorking: model.isWorking),
                     in: RoundedRectangle(cornerRadius: UsernameStyle.footerButtonCornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(model.isWorking)
         .accessibilityIdentifier("username-confirm")
     }
@@ -209,21 +211,27 @@ private extension UsernameView {
             HStack(spacing: UsernameStyle.cardButtonGap) {
                 Button(action: model.share) {
                     cardButtonLabel("Share link", foreground: UsernameStyle.shareText)
-                        .background(
+                        .msgrPressFill(
                             UsernameStyle.shareFill,
                             in: RoundedRectangle(cornerRadius: UsernameStyle.cardButtonCornerRadius, style: .continuous)
                         )
+                        .contentShape(RoundedRectangle(
+                            cornerRadius: UsernameStyle.cardButtonCornerRadius, style: .continuous
+                        ))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityIdentifier("username-share")
                 Button(action: model.copyLink) {
                     cardButtonLabel("Copy", foreground: UsernameStyle.copyText)
+                        .msgrPressFill(in: RoundedRectangle(
+                            cornerRadius: UsernameStyle.cardButtonCornerRadius, style: .continuous
+                        ))
                         .overlay(
                             RoundedRectangle(cornerRadius: UsernameStyle.cardButtonCornerRadius, style: .continuous)
                                 .strokeBorder(UsernameStyle.copyBorder, lineWidth: UsernameStyle.hairline)
                         )
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityIdentifier("username-copy")
             }
         }
@@ -275,12 +283,12 @@ private extension UsernameView {
                     .font(UsernameStyle.font(UsernameStyle.footerButtonFace, UsernameStyle.bodySize))
                     .foregroundStyle(UsernameStyle.disabledText)
                     .frame(maxWidth: .infinity, minHeight: UsernameStyle.footerButtonHeight)
-                    .background(
+                    .msgrPressFill(
                         UsernameStyle.resetFill,
                         in: RoundedRectangle(cornerRadius: UsernameStyle.footerButtonCornerRadius, style: .continuous)
                     )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
             // Rotating the link needs MSGR-2.4-SERVER's link secret; until an iOS consumer lands it does nothing.
             .disabled(true)
             .accessibilityIdentifier("username-reset")
@@ -297,7 +305,7 @@ private extension UsernameView {
                     .frame(maxWidth: .infinity, minHeight: UsernameStyle.footerButtonHeight)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MsgrPressStyle())
             .disabled(model.isWorking)
             .accessibilityIdentifier("username-delete")
         }
