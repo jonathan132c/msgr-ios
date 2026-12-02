@@ -36,4 +36,14 @@ extension MsgrMigrations {
             """)
         }
     }
+
+    /// `v31_pending_shares_conversation` (MSGR-11.207-IOS, answering an MSGR-28.4-IOS review nit), appended AFTER
+    /// `v30_pending_shares` (never edited, forward-only): `pending_shares.conversation_id` cascades on every delete of
+    /// a conversation, and without an index on the child column each such delete scans the whole table to find the
+    /// rows to drop. This indexes it, so the cascade is an index search; no row changes.
+    static func registerPendingSharesConversationIndex(_ migrator: inout DatabaseMigrator) {
+        migrator.registerMigration("v31_pending_shares_conversation") { db in
+            try db.execute(sql: "CREATE INDEX pending_shares_conversation ON pending_shares(conversation_id)")
+        }
+    }
 }

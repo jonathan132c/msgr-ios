@@ -20,6 +20,14 @@ struct ShareInboxDrain: Sendable {
         try MessageStore(database: database())
     }
 
+    /// Whether a shared image's sealed file is on disk — a cheap probe, nothing is read or decrypted.
+    func imageFileExists(_ share: PendingShare) -> Bool {
+        guard case let .image(file, _, _) = share.content, let url = attachmentStore.url(for: file.fileID) else {
+            return false
+        }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
+
     /// A shared image as the composer's attachment draft, decrypted into MEMORY (`.data`), never a plaintext file.
     func openImage(_ share: PendingShare) throws -> AttachmentDraft {
         guard case let .image(file, contentType, byteCount) = share.content else { throw MsgrStorageError.readFailed }
@@ -49,9 +57,10 @@ struct ShareInboxDrain: Sendable {
 /// - Text and links are appended to the conversation's stored draft through `ConversationModel.placeSharedText` (the
 ///   MSGR-4.26-IOS `DraftStoreQueue`, so no screen's draft write races it), and the share is removed only AFTER the
 ///   draft is stored: a share that could not be placed stays pending for the next foreground, never lost silently.
-/// - An image is decrypted into memory and held until that conversation's screen opens, which takes it as its pending
-///   attachment (`ConversationModel.pickAttachment` → the preview sheet → Send → the existing encrypted
-///   `sendAttachment` path); the share is removed only once the screen took it.
+/// - An image is held as its sealed reference (only its file's presence is checked) until that conversation's screen
+///   opens; only then is it decrypted into memory (MSGR-11.207-IOS) and taken as the screen's pending attachment
+///   (`ConversationModel.pickAttachment` → the preview sheet → Send → the existing encrypted `sendAttachment` path).
+///   The share is removed only once the screen took it; one that cannot be decrypted then stays pending.
 /// - It answers the conversation to open: the newest share's that was placed.
 /// - Only a share no pass has tried yet closes an open conversation (`hasUntriedShare`), so one that cannot be
 ///   placed never closes the user's chat on every activation.
@@ -60,15 +69,17 @@ struct ShareInboxDrain: Sendable {
 final class ShareInbox {
     static let shared = ShareInbox()
 
+    /// A placed image's sealed reference — never its plaintext (MSGR-11.207-IOS).
     private struct HeldImage {
         let share: PendingShare
-        let draft: AttachmentDraft
         let drain: ShareInboxDrain
     }
 
     private var images: [String: HeldImage] = [:]
     /// Every share a `placePending` pass has tried this launch (placed or not).
     private var triedShareIDs: Set<String> = []
+    /// Images a screen's `takeImage` could not decrypt this launch: placed again only once they decrypt.
+    private var undecryptableShareIDs: Set<String> = []
     /// The removal `takeImage` started last: the signal a test waits on (nothing in the app awaits it).
     private(set) var lastRemoval: Task<Void, Never>?
 
@@ -105,13 +116,26 @@ final class ShareInbox {
         return target
     }
 
-    /// The shared image waiting for `conversationID`'s screen, handed over once; its share is removed now.
-    func takeImage(for conversationID: String) -> AttachmentDraft? {
+    /// The shared image waiting for `conversationID`'s screen, decrypted now (off the main actor) and handed over once;
+    /// its share is removed then. Nil, with the share left pending, when the sealed file cannot be read (that share is
+    /// placed again only once it decrypts, so it never reopens its conversation empty-handed), or when the calling task
+    /// was cancelled meanwhile — the screen went away — in which case the image is held again for its next opening.
+    func takeImage(for conversationID: String) async -> AttachmentDraft? {
         guard let held = images.removeValue(forKey: conversationID) else { return nil }
         let drain = held.drain
         let share = held.share
+        guard let draft = try? await Task.detached(operation: { try drain.openImage(share) }).value else {
+            undecryptableShareIDs.insert(share.id)
+            return nil
+        }
+        guard !Task.isCancelled else {
+            if images[conversationID] == nil {
+                images[conversationID] = held
+            }
+            return nil
+        }
         lastRemoval = Task.detached { try? drain.remove(share) }
-        return held.draft
+        return draft
     }
 
     private func place(_ share: PendingShare, drain: ShareInboxDrain, messages: MessageStore) async -> Bool {
@@ -127,10 +151,16 @@ final class ShareInbox {
                 // One image per screen at a time; a second stays pending for the next foreground.
                 return held.share.id == share.id
             }
-            guard let draft = try? await Task.detached(operation: { try drain.openImage(share) }).value else {
-                return false
-            }
-            images[share.conversationID] = HeldImage(share: share, draft: draft, drain: drain)
+            // MSGR-11.207-IOS (MSGR-28.4-IOS review nit): every pending image used to be decrypted into memory here
+            // and kept until its conversation opened. Only the sealed file's presence is checked now; the screen's
+            // `takeImage` decrypts the one image it takes.
+            // One a screen already failed to decrypt is placed only if it decrypts now, as before that change.
+            let retried = undecryptableShareIDs.contains(share.id)
+            guard await Task.detached(operation: {
+                retried ? (try? drain.openImage(share)) != nil : drain.imageFileExists(share)
+            }).value else { return false }
+            undecryptableShareIDs.remove(share.id)
+            images[share.conversationID] = HeldImage(share: share, drain: drain)
             return true
         }
     }

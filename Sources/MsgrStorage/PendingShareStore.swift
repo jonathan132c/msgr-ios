@@ -38,8 +38,8 @@ public struct PendingShare: Equatable, Sendable, Identifiable {
 ///   writes shared content.
 /// - Nothing readable leaves the database: text and links live only in their row, and an image's per-file key and
 ///   nonce only in its row (the sealed bytes are in the encrypted attachment store).
-/// - A row whose conversation no longer exists is refused (`.conversationNotFound`), and nothing of that share is
-///   written.
+/// - A share into a conversation that no longer exists, is a message request or is blocked (the picker's
+///   `shareTargets` rule, MSGR-11.207-IOS) is refused (`.conversationNotFound`), and nothing of that share is written.
 /// - The app reads with `pending()` and removes a row only after it placed it (`delete`); `delete` of a row already
 ///   gone succeeds, so a re-run drain is idempotent.
 /// - Nothing here logs.
@@ -56,7 +56,8 @@ public struct PendingShareStore: Sendable {
     }
 
     /// Writes `contents` as pending shares for `conversationID` in ONE transaction and returns them, in order. Throws
-    /// `.conversationNotFound` (nothing written) for an unknown conversation, `.writeFailed` for any other failure.
+    /// `.conversationNotFound` (nothing written) for an unknown, request or blocked conversation, `.writeFailed` for
+    /// any other failure.
     @discardableResult
     public func insert(
         _ contents: [PendingShare.Content],
@@ -74,10 +75,17 @@ public struct PendingShareStore: Sendable {
         var missing = false
         do {
             try database.queue.write { db in
-                let exists = try Bool.fetchOne(
-                    db, sql: "SELECT 1 FROM conversations WHERE id = ?", arguments: [conversationID]
+                // MSGR-11.207-IOS (MSGR-28.4-IOS review nit): the picker's `shareTargets` rule, re-checked in this
+                // write — a conversation that became a message request or was blocked after it was listed is refused.
+                let shareable = try Bool.fetchOne(
+                    db,
+                    sql: """
+                    SELECT 1 FROM conversations
+                    WHERE id = ? AND request_state = 'accepted' AND COALESCE(blocked, 0) = 0
+                    """,
+                    arguments: [conversationID]
                 ) == true
-                guard exists else {
+                guard shareable else {
                     missing = true
                     throw MsgrStorageError.conversationNotFound
                 }

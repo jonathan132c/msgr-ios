@@ -20,9 +20,54 @@ final class MsgrMigrationPendingSharesTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v30_pending_shares")
+        // MSGR-11.207-IOS's v31_pending_shares_conversation follows it.
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v31_pending_shares_conversation")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(2)), ["v29_chat_background_photos", "v30_pending_shares"]
+            Array(MsgrMigrations.identifiers.suffix(3)),
+            ["v29_chat_background_photos", "v30_pending_shares", "v31_pending_shares_conversation"]
+        )
+    }
+
+    /// MSGR-11.207-IOS (MSGR-28.4-IOS review nit): `conversation_id` cascades on a conversation delete, so it is
+    /// indexed — the delete finds its pending shares by an index search, not a table scan.
+    func testTheConversationIndexExists() throws {
+        let database = try MsgrDatabase.open(
+            at: Fixture.databaseURL(in: XCTUnwrap(directory)), keychain: InMemoryKeychain()
+        )
+        defer { try? database.close() }
+
+        try database.queue.read { db in
+            XCTAssertTrue(try Self.indexNames(db).contains("pending_shares_conversation"))
+            XCTAssertEqual(
+                try String.fetchAll(db, sql: "SELECT name FROM pragma_index_info('pending_shares_conversation')"),
+                ["conversation_id"]
+            )
+        }
+    }
+
+    /// MSGR-11.207-IOS: a device upgraded from `v30_pending_shares` keeps its pending shares and gains the index.
+    func testAnUpgradeFromV30AddsTheIndexAndKeepsRows() throws {
+        let queue = try DatabaseQueue(path: Fixture.databaseURL(in: XCTUnwrap(directory)).path)
+        try MsgrMigrations.migrator.migrate(queue, upTo: "v30_pending_shares")
+        try queue.write { db in
+            try db.execute(sql: "INSERT INTO conversations (id, kind, title) VALUES ('c', 'direct', 'A')")
+            try db.execute(sql: """
+            INSERT INTO pending_shares (id, conversation_id, kind, body, created_at, position)
+            VALUES ('s', 'c', 'text', 'x', 1, 0)
+            """)
+        }
+
+        try MsgrMigrations.migrator.migrate(queue)
+
+        try queue.read { db in
+            XCTAssertEqual(try String.fetchOne(db, sql: "SELECT body FROM pending_shares WHERE id = 's'"), "x")
+            XCTAssertTrue(try Self.indexNames(db).contains("pending_shares_conversation"))
+        }
+    }
+
+    private static func indexNames(_ db: Database) throws -> [String] {
+        try String.fetchAll(
+            db, sql: "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'pending_shares'"
         )
     }
 

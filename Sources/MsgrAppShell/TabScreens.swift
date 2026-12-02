@@ -170,6 +170,7 @@ private struct RequestsScreen: View {
 /// bars are hidden so the screen draws its own header edge to edge, as the artboard does.
 private struct ConversationScreen: View {
     @State private var model: ConversationModel
+    @State private var sharedImageTake: Task<Void, Never>?
     private let onBack: @MainActor () -> Void
     private let conversationID: String
     private let onVisibility: @MainActor (String, Bool) -> Void
@@ -189,12 +190,19 @@ private struct ConversationScreen: View {
             .onAppear {
                 onVisibility(conversationID, true)
                 // MSGR-28.4-IOS: an image shared into this conversation from another app opens as its pending
-                // attachment (the preview sheet; Send goes through the existing encrypted attachment path).
-                if let shared = ShareInbox.shared.takeImage(for: conversationID) {
-                    model.pickAttachment(shared)
+                // attachment (the preview sheet; Send goes through the existing encrypted attachment path), decrypted
+                // only now, off the main actor (MSGR-11.207-IOS). Leaving cancels the take, which keeps the share.
+                sharedImageTake = Task {
+                    if let shared = await ShareInbox.shared.takeImage(for: conversationID) {
+                        model.pickAttachment(shared)
+                    }
                 }
             }
-            .onDisappear { onVisibility(conversationID, false) }
+            .onDisappear {
+                sharedImageTake?.cancel()
+                sharedImageTake = nil
+                onVisibility(conversationID, false)
+            }
         #if os(iOS)
             .toolbar(.hidden, for: .navigationBar)
             .toolbar(.hidden, for: .tabBar)
