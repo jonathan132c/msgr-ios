@@ -97,12 +97,25 @@ struct ChatBackgroundStatus: View {
             ProgressView(ConversationPresenter.chatBackgroundProgressText(removing: removing))
                 .font(ConversationStyle.captionFont)
         } else if model.chatBackgroundFailed {
-            Text(ConversationPresenter.chatBackgroundFailedText)
-                .font(ConversationStyle.captionFont)
-                .foregroundStyle(ConversationStyle.systemText)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("conversation-chat-background-failed")
+            // MSGR-29.3-IOS: the line carries its own ≥ 44 pt Dismiss, so it never waits for another interaction.
+            HStack(spacing: 0) {
+                Text(ConversationPresenter.chatBackgroundFailedText)
+                    .font(ConversationStyle.captionFont)
+                    .foregroundStyle(ConversationStyle.systemText)
+                    .frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("conversation-chat-background-failed")
+                Button(action: model.dismissChatBackgroundFailure) {
+                    Text(ConversationPresenter.chatBackgroundFailedDismissTitle)
+                        .font(ConversationStyle.captionFont)
+                        .foregroundStyle(ConversationStyle.accentTint)
+                        .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(ConversationPresenter.chatBackgroundFailedDismissLabel)
+                .accessibilityIdentifier("conversation-chat-background-failed-dismiss")
+            }
         }
     }
 }
@@ -112,5 +125,8 @@ struct ChatBackgroundStatus: View {
     @MainActor
     public enum ChatBackgroundUITestPick {
         public static var photo: Data?
+        /// Whether the decoded background exposes its `conversation-background-image` test marker (MSGR-29.3-IOS:
+        /// also in a launch that keeps the real system picker).
+        public static var exposesMarker = false
     }
 #endif

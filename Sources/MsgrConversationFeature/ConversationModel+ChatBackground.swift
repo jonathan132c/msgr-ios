@@ -190,6 +190,12 @@ public extension ConversationModel {
         loadChatBackground { try await ChatBackgroundFile(data: imageData) }
     }
 
+    /// MSGR-29.3-IOS: the failure line's Dismiss. Only clears the line — it writes nothing and leaves the picker, any
+    /// pending change and the message list's interaction row as they are, so the background flow stays usable.
+    func dismissChatBackgroundFailure() {
+        chatBackgroundFailed = false
+    }
+
     func removeChatBackground() {
         resetChatBackgroundFlow()
         chatBackgroundChanges.remove(for: conversationID, using: messaging)
