@@ -182,8 +182,12 @@ final class VerifiedBadgeSnapshotTests: XCTestCase {
         let expectedBounds = try XCTUnwrap(expected.accentFillBounds(in: region))
         XCTAssertEqual(bounds.midX, expectedBounds.midX, accuracy: pixel, "\(name) badge beside the name")
         let side = AccentRender.fittingSize(MsgrVerifiedBadge.besideName(font: font).dynamicTypeSize(typeSize)).height
+        XCTAssertEqual(side, line, accuracy: pixel, "\(name) seal side is the name line height (\(typeSize))")
+        // Two pixels: the fade's antialiased top and bottom rows fall either side of the edge cut depending on the
+        // host's rasterizer (hosted CI drops both: fill 27 vs 28 with line and side both 31); a seal off the
+        // line height misses by the line itself (21 header vs 31 profile), far outside this.
         XCTAssertEqual(
-            bounds.height, expectedBounds.height, accuracy: pixel,
+            bounds.height, expectedBounds.height, accuracy: 2 * pixel,
             "\(name) badge at the name line height (\(typeSize): line \(line), seal side \(side), "
                 + "fill \(bounds), reference \(expectedBounds))"
         )
