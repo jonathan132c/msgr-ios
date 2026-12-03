@@ -26,18 +26,18 @@ final class ChatListStyleTests: XCTestCase {
     }
 
     /// MSGR-27.7-IOS: the selected chip, the unread badge and the New message button are the shared accent fade with
-    /// `onAccent` (#061A2E) content; the tints, the unread time and the typing line stay the flat accent (#7DBDF8).
+    /// `onAccent` (#0F1315) content; the tints, the unread time and the typing line stay the flat accent (#F2F4F1).
     func testSelectedChipIsTheAccentFadeWithOnAccentText() {
         XCTAssertEqual(ChatListStyle.selectedChipFill, MsgrColor.accentFade)
         XCTAssertEqual(ChatListStyle.badgeFill, MsgrColor.accentFade)
-        assertColor(ChatListStyle.selectedChipText, 0x061A2E, "selectedChipText")
-        assertColor(ChatListStyle.badgeText, 0x061A2E, "badgeText")
+        assertColor(ChatListStyle.selectedChipText, 0x0F1315, "selectedChipText")
+        assertColor(ChatListStyle.badgeText, 0x0F1315, "badgeText")
         for (role, color) in [
             ("accent", ChatListStyle.accent), ("unreadTime", ChatListStyle.unreadTime),
             ("typingText", ChatListStyle.typingText), ("foldersUndo", ChatListStyle.foldersUndo),
         ] {
             XCTAssertEqual(color, MsgrColor.accent, role)
-            assertColor(color, 0x7DBDF8, role)
+            assertColor(color, 0xF2F4F1, role)
         }
     }
 
@@ -62,7 +62,7 @@ final class ChatListStyleTests: XCTestCase {
     func testFabIs56PointsInTheAccent() {
         XCTAssertEqual(ChatListStyle.fabSize, 56)
         XCTAssertEqual(ChatListStyle.fabFill, MsgrColor.accentFade)
-        assertColor(ChatListStyle.fabForeground, 0x061A2E, "fabForeground")
+        assertColor(ChatListStyle.fabForeground, 0x0F1315, "fabForeground")
     }
 
     func testTitleUsesTheDisplayFamily() {
@@ -112,7 +112,7 @@ final class ChatListStyleTests: XCTestCase {
         assertColor(ChatListStyle.folderMenuDelete, 0xFF6B6B, "Delete folder")
         assertColor(ChatListStyle.folderMenuScrim, 0x050708, "menu scrim")
         assertOpacity(ChatListStyle.folderMenuScrim, 0.6, "menu scrim")
-        assertColor(ChatListStyle.folderChipRing, 0x7DBDF8, "chip ring")
+        assertColor(ChatListStyle.folderChipRing, 0xF2F4F1, "chip ring")
         assertOpacity(ChatListStyle.folderChipRing, 0.45, "chip ring")
         assertColor(ChatListStyle.folderMenuShadow, 0x000000, "menu shadow")
         assertOpacity(ChatListStyle.folderMenuShadow, 0.6, "menu shadow")
@@ -143,7 +143,7 @@ final class ChatListStyleTests: XCTestCase {
         let tints = MsgrColor.avatarTints
         XCTAssertEqual(tints.count, 5)
         assertColor(tints[0].background, 0x2B3A1C, "tint 0 background")
-        assertColor(tints[0].foreground, 0x7DBDF8, "tint 0 foreground")
+        assertColor(tints[0].foreground, 0xF2F4F1, "tint 0 foreground")
         assertColor(tints[3].foreground, 0x9BD3F5, "tint 3 foreground")
         assertColor(tints[4].foreground, 0xD8B4F5, "tint 4 foreground")
     }

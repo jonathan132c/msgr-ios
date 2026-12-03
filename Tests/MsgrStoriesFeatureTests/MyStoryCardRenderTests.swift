@@ -41,11 +41,11 @@ final class MyStoryCardRenderTests: XCTestCase {
 
         let ring = try Self.ringPoints.filter { try isAccent(color(in: active, at: $0)) }.count
         XCTAssertGreaterThanOrEqual(ring, Self.ringPoints.count * 8 / 10, "no accent ring around the image")
-        // MSGR-27.7-IOS (AC5): the ring is the FLAT blue accent (dark #7DBDF8) as this rasterizer draws it — a flat
-        // swatch of the token, sampled the same way — never the fade.
+        // MSGR-27.7-IOS (AC5): the ring is the FLAT accent (MSGR-27.13-IOS dark #F2F4F1) as this rasterizer draws
+        // it — a flat swatch of the token, sampled the same way — never the fade.
         let swatch = try color(in: draw(Rectangle().fill(StoriesStyle.activeRing)), at: Self.center)
         let flat = try Self.ringPoints.filter { try isFlat(color(in: active, at: $0), like: swatch) }.count
-        XCTAssertGreaterThanOrEqual(flat, Self.ringPoints.count * 8 / 10, "the ring is not the flat accent #7DBDF8")
+        XCTAssertGreaterThanOrEqual(flat, Self.ringPoints.count * 8 / 10, "the ring is not the flat accent #F2F4F1")
         // Inside the ring, above the text, is the story's Ocean background (#1F5F8B): blue above red and green.
         let preview = try color(in: active, at: CGPoint(x: 48, y: 33))
         XCTAssertGreaterThan(preview.blueComponent, preview.redComponent, "preview background: \(preview)")
@@ -76,11 +76,13 @@ final class MyStoryCardRenderTests: XCTestCase {
         )
     }
 
-    /// The dark accent family after rendering and colour conversion (MSGR-27.7-IOS: the flat ring #7DBDF8, the badge's
-    /// fade #A3D1FA → #509BE6): a bright, blue-dominant sky — never the dark surface, the dark avatar tile, the grey
-    /// own ring or the deeper Ocean preview (#1F5F8B).
+    /// The dark accent family after rendering and colour conversion (MSGR-27.13-IOS: the flat ring #F2F4F1, the badge's
+    /// fade #FFFFFF → #CDD3CF): a bright, near-neutral light grey — never the dark surface, the dark avatar tile, the
+    /// grey own ring or the saturated Ocean preview (#1F5F8B).
     private func isAccent(_ color: NSColor) -> Bool {
-        color.blueComponent > 0.85 && color.blueComponent - color.redComponent > 0.2
+        let channels = [color.redComponent, color.greenComponent, color.blueComponent]
+        guard let low = channels.min(), let high = channels.max() else { return false }
+        return low > 0.7 && high - low < 0.1
     }
 
     /// `color` is `swatch` (the flat accent as drawn), within rendering and antialiasing tolerance.

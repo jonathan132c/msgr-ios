@@ -8,6 +8,8 @@ import SwiftUI
 /// the title.
 struct PrimaryButton: View {
     static let interactionShape = Capsule()
+    /// The enabled fill: the ONE accent fade a sent bubble also draws (MSGR-27.13-IOS AC1 compares the two).
+    static let enabledFill = MsgrColor.accentFade
 
     let title: String
     let identifier: String
@@ -32,7 +34,7 @@ struct PrimaryButton: View {
             #endif
             .frame(maxWidth: .infinity, minHeight: MsgrMetric.minHitTarget)
             .msgrPressFill(
-                isEnabled ? AnyShapeStyle(MsgrColor.accentFade) : AnyShapeStyle(MsgrColor.surface2),
+                isEnabled ? AnyShapeStyle(Self.enabledFill) : AnyShapeStyle(MsgrColor.surface2),
                 in: Self.interactionShape,
                 traceID: identifier
             )

@@ -161,7 +161,7 @@ final class VerifiedBadgeSnapshotTests: XCTestCase {
         let measure = AccentRender.fittingSize(Text("Mara").font(font).tracking(tracking).dynamicTypeSize(typeSize))
         let region = header ? CGRect(x: 115, y: 0, width: 240, height: 60)
             : CGRect(x: 300, y: nameTop, width: 110, height: measure.height + 1)
-        let fill = render.fillBounds(in: region, threshold: 0.32)
+        let fill = try render.accentFillBounds(in: region)
         guard verified else {
             XCTAssertNil(fill, "\(name) unverified name line")
             return
@@ -179,9 +179,18 @@ final class VerifiedBadgeSnapshotTests: XCTestCase {
             y: origin.y
         )
         let expected = try AccentRender.draw(reference, size: dimensions, scheme: .light)
-        let expectedBounds = try XCTUnwrap(expected.fillBounds(in: region, threshold: 0.32))
+        let expectedBounds = try XCTUnwrap(expected.accentFillBounds(in: region))
         XCTAssertEqual(bounds.midX, expectedBounds.midX, accuracy: pixel, "\(name) badge beside the name")
-        XCTAssertEqual(bounds.height, expectedBounds.height, accuracy: pixel, "\(name) badge at the name line height")
+        let side = AccentRender.fittingSize(MsgrVerifiedBadge.besideName(font: font).dynamicTypeSize(typeSize)).height
+        XCTAssertEqual(side, line, accuracy: pixel, "\(name) seal side is the name line height (\(typeSize))")
+        // Two pixels: the fade's antialiased top and bottom rows fall either side of the edge cut depending on the
+        // host's rasterizer (hosted CI drops both: fill 27 vs 28 with line and side both 31); a seal off the
+        // line height misses by the line itself (21 header vs 31 profile), far outside this.
+        XCTAssertEqual(
+            bounds.height, expectedBounds.height, accuracy: 2 * pixel,
+            "\(name) badge at the name line height (\(typeSize): line \(line), seal side \(side), "
+                + "fill \(bounds), reference \(expectedBounds))"
+        )
         let crop = CGRect(origin: origin, size: CGSize(width: line, height: line))
         try BadgeSnapshot.saveCrop(render, bounds: crop, as: "\(name)-\(typeSize)-badge")
         try BadgeSnapshot.compare(render, with: expected, in: crop)

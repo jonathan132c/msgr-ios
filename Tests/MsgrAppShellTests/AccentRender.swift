@@ -10,6 +10,8 @@ import XCTest
 struct AccentRender {
     let bitmap: NSBitmapImageRep
     let size: CGSize
+    /// The appearance it was drawn in (MSGR-27.13-IOS: `accentFillBounds` matches that theme's fade tones).
+    let scheme: ColorScheme
 
     /// Draws `view` at `size` on the theme `background`, in `scheme`.
     static func draw(_ view: some View, size: CGSize, scheme: ColorScheme) throws -> AccentRender {
@@ -31,9 +33,18 @@ struct AccentRender {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         host.display()
-        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds), "the view did not draw")
+        let cached = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds), "the view did not draw")
+        // A fixed 2x, never the host screen's scale: a display-less CI VM caches at 1x, where every edge and
+        // 1pt ring lands on whole pixels and the measured fills drift from what the dev host (and any iPhone) draws.
+        let px: CGFloat = 2
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * px), pixelsHigh: Int(size.height * px),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
+        )?.retagging(with: cached.colorSpace))
+        bitmap.size = host.bounds.size
         host.cacheDisplay(in: host.bounds, to: bitmap)
-        return AccentRender(bitmap: bitmap, size: size)
+        return AccentRender(bitmap: bitmap, size: size, scheme: scheme)
     }
 
     /// `token` as this same pipeline draws it: a flat swatch of it, sampled at its centre. The offscreen AppKit
@@ -51,7 +62,7 @@ struct AccentRender {
         return host.fittingSize
     }
 
-    private var scale: CGFloat {
+    var scale: CGFloat {
         CGFloat(bitmap.pixelsWide) / size.width
     }
 
@@ -66,8 +77,8 @@ struct AccentRender {
         )
     }
 
-    /// The bounds (points) of every saturated pixel in `region`: an accent fill in either palette (the blue fade, or
-    /// the former flat green), never the greys, the dark navy text or the theme background.
+    /// The bounds (points) of every saturated pixel in `region`: a coloured fill (the warn fade), never the greys or
+    /// the theme background. The monochrome accent (MSGR-27.13-IOS) is unsaturated: find it with `accentFillBounds`.
     func fillBounds(in region: CGRect, threshold: Double = 0.2) -> CGRect? {
         var minX = Int.max
         var minY = Int.max
@@ -116,7 +127,7 @@ struct AccentRender {
         samples(in: region).max { $0.redness < $1.redness }
     }
 
-    private func samples(in region: CGRect) -> [SampledColor] {
+    func samples(in region: CGRect) -> [SampledColor] {
         stride(from: region.minY, to: region.maxY, by: 1 / scale).flatMap { y in
             stride(from: region.minX, to: region.maxX, by: 1 / scale).compactMap { x in rgb(at: CGPoint(x: x, y: y)) }
         }

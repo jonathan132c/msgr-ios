@@ -78,26 +78,31 @@ final class ConversationStyleTests: XCTestCase {
         }
     }
 
-    /// MSGR-27.12-IOS: a received bubble is the shared neutral fade (`#283036` → `#191F22` dark).
-    func testIncomingBubblesAreTheNeutralFadeWithMutedTimes() {
-        XCTAssertEqual(ConversationStyle.incomingFill, MsgrColor.neutralFade)
-        assertColor(ConversationStyle.incomingFill.start, 0x283036, "incomingFill start")
-        assertColor(ConversationStyle.incomingFill.end, 0x191F22, "incomingFill end")
+    /// MSGR-27.13-IOS AC2: a received bubble references the recv tokens — its own fade (`#4A5358` → `#3E464B` dark)
+    /// with `recvMuted` meta text — never the neutral secondary-control fade of MSGR-27.12-IOS.
+    func testIncomingBubblesAreTheRecvFadeWithRecvMutedTimes() {
+        XCTAssertEqual(ConversationStyle.incomingFill, MsgrColor.recvFade)
+        XCTAssertNotEqual(ConversationStyle.incomingFill, MsgrColor.neutralFade)
+        XCTAssertEqual(ConversationStyle.incomingFill.start, MsgrColor.recv1)
+        XCTAssertEqual(ConversationStyle.incomingFill.end, MsgrColor.recv2)
+        XCTAssertEqual(ConversationStyle.incomingTime, MsgrColor.recvMuted)
+        assertColor(ConversationStyle.incomingFill.start, 0x4A5358, "incomingFill start")
+        assertColor(ConversationStyle.incomingFill.end, 0x3E464B, "incomingFill end")
         assertColor(ConversationStyle.incomingText, 0xEEF1EC, "incomingText")
-        assertColor(ConversationStyle.incomingTime, 0x9BA7A6, "incomingTime")
+        assertColor(ConversationStyle.incomingTime, 0xC3CCCB, "incomingTime")
     }
 
     /// MSGR-27.7-IOS: the sent bubble is the shared accent fade with `onAccent` text and an `onAccentMuted` status.
     func testOutgoingBubblesAreAccentWithOnAccentText() {
         XCTAssertEqual(ConversationStyle.outgoingFill, MsgrColor.accentFade)
-        assertColor(ConversationStyle.outgoingFill.start, 0xA3D1FA, "outgoingFill start")
-        assertColor(ConversationStyle.outgoingFill.end, 0x509BE6, "outgoingFill end")
-        assertColor(ConversationStyle.outgoingText, 0x061A2E, "outgoingText")
-        assertColor(ConversationStyle.outgoingStatus, 0x0E2A47, "outgoingStatus")
-        assertColor(ConversationStyle.quoteOnAccentFill, 0xFFFFFF, opacity: 0.16, "quoteOnAccentFill")
+        assertColor(ConversationStyle.outgoingFill.start, 0xFFFFFF, "outgoingFill start")
+        assertColor(ConversationStyle.outgoingFill.end, 0xCDD3CF, "outgoingFill end")
+        assertColor(ConversationStyle.outgoingText, 0x0F1315, "outgoingText")
+        assertColor(ConversationStyle.outgoingStatus, 0x4A5358, "outgoingStatus")
+        assertColor(ConversationStyle.quoteOnAccentFill, 0x0F1315, opacity: 0.06, "quoteOnAccentFill")
     }
 
-    /// AC5's token leg: links, rings, the view-once outline and pins stay the FLAT blue accent —
+    /// AC5's token leg: links, rings, the view-once outline and pins stay the FLAT accent —
     /// never the fade, which only fills surfaces.
     func testLinksRingsAndOutlinesStayTheFlatAccent() {
         for (role, color) in [
@@ -107,7 +112,7 @@ final class ConversationStyleTests: XCTestCase {
             ("accentTint", ConversationStyle.accentTint),
         ] {
             XCTAssertEqual(color, MsgrColor.accent, role)
-            assertColor(color, 0x7DBDF8, role)
+            assertColor(color, 0xF2F4F1, role)
         }
     }
 
@@ -151,7 +156,7 @@ final class ConversationStyleTests: XCTestCase {
     func testTheNewMessagesPillIsAccentWithOnAccentInkAnd44PointsTall() {
         XCTAssertEqual(ConversationStyle.newMessagesFill, MsgrColor.accentFade)
         XCTAssertEqual(ConversationStyle.newMessagesText, MsgrColor.onAccent)
-        assertColor(ConversationStyle.newMessagesText, 0x061A2E, "newMessagesText")
+        assertColor(ConversationStyle.newMessagesText, 0x0F1315, "newMessagesText")
         XCTAssertEqual(ConversationStyle.newMessagesHeight, MsgrMetric.minHitTarget)
         XCTAssertEqual(MsgrMetric.minHitTarget, 44)
         XCTAssertEqual(ConversationStyle.newMessagesBottomPadding, ConversationStyle.messageSpacing)
@@ -180,7 +185,7 @@ final class ConversationStyleTests: XCTestCase {
         XCTAssertEqual(ConversationStyle.voicePlaySize, 44)
         XCTAssertEqual(ConversationStyle.voicePlayCornerRadius, 15)
         XCTAssertEqual(ConversationStyle.voicePlayFill, MsgrColor.accentFade)
-        assertColor(ConversationStyle.voicePlayGlyph, 0x061A2E, "voicePlayGlyph")
+        assertColor(ConversationStyle.voicePlayGlyph, 0x0F1315, "voicePlayGlyph")
         XCTAssertEqual(ConversationStyle.waveformBarWidth, 3)
         XCTAssertEqual(ConversationStyle.waveformBarGap, 3)
         XCTAssertEqual(ConversationStyle.waveformBarCornerRadius, 2)
@@ -191,7 +196,7 @@ final class ConversationStyleTests: XCTestCase {
         assertColor(ConversationStyle.voiceChipText, 0x9BA7A6, "voiceChipText")
         XCTAssertEqual(ConversationStyle.voiceChipSize, 13)
         XCTAssertEqual(ConversationStyle.viewOnceHeight, 48)
-        assertColor(ConversationStyle.viewOnceBorder, 0x7DBDF8, "viewOnceBorder")
+        assertColor(ConversationStyle.viewOnceBorder, 0xF2F4F1, "viewOnceBorder")
         XCTAssertEqual(VoiceWaveform.levels(nil).count, 24, "a waveform always draws 24 bars")
         XCTAssertEqual(VoiceWaveform.height(255), 28)
         XCTAssertEqual(VoiceWaveform.height(0), ConversationStyle.waveformMinHeight)
@@ -202,27 +207,27 @@ final class ConversationStyleTests: XCTestCase {
     func testTheVoiceRowStaysVisibleInAnOutgoingBubble() {
         let incoming = ConversationStyle.voicePalette(outgoing: false)
         XCTAssertEqual(incoming.playFill, .fade(MsgrColor.accentFade), "incoming playFill")
-        assertColor(incoming.playGlyph, 0x061A2E, "incoming playGlyph")
+        assertColor(incoming.playGlyph, 0x0F1315, "incoming playGlyph")
         XCTAssertEqual(incoming.played, .fade(MsgrColor.accentFade), "incoming played")
         assertColor(incoming.rest, 0x4A565B, "incoming rest")
 
         let outgoing = ConversationStyle.voicePalette(outgoing: true)
         XCTAssertEqual(ConversationStyle.outgoingFill, MsgrColor.accentFade, "outgoingFill")
         XCTAssertEqual(outgoing.playFill, .flat(MsgrColor.onAccent), "outgoing playFill")
-        assertColor(ConversationStyle.voicePlayFillOutgoing, 0x061A2E, "outgoing playFill")
-        assertColor(outgoing.playGlyph, 0xA3D1FA, "outgoing playGlyph")
+        assertColor(ConversationStyle.voicePlayFillOutgoing, 0x0F1315, "outgoing playFill")
+        assertColor(outgoing.playGlyph, 0xFFFFFF, "outgoing playGlyph")
         XCTAssertEqual(outgoing.played, .flat(MsgrColor.onAccent), "outgoing played")
-        assertColor(ConversationStyle.waveformPlayedOutgoing, 0x061A2E, "outgoing played")
-        assertColor(outgoing.rest, 0x0E2A47, "outgoing rest")
+        assertColor(ConversationStyle.waveformPlayedOutgoing, 0x0F1315, "outgoing played")
+        assertColor(outgoing.rest, 0x4A5358, "outgoing rest")
     }
 
     /// MSGR-5.11-IOS: links are underlined, `accent` on an incoming bubble and `onAccent` on the outgoing fade (an
     /// accent link on the accent fade would vanish).
     func testLinksStayVisibleOnBothBubbles() {
-        assertColor(ConversationStyle.incomingLink, 0x7DBDF8, "incomingLink")
-        assertColor(ConversationStyle.outgoingLink, 0x061A2E, "outgoingLink")
-        assertColor(ConversationStyle.linkColor(outgoing: false), 0x7DBDF8, "linkColor incoming")
-        assertColor(ConversationStyle.linkColor(outgoing: true), 0x061A2E, "linkColor outgoing")
+        assertColor(ConversationStyle.incomingLink, 0xF2F4F1, "incomingLink")
+        assertColor(ConversationStyle.outgoingLink, 0x0F1315, "outgoingLink")
+        assertColor(ConversationStyle.linkColor(outgoing: false), 0xF2F4F1, "linkColor incoming")
+        assertColor(ConversationStyle.linkColor(outgoing: true), 0x0F1315, "linkColor outgoing")
         XCTAssertEqual(ConversationStyle.linkUnderline, .single)
     }
 
@@ -284,17 +289,17 @@ final class ConversationStyleTests: XCTestCase {
         // MSGR-27.7-IOS: both tones of the fade cross-fade from the field's fill and land on the fade.
         assertColor(ConversationStyle.sendEntranceFill(progress: 0).start, 0x171C1F, "the start fill (top-leading)")
         assertColor(ConversationStyle.sendEntranceFill(progress: 0).end, 0x171C1F, "the start fill (bottom-trailing)")
-        assertColor(ConversationStyle.sendEntranceFill(progress: 1).start, 0xA3D1FA, "the settled fill's accent1")
-        assertColor(ConversationStyle.sendEntranceFill(progress: 1).end, 0x509BE6, "the settled fill's accent2")
+        assertColor(ConversationStyle.sendEntranceFill(progress: 1).start, 0xFFFFFF, "the settled fill's accent1")
+        assertColor(ConversationStyle.sendEntranceFill(progress: 1).end, 0xCDD3CF, "the settled fill's accent2")
         assertColor(ConversationStyle.sendEntranceInk(progress: 0), 0xEEF1EC, "the start ink")
-        assertColor(ConversationStyle.sendEntranceInk(progress: 1), 0x061A2E, "the settled ink")
+        assertColor(ConversationStyle.sendEntranceInk(progress: 1), 0x0F1315, "the settled ink")
         let halfway = ConversationStyle.sendEntranceFill(progress: 0.5).end
             .resolve(in: MsgrAppearance.environment(.dark))
-        XCTAssertEqual(halfway.red, Float(0x17 + 0x50) / 2 / 255, accuracy: 1e-6)
-        XCTAssertEqual(halfway.green, Float(0x1C + 0x9B) / 2 / 255, accuracy: 1e-6)
-        XCTAssertEqual(halfway.blue, Float(0x1F + 0xE6) / 2 / 255, accuracy: 1e-6)
+        XCTAssertEqual(halfway.red, Float(0x17 + 0xCD) / 2 / 255, accuracy: 1e-6)
+        XCTAssertEqual(halfway.green, Float(0x1C + 0xD3) / 2 / 255, accuracy: 1e-6)
+        XCTAssertEqual(halfway.blue, Float(0x1F + 0xCF) / 2 / 255, accuracy: 1e-6)
         assertColor(ConversationStyle.sendEntranceFill(progress: -1).start, 0x171C1F, "the fill before start")
-        assertColor(ConversationStyle.sendEntranceInk(progress: 2), 0x061A2E, "the ink after rest")
+        assertColor(ConversationStyle.sendEntranceInk(progress: 2), 0x0F1315, "the ink after rest")
         XCTAssertEqual(ConversationStyle.sendEntranceCornerRadius(20, progress: 0), 15)
         XCTAssertEqual(ConversationStyle.sendEntranceCornerRadius(20, progress: 1), 20)
         XCTAssertEqual(ConversationStyle.sendEntranceCornerRadius(6, progress: 0.5), 10.5)

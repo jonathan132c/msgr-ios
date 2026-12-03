@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 
 /// Every string of the story composer (design/msgr/StoryCompose.dc.html, MSGR-23.14-IOS; Photo / Video, MSGR-23.9-IOS)
 /// and the vocabulary its controls expose to VoiceOver and UI tests.
@@ -28,10 +29,9 @@ enum StoryComposerPresenter {
     static let linkInsecure = "Use an https link"
 
     /// The six backgrounds in the artboard's order, with their names: wire id → name.
-    static let swatches: [(id: String, name: String)] = [
-        ("#3E6B14", "Moss"), ("#1F5F8B", "Ocean"), ("#6B3FA0", "Plum"),
-        ("#B4532A", "Clay"), ("#1C2226", "Ink"), ("#A8325E", "Rose"),
-    ]
+    static let swatches: [(id: String, name: String)] = Array(
+        zip(StoryRules.backgroundIDs, ["Moss", "Ocean", "Plum", "Clay", "Ink", "Rose"])
+    ).map { (id: $0.0, name: $0.1) }
 
     /// Post's title AND its accessibility label (MSGR-11.174-IOS): "Posting…" while a post is in flight, so VoiceOver
     /// hears what the button shows.
