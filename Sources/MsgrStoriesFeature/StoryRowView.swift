@@ -21,7 +21,7 @@ struct StoryRowView: View {
             .padding(.horizontal, StoriesStyle.screenPadding)
             .contentShape(Rectangle())
         }
-        .buttonStyle(MsgrPressStyle())
+        .buttonStyle(MsgrPressStyle(traceID: "stories-row-\(row.id)"))
         .opacity(row.isViewed ? StoriesStyle.viewedOpacity : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.accessibilityLabel)

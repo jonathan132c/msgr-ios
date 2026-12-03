@@ -129,7 +129,7 @@ struct AddMembersRowView: View {
             .frame(maxWidth: .infinity, minHeight: AddMembersStyle.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(MsgrPressStyle())
+        .buttonStyle(MsgrPressStyle(traceID: "add-members-row-\(row.id)"))
         .disabled(row.isMember)
         .opacity(row.isMember ? AddMembersStyle.memberOpacity : 1)
         // The Button itself stays the accessibility element (its label replaced below), so `.disabled` reaches

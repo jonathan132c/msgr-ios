@@ -43,7 +43,7 @@ struct ConversationRowView: View {
             .frame(minHeight: ChatListStyle.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(MsgrPressStyle())
+        .buttonStyle(MsgrPressStyle(traceID: "chat-row-\(row.id)"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         // MSGR-22.4-IOS: while typing, the label's trailing phrase is the copy; the hidden preview is not read.

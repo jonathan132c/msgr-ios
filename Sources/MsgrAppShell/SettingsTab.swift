@@ -104,7 +104,8 @@ public struct SettingsView: View {
             .frame(minHeight: MsgrMetric.minHitTarget)
             .msgrPressFill(
                 MsgrColor.surface,
-                in: RoundedRectangle(cornerRadius: MsgrMetric.requestRowCornerRadius, style: .continuous)
+                in: RoundedRectangle(cornerRadius: MsgrMetric.requestRowCornerRadius, style: .continuous),
+                traceID: identifier
             )
             .contentShape(Rectangle())
         }
