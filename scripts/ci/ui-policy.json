@@ -42,7 +42,8 @@
         "MsgrUITests/NativeMenuPressUITests",
         "MsgrUITests/TabBarUITests",
         "MsgrUITests/ChatFolderChipMenuUITests",
-        "MsgrUITests/PrivacyUITests"
+        "MsgrUITests/PrivacyUITests",
+        "MsgrUITests/PressRowFeedbackUITests"
       ]
     },
     {
