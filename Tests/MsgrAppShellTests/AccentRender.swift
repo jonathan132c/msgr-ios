@@ -4,8 +4,8 @@ import SwiftUI
 import XCTest
 
 /// MSGR-27.7-IOS: one view drawn in an AppKit window in ONE appearance (the window's and the SwiftUI environment's, so
-/// the adaptive tokens resolve to that variant on any host), read back in sRGB points from the top-left corner. The
-/// accent-fade render tests and the layout tests share it.
+/// the adaptive tokens resolve to that variant on any host) at a fixed 2x (MSGR-27.17-IOS), read back in sRGB points
+/// from the top-left corner. The accent-fade render tests and the layout tests share it.
 @MainActor
 struct AccentRender {
     let bitmap: NSBitmapImageRep
@@ -15,6 +15,13 @@ struct AccentRender {
 
     /// Draws `view` at `size` on the theme `background`, in `scheme`.
     static func draw(_ view: some View, size: CGSize, scheme: ColorScheme) throws -> AccentRender {
+        // MSGR-27.17-IOS: a fixed 2x end to end, never the host screen's scale. Hosted CI measured the profile seal
+        // fill at 27pt against a 28pt reference while the line height and seal side were 31pt on both hosts
+        // (MSGR-27.13-IOS, PR #221). SwiftUI renders for the environment's display scale (forced to 1 on the dev
+        // host, the badge seal crops drift past their tolerance), so pinning it to 2 here and caching into a 2x
+        // bitmap in a fixed colour space removes the dependency on the host's display. ImageRenderer is not used:
+        // it leaves out AppKit-backed views such as the contact profile's ScrollView.
+        let scale: CGFloat = 2
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         let host = NSHostingView(
             rootView: view
@@ -22,6 +29,7 @@ struct AccentRender {
                 .background(MsgrColor.background)
                 .environment(\.colorScheme, scheme)
                 .environment(\.msgrBlockScreenshots, false)
+                .environment(\.displayScale, scale)
         )
         host.appearance = appearance
         let window = NSWindow(
@@ -33,15 +41,14 @@ struct AccentRender {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         host.display()
-        let cached = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds), "the view did not draw")
-        // A fixed 2x, never the host screen's scale: a display-less CI VM caches at 1x, where every edge and
-        // 1pt ring lands on whole pixels and the measured fills drift from what the dev host (and any iPhone) draws.
-        let px: CGFloat = 2
-        let bitmap = try XCTUnwrap(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(size.width * px), pixelsHigh: Int(size.height * px),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
-        )?.retagging(with: cached.colorSpace))
+        let bitmap = try XCTUnwrap(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
+            )?.retagging(with: .sRGB),
+            "the 2x render bitmap could not be built"
+        )
         bitmap.size = host.bounds.size
         host.cacheDisplay(in: host.bounds, to: bitmap)
         return AccentRender(bitmap: bitmap, size: size, scheme: scheme)
