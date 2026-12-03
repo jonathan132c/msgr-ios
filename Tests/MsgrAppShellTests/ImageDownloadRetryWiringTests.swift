@@ -31,7 +31,7 @@ final class ImageDownloadRetryWiringTests: XCTestCase {
         let live = LiveConversationMessaging(
             database: launch, keychain: fixture.keychain, baseURL: server.client.baseURL, credential: credential,
             preferences: { .defaults }, linkMetadata: LinkPreviewFetcher(), sounds: { nil },
-            transport: URLSessionAttachmentTransport(session: session),
+            donations: nil, transport: URLSessionAttachmentTransport(session: session),
             attachmentStore: store, downloadClaims: AttachmentDownloadClaims(now: { Date(timeIntervalSince1970: 1) }),
             session: session
         )
