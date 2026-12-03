@@ -36,7 +36,12 @@ a locked phone nor the extension process can read them.
 
 Mitigations kept: the preview is shown only while "Show message text" is on AND App lock is off (an extension has no
 lock controller, so an enabled App lock always counts as locked); the notification's metadata is the random local
-message id only; nothing in the extension logs; the extension links no UI code.
+message id only; the extension logs nothing but one line per completed alert — MSGR-4.32-IOS's
+`body-reason=<token> error=<type name|none>` (`NotificationBodyReason`), fixed tokens and an error type name only,
+written by `NotificationBodyReasonLog` in subsystem `com.jonathanecole.msgr.NotificationService`, category
+`notification-body` (SwiftLint exempts only that file from `no_logging_in_notification_service`, and
+`notification_reason_log_only` holds it to that one interpolation; reading it: docs/manual-tests.md's MSGR-4.32-IOS
+section); the extension links no UI code.
 
 **App lock hides the text, not the sender.** The rewritten notification's title is always the conversation title (the
 ticket's title rule, and the same title the app's own local banners have carried since MSGR-4.7-IOS), so with App lock

@@ -21,23 +21,31 @@ extension ExtensionDelivery {
 
     /// The newest stored message decides the notification. Only when the gate could show text at all ("Show message
     /// text" on AND App lock off) does the newest one WITH text decide instead — a hidden text never moves the title
-    /// and tap route to an older message.
+    /// and tap route to an older message. MSGR-4.32-IOS: the same reads also name the input that decided the body
+    /// (`NotificationRewrite.reason`); the decision itself is still `NotificationPreviewGate`'s alone.
     static func rewrite(
         for stored: [String],
         messages: MessageStore,
         preferences: PreferencesStore
     ) -> NotificationRewrite? {
         guard let newest = stored.last else { return nil }
-        let previewsOn = try? preferences.readMessagePreviews()
-        let requiresAuthentication = (try? preferences.read())?.appLock
+        let previews = Result { () throws(MsgrStorageError) in try preferences.readMessagePreviews() }
+        let appLock = Result { () throws(MsgrStorageError) in try preferences.read().appLock }
+        let previewsOn = try? previews.get()
+        let requiresAuthentication = try? appLock.get()
         var chosen = newest
         var text: String?
+        var lookupError: MsgrStorageError?
         if previewsOn == true, requiresAuthentication == false {
             for id in stored.reversed() {
-                if let candidate = try? messages.notificationPreview(messageID: id) {
-                    chosen = id
-                    text = candidate
-                    break
+                do {
+                    if let candidate = try messages.notificationPreview(messageID: id) {
+                        chosen = id
+                        text = candidate
+                        break
+                    }
+                } catch {
+                    lookupError = lookupError ?? error
                 }
             }
         }
@@ -49,7 +57,10 @@ extension ExtensionDelivery {
         return NotificationRewrite(
             title: NotificationPayload.title(from: storedTitle),
             preview: allowed ? text : nil,
-            messageID: chosen
+            messageID: chosen,
+            reason: NotificationBodyReason.decided(
+                previews: previews, appLock: appLock, textFound: text != nil, lookupError: lookupError
+            )
         )
     }
 }

@@ -25,6 +25,8 @@ extension ExtensionDelivery {
         guard let owed, let notification, !notification.alreadyNotified else { return nil }
         guard (try? messages.markReactionNotified(owed)) != nil else { return .failed }
         let copy = NotificationPayload.reactionCopy(for: notification)
-        return .rewrite(NotificationRewrite(title: copy.title, preview: copy.body, messageID: owed.messageID))
+        return .rewrite(NotificationRewrite(
+            title: copy.title, preview: copy.body, messageID: owed.messageID, reason: NotificationBodyReason(.reaction)
+        ))
     }
 }
