@@ -202,6 +202,18 @@ final class PreferencesStoreTests: XCTestCase {
         XCTAssertFalse(try PreferencesStore(database: reopened).readMessagePreviews(), "the choice was lost on restart")
     }
 
+    /// MSGR-4.33-IOS: a store that never wrote "Show message text" still reads the registered default (ON) after a
+    /// relaunch re-runs the migrator — the default lives in the column, not in a value someone had to write.
+    func testANeverSetShowMessageTextStaysOnAcrossReopening() throws {
+        let root = try XCTUnwrap(directory)
+        let keychain = Fixture.registeredKeychain()
+        let first = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: keychain)
+        try first.close()
+
+        let reopened = try MsgrDatabase.open(at: Fixture.databaseURL(in: root), keychain: keychain)
+        XCTAssertTrue(try PreferencesStore(database: reopened).readMessagePreviews(), "the relaunch lost the default")
+    }
+
     /// A Privacy screen save carries no "Show message text", so it can never put back a stale one.
     func testShowMessageTextAndThePrivacyPreferencesNeverOverwriteEachOther() throws {
         let root = try XCTUnwrap(directory)
