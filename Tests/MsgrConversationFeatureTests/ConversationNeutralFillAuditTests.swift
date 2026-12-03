@@ -3,12 +3,14 @@ import MsgrDesign
 import SwiftUI
 import XCTest
 
-/// MSGR-27.12-IOS (Conversation): the source audit's dispositions for this module. The received bubble and every
-/// secondary control or tappable card formerly filled with `surface` / `surface2` take the shared neutral fade; the
-/// composer field, the request panel itself, the quote blocks and the reaction pills keep their flat fills.
+/// MSGR-27.12-IOS (Conversation): the source audit's dispositions for this module. Every secondary control or tappable
+/// card formerly filled with `surface` / `surface2` takes the shared neutral fade; the composer field, the request
+/// panel itself, the quote blocks and the reaction pills keep their flat fills. MSGR-27.13-IOS moved the received
+/// bubble off the neutral fade onto its own `recvFade`.
 final class ConversationNeutralFillAuditTests: XCTestCase {
-    func testTheReceivedBubbleIsTheNeutralFade() {
-        XCTAssertEqual(ConversationStyle.incomingFill, MsgrColor.neutralFade)
+    func testTheReceivedBubbleIsTheRecvFadeNotTheNeutralFade() {
+        XCTAssertEqual(ConversationStyle.incomingFill, MsgrColor.recvFade)
+        XCTAssertNotEqual(ConversationStyle.incomingFill, MsgrColor.neutralFade)
         XCTAssertEqual(ConversationStyle.outgoingFill, MsgrColor.accentFade)
     }
 

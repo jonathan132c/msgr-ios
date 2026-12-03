@@ -23,7 +23,7 @@ final class AccentFillLayoutTests: XCTestCase {
         XCTAssertEqual(MsgrMetric.minHitTarget, 44)
         for scheme in [ColorScheme.light, .dark] {
             let render = try AccentRender.draw(button, size: CGSize(width: 350, height: 44), scheme: scheme)
-            let fill = try XCTUnwrap(render.fillBounds(in: CGRect(x: 0, y: 0, width: 350, height: 44)))
+            let fill = try XCTUnwrap(render.accentFillBounds(in: CGRect(x: 0, y: 0, width: 350, height: 44)))
             AccentRender.assertRect(fill, CGRect(x: 0, y: 0, width: 350, height: 44), "primary button fill (\(scheme))")
         }
     }
@@ -37,7 +37,7 @@ final class AccentFillLayoutTests: XCTestCase {
         XCTAssertEqual(ChatListStyle.chipHeight, 36)
         XCTAssertEqual(ChatListStyle.chipHorizontalPadding, 16)
         let render = try AccentRender.draw(chip, size: frame, scheme: .dark)
-        let fill = try XCTUnwrap(render.fillBounds(in: CGRect(origin: .zero, size: frame)))
+        let fill = try XCTUnwrap(render.accentFillBounds(in: CGRect(origin: .zero, size: frame)))
         AccentRender.assertRect(fill, CGRect(x: 0, y: 4, width: frame.width, height: 36), "selected chip fill")
     }
 
@@ -56,7 +56,7 @@ final class AccentFillLayoutTests: XCTestCase {
         let render = try AccentRender.draw(row, size: size, scheme: .dark)
         let region = CGRect(x: 220, y: 31, width: 170, height: size.height - 31)
         // A low threshold keeps the pill's antialiased top and bottom rows (a circle meets its bounds at one point).
-        let badge = try XCTUnwrap(render.fillBounds(in: region, threshold: 0.08), "no badge drawn")
+        let badge = try XCTUnwrap(render.accentFillBounds(in: region), "no badge drawn")
         XCTAssertEqual(badge.width, 22, accuracy: AccentRender.slack, "badge width: \(badge)")
         XCTAssertEqual(badge.height, 22, accuracy: AccentRender.slack, "badge height: \(badge)")
         XCTAssertEqual(
@@ -72,7 +72,7 @@ final class AccentFillLayoutTests: XCTestCase {
         let toggle = Toggle("Read receipts", isOn: .constant(true)).toggleStyle(MsgrSwitchToggleStyle())
         XCTAssertEqual(AccentRender.fittingSize(toggle, width: 350).height, 44, accuracy: AccentRender.slack)
         let render = try AccentRender.draw(toggle, size: CGSize(width: 350, height: 44), scheme: .dark)
-        let track = try XCTUnwrap(render.fillBounds(in: CGRect(x: 0, y: 0, width: 350, height: 44)), "no track")
+        let track = try XCTUnwrap(render.accentFillBounds(in: CGRect(x: 0, y: 0, width: 350, height: 44)), "no track")
         AccentRender.assertRect(track, CGRect(x: 302, y: 8, width: 48, height: 28), "switch track")
         XCTAssertEqual(MsgrMetric.switchTrackWidth, 48)
         XCTAssertEqual(MsgrMetric.switchTrackHeight, 28)
@@ -84,7 +84,7 @@ final class AccentFillLayoutTests: XCTestCase {
         let size = CGSize(width: 390, height: 844)
         let render = try AccentRender.draw(StoryComposerView(model: model), size: size, scheme: .dark)
         let region = CGRect(x: size.width / 2, y: size.height - 140, width: size.width / 2, height: 140)
-        let post = try XCTUnwrap(render.fillBounds(in: region), "no Post button drawn")
+        let post = try XCTUnwrap(render.accentFillBounds(in: region), "no Post button drawn")
         let metric = StoryComposerStyle.Metric.self
         let label = AccentRender.fittingSize(
             Text(StoryComposerPresenter.postButtonLabel(isPosting: false)).font(StoryComposerStyle.postFont)

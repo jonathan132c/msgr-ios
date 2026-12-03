@@ -102,7 +102,8 @@
                     caption: entry.caption
                 )
             } ?? NewStory(
-                timestamp: timestamp, groupId: groupId, body: entry.body, background: "#3E6B14", font: "display",
+                timestamp: timestamp, groupId: groupId, body: entry.body,
+                background: StoryRules.defaultBackground, font: "display",
                 caption: entry.caption, linkURL: entry.link
             )
             let reason = try stories.receive(story, authorAci: author, guid: UUID().uuidString, receivedAt: now)

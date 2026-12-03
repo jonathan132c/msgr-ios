@@ -66,11 +66,18 @@ enum BadgeSnapshot {
         _ actual: AccentRender, reference: AccentRender, plain: AccentRender, scheme: ColorScheme
     ) throws {
         let step = actual.size.width / CGFloat(actual.bitmap.pixelsWide)
+        let ground = try AccentRender.swatch(MsgrColor.background, scheme)
         for (paint, area) in [
             (MsgrColor.background, CGRect(x: 55, y: 45, width: 13, height: 12)),
             (MsgrColor.onAccent, CGRect(x: 60, y: 51, width: 9, height: 7)),
         ] {
             let ink = try AccentRender.swatch(paint, scheme)
+            // MSGR-27.13-IOS: in dark the check's `onAccent` (#0F1315) IS the theme background that surrounds the
+            // avatar in the plain render, so this plain-vs-reference measure has nothing to see;
+            // VerifiedBadgeRenderTests pins the check's ink on a contrasting backdrop in both themes.
+            if paint != MsgrColor.background, ink.distance(to: ground) < 0.02 {
+                continue
+            }
             var count = 0
             var error = 0.0
             var plainError = 0.0

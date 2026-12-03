@@ -20,7 +20,7 @@ public final class StoryComposerModel: Identifiable {
     /// The font cycle Font style steps through, starting at display (`StoryRules.fonts`).
     nonisolated static let fontCycle = ["display", "body", "mono"]
     /// Moss, the artboard's default background.
-    nonisolated static let defaultBackground = "#3E6B14"
+    nonisolated static let defaultBackground = StoryRules.defaultBackground
 
     public nonisolated let id = UUID()
     public private(set) var text = ""

@@ -6,11 +6,12 @@ import MsgrStorage
 import SwiftUI
 import XCTest
 
-/// MSGR-27.12-IOS AC1 / AC3: the chat list header's secondary icon button, an unselected folder chip and a received
-/// message bubble are DRAWN with the shared neutral fade (design/msgr/DesignSystem.dc.html `--neutral-fade`), in both
-/// themes, measured in the rendered pixels: just inside the top-leading corner the theme's `neutral1`, just inside the
-/// bottom-trailing corner `neutral2` (each mixed by exactly the share a 135° gradient reaches there). The former flat
-/// `surface` / `surface2` fills and the unfilled chip fail those assertions. A DISABLED secondary control renders flat
+/// MSGR-27.12-IOS AC1 / AC3: the chat list header's secondary icon button and an unselected folder chip are DRAWN with
+/// the shared neutral fade (design/msgr/DesignSystem.dc.html `--neutral-fade`; the received bubble moved to its own
+/// recv fade in MSGR-27.13-IOS, RecvFadeRenderTests), in both themes, measured in the rendered pixels: just inside the
+/// top-leading corner the theme's `neutral1`, just inside the bottom-trailing corner `neutral2` (each mixed by exactly
+/// the share a 135° gradient reaches there). The former flat `surface` / `surface2` fills and the unfilled chip fail
+/// those assertions. A DISABLED secondary control renders flat
 /// (both corners its former token) — the header button and Add members' "Select people to add" — while the same
 /// enabled control fades.
 @MainActor
@@ -41,18 +42,6 @@ final class NeutralFadeRenderTests: XCTestCase {
             let edge = try XCTUnwrap(render.rgb(at: CGPoint(x: fill.minX + 0.5, y: fill.midY)))
             let border = try AccentRender.swatch(ChatListStyle.chipBorder, scheme)
             XCTAssertLessThan(edge.distance(to: border), AccentRender.tolerance, "chip border in \(scheme): \(edge)")
-        }
-    }
-
-    func testAReceivedBubbleFadesFromNeutral1ToNeutral2() throws {
-        for scheme in NeutralRender.schemes {
-            let render = try NeutralRender.draw(
-                Self.bubble(Self.receivedRow), size: CGSize(width: 390, height: 120), scheme: scheme
-            )
-            let fill = try NeutralRender.componentBounds(render)
-            try NeutralRender.assertFade(
-                render, in: fill, radius: ConversationStyle.bubbleCornerRadius, "received bubble", scheme
-            )
         }
     }
 
@@ -103,20 +92,5 @@ final class NeutralFadeRenderTests: XCTestCase {
     private static func addMembersButton(kind: AddMembersButton.Kind) -> some View {
         AddMembersButton(title: "Select people to add", kind: kind, identifier: "add-members-add") {}
             .frame(width: 280)
-    }
-
-    private static let receivedRow = ConversationRow(
-        id: "received", kind: .incoming, text: "Did the draft agreement come through?", caption: "13:58",
-        quoteAuthor: nil, quoteText: nil, action: nil, isSafetyNumberChange: false
-    )
-
-    /// One row of the message list exactly as the screen draws it, over a model that is never started.
-    static func bubble(_ row: ConversationRow) -> some View {
-        let model = ConversationModel(
-            conversationID: "fixture",
-            makeStore: { () throws(MsgrStorageError) -> MessageStore in throw .databaseMissing },
-            messaging: NoopConversationMessaging()
-        )
-        return MessageBubbleView(row: row, model: model, onQuote: {})
     }
 }

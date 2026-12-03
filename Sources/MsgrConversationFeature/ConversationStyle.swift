@@ -70,10 +70,10 @@ enum ConversationStyle {
     static let bodySize = MsgrMetric.bodySize
     static let statusSize = MsgrMetric.statusSize
 
-    // Incoming: left, the shared neutral fade (MSGR-27.12-IOS), the time beneath at the trailing edge.
-    static let incomingFill = MsgrColor.neutralFade
+    // Incoming: left, the recv fade (MSGR-27.13-IOS, never the neutral fade), the `recvMuted` time trailing beneath.
+    static let incomingFill = MsgrColor.recvFade
     static let incomingText = MsgrColor.text
-    static let incomingTime = MsgrColor.muted
+    static let incomingTime = MsgrColor.recvMuted
     /// The sender's name above an incoming bubble in a group (MSGR-6.3-IOS): accent, like the Edit and badge accents.
     static let senderName = MsgrColor.accent
     static let incomingVerticalPadding = MsgrMetric.incomingBubbleVerticalPadding
@@ -186,8 +186,8 @@ enum ConversationStyle {
     static let waveformPlayed = MsgrColor.accentFade
     static let waveformRest = MsgrColor.waveformRest
     /// Inside an outgoing bubble (`outgoingFill`, the fade) the accent tile and bars would vanish: the tile is
-    /// `onAccent` with an `accent1` glyph (MSGR-27.7-IOS: the light theme's deep `accent` does not read on the navy
-    /// tile; the fade's light start tone does in both themes), played bars `onAccent`, unplayed `onAccentMuted`.
+    /// `onAccent` with an `accent1` glyph (MSGR-27.13-IOS: white on the near-black tile in dark, graphite on the white
+    /// tile in light), played bars `onAccent`, unplayed `onAccentMuted`.
     static let voicePlayFillOutgoing = MsgrColor.onAccent
     static let voicePlayGlyphOutgoing = MsgrColor.accent1
     static let waveformPlayedOutgoing = MsgrColor.onAccent

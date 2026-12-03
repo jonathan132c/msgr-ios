@@ -272,12 +272,12 @@ final class TimerStyleTests: XCTestCase {
     }
 
     func testTheSelectedRowHasTheAccentRingAndDotOnItsFill() {
-        assertColor(TimerStyle.ring(isSelected: true), 0x7DBDF8, "selected ring (MsgrColor.accent)")
+        assertColor(TimerStyle.ring(isSelected: true), 0xF2F4F1, "selected ring (MsgrColor.accent)")
         // MSGR-27.7-IOS: the selected radio's dot is the shared accent fade; the ring stays the flat accent.
         XCTAssertEqual(TimerStyle.selectedDot, MsgrColor.accentFade, "selected dot")
         XCTAssertEqual(TimerStyle.dot(isSelected: true), .fade(MsgrColor.accentFade), "selected dot selector")
         XCTAssertEqual(TimerStyle.dot(isSelected: false), .flat(MsgrColor.transparent), "unselected dot selector")
-        assertColor(TimerStyle.rowFill(isSelected: true), 0x14263A, "selected fill (accentSoft)")
+        assertColor(TimerStyle.rowFill(isSelected: true), 0x262E32, "selected fill (accentSoft)")
         XCTAssertEqual(TimerStyle.ring(isSelected: true), MsgrColor.accent)
     }
 
@@ -297,7 +297,7 @@ final class TimerStyleTests: XCTestCase {
         assertColor(TimerStyle.listFill, 0x171C1F, "list fill")
         assertColor(TimerStyle.rowDivider, 0x0F1315, "row divider")
         assertColor(TimerStyle.footnoteBorder, 0x2A3338, "footnote border")
-        assertColor(TimerStyle.footnoteLabel, 0x7DBDF8, "footnote label")
+        assertColor(TimerStyle.footnoteLabel, 0xF2F4F1, "footnote label")
         assertColor(TimerStyle.footnoteText, 0x9BA7A6, "footnote text")
     }
 

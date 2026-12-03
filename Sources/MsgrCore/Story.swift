@@ -3,9 +3,13 @@ import Foundation
 /// Shared story invariants. Times are integer milliseconds; receipt never extends a sender's 24-hour lifetime.
 public enum StoryRules {
     public static let lifetimeMilliseconds: Int64 = 86_400_000
-    public static let backgrounds: Set<String> = [
-        "#3E6B14", "#1F5F8B", "#6B3FA0", "#B4532A", "#1C2226", "#A8325E",
-    ]
+    /// The six text-story background wire ids (docs/content-schema.md) in the artboard's order — Moss, Ocean, Plum,
+    /// Clay, Ink, Rose. MSGR-27.13-IOS: the ONE place outside Sources/MsgrDesign/Tokens*.swift that spells them; every
+    /// other module names them through these constants, and only MsgrDesign maps them to colours.
+    public static let backgroundIDs: [String] = ["#3E6B14", "#1F5F8B", "#6B3FA0", "#B4532A", "#1C2226", "#A8325E"]
+    public static let backgrounds = Set(backgroundIDs)
+    /// Moss, the composer's default and the fixtures' text-story background.
+    public static let defaultBackground = backgroundIDs[0]
     public static let fonts: Set<String> = ["display", "body", "mono"]
     /// The longest text-story body the composer accepts, in characters (MSGR-23.14-IOS, StoryCompose.dc.html).
     public static let maxBodyLength = 700

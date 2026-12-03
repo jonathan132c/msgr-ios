@@ -2460,3 +2460,41 @@ registered in an accepted 1:1 conversation, and a reachable relay:
 | Step 5: photo lands in that conversation and arrives on the peer | |
 | Step 6: App lock honoured | |
 | Step 7: blocked chat falls back to the picker | |
+
+## MSGR-27.13-IOS — monochrome accent and grey received bubbles, on device
+
+**Status: PENDING.** AC6 names this on-device visual pass as a documented manual step, not a lane criterion. Nothing
+below has been run on hardware yet; a blank field means not observed, never passed.
+
+What is automated: TokensAppearanceTests / TokensRecvTests pin every token value and the WCAG matrix in both themes;
+TokensSweepTests fails on a leftover blue / green hex or a raw colour outside Sources/MsgrDesign/Tokens*.swift;
+AccentFadeRenderTests, RecvFadeRenderTests and VerifiedBadgeRenderTests sample the rendered fades, labels, timestamp and
+seal in both themes; AccentFillLayoutTests / AccentSwitchLayoutTests pin that no size, padding or hit area moved; the
+existing AppearanceUITests and the reduced-motion / press suites cover live switching and Reduce Motion.
+
+What only this check shows: how the monochrome palette reads on a real display (OLED black levels, True Tone).
+
+On an iPhone running iOS 17+ with a build of this commit, a registered account and a 1:1 conversation holding both sent
+and received messages:
+
+1. Settings → Appearance → Dark. A sent bubble and a primary button fade white (top-leading) to light grey
+   (bottom-trailing) with near-black text; a received bubble fades mid grey to darker grey with a light-grey timestamp.
+2. Settings → Appearance → Light, without relaunching. Sent bubbles and primary buttons turn graphite-to-black with white
+   text; received bubbles turn pale grey with a dark-grey timestamp. Repeat with System while toggling the device's
+   appearance in Control Centre.
+3. Check the remaining accent surfaces in both themes: unread badges, the selected folder chip, a switch on, the active
+   tab, a link, a reply quote inside a sent bubble, the verified seal on a verified contact's avatar (accent fade, check
+   in the bubble ink, a ring in the screen background). No blue or green remains anywhere.
+4. Turn on Settings → Accessibility → Motion → Reduce Motion, press and hold a primary button: it does not animate its
+   1 pt growth.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 1: dark accent fade, labels and received bubbles | |
+| Step 2: light palette applied live, System follows the device | |
+| Step 3: every accent surface monochrome, verified seal correct | |
+| Step 4: Reduce Motion suppresses the press growth | |

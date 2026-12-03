@@ -64,7 +64,7 @@ final class AccentSwitchLayoutTests: XCTestCase {
             for scheme in [ColorScheme.light, .dark] {
                 let render = try AccentRender.draw(row, size: Self.rowSize, scheme: scheme)
                 let region = CGRect(x: Self.rowSize.width / 2, y: 0, width: Self.rowSize.width / 2, height: 44)
-                let track = try XCTUnwrap(render.fillBounds(in: region), "\(name): no track (\(scheme))")
+                let track = try XCTUnwrap(render.accentFillBounds(in: region), "\(name): no track (\(scheme))")
                 AccentRender.assertRect(track, Self.recordedFrame, "\(name) switch (\(scheme))")
             }
         }

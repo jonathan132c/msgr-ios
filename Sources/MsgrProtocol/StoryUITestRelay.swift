@@ -2,6 +2,7 @@
     import Foundation
     import LibSignalClient
     import MsgrAPI
+    import MsgrCore
     import MsgrSecurity
     import MsgrStorage
 
@@ -36,7 +37,7 @@
                 client: peerHTTP.client(aci: authorAci)
             )
             guard let story = ContentDocument.Story(timestamp: now, text: .init(
-                body: "encrypted ingress", background: "#3E6B14", font: "display"
+                body: "encrypted ingress", background: StoryRules.defaultBackground, font: "display"
             )) else { throw URLError(.cannotDecodeContentData) }
             try await peerSender.submit(.story(story), timestamp: now, to: localAci)
             let batch = try peerHTTP.batch(to: localAci)

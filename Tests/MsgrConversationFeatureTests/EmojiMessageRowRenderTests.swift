@@ -58,8 +58,6 @@ final class EmojiMessageRowRenderTests: XCTestCase {
 
     func testThreeOrMoreEmojiAndMixedTextKeepRegularBubbles() throws {
         let backdrop = try backdropPixel()
-        let neutral1 = try tokenPixel(MsgrColor.neutral1)
-        let neutral2 = try tokenPixel(MsgrColor.neutral2)
         for body in ["👍🏽👍🏽👍🏽", "👍🏽👍🏽👍🏽👍🏽", "👍🏽 hi", "👍\u{200D}©", "👍🇦🇦"] {
             let regular = try bodyReference(body, multiplier: 1).emojiBounds()
             for direction in [MessageDirection.incoming, .outgoing] {
@@ -68,15 +66,12 @@ final class EmojiMessageRowRenderTests: XCTestCase {
                 XCTAssertEqual(ink.height, regular.height, accuracy: 2, "\(direction) \(body) emoji ink height")
 
                 // Compare both interior padding samples to a swatch of the same size and gradient direction. These
-                // renders are light. Only the light INCOMING bubble's neutral fade starts within a few 1/255 steps of
-                // the light background (MSGR-27.12-IOS): it alone is found as anything more than 2/255 off it, and
-                // its leading padding must instead sit nearer `neutral1` than `neutral2`. Every other bubble keeps
-                // the 5/255 stand-off at both samples.
+                // renders are light. Since MSGR-27.13-IOS the incoming bubble is the recv fade (light `#E4E8E1` →
+                // `#D5DAD3`), well off the light background like the sent bubble, so every bubble keeps the 5/255
+                // stand-off at both samples.
                 let y = Int(ink.midY)
                 XCTAssertEqual(image.pixel(image.width / 2, y), backdrop, "\(direction) \(body) exterior")
-                let lightIncoming = direction == .incoming
-                let threshold = lightIncoming ? 2 : 5
-                let fill = try image.bounds(in: y ..< y + 1) { $0.distance(to: backdrop) > threshold }
+                let fill = try image.bounds(in: y ..< y + 1) { $0.distance(to: backdrop) > 5 }
                 let style = direction == .incoming
                     ? AnyShapeStyle(ConversationStyle.incomingFill) : AnyShapeStyle(ConversationStyle.outgoingFill)
                 let swatch = try Raster(Rectangle().fill(style).frame(
@@ -87,11 +82,7 @@ final class EmojiMessageRowRenderTests: XCTestCase {
                     let actual = image.pixel(Int(fill.minX) + offset, y)
                     let expected = swatch.pixel(offset, y)
                     let label = "\(direction) \(body), padding at offset \(offset)"
-                    if lightIncoming, offset != trailing {
-                        XCTAssertLessThan(actual.distance(to: neutral1), actual.distance(to: neutral2), label)
-                    } else {
-                        XCTAssertGreaterThan(actual.distance(to: backdrop), 5, label)
-                    }
+                    XCTAssertGreaterThan(actual.distance(to: backdrop), 5, label)
                     XCTAssertLessThanOrEqual(actual.distance(to: expected), 4, "\(label) \(actual) vs \(expected)")
                 }
             }

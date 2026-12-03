@@ -161,7 +161,7 @@ final class VerifiedBadgeSnapshotTests: XCTestCase {
         let measure = AccentRender.fittingSize(Text("Mara").font(font).tracking(tracking).dynamicTypeSize(typeSize))
         let region = header ? CGRect(x: 115, y: 0, width: 240, height: 60)
             : CGRect(x: 300, y: nameTop, width: 110, height: measure.height + 1)
-        let fill = render.fillBounds(in: region, threshold: 0.32)
+        let fill = try render.accentFillBounds(in: region)
         guard verified else {
             XCTAssertNil(fill, "\(name) unverified name line")
             return
@@ -179,7 +179,7 @@ final class VerifiedBadgeSnapshotTests: XCTestCase {
             y: origin.y
         )
         let expected = try AccentRender.draw(reference, size: dimensions, scheme: .light)
-        let expectedBounds = try XCTUnwrap(expected.fillBounds(in: region, threshold: 0.32))
+        let expectedBounds = try XCTUnwrap(expected.accentFillBounds(in: region))
         XCTAssertEqual(bounds.midX, expectedBounds.midX, accuracy: pixel, "\(name) badge beside the name")
         XCTAssertEqual(bounds.height, expectedBounds.height, accuracy: pixel, "\(name) badge at the name line height")
         let crop = CGRect(origin: origin, size: CGSize(width: line, height: line))

@@ -134,18 +134,21 @@ final class ChatListUITests: XCTestCase {
 
         let chipAll = app.buttons["chip-all"]
         XCTAssertTrue(chipAll.isSelected)
-        // MSGR-27.7-IOS: the selected chip and the New message button are the accent fade — accent1 (#A3D1FA) toward
-        // the leading edge, accent2 (#509BE6) toward the trailing one — with dark navy onAccent (#061A2E) text.
-        // 6 pt inside each side on the middle line, so a flat fill would read the same at both points.
+        // MSGR-27.7-IOS / MSGR-27.13-IOS: the selected chip and the New message button are the monochrome accent fade —
+        // accent1 (#FFFFFF) toward the leading edge, accent2 (#CDD3CF) toward the trailing one — with near-black
+        // onAccent (#0F1315) text.
+        // 6 pt inside each side on the middle line, so a flat fill would read the same at both points. The monochrome
+        // pair's red step is 0xFF → 0xCD = 50, and on the 56 pt square FAB the 135° fade spans only (44 / 56) / 2
+        // ≈ 39 % between the two probes — about 20 — so the floor is half that; a flat fill reads ~0.
         for (what, frame) in [("selected chip", chipAll.frame), ("New message button", fab.frame)] {
             let leading = try XCTUnwrap(screenshot.pixel(at: CGPoint(x: frame.minX + 6, y: frame.midY)), what)
             let trailing = try XCTUnwrap(screenshot.pixel(at: CGPoint(x: frame.maxX - 6, y: frame.midY)), what)
-            Self.assertColor(leading, is: 0xA3D1FA, tolerance: 48, "\(what) leading tone")
-            Self.assertColor(trailing, is: 0x509BE6, tolerance: 48, "\(what) trailing tone")
-            XCTAssertGreaterThan(leading.red - trailing.red, 20, "\(what) is flat, not the fade")
+            Self.assertColor(leading, is: 0xFFFFFF, tolerance: 48, "\(what) leading tone")
+            Self.assertColor(trailing, is: 0xCDD3CF, tolerance: 48, "\(what) trailing tone")
+            XCTAssertGreaterThan(leading.red - trailing.red, 10, "\(what) is flat, not the fade")
         }
         let darkest = try XCTUnwrap(screenshot.darkestPixel(in: chipAll.frame.insetBy(dx: 12, dy: 12)))
-        Self.assertColor(darkest, is: 0x061A2E, tolerance: 16, "selected chip text")
+        Self.assertColor(darkest, is: 0x0F1315, tolerance: 16, "selected chip text")
     }
 
     // MARK: - Tap targets and Settings

@@ -25,14 +25,17 @@ final class AccentOnFadeRenderTests: XCTestCase {
         for scheme in Self.schemes {
             let render = try AccentRender.draw(ChatListView(model: nil), size: size, scheme: scheme)
             let region = CGRect(x: size.width - 140, y: size.height - 160, width: 140, height: 160)
-            let fab = try XCTUnwrap(render.fillBounds(in: region), "no New message button drawn (\(scheme))")
+            let fab = try XCTUnwrap(render.accentFillBounds(in: region), "no New message button drawn (\(scheme))")
             try assertFade(render, fill: fab, at: [
                 Self.corner(of: fab, radius: ChatListStyle.fabCornerRadius, topLeading: true),
                 Self.corner(of: fab, radius: ChatListStyle.fabCornerRadius, topLeading: false),
             ], "New message button", scheme)
-            // The pencil's darkest core, in the middle of the fill, clear of its rounded corners.
+            // The pencil's core (the pixel farthest from the fade), in the middle of the fill, clear of its corners.
             let core = fab.insetBy(dx: fab.width / 4, dy: fab.height / 4)
-            try AccentRender.assertSample(render.darkest(in: core), is: MsgrColor.onAccent, scheme, "FAB pencil")
+            try AccentRender.assertSample(
+                render.ink(in: core, on: MsgrColor.accent1, MsgrColor.accent2), is: MsgrColor.onAccent, scheme,
+                "FAB pencil"
+            )
         }
     }
 
@@ -41,7 +44,7 @@ final class AccentOnFadeRenderTests: XCTestCase {
     func testTheSharedSwitchFadesItsOnTrackUnderAnOnAccentKnob() throws {
         for scheme in Self.schemes {
             let render = try AccentRender.draw(Self.switchRow(isOn: true), size: Self.switchSize, scheme: scheme)
-            let track = try XCTUnwrap(render.fillBounds(in: Self.switchRegion), "no on track drawn (\(scheme))")
+            let track = try XCTUnwrap(render.accentFillBounds(in: Self.switchRegion), "no on track drawn (\(scheme))")
             XCTAssertEqual(track.width, MsgrMetric.systemSwitchWidth, accuracy: 1.5, "track width (\(scheme))")
             XCTAssertEqual(track.height, MsgrMetric.systemSwitchHeight, accuracy: 1.5, "track height (\(scheme))")
             // The leading top corner and the bottom middle: both on the track, clear of the trailing knob.
@@ -60,7 +63,9 @@ final class AccentOnFadeRenderTests: XCTestCase {
     func testTheSharedSwitchOffTrackIsNoAccent() throws {
         for scheme in Self.schemes {
             let render = try AccentRender.draw(Self.switchRow(isOn: false), size: Self.switchSize, scheme: scheme)
-            XCTAssertNil(render.fillBounds(in: Self.switchRegion), "the off switch draws an accent fill (\(scheme))")
+            try XCTAssertNil(
+                render.accentFillBounds(in: Self.switchRegion), "the off switch draws an accent fill (\(scheme))"
+            )
         }
     }
 
@@ -111,7 +116,9 @@ final class AccentOnFadeRenderTests: XCTestCase {
             .tint(MainTabView.selectedTabTint)
         for scheme in Self.schemes {
             let render = try AccentRender.draw(tab, size: CGSize(width: 60, height: 60), scheme: scheme)
-            let glyph = render.mostSaturated(in: CGRect(x: 0, y: 0, width: 60, height: 60))
+            // The glyph's core: the pixel farthest from the theme background (the monochrome accent is unsaturated).
+            let ground = try AccentRender.swatch(MsgrColor.background, scheme)
+            let glyph = render.farthest(in: CGRect(x: 0, y: 0, width: 60, height: 60), from: ground)
             try AccentRender.assertSample(glyph, is: MsgrColor.accent, scheme, "active tab")
         }
     }

@@ -26,7 +26,9 @@ final class PressStyleTextButtonAccentTests: XCTestCase {
     private func assertAccent(_ button: some View, _ what: String) throws {
         for scheme in Self.schemes {
             let render = try AccentRender.draw(button.padding(8), size: Self.size, scheme: scheme)
-            let glyph = render.mostSaturated(in: CGRect(origin: .zero, size: Self.size))
+            // The glyph's core: the pixel farthest from the theme background (MSGR-27.13-IOS: unsaturated accent).
+            let ground = try AccentRender.swatch(MsgrColor.background, scheme)
+            let glyph = render.farthest(in: CGRect(origin: .zero, size: Self.size), from: ground)
             try AccentRender.assertSample(glyph, is: MsgrColor.accent, scheme, what)
         }
     }
