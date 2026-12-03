@@ -1698,15 +1698,18 @@ passed)
 
 **Status: PENDING.** Nothing below has been observed yet; local tests do not establish a live run. Obligations:
 AC1 — a nightly triggered on `main` lists no UI-test job or step, its logs show no XCUITest execution, and the unit
-suite ran and gated it; AC2 — on passing unit tests the upload step completes and logs the uploaded build number;
-AC3 — on failing unit tests no upload is attempted.
+suite gated it (since the nightly stopped re-running it, through `main-ci`: the quality gate's push or dispatch run
+passed on the same commit); AC2 — on passing unit tests the upload step completes and logs the uploaded build number;
+AC3 — on failing unit tests no upload is attempted (a commit whose gate run failed fails `main-ci`, which skips `upload`).
 
 Already proven locally before merge (automated, not this step): `.github/testflight/test_schedule.py` (CI's
 `release-config` job) asserts that no `testflight.yml` job calls the quality gate or runs `xcodebuild test`,
-`ui-tests.py`, a `platform=iOS Simulator` destination or a UI-running `make` target, that a `unit-tests` job runs
-`swift build` and `make test`, that a `release-checks` job runs the gate's lint, format and plist legs, that a
-`release-config` job runs the `.github/testflight` tests and `check.rb`, and that `upload` needs all three with no
-status function in its condition (AC3's dependency graph) — each assertion proven able to go red on a mutated copy.
+`ui-tests.py`, a `platform=iOS Simulator` destination or a UI-running `make` target, that a `main-ci` job runs
+`main_ci.py` with the run's token and exactly `contents: read` + `actions: read`, with no `continue-on-error` on
+the job or its check step, no `if` on that step and no status function in the job's `if`, that a `release-config` job runs the
+`.github/testflight` tests and `check.rb`, and that `upload` needs both with no status function in its condition
+(AC3's dependency graph); `test_main_ci.py` pins `main_ci.py`'s pass / wait / fail decisions; `test_ci_unit_only.py` pins that the gate runs
+the unit suite and every lint, format and plist leg the nightly no longer repeats — each assertion proven able to go red on a mutated copy.
 The separate full UI nightly (`ui-regression-nightly.yml`) was removed on 2026-11-27 (unit-only CI,
 `test_ci_unit_only.py`).
 `test_version.py` asserts the "Upload to TestFlight" step logs `Uploaded build ${BUILD_NUMBER} (version ${APP_VERSION}) to TestFlight` after
@@ -1721,16 +1724,15 @@ The separate full UI nightly (`ui-regression-nightly.yml`) was removed on 2026-1
 4. Jobs: `gh run view $RUN --repo $REPO --json jobs --jq '.jobs[] | [.name, .conclusion] | @tsv'`.
 5. Logs: `gh run view $RUN --repo $REPO --log > /tmp/nightly-$RUN.log`, then
    `grep -c 'xcodebuild test\|XCUITest\|Test Suite .*UITests' /tmp/nightly-$RUN.log`,
-   `grep -m1 'Executed .* tests' /tmp/nightly-$RUN.log` and `grep 'Uploaded build' /tmp/nightly-$RUN.log`.
+   `grep -m1 'The quality gate passed on' /tmp/nightly-$RUN.log` and `grep 'Uploaded build' /tmp/nightly-$RUN.log`.
 
 **Expected observation**
 
-- Step 4 lists exactly `version`, `unit-tests`, `release-checks`, `release-config`, `archive-check`, `upload`,
-  `distribute` (no
+- Step 4 lists exactly `version`, `main-ci`, `release-config`, `archive-check`, `upload`, `distribute` (no
   `regression / …` or simulator job), each `success`.
-- Step 5: the UI count is `0`; the unit suite's `Executed … tests, with 0 failures` line is from `unit-tests`; one
+- Step 5: the UI count is `0`; `main-ci` logs `The quality gate passed on <head SHA>:` with the gate run's URL; one
   `Uploaded build <run>.<attempt> (version <epoch>.<run>.<attempt>) to TestFlight` line from `upload`.
-- AC3 needs no forced failure: `upload`'s `needs: [version, unit-tests, release-checks, release-config]` is the dependency graph the criterion accepts.
+- AC3 needs no forced failure: `upload`'s `needs: [version, main-ci, release-config]` is the dependency graph the criterion accepts.
 
 **Recorded evidence** (a blank field means not observed, never passed)
 
@@ -1739,7 +1741,7 @@ The separate full UI nightly (`ui-regression-nightly.yml`) was removed on 2026-1
 | Date / operator | |
 | Run URL and id, head SHA | |
 | Job list and conclusions | |
-| UI-test log match count / unit `Executed` line | |
+| UI-test log match count / `The quality gate passed on` line | |
 | `Uploaded build` log line | |
 
 ## MSGR-20.7-IOS: the supplied notification sound on a device

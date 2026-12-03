@@ -108,10 +108,10 @@ nightly (`ui-regression-nightly.yml`) is removed. `make nightly-check` (`.github
 also part of `make gate-checks` and CI's `release-config` job) pins that. The lane's local gate is narrow
 (`.claude/gate-plan.json` declares `focus` on `test` and `suite: "ui"` on `uitest`): it runs the ticket's own changed
 test classes and the UI suite only when a change touches its UI `paths`, deferring the rest to CI.
-Since MSGR-17.9-IOS the nightly TestFlight build (`.github/workflows/testflight.yml`) runs NO UI tests: its test gate
-is the unit suite (`unit-tests`: `swift build` + `make test`), which the TestFlight upload needs together with the
-gate's non-UI lint, format and Info.plist legs (`release-checks`) and its `.github/testflight` tests and
-`check.rb` (`release-config`), pinned by `.github/testflight/test_schedule.py` (CI's `release-config` job); the
+Since MSGR-17.9-IOS the nightly TestFlight build (`.github/workflows/testflight.yml`) runs NO UI tests, and it no
+longer re-runs the unit suite either: its `main-ci` job (`.github/testflight/main_ci.py`) requires this quality gate's
+push (or dispatched) run to have SUCCEEDED on the same commit (unit suite, lint, format and plist legs), waiting for one still in
+progress. The TestFlight upload needs that and the `.github/testflight` tests and `check.rb` (`release-config`), pinned by `.github/testflight/test_schedule.py` (CI's `release-config` job); the
 post-publication check is "MSGR-17.9-IOS" in `docs/manual-tests.md`.
 `make uitest` runs the app-hosted and UI tests on an iOS 17 simulator (`SIMULATOR="iPhone 15" IOS_VERSION=17.5`
 by default; install the runtime with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or override both); it

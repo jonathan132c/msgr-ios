@@ -46,7 +46,10 @@ def gate_problems(gate):
     if sorted(required) != sorted(name for name in jobs if name != "build"):
         problems.append("the aggregate job does not require every gate job")
     runs = " ".join(str(s.get("run", "")) for job in jobs.values() for s in job.get("steps") or [])
-    for leg in ("swift build", "make test", "xcodebuild build-for-testing"):
+    # The lint, format and plist legs too: the TestFlight nightly no longer re-runs them, it trusts this gate (main-ci).
+    for leg in ("swift build", "make test", "xcodebuild build-for-testing", "swiftlint lint --strict",
+                "bash scripts/lint-selftest.sh", "make format-check", "make format-portability",
+                "sh scripts/check_info_plist.sh App/Info.plist", "sh scripts/check_extension_plist.sh"):
         if leg not in runs:
             problems.append(f"the gate does not run {leg!r}")
     return problems
@@ -83,6 +86,14 @@ class UnitOnlyCI(unittest.TestCase):
             for job in gate["jobs"].values():
                 job["steps"] = [s for s in job.get("steps") or [] if s.get("run") != "make test"]
 
+        def no_plist_check(gate):
+            for job in gate["jobs"].values():
+                job["steps"] = [s for s in job.get("steps") or [] if "check_info_plist" not in str(s.get("run", ""))]
+
+        def no_strict_lint(gate):
+            for job in gate["jobs"].values():
+                job["steps"] = [s for s in job.get("steps") or [] if s.get("run") != "swiftlint lint --strict"]
+
         def no_pull_request(gate):
             triggers(gate).pop("pull_request")
 
@@ -96,6 +107,8 @@ class UnitOnlyCI(unittest.TestCase):
             "make gate": step("make gate"),
             "aggregate": aggregate_skips_a_job,
             "unit suite": no_unit_suite,
+            "plist check": no_plist_check,
+            "strict lint": no_strict_lint,
             "pull_request": no_pull_request,
         }
         for label, change in changes.items():

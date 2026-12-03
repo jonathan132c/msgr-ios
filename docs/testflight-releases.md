@@ -27,15 +27,29 @@ signing. Rerunning the entire workflow instead creates a new version using the n
 ## Nightly job graph (MSGR-17.9-IOS)
 
 The scheduled run (02:00 Pacific) and a dispatch with empty inputs run
-`version` → `unit-tests`, `release-checks` and `archive-check` (all on the self-hosted Mac) and
-`release-config` (ubuntu) → `upload` → `distribute`. `unit-tests` (`swift build` + `make test`, the unit suite and its
-coverage floor) is the nightly's only test gate: no job runs UI tests (XCUITest) on any
-simulator. `release-checks` runs the quality gate's non-UI security-posture legs (strict
-SwiftLint + its self-test, SwiftFormat, format portability, the Info.plist and extension
-plist checks). `release-config` runs the gate's release-config leg (`python3 -m unittest
-discover -s .github/testflight -p 'test_*.py'` and `ruby .github/testflight/check.rb`), kept
-here because `upload` no longer calls the gate. `upload` needs all three with no status
-function in its condition, so a red unit-test, release-check or release-config night skips the upload (and with it `distribute`). On success the "Upload to TestFlight" step
+`version` → `main-ci` and `release-config` (ubuntu) and `archive-check` (self-hosted Mac) → `upload` → `distribute`.
+The nightly runs no tests of its own and no UI tests (XCUITest) on any simulator. `main-ci`
+(`.github/testflight/main_ci.py`) requires the quality gate (`claude-quality-gate.yml`) to have SUCCEEDED on this exact
+commit: the gate's push run on `main` already ran the whole unit suite and its coverage floor, strict SwiftLint and its
+self-test, SwiftFormat, format portability and the Info.plist and extension plist checks, so the nightly no longer
+repeats them. Only `push` and `workflow_dispatch` gate runs count (a `pull_request` run tests a merge ref, not this
+sha). It waits up to 45 minutes for a gate run still in progress (a merge just before the cron) and 5 minutes for a
+run to appear at all, then fails, printing every gate run it found and how to recover:
+
+- the gate run failed or was cancelled (including the hosted macOS pool refusing its jobs): `gh run rerun <id>
+  --failed`, then re-run the TestFlight run;
+- no gate run exists for the commit (a `[skip ci]` message, a push made with `GITHUB_TOKEN`) and the branch still
+  points at it: `gh workflow run claude-quality-gate.yml --ref <branch>`, then re-run;
+- the branch has moved since: dispatch a NEW TestFlight run (`gh workflow run testflight.yml --ref <branch>`); a
+  re-run keeps its commit;
+- the API refused (HTTP 401 or 404, which fail at once; other errors, including a 403 rate limit, are retried until
+  the deadline): check the job's `GITHUB_TOKEN` has `actions: read`, then re-run.
+
+Accepted cost: the unit suite now runs only on the hosted image's Xcode, not the self-hosted Mac's newer one (the
+archive still compiles everything on the Mac). `release-config` runs the gate's release-config leg (`python3 -m
+unittest discover -s .github/testflight -p 'test_*.py'` and `ruby .github/testflight/check.rb`), kept because it is
+cheap. `upload` needs `main-ci` and `release-config` with no status function in its condition, so a commit the gate
+did not pass, or a red release-config, skips the upload (and with it `distribute`). On success the "Upload to TestFlight" step
 logs `Uploaded build <build> (version <version>) to TestFlight` after the export completes.
 `.github/testflight/test_schedule.py` and `test_version.py` pin this graph.
 
