@@ -203,16 +203,8 @@ actor LiveConversationMessaging: ConversationMessaging {
         try await resolve().requests.accept(conversationID: conversationID)
     }
 
-    func block(conversationID: String) async throws {
-        try await resolve().requests.block(conversationID: conversationID)
-    }
-
     func unblock(conversationID: String) async throws {
         try await resolve().requests.unblock(conversationID: conversationID)
-    }
-
-    func report(conversationID: String) async throws {
-        try await resolve().requests.report(conversationID: conversationID)
     }
 
     func sendAttachment(conversationID: String, draft: AttachmentDraft) async throws {
@@ -356,13 +348,26 @@ actor LiveConversationMessaging: ConversationMessaging {
 extension LiveConversationMessaging {
     /// MSGR-28.1-IOS: the one donation of an accepted send, on the same footing as `playOutgoing` (never reached by a
     /// refused send). Only a conversation the share extension would list is donated, with its trimmed title; a store
-    /// that cannot be read donates nothing.
+    /// that cannot be read donates nothing. MSGR-11.209-IOS: one row read (`shareTarget(id:)`), not every share target.
     private func donate(conversationID: String) async {
         guard let donations,
-              let target = try? resolve().conversations.shareTargets().first(where: { $0.id == conversationID })
+              let target = try? resolve().conversations.shareTarget(id: conversationID)
         else { return }
         let title = target.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         await donations.donate(ConversationDonation(conversationID: conversationID, title: title.isEmpty ? nil : title))
+    }
+
+    /// MSGR-11.209-IOS: a successful Block withdraws the conversation's share-sheet donations (`removeDonations`,
+    /// called only after the server's 2xx); a refused one keeps them.
+    func block(conversationID: String) async throws {
+        try await resolve().requests.block(conversationID: conversationID)
+        await donations?.removeDonations(conversationID: conversationID)
+    }
+
+    /// MSGR-11.209-IOS: like Block, a successful Report withdraws the conversation's share-sheet donations.
+    func report(conversationID: String) async throws {
+        try await resolve().requests.report(conversationID: conversationID)
+        await donations?.removeDonations(conversationID: conversationID)
     }
 }
 

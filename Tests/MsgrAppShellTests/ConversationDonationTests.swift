@@ -166,7 +166,79 @@ final class ConversationDonationTests: XCTestCase {
             XCTAssertEqual(intent.conversationIdentifier, "c")
             XCTAssertNil(intent.speakableGroupName)
         }
+
+        /// MSGR-11.209-IOS: the donated interaction is grouped under its conversation id, the group `removeDonations`
+        /// deletes; it stays an outgoing interaction of the same intent.
+        func testTheDonatedInteractionIsGroupedUnderItsConversationID() throws {
+            let interaction = IntentConversationDonor.interaction(
+                for: ConversationDonation(conversationID: "conversation-42", title: "Mara")
+            )
+
+            XCTAssertEqual(interaction.groupIdentifier, "conversation-42")
+            XCTAssertEqual(interaction.direction, .outgoing)
+            let intent = try XCTUnwrap(interaction.intent as? INSendMessageIntent)
+            XCTAssertEqual(intent.conversationIdentifier, "conversation-42")
+        }
     #endif
+
+    // MARK: - MSGR-11.209-IOS: Block and Report withdraw the conversation's donations
+
+    func testASuccessfulBlockRemovesTheConversationsDonationsOnce() async throws {
+        let rig = try await OutgoingSoundRig.make()
+        defer { rig.remove() }
+        rig.me.server.on(Self.blockRoute(rig), RouteResponse(status: 204, body: Data()))
+
+        try await rig.live.block(conversationID: rig.directID)
+
+        XCTAssertEqual(rig.donations.removedConversationIDs, [rig.directID])
+        XCTAssertEqual(rig.donations.donations, [], "blocking donates nothing")
+    }
+
+    func testASuccessfulReportRemovesTheConversationsDonationsOnce() async throws {
+        let rig = try await OutgoingSoundRig.make()
+        defer { rig.remove() }
+        rig.me.server.on(Self.blockRoute(rig), RouteResponse(status: 204, body: Data()))
+
+        try await rig.live.report(conversationID: rig.directID)
+
+        XCTAssertEqual(rig.donations.removedConversationIDs, [rig.directID])
+    }
+
+    func testARefusedBlockKeepsTheConversationsDonations() async throws {
+        let rig = try await OutgoingSoundRig.make()
+        defer { rig.remove() }
+        rig.me.server.on(Self.blockRoute(rig), .json(500, #"{"error":"INTERNAL"}"#))
+
+        do {
+            try await rig.live.block(conversationID: rig.directID)
+            XCTFail("the server refused the block")
+        } catch {}
+        do {
+            try await rig.live.report(conversationID: rig.directID)
+            XCTFail("the server refused the report's block")
+        } catch {}
+
+        XCTAssertEqual(rig.donations.removedConversationIDs, [], "nothing is withdrawn before the server's 2xx")
+    }
+
+    func testUnblockAndAcceptRemoveNoDonations() async throws {
+        let rig = try await OutgoingSoundRig.make()
+        defer { rig.remove() }
+        rig.me.server.on(
+            "DELETE /v1/accounts/blocks/\(rig.peer.credential.aci)",
+            RouteResponse(status: 204, body: Data())
+        )
+
+        try await rig.live.unblock(conversationID: rig.directID)
+        try? await rig.live.acceptRequest(conversationID: rig.directID)
+
+        XCTAssertEqual(rig.donations.removedConversationIDs, [])
+    }
+
+    /// The peer's block route on `me`'s relay stub.
+    private static func blockRoute(_ rig: OutgoingSoundRig) -> String {
+        "PUT /v1/accounts/blocks/\(rig.peer.credential.aci)"
+    }
 
     /// Waits (bounded, named) until `predicate` holds on the model's observed state.
     private func observed(_ description: String, _ predicate: @escaping @MainActor () -> Bool) async {
@@ -183,8 +255,19 @@ final class RecordingConversationDonor: ConversationDonating, @unchecked Sendabl
     private var recorded: [ConversationDonation] = []
     private var waiters: [(expectation: XCTestExpectation, times: Int)] = []
 
+    private var removed: [String] = []
+
     var donations: [ConversationDonation] {
         lock.withLock { recorded }
+    }
+
+    /// Every `removeDonations` call's conversation id, in order (MSGR-11.209-IOS).
+    var removedConversationIDs: [String] {
+        lock.withLock { removed }
+    }
+
+    func removeDonations(conversationID: String) async {
+        lock.withLock { removed.append(conversationID) }
     }
 
     func donate(_ donation: ConversationDonation) async {
