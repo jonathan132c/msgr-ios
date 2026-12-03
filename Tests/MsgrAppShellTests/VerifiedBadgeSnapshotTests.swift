@@ -181,7 +181,12 @@ final class VerifiedBadgeSnapshotTests: XCTestCase {
         let expected = try AccentRender.draw(reference, size: dimensions, scheme: .light)
         let expectedBounds = try XCTUnwrap(expected.accentFillBounds(in: region))
         XCTAssertEqual(bounds.midX, expectedBounds.midX, accuracy: pixel, "\(name) badge beside the name")
-        XCTAssertEqual(bounds.height, expectedBounds.height, accuracy: pixel, "\(name) badge at the name line height")
+        let side = AccentRender.fittingSize(MsgrVerifiedBadge.besideName(font: font).dynamicTypeSize(typeSize)).height
+        XCTAssertEqual(
+            bounds.height, expectedBounds.height, accuracy: pixel,
+            "\(name) badge at the name line height (\(typeSize): line \(line), seal side \(side), "
+                + "fill \(bounds), reference \(expectedBounds))"
+        )
         let crop = CGRect(origin: origin, size: CGSize(width: line, height: line))
         try BadgeSnapshot.saveCrop(render, bounds: crop, as: "\(name)-\(typeSize)-badge")
         try BadgeSnapshot.compare(render, with: expected, in: crop)
