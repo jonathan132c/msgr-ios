@@ -130,12 +130,15 @@ extension DeliveryCoordinator {
         }
     }
 
-    /// Processes and acks one page in timestamp order. Out of time, it stops before the next envelope; an envelope
-    /// left to another process is skipped (unprocessed, unacked) and the later ones still run, so it never blocks the
-    /// mailbox behind it.
+    /// Processes and acks one page in the relay's order (oldest first by SERVER timestamp, `listPending`). Never
+    /// re-sorted by `envelope.timestamp`: that is the SENDER's clock, and a group text's timestamp is taken before
+    /// the sender-key distribution and owed group key it depends on are sent, so a sort put the text first, it was
+    /// recorded Undecryptable and acked, and the group never appeared on the recipient. Out of time, it stops before
+    /// the next envelope; an envelope left to another process is skipped (unprocessed, unacked) and the later ones
+    /// still run, so it never blocks the mailbox behind it.
     func drainPage(_ envelopes: [IncomingEnvelope]) async -> Result<PagePass, DeliveryFailure> {
         var pass = PagePass()
-        for envelope in Self.timestampOrdered(envelopes) {
+        for envelope in envelopes {
             guard !isPastDeadline else {
                 pass.outOfTime = true
                 return .success(pass)
@@ -158,12 +161,5 @@ extension DeliveryCoordinator {
             }
         }
         return .success(pass)
-    }
-
-    /// The page sorted by server timestamp; envelopes with equal timestamps keep their page order.
-    static func timestampOrdered(_ envelopes: [IncomingEnvelope]) -> [IncomingEnvelope] {
-        envelopes.enumerated()
-            .sorted { ($0.element.timestamp, $0.offset) < ($1.element.timestamp, $1.offset) }
-            .map(\.element)
     }
 }

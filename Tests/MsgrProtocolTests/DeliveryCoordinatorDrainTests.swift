@@ -29,9 +29,12 @@ final class DeliveryCoordinatorDrainTests: XCTestCase {
         return coordinator
     }
 
-    // MARK: - AC3: pages until more == false, one DELETE each, timestamp order
+    // MARK: - AC3: pages until more == false, one DELETE each, in the relay's (server-timestamp) order
 
-    func testDrainPagesUntilMoreIsFalseDeletingEachEnvelopeInTimestampOrder() async throws {
+    /// The relay serves a page oldest first by SERVER timestamp; `envelope.timestamp` is the sender's clock and is
+    /// never re-sorted on (GroupDrainOrderTests: a group text's client timestamp precedes the sender key it needs).
+    /// So a page whose client timestamps run backwards is still processed and acked exactly as served.
+    func testDrainPagesUntilMoreIsFalseDeletingEachEnvelopeInServedOrder() async throws {
         let pair = try await DeliveryFixture.pair(in: XCTUnwrap(directory))
         let bob = pair.bob
         let sent = try await DeliveryFixture.envelopes(pair, ["first", "second", "third"])
@@ -60,13 +63,13 @@ final class DeliveryCoordinatorDrainTests: XCTestCase {
         XCTAssertEqual(bob.server.requests(DeliveryFixture.getMessages).count, 2, "exactly two GETs")
         XCTAssertEqual(
             DeliveryFixture.deletedGuids(bob),
-            sent.map(\.guid),
-            "one DELETE per envelope, in timestamp order"
+            [sent[1], sent[0], sent[2]].map(\.guid),
+            "one DELETE per envelope, in served order"
         )
         XCTAssertEqual(
             try DeliveryFixture.guidsInInsertOrder(bob.database),
-            sent.map(\.guid),
-            "inserted in timestamp order"
+            [sent[1], sent[0], sent[2]].map(\.guid),
+            "inserted in served order"
         )
         XCTAssertEqual(result.newTexts.count, 3)
         XCTAssertEqual(notified.value, result.newTexts)
@@ -227,7 +230,8 @@ final class DeliveryCoordinatorDrainTests: XCTestCase {
             timestamp: valid.timestamp - 1,
             content: Data([1])
         )
-        try bob.server.on(DeliveryFixture.getMessages, DeliveryFixture.page([valid, call, undecryptable], more: false))
+        // The relay serves the two poison envelopes ahead of the valid one (its server order); the drain keeps it.
+        try bob.server.on(DeliveryFixture.getMessages, DeliveryFixture.page([undecryptable, call, valid], more: false))
         for envelope in [undecryptable, call, valid] {
             bob.server.on(DeliveryFixture.delete(envelope.guid), ProtocolFixture.accepted)
         }
