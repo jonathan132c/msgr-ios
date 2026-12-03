@@ -35,6 +35,11 @@ import MsgrStorage
 /// `MessageSounds`, `AppEnvironment.makeMessageSounds(setting:)`, silent while MSGR-20.5-IOS's In-app sounds is off).
 /// A refused send, an edit, a reaction, a pin, typing, a timer
 /// change and every later delivery or read receipt play nothing. The cue carries no message data and nothing logs.
+///
+/// MSGR-28.1-IOS: the same accepted sends — and only those — donate their conversation through `donations` (the live
+/// `IntentConversationDonor` on iOS), so iOS can suggest it in the share sheet: the opaque conversation id and its
+/// title, and only for a conversation the share extension would list (`ConversationStore.shareTargets`: accepted, not
+/// blocked), so every suggestion resolves there. Never an aci, a number or the message.
 actor LiveConversationMessaging: ConversationMessaging {
     struct Parts {
         let identities: MsgrSignalProtocolStore
@@ -62,6 +67,9 @@ actor LiveConversationMessaging: ConversationMessaging {
     /// The in-app cue player an accepted send plays `playOutgoing` on (MSGR-20.2-IOS); nil plays nothing (macOS).
     /// Deliberately no default: every caller wires the process's one player (or a test's recording fake).
     private let sounds: @MainActor @Sendable () -> (any MessageSounding)?
+    /// Where an accepted send donates its conversation (MSGR-28.1-IOS); nil donates nothing (macOS, UI tests).
+    /// Deliberately no default: every caller wires the live donor (or a test's recording fake).
+    private let donations: (any ConversationDonating)?
     private let profiles: ProfileHub?
     private let transport: any AttachmentObjectTransport
     private let attachmentStore: EncryptedAttachmentStore
@@ -85,6 +93,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         preferences: @escaping @Sendable () -> PrivacyPreferences,
         linkMetadata: any LinkMetadataFetching,
         sounds: @escaping @MainActor @Sendable () -> (any MessageSounding)?,
+        donations: (any ConversationDonating)?,
         profiles: ProfileHub? = nil,
         transport: any AttachmentObjectTransport,
         attachmentStore: EncryptedAttachmentStore,
@@ -102,6 +111,7 @@ actor LiveConversationMessaging: ConversationMessaging {
         self.preferences = preferences
         self.linkMetadata = linkMetadata
         self.sounds = sounds
+        self.donations = donations
         self.profiles = profiles
         self.transport = transport
         self.attachmentStore = attachmentStore
@@ -127,6 +137,7 @@ actor LiveConversationMessaging: ConversationMessaging {
             // carries no link preview (MSGR-5.13-IOS covers 1:1 chats).
             try await parts.manager.sendText(conversationID: conversationID, body: body, messageID: messageID)
             await playOutgoing()
+            await donate(conversationID: conversationID)
             return
         }
         try await parts.sender.sendText(
@@ -137,6 +148,7 @@ actor LiveConversationMessaging: ConversationMessaging {
             messageID: messageID
         )
         await playOutgoing()
+        await donate(conversationID: conversationID)
     }
 
     /// MSGR-20.2-IOS: the one outgoing cue of an accepted send. Called only after the send returned, so a refused send
@@ -216,6 +228,7 @@ actor LiveConversationMessaging: ConversationMessaging {
             throw Self.refusal(error)
         }
         await playOutgoing()
+        await donate(conversationID: conversationID)
     }
 
     /// MSGR-18.2-IOS: Mute notifications is a local flag; nothing is sent.
@@ -337,6 +350,19 @@ actor LiveConversationMessaging: ConversationMessaging {
         )
         parts = built
         return built
+    }
+}
+
+extension LiveConversationMessaging {
+    /// MSGR-28.1-IOS: the one donation of an accepted send, on the same footing as `playOutgoing` (never reached by a
+    /// refused send). Only a conversation the share extension would list is donated, with its trimmed title; a store
+    /// that cannot be read donates nothing.
+    private func donate(conversationID: String) async {
+        guard let donations,
+              let target = try? resolve().conversations.shareTargets().first(where: { $0.id == conversationID })
+        else { return }
+        let title = target.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        await donations.donate(ConversationDonation(conversationID: conversationID, title: title.isEmpty ? nil : title))
     }
 }
 

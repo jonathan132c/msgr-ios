@@ -16,6 +16,7 @@
 # com.apple.share-services, a principal class naming the ShareViewController shim, an NSExtensionActivationRule that is
 # a dictionary accepting text, web links and images (never the TRUEPREDICATE string App Review rejects), the app's
 # version keys, no ATS exception, the App Group, ONLY the shared keychain group (never the app's own).
+# MSGR-28.1-IOS: and NSExtensionAttributes.IntentsSupported listing INSendMessageIntent (direct-share suggestions).
 #
 #   sh scripts/check_extension_plist.sh [nse plist] [nse entitlements] [app entitlements] [share plist] [share entitlements]
 set -eu
@@ -105,6 +106,14 @@ for key in NSExtensionActivationSupportsText NSExtensionActivationSupportsWebURL
     NSExtensionActivationSupportsImageWithMaxCount; do
     plutil -extract "$rule.$key" raw -o - "$share_plist" >/dev/null 2>&1 || fail "$rule has no $key"
 done
+# MSGR-28.1-IOS: the share extension declares the messaging intent, so iOS routes a tapped direct-share suggestion
+# (a donated INSendMessageIntent's conversation) to it.
+intents=NSExtension.NSExtensionAttributes.IntentsSupported
+intents_xml=$(plutil -extract "$intents" xml1 -o - "$share_plist" 2>/dev/null) || fail "$share_plist has no $intents"
+case $intents_xml in
+*"<string>INSendMessageIntent</string>"*) ;;
+*) fail "$intents must list INSendMessageIntent (direct-share suggestions)" ;;
+esac
 share_version=$(plutil -extract CFBundleVersion raw -o - "$share_plist" 2>/dev/null) ||
     fail "$share_plist has no CFBundleVersion"
 [ "$share_version" = '$(CURRENT_PROJECT_VERSION)' ] ||

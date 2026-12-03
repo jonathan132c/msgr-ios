@@ -187,6 +187,8 @@ custom_rules:
       - "Sources/MsgrAppShell/MessageSounds.*\\.swift"
       - "Sources/MsgrAppShell/DeliveryModel.*\\.swift"
       - "Sources/MsgrAppShell/LiveConversationMessaging.*\\.swift"
+      # MSGR-28.1-IOS: an accepted send's share-sheet donation.
+      - "Sources/MsgrAppShell/ConversationDonations.*\\.swift"
     regex: "\\b(print|debugPrint|dump|os_log|NSLog|Logger)\\s*\\("
     excluded_match_kinds:
       - comment
