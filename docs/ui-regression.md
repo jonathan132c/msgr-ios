@@ -11,8 +11,8 @@ suite, and the scheduled full UI nightly was removed (.github/testflight/test_ci
 The UI suite runs only locally — the lane's narrow gate when a change touches the `uitest`
 phase's UI `paths` in .claude/gate-plan.json, and `make uitest` / `make ui-full` by hand
 (`ui-full` for release and final verification). Since MSGR-17.9-IOS
-the nightly TestFlight workflow runs no UI tests and gates on the unit suite
-(docs/testflight-releases.md). A receipt records
+the nightly TestFlight workflow runs no UI tests; it uploads only a commit whose quality gate
+run (push or dispatch) passed, which ran the unit suite (docs/testflight-releases.md). A receipt records
 mode, selection reason, exact command, merge base, commit, dirty tree and exit code;
 CI also records its workflow run and attempt. Incomplete receipts never prove a pass.
 

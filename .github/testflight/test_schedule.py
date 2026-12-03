@@ -2,13 +2,14 @@
 
 The scheduled run of testflight.yml is the nightly TestFlight build on `main`. Since MSGR-17.9-IOS it runs NO UI
 tests: no job calls the quality gate (whose simulator job runs XCUITest in full mode for any non-PR event), and no step
-runs `xcodebuild test`, `ui-tests.py`, a simulator destination or a UI-running `make` target. Its test gate is the unit
-suite (`unit-tests`: `swift build` + `make test`) and the quality gate's non-UI security legs (`release-checks`) and
-its release-config leg (`release-config`: this directory's tests and check.rb), all of which `upload` needs with no
-status function in its condition. No other workflow runs UI either (the full UI nightly was removed; see
-test_ci_unit_only.py). `release-config` runs this file, so losing the schedule or re-adding a UI leg to the TestFlight
-nightly fails CI. Whether GitHub has the workflow ENABLED, and what a triggered run's job list and logs show, is remote
-state: docs/manual-tests.md "MSGR-17.9-IOS" records that observation.
+runs `xcodebuild test`, `ui-tests.py`, a simulator destination or a UI-running `make` target. Its test gate is
+`main-ci` (main_ci.py: the quality gate's push or dispatch run must have succeeded on this exact commit, which ran the
+unit suite and the lint, format and plist legs) and the gate's release-config leg (`release-config`: this directory's
+tests and check.rb), both of which `upload` needs with no status function in its condition. No other workflow runs
+UI either (the full UI nightly was removed; see test_ci_unit_only.py). `release-config` runs this file, so losing the
+schedule or re-adding a UI leg to the TestFlight nightly fails CI. Whether GitHub has the workflow ENABLED, and what a
+triggered run's job list and logs show, is remote state: docs/manual-tests.md "MSGR-17.9-IOS" records that
+observation.
 """
 import copy
 import json
@@ -30,10 +31,9 @@ UI_MAKE_TARGETS = {"gate", "uitest", "uitest-build", "uitest-run", "ui-full", "r
 MAKE_CALL = re.compile(r"\bmake\b([^;&|\n]*)")
 # Any job-status function in an `if:` changes when the job runs; `upload` must run only on its needs' success.
 STATUS_FUNCTION = re.compile(r"\b(always|cancelled|failure|success)\s*\(")
-# The quality gate's non-UI security-posture legs `release-checks` must run before anything is uploaded.
-RELEASE_LEGS = ("swiftlint lint --strict", "bash scripts/lint-selftest.sh", "make format-check",
-                "make format-portability", "sh scripts/check_info_plist.sh App/Info.plist",
-                "sh scripts/check_extension_plist.sh")
+# `main-ci` asks GitHub whether the quality gate passed on this commit; it needs exactly these token scopes.
+MAIN_CI_RUN = "python3 .github/testflight/main_ci.py"
+MAIN_CI_PERMISSIONS = {"contents": "read", "actions": "read"}
 # The quality gate's release-config leg (release identity, workflow wiring, TestFlight distribution) `upload` needs.
 RELEASE_CONFIG_LEGS = ("unittest discover -s .github/testflight", "ruby .github/testflight/check.rb")
 
@@ -78,7 +78,7 @@ def schedule_problems(text):
 
 
 def nightly_problems(nightly):
-    """Every reason the nightly would run a UI test or would not gate on the unit suite (empty = unit-only)."""
+    """Every reason the nightly would run a UI test or would upload a commit the gate did not pass (empty = gated)."""
     problems = []
     jobs = nightly.get("jobs") or {}
     for name, job in jobs.items():
@@ -88,17 +88,26 @@ def nightly_problems(nightly):
             text = f"{step.get('run', '')} {step.get('uses', '')}"
             problems += [f"job {name!r} runs {marker!r}" for marker in UI_MARKERS if marker in text]
             problems += [f"job {name!r} runs `make {target}`" for target in ui_make_targets(text)]
-    unit = jobs.get("unit-tests") or {}
-    runs = [step.get("run", "") for step in unit.get("steps") or []]
-    if "swift build" not in runs or "make test" not in runs:
-        problems.append("no unit-tests job running `swift build` and `make test`")
-    checks = " ".join(step.get("run", "") for step in (jobs.get("release-checks") or {}).get("steps") or [])
-    problems += [f"release-checks does not run {leg!r}" for leg in RELEASE_LEGS if leg not in checks]
+    main_ci = jobs.get("main-ci") or {}
+    main_ci_steps = [step for step in main_ci.get("steps") or [] if step.get("run") == MAIN_CI_RUN]
+    if not main_ci_steps:
+        problems.append("no main-ci job running main_ci.py")
+    elif (main_ci_steps[0].get("env") or {}).get("GITHUB_TOKEN") != "${{ github.token }}":
+        problems.append("main-ci's main_ci.py step does not get the run's GITHUB_TOKEN")
+    if main_ci.get("permissions") != MAIN_CI_PERMISSIONS:
+        problems.append("main-ci must have exactly contents: read and actions: read")
+    # A failed check must fail the job, so `upload` (which needs it) is skipped.
+    if "continue-on-error" in main_ci or any("continue-on-error" in step for step in main_ci_steps):
+        problems.append("main-ci or its check step continues on error")
+    if any("if" in step for step in main_ci_steps):
+        problems.append("main-ci's check step has its own condition (it could be skipped)")
+    if STATUS_FUNCTION.search(str(main_ci.get("if", ""))):
+        problems.append("main-ci's condition uses a status function")
     config = " ".join(step.get("run", "") for step in (jobs.get("release-config") or {}).get("steps") or [])
     problems += [f"release-config does not run {leg!r}" for leg in RELEASE_CONFIG_LEGS if leg not in config]
     upload = jobs.get("upload") or {}
     needs = upload.get("needs") or []
-    for job in ("unit-tests", "release-checks", "release-config"):
+    for job in ("main-ci", "release-config"):
         if job not in ([needs] if isinstance(needs, str) else needs):
             problems.append(f"upload does not need {job}")
     if STATUS_FUNCTION.search(str(upload.get("if", ""))):
@@ -129,7 +138,7 @@ class UnitOnlyNightly(unittest.TestCase):
     def setUpClass(cls):
         cls.nightly = load(WORKFLOW.read_text())
 
-    def test_the_nightly_runs_no_ui_tests_and_gates_on_the_unit_suite(self):
+    def test_the_nightly_runs_no_ui_tests_and_gates_on_the_quality_gate(self):
         self.assertEqual(nightly_problems(self.nightly), [])
 
     def test_each_assertion_goes_red(self):
@@ -142,7 +151,7 @@ class UnitOnlyNightly(unittest.TestCase):
             jobs["regression"] = {"needs": "version", "uses": GATE_REF}
 
         def xcodebuild_test(jobs):
-            jobs["unit-tests"]["steps"].append({"run": "xcodebuild test -workspace xcode/Msgr.xcworkspace"})
+            jobs["main-ci"]["steps"].append({"run": "xcodebuild test -workspace xcode/Msgr.xcworkspace"})
 
         def ui_selector(jobs):
             jobs["archive-check"]["steps"].append({"run": "python3 scripts/ci/ui-tests.py --mode full"})
@@ -150,14 +159,36 @@ class UnitOnlyNightly(unittest.TestCase):
         def simulator_destination(jobs):
             jobs["upload"]["steps"].append({"run": "xcodebuild -destination 'platform=iOS Simulator,name=X'"})
 
-        def no_unit_job(jobs):
-            jobs.pop("unit-tests")
+        def no_main_ci_job(jobs):
+            jobs.pop("main-ci")
 
-        def unit_job_skips_tests(jobs):
-            jobs["unit-tests"]["steps"] = [s for s in jobs["unit-tests"]["steps"] if s.get("run") != "make test"]
+        def main_ci_skips_the_check(jobs):
+            jobs["main-ci"]["steps"] = [s for s in jobs["main-ci"]["steps"] if s.get("run") != MAIN_CI_RUN]
 
-        def upload_ignores_units(jobs):
-            jobs["upload"]["needs"] = ["version"]
+        def main_ci_without_token(jobs):
+            for step in jobs["main-ci"]["steps"]:
+                step.pop("env", None)
+
+        def main_ci_without_actions_read(jobs):
+            jobs["main-ci"]["permissions"] = {"contents": "read"}
+
+        def main_ci_with_write(jobs):
+            jobs["main-ci"]["permissions"] = {"contents": "read", "actions": "write"}
+
+        def main_ci_continues_on_error(jobs):
+            jobs["main-ci"]["continue-on-error"] = True
+
+        def main_ci_step_continues_on_error(jobs):
+            next(s for s in jobs["main-ci"]["steps"] if s.get("run") == MAIN_CI_RUN)["continue-on-error"] = True
+
+        def main_ci_step_skipped(jobs):
+            next(s for s in jobs["main-ci"]["steps"] if s.get("run") == MAIN_CI_RUN)["if"] = "false"
+
+        def main_ci_always(jobs):
+            jobs["main-ci"]["if"] = "${{ always() }}"
+
+        def upload_ignores_main_ci(jobs):
+            jobs["upload"]["needs"] = ["version", "release-config"]
 
         def upload_always(jobs):
             jobs["upload"]["if"] = "${{ always() && needs.version.outputs.mode == 'upload' }}"
@@ -169,30 +200,16 @@ class UnitOnlyNightly(unittest.TestCase):
             jobs["upload"]["if"] = "${{ failure() || success() }}"
 
         def make_ui_full(jobs):
-            jobs["unit-tests"]["steps"].append({"run": "make ui-full"})
+            jobs["main-ci"]["steps"].append({"run": "make ui-full"})
 
         def make_uitest_with_vars(jobs):
             jobs["archive-check"]["steps"].append({"run": "make -s UI_TEST_MODE=full uitest"})
 
         def make_gate(jobs):
-            jobs["unit-tests"]["steps"].append({"run": "swift build && make gate"})
+            jobs["release-config"]["steps"].append({"run": "swift build && make gate"})
 
         def test_without_building(jobs):
-            jobs["unit-tests"]["steps"].append({"run": "xcodebuild test-without-building -workspace x"})
-
-        def no_release_checks(jobs):
-            jobs.pop("release-checks")
-
-        def release_checks_skip_plist(jobs):
-            jobs["release-checks"]["steps"] = [
-                s for s in jobs["release-checks"]["steps"] if "check_info_plist" not in s.get("run", "")]
-
-        def release_checks_skip_lint(jobs):
-            jobs["release-checks"]["steps"] = [
-                s for s in jobs["release-checks"]["steps"] if "swiftlint" not in s.get("run", "")]
-
-        def upload_ignores_release_checks(jobs):
-            jobs["upload"]["needs"] = ["version", "unit-tests"]
+            jobs["archive-check"]["steps"].append({"run": "xcodebuild test-without-building -workspace x"})
 
         def no_release_config(jobs):
             jobs.pop("release-config")
@@ -202,14 +219,15 @@ class UnitOnlyNightly(unittest.TestCase):
                 s for s in jobs["release-config"]["steps"] if "check.rb" not in s.get("run", "")]
 
         def upload_ignores_release_config(jobs):
-            jobs["upload"]["needs"] = ["version", "unit-tests", "release-checks"]
+            jobs["upload"]["needs"] = ["version", "main-ci"]
 
-        for change in (gate_call, xcodebuild_test, ui_selector, simulator_destination, no_unit_job,
-                       unit_job_skips_tests, upload_ignores_units, upload_always, upload_not_cancelled,
-                       upload_failure_or_success, make_ui_full, make_uitest_with_vars, make_gate,
-                       test_without_building, no_release_checks, release_checks_skip_plist,
-                       release_checks_skip_lint, upload_ignores_release_checks,
-                       no_release_config, release_config_skips_check_rb, upload_ignores_release_config):
+        for change in (gate_call, xcodebuild_test, ui_selector, simulator_destination, no_main_ci_job,
+                       main_ci_skips_the_check, main_ci_without_token, main_ci_without_actions_read,
+                       main_ci_with_write, main_ci_continues_on_error, main_ci_step_continues_on_error,
+                       main_ci_step_skipped, main_ci_always, upload_ignores_main_ci, upload_always,
+                       upload_not_cancelled, upload_failure_or_success, make_ui_full, make_uitest_with_vars, make_gate,
+                       test_without_building, no_release_config, release_config_skips_check_rb,
+                       upload_ignores_release_config):
             with self.subTest(change=change.__name__):
                 self.assertNotEqual(mutated(change), [])
 
