@@ -31,6 +31,9 @@ public struct NotificationServiceEnvironment: Sendable {
     /// Observes the message selected before waiting on notification ownership (nil when none is known). Tests use
     /// this boundary to expire a run while the app's final lookup or notification-center post is still suspended.
     public var announcementSelected: @Sendable (String?) -> Void = { _ in }
+    /// MSGR-4.32-IOS: receives, once per completed alert, the input that decided its body. Production writes it to the
+    /// extension's log (`NotificationBodyReasonLog.record`); tests capture it. It is handed nothing but the reason.
+    public var recordBodyReason: @Sendable (NotificationBodyReason) -> Void
 
     public init(
         containerRoot: @escaping @Sendable () throws -> URL,
@@ -41,8 +44,10 @@ public struct NotificationServiceEnvironment: Sendable {
         suspendDatabase: @escaping @Sendable () -> Void = MsgrDatabase.suspend,
         resumeDatabase: @escaping @Sendable () -> Void = MsgrDatabase.resume,
         drainStopped: @escaping @Sendable () -> Void = {},
-        appBanners: any AppBannerReplacing = NoAppBanners()
+        appBanners: any AppBannerReplacing = NoAppBanners(),
+        recordBodyReason: @escaping @Sendable (NotificationBodyReason) -> Void = { _ in }
     ) {
+        self.recordBodyReason = recordBodyReason
         self.drainStopped = drainStopped
         self.containerRoot = containerRoot
         self.keychain = keychain
@@ -77,7 +82,8 @@ public struct NotificationServiceEnvironment: Sendable {
             containerRoot: { try SharedContainer.url() },
             keychain: MsgrKeychain(accessGroup: MsgrKeychain.sharedAccessGroup),
             makeClient: { credential in baseURL.map { MsgrClient(baseURL: $0, credential: credential) } },
-            appBanners: productionAppBanners
+            appBanners: productionAppBanners,
+            recordBodyReason: NotificationBodyReasonLog.record
         )
     }
 }

@@ -2311,6 +2311,69 @@ observe the device trigger.
 | Step 7: field shows nothing after a refused re-commit | |
 | Step 8: paste changing the last word | |
 
+## MSGR-4.32-IOS — notification text with the app swiped closed
+
+**Status: PENDING.** The reported symptom (the app swiped closed, "Show message text" on, App lock off, yet the banner
+reads "New message") has not been reproduced off a device: every closed-app shape `ExtensionClosedAppPreviewTests`
+drives through the production extension shows the text. This procedure is the remaining observable; nothing here
+establishes a device pass.
+
+With the app swiped away, no app process runs: a force-quit app gets no `content-available` wake, so the Notification
+Service Extension alone drains, decrypts and rewrites the relay's alert (`ExtensionDelivery.run`). While the app is
+only backgrounded, its own socket or wake usually stores and banners the message first, so that check does not
+exercise the extension's decrypt.
+
+Two registered iPhones (A receives, B sends) on the sandbox relay, notifications allowed on A, an accepted 1:1
+conversation between them. On A: Settings → Notifications → "Show message text" ON; Settings → Privacy → App lock OFF.
+
+1. On A, open the app switcher and swipe msgr away. Lock A or leave it on the home screen.
+2. From B, send `Closed-app check 1`. A's banner must read B's conversation title and `Closed-app check 1`.
+3. On A, open msgr, turn "Show message text" OFF, swipe msgr away again, and send `Closed-app check 2` from B: the
+   banner must read B's conversation title and `New message`.
+4. On A, turn "Show message text" back ON and App lock ON, swipe msgr away, and send `Closed-app check 3` from B: the
+   banner must read B's conversation title and `New message`.
+
+Whenever a banner shows `New message`, record its TITLE: B's conversation title means the extension ran and its gate
+hid the text; `msgr` means the extension failed or ran out of time and iOS showed the relay's original alert — two
+different causes.
+
+### Reading the body reason in Console.app
+
+Every alert the extension completes logs ONE line naming the input that decided its body (`NotificationBodyReason`,
+written by `NotificationBodyReasonLog`): `body-reason=<token> error=<type name|none>`, public, with no message text,
+title, identifier or key. To read it from one closed-app run:
+
+1. Connect A to a Mac by cable, open Console.app, select A under Devices and press Start (Action → Include Info
+   Messages is not needed: the line is a notice).
+2. In the search field enter `subsystem:com.jonathanecole.msgr.NotificationService` and add
+   `category:notification-body`.
+3. Run step 2 above (app swiped away, toggle on, lock off). One line appears per push; copy it.
+
+| Token | Meaning (body) |
+|---|---|
+| `text-shown` | setting on, App lock off, text found (the text) |
+| `previews-off` / `previews-unreadable` | "Show message text" stored off / could not be read (`New message`) |
+| `app-lock-on` / `app-lock-unreadable` | App lock stored on / its row could not be read (`New message`) |
+| `text-absent` / `text-lookup-failed` | no stored text for the message / the lookup failed (`New message`) |
+| `store-open-failed` / `keychain-unavailable` / `client-unavailable` | the run never drained (original alert) |
+| `drain-expired` / `drain-failed` / `drain-incomplete` / `stored-unannounced` / `store-failed` | the drain or a later store step failed (original alert) |
+| `reaction` / `nothing-new` | a reaction notification / the empty content |
+
+`error=` names the failing read's error TYPE (`MsgrStorageError`, `DeliveryFailure`, …) or, for
+`keychain-unavailable`, the fixed launch reason (`readFailed`, `registrationMissing`, …). File the cause the line names
+as its own fix ticket; this ticket changes no gate.
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: toggle on, lock off — title and body | |
+| Step 2: Console.app `body-reason` line | |
+| Step 3: toggle off — title and body | |
+| Step 4: lock on — title and body | |
+
 ## MSGR-28.4-IOS — share a photo from Photos and a link from Safari into a chat
 
 **Status: PENDING.** This is AC1's attended device demo for the system share sheet, which XCUITest does not drive

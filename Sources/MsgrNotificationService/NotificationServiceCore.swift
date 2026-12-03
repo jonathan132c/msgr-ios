@@ -26,7 +26,10 @@
     ///   the app already BANNERED (socket / silent wake): its banner still on screen is removed and the push shows the
     ///   same message's rewrite in its place, without a second sound (`ExtensionOutcome.replaceAppBanner`).
     /// - The content handler is called exactly once.
-    /// - Nothing here logs (SwiftLint `no_logging_in_notification_service`).
+    /// - MSGR-4.32-IOS: every completed msgr alert (rewrite, empty content, original on failure or expiry) hands
+    ///   exactly one `NotificationBodyReason` to `environment.recordBodyReason`, before the content handler runs.
+    /// - Nothing here logs (SwiftLint `no_logging_in_notification_service`); the reason's one log line is written by
+    ///   `NotificationBodyReasonLog`, the module's only logging file.
     open class NotificationServiceCore: UNNotificationServiceExtension, @unchecked Sendable {
         private let environment: NotificationServiceEnvironment
         private let pending = PendingNotification()
@@ -54,18 +57,20 @@
                 return
             }
             let run = ExtensionDelivery(environment: environment)
+            let record = environment.recordBodyReason
             pending.begin(delivery: delivery, run: run)
             let task = Task {
                 switch await run.run() {
                 case let .rewrite(rewrite):
-                    delivery.deliver(rewrite)
+                    delivery.deliver(rewrite) { record(rewrite.reason) }
                 case let .replaceAppBanner(rewrite):
-                    delivery.deliver(rewrite, sounding: false)
+                    delivery.deliver(rewrite, sounding: false) { record(rewrite.reason) }
                 case .nothingNew:
-                    delivery.deliverSilent()
+                    delivery.deliverSilent { record(NotificationBodyReason(.nothingNew)) }
                 case .failed:
                     delivery.deliverOriginal {
                         await run.stopBeforeOriginalAlert()
+                        await record(run.failureReason())
                     }
                 }
             }
@@ -77,11 +82,13 @@
             let (reserved, run) = pending.takeOriginal()
             guard let original = reserved else { return }
             let suspend = environment.suspendDatabase
+            let record = environment.recordBodyReason
             Task {
                 // MSGR-4.27-IOS: stop the drain (MSGR-24.1-IOS's stop → suspend → original order) and withdraw the
                 // app's pending banner for this push before the original alert shows.
                 await run?.stopBeforeOriginalAlert()
                 suspend()
+                record(NotificationBodyReason(.drainExpired))
                 original.deliverOriginal()
             }
         }
@@ -158,13 +165,16 @@
 
         /// MSGR-4.24-IOS: an empty content — no title, body, sound, badge or `userInfo`. Only for a drain that
         /// completed with nothing to announce; never on a failure.
-        func deliverSilent() {
-            take()?(UNMutableNotificationContent())
+        /// `claimed` (MSGR-4.32-IOS: the body reason's record) runs only if this call wins the handler, before it.
+        func deliverSilent(claimed: () -> Void = {}) {
+            guard let handler = take() else { return }
+            claimed()
+            handler(UNMutableNotificationContent())
         }
 
         /// `sounding: false` (MSGR-4.27-IOS, `.replaceAppBanner`): the rewrite takes the place of the app's banner,
-        /// which already played the message's one sound.
-        func deliver(_ rewrite: NotificationRewrite, sounding: Bool = true) {
+        /// which already played the message's one sound. `claimed` as for `deliverSilent`.
+        func deliver(_ rewrite: NotificationRewrite, sounding: Bool = true, claimed: () -> Void = {}) {
             guard let content = original.mutableCopy() as? UNMutableNotificationContent else {
                 deliverOriginal()
                 return
@@ -176,7 +186,9 @@
                 messageID: rewrite.messageID
             )
             content.sound = sounding ? MessageNotificationSound.sound : nil
-            take()?(content)
+            guard let handler = take() else { return }
+            claimed()
+            handler(content)
         }
 
         private func take() -> ((UNNotificationContent) -> Void)? {

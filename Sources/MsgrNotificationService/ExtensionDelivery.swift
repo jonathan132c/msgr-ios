@@ -13,6 +13,8 @@ public struct NotificationRewrite: Equatable, Sendable {
     public let preview: String?
     /// The stored message's random local id — the tap route, whether or not the text is shown.
     public let messageID: String
+    /// MSGR-4.32-IOS: the input that decided `preview` (recorded when the alert completes, never shown).
+    public let reason: NotificationBodyReason
 }
 
 /// What one extension run decided for its push (MSGR-4.24/4.27-IOS): explicit outcomes, never one optional,
@@ -68,12 +70,13 @@ public enum ExtensionOutcome: Equatable, Sendable {
 ///   conversation's) is never marked as shown.
 /// - The preview is the shared fail-closed gate over the STORED settings: "Show message text" and the App lock flag (an
 ///   extension has no `AppLockController`, so an enabled lock counts as requiring authentication, as at a cold launch).
-/// - Nothing here logs.
+/// - Nothing here logs. MSGR-4.32-IOS: a rewrite carries the input that decided its body and a `.failed` run names
+///   its cause (`failureReason`); `NotificationServiceCore` hands that reason, and only it, to the recorder.
 public actor ExtensionDelivery {
     /// The envelope types the extension processes; anything else is left to the app.
     public static let processedTypes: Set<String> = ["prekey", "ciphertext", TypingEnvelope.type]
 
-    private let environment: NotificationServiceEnvironment
+    let environment: NotificationServiceEnvironment
     private var coordinator: DeliveryCoordinator?
     private var announcementWait: Task<Bool, Never>?
     private var bannerReplacement: Task<ExtensionOutcome, Never>?
@@ -87,7 +90,9 @@ public actor ExtensionDelivery {
     private var replacingMessageID: String?
     private var withdrawnMessageIDs = Set<String>()
     private var expiryCleanupFinished = false
-    private var stopped = false
+    private(set) var stopped = false
+    /// MSGR-4.32-IOS: the first cause recorded for a `.failed` run (see `failureReason`, ExtensionDelivery+Failure).
+    var failure: NotificationBodyReason?
 
     public init(environment: NotificationServiceEnvironment) {
         self.environment = environment
@@ -129,29 +134,25 @@ public actor ExtensionDelivery {
     /// Drains, stores and decides what the push shows: a rewrite, nothing (`.nothingNew`), or the original alert
     /// (`.failed`).
     public func run() async -> ExtensionOutcome {
-        guard !stopped else { return .failed }
-        environment.resumeDatabase()
-        guard !stopped,
-              let root = try? environment.containerRoot(),
-              case let .registered(credential) = CredentialStore(keychain: environment.keychain).launchState(),
-              let client = environment.makeClient(credential),
-              let database = try? MsgrDatabase.openExisting(
-                  at: SharedContainer.databaseURL(in: root),
-                  keychain: environment.keychain
-              )
-        else { return .failed }
-        let messages = MessageStore(database: database)
+        let outcome = await drainAndDecide()
+        // MSGR-4.32-IOS: a run that ended stopped failed BECAUSE of the expiry, whatever step noticed it first.
+        if outcome == .failed, stopped {
+            failure = NotificationBodyReason(.drainExpired)
+        }
+        return outcome
+    }
+
+    private func drainAndDecide() async -> ExtensionOutcome {
+        guard let opened = openForRun() else { return .failed }
+        let messages = MessageStore(database: opened.database)
         guard recordCleanupBoundary(messages) else { return .failed }
         let coordinator = makeCoordinator(
-            database: database, messages: messages, client: client, credential: credential, root: root
+            database: opened.database, messages: messages, client: opened.client,
+            credential: opened.credential, root: opened.root
         )
         self.coordinator = coordinator
-        guard !stopped,
-              let drained = try? await coordinator.drain(budget: environment.drainBudget),
-              !stopped,
-              !drained.newTexts.isEmpty || (drained.completed && !drained.storedUnannounced)
-        else { return .failed }
-        let preferences = PreferencesStore(database: database)
+        guard let drained = await drainForRun(coordinator) else { return .failed }
+        let preferences = PreferencesStore(database: opened.database)
         guard selectAnnouncement(stored: drained.newTexts, messages: messages, preferences: preferences)
         else { return .failed }
         let announcementLock = messages.makeNotificationLock()
@@ -205,6 +206,7 @@ public actor ExtensionDelivery {
             do {
                 announcingMessageID = try storedAnnouncement(messages: messages)
             } catch {
+                failure = failure ?? NotificationBodyReason(.storeFailed, error: error)
                 return false
             }
         }
@@ -260,7 +262,7 @@ public actor ExtensionDelivery {
         do {
             found = try messages.newestUnannouncedIncomingMessageID(processedSince: since)
         } catch {
-            return .failed
+            return failed(NotificationBodyReason(.storeFailed, error: error))
         }
         guard let messageID = found else {
             // MSGR-19.5-IOS: no message left, but a peer's reaction to this account's message may still be owed.
