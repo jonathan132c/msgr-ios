@@ -104,9 +104,14 @@ extension PressRowFeedbackUITests {
     static func rows(_ query: XCUIElementQuery, prefix: String, in app: XCUIApplication) throws -> [XCUIElement] {
         let matching = query.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
         XCTAssertTrue(matching.firstMatch.waitForExistence(timeout: UIWait.standard), "no \(prefix) rows")
+        // Each XCUIElement property read re-resolves the element against the running app, so every frame is
+        // snapshotted once and the filter and sort compare only the stored CGRects.
+        let appFrame = app.frame
         let rows = matching.allElementsBoundByIndex
-            .filter { !$0.frame.isEmpty && app.frame.contains($0.frame) }
+            .map { (element: $0, frame: $0.frame) }
+            .filter { !$0.frame.isEmpty && appFrame.contains($0.frame) }
             .sorted { $0.frame.minY < $1.frame.minY }
+            .map(\.element)
         XCTAssertGreaterThanOrEqual(rows.count, 3, "three \(prefix) rows on screen")
         return Array(rows.prefix(3))
     }
