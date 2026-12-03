@@ -5,6 +5,7 @@ import MsgrAPI
 @testable import MsgrConversationFeature
 import MsgrCore
 import MsgrStorage
+import SwiftUI
 import XCTest
 
 /// MSGR-2.9-IOS AC5: Find contacts' live seam reads only what the source permits, normalises numbers to E.164 with the
@@ -147,7 +148,10 @@ final class LiveContactDiscoveryTests: XCTestCase {
         let view = FindContactsView(model: model) { _ in }
         let size = CGSize(width: 390, height: 68)
         let id = "find-contacts-row"
-        let pending = try await BadgeSnapshot.rowAccessibility(view.resultRow(mara), id: id, size: size)
+        func row(_ contact: DiscoveredContact) -> some View {
+            view.resultRow(contact, traceID: "\(id)-0")
+        }
+        let pending = try await BadgeSnapshot.rowAccessibility(row(mara), id: id, size: size)
         XCTAssertEqual(pending.label, "No verification mark. Contact name, Mara")
         XCTAssertEqual(pending.value, "Safety number status unavailable")
         let observation = Task { await model.observeVerification() }
@@ -156,21 +160,21 @@ final class LiveContactDiscoveryTests: XCTestCase {
         let contact = try XCTUnwrap(matches.first { $0 == mara })
         let keyless = try XCTUnwrap(matches.first { $0.displayName == Self.keylessName })
         let avatar = CGRect(x: 0, y: 10, width: 48, height: 48)
-        let keylessImage = try AccentRender.draw(view.resultRow(keyless), size: size, scheme: .light)
+        let keylessImage = try AccentRender.draw(row(keyless), size: size, scheme: .light)
         try BadgeSnapshot.assertPlainAvatar(keylessImage, avatar: avatar, name: "find-keyless")
-        let verified = try await BadgeSnapshot.rowAccessibility(view.resultRow(contact), id: id, size: size)
-        let unverified = try await BadgeSnapshot.rowAccessibility(view.resultRow(keyless), id: id, size: size)
+        let verified = try await BadgeSnapshot.rowAccessibility(row(contact), id: id, size: size)
+        let unverified = try await BadgeSnapshot.rowAccessibility(row(keyless), id: id, size: size)
         XCTAssertNotEqual(verified.label, unverified.label)
         XCTAssertEqual(verified.label, "Safety number verified. Contact name, Mara")
         XCTAssertEqual(unverified.label, "No verification mark. Contact name, \(Self.keylessName)")
         XCTAssertEqual(verified.value, "Marked by you")
         XCTAssertEqual(unverified.value, "Safety number not verified")
-        let marked = try AccentRender.draw(view.resultRow(contact), size: size, scheme: .light)
+        let marked = try AccentRender.draw(row(contact), size: size, scheme: .light)
         try await checkContactsWithoutChats(in: seam)
         _ = try await eventually("visible Find contacts avatar becomes unverified") {
             model.isVerified(contact) == false ? true : nil
         }
-        let plain = try AccentRender.draw(view.resultRow(contact), size: size, scheme: .light)
+        let plain = try AccentRender.draw(row(contact), size: size, scheme: .light)
         try BadgeSnapshot.assertPicker(marked, plain: plain, avatar: avatar, name: "find-contacts")
         XCTAssertEqual(source.requestCount, 0)
         XCTAssertEqual(source.readCount, 2, "one lookup per picker")
