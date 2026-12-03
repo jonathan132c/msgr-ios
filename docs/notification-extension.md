@@ -40,8 +40,8 @@ message id only; the extension logs nothing but one line per completed alert —
 `body-reason=<token> error=<type name|none>` (`NotificationBodyReason`), fixed tokens and an error type name only,
 written by `NotificationBodyReasonLog` in subsystem `com.jonathanecole.msgr.NotificationService`, category
 `notification-body` (SwiftLint exempts only that file from `no_logging_in_notification_service`, and
-`notification_reason_log_only` holds it to that one interpolation; reading it: docs/manual-tests.md's MSGR-4.32-IOS
-section); the extension links no UI code.
+`notification_reason_log_only` holds it to that one interpolation, which scripts/lint-selftest.sh proves goes red;
+reading it: docs/manual-tests.md's MSGR-4.32-IOS section); the extension links no UI code.
 
 **App lock hides the text, not the sender.** The rewritten notification's title is always the conversation title (the
 ticket's title rule, and the same title the app's own local banners have carried since MSGR-4.7-IOS), so with App lock

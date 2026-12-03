@@ -167,6 +167,7 @@ custom_rules:
     severity: error
   # MSGR-4.32-IOS: the extension's one logging file may hand its logger only NotificationBodyReason.logMessage (fixed
   # reason tokens and an error type name): no other logging call and no other string interpolation.
+  # scripts/lint-selftest.sh proves it goes red.
   notification_reason_log_only:
     name: "Only the body reason reaches the extension's log"
     included:
