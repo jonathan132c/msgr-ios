@@ -17,6 +17,9 @@
 # must be flagged, and so must the same plant as a DeliveryModel file there (the incoming-message integration) and,
 # MSGR-20.2-IOS, as a LiveConversationMessaging file there (the outgoing-message integration). Then the MSGR-28.4-IOS
 # `no_logging_in_share_extension` rule: a `print(text)` planted under Sources/MsgrShareExtension must be flagged.
+# Then the MSGR-4.32-IOS `notification_reason_log_only` rule, whose `included:` names one existing file: a `print(`
+# and a foreign `\(` interpolation appended to Sources/MsgrNotificationService/NotificationBodyReasonLog.swift must
+# each be flagged, and the file is restored byte for byte from a backup (also on any exit, via the trap).
 # Skips (exit 0) without swiftlint,
 # like the lint leg itself —
 # a skipped step proves nothing and the output says so.
@@ -40,15 +43,21 @@ sounds_plant=Sources/MsgrAppShell/MessageSoundsLintSelftestPlant.swift
 delivery_sounds_plant=Sources/MsgrAppShell/DeliveryModelLintSelftestPlant.swift
 outgoing_sounds_plant=Sources/MsgrAppShell/LiveConversationMessagingLintSelftestPlant.swift
 share_plant=Sources/MsgrShareExtension/LintSelftestShareExtensionPlant.swift
+reason_file=Sources/MsgrNotificationService/NotificationBodyReasonLog.swift
+reason_backup=.build/lint-selftest-reason-backup.orig
 for f in "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" \
   "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant" "$outgoing_sounds_plant" \
-  "$share_plant"; do
+  "$share_plant" "$reason_backup"; do
   if [ -e "$f" ]; then
     echo "refusing: $f already exists"
     exit 2
   fi
 done
-trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant" "$outgoing_sounds_plant" "$share_plant"' EXIT
+if [ ! -f "$reason_file" ]; then
+  echo "FAIL: $reason_file is missing, so notification_reason_log_only protects nothing"
+  exit 1
+fi
+trap 'rm -f "$plant" "$log_plant" "$storage_plant" "$protocol_plant" "$conversation_plant" "$api_plant" "$calls_plant" "$history_plant" "$recovery_plant" "$nse_plant" "$sounds_plant" "$delivery_sounds_plant" "$outgoing_sounds_plant" "$share_plant"; if [ -e "$reason_backup" ]; then mv -f "$reason_backup" "$reason_file"; fi' EXIT
 printf 'let lintSelftestPlant = 1 as Any as! Int\n' > "$plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$plant:" | grep -q '(force_cast)'; then
@@ -149,6 +158,33 @@ else
   exit 1
 fi
 rm -f "$nse_plant"
+if [ -n "$(tail -c 1 "$reason_file")" ]; then
+  echo "FAIL: $reason_file does not end with a newline, so the appended plant lines would not start their own lines"
+  exit 1
+fi
+mkdir -p "$(dirname "$reason_backup")" || exit 2
+cp "$reason_file" "$reason_backup" || exit 2
+reason_lines=$(wc -l < "$reason_file")
+reason_print_line=$((reason_lines + 1))
+reason_interp_line=$((reason_lines + 2))
+printf '%s\n' 'private func lintSelftestReasonPlant() { print("x") }' \
+  'private let lintSelftestReasonPlantValue = "\(NotificationBodyReasonLog.subsystem)"' >> "$reason_file"
+out=$(swiftlint lint --strict --quiet 2>&1)
+mv -f "$reason_backup" "$reason_file"
+if printf '%s\n' "$out" | grep -F "/$reason_file:$reason_print_line:" | grep -q '(notification_reason_log_only)'; then
+  echo "ok: swiftlint --strict rejects a stray log call in NotificationBodyReasonLog.swift"
+else
+  echo "FAIL: swiftlint --strict did not flag notification_reason_log_only for a print( in $reason_file"
+  printf '%s\n' "$out"
+  exit 1
+fi
+if printf '%s\n' "$out" | grep -F "/$reason_file:$reason_interp_line:" | grep -q '(notification_reason_log_only)'; then
+  echo "ok: swiftlint --strict rejects a foreign interpolation in NotificationBodyReasonLog.swift"
+else
+  echo "FAIL: swiftlint --strict did not flag notification_reason_log_only for a foreign interpolation in $reason_file"
+  printf '%s\n' "$out"
+  exit 1
+fi
 printf 'func lintSelftestShareExtensionPlant(_ text: String) {\n    print(text)\n}\n' > "$share_plant"
 out=$(swiftlint lint --strict --quiet 2>&1)
 if printf '%s\n' "$out" | grep -F "/$share_plant:2:" | grep -q '(no_logging_in_share_extension)'; then
