@@ -33,7 +33,16 @@ struct AccentRender {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         host.display()
-        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds), "the view did not draw")
+        let cached = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds), "the view did not draw")
+        // A fixed 2x, never the host screen's scale: a display-less CI VM caches at 1x, where every edge and
+        // 1pt ring lands on whole pixels and the measured fills drift from what the dev host (and any iPhone) draws.
+        let px: CGFloat = 2
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width * px), pixelsHigh: Int(size.height * px),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .calibratedRGB, bytesPerRow: 0, bitsPerPixel: 0
+        )?.retagging(with: cached.colorSpace))
+        bitmap.size = host.bounds.size
         host.cacheDisplay(in: host.bounds, to: bitmap)
         return AccentRender(bitmap: bitmap, size: size, scheme: scheme)
     }
