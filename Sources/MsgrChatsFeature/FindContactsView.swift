@@ -51,8 +51,8 @@ public struct FindContactsView: View {
                 Task { await model.continueWithContacts() }
             }
         case let .results(found):
-            ForEach(found) { contact in
-                resultRow(contact)
+            ForEach(Array(found.enumerated()), id: \.element.id) { index, contact in
+                resultRow(contact, traceID: "find-contacts-row-\(index)")
             }
         case .failed:
             actionButton("Try again", identifier: "find-contacts-retry") {
@@ -63,7 +63,8 @@ public struct FindContactsView: View {
         }
     }
 
-    func resultRow(_ contact: DiscoveredContact) -> some View {
+    /// One match. `traceID` names the row's DEBUG press samples by its position, since every row shares one identifier.
+    func resultRow(_ contact: DiscoveredContact, traceID: String) -> some View {
         let verified = model.isVerified(contact)
         let mark = verified == true ? "Safety number verified" : "No verification mark"
         let verificationValue = switch verified {
@@ -91,7 +92,7 @@ public struct FindContactsView: View {
             .frame(minHeight: ChatListStyle.rowHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(MsgrPressStyle())
+        .buttonStyle(MsgrPressStyle(traceID: traceID))
         .accessibilityLabel("\(mark). Contact name, \(contact.displayName)")
         .accessibilityValue(verificationValue)
         .accessibilityIdentifier("find-contacts-row")
