@@ -250,7 +250,8 @@ struct AddMembersButton: View {
     private var fill: AnyShapeStyle? {
         switch kind {
         case .primary: AnyShapeStyle(AddMembersStyle.primaryFill)
-        case .secondary, .disabled: AnyShapeStyle(AddMembersStyle.secondaryFill)
+        case .secondary: AnyShapeStyle(AddMembersStyle.secondaryFill)
+        case .disabled: AnyShapeStyle(AddMembersStyle.secondaryFill.fill(isEnabled: false))
         case .quiet: nil
         }
     }

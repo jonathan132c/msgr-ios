@@ -3,13 +3,10 @@ import SwiftUI
     import UIKit
 #endif
 
-/// The msgr palette. MSGR-25.4-IOS defines light values with at least 4.5:1 contrast for text and controls on their
-/// drawn surfaces (TokensAppearanceTests). The hex values here are the source of truth. Dark values come from the
-/// design/msgr/*.dc.html artboards.
-/// The call and story stages, scrims, shadows, and wire-carried text-story colors are appearance-independent.
-///
-/// MSGR-27.7-IOS: the accent family follows DesignSystem.dc.html. Filled surfaces use `accentFade`, while text,
-/// icons, links, rings, the active tab, focus outlines and progress bars up to 4 pt use the flat `accent`.
+/// The msgr palette; these hex values are the source of truth. Dark values come from the design/msgr/*.dc.html
+/// artboards; MSGR-25.4-IOS light values keep ≥ 4.5:1 for text and controls on their drawn surfaces. Call and story
+/// stages, scrims, shadows and wire-carried text-story colors are appearance-independent. MSGR-27.7-IOS: filled
+/// surfaces use `accentFade`; text, icons, links, rings, the active tab, focus rings and ≤ 4 pt bars the flat `accent`.
 public enum MsgrColor {
     public static let background = Color(lightHex: 0xF6F7F4, darkHex: 0x0F1315)
     public static let surface = Color(lightHex: 0xFFFFFF, darkHex: 0x171C1F)
@@ -30,6 +27,9 @@ public enum MsgrColor {
     public static let accentHover = Color(lightHex: 0x154F86, darkHex: 0xC4E4FF)
     /// Text and icons on the accent fade: dark navy in both themes (`--on-accent`: dark `#061A2E`, light `#04213D`).
     public static let onAccent = Color(lightHex: 0x04213D, darkHex: 0x061A2E)
+    /// The neutral fade's tones (MSGR-27.12-IOS, DesignSystem.dc.html `--neutral-1/2`): roles in Tokens+Neutral.swift.
+    public static let neutral1 = Color(lightHex: 0xFBFCF9, darkHex: 0x283036)
+    public static let neutral2 = Color(lightHex: 0xE3E7DF, darkHex: 0x191F22)
     /// The warn family (MSGR-27.8-IOS, Main.dc.html `--warn*`): roles and `warnFade` in Tokens+Warn.swift.
     public static let warn = Color(lightHex: 0xC81E28, darkHex: 0xFF6B6B)
     public static let warn1 = Color(lightHex: 0xDE2D35, darkHex: 0xDE2D35)

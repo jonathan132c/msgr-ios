@@ -5,6 +5,11 @@ import SwiftUI
 enum StoriesStyle {
     static let background = MsgrColor.background
     static let surface = MsgrColor.surface
+    /// MSGR-27.12-IOS: the header icon buttons (New text story, New photo story) fill with the shared neutral fade,
+    /// like the chat list's header buttons; a disabled one keeps the former flat `surface`.
+    static let headerButtonFill = MsgrNeutralFill(disabled: MsgrColor.surface)
+    /// MSGR-27.12-IOS: the tappable My story card fills with the shared neutral fade (flat `surface` while disabled).
+    static let cardFill = MsgrNeutralFill(disabled: MsgrColor.surface)
     static let foreground = MsgrColor.text
     static let muted = MsgrColor.muted
     /// The flat accent: the New rings, the active ring, accent text and tints; never a fill.

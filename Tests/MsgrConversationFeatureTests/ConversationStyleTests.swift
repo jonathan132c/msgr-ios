@@ -48,7 +48,9 @@ final class ConversationStyleTests: XCTestCase {
             let environment = MsgrAppearance.environment(scheme)
             let held = (ConversationStyle.bubblePressFill(outgoing: false) ?? MsgrColor.raised).resolve(in: environment)
             for (role, host) in [
-                ("request panel", ConversationStyle.requestFill), ("incoming bubble", ConversationStyle.incomingFill),
+                ("request panel", ConversationStyle.requestFill),
+                ("incoming bubble start", ConversationStyle.incomingFill.start),
+                ("incoming bubble end", ConversationStyle.incomingFill.end),
                 ("surface2", MsgrColor.surface2), ("raised", MsgrColor.raised),
             ] {
                 XCTAssertNotEqual(held, host.resolve(in: environment), "\(role) \(scheme)")
@@ -76,8 +78,11 @@ final class ConversationStyleTests: XCTestCase {
         }
     }
 
-    func testIncomingBubblesAreSurface2WithMutedTimes() {
-        assertColor(ConversationStyle.incomingFill, 0x1F262A, "incomingFill")
+    /// MSGR-27.12-IOS: a received bubble is the shared neutral fade (`#283036` → `#191F22` dark).
+    func testIncomingBubblesAreTheNeutralFadeWithMutedTimes() {
+        XCTAssertEqual(ConversationStyle.incomingFill, MsgrColor.neutralFade)
+        assertColor(ConversationStyle.incomingFill.start, 0x283036, "incomingFill start")
+        assertColor(ConversationStyle.incomingFill.end, 0x191F22, "incomingFill end")
         assertColor(ConversationStyle.incomingText, 0xEEF1EC, "incomingText")
         assertColor(ConversationStyle.incomingTime, 0x9BA7A6, "incomingTime")
     }

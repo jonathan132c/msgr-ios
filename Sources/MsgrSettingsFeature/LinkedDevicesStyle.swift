@@ -56,7 +56,8 @@ enum LinkedDevicesStyle {
     static let progressForeground = MsgrColor.muted
     static let progressFace = MsgrFont.bodyRegular
     static let progressSize = MsgrMetric.captionSize
-    static let retryFill = MsgrColor.surface
+    /// MSGR-27.12-IOS: Try again is a secondary button on the shared neutral fade (flat `surface` while disabled).
+    static let retryFill = MsgrNeutralFill(disabled: MsgrColor.surface)
     static let retryText = MsgrColor.text
 
     // MARK: Link new device
@@ -89,7 +90,8 @@ enum LinkedDevicesStyle {
     static let viewfinderBorder = MsgrColor.accent
     static let viewfinderLineWidth = MsgrMetric.hairline * 2
     static let viewfinderCornerRadius = MsgrMetric.usernameFooterButtonCornerRadius
-    static let cancelFill = MsgrColor.surface
+    /// MSGR-27.12-IOS: the scanner's Cancel on the shared neutral fade (flat `surface` while disabled).
+    static let cancelFill = MsgrNeutralFill(disabled: MsgrColor.surface)
     static let cancelText = MsgrColor.text
 
     /// A face from this style at its design size, Dynamic Type scaled.

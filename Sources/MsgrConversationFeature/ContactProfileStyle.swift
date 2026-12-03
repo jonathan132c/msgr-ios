@@ -44,7 +44,9 @@ public enum ContactProfileStyle {
     public static let actionHeight = MsgrMetric.groupActionHeight
     public static let actionGap = MsgrMetric.groupActionGap
     public static let actionInnerGap = MsgrMetric.groupActionInnerGap
-    public static let actionFill = MsgrColor.surface
+    /// MSGR-27.12-IOS: the call shortcuts are tappable cards on the shared neutral fade; a disabled one (Voice / Video
+    /// under a changed safety number) stays flat `surface`.
+    public static let actionFill = MsgrNeutralFill(disabled: MsgrColor.surface)
     public static let actionForeground = MsgrColor.text
     public static let actionDisabledForeground = MsgrColor.muted
     public static let actionLabelSize = MsgrMetric.captionSize
