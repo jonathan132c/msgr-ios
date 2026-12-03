@@ -12,9 +12,10 @@ import MsgrStorage
 ///   text, a receipt / typing / unsupported / undecryptable row, or a duplicate. Poison the processor throws
 ///   (`.unsupportedEnvelopeType`, `.invalidEnvelope`) is recorded with `MessageStore.markProcessed` and acked so it
 ///   cannot block the queue. A transient failure (`.storage`, `.missingCredential`) is never acked: it is redelivered.
-/// - Every socket connect runs a drain: `GET /messages` pages, each sorted stably by server timestamp, until
-///   `more == false` (or an empty page), DELETE after each handled envelope; then `afterDrain` (the shell's prekey
-///   rotation, so one `PreKeyManager` runs at a time). A drain already in flight is joined, never doubled.
+/// - Every socket connect runs a drain: `GET /messages` pages, each processed in the relay's (server-timestamp)
+///   order and never re-sorted by the sender's `timestamp`, until `more == false` (or an empty page), DELETE after
+///   each handled envelope; then `afterDrain` (the shell's prekey rotation, so one `PreKeyManager` runs at a time).
+///   A drain already in flight is joined, never doubled.
 /// - A drain may carry a time budget (`drain(budget:)`, the push wake's) and `stopDrain()` ends one early. Either way
 ///   it stops only BETWEEN pages and envelopes — never between an envelope's commit and its DELETE — returns what it
 ///   stored, and skips `afterDrain`; what it did not delete stays queued for the next drain. The deadline belongs to
