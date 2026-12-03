@@ -26,6 +26,8 @@ struct OutgoingSoundRig {
     /// What `live` and `delivery()` play through: `sounds` itself unless `make(wrapSounds:)` wrapped it (MSGR-20.5-IOS:
     /// the In-app sounds gate).
     let player: any MessageSounding
+    /// What `live` donates accepted sends' conversations through (MSGR-28.1-IOS).
+    let donations: RecordingConversationDonor
     let live: LiveConversationMessaging
     let session: URLSession
     /// `me`'s accepted direct conversation with `peer`.
@@ -50,6 +52,7 @@ struct OutgoingSoundRig {
         let preferences = quiet
         let sounds = RecordingMessageSounds()
         let player = wrapSounds(me, sounds)
+        let donations = RecordingConversationDonor()
         let live = LiveConversationMessaging(
             database: me.launch,
             keychain: me.keychain,
@@ -58,6 +61,7 @@ struct OutgoingSoundRig {
             preferences: { preferences },
             linkMetadata: LinkPreviewFetcher(),
             sounds: { player },
+            donations: donations,
             transport: URLSessionAttachmentTransport(session: session),
             attachmentStore: EncryptedAttachmentStore(root: me.directory.appendingPathComponent("attachments")),
             downloadClaims: AttachmentDownloadClaims(now: { Date(timeIntervalSince1970: 1) }),
@@ -70,7 +74,8 @@ struct OutgoingSoundRig {
         // The peer started the chat too, so its delivery receipt is sent rather than held for a message request.
         _ = try ConversationStore(database: peer.database).openOrCreateDirectConversation(aci: me.credential.aci)
         return OutgoingSoundRig(
-            me: me, peer: peer, sounds: sounds, player: player, live: live, session: session, directID: directID
+            me: me, peer: peer, sounds: sounds, player: player, donations: donations, live: live, session: session,
+            directID: directID
         )
     }
 

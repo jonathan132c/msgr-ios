@@ -1,5 +1,6 @@
 #if canImport(UIKit) && os(iOS)
     import Foundation
+    import Intents
     import SwiftUI
     import UIKit
 
@@ -17,6 +18,10 @@
     ///   (`SharePickerModel.shareFailed`), and the request is cancelled only when the user dismisses that notice.
     /// - Choosing a conversation hands the extension context's providers to `ShareFlow` → `ShareOutbox`, the ONE
     ///   hand-off path; nothing is sent from here (no MsgrAPI in this module).
+    /// - MSGR-28.1-IOS: launched from a direct-share suggestion (the context's `INSendMessageIntent`), the donated
+    ///   conversation id is resolved off the main thread (`ShareIntentResolution`); a conversation the picker would
+    ///   list skips the picker into that SAME `ShareFlow` → `ShareOutbox` path, anything else (unknown, gone, blocked,
+    ///   App lock on, no store) shows the picker exactly as without a suggestion.
     /// - Cancel calls `cancelRequest` with nothing read or written; a memory warning aborts a running share (its sealed
     ///   file deleted, no row written) and the request is cancelled. The extension context is answered exactly once.
     /// - Nothing here logs.
@@ -43,6 +48,47 @@
             let opener = ShareStoreOpener(environment)
             let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? [])
                 .flatMap { $0.attachments ?? [] }
+            // MSGR-28.1-IOS: a tapped direct-share suggestion carries the donated conversation id.
+            guard let identifier = (extensionContext?.intent as? INSendMessageIntent)?.conversationIdentifier else {
+                showPicker(opener: opener, providers: providers)
+                return
+            }
+            Task { @MainActor [weak self] in
+                // Resolving opens the store: off the main thread, like the picker's load.
+                let route = await Task.detached { ShareIntentResolution.route(identifier: identifier, opener: opener) }
+                    .value
+                guard let self else { return }
+                if case let .direct(conversationID) = route, let parts = opener.opened {
+                    shareDirectly(to: conversationID, parts: parts, opener: opener, providers: providers)
+                } else {
+                    showPicker(opener: opener, providers: providers)
+                }
+            }
+        }
+
+        /// MSGR-28.1-IOS: the picker skipped — the SAME `ShareFlow` → `ShareOutbox` hand-off a chosen row runs. A
+        /// refused or failed share is shown in the picker's notice, as after a choice.
+        private func shareDirectly(
+            to conversationID: String,
+            parts: ShareExtensionParts,
+            opener: ShareStoreOpener,
+            providers: [NSItemProvider]
+        ) {
+            let flow = ShareFlow(outbox: parts.outbox, providers: providers)
+            self.flow = flow
+            Task { @MainActor [weak self] in
+                let outcome = await flow.send(to: conversationID)
+                guard let self else { return }
+                if case let .failed(error) = outcome, error != .cancelled {
+                    showPicker(opener: opener, providers: providers).shareFailed(error)
+                } else {
+                    finish(outcome)
+                }
+            }
+        }
+
+        @discardableResult
+        private func showPicker(opener: ShareStoreOpener, providers: [NSItemProvider]) -> SharePickerModel {
             // The stored App lock gates the list (unreadable = locked), as it gates the Notification Service
             // Extension's preview.
             let model = SharePickerModel(
@@ -70,6 +116,7 @@
                 }
             }
             embed(UIHostingController(rootView: SharePickerView(model: model)))
+            return model
         }
 
         override open func didReceiveMemoryWarning() {

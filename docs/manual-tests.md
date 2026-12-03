@@ -2352,3 +2352,48 @@ registered in an accepted 1:1 conversation, and a reachable relay:
 | Step 5: photo arrives on the peer | |
 | Step 6: Safari link placed and arrives on the peer | |
 | Step 7: no plaintext copy visible | |
+
+## MSGR-28.1-IOS — a recent conversation in the share sheet's suggestion row, shared into directly
+
+**Status: PENDING.** This is AC1's attended device check of the system-rendered suggestion row: iOS draws that row from
+the app's donations by its own heuristics, so no local check can show it. Nothing below has been run on hardware yet; a
+blank field means not observed, never passed.
+
+What is automated: `ConversationDonationTests` drive the production composer sends through the real
+`LiveConversationMessaging` and assert an accepted text, group text or attachment donates its conversation id exactly
+once (an empty composer or a refused send donates nothing), and that the donated `INSendMessageIntent` carries only
+`conversationIdentifier` and the conversation title (no recipient, aci, number or message text); `make plist-check`
+asserts the share extension declares `IntentsSupported: [INSendMessageIntent]`; `ShareIntentResolutionTests` resolve
+the intent's identifier (a listed chat goes direct; unknown, deleted, blocked, request or no store is the picker; App
+lock is locked); `DirectShareEncryptionTests` drive the direct route through the SAME `ShareFlow` → `ShareOutbox`
+hand-off and find no plaintext outside the encrypted stores.
+
+What only this check shows: that iOS actually surfaces the donated conversation, and that a tap launches the extension
+WITH the intent (`extensionContext.intent`). If the intent arrives nil, the route silently degrades to the picker
+(step 4 shows the picker instead of closing) — record that as a FAIL, not a pass.
+
+On a registered iPhone running iOS 17+ with a TestFlight (or locally signed Release) build of this commit, a peer device
+registered in an accepted 1:1 conversation, and a reachable relay:
+
+1. In msgr, send the peer two or three texts (each accepted send donates the conversation). App lock off.
+2. Open Photos, select one photo, tap Share. The top suggestion row shows the peer's conversation with msgr's badge
+   (it may take a few sends or a minute to appear).
+3. Read the row: the suggestion is named by the conversation title, never a phone number.
+4. Tap that suggestion: the sheet closes WITHOUT showing the "Send to" picker.
+5. Open msgr: it opens that conversation with the photo in the attachment preview; tap Send — it arrives on the peer.
+6. Turn App lock on, repeat steps 2 and 4: the extension shows "App lock is on. Open msgr to share." and writes nothing.
+7. Block the peer, repeat steps 2 and 4 while the suggestion still shows: the picker opens instead (the blocked chat
+   not listed) and nothing is staged for it.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 2: conversation shown in the suggestion row | |
+| Step 3: suggestion named by title, no number | |
+| Step 4: tap skips the picker | |
+| Step 5: photo lands in that conversation and arrives on the peer | |
+| Step 6: App lock honoured | |
+| Step 7: blocked chat falls back to the picker | |

@@ -97,7 +97,7 @@ final class ChatBackgroundPickFlowTests: XCTestCase {
             database: launch, keychain: keychain, baseURL: baseURL,
             credential: DeviceCredential(aci: UUID().uuidString.lowercased(), deviceId: 1, password: "test-password"),
             preferences: { .defaults }, linkMetadata: LinkPreviewFetcher(), sounds: { nil },
-            transport: URLSessionAttachmentTransport(session: session),
+            donations: nil, transport: URLSessionAttachmentTransport(session: session),
             attachmentStore: store, downloadClaims: AttachmentDownloadClaims(now: { Date(timeIntervalSince1970: 1) }),
             session: session
         )

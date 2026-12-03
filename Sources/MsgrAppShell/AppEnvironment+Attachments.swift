@@ -63,6 +63,8 @@ extension AppEnvironment {
             // MSGR-20.2-IOS: an accepted send's outgoing cue, on the process's ONE player (nil on macOS), behind the
             // stored In-app sounds switch (MSGR-20.5-IOS).
             sounds: { [preferences] in Self.makeMessageSounds(setting: preferences) },
+            // MSGR-28.1-IOS: an accepted send's share-sheet suggestion.
+            donations: Self.makeConversationDonor(),
             profiles: profiles,
             transport: attachmentTransport,
             attachmentStore: attachmentStore,
@@ -71,6 +73,21 @@ extension AppEnvironment {
             contactDiscovery: makeContactDiscovery(credential: credential),
             openSettings: { Self.openSystemSettings() }
         )
+    }
+
+    /// MSGR-28.1-IOS: the live Intents donor on iOS; nothing on macOS or in a DEBUG UI-test launch (which must leave no
+    /// suggestion behind on the simulator).
+    static func makeConversationDonor() -> (any ConversationDonating)? {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return nil
+            }
+        #endif
+        #if os(iOS) && canImport(Intents)
+            return IntentConversationDonor()
+        #else
+            return nil
+        #endif
     }
 
     static func makeRecorder() -> (any VoiceRecording)? {

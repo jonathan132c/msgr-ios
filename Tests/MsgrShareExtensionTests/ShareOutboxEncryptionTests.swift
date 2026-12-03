@@ -111,8 +111,9 @@ final class ShareOutboxEncryptionTests: XCTestCase {
         ]
     }
 
-    /// Every "relative path: needle" pair where a regular file under `root` contains a needle's bytes.
-    private static func plaintextFindings(in root: URL, needles: [(String, Data)]) throws -> [String] {
+    /// Every "relative path: needle" pair where a regular file under `root` contains a needle's bytes. Shared with
+    /// MSGR-28.1-IOS's `DirectShareEncryptionTests`.
+    static func plaintextFindings(in root: URL, needles: [(String, Data)]) throws -> [String] {
         let base = root.resolvingSymlinksInPath().path
         guard let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])
         else { return ["unreadable container"] }

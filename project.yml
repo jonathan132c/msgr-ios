@@ -283,6 +283,10 @@ targets:
               NSExtensionActivationSupportsText: true
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
               NSExtensionActivationSupportsImageWithMaxCount: 1
+            # MSGR-28.1-IOS: the app donates INSendMessageIntent per accepted send; declaring it here lets iOS show
+            # those conversations in the share sheet's suggestion row and launch this extension with the intent.
+            IntentsSupported:
+              - INSendMessageIntent
     settings:
       base:
         SWIFT_VERSION: "6.0"
