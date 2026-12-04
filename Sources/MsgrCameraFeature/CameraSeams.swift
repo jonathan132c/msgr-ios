@@ -91,6 +91,10 @@ public protocol CameraCapturing: Sendable {
     func setRecordingTorch(_ on: Bool) async
     /// Stops the session.
     func stop() async
+    /// MSGR-31.12-IOS: the text of every QR code the running session decodes on the device (QR only, no separate
+    /// mode — CameraSeams+QR.swift). Each call starts a fresh stream and finishes the one before (the model takes one
+    /// per open and stops reading it on close). Only the decoded text leaves the device seam, never a frame.
+    func qrCodes() -> AsyncStream<String>
 }
 
 /// Microphone permission (MSGR-31.4-IOS): asked only when the first video starts, never at open; a refusal records

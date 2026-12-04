@@ -47,6 +47,24 @@ final class CameraStyleTests: XCTestCase {
         XCTAssertEqual(MsgrColor.cameraInk.resolve(in: dark).red, 1, accuracy: 0.001)
     }
 
+    /// MSGR-31.12-IOS: the QR chip is the ticket's translucent dark chip — radius 15, 44 pt tall, white 13 pt text —
+    /// and its bottom edge sits above the zoom chip's drawn top (206 + 40), never over the pills.
+    func testTheQRChipIsTheTicketsChipAboveTheZoomPills() {
+        XCTAssertEqual(CameraStyle.qrChipFill, MsgrColor.cameraChip)
+        XCTAssertEqual(CameraStyle.qrChipInk, MsgrColor.cameraInk)
+        XCTAssertEqual(CameraStyle.qrChipCornerRadius, 15)
+        XCTAssertEqual(CameraStyle.qrChipHeight, 44)
+        XCTAssertEqual(CameraStyle.qrChipTextSize, 13)
+        XCTAssertGreaterThanOrEqual(CameraStyle.qrChipHeight, CameraStyle.minHitTarget)
+        XCTAssertEqual(CameraStyle.zoomChipHeight, 40)
+        XCTAssertGreaterThan(CameraStyle.qrChipBottom, CameraStyle.zoomBottom + CameraStyle.zoomChipHeight)
+        XCTAssertEqual(CameraStyle.qrChipBottom, 206 + 40 + CameraStyle.qrChipGap)
+        XCTAssertGreaterThan(
+            CameraStyle.qrChipTabletBottom,
+            CameraStyle.edgeInset + CameraStyle.zoomChipVerticalInset + CameraStyle.zoomChipHeight
+        )
+    }
+
     /// Every drawn control is a hit target of at least 44 pt; the 32 pt pills keep their drawn size inside it, and the
     /// zoom chip keeps the artboard's 40 pt (32 + 2 × 4) inside the taller hit row.
     func testEveryTargetIsAtLeastFortyFourPoints() {

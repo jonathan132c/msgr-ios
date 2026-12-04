@@ -131,6 +131,30 @@ public enum CameraPresenter {
     /// Shown when a clip could not be recorded or kept (MSGR-31.4-IOS).
     public static let recordFailed = "Couldn't record the video. Try again."
 
+    // MARK: QR chip (MSGR-31.12-IOS)
+
+    /// A desktop link code's chip.
+    public static let qrLinkDesktop = "Link this desktop"
+    /// A safety number code's chip.
+    public static let qrVerifySafetyNumber = "Verify safety number"
+    /// The `.text` chip's one action.
+    public static let qrCopy = "Copy"
+
+    /// A username link's chip: "Add Mara Okafor".
+    public static func qrAdd(_ name: String) -> String {
+        "Add \(name)"
+    }
+
+    /// A group invite link's chip: "Join Tenants Union".
+    public static func qrJoin(_ group: String) -> String {
+        "Join \(group)"
+    }
+
+    /// What VoiceOver is told when a chip appears: "QR code found: Link this desktop".
+    public static func qrAnnouncement(_ chip: CameraQRChip) -> String {
+        "QR code found: \(chip.label)"
+    }
+
     // MARK: Permission
 
     /// The in-screen message while camera access is denied or restricted — never a black viewfinder.

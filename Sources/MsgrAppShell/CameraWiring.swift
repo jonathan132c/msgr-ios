@@ -75,7 +75,11 @@ enum CameraWiring {
         static let liveCapture = LiveCameraCapture()
     #endif
 
-    static func makeSession(arguments: [String] = ProcessInfo.processInfo.arguments) -> CameraSession {
+    /// MSGR-31.12-IOS: `qrClassifier` names the QR codes the session decodes (`CameraQRActions.classifier`).
+    static func makeSession(
+        arguments: [String] = ProcessInfo.processInfo.arguments,
+        qrClassifier: (any CameraQRClassifying)? = nil
+    ) -> CameraSession {
         let store = CameraCaptureStore()
         let settings = settingsStore(arguments: arguments)
         #if DEBUG
@@ -86,6 +90,7 @@ enum CameraWiring {
                         authorization: fixture.authorization,
                         settings: settings,
                         store: store,
+                        qrClassifier: qrClassifier,
                         microphone: fixture.microphone,
                         tick: UITestCameraClock.requested(arguments: arguments)
                     ),
@@ -100,6 +105,7 @@ enum CameraWiring {
                     authorization: LiveCameraAuthorization(),
                     settings: settings,
                     store: store,
+                    qrClassifier: qrClassifier,
                     microphone: LiveMicrophoneAuthorization()
                 ),
                 preview: liveCapture.preview
@@ -107,7 +113,8 @@ enum CameraWiring {
         #else
             return CameraSession(
                 model: CameraModel(
-                    capture: NoCameraCapture(), authorization: NoCameraAuthorization(), settings: settings, store: store
+                    capture: NoCameraCapture(), authorization: NoCameraAuthorization(), settings: settings,
+                    store: store, qrClassifier: qrClassifier
                 ),
                 preview: nil
             )
@@ -166,6 +173,11 @@ enum CameraWiring {
 
         func setRecordingTorch(_: Bool) async {}
         func stop() async {}
+
+        /// No camera, so no code is ever decoded: a stream that has already finished.
+        func qrCodes() -> AsyncStream<String> {
+            AsyncStream { $0.finish() }
+        }
     }
 
     struct NoCameraAuthorization: CameraAuthorizing {
