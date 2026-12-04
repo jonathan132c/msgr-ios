@@ -183,6 +183,19 @@ extension CameraModel {
         }
     }
 
+    /// Flash changed: mid-clip (or while it starts) the current Flash's torch is queued behind the torch write in
+    /// flight, so the device ends on the newest choice; with nothing recording nothing is sent.
+    func recordingFlashChanged() {
+        guard recordingPhase == .starting || recordingPhase == .recording else { return }
+        let torch = CameraFlashPolicy.recordingTorch(flash)
+        let previous = recordingTorchTask
+        let capture = capture
+        recordingTorchTask = Task {
+            await previous?.value
+            await capture.setRecordingTorch(torch)
+        }
+    }
+
     /// Deletes a clip's file off the main actor (nothing when there is none).
     private static func remove(_ file: URL?) async {
         guard let file else { return }

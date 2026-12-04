@@ -292,4 +292,34 @@ final class CameraModelRecordingTests: XCTestCase {
         XCTAssertFalse(CameraFlashPolicy.recordingTorch(.auto))
         XCTAssertFalse(CameraFlashPolicy.recordingTorch(.off))
     }
+
+    /// Flash cycled mid-clip reaches the torch at once: Auto → On lights it, On → Off darkens it, Off → Auto keeps it
+    /// dark — the control and the torch never disagree.
+    func testCyclingFlashMidClipUpdatesTheTorch() async throws {
+        let cases: [(start: CameraFlash, torch: Bool)] = [(.auto, true), (.on, false), (.off, false)]
+        for (start, torch) in cases {
+            let rig = try rig(flash: start)
+            await rig.openAndRecord()
+
+            rig.model.cycleFlash()
+            await rig.model.recordingTorchTask?.value
+
+            XCTAssertEqual(rig.model.flash, start.next)
+            XCTAssertEqual(rig.capture.callsWhileRecording, [.recordingTorch(torch)], "from \(start)")
+            await rig.model.shutterTapped()
+        }
+    }
+
+    /// Cycling Flash with nothing recording touches no torch: Photo flash is applied per capture.
+    func testCyclingFlashWithNothingRecordingSendsNoTorch() async throws {
+        let rig = try rig()
+        await rig.model.open()
+
+        rig.model.cycleFlash()
+        await rig.model.recordingTorchTask?.value
+
+        XCTAssertNil(rig.model.recordingTorchTask)
+        XCTAssertFalse(rig.capture.calls.contains(.recordingTorch(true)))
+        XCTAssertFalse(rig.capture.calls.contains(.recordingTorch(false)))
+    }
 }

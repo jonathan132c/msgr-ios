@@ -77,6 +77,9 @@ public final class CameraModel {
     /// The one zoom write in flight: each new zoom replaces it and runs after it, so the device ends on the last
     /// factor.
     @ObservationIgnored var zoomTask: Task<Void, Never>?
+    /// The one recording-torch write in flight (a Flash change mid-clip, MSGR-31.4-IOS): each new one runs after it,
+    /// so the torch ends on the last choice; tests await it.
+    @ObservationIgnored var recordingTorchTask: Task<Void, Never>?
     /// The off-main delete Back started (MSGR-11.216-IOS); tests await it.
     @ObservationIgnored var discardTask: Task<Void, Never>?
     /// The timer that takes a capture failure down after `captureFailureDisplay` (MSGR-11.216-IOS).
@@ -180,10 +183,11 @@ public final class CameraModel {
 
     // MARK: Controls
 
-    /// Flash: Auto → On → Off → Auto, saved at once.
+    /// Flash: Auto → On → Off → Auto, saved at once. Mid-clip the recording torch follows it at once (MSGR-31.4-IOS).
     public func cycleFlash() {
         flash = flash.next
         save()
+        recordingFlashChanged()
     }
 
     /// Grid: toggles the rule-of-thirds overlay, saved at once.

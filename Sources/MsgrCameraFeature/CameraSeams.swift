@@ -87,6 +87,8 @@ public protocol CameraCapturing: Sendable {
     func startRecording(to url: URL, settings: CameraRecordingSettings, torch: Bool, audio: Bool) async throws
     /// Finishes the clip and returns its file: the one continuous file `startRecording` began, whatever was flipped.
     func stopRecording() async throws -> URL
+    /// Updates the torch of the clip recording now (Flash changed mid-clip); a no-op when nothing records.
+    func setRecordingTorch(_ on: Bool) async
     /// Stops the session.
     func stop() async
 }

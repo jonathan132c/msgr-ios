@@ -46,6 +46,16 @@
             }
         }
 
+        /// Flash changed mid-clip: relights (or darkens) the rear torch on the camera recording now. Nothing records,
+        /// nothing changes; `applyRecordingDevice` keeps a front camera dark.
+        public func setRecordingTorch(_ on: Bool) async {
+            try? await onQueue { [self] in
+                guard recorder != nil else { return }
+                wantsTorch = on
+                applyRecordingDevice()
+            }
+        }
+
         /// Adds the data outputs (and the microphone) under one configuration and starts the writer. Call only on
         /// `queue`; any failure removes what was added.
         private func beginRecording(

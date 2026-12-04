@@ -12,6 +12,8 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
         /// MSGR-31.4-IOS: a clip started (with the torch / audio it was asked for) and stopped.
         case startRecording(settings: CameraRecordingSettings, torch: Bool, audio: Bool)
         case stopRecording
+        /// A Flash change mid-clip relit (or darkened) the recording torch.
+        case recordingTorch(Bool)
         case stop
     }
 
@@ -122,6 +124,10 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
         try Data("clip".utf8).write(to: url)
         lock.withLock { clipURLs.append(url) }
         return url
+    }
+
+    func setRecordingTorch(_ on: Bool) async {
+        record(.recordingTorch(on))
     }
 
     func stop() async {

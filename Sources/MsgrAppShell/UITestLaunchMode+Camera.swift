@@ -100,6 +100,8 @@
             return url
         }
 
+        func setRecordingTorch(_: Bool) async {}
+
         func lenses(at position: CameraPosition) async -> [CameraLens] {
             position == .back ? backLenses : [.wide]
         }

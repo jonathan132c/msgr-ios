@@ -164,6 +164,7 @@ enum CameraWiring {
             throw CameraCaptureError.noClip
         }
 
+        func setRecordingTorch(_: Bool) async {}
         func stop() async {}
     }
 
