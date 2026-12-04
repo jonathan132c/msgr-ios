@@ -78,7 +78,12 @@ final class PrivacyPreferencesTests: XCTestCase {
     func testEverySensitiveScreenTheTicketNamesIsRegistered() {
         XCTAssertEqual(
             SensitiveScreen.allCases,
-            [.conversation, .chatList, .usernameQR, .deviceLinking, .recoveryKey, .call, .storyViewer, .storyComposer]
+            [
+                .conversation, .chatList, .usernameQR, .deviceLinking, .recoveryKey, .call, .storyViewer,
+                .storyComposer,
+                // MSGR-31.2-IOS: the camera viewfinder and its review of an unsent capture.
+                .camera, .cameraReview,
+            ]
         )
     }
 }

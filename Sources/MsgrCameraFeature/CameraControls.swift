@@ -1,0 +1,286 @@
+import MsgrDesign
+import SwiftUI
+#if os(iOS)
+    import PhotosUI
+#endif
+
+/// The top row (design/msgr/Camera.dc.html, `top: 54px`): Close (44 pt) on the left, then Flash (glyph + word) and
+/// Grid (44 pt) on the right, 8 pt apart, each on the translucent dark chip.
+struct CameraTopRow: View {
+    let model: CameraModel
+    let onClose: @MainActor () -> Void
+
+    var body: some View {
+        HStack(spacing: CameraStyle.topGap) {
+            Button(action: onClose) {
+                CameraIcon(systemName: "xmark", size: CameraStyle.closeIconSize)
+                    .frame(width: CameraStyle.buttonSize, height: CameraStyle.buttonSize)
+                    .cameraChip(chip)
+            }
+            .accessibilityLabel(CameraPresenter.closeLabel)
+            .accessibilityIdentifier("camera-close")
+            Spacer(minLength: 0)
+            Button(action: model.cycleFlash) {
+                HStack(spacing: CameraStyle.flashGap) {
+                    CameraIcon(systemName: "bolt", size: CameraStyle.toolIconSize)
+                    Text(CameraPresenter.flashWord(model.flash))
+                        .font(CameraStyle.flashFont)
+                        .frame(minWidth: CameraStyle.flashWordMinWidth, alignment: .leading)
+                }
+                .padding(.leading, CameraStyle.flashLeadingPadding)
+                .padding(.trailing, CameraStyle.flashTrailingPadding)
+                .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.buttonSize)
+                .cameraChip(chip)
+            }
+            .accessibilityLabel(CameraPresenter.flashLabel(model.flash))
+            .accessibilityHint(CameraPresenter.flashHint)
+            .accessibilityIdentifier("camera-flash")
+            Button(action: model.toggleGrid) {
+                CameraIcon(systemName: "grid", size: CameraStyle.toolIconSize)
+                    .frame(width: CameraStyle.buttonSize, height: CameraStyle.buttonSize)
+                    .cameraChip(chip)
+            }
+            .accessibilityLabel(CameraPresenter.gridLabel(showsGrid: model.showsGrid))
+            .accessibilityAddTraits(model.showsGrid ? .isSelected : [])
+            .accessibilityIdentifier("camera-grid")
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .foregroundStyle(CameraStyle.ink)
+    }
+
+    private var chip: RoundedRectangle {
+        RoundedRectangle(cornerRadius: CameraStyle.chipCornerRadius)
+    }
+}
+
+/// The status line (`role="status"`, 30 pt chip centred under the top row): the lock and "Nothing is saved until you
+/// send" while idle — a live region, so MSGR-31.4-IOS's recording state is announced as it changes. A failed capture
+/// says so here.
+struct CameraStatusLine: View {
+    let model: CameraModel
+
+    var body: some View {
+        HStack(spacing: CameraStyle.statusGap) {
+            CameraIcon(systemName: "lock", size: CameraStyle.statusIconSize)
+            Text(model.captureFailed ? CameraPresenter.captureFailed : CameraPresenter.idleStatus)
+                .font(CameraStyle.statusFont)
+                // Wraps at large Dynamic Type sizes instead of truncating the message.
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, CameraStyle.statusPadding)
+        .frame(minHeight: CameraStyle.statusHeight)
+        .background(CameraStyle.chipFill, in: Capsule())
+        .background(.ultraThinMaterial, in: Capsule())
+        .foregroundStyle(CameraStyle.ink)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("camera-status")
+    }
+}
+
+/// The zoom pills (`role="radiogroup"`): only the lenses the device has, the checked one white with dark ink. Each
+/// 32 pt pill is drawn inside a 44 pt hit target.
+struct CameraZoomPills: View {
+    let model: CameraModel
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(model.pills, id: \.self) { pill in
+                let selected = pill == model.selectedPill
+                Button {
+                    Task { await model.selectPill(pill) }
+                } label: {
+                    Text(pill.title)
+                        .font(CameraStyle.zoomFont)
+                        .foregroundStyle(CameraStyle.pillInk(selected: selected))
+                        .padding(.horizontal, CameraStyle.zoomPillPadding)
+                        .frame(minWidth: CameraStyle.zoomPillMinWidth, minHeight: CameraStyle.pillHeight)
+                        .cameraPressFill(CameraStyle.pillFill(selected: selected), in: Capsule())
+                        .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
+                .accessibilityLabel(pill.accessibilityLabel)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier(pill.identifier)
+            }
+        }
+        .padding(.horizontal, CameraStyle.zoomPadding)
+        .background(
+            RoundedRectangle(cornerRadius: CameraStyle.zoomCornerRadius)
+                .fill(CameraStyle.chipFill)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: CameraStyle.zoomCornerRadius))
+                .padding(.vertical, CameraStyle.zoomChipVerticalInset)
+        )
+    }
+}
+
+/// The control area (`height: 188px`): the Photo / Video switch, then the photo picker, the shutter and Flip, then the
+/// hint. `vertical` stacks the capture row top to bottom for the tablet's right-edge control area.
+struct CameraControlArea: View {
+    let model: CameraModel
+    let vertical: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: CameraStyle.modeGap) {
+                ForEach(CameraMode.allCases, id: \.self) { mode in
+                    modePill(mode)
+                }
+            }
+            .padding(.top, CameraStyle.modeTop)
+            let row = vertical ? AnyLayout(VStackLayout(spacing: CameraStyle.captureRowTop))
+                : AnyLayout(HStackLayout(spacing: 0))
+            row {
+                picker
+                if !vertical {
+                    Spacer(minLength: 0)
+                }
+                shutter
+                if !vertical {
+                    Spacer(minLength: 0)
+                }
+                flip
+            }
+            .padding(.horizontal, vertical ? 0 : CameraStyle.captureRowInset)
+            .padding(.top, CameraStyle.captureRowTop)
+            Text(CameraPresenter.photoHint)
+                .font(CameraStyle.hintFont)
+                .foregroundStyle(CameraStyle.hint)
+                .multilineTextAlignment(.center)
+                .padding(.top, CameraStyle.hintTop)
+                .accessibilityIdentifier("camera-hint")
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(CameraStyle.ink)
+    }
+
+    private func modePill(_ mode: CameraMode) -> some View {
+        let selected = model.mode == mode
+        return Button {
+            model.selectMode(mode)
+        } label: {
+            Text(CameraPresenter.modeTitle(mode).uppercased())
+                .font(CameraStyle.modeFont)
+                .tracking(CameraStyle.modeTracking)
+                .foregroundStyle(CameraStyle.pillInk(selected: selected))
+                .padding(.horizontal, CameraStyle.modePadding)
+                .frame(minHeight: CameraStyle.pillHeight)
+                .cameraPressFill(CameraStyle.pillFill(selected: selected), in: Capsule())
+                .frame(minWidth: CameraStyle.minHitTarget)
+                // The 44 pt target reaches into the row's top / bottom padding without taking layout height; the
+                // outset shape also sets the button's accessibility frame, which CameraUITests' AC9 case measures
+                // at ≥ 44 pt.
+                .contentShape(Rectangle().inset(by: -CameraStyle.pillHitOutset))
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .accessibilityLabel(CameraPresenter.modeTitle(mode))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("camera-mode-\(mode.rawValue)")
+    }
+
+    private var shutter: some View {
+        Button {
+            Task { await model.shutterTapped() }
+        } label: {
+            ZStack {
+                Circle().strokeBorder(CameraStyle.ink, lineWidth: CameraStyle.shutterRingWidth)
+                Circle()
+                    .fill(CameraStyle.shutterFill)
+                    .frame(width: CameraStyle.shutterInnerSize, height: CameraStyle.shutterInnerSize)
+                    .scaleEffect(model.isCapturing ? CameraStyle.shutterCapturingScale : 1)
+                    .animation(CameraStyle.shutterAnimation(reduceMotion: reduceMotion), value: model.isCapturing)
+            }
+            .frame(width: CameraStyle.shutterSize, height: CameraStyle.shutterSize)
+            .contentShape(Circle())
+        }
+        // The ring has no fill to grow: the press reads as the fill's shape change while the photo is taken.
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .disabled(model.isCapturing)
+        .accessibilityLabel(CameraPresenter.shutterLabel)
+        .accessibilityIdentifier("camera-shutter")
+    }
+
+    private var flip: some View {
+        Button {
+            Task { await model.flip() }
+        } label: {
+            CameraIcon(systemName: "arrow.triangle.2.circlepath", size: CameraStyle.flipIconSize)
+                .frame(width: CameraStyle.flipSize, height: CameraStyle.flipSize)
+                .cameraChip(Circle())
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .accessibilityLabel(CameraPresenter.flipLabel(position: model.position))
+        .accessibilityIdentifier("camera-flip")
+    }
+
+    private var picker: some View {
+        #if os(iOS)
+            CameraPhotoPicker(model: model)
+        #else
+            Button {} label: { CameraPickerTile() }
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
+                .accessibilityLabel(CameraPresenter.pickerLabel)
+                .accessibilityIdentifier("camera-picker")
+        #endif
+    }
+}
+
+/// A fixed-size glyph: the icons keep their size under Dynamic Type (the ticket), and are hidden from VoiceOver —
+/// each button carries its own label.
+struct CameraIcon: View {
+    let systemName: String
+    let size: CGFloat
+
+    var body: some View {
+        Image(systemName: systemName)
+            .resizable()
+            .scaledToFit()
+            .fontWeight(.semibold)
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The photo picker's tile (`52px`, a 2 pt 70 % white outline over the artboard's gradient).
+struct CameraPickerTile: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: CameraStyle.pickerCornerRadius)
+            .fill(CameraStyle.pickerFill)
+            .overlay(
+                RoundedRectangle(cornerRadius: CameraStyle.pickerCornerRadius)
+                    .strokeBorder(CameraStyle.pickerBorder, lineWidth: CameraStyle.pickerBorderWidth)
+            )
+            .frame(width: CameraStyle.pickerSize, height: CameraStyle.pickerSize)
+            .cameraPressFill(in: RoundedRectangle(cornerRadius: CameraStyle.pickerCornerRadius))
+    }
+}
+
+#if os(iOS)
+    /// Choose from your photos: the system's out-of-process PhotosPicker (images only). The picked photo's bytes go to
+    /// review through `CameraModel.picked` — the picker grants read access to that one item, never the library.
+    struct CameraPhotoPicker: View {
+        let model: CameraModel
+        @State private var item: PhotosPickerItem?
+
+        var body: some View {
+            PhotosPicker(selection: $item, matching: .images) {
+                CameraPickerTile()
+            }
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
+            .accessibilityLabel(CameraPresenter.pickerLabel)
+            .accessibilityIdentifier("camera-picker")
+            .onChange(of: item) { _, picked in
+                guard let picked else { return }
+                item = nil
+                Task {
+                    if let data = try? await picked.loadTransferable(type: Data.self) {
+                        await model.picked(data)
+                    }
+                }
+            }
+        }
+    }
+#endif

@@ -16,7 +16,8 @@ import SwiftUI
 ///
 /// Seams for later tickets: `onOpen` (a row tap; the conversation screen is MSGR-4.6-IOS), `onOpenRequests` (the
 /// requests screen), `onEditFolders` (the chip row's Edit folders button, which pushes the Chat folders screen,
-/// MSGR-4.18-IOS) and `onCamera` (no behavior is specified yet) default to no-ops.
+/// MSGR-4.18-IOS) and `onCamera` (the header's Camera button; the shell opens the camera sheet, MSGR-31.2-IOS) default
+/// to no-ops.
 ///
 /// MSGR-4.16-IOS (design/msgr/FolderMenu.dc.html): holding a USER folder chip for 0.5 s — or VoiceOver's
 /// "Folder options" action on it — opens `FolderChipMenu` below it. All and Unread have no options menu.
