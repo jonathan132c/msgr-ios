@@ -34,6 +34,8 @@ struct MainTabView: View {
     var callHistory: CallHistoryModel?
     var inAppBanner: InAppBannerModel?
     var stories: StoriesModel?
+    /// The camera's QR actions (MSGR-31.12-IOS, `AppEnvironment.makeCameraQR`); nil opens nothing from a chip.
+    var cameraQR: CameraQRActions?
     @State private var appearedConversation: String?
     @State private var selection: MsgrTab = .chats
     @State private var chatPath: [ChatsRoute] = []
@@ -59,6 +61,7 @@ struct MainTabView: View {
                     makeSecureBackups: makeSecureBackups,
                     callHistory: callHistory,
                     stories: stories,
+                    cameraQR: cameraQR,
                     // MSGR-25.1-IOS: the Settings tab's Appearance control drives the one app-wide model.
                     appearance: AppearanceSettingModel.shared,
                     onConversationVisibility: { id, visible in
@@ -217,13 +220,14 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         makeSecureBackups: SecureBackupsFactory? = nil,
         callHistory: CallHistoryModel? = nil,
         stories: StoriesModel? = nil,
+        cameraQR: CameraQRActions? = nil,
         appearance: AppearanceSettingModel? = nil,
         onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
     ) -> some View {
         switch self {
         case .chats:
             ChatsView(
-                model: chatList, makeConversation: makeConversation, path: chatPath,
+                model: chatList, makeConversation: makeConversation, path: chatPath, cameraQR: cameraQR,
                 onConversationVisibility: onConversationVisibility
             )
         case .calls: CallsView(model: callHistory)

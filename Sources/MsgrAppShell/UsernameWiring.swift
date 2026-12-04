@@ -63,7 +63,8 @@ extension AppEnvironment {
         return UsernameManager(client: MsgrClient(baseURL: baseURL, credential: credential))
     }
 
-    private static func makePasteboard() -> any UsernamePasteboard {
+    /// The system pasteboard (also the camera's Copy, MSGR-31.12-IOS); none on the macOS package build.
+    static func makePasteboard() -> any UsernamePasteboard {
         #if canImport(UIKit)
             SystemUsernamePasteboard()
         #else

@@ -16,17 +16,22 @@ public struct CameraScreenView: View {
     private let onClose: @MainActor () -> Void
     private let onOpenSettings: @MainActor () -> Void
     private let review: @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
+    private let onQRChip: @MainActor (CameraQRChip) -> Void
+    private let onQRCopy: @MainActor (String) -> Void
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
 
     /// `review` builds the review screen for a capture (`CameraReviewView` by default); its close action closes the
-    /// sheet.
+    /// sheet. MSGR-31.12-IOS: `onQRChip` is a msgr code chip's tap, `onQRCopy` a `.text` chip's Copy (both the shell's;
+    /// by default they do nothing).
     public init(
         model: CameraModel,
         preview: CameraPreviewSurface?,
         onClose: @escaping @MainActor () -> Void,
         onOpenSettings: @escaping @MainActor () -> Void,
+        onQRChip: @escaping @MainActor (CameraQRChip) -> Void = { _ in },
+        onQRCopy: @escaping @MainActor (String) -> Void = { _ in },
         review: @escaping @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
             = CameraScreenView.placeholderReview
     ) {
@@ -34,6 +39,8 @@ public struct CameraScreenView: View {
         self.preview = preview
         self.onClose = onClose
         self.onOpenSettings = onOpenSettings
+        self.onQRChip = onQRChip
+        self.onQRCopy = onQRCopy
         self.review = review
     }
 
@@ -116,6 +123,8 @@ public struct CameraScreenView: View {
                     // The chip's drawn bottom edge sits `zoomBottom` above the screen's (its hit row is taller).
                     .padding(.bottom, CameraStyle.zoomBottom - CameraStyle.zoomChipVerticalInset)
             }
+            qrChip(maxWidth: size.width)
+                .padding(.bottom, CameraStyle.qrChipBottom)
             CameraControlArea(model: model, vertical: false)
                 .frame(width: size.width, height: CameraStyle.controlAreaHeight)
                 .frame(maxHeight: .infinity, alignment: .bottom)
@@ -139,6 +148,8 @@ public struct CameraScreenView: View {
                         .frame(maxHeight: .infinity, alignment: .bottom)
                         .padding(.bottom, CameraStyle.edgeInset)
                 }
+                qrChip(maxWidth: sheetSize.width - CameraStyle.controlAreaHeight)
+                    .padding(.bottom, CameraStyle.qrChipTabletBottom)
             }
             CameraControlArea(model: model, vertical: true)
                 .frame(width: CameraStyle.controlAreaHeight)
@@ -147,6 +158,18 @@ public struct CameraScreenView: View {
         .background(CameraStyle.background)
         .clipShape(RoundedRectangle(cornerRadius: CameraStyle.viewfinderCornerRadius))
         .accessibilityIdentifier("camera-tablet-sheet")
+    }
+
+    /// MSGR-31.12-IOS: the chip for the last decoded QR code, centred above the zoom pills (no wider than the stage
+    /// minus its edge insets), while access is granted. Nothing is drawn without a code.
+    @ViewBuilder
+    private func qrChip(maxWidth: CGFloat) -> some View {
+        if model.permission == .authorized, let chip = model.qrChip {
+            CameraQRChipView(chip: chip, onOpen: onQRChip, onCopy: onQRCopy)
+                .frame(maxWidth: max(maxWidth - 2 * CameraStyle.edgeInset, 0))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        }
     }
 
     /// The viewfinder while access is granted; the denied message otherwise (never a black viewfinder).

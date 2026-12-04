@@ -78,7 +78,11 @@ enum CameraWiring {
         static let liveCapture = LiveCameraCapture()
     #endif
 
-    static func makeSession(arguments: [String] = ProcessInfo.processInfo.arguments) -> CameraSession {
+    /// MSGR-31.12-IOS: `qrClassifier` names the QR codes the session decodes (`CameraQRActions.classifier`).
+    static func makeSession(
+        arguments: [String] = ProcessInfo.processInfo.arguments,
+        qrClassifier: (any CameraQRClassifying)? = nil
+    ) -> CameraSession {
         let store = CameraCaptureStore()
         let settings = settingsStore(arguments: arguments)
         let review = CameraScreenView.sendReview(seams: sendSeams())
@@ -87,7 +91,8 @@ enum CameraWiring {
                 return CameraSession(
                     model: CameraModel(
                         capture: fixture.capture, authorization: fixture.authorization, settings: settings,
-                        store: store, captureKind: UITestCameraFixture.captureKind(arguments: arguments)
+                        store: store, qrClassifier: qrClassifier,
+                        captureKind: UITestCameraFixture.captureKind(arguments: arguments)
                     ),
                     preview: fixture.preview,
                     review: review
@@ -97,7 +102,8 @@ enum CameraWiring {
         #if os(iOS)
             return CameraSession(
                 model: CameraModel(
-                    capture: liveCapture, authorization: LiveCameraAuthorization(), settings: settings, store: store
+                    capture: liveCapture, authorization: LiveCameraAuthorization(), settings: settings, store: store,
+                    qrClassifier: qrClassifier
                 ),
                 preview: liveCapture.preview,
                 review: review
@@ -105,7 +111,8 @@ enum CameraWiring {
         #else
             return CameraSession(
                 model: CameraModel(
-                    capture: NoCameraCapture(), authorization: NoCameraAuthorization(), settings: settings, store: store
+                    capture: NoCameraCapture(), authorization: NoCameraAuthorization(), settings: settings,
+                    store: store, qrClassifier: qrClassifier
                 ),
                 preview: nil,
                 review: review
@@ -154,6 +161,11 @@ enum CameraWiring {
         }
 
         func stop() async {}
+
+        /// No camera, so no code is ever decoded: a stream that has already finished.
+        func qrCodes() -> AsyncStream<String> {
+            AsyncStream { $0.finish() }
+        }
     }
 
     struct NoCameraAuthorization: CameraAuthorizing {

@@ -1,0 +1,177 @@
+import Foundation
+@testable import MsgrCameraFeature
+import Observation
+import XCTest
+
+/// MSGR-31.12-IOS: QR codes decoded by the camera's frame source become ONE chip within 1 s of the frame, are
+/// classified once, are cleared by Flip / review / close, never arrive after an explicit close, and never touch the
+/// shutter.
+@MainActor
+final class CameraModelQRTests: XCTestCase {
+    private static let link = "msgr://link?address=abc&key=def"
+    private static let linkChip = CameraQRChip(kind: .deviceLink, label: "Link this desktop", code: link)
+
+    private var base: URL?
+
+    override func setUp() async throws {
+        base = try makeTemporaryBase()
+    }
+
+    override func tearDown() async throws {
+        if let base {
+            try? FileManager.default.removeItem(at: base)
+        }
+    }
+
+    private func model(
+        capture: RecordingCapture,
+        classifier: (any CameraQRClassifying)? = StubQRClassifier([link: linkChip]),
+        permission: CameraPermission = .authorized
+    ) throws -> CameraModel {
+        try CameraModel(
+            capture: capture,
+            authorization: StubAuthorization(permission, grants: false),
+            settings: nil,
+            store: CameraCaptureStore(base: XCTUnwrap(base)),
+            qrClassifier: classifier,
+            sleep: ManualSleeper().sleep
+        )
+    }
+
+    /// Runs `trigger` and waits — bounded by `timeout` — for the model's chip to change (its own observation signal).
+    private func untilChipChanges(
+        _ model: CameraModel,
+        timeout: TimeInterval = 1,
+        _ trigger: () -> Void
+    ) async {
+        let changed = expectation(description: "the QR chip changed")
+        withObservationTracking {
+            _ = model.qrChip
+        } onChange: {
+            changed.fulfill()
+        }
+        trigger()
+        await fulfillment(of: [changed], timeout: timeout)
+    }
+
+    // MARK: Arrival (AC1, unit twin)
+
+    /// A frame carrying a desktop link code shows "Link this desktop" within 1 s of the frame.
+    func testAMsgrCodeShowsItsChipWithinOneSecondOfTheFrame() async throws {
+        let capture = RecordingCapture()
+        let model = try model(capture: capture)
+        await model.open()
+        XCTAssertNil(model.qrChip, "a chip before any code was decoded")
+
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+
+        XCTAssertEqual(model.qrChip, Self.linkChip)
+        XCTAssertEqual(capture.qrStreamCount, 1, "not exactly one QR stream for one open")
+    }
+
+    /// Any other code shows its own text, as a `.text` chip (Copy only); no classifier at all does the same.
+    func testAnUnknownCodeShowsItsTextAsACopyOnlyChip() async throws {
+        let capture = RecordingCapture()
+        let model = try model(capture: capture, classifier: nil)
+        await model.open()
+
+        await untilChipChanges(model) { capture.emitQR("https://example.com/x") }
+
+        XCTAssertEqual(model.qrChip, .text("https://example.com/x"))
+        XCTAssertEqual(model.qrChip?.opens, false, "a non-msgr code's chip opens something")
+    }
+
+    /// The same code decoded on every frame is classified once; a new code replaces the chip.
+    func testTheSameCodeOnEveryFrameIsClassifiedOnce() async throws {
+        let capture = RecordingCapture()
+        let classifier = StubQRClassifier([Self.link: Self.linkChip])
+        let model = try model(capture: capture, classifier: classifier)
+        await model.open()
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+
+        await untilChipChanges(model) {
+            capture.emitQR(Self.link)
+            capture.emitQR(Self.link)
+            capture.emitQR("second")
+        }
+
+        XCTAssertEqual(classifier.classified, [Self.link, "second"])
+        XCTAssertEqual(model.qrChip, .text("second"))
+    }
+
+    // MARK: Stop vs clear
+
+    /// Close takes the chip down and stops detection: the reading task is gone, and a code arriving for that open
+    /// afterwards sets nothing.
+    func testCloseStopsDetectionAndALateCodeSetsNothing() async throws {
+        let capture = RecordingCapture()
+        let model = try model(capture: capture)
+        await model.open()
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+        let token = model.session
+
+        await model.close()
+
+        XCTAssertNil(model.qrChip, "close left the chip up")
+        XCTAssertNil(model.qrTask, "close left detection running")
+        await model.qrDetected("late", token: token)
+        XCTAssertNil(model.qrChip, "a code decoded after close showed a chip")
+    }
+
+    /// A classification still running when the camera closes sets nothing when it finishes.
+    func testAClassificationFinishingAfterCloseSetsNothing() async throws {
+        let gate = ManualSleeper()
+        let capture = RecordingCapture()
+        let model = try model(capture: capture, classifier: StubQRClassifier([Self.link: Self.linkChip], gate: gate))
+        await model.open()
+        let detecting = Task { await model.qrDetected(Self.link, token: model.session) }
+        await gate.untilSleeping()
+
+        await model.close()
+        gate.elapse()
+        await detecting.value
+
+        XCTAssertNil(model.qrChip)
+    }
+
+    /// Flip clears the chip (the code was in front of the other camera).
+    func testFlipClearsTheChip() async throws {
+        let capture = RecordingCapture()
+        let model = try model(capture: capture)
+        await model.open()
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+
+        await model.flip()
+
+        XCTAssertNil(model.qrChip)
+    }
+
+    // MARK: AC5 (unit twin): the shutter works while the chip shows
+
+    /// With the chip up, the shutter still takes a photo and opens review; review takes the chip down.
+    func testTheShutterTakesAPhotoWhileTheChipShows() async throws {
+        let capture = RecordingCapture()
+        let model = try model(capture: capture)
+        await model.open()
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+
+        await model.shutterTapped()
+
+        XCTAssertTrue(capture.calls.contains(.capture(.auto)), "the shutter took no photo with the chip up")
+        XCTAssertNotNil(model.review, "review did not open with the chip up")
+        XCTAssertNil(model.qrChip, "the chip stayed over review")
+        await model.qrDetected(Self.link, token: model.session)
+        XCTAssertNil(model.qrChip, "a code showed a chip over review")
+    }
+
+    /// Denied access never asks the device for codes.
+    func testADeniedCameraReadsNoCodes() async throws {
+        let capture = RecordingCapture()
+        let model = try model(capture: capture, permission: .denied)
+
+        await model.open()
+
+        XCTAssertEqual(capture.qrStreamCount, 0)
+        XCTAssertNil(model.qrTask)
+    }
+}

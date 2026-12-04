@@ -90,6 +90,31 @@ public enum CameraStyle {
         selected ? MsgrColor.cameraPillSelectedInk : MsgrColor.cameraInk
     }
 
+    // MARK: QR chip (MSGR-31.12-IOS)
+
+    /// The QR chip: the camera's translucent dark chip with white ink (the ticket; the artboard does not draw it).
+    public static let qrChipFill = MsgrColor.cameraChip
+    public static let qrChipInk = MsgrColor.cameraInk
+    public static let qrChipHeight = MsgrMetric.cameraQRChipHeight
+    public static let qrChipCornerRadius = MsgrMetric.cameraQRChipCornerRadius
+    public static let qrChipTextSize = MsgrMetric.cameraQRChipTextSize
+    public static let qrChipPadding = MsgrMetric.cameraQRChipPadding
+    public static let qrChipGap = MsgrMetric.cameraQRChipGap
+    /// The zoom chip's drawn height: its 32 pt pills inside 4 pt padding (40 pt).
+    public static let zoomChipHeight = MsgrMetric.cameraPillHeight + 2 * MsgrMetric.cameraZoomPadding
+
+    /// The QR chip's bottom edge above the bottom of the screen on a phone: the zoom chip's top (`zoomBottom` plus its
+    /// drawn height) plus `qrChipGap`, so it sits centred ABOVE the zoom pills, never over them.
+    public static let qrChipBottom = zoomBottom + zoomChipHeight + qrChipGap
+
+    /// The same distance above the viewfinder's bottom in the tablet sheet, whose zoom hit row sits `edgeInset` up.
+    public static let qrChipTabletBottom = edgeInset + zoomChipVerticalInset + zoomChipHeight + qrChipGap
+
+    /// The QR chip's text: Hanken 600 at 13 pt, fixed inside its 44 pt chip like the other chips' words.
+    static var qrChipFont: Font {
+        .custom(MsgrFont.bodySemiBold, fixedSize: MsgrMetric.cameraQRChipTextSize)
+    }
+
     // MARK: Control area
 
     public static let modeTop = MsgrMetric.cameraModeTop

@@ -277,12 +277,18 @@ public actor GroupManager {
     /// `groupKey` or group text for an unknown group creates one), so it is reset — no key, the joined revision, only
     /// this account on the roster, every sender key forgotten — and the server's roster is fetched (best effort), so
     /// the real admin's `groupKey` is the one that applies.
+    ///
+    /// MSGR-31.12-IOS: a 410 is `.inviteExpired` (the link was reset or turned off), so a preview can say so; nothing
+    /// is stored for it.
     public func join(linkId: String) async throws(GroupFailure) -> GroupJoinOutcome {
         let own = try ownAci()
         let joined: JoinGroupResponse
         do throws(MsgrAPIError) {
             joined = try await client.joinGroup(linkId: linkId.lowercased())
         } catch {
+            if case .http(status: 410, body: _) = error {
+                throw .inviteExpired
+            }
             throw Self.failure(error)
         }
         let pending = joined.role == GroupRole.pending.rawValue
