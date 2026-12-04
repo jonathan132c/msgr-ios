@@ -43,6 +43,7 @@ struct AccentRender {
         window.contentView = host
         host.layoutSubtreeIfNeeded()
         host.display()
+        _ = try XCTUnwrap(host.bounds.isEmpty ? nil : host.bounds, "the view did not draw")
         let bitmap = try XCTUnwrap(
             NSBitmapImageRep(
                 bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
@@ -143,10 +144,10 @@ struct AccentRender {
     }
 }
 
-/// MSGR-27.17-IOS: a render window whose backing scale is `AccentRender.scale` whatever screen the host has. AppKit
-/// aligns layout and rasterizes to the WINDOW's backing scale, not SwiftUI's `displayScale`: overriding this to 1 on
-/// the Retina dev host reproduced the display-less CI VM's profile seal fill exactly (x 322.5, w 26, h 27 against a
-/// 28pt reference), and pinning it to 2 draws the same pixels on both.
+/// MSGR-27.17-IOS: a render window whose backing scale is `AccentRender.renderScale` whatever screen the host has.
+/// AppKit aligns layout and rasterizes to the WINDOW's backing scale, not SwiftUI's `displayScale`: overriding this to
+/// 1 on the Retina dev host reproduced the display-less CI VM's profile seal fill exactly (x 322.5, w 26, h 27 against
+/// a 28pt reference), and pinning it to 2 draws the same pixels on both.
 final class ScaledRenderWindow: NSWindow {
     override var backingScaleFactor: CGFloat {
         AccentRender.renderScale
