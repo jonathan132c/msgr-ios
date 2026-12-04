@@ -54,6 +54,10 @@ public struct CameraScreenView: View {
             }
         }
         .environment(\.colorScheme, .dark)
+        // The environment above darkens only SwiftUI's content; the status bar and the presentation behind the
+        // secure container take the presentation's trait collection, set dark here in either system appearance, as
+        // the call screen and the story viewer do.
+        .preferredColorScheme(.dark)
         .task { await model.open() }
     }
 
