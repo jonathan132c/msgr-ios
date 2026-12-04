@@ -25,20 +25,24 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
     private let photo: Data?
     private let lensGate: ManualSleeper?
     private let recordingFails: Bool
+    private let firstFrameArrives: Bool
 
     /// `photo` nil makes every capture throw; `lensGate` holds each `lenses` call until the test elapses it;
     /// `recordingFails` makes every clip's stop throw, leaving the partly written file behind (as a writer that failed
-    /// to finish does).
+    /// to finish does); `firstFrameArrives` false is a clip stopped before the device delivered any frame — its stop
+    /// throws `.noClip` and writes nothing more, as `MovieRecorder.finish` does for a writer that never started.
     init(
         backLenses: [CameraLens] = [.ultraWide, .wide, .telephoto],
         photo: Data? = Data([0xFF, 0xD8, 0x01, 0x02]),
         lensGate: ManualSleeper? = nil,
-        recordingFails: Bool = false
+        recordingFails: Bool = false,
+        firstFrameArrives: Bool = true
     ) {
         self.backLenses = backLenses
         self.photo = photo
         self.lensGate = lensGate
         self.recordingFails = recordingFails
+        self.firstFrameArrives = firstFrameArrives
     }
 
     /// Every file a clip was finished into (one per started clip, however often the camera flipped).
@@ -108,19 +112,20 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
     func startRecording(to url: URL, settings: CameraRecordingSettings, torch: Bool, audio: Bool) async throws {
         record(.startRecording(settings: settings, torch: torch, audio: audio))
         lock.withLock { clipURL = url }
-        if recordingFails {
+        if recordingFails || !firstFrameArrives {
             try Data("partial".utf8).write(to: url)
         }
     }
 
-    /// Writes the clip's placeholder bytes into the file `startRecording` was given and returns it.
+    /// Writes the clip's placeholder bytes into the file `startRecording` was given and returns it (throws `.noClip`
+    /// for a failing writer or a clip that never got a frame).
     func stopRecording() async throws -> URL {
         record(.stopRecording)
         let url = lock.withLock { () -> URL? in
             defer { clipURL = nil }
             return clipURL
         }
-        guard let url, !recordingFails else { throw CameraCaptureError.noClip }
+        guard let url, !recordingFails, firstFrameArrives else { throw CameraCaptureError.noClip }
         try Data("clip".utf8).write(to: url)
         lock.withLock { clipURLs.append(url) }
         return url

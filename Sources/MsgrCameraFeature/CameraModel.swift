@@ -165,7 +165,7 @@ public final class CameraModel {
         isOpen = false
         session += 1
         stopObservingInterruptions()
-        // A clip still recording is finished and then deleted with the rest (closing discards every capture).
+        // A clip still recording is stopped and deleted with the rest (closing discards every capture).
         await abandonRecording()
         // The session stops before the off-main delete, so a reopen while the delete runs is never stopped by this
         // (earlier) close.

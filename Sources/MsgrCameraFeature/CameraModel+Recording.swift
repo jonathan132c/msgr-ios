@@ -98,6 +98,12 @@ extension CameraModel {
             recordingPhase = .idle
             return
         }
+        if stopRequested {
+            // The hold ended while the clip was starting (the first clip's microphone prompt cancels the touch): it has
+            // no meaningful clip — on a device no frame has arrived yet — so it is cancelled silently.
+            await cancelRecording(file: reserved)
+            return
+        }
         recordingFile = reserved
         recordingPhase = .recording
         recordingElapsed = 0
@@ -106,12 +112,9 @@ extension CameraModel {
         isRecording = true
         announce(CameraPresenter.recordingStarted)
         startClock()
-        if stopRequested {
-            await stopRecording()
-        }
     }
 
-    /// Stops the clip (or, while it is still starting, stops it as soon as it started) and waits for review.
+    /// Stops the clip and waits for review (while it is still starting, cancels it silently as soon as it started).
     func stopRecording() async {
         await beginStop()?.value
     }
@@ -146,14 +149,35 @@ extension CameraModel {
         return task
     }
 
-    /// The sheet is closing: a clip recording is finished (and then discarded with the rest).
+    /// The sheet is closing: a recording clip is stopped and deleted at once — never adopted, never announced; a clip
+    /// already stopping is discarded by its own finish (the session changed); a starting one by `startRecording`.
     func abandonRecording() async {
         switch recordingPhase {
-        case .recording, .stopping:
-            await stopRecording()
+        case .recording:
+            recordingPhase = .stopping
+            recordingTask?.cancel()
+            recordingTask = nil
+            let file = recordingFile
+            recordingFile = nil
+            isRecording = false
+            isRecordingHeld = false
+            await cancelRecording(file: file)
+        case .stopping:
+            await recordingStopTask?.value
         case .idle, .starting:
             break
         }
+    }
+
+    /// Stops the device's clip and deletes its file with no review, no failure line and no announcement, then
+    /// returns the controller to idle.
+    private func cancelRecording(file: URL?) async {
+        _ = try? await capture.stopRecording()
+        await Self.remove(file)
+        recordingPhase = .idle
+        stopRequested = false
+        recordingElapsed = 0
+        recordsWithoutSound = false
     }
 
     /// Asks the device for the finished file, keeps it in the store and opens review — unless the sheet closed, which
