@@ -61,6 +61,8 @@ public struct CameraReviewView: View {
             .padding(.top, CameraStyle.topOffset)
         }
         .ignoresSafeArea()
+        // A swipe down closes the sheet here too, as on the viewfinder (MSGR-11.216-IOS: review had no swipe).
+        .cameraDismissSwipe(onClose)
         .task(id: capture.fileURL) {
             image = await CameraReviewImage.decodeOffMain(capture.data)
         }

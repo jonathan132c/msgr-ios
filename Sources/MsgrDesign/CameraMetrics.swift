@@ -97,6 +97,9 @@ public extension MsgrMetric {
     /// Flip camera (`width: 52px; height: 52px; border-radius: 26px`) and its glyph (`width="24"`).
     static let cameraFlipSize: CGFloat = 52
     static let cameraFlipIconSize: CGFloat = 24
+    /// The shutter's and Flip's opacity while camera access is denied (MSGR-11.216-IOS; derived — the artboard draws
+    /// no denied state, so the controls dim to well under half their ink).
+    static let cameraDisabledOpacity: CGFloat = 0.38
     /// The hint's distance below the capture row (`margin: 14px 0 0 0`) and its size (`font-size: 12px`).
     static let cameraHintTop: CGFloat = 14
     static let cameraHintTextSize: CGFloat = 12

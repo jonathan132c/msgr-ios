@@ -38,6 +38,16 @@
         private var input: AVCaptureDeviceInput?
         private var position: CameraPosition = .back
         private var inFlight: [Int64: PhotoDelegate] = [:]
+        /// Each position's built-in cameras, discovered ONCE per process (MSGR-11.216-IOS: every open, warm ones too,
+        /// ran two `DiscoverySession` queries before `startRunning`). A phone's built-in cameras never change while the
+        /// app runs, and this object lives for the whole process.
+        private var discovered: [CameraPosition: [AVCaptureDevice]] = [:]
+
+        /// Every device type `lenses(at:)` and `captureDevice(at:)` read, so one query answers both.
+        private static let discoveryTypes: [AVCaptureDevice.DeviceType] = [
+            .builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera,
+            .builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera,
+        ]
 
         public init() {}
 
@@ -47,23 +57,21 @@
         }
 
         public func lenses(at position: CameraPosition) async -> [CameraLens] {
-            AVCaptureDevice.DiscoverySession(
-                deviceTypes: [.builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera],
-                mediaType: .video,
-                position: position.capturePosition
-            ).devices.compactMap { device in
-                switch device.deviceType {
-                case .builtInUltraWideCamera: .ultraWide
-                case .builtInWideAngleCamera: .wide
-                case .builtInTelephotoCamera: .telephoto
-                default: nil
+            await (try? onQueue { [self] in
+                devices(at: position).compactMap { device -> CameraLens? in
+                    switch device.deviceType {
+                    case .builtInUltraWideCamera: .ultraWide
+                    case .builtInWideAngleCamera: .wide
+                    case .builtInTelephotoCamera: .telephoto
+                    default: nil
+                    }
                 }
-            }
+            }) ?? []
         }
 
         public func configure(_ configuration: CameraConfiguration) async throws {
             try await onQueue { [self] in
-                let device = try Self.device(at: configuration.position)
+                let device = try captureDevice(at: configuration.position)
                 if input?.device.uniqueID != device.uniqueID {
                     session.beginConfiguration()
                     defer { session.commitConfiguration() }
@@ -150,14 +158,25 @@
             queue.async { [self] in inFlight[id] = nil }
         }
 
-        /// The rear camera's best virtual device (so the zoom crosses lenses smoothly), or the front wide camera.
-        private static func device(at position: CameraPosition) throws -> AVCaptureDevice {
+        /// `position`'s built-in cameras: the cached discovery, queried on the first call only. Call only on `queue`.
+        private func devices(at position: CameraPosition) -> [AVCaptureDevice] {
+            if let cached = discovered[position] {
+                return cached
+            }
+            let found = AVCaptureDevice.DiscoverySession(
+                deviceTypes: Self.discoveryTypes, mediaType: .video, position: position.capturePosition
+            ).devices
+            discovered[position] = found
+            return found
+        }
+
+        /// The rear camera's best virtual device (so the zoom crosses lenses smoothly), or the front wide camera. Call
+        /// only on `queue`.
+        private func captureDevice(at position: CameraPosition) throws -> AVCaptureDevice {
             let types: [AVCaptureDevice.DeviceType] = position == .back
                 ? [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
                 : [.builtInWideAngleCamera]
-            let found = AVCaptureDevice.DiscoverySession(
-                deviceTypes: types, mediaType: .video, position: position.capturePosition
-            ).devices
+            let found = devices(at: position)
             for type in types {
                 if let device = found.first(where: { $0.deviceType == type }) {
                     return device

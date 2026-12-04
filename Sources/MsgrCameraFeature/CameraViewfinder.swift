@@ -27,16 +27,17 @@ struct CameraViewfinder: View {
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
                 RadialGradient(
-                    colors: CameraStyle.sceneStops,
+                    stops: CameraStyle.sceneStops,
                     center: UnitPoint(x: 0.3, y: 0.2),
                     startRadius: 0,
                     endRadius: max(proxy.size.width, proxy.size.height)
                 )
                 preview?.view()
                 if model.showsGrid {
+                    // Decorative: hidden from VoiceOver (MSGR-11.216-IOS — it was a viewfinder-sized "Grid"
+                    // element); the Grid toggle carries the name and the selected state.
                     CameraGridOverlay()
-                        .accessibilityLabel(CameraPresenter.gridOverlayLabel)
-                        .accessibilityIdentifier("camera-grid-overlay")
+                        .accessibilityHidden(true)
                 }
                 if let focus = model.focus {
                     RoundedRectangle(cornerRadius: CameraStyle.focusCornerRadius)
@@ -93,7 +94,6 @@ struct CameraGridOverlay: View {
             .stroke(CameraStyle.gridLine, lineWidth: CameraStyle.gridLineWidth)
         }
         .allowsHitTesting(false)
-        .accessibilityElement()
     }
 }
 
@@ -141,5 +141,18 @@ extension View {
 
     func cameraPressFill(_ fill: (any ShapeStyle)? = nil, in shape: some InsettableShape) -> some View {
         modifier(CameraPressFill(fill: fill, shape: shape))
+    }
+
+    /// The swipe down that closes the camera sheet (`CameraStyle.isDismissSwipe`), shared by the viewfinder and review
+    /// (MSGR-11.216-IOS). Applied INSIDE each screen's `msgrSensitiveScreen` host — that host is its own UIKit hosting
+    /// controller, so a gesture outside it never sees the screen's touches. Simultaneous, so buttons keep working.
+    func cameraDismissSwipe(_ close: @escaping @MainActor () -> Void) -> some View {
+        simultaneousGesture(
+            DragGesture(minimumDistance: CameraStyle.minHitTarget).onEnded { drag in
+                if CameraStyle.isDismissSwipe(drag.translation) {
+                    close()
+                }
+            }
+        )
     }
 }

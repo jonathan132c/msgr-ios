@@ -28,14 +28,31 @@ public enum CameraPresenter {
 
     // MARK: Viewfinder
 
-    /// The rule-of-thirds overlay and the focus square, as VoiceOver names them.
-    public static let gridOverlayLabel = "Grid"
+    /// The focus square, as VoiceOver names it. The rule-of-thirds overlay is decorative and hidden from VoiceOver; the
+    /// Grid toggle carries its name and selected state (MSGR-11.216-IOS).
     public static let focusLabel = "Focus"
 
     // MARK: Status line
 
-    /// The idle status line under the top row (an accessibility live region; MSGR-31.4-IOS adds recording).
+    /// The idle status line under the top row (announced as it changes; MSGR-31.4-IOS adds recording).
     public static let idleStatus = "Nothing is saved until you send"
+
+    /// The status line's text: the failure while a capture failure shows, the idle line otherwise.
+    public static func status(captureFailed: Bool) -> String {
+        captureFailed ? Self.captureFailed : idleStatus
+    }
+
+    /// Whether the privacy lock is drawn beside the status text: only beside the idle "Nothing is saved" line, never
+    /// beside an error (MSGR-11.216-IOS).
+    public static func showsPrivacyLock(captureFailed: Bool) -> Bool {
+        !captureFailed
+    }
+
+    /// What VoiceOver is told when the status line's text goes from `previous` to `current`: the new text, or nil when
+    /// nothing changed (the line's stand-in for a `role="status"` live region, MSGR-11.216-IOS).
+    public static func statusAnnouncement(from previous: String, to current: String) -> String? {
+        previous == current ? nil : current
+    }
 
     // MARK: Control area
 
