@@ -1,5 +1,6 @@
 import Foundation
 import MsgrCameraFeature
+import SwiftUI
 
 /// The production flash / grid store (MSGR-31.2-IOS): two values in the app's standard defaults, per device. They are
 /// display choices, never a credential or message content, so — like the Appearance choice (`DefaultsAppearanceMemo`)
@@ -60,6 +61,9 @@ struct CameraSession: Identifiable {
     let id = UUID()
     let model: CameraModel
     let preview: CameraPreviewSurface?
+    /// The review slot: MSGR-31.14-IOS's review-and-send screen over this launch's send seams.
+    var review: @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
+        = CameraScreenView.placeholderReview
 }
 
 /// The camera's composition (MSGR-31.2-IOS): the chat list's Camera button builds one `CameraSession` here. Production
@@ -77,13 +81,16 @@ enum CameraWiring {
     static func makeSession(arguments: [String] = ProcessInfo.processInfo.arguments) -> CameraSession {
         let store = CameraCaptureStore()
         let settings = settingsStore(arguments: arguments)
+        let review = CameraScreenView.sendReview(seams: sendSeams())
         #if DEBUG
             if let fixture = UITestCameraFixture.requested(arguments: arguments) {
                 return CameraSession(
                     model: CameraModel(
-                        capture: fixture.capture, authorization: fixture.authorization, settings: settings, store: store
+                        capture: fixture.capture, authorization: fixture.authorization, settings: settings,
+                        store: store, captureKind: UITestCameraFixture.captureKind(arguments: arguments)
                     ),
-                    preview: fixture.preview
+                    preview: fixture.preview,
+                    review: review
                 )
             }
         #endif
@@ -92,14 +99,16 @@ enum CameraWiring {
                 model: CameraModel(
                     capture: liveCapture, authorization: LiveCameraAuthorization(), settings: settings, store: store
                 ),
-                preview: liveCapture.preview
+                preview: liveCapture.preview,
+                review: review
             )
         #else
             return CameraSession(
                 model: CameraModel(
                     capture: NoCameraCapture(), authorization: NoCameraAuthorization(), settings: settings, store: store
                 ),
-                preview: nil
+                preview: nil,
+                review: review
             )
         #endif
     }

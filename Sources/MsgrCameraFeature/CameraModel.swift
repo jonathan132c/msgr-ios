@@ -42,6 +42,9 @@ public final class CameraModel {
     @ObservationIgnored private let settings: (any CameraSettingsStoring)?
     @ObservationIgnored let store: CameraCaptureStore
     @ObservationIgnored let sleep: @Sendable (Duration) async -> Void
+    /// What a shutter capture is: a photo until MSGR-31.4-IOS records video (a DEBUG fixture may script a clip,
+    /// MSGR-31.14-IOS).
+    @ObservationIgnored let captureKind: CameraCaptureKind
     @ObservationIgnored var focusTask: Task<Void, Never>?
     /// The one zoom write in flight: each new zoom replaces it and runs after it, so the device ends on the last
     /// factor.
@@ -55,6 +58,8 @@ public final class CameraModel {
     /// Bumped by every open and close, so an `open()` resuming after a close (or a reopen) configures nothing.
     @ObservationIgnored private var session = 0
     @ObservationIgnored private var isWriting = false
+    /// The capture files handed to a send (`handOffReview`); closing the sheet never deletes them.
+    @ObservationIgnored private var handedOff: Set<URL> = []
 
     /// `settings` nil keeps the choices for this session only; `sleep` is the focus square's clock (tests inject one).
     public init(
@@ -62,9 +67,11 @@ public final class CameraModel {
         authorization: any CameraAuthorizing,
         settings: (any CameraSettingsStoring)?,
         store: CameraCaptureStore,
-        sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        captureKind: CameraCaptureKind = .photo
     ) {
         self.capture = capture
+        self.captureKind = captureKind
         self.authorization = authorization
         self.settings = settings
         self.store = store
@@ -122,12 +129,20 @@ public final class CameraModel {
             await capture.stop()
         }
         let store = store
+        let kept = handedOff
         await Task.detached {
-            if let discarded {
+            if let discarded, !kept.contains(discarded.fileURL) {
                 store.discard(discarded)
             }
-            store.discardAll()
+            store.discardAll(keeping: kept)
         }.value
+    }
+
+    /// Send (MSGR-31.14-IOS): the capture under review now belongs to the send, which deletes its file once the send
+    /// finished and keeps it when the upload failed — so the close that follows Send never deletes it.
+    public func handOffReview() {
+        guard let review else { return }
+        handedOff.insert(review.fileURL)
     }
 
     // MARK: Controls
@@ -265,7 +280,8 @@ public final class CameraModel {
         defer { isWriting = false }
         let token = session
         let store = store
-        let written = try await Task.detached { try store.write(bytes) }.value
+        let kind = captureKind
+        let written = try await Task.detached { try store.write(bytes, kind: kind) }.value
         guard isCurrent(token) else {
             await Task.detached { store.discard(written) }.value
             return

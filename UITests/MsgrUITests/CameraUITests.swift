@@ -47,7 +47,8 @@ final class CameraUITests: XCTestCase {
         XCTAssertFalse(app.buttons["camera-flip"].isEnabled, "a denied camera drew an enabled Flip")
     }
 
-    /// MSGR-11.216-IOS: a swipe down closes the sheet while review is showing, as it does on the viewfinder.
+    /// MSGR-11.216-IOS: a swipe down closes the sheet while review is showing, as it does on the viewfinder — since
+    /// MSGR-31.14-IOS only after "Discard photo?" is answered Discard.
     @MainActor
     func testSwipeDownOnReviewClosesTheCamera() {
         let app = Self.openCamera(fixture: "fixture")
@@ -58,6 +59,9 @@ final class CameraUITests: XCTestCase {
         XCTAssertTrue(image.waitForExistence(timeout: UIWait.standard), "the review never opened")
 
         Self.swipeDown(on: image)
+        let discard = app.buttons["Discard"]
+        XCTAssertTrue(discard.waitForExistence(timeout: UIWait.standard), "a swipe down did not ask to discard")
+        discard.tap()
 
         XCTAssertTrue(
             app.buttons["chats-camera"].waitForExistence(timeout: UIWait.standard),
@@ -111,8 +115,8 @@ final class CameraUITests: XCTestCase {
 
     // MARK: AC4
 
-    /// The shutter in Photo mode opens review holding the fixture device's photo (its 30 × 40 size), with Back and
-    /// Close; Back returns to the camera.
+    /// The shutter in Photo mode opens review holding the fixture device's photo (its 30 × 40 size), with Back
+    /// ("Retake", MSGR-31.14-IOS) and Close; Back returns to the camera.
     @MainActor
     func testShutterOpensReviewWithTheCapture() {
         let app = Self.openCamera(fixture: "fixture")
@@ -126,7 +130,7 @@ final class CameraUITests: XCTestCase {
         XCTAssertEqual(image.value as? String, "30×40", "the review does not hold the captured image")
         XCTAssertTrue(app.buttons["camera-review-close"].exists)
         let back = app.buttons["camera-review-back"]
-        XCTAssertEqual(back.label, "Back")
+        XCTAssertEqual(back.label, "Retake")
         back.tap()
         XCTAssertTrue(app.buttons["camera-shutter"].waitForExistence(timeout: UIWait.standard), "Back did not return")
         XCTAssertFalse(Self.element("camera-review-image", in: app).exists)

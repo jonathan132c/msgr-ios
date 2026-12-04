@@ -45,6 +45,9 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// "<First> and <First> are typing" / "N people are typing" for a group. It replaces the preview line; nil while
     /// nobody types or the row never shows typing (muted, blocked, note to self).
     public internal(set) var typingText: String?
+    /// The tick drawn before the preview when this account sent the newest message (MSGR-31.14-IOS): `sending` while
+    /// the row is pending, so a chat a send just moved to the top shows it; nil for an incoming or absent message.
+    public internal(set) var tick: ChatListTick?
 
     /// Whether the row shows the unread treatment (accent time, badge).
     public var isUnread: Bool {
@@ -104,7 +107,7 @@ public struct ChatRowPresenter: Sendable {
         if entry.unreadCount > 0 {
             label += ", \(entry.unreadCount) unread"
         }
-        return ChatRow(
+        var row = ChatRow(
             id: entry.id,
             name: name,
             initials: Self.initials(for: name),
@@ -118,6 +121,28 @@ public struct ChatRowPresenter: Sendable {
             isVerified: entry.kind == .direct && entry.isVerified,
             avatar: entry.kind == .direct ? entry.avatar : nil
         )
+        row.tick = entry.outgoingTick
+        return row
+    }
+
+    /// The tick's glyph (MSGR-31.14-IOS): a clock while sending, then one check, a ringed check, a filled ring.
+    public static func tickSymbol(_ tick: ChatListTick) -> String {
+        switch tick {
+        case .sending: "clock"
+        case .sent: "checkmark"
+        case .delivered: "checkmark.circle"
+        case .read: "checkmark.circle.fill"
+        }
+    }
+
+    /// What VoiceOver reads for the tick, after the row's name and time.
+    public static func tickLabel(_ tick: ChatListTick) -> String {
+        switch tick {
+        case .sending: "Sending"
+        case .sent: "Sent"
+        case .delivered: "Delivered"
+        case .read: "Read"
+        }
     }
 
     /// What VoiceOver reads for a row's profile picture (MSGR-2.15-IOS).
@@ -141,6 +166,9 @@ public struct ChatRowPresenter: Sendable {
         }
         if row.isVerified {
             label += ", safety number verified"
+        }
+        if let tick = row.tick {
+            label += ", \(tickLabel(tick))"
         }
         return row.typingText.map { "\(label), \($0)" } ?? label
     }

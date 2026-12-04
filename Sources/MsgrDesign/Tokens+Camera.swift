@@ -36,4 +36,13 @@ public extension MsgrColor {
     ]
     /// The front camera's full-screen screen flash (MSGR-31.2-IOS: "a full-screen white screen flash").
     static let cameraScreenFlash = Color(hex: 0xFFFFFF)
+
+    // MARK: Review and send (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html)
+
+    /// The "Add a message…" field's fill over the capture (`background: rgba(0,0,0,.45)`).
+    static let cameraSendMessageField = Color(hex: 0x000000).opacity(0.45)
+    /// The message field's placeholder and typed text (`color: rgba(255,255,255,.7)`).
+    static let cameraSendMessageInk = Color(hex: 0xFFFFFF).opacity(0.7)
+    /// An unchecked recipient box's outline (`border: 2px solid var(--line-strong)`: dark `#4A565B`, light `#A9B2AC`).
+    static let cameraSendCheckboxRing = Color(lightHex: 0xA9B2AC, darkHex: 0x4A565B)
 }

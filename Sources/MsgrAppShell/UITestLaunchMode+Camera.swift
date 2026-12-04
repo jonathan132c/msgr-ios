@@ -43,6 +43,17 @@
             }
         }
 
+        /// MSGR-31.14-IOS: `-msgr-ui-test-camera-capture video` makes the fixture's shutter capture a clip, so the
+        /// review shows its muted looping player and asks "Discard video?" (no live recording until MSGR-31.4-IOS).
+        static let captureArgument = "-msgr-ui-test-camera-capture"
+
+        static func captureKind(arguments: [String] = ProcessInfo.processInfo.arguments) -> CameraCaptureKind {
+            guard let index = arguments.firstIndex(of: captureArgument), arguments.indices.contains(index + 1),
+                  let kind = CameraCaptureKind(rawValue: arguments[index + 1])
+            else { return .photo }
+            return kind
+        }
+
         private static func granted(lenses: [CameraLens]) -> UITestCameraFixture {
             UITestCameraFixture(
                 capture: FixtureCameraCapture(backLenses: lenses),

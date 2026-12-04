@@ -65,6 +65,17 @@ public extension MessageStore {
         }
     }
 
+    /// MSGR-31.14-IOS: an outgoing file stored before its upload (a camera send writes every picked chat's row first)
+    /// now names the object-store id the upload minted. Only a row with no id yet is changed.
+    func setUploadedRemoteID(messageID: String, position: Int, remoteID: String) throws(MsgrStorageError) {
+        try write { db in
+            try db.execute(
+                sql: "UPDATE attachments SET remote_id = ? WHERE message_id = ? AND position = ? AND remote_id IS NULL",
+                arguments: [remoteID, messageID, position]
+            )
+        }
+    }
+
     /// The download's digest or tag did not verify: the row becomes `failed` and its transport key is dropped.
     func markFailed(messageID: String, position: Int) throws(MsgrStorageError) {
         try write { db in

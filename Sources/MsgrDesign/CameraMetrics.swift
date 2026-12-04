@@ -117,6 +117,62 @@ public extension MsgrMetric {
     /// the artboard has no gesture values).
     static let cameraDismissSwipeDistance: CGFloat = 120
 
+    // MARK: Review and send (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html)
+
+    /// The Send to sheet (`height: 330px; border-radius: 26px 26px 0 0`); the capture fills the screen above it
+    /// (`inset: 0 0 330px 0; border-radius: 0 0 24px 24px`).
+    static let cameraSendSheetHeight: CGFloat = 330
+    static let cameraSendSheetCornerRadius: CGFloat = 26
+    static let cameraSendCaptureCornerRadius: CGFloat = 24
+    /// The sheet's padding (`padding: 14px 16px 30px 16px`).
+    static let cameraSendSheetTopPadding: CGFloat = 14
+    static let cameraSendSheetSidePadding: CGFloat = 16
+    static let cameraSendSheetBottomPadding: CGFloat = 30
+    /// The sheet title "Send to" (Bricolage, `font-size: 20px`) and the note beside it (`font-size: 12px`).
+    static let cameraSendTitleTextSize: CGFloat = 20
+    static let cameraSendNoteTextSize: CGFloat = 12
+    /// The search field (`margin-top: 10px; height: 40px; border-radius: 13px; gap: 8px; padding: 0 12px;
+    /// font-size: 14px`, a 16 pt glyph).
+    static let cameraSendSearchTop: CGFloat = 10
+    static let cameraSendSearchHeight: CGFloat = 40
+    static let cameraSendSearchCornerRadius: CGFloat = 13
+    static let cameraSendSearchGap: CGFloat = 8
+    static let cameraSendSearchPadding: CGFloat = 12
+    static let cameraSendSearchTextSize: CGFloat = 14
+    static let cameraSendSearchIconSize: CGFloat = 16
+    /// The recipient list (`margin-top: 6px`) and a row (`height: 52px; gap: 12px; padding: 0 4px`).
+    static let cameraSendListTop: CGFloat = 6
+    static let cameraSendRowHeight: CGFloat = 52
+    static let cameraSendRowGap: CGFloat = 12
+    static let cameraSendRowPadding: CGFloat = 4
+    /// A row's avatar tile (`width: 38px; height: 38px; border-radius: 13px; font-size: 13px`).
+    static let cameraSendAvatarSize: CGFloat = 38
+    static let cameraSendAvatarCornerRadius: CGFloat = 13
+    static let cameraSendAvatarTextSize: CGFloat = 13
+    /// A row's name (`font-weight: 600; font-size: 15px`) and subtitle (`font-size: 12px`).
+    static let cameraSendRowNameTextSize: CGFloat = 15
+    static let cameraSendRowSubtitleTextSize: CGFloat = 12
+    /// The checkbox (`width: 22px; height: 22px; border-radius: 11px; border: 2px`) and its check (`width="12"`).
+    static let cameraSendCheckboxSize: CGFloat = 22
+    static let cameraSendCheckboxBorderWidth: CGFloat = 2
+    static let cameraSendCheckSize: CGFloat = 12
+    /// The Send button (`height: 50px; border-radius: 17px; font-size: 16px; gap: 8px`, an 18 pt arrow).
+    static let cameraSendButtonHeight: CGFloat = 50
+    static let cameraSendButtonCornerRadius: CGFloat = 17
+    static let cameraSendButtonTextSize: CGFloat = 16
+    static let cameraSendButtonGap: CGFloat = 8
+    static let cameraSendButtonIconSize: CGFloat = 18
+    /// The options row above the sheet (`bottom: 342px`: 12 pt above it) and its message field (`height: 44px;
+    /// border-radius: 22px; padding: 0 16px; font-size: 15px`).
+    static let cameraSendOptionsGap: CGFloat = 12
+    static let cameraSendFieldHeight: CGFloat = 44
+    static let cameraSendFieldCornerRadius: CGFloat = 22
+    static let cameraSendFieldPadding: CGFloat = 16
+    static let cameraSendFieldTextSize: CGFloat = 15
+    /// The sheet never takes more than this share of the screen, so the capture stays in view at the largest Dynamic
+    /// Type sizes (derived — the artboard draws one size).
+    static let cameraSendSheetMaxFraction: CGFloat = 0.7
+
     // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
 
     /// The landscape sheet's share of the screen on a regular-width device: large and centred. No artboard draws the

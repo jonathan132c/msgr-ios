@@ -1,0 +1,119 @@
+import MsgrDesign
+import SwiftUI
+
+/// Every visual value the review-and-send screen draws with (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html), mapped
+/// to MsgrDesign tokens only — `MsgrColor.camera*` / the shared palette and `MsgrMetric.cameraSend*`. No literal colour
+/// or size is spelled here; CameraSendStyleTests pins the values the artboard names. The top row reuses `CameraStyle`'s
+/// chips (the same 44 pt, radius 15 buttons as the camera).
+public enum CameraSendStyle {
+    // MARK: Capture and options row
+
+    public static let captureCornerRadius = MsgrMetric.cameraSendCaptureCornerRadius
+    public static let optionsGap = MsgrMetric.cameraSendOptionsGap
+    public static let fieldHeight = MsgrMetric.cameraSendFieldHeight
+    public static let fieldCornerRadius = MsgrMetric.cameraSendFieldCornerRadius
+    public static let fieldPadding = MsgrMetric.cameraSendFieldPadding
+    public static let fieldFill = MsgrColor.cameraSendMessageField
+    public static let fieldInk = MsgrColor.cameraSendMessageInk
+
+    // MARK: Sheet
+
+    public static let sheetHeight = MsgrMetric.cameraSendSheetHeight
+    public static let sheetMaxFraction = MsgrMetric.cameraSendSheetMaxFraction
+    public static let sheetCornerRadius = MsgrMetric.cameraSendSheetCornerRadius
+    public static let sheetTopPadding = MsgrMetric.cameraSendSheetTopPadding
+    public static let sheetSidePadding = MsgrMetric.cameraSendSheetSidePadding
+    public static let sheetBottomPadding = MsgrMetric.cameraSendSheetBottomPadding
+    /// The sheet (`background: var(--bg); color: var(--text)`).
+    public static let sheetFill = MsgrColor.background
+    public static let text = MsgrColor.text
+    public static let muted = MsgrColor.muted
+
+    public static let searchTop = MsgrMetric.cameraSendSearchTop
+    public static let searchHeight = MsgrMetric.cameraSendSearchHeight
+    public static let searchCornerRadius = MsgrMetric.cameraSendSearchCornerRadius
+    public static let searchGap = MsgrMetric.cameraSendSearchGap
+    public static let searchPadding = MsgrMetric.cameraSendSearchPadding
+    public static let searchIconSize = MsgrMetric.cameraSendSearchIconSize
+    /// The search field (`background: var(--surface)`).
+    public static let searchFill = MsgrColor.surface
+
+    // MARK: Rows
+
+    public static let listTop = MsgrMetric.cameraSendListTop
+    public static let rowHeight = MsgrMetric.cameraSendRowHeight
+    public static let rowGap = MsgrMetric.cameraSendRowGap
+    public static let rowPadding = MsgrMetric.cameraSendRowPadding
+    public static let avatarSize = MsgrMetric.cameraSendAvatarSize
+    public static let avatarCornerRadius = MsgrMetric.cameraSendAvatarCornerRadius
+    public static let checkboxSize = MsgrMetric.cameraSendCheckboxSize
+    public static let checkboxBorderWidth = MsgrMetric.cameraSendCheckboxBorderWidth
+    public static let checkSize = MsgrMetric.cameraSendCheckSize
+    public static let checkboxRing = MsgrColor.cameraSendCheckboxRing
+    /// A checked box (`background: var(--accent-fade)`) and its check (`color: var(--on-accent)`).
+    public static let checkboxFill = MsgrColor.accentFade
+    public static let checkInk = MsgrColor.onAccent
+
+    /// My story's tile (`var(--tint-green)` under `var(--accent)`), the first avatar tint.
+    public static var myStoryTint: MsgrAvatarTint {
+        MsgrColor.avatarTints[0]
+    }
+
+    /// A chat's tile: one of the chat list's tints, by a stable hash of its id (the same chat keeps its tint).
+    public static func tint(for id: String) -> MsgrAvatarTint {
+        let tints = MsgrColor.avatarTints
+        let hash = id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7FFF_FFFF }
+        return tints[hash % tints.count]
+    }
+
+    // MARK: Send button
+
+    public static let buttonHeight = MsgrMetric.cameraSendButtonHeight
+    public static let buttonCornerRadius = MsgrMetric.cameraSendButtonCornerRadius
+    public static let buttonGap = MsgrMetric.cameraSendButtonGap
+    public static let buttonIconSize = MsgrMetric.cameraSendButtonIconSize
+
+    /// Send's fill: the accent fade with somebody picked, `raised` otherwise (`sendBg`).
+    public static func sendFill(enabled: Bool) -> MsgrAccentFill {
+        enabled ? .fade(MsgrColor.accentFade) : .flat(MsgrColor.raised)
+    }
+
+    /// Send's ink: `on-accent` with somebody picked, `muted` otherwise (`sendInk`).
+    public static func sendInk(enabled: Bool) -> Color {
+        enabled ? MsgrColor.onAccent : MsgrColor.muted
+    }
+
+    // MARK: Type (every sheet text scales with Dynamic Type)
+
+    static var titleFont: Font {
+        MsgrFont.scaled(MsgrFont.displayBold, size: MsgrMetric.cameraSendTitleTextSize)
+    }
+
+    static var noteFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.cameraSendNoteTextSize)
+    }
+
+    static var searchFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.cameraSendSearchTextSize)
+    }
+
+    static var rowNameFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.cameraSendRowNameTextSize)
+    }
+
+    static var rowSubtitleFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.cameraSendRowSubtitleTextSize)
+    }
+
+    static var avatarFont: Font {
+        .custom(MsgrFont.bodySemiBold, fixedSize: MsgrMetric.cameraSendAvatarTextSize)
+    }
+
+    static var buttonFont: Font {
+        MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.cameraSendButtonTextSize)
+    }
+
+    static var fieldFont: Font {
+        MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.cameraSendFieldTextSize)
+    }
+}

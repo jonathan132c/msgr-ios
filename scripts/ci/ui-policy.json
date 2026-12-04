@@ -297,8 +297,10 @@
         "Sources/MsgrDesign/CameraMetrics.swift",
         "Sources/MsgrDesign/Tokens+Camera.swift",
         "Sources/MsgrAppShell/CameraWiring.swift",
+        "Sources/MsgrAppShell/CameraSendWiring.swift",
         "Sources/MsgrAppShell/UITestLaunchMode+Camera.swift",
-        "UITests/MsgrUITests/CameraUITests.swift"
+        "UITests/MsgrUITests/CameraUITests.swift",
+        "UITests/MsgrUITests/CameraSendUITests.swift"
       ],
       "tests": [
         "MsgrUITests/Camera*"

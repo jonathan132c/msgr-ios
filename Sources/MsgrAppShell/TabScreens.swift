@@ -147,7 +147,8 @@ enum ChatsRoute: Hashable {
 }
 
 /// The camera sheet (MSGR-31.2-IOS): Close, a swipe down and Back-then-Close all end in `onDismiss`; however the sheet
-/// goes away, its disappearance closes the model too, which deletes any capture and stops the session.
+/// goes away, its disappearance closes the model too, which deletes any capture not handed to a send
+/// (`CameraModel.handOffReview`, MSGR-31.14-IOS) and stops the session.
 private struct CameraSheet: View {
     let session: CameraSession
     let onDismiss: @MainActor () -> Void
@@ -157,7 +158,8 @@ private struct CameraSheet: View {
             model: session.model,
             preview: session.preview,
             onClose: onDismiss,
-            onOpenSettings: CameraWiring.openSettings
+            onOpenSettings: CameraWiring.openSettings,
+            review: session.review
         )
         .onDisappear {
             Task { await session.model.close() }
