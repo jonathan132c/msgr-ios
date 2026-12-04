@@ -17,6 +17,8 @@ import MsgrCore
 enum VideoMetadataStripper {
     enum Failure: Error, Equatable {
         case notExportable
+        /// The clip would be passed through, and its input is already over the attachment cap.
+        case tooLarge
     }
 
     /// What a strip measured of the movie it wrote.
@@ -29,13 +31,17 @@ enum VideoMetadataStripper {
 
     /// Writes `source` (a movie of `contentType`) to `destination` without its metadata. `destination` must not exist;
     /// it gets the container `contentType` names (`video/mp4` → MPEG-4, anything else QuickTime), so the declared type
-    /// still matches the bytes. `standardSize` fits a larger clip within the standard video size.
+    /// still matches the bytes. `standardSize` fits a larger clip within the standard video size. `inputByteCount`,
+    /// when given, refuses a clip that will be passed through (not re-encoded) whose input is already over the
+    /// attachment cap as `.tooLarge` BEFORE the export (MSGR-11.178-IOS's early refusal, no long re-mux for a
+    /// guaranteed refusal); a clip that will be downscaled may shrink below the cap, so it is exported.
     @discardableResult
     static func strip(
         _ source: URL,
         contentType: String,
         to destination: URL,
-        standardSize: Bool = false
+        standardSize: Bool = false,
+        inputByteCount: Int64? = nil
     ) async throws(Failure) -> Stripped {
         let asset = AVURLAsset(url: source, options: [AVURLAssetOverrideMIMETypeKey: contentType])
         // MSGR-31.14-IOS: an empty `session.metadata` keeps the SOURCE's asset metadata, and the sharing filter keeps
@@ -43,6 +49,9 @@ enum VideoMetadataStripper {
         // copied into a composition that has no asset metadata of its own.
         let tracksOnly = try await composition(of: asset)
         let downscale = standardSize && tracksOnly.exceedsStandardSize
+        if !downscale, let inputByteCount, !AttachmentLimits.fits(plaintextCount: inputByteCount) {
+            throw .tooLarge
+        }
         let preset = downscale ? AVAssetExportPreset1280x720 : AVAssetExportPresetPassthrough
         guard let session = AVAssetExportSession(asset: tracksOnly.composition, presetName: preset) else {
             throw .notExportable

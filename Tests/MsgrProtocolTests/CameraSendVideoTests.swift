@@ -139,6 +139,36 @@ final class CameraSendVideoTests: XCTestCase {
         XCTAssertGreaterThan(kept.result.durationMs, 0)
     }
 
+    /// An over-cap input is refused before the export when the clip would only be passed through; a clip the standard
+    /// size downscales is still exported (the re-encode may shrink it below the cap).
+    func testAnOverCapPassthroughIsRefusedBeforeItsExport() async throws {
+        let root = try XCTUnwrap(directory)
+        let small = try await StoryMovieFixture.movie(in: root, location: nil)
+        let large = try await StoryMovieFixture.movie(in: root, location: nil, width: 1920, height: 1080)
+        let overCap = AttachmentLimits.maxCiphertextBytes + 1
+        let input = root.appendingPathComponent("in-\(UUID().uuidString).mov", isDirectory: false)
+        let output = root.appendingPathComponent("out-\(UUID().uuidString).mov", isDirectory: false)
+        try small.write(to: input)
+
+        do {
+            try await VideoMetadataStripper.strip(
+                input, contentType: "video/quicktime", to: output, standardSize: true, inputByteCount: overCap
+            )
+            XCTFail("an over-cap clip within the standard size was exported")
+        } catch {
+            XCTAssertEqual(error, .tooLarge)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.path), "the passthrough was written anyway")
+
+        let largeInput = root.appendingPathComponent("in-\(UUID().uuidString).mov", isDirectory: false)
+        let fitted = root.appendingPathComponent("out-\(UUID().uuidString).mov", isDirectory: false)
+        try large.write(to: largeInput)
+        let result = try await VideoMetadataStripper.strip(
+            largeInput, contentType: "video/quicktime", to: fitted, standardSize: true, inputByteCount: overCap
+        )
+        XCTAssertTrue(result.downscaled, "a clip the standard size re-encodes was refused early")
+    }
+
     func testTheStandardSizeRule() {
         XCTAssertFalse(AttachmentLimits.exceedsStandardVideoSize(width: 1280, height: 720))
         XCTAssertFalse(AttachmentLimits.exceedsStandardVideoSize(width: 720, height: 1280), "portrait fits too")

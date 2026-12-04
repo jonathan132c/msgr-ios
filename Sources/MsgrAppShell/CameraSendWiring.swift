@@ -5,26 +5,32 @@ import MsgrProtocol
 import MsgrStorage
 
 extension CameraWiring {
-    /// MSGR-31.14-IOS: the review's seams for the registered account of this launch's environment.
+    /// MSGR-31.14-IOS: the review's seams for the registered account of this launch's environment. The account is
+    /// read (its Keychain items) only when Send first builds the sender — never when the camera opens.
     static func sendSeams(environment: AppEnvironment = .launch) -> CameraSendSeams {
-        var credential: DeviceCredential?
-        if case let .registered(registered) = environment.launchState() {
-            credential = registered
+        environment.makeCameraSendSeams {
+            if case let .registered(registered) = environment.launchState() {
+                return registered
+            }
+            return nil
         }
-        return environment.makeCameraSendSeams(credential: credential)
     }
 }
 
 extension AppEnvironment {
-    /// The camera review's seams (MSGR-31.14-IOS) for `credential`'s account. Recipients are the conversation picker's
-    /// data (MSGR-28.4-IOS `ConversationStore.shareTargets`: accepted, unblocked chats, ids and titles only) read from
-    /// the shared database; Send goes through ONE lazily built `MessageSender` (`storyMessageSender`, the story sends'
-    /// construction) and its `sendCaptureToMany` — the single capture send pipeline. A DEBUG UI-test launch lists the
+    /// The camera review's seams (MSGR-31.14-IOS) for the account `credential` names. Recipients are the conversation
+    /// picker's data (MSGR-28.4-IOS `ConversationStore.shareTargets`: accepted, unblocked chats, ids and titles only)
+    /// read from the shared database; Send goes through ONE lazily built `MessageSender` (`storyMessageSender`, the
+    /// story sends' construction) and its `sendCaptureToMany` — the single capture send pipeline. `credential` is
+    /// called only when Send first builds that sender, never when the review opens. A DEBUG UI-test launch lists the
     /// seeded chats the same way but never sends (no network); without a credential Send throws.
-    func makeCameraSendSeams(credential: DeviceCredential?, client: MsgrClient? = nil) -> CameraSendSeams {
+    func makeCameraSendSeams(
+        client: MsgrClient? = nil,
+        credential: @escaping @MainActor @Sendable () -> DeviceCredential?
+    ) -> CameraSendSeams {
         let database = database
         let sender = CameraCaptureSender(
-            resolve: storyMessageSender(credential: credential, client: client),
+            resolve: cameraMessageSender(credential: credential, client: client),
             makeGroups: { try GroupStore(database: database.database()) }
         )
         return CameraSendSeams(
@@ -36,6 +42,27 @@ extension AppEnvironment {
             },
             send: { request in try await sender.send(request) }
         )
+    }
+
+    /// The camera's sender factory: nil in a DEBUG UI-test launch (the `storyMessageSender` rule), else one that reads
+    /// the credential when called and throws `.unavailable` without one.
+    private func cameraMessageSender(
+        credential: @escaping @MainActor @Sendable () -> DeviceCredential?,
+        client: MsgrClient?
+    ) -> (@Sendable () async throws -> MessageSender)? {
+        #if DEBUG
+            if UITestLaunchMode.isActive() {
+                return nil
+            }
+        #endif
+        let environment = self
+        return {
+            let account = await credential()
+            guard let make = environment.storyMessageSender(credential: account, client: client) else {
+                throw CameraSendFailure.unavailable
+            }
+            return try make()
+        }
     }
 }
 
@@ -49,11 +76,14 @@ enum CameraSendFailure: Error, Equatable {
 /// picked chat, My story through the story send path. Nothing here logs: no capture byte, caption or recipient ever
 /// reaches a log or analytics sink.
 actor CameraCaptureSender {
-    private let resolve: (@Sendable () throws -> MessageSender)?
+    private let resolve: (@Sendable () async throws -> MessageSender)?
     private let makeGroups: @Sendable () throws -> GroupStore
     private var sender: MessageSender?
 
-    init(resolve: (@Sendable () throws -> MessageSender)?, makeGroups: @escaping @Sendable () throws -> GroupStore) {
+    init(
+        resolve: (@Sendable () async throws -> MessageSender)?,
+        makeGroups: @escaping @Sendable () throws -> GroupStore
+    ) {
         self.resolve = resolve
         self.makeGroups = makeGroups
     }
@@ -65,7 +95,7 @@ actor CameraCaptureSender {
                 return nil
             }
         #endif
-        let sender = try current()
+        let sender = try await current()
         return try await sender.sendCaptureToMany(
             Self.source(request.capture),
             caption: request.caption,
@@ -102,12 +132,16 @@ actor CameraCaptureSender {
         }
     }
 
-    private func current() throws -> MessageSender {
+    private func current() async throws -> MessageSender {
         if let sender {
             return sender
         }
         guard let resolve else { throw CameraSendFailure.unavailable }
-        let built = try resolve()
+        let built = try await resolve()
+        // A send that resolved meanwhile (actor reentrancy across the await) keeps the ONE sender it stored.
+        if let sender {
+            return sender
+        }
         sender = built
         return built
     }

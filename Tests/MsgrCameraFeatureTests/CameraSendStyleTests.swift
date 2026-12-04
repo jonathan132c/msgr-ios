@@ -1,4 +1,5 @@
 @testable import MsgrCameraFeature
+import MsgrCore
 import MsgrDesign
 import SwiftUI
 import XCTest
@@ -57,5 +58,14 @@ final class CameraSendStyleTests: XCTestCase {
         let tint = CameraSendStyle.tint(for: "c-mara")
         XCTAssertEqual(tint.background, CameraSendStyle.tint(for: "c-mara").background)
         XCTAssertEqual(CameraSendStyle.myStoryTint.background, MsgrColor.avatarTints[0].background)
+    }
+
+    /// The Send to tile draws a chat in the chat list's tint: the same `AvatarMonogram.tintIndex` the chat row uses.
+    func testAChatIsDrawnInItsChatListTint() {
+        let tints = MsgrColor.avatarTints
+        for id in ["c-mara", "c-tenants-union", "c-older", "4f1c2a90-8e1b-4c55-9a51-0d6c3e2b7f11"] {
+            let chatList = tints[AvatarMonogram.tintIndex(for: id, count: tints.count)]
+            XCTAssertEqual(CameraSendStyle.tint(for: id).background, chatList.background, "\(id) changes tint")
+        }
     }
 }

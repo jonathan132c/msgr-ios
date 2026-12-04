@@ -211,7 +211,8 @@ extension MessageSender {
     /// MSGR-11.178-IOS: a passthrough re-mux comes out about the size of its input, so an INPUT already over the cap is
     /// `.attachmentTooLarge` before it is copied or re-muxed — no long re-write for a guaranteed refusal. The cap on
     /// the stripped file in `uploadStoryMedia` stays the authoritative one. A `standardSize` re-encode can shrink a
-    /// clip below the cap, so that early refusal applies only to a passthrough.
+    /// clip below the cap, so with `standardSize` the stripper decides it once it knows whether the clip is downscaled
+    /// (a clip within the standard size is still a passthrough, refused before its export).
     private func prepareStoryVideo(
         _ source: OutgoingAttachmentSource,
         standardSize: Bool,
@@ -248,10 +249,11 @@ extension MessageSender {
         let measured: VideoMetadataStripper.Stripped
         do throws(VideoMetadataStripper.Failure) {
             measured = try await VideoMetadataStripper.strip(
-                input, contentType: source.contentType, to: stripped, standardSize: standardSize
+                input, contentType: source.contentType, to: stripped, standardSize: standardSize,
+                inputByteCount: inputSize
             )
         } catch {
-            throw .attachmentUploadFailed
+            throw error == .tooLarge ? .attachmentTooLarge : .attachmentUploadFailed
         }
         try? attachmentStore.protect(stripped)
         guard let bytes = try? FileManager.default.attributesOfItem(atPath: stripped.path)[.size] as? NSNumber else {

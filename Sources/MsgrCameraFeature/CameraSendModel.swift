@@ -105,7 +105,10 @@ public final class CameraSendModel {
 
     /// Send: one request to the seam, then the sheet closes to the chat list at once. The capture's file is deleted
     /// once the send finished (a failed chat shows its retry state in that conversation). A send that THREW — the one
-    /// upload failed, so every picked chat holds its message in the retry state — keeps the capture's file.
+    /// upload failed, so every picked chat holds its message in the retry state — keeps the capture's file. Each
+    /// pending row retries from its own sealed copy of the stripped bytes, never this file; the kept file (`.complete`,
+    /// excluded from backup) is removed by the next camera session's close sweep or the launch purge
+    /// (`AppEnvironment.purgeLeftoverPlaintext`).
     public func send() {
         guard canSend else { return }
         isSending = true

@@ -51,7 +51,7 @@ final class CameraSendWiringTests: XCTestCase {
     func testRecipientsAreTheAcceptedUnblockedChatsWithoutAnAci() async throws {
         let (shell, ids) = try shell()
         defer { shell.remove() }
-        let seams = shell.environment.makeCameraSendSeams(credential: nil)
+        let seams = shell.environment.makeCameraSendSeams { nil }
 
         let recipients = try await seams.recipients()
 
@@ -80,9 +80,8 @@ final class CameraSendWiringTests: XCTestCase {
             )
         )
         shell.fixture.server.on("PUT /objects/\(objectID)", RouteResponse(status: 200, body: Data()))
-        let seams = shell.environment.makeCameraSendSeams(
-            credential: shell.fixture.credential, client: shell.fixture.server.client
-        )
+        let credential = shell.fixture.credential
+        let seams = shell.environment.makeCameraSendSeams(client: shell.fixture.server.client) { credential }
         let base = shell.fixture.directory.appendingPathComponent("camera", isDirectory: true)
         let capture = try CameraCaptureStore(base: base).write(UITestCameraFixture.photo)
         let mara = try XCTUnwrap(ids["mara"])
@@ -97,6 +96,27 @@ final class CameraSendWiringTests: XCTestCase {
         XCTAssertEqual(entries.first?.id, mara, "the picked chat did not move to the top")
         XCTAssertEqual(entries.first?.latestBody, "hi")
         XCTAssertEqual(entries.first?.outgoingTick, .sent, "the moved chat's tick is not sent")
+    }
+
+    func testTheAccountIsReadOnlyWhenSendBuildsTheSender() async throws {
+        let (shell, _) = try shell()
+        defer { shell.remove() }
+        let reads = CredentialReads()
+        let seams = shell.environment.makeCameraSendSeams { reads.read() }
+
+        _ = try await seams.recipients()
+        XCTAssertEqual(reads.count, 0, "opening the review read the account")
+
+        let capture = CameraCapture(fileURL: shell.fixture.directory, data: Data([1]))
+        do {
+            try await seams.send(
+                CameraSendRequest(capture: capture, caption: nil, conversationIDs: ["x"], myStory: false)
+            )
+            XCTFail("a send went out without an account")
+        } catch {
+            XCTAssertEqual(error as? CameraSendFailure, .unavailable)
+        }
+        XCTAssertEqual(reads.count, 1, "Send did not read the account")
     }
 
     func testWithoutAnAccountSendRefuses() async throws {
@@ -146,5 +166,20 @@ final class CameraSendWiringTests: XCTestCase {
         ])
         let body = try MsgrWire.makeEncoder().encode(bundle)
         shell.fixture.server.on("GET /v1/keys/\(Self.mara)/*", RouteResponse(status: 200, body: body))
+    }
+}
+
+/// Counts how often the seams asked for the account (always answering none).
+private final class CredentialReads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var reads = 0
+
+    var count: Int {
+        lock.withLock { reads }
+    }
+
+    func read() -> DeviceCredential? {
+        lock.withLock { reads += 1 }
+        return nil
     }
 }

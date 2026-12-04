@@ -126,7 +126,7 @@ public struct CameraSendReviewView: View {
             prompt: Text(CameraSendPresenter.messagePlaceholder).foregroundStyle(CameraSendStyle.fieldInk)
         )
         .font(CameraSendStyle.fieldFont)
-        .foregroundStyle(CameraStyle.ink)
+        .foregroundStyle(CameraSendStyle.fieldInk)
         .padding(.horizontal, CameraSendStyle.fieldPadding)
         .frame(minHeight: CameraSendStyle.fieldHeight)
         .background(CameraSendStyle.fieldFill, in: RoundedRectangle(cornerRadius: CameraSendStyle.fieldCornerRadius))

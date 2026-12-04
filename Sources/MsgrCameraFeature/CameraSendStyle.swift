@@ -1,3 +1,4 @@
+import MsgrCore
 import MsgrDesign
 import SwiftUI
 
@@ -59,11 +60,11 @@ public enum CameraSendStyle {
         MsgrColor.avatarTints[0]
     }
 
-    /// A chat's tile: one of the chat list's tints, by a stable hash of its id (the same chat keeps its tint).
+    /// A chat's tile: the tint the chat list draws it in (`AvatarMonogram.tintIndex`, the chat row's rule), so the
+    /// same chat keeps its tint across screens.
     public static func tint(for id: String) -> MsgrAvatarTint {
         let tints = MsgrColor.avatarTints
-        let hash = id.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7FFF_FFFF }
-        return tints[hash % tints.count]
+        return tints[AvatarMonogram.tintIndex(for: id, count: tints.count)]
     }
 
     // MARK: Send button
