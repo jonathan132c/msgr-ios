@@ -5,12 +5,13 @@ import SwiftUI
 
 /// Every visual value the camera's QR sheets draw with (MSGR-31.12-IOS), mapped to MsgrDesign tokens only. No
 /// artboard draws the group preview or the safety number result, so they reuse the app's standard screen values (the
-/// screen title, body type, accent button) — a design-system swap is a change here.
+/// screen title, body type, accent-fade button) — a design-system swap is a change here.
 enum CameraQRSheetStyle {
     static let background = MsgrColor.background
     static let text = MsgrColor.text
     static let secondary = MsgrColor.muted
-    static let buttonFill = MsgrColor.accent
+    /// A primary button: the ONE accent fade (MSGR-27.7-IOS), never the flat accent.
+    static let buttonFill = MsgrColor.accentFade
     static let buttonInk = MsgrColor.onAccent
     static let padding = MsgrMetric.screenPadding
     static let minHitTarget = MsgrMetric.minHitTarget
@@ -123,7 +124,7 @@ private struct CameraQRSheetLayout<Content: View>: View {
     }
 }
 
-/// The accent, full-width, ≥ 44 pt action button.
+/// The accent-fade, full-width, ≥ 44 pt action button.
 private struct CameraQRSheetButton: View {
     let title: String
     let identifier: String

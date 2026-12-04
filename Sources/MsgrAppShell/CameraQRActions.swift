@@ -13,6 +13,9 @@ enum CameraSafetyNumberResult: Equatable, Sendable {
     case match(name: String)
     /// It is nobody's safety number here (or not a fingerprint at all).
     case noMatch
+    /// The comparison could not run against every conversation (the store could not be read, or there were more than
+    /// the scan limit): neither a match nor a mismatch.
+    case unavailable
 }
 
 /// The safety number comparison behind a camera chip: `LiveSafetyNumbers` in production. Compare never writes.
@@ -40,6 +43,12 @@ struct CameraQRResult: Equatable {
                 title: "Safety numbers don't match",
                 message: "This code isn't the safety number of anyone you chat with.",
                 identifier: "camera-qr-safety-mismatch"
+            )
+        case .unavailable:
+            CameraQRResult(
+                title: "Couldn't check the safety number",
+                message: "The comparison didn't run. Try again, or compare it in your contact's profile.",
+                identifier: "camera-qr-safety-unavailable"
             )
         }
     }

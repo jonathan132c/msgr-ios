@@ -58,6 +58,48 @@ final class GroupInvitePreviewTests: XCTestCase {
         let failing = GroupInvitePreviewModel(linkId: Self.linkId, name: nil, joining: StubJoining(.failed))
         await failing.join()
         XCTAssertTrue(failing.showsJoin, "a failed join does not offer Join again")
-        XCTAssertEqual(failing.message, "This invite link does not work.")
+        XCTAssertEqual(failing.message, "Couldn't join the group. Check your connection and try again.")
+    }
+
+    /// While the join is in flight the preview says so in place of Join, then shows the answer.
+    func testAJoinInFlightShowsProgress() async {
+        let held = HeldJoining(entered: expectation(description: "the join lookup started"))
+        let preview = GroupInvitePreviewModel(linkId: Self.linkId, name: nil, joining: held)
+
+        let join = Task { await preview.join() }
+        await fulfillment(of: [held.entered], timeout: 5)
+
+        XCTAssertEqual(preview.state, .joining)
+        XCTAssertEqual(preview.message, "Joining the group…")
+        XCTAssertFalse(preview.showsJoin, "Join is offered while a join is in flight")
+        held.answer(.joined)
+        await join.value
+        XCTAssertEqual(preview.message, "You joined the group")
+    }
+}
+
+/// A join lookup that holds its answer until `answer` is called, fulfilling `entered` once it was asked.
+private final class HeldJoining: GroupInviteJoining, @unchecked Sendable {
+    let entered: XCTestExpectation
+    private let lock = NSLock()
+    private var pending: CheckedContinuation<GroupInviteJoinResult, Never>?
+
+    init(entered: XCTestExpectation) {
+        self.entered = entered
+    }
+
+    func join(linkId _: String) async -> GroupInviteJoinResult {
+        await withCheckedContinuation { continuation in
+            lock.withLock { pending = continuation }
+            entered.fulfill()
+        }
+    }
+
+    func answer(_ result: GroupInviteJoinResult) {
+        let continuation = lock.withLock {
+            defer { pending = nil }
+            return pending
+        }
+        continuation?.resume(returning: result)
     }
 }

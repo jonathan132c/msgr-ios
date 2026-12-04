@@ -183,6 +183,8 @@ private struct CameraSheet: View {
     let onOpenConversation: @MainActor (String) -> Void
     let onDismiss: @MainActor () -> Void
     @State private var destination: CameraQRDestination?
+    /// Set from the tap until its lookup answers, so a second tap meanwhile starts no second lookup.
+    @State private var opening = false
 
     var body: some View {
         CameraScreenView(
@@ -206,9 +208,11 @@ private struct CameraSheet: View {
     }
 
     private func open(_ chip: CameraQRChip) {
-        guard let actions, destination == nil else { return }
+        guard let actions, destination == nil, !opening else { return }
+        opening = true
         Task {
             destination = await actions.destination(for: chip)
+            opening = false
         }
     }
 }

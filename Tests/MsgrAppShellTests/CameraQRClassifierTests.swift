@@ -98,6 +98,19 @@ final class CameraQRClassifierTests: XCTestCase {
         XCTAssertEqual(notFound, .usernameNotFound)
     }
 
+    /// A comparison that could not run (unreadable store, past the scan limit) never reads as a mismatch.
+    func testAComparisonThatCouldNotRunIsNotAMismatch() async {
+        let actions = CameraQRDoubles.actions(safetyNumbers: StubSafetyScanning(.unavailable))
+
+        let chip = await actions.classifier.chip(for: SafetyNumberQRPayload.encode(Self.scannable))
+        let destination = await actions.destination(for: chip)
+
+        guard case let .result(result)? = destination else { return XCTFail("no safety number result") }
+        XCTAssertEqual(result.identifier, "camera-qr-safety-unavailable")
+        XCTAssertEqual(result.title, "Couldn't check the safety number")
+        XCTAssertNotEqual(result, .safetyNumber(.noMatch))
+    }
+
     // MARK: AC3
 
     /// A non-msgr https QR code: the chip shows the text with Copy only, its classification asks nothing of anyone,

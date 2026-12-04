@@ -69,7 +69,10 @@ final class GroupInvitePreviewModel: Identifiable {
 
     static let expiredText = "This invite has expired"
     static let joinedText = "You joined the group"
-    static let failedText = "This invite link does not work."
+    /// `.failed` covers being offline too, so it never claims the link is broken (the username path's wording).
+    static let failedText = "Couldn't join the group. Check your connection and try again."
+    /// Shown while a join is in flight, in place of the Join button.
+    static let joiningText = "Joining the group…"
     static let joinTitle = "Join"
 
     let id = UUID()
@@ -93,7 +96,8 @@ final class GroupInvitePreviewModel: Identifiable {
     /// The line under the name, or nil.
     var message: String? {
         switch state {
-        case .ready, .joining: nil
+        case .ready: nil
+        case .joining: Self.joiningText
         case .joined: Self.joinedText
         case .pending: GroupInfoPresenter.pendingText
         case .expired: Self.expiredText
