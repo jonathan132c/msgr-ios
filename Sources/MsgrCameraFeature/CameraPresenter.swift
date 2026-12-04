@@ -117,10 +117,11 @@ public enum CameraPresenter {
     public static let photoHint = "Tap for a photo, hold for video"
 
     /// The hint under the shutter: Photo's, or Video's "Tap to record" idle and "Tap to stop. Up to 1 minute." while a
-    /// clip records (MSGR-31.4-IOS).
-    public static func hint(mode: CameraMode, recording: Bool) -> String {
+    /// clip records (MSGR-31.4-IOS) — "Release to stop. Up to 1 minute." while Photo mode's hold (`held`) records,
+    /// which stops on release, not on a tap.
+    public static func hint(mode: CameraMode, recording: Bool, held: Bool = false) -> String {
         if recording {
-            return "Tap to stop. Up to 1 minute."
+            return held ? "Release to stop. Up to 1 minute." : "Tap to stop. Up to 1 minute."
         }
         return mode == .video ? "Tap to record" : photoHint
     }

@@ -25,7 +25,8 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
     private let recordingFails: Bool
 
     /// `photo` nil makes every capture throw; `lensGate` holds each `lenses` call until the test elapses it;
-    /// `recordingFails` makes every clip's stop throw (no file).
+    /// `recordingFails` makes every clip's stop throw, leaving the partly written file behind (as a writer that failed
+    /// to finish does).
     init(
         backLenses: [CameraLens] = [.ultraWide, .wide, .telephoto],
         photo: Data? = Data([0xFF, 0xD8, 0x01, 0x02]),
@@ -105,6 +106,9 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
     func startRecording(to url: URL, settings: CameraRecordingSettings, torch: Bool, audio: Bool) async throws {
         record(.startRecording(settings: settings, torch: torch, audio: audio))
         lock.withLock { clipURL = url }
+        if recordingFails {
+            try Data("partial".utf8).write(to: url)
+        }
     }
 
     /// Writes the clip's placeholder bytes into the file `startRecording` was given and returns it.
@@ -132,6 +136,7 @@ final class StubMicrophone: MicrophoneAuthorizing, @unchecked Sendable {
     private var current: CameraPermission
     private let grants: Bool
     private var prompts = 0
+    private var shown: (@MainActor @Sendable () -> Void)?
 
     init(_ initial: CameraPermission, grants: Bool = true) {
         current = initial
@@ -142,14 +147,23 @@ final class StubMicrophone: MicrophoneAuthorizing, @unchecked Sendable {
         lock.withLock { prompts }
     }
 
+    /// Runs on the main actor while the prompt is up — what the system's alert does to the app (willResignActive).
+    func onPrompt(_ hook: @escaping @MainActor @Sendable () -> Void) {
+        lock.withLock { shown = hook }
+    }
+
     func status() -> CameraPermission {
         lock.withLock { current }
     }
 
     func request() async -> Bool {
-        lock.withLock {
+        let hook = lock.withLock {
             prompts += 1
             current = grants ? .authorized : .denied
+            return shown
+        }
+        if let hook {
+            await hook()
         }
         return grants
     }

@@ -45,6 +45,10 @@ final class CameraPresenterTests: XCTestCase {
         XCTAssertEqual(CameraPresenter.hint(mode: .photo, recording: false), "Tap for a photo, hold for video")
         XCTAssertEqual(CameraPresenter.hint(mode: .video, recording: false), "Tap to record")
         XCTAssertEqual(CameraPresenter.hint(mode: .video, recording: true), "Tap to stop. Up to 1 minute.")
+        XCTAssertEqual(CameraPresenter.hint(mode: .photo, recording: true), "Tap to stop. Up to 1 minute.")
+        XCTAssertEqual(
+            CameraPresenter.hint(mode: .photo, recording: true, held: true), "Release to stop. Up to 1 minute."
+        )
     }
 
     /// MSGR-31.4-IOS: the timer is zero-padded minutes and seconds over the one-minute limit, and a clip's failure has

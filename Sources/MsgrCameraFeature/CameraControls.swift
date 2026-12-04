@@ -114,9 +114,13 @@ struct CameraStatusLine: View {
         Text(CameraPresenter.timerText(elapsed: model.recordingElapsed))
             .font(CameraStyle.timerFont)
             .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
         if model.recordsWithoutSound {
             Text(CameraPresenter.withoutSound)
                 .font(CameraStyle.statusFont)
+                // Wraps at large Dynamic Type sizes instead of truncating the notice, like the idle line.
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -191,7 +195,7 @@ struct CameraControlArea: View {
             }
             .padding(.horizontal, vertical ? 0 : CameraStyle.captureRowInset)
             .padding(.top, CameraStyle.captureRowTop)
-            Text(CameraPresenter.hint(mode: model.mode, recording: model.isRecording))
+            Text(CameraPresenter.hint(mode: model.mode, recording: model.isRecording, held: model.isRecordingHeld))
                 .font(CameraStyle.hintFont)
                 .foregroundStyle(CameraStyle.hint)
                 .multilineTextAlignment(.center)

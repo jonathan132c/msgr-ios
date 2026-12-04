@@ -1,9 +1,9 @@
 import AVFoundation
 import Foundation
 
-/// What a clip is recorded at (MSGR-31.4-IOS): at most 1920 × 1080 at 30 fps with a video bitrate of at most
-/// 10 Mbit/s, so a 60 s clip (`CameraRecording.limitSeconds`) fits under the relay's 100 MiB attachment cap (MsgrCore
-/// `AttachmentLimits`).
+/// What a clip is recorded at (MSGR-31.4-IOS): at most 1920 × 1080 at 30 fps with an 8 Mbit/s average video bitrate,
+/// budgeted at 10 Mbit/s, so a 60 s clip (`CameraRecording.limitSeconds`) fits under the relay's 100 MiB attachment
+/// cap (MsgrCore `AttachmentLimits`).
 /// Pure, so CameraRecordingSettingsTests asserts the CONFIGURED output on any Mac; `LiveCameraCapture` hands
 /// `videoOutputSettings` / `audioOutputSettings` to its `AVAssetWriterInput`s unchanged.
 public struct CameraRecordingSettings: Equatable, Sendable {
@@ -13,9 +13,11 @@ public struct CameraRecordingSettings: Equatable, Sendable {
     public let shortEdge: Int
     /// Frames per second.
     public let framesPerSecond: Int
-    /// The ceiling the video may never exceed, in bits per second (10 Mbit/s).
+    /// The size budget's video rate, in bits per second (10 Mbit/s): what `worstCaseBytes` sizes a clip at. It is NOT
+    /// handed to the writer — AVFoundation has no peak-bitrate output-settings key, so the encoder is held only to its
+    /// average (`videoBitrate`), and this figure leaves 25 % headroom above that average for high-motion peaks.
     public let maxVideoBitrate: Int
-    /// The encoder's average target, under the ceiling so its peaks stay below it.
+    /// The encoder's average target (the only rate the writer is given), under `maxVideoBitrate`.
     public let videoBitrate: Int
     /// The AAC audio track's bitrate (only when the microphone is allowed).
     public let audioBitrate: Int

@@ -72,15 +72,18 @@ final class CameraModelRecordingTests: XCTestCase {
         XCTAssertEqual(rig.clock.durations.count, CameraRecording.limitSeconds)
     }
 
-    /// A refused stop (no file) opens nothing and shows the clip's own failure line.
+    /// A refused stop (no finished file) opens nothing, shows the clip's own failure line and deletes the partly
+    /// written file at once.
     func testAFailedClipOpensNothingAndSaysSo() async throws {
         let rig = try rig(capture: RecordingCapture(recordingFails: true))
         await rig.openAndRecord()
+        XCTAssertEqual(captureFiles(in: rig.store).count, 1, "the writer wrote nothing to the reserved file")
 
         await rig.model.shutterTapped()
 
         XCTAssertNil(rig.model.review)
         XCTAssertTrue(rig.model.captureFailed)
+        XCTAssertEqual(captureFiles(in: rig.store), [], "the failed clip's partial file was left behind")
         XCTAssertEqual(
             CameraPresenter.status(captureFailed: true, video: rig.model.failureWasRecording),
             "Couldn't record the video. Try again."
@@ -116,8 +119,16 @@ final class CameraModelRecordingTests: XCTestCase {
 
         await rig.model.holdBegan()
         XCTAssertTrue(rig.model.isRecording, "a hold did not record")
+        XCTAssertEqual(
+            CameraPresenter.hint(
+                mode: rig.model.mode, recording: rig.model.isRecording, held: rig.model.isRecordingHeld
+            ),
+            "Release to stop. Up to 1 minute.",
+            "the held clip's hint named a tap"
+        )
         await rig.advance(seconds: 2, test: self)
         await rig.model.holdEnded()
+        XCTAssertFalse(rig.model.isRecordingHeld)
 
         XCTAssertEqual(rig.model.review?.kind, .video(seconds: 2), "the release did not open the held clip")
         XCTAssertFalse(rig.capture.calls.contains(.capture(.auto)), "the hold also took a photo")
@@ -167,6 +178,22 @@ final class CameraModelRecordingTests: XCTestCase {
         await rig.openAndRecord()
         XCTAssertEqual(rig.capture.calls.last, .startRecording(settings: .standard, torch: false, audio: true))
         XCTAssertFalse(rig.model.recordsWithoutSound)
+    }
+
+    /// The first clip's microphone prompt makes the app resign active; that is not an interruption of a clip that has
+    /// not started yet, so the clip records once the prompt is answered.
+    func testTheFirstClipsMicrophonePromptDoesNotStopIt() async throws {
+        let microphone = StubMicrophone(.notDetermined)
+        let rig = try rig(microphone: microphone)
+        let notifications = rig.notifications
+        microphone.onPrompt {
+            notifications.post(name: CameraRecordingRig.interruption, object: nil)
+        }
+        await rig.openAndRecord()
+
+        XCTAssertEqual(microphone.promptCount, 1)
+        XCTAssertTrue(rig.model.isRecording, "the microphone prompt stopped the first clip")
+        XCTAssertFalse(rig.capture.calls.contains(.stopRecording))
     }
 
     /// The microphone is asked only on the first clip: a refusal is never asked again, and both clips are silent.

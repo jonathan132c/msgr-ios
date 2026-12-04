@@ -40,7 +40,7 @@ public extension CameraModel {
     /// Photo mode's hold on the shutter began: records for as long as it is held.
     func holdBegan() async {
         guard mode == .photo, recordingPhase == .idle else { return }
-        await startRecording()
+        await startRecording(held: true)
     }
 
     /// The hold was released: the clip stops and goes to review.
@@ -49,25 +49,32 @@ public extension CameraModel {
         await stopRecording()
     }
 
-    /// An interruption while recording: the clip stops at once and is kept (`recordingStopTask` carries the stop).
+    /// An interruption while recording: the clip stops at once and is kept (`recordingStopTask` carries the stop). The
+    /// first clip's microphone prompt also makes the app resign active; that is not an interruption.
     func interrupted() {
+        guard !askingMicrophone else { return }
         _ = beginStop()
     }
 }
 
 extension CameraModel {
-    /// Starts a clip into a fresh protected file. A refused or failed start opens nothing and shows the clip's failure.
-    func startRecording() async {
+    /// Starts a clip into a fresh protected file (`held`: Photo mode's hold). A refused or failed start opens nothing
+    /// and shows the clip's failure.
+    func startRecording(held: Bool = false) async {
         guard permission == .authorized, review == nil, !isCapturing, !isWriting, isOpen, recordingPhase == .idle
         else { return }
         recordingPhase = .starting
         stopRequested = false
         clearCaptureFailure()
         let token = session
+        askingMicrophone = true
         let audio = await microphoneAllowed()
+        askingMicrophone = false
         let store = store
+        var reserved: URL?
         do {
             let url = try await Task.detached { try store.reserveMovie() }.value
+            reserved = url
             guard isCurrent(token) else {
                 recordingPhase = .idle
                 return
@@ -77,22 +84,25 @@ extension CameraModel {
             )
         } catch {
             recordingPhase = .idle
+            await Self.remove(reserved)
             if isCurrent(token) {
                 showCaptureFailure(recording: true)
             }
             return
         }
         guard isCurrent(token) else {
-            // The sheet closed while the clip started: finish it and delete it, like every capture a close discards.
-            if let url = try? await capture.stopRecording() {
-                await Task.detached { try? FileManager.default.removeItem(at: url) }.value
-            }
+            // The sheet closed while the clip started: finish it and delete it, like every capture a close discards —
+            // the reserved file too when the finish fails.
+            _ = try? await capture.stopRecording()
+            await Self.remove(reserved)
             recordingPhase = .idle
             return
         }
+        recordingFile = reserved
         recordingPhase = .recording
         recordingElapsed = 0
         recordsWithoutSound = !audio
+        isRecordingHeld = held
         isRecording = true
         announce(CameraPresenter.recordingStarted)
         startClock()
@@ -125,10 +135,13 @@ extension CameraModel {
         recordingTask?.cancel()
         recordingTask = nil
         let seconds = recordingElapsed
+        let file = recordingFile
+        recordingFile = nil
         isRecording = false
+        isRecordingHeld = false
         announce(CameraPresenter.recordingStopped)
         let token = session
-        let task = Task { await self.finishClip(seconds: seconds, token: token) }
+        let task = Task { await self.finishClip(seconds: seconds, file: file, token: token) }
         recordingStopTask = task
         return task
     }
@@ -144,8 +157,8 @@ extension CameraModel {
     }
 
     /// Asks the device for the finished file, keeps it in the store and opens review — unless the sheet closed, which
-    /// deletes it. A failure shows the clip's failure line.
-    private func finishClip(seconds: Int, token: Int) async {
+    /// deletes it. A failure deletes the partly written `file` and shows the clip's failure line.
+    private func finishClip(seconds: Int, file: URL?, token: Int) async {
         isWriting = true
         defer {
             isWriting = false
@@ -163,10 +176,17 @@ extension CameraModel {
             }
             review = clip
         } catch {
+            await Self.remove(file)
             if isCurrent(token) {
                 showCaptureFailure(recording: true)
             }
         }
+    }
+
+    /// Deletes a clip's file off the main actor (nothing when there is none).
+    private static func remove(_ file: URL?) async {
+        guard let file else { return }
+        await Task.detached { try? FileManager.default.removeItem(at: file) }.value
     }
 
     /// The recording clock: one `tick` per second; announces the warning at 00:50 and stops the clip at 01:00.

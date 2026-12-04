@@ -44,6 +44,8 @@ public final class CameraModel {
     public internal(set) var recordingElapsed = 0
     /// Whether the clip records without sound (microphone access refused).
     public internal(set) var recordsWithoutSound = false
+    /// Whether the clip is Photo mode's hold (it stops on release, not on a tap).
+    public internal(set) var isRecordingHeld = false
     /// Whether the failure showing is a clip's (its own text) rather than a photo's.
     public internal(set) var failureWasRecording = false
 
@@ -62,6 +64,10 @@ public final class CameraModel {
     @ObservationIgnored var recordingPhase: RecordingPhase = .idle
     /// A stop asked for while the clip was still starting (a hold released at once): applied once it started.
     @ObservationIgnored var stopRequested = false
+    /// The microphone prompt is up: the app resigning active for it is not an interruption.
+    @ObservationIgnored var askingMicrophone = false
+    /// The file the clip is recorded into, deleted when the clip cannot be finished.
+    @ObservationIgnored var recordingFile: URL?
     /// The recording clock's loop; cancelled when the clip stops.
     @ObservationIgnored var recordingTask: Task<Void, Never>?
     /// The stop in flight (a tap, a release, the limit or an interruption); tests await it.
