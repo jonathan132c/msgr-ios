@@ -7,8 +7,10 @@
     import UniformTypeIdentifiers
 
     /// DEBUG builds only (MSGR-31.2-IOS): `-msgr-ui-test-camera fixture|denied|lenses-wide-tele` replaces the camera's
-    /// device with a scripted one, because the simulator has no camera. `fixture` grants access and offers the
-    /// ultra-wide, wide and telephoto lenses; `lenses-wide-tele` offers only wide + telephoto (no `.5` pill); `denied`
+    /// device with a scripted one, because the simulator has no camera (MSGR-31.12-IOS adds `qr-link|qr-username|
+    /// qr-group|qr-group-expired|qr-safety|qr-url`: `fixture` plus one scripted QR code,
+    /// UITestLaunchMode+CameraQR.swift). `fixture` grants access and offers the ultra-wide, wide and telephoto lenses;
+    /// `lenses-wide-tele` offers only wide + telephoto (no `.5` pill); `denied`
     /// answers camera access as denied without any system prompt. A shutter tap returns `UITestCameraFixture.photo`
     /// (`photoWidth` × `photoHeight` pixels), so the review can be checked for exactly that image. Compiled out of
     /// Release; never touches a real camera or the photo library.
@@ -27,7 +29,11 @@
             guard UITestLaunchMode.isActive(arguments: arguments),
                   let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1)
             else { return nil }
-            switch arguments[index + 1] {
+            let value = arguments[index + 1]
+            if let qr = UITestCameraQRFixture(rawValue: value) {
+                return granted(lenses: [.ultraWide, .wide, .telephoto], qrCode: qr.code)
+            }
+            switch value {
             case "fixture":
                 return granted(lenses: [.ultraWide, .wide, .telephoto])
             case "lenses-wide-tele":
@@ -43,9 +49,9 @@
             }
         }
 
-        private static func granted(lenses: [CameraLens]) -> UITestCameraFixture {
+        private static func granted(lenses: [CameraLens], qrCode: String? = nil) -> UITestCameraFixture {
             UITestCameraFixture(
-                capture: FixtureCameraCapture(backLenses: lenses),
+                capture: FixtureCameraCapture(backLenses: lenses, qrCode: qrCode),
                 authorization: FixtureCameraAuthorization(permission: .authorized),
                 // The fixture "preview" is the artboard's scene alone (the viewfinder draws it under any preview).
                 preview: CameraPreviewSurface { AnyView(EmptyView()) }
@@ -71,9 +77,20 @@
     }
 
     /// The scripted capture device: the lenses it was given, configure / zoom / focus accepted, every photo the fixture
-    /// PNG.
+    /// PNG. MSGR-31.12-IOS: with a `qrCode` it is the fixture frame source — the code is "decoded" as soon as the
+    /// camera asks for codes, and the stream then stays open until the camera stops reading it.
     struct FixtureCameraCapture: CameraCapturing {
         let backLenses: [CameraLens]
+        var qrCode: String?
+
+        func qrCodes() -> AsyncStream<String> {
+            let code = qrCode
+            return AsyncStream { continuation in
+                if let code {
+                    continuation.yield(code)
+                }
+            }
+        }
 
         func lenses(at position: CameraPosition) async -> [CameraLens] {
             position == .back ? backLenses : [.wide]

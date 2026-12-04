@@ -2534,3 +2534,40 @@ session's running state stops on close), so a second open restarts a configured 
 | Date / operator / device + iOS version | |
 | Build (commit SHA) | |
 | Tap → first live frame, three warm opens (ms) | |
+
+## MSGR-31.12-IOS — QR codes decoded by the live camera
+
+**Status: PENDING.** The simulator has no camera and `swift test` runs on macOS, so the live
+`AVCaptureMetadataOutput` leg (QR only, on the camera's ONE session) has no automated proof. A blank field means not
+observed, never passed.
+
+What is automated: CameraModelQRTests pins arrival, de-duplication, clearing and stop-on-close over a scripted frame
+source; CameraQRClassifierTests, CameraLinkConfirmTests and GroupInvitePreviewTests pin the classification, the link
+confirmation (no provisioning request before Link) and the expired invite; CameraQRUITests drives every chip end to end
+with the DEBUG fixture frame source (`-msgr-ui-test-camera qr-*`). What only this check shows: that the real camera
+decodes a printed / on-screen code and that the reader survives Flip and a warm reopen.
+
+**Actions**
+
+1. On an iPhone running iOS 17+ with a build of this commit and a registered account, open **Chats › Camera**.
+2. Point the rear camera at a Linked devices QR code shown by the desktop-link mock (`scripts/provisioning-peer.sh`,
+   docs/manual-tests.md "MSGR-7.3-IOS"). Note the chip, tap it, then tap **Cancel** on "Link this device?".
+3. Point it at any https QR code (for example a website's). Note the chip; tap **Copy**; paste into Notes.
+4. With that chip showing, tap the shutter.
+5. Close the camera, reopen it, tap **Flip**, and point the front camera at the same https code.
+
+**Expected observation**
+
+- Step 2: "Link this desktop" appears above the zoom pills within about a second; VoiceOver (if on) says "QR code found:
+  Link this desktop"; Cancel links nothing (the mock never receives an envelope).
+- Step 3: the chip shows the code's text with Copy only; nothing opens in Safari; Notes pastes exactly that text.
+- Step 4: the photo is taken and review opens; the chip is gone over review.
+- Step 5: the chip appears again from the front camera after the reopen and Flip.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Steps 2–5 observed as expected (yes / no + note) | |

@@ -145,6 +145,25 @@ final class GroupManagerTests: XCTestCase {
         }
     }
 
+    /// MSGR-31.12-IOS AC4: a 410 from the join lookup is the typed `.inviteExpired` (the camera's group preview says
+    /// the invite has expired), never the generic `.network`; exactly one request, nothing stored.
+    func testAGoneLinkIsInviteExpired() async throws {
+        let fixture = try Fixture(in: XCTUnwrap(directory))
+        let link = "11111111111111111111111111111111"
+        let route = "POST /v1/groups/join/\(link)"
+        fixture.party.server.on(
+            route,
+            .json(410, #"{"error":{"code":"GONE","message":"invite link expired","requestId":"r"}}"#)
+        )
+        do {
+            _ = try await fixture.manager.join(linkId: link)
+            XCTFail("an expired link joined")
+        } catch {
+            XCTAssertEqual(error, .inviteExpired)
+        }
+        XCTAssertEqual(fixture.party.server.requests(route).count, 1)
+    }
+
     /// One device with a stored group at revision 5: itself admin, Bob a member.
     private struct Fixture {
         static let key = Data(repeating: 0x2A, count: 32)

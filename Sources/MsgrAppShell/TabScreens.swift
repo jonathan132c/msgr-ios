@@ -40,21 +40,28 @@ public struct ChatsView: View {
     @Binding private var path: [ChatsRoute]
     /// MSGR-31.2-IOS: the open camera sheet, or nil.
     @State private var camera: CameraSession?
+    /// MSGR-31.12-IOS: the camera's QR actions (nil: chips show, but a tap opens nothing).
+    private let cameraQR: CameraQRActions?
+    /// MSGR-31.12-IOS: the conversation a scanned username's profile asked for, pushed once the camera has gone.
+    @State private var conversationAfterCamera: String?
 
     public init() {
         model = nil
         makeConversation = nil
         onConversationVisibility = { _, _ in }
         _path = .constant([])
+        cameraQR = nil
     }
 
     init(
         model: ChatListModel?, makeConversation: ConversationFactory?, path: Binding<[ChatsRoute]> = .constant([]),
+        cameraQR: CameraQRActions? = nil,
         onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
     ) {
         self.model = model
         self.makeConversation = makeConversation
         self.onConversationVisibility = onConversationVisibility
+        self.cameraQR = cameraQR
         _path = path
     }
 
@@ -98,21 +105,40 @@ public struct ChatsView: View {
         }
         #endif
         #if os(iOS)
-        .fullScreenCover(item: $camera) { session in
-            CameraSheet(session: session) { camera = nil }
+        .fullScreenCover(item: $camera, onDismiss: openConversationAfterCamera) { session in
+            CameraSheet(session: session, actions: cameraQR, onOpenConversation: closeCameraForConversation) {
+                camera = nil
+            }
         }
         #else
-        .sheet(item: $camera) { session in
-            CameraSheet(session: session) { camera = nil }
+        .sheet(item: $camera, onDismiss: openConversationAfterCamera) { session in
+            CameraSheet(session: session, actions: cameraQR, onOpenConversation: closeCameraForConversation) {
+                camera = nil
+            }
         }
         #endif
     }
 
     /// MSGR-31.2-IOS: the header's Camera button opens the full-screen camera (a fresh model per open; the capture
-    /// session itself is the process's one `LiveCameraCapture`).
+    /// session itself is the process's one `LiveCameraCapture`). MSGR-31.12-IOS: its QR chips are named by the
+    /// shell's classifier.
     private func openCamera() {
         guard camera == nil else { return }
-        camera = CameraWiring.makeSession()
+        camera = CameraWiring.makeSession(qrClassifier: cameraQR?.classifier)
+    }
+
+    /// MSGR-31.12-IOS: a scanned contact's Message closes the camera, then opens the conversation.
+    private func closeCameraForConversation(_ conversationID: String) {
+        conversationAfterCamera = conversationID
+        camera = nil
+    }
+
+    /// Pushes the conversation a scanned contact asked for, once the cover has finished dismissing (a push while it
+    /// is still leaving draws an empty destination).
+    private func openConversationAfterCamera() {
+        guard let conversationID = conversationAfterCamera else { return }
+        conversationAfterCamera = nil
+        open(conversationID)
     }
 
     private func open(_ conversationID: String) {
@@ -148,19 +174,41 @@ enum ChatsRoute: Hashable {
 
 /// The camera sheet (MSGR-31.2-IOS): Close, a swipe down and Back-then-Close all end in `onDismiss`; however the sheet
 /// goes away, its disappearance closes the model too, which deletes any capture and stops the session.
+///
+/// MSGR-31.12-IOS: a msgr chip's tap opens its screen over the camera (`CameraQRActions.destination`); a `.text`
+/// chip's Copy only copies.
 private struct CameraSheet: View {
     let session: CameraSession
+    let actions: CameraQRActions?
+    let onOpenConversation: @MainActor (String) -> Void
     let onDismiss: @MainActor () -> Void
+    @State private var destination: CameraQRDestination?
 
     var body: some View {
         CameraScreenView(
             model: session.model,
             preview: session.preview,
             onClose: onDismiss,
-            onOpenSettings: CameraWiring.openSettings
+            onOpenSettings: CameraWiring.openSettings,
+            onQRChip: open,
+            onQRCopy: { actions?.copy($0) }
         )
         .onDisappear {
             Task { await session.model.close() }
+        }
+        .sheet(item: $destination) { destination in
+            CameraQRDestinationView(
+                destination: destination,
+                onDone: { self.destination = nil },
+                onOpenConversation: onOpenConversation
+            )
+        }
+    }
+
+    private func open(_ chip: CameraQRChip) {
+        guard let actions, destination == nil else { return }
+        Task {
+            destination = await actions.destination(for: chip)
         }
     }
 }

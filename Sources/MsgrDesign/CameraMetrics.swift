@@ -69,6 +69,23 @@ public extension MsgrMetric {
     /// A zoom pill's label (Hanken 600, `12px`).
     static let cameraZoomTextSize: CGFloat = 12
 
+    // MARK: QR chip (MSGR-31.12-IOS)
+
+    // The artboard does not draw the QR chip yet; the ticket names it "the camera's translucent dark chip (radius 15
+    // pt, 44 pt tall, white 13 pt weight 600 text) centred above the zoom pills". Its fill and ink are the existing
+    // `MsgrColor.cameraChip` / `MsgrColor.cameraInk`.
+
+    /// The QR chip's height ("44 pt tall").
+    static let cameraQRChipHeight: CGFloat = 44
+    /// The QR chip's corner radius ("radius 15 pt", the top row's chip radius).
+    static let cameraQRChipCornerRadius: CGFloat = 15
+    /// The QR chip's text ("white 13 pt weight 600").
+    static let cameraQRChipTextSize: CGFloat = 13
+    /// The QR chip's side padding (derived: Flash's 14 pt trailing padding, the widest text chip drawn).
+    static let cameraQRChipPadding: CGFloat = 14
+    /// The space between the QR chip's bottom edge and the zoom chip's top edge (derived: the top row's 8 pt gap).
+    static let cameraQRChipGap: CGFloat = 8
+
     // MARK: Control area
 
     /// The mode switch's distance from the top of the control area (`margin-top: 14px`).

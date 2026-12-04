@@ -21,7 +21,8 @@
         }
     }
 
-    /// The production `CameraCapturing` (MSGR-31.2-IOS): ONE `AVCaptureSession` with one `AVCapturePhotoOutput`, owned
+    /// The production `CameraCapturing` (MSGR-31.2-IOS): ONE `AVCaptureSession` with one `AVCapturePhotoOutput` (and,
+    /// since MSGR-31.12-IOS, one QR-only `AVCaptureMetadataOutput`), owned
     /// by the shell for the whole process so a second open in a session reuses the configured session (the warm start
     /// docs/manual-tests.md times). Modelled on MsgrDesign's QRCaptureView: `@unchecked Sendable` because every session
     /// and device call runs on ONE serial queue. It never keeps, logs or saves a frame — a photo is handed back as
@@ -33,6 +34,10 @@
 
         private let session = AVCaptureSession()
         private let photoOutput = AVCapturePhotoOutput()
+        /// MSGR-31.12-IOS: the one QR reader on the same session (QR only), added beside `photoOutput` and kept across
+        /// Flip's input swap. Its delegate runs on `queue` and hands only the decoded text on.
+        private let metadataOutput = AVCaptureMetadataOutput()
+        private let qrReader = QRMetadataReader()
         private let queue = DispatchQueue(label: "msgr.camera.capture")
         // Touched only on `queue`.
         private var input: AVCaptureDeviceInput?
@@ -86,6 +91,7 @@
                         guard session.canAddOutput(photoOutput) else { throw CameraCaptureError.unavailable }
                         session.addOutput(photoOutput)
                     }
+                    addQRReader()
                     input = next
                 }
                 position = configuration.position
@@ -151,7 +157,24 @@
         }
 
         public func stop() async {
+            // The QR stream is left to the next open's `qrCodes()` to finish: finishing it here, after a quick reopen
+            // took its fresh stream, would end the new one. A stopped session decodes nothing anyway.
             queue.async { [session] in session.stopRunning() }
+        }
+
+        public func qrCodes() -> AsyncStream<String> {
+            qrReader.stream()
+        }
+
+        /// Adds the QR reader once (QR only; a device without metadata support simply never reports a code, and the
+        /// camera works as before). Call only on `queue`, inside a configuration.
+        private func addQRReader() {
+            guard !session.outputs.contains(metadataOutput), session.canAddOutput(metadataOutput) else { return }
+            session.addOutput(metadataOutput)
+            metadataOutput.setMetadataObjectsDelegate(qrReader, queue: queue)
+            if metadataOutput.availableMetadataObjectTypes.contains(.qr) {
+                metadataOutput.metadataObjectTypes = [.qr]
+            }
         }
 
         private func release(_ id: Int64) {
@@ -224,6 +247,39 @@
             } else {
                 finish(.failure(CameraCaptureError.noImage))
             }
+        }
+    }
+
+    /// The QR reader's delegate (MSGR-31.12-IOS): each decoded QR string goes to the one open stream; no frame, no
+    /// metadata object and no text is kept or logged. `@unchecked Sendable` because its continuation is guarded by a
+    /// lock (the delegate runs on the capture queue, `stream()` on the caller's).
+    private final class QRMetadataReader: NSObject, AVCaptureMetadataOutputObjectsDelegate, @unchecked Sendable {
+        private let lock = NSLock()
+        private var continuation: AsyncStream<String>.Continuation?
+
+        /// A fresh stream (the newest code only), finishing the one before.
+        func stream() -> AsyncStream<String> {
+            let (stream, next) = AsyncStream.makeStream(of: String.self, bufferingPolicy: .bufferingNewest(1))
+            let previous = lock.withLock {
+                defer { continuation = next }
+                return continuation
+            }
+            previous?.finish()
+            return stream
+        }
+
+        func metadataOutput(
+            _: AVCaptureMetadataOutput,
+            didOutput metadataObjects: [AVMetadataObject],
+            from _: AVCaptureConnection
+        ) {
+            let codes = metadataObjects.compactMap { object -> String? in
+                guard object.type == .qr else { return nil }
+                return (object as? AVMetadataMachineReadableCodeObject)?.stringValue
+            }
+            guard let code = codes.first else { return }
+            let current = lock.withLock { continuation }
+            current?.yield(code)
         }
     }
 
