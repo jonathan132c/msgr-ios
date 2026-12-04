@@ -54,15 +54,22 @@ struct CameraTopRow: View {
 }
 
 /// The status line (`role="status"`, 30 pt chip centred under the top row): the lock and "Nothing is saved until you
-/// send" while idle — a live region, so MSGR-31.4-IOS's recording state is announced as it changes. A failed capture
-/// says so here.
+/// send" while idle. A failed capture says so here for `CameraModel.captureFailureDisplay`, without the lock — the
+/// privacy cue is not drawn beside an error (MSGR-11.216-IOS).
+///
+/// SwiftUI has no live-region trait (`.updatesFrequently` alone announces nothing), so the line posts each change of
+/// its text as a VoiceOver announcement (`CameraPresenter.statusAnnouncement`) — the `role="status"` behaviour that
+/// MSGR-31.4-IOS's recording state relies on.
 struct CameraStatusLine: View {
     let model: CameraModel
 
     var body: some View {
+        let text = CameraPresenter.status(captureFailed: model.captureFailed)
         HStack(spacing: CameraStyle.statusGap) {
-            CameraIcon(systemName: "lock", size: CameraStyle.statusIconSize)
-            Text(model.captureFailed ? CameraPresenter.captureFailed : CameraPresenter.idleStatus)
+            if CameraPresenter.showsPrivacyLock(captureFailed: model.captureFailed) {
+                CameraIcon(systemName: "lock", size: CameraStyle.statusIconSize)
+            }
+            Text(text)
                 .font(CameraStyle.statusFont)
                 // Wraps at large Dynamic Type sizes instead of truncating the message.
                 .multilineTextAlignment(.center)
@@ -76,16 +83,23 @@ struct CameraStatusLine: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.updatesFrequently)
         .accessibilityIdentifier("camera-status")
+        .onChange(of: text) { previous, current in
+            if let announcement = CameraPresenter.statusAnnouncement(from: previous, to: current) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
     }
 }
 
-/// The zoom pills (`role="radiogroup"`): only the lenses the device has, the checked one white with dark ink. Each
-/// 32 pt pill is drawn inside a 44 pt hit target.
+/// The zoom pills (`role="radiogroup"`): only the lenses the device has, the checked one white with dark ink. The
+/// 36 × 32 pt pills sit the artboard's 4 pt apart inside its 4 pt padding; each one's 44 pt hit target is its 44 pt
+/// row height plus a content shape reaching `zoomPillHitOutset` past each side, so it never widens the layout
+/// (MSGR-11.216-IOS: a 44 pt layout frame put the drawn pills 8 pt apart).
 struct CameraZoomPills: View {
     let model: CameraModel
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: CameraStyle.zoomGap) {
             ForEach(model.pills, id: \.self) { pill in
                 let selected = pill == model.selectedPill
                 Button {
@@ -97,8 +111,10 @@ struct CameraZoomPills: View {
                         .padding(.horizontal, CameraStyle.zoomPillPadding)
                         .frame(minWidth: CameraStyle.zoomPillMinWidth, minHeight: CameraStyle.pillHeight)
                         .cameraPressFill(CameraStyle.pillFill(selected: selected), in: Capsule())
-                        .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
-                        .contentShape(Rectangle())
+                        .frame(minHeight: CameraStyle.minHitTarget)
+                        // The outset shape reaches 44 pt wide without taking layout width; like the mode pills' it
+                        // also sets the accessibility frame CameraUITests' AC9 case measures.
+                        .contentShape(Rectangle().inset(by: -CameraStyle.zoomPillHitOutset))
                 }
                 .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityLabel(pill.accessibilityLabel)
@@ -198,7 +214,8 @@ struct CameraControlArea: View {
         }
         // The ring has no fill to grow: the press reads as the fill's shape change while the photo is taken.
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .disabled(model.isCapturing)
+        .disabled(model.isCapturing || !capturesEnabled)
+        .opacity(capturesEnabled ? 1 : CameraStyle.disabledOpacity)
         .accessibilityLabel(CameraPresenter.shutterLabel)
         .accessibilityIdentifier("camera-shutter")
     }
@@ -212,8 +229,15 @@ struct CameraControlArea: View {
                 .cameraChip(Circle())
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .disabled(!capturesEnabled)
+        .opacity(capturesEnabled ? 1 : CameraStyle.disabledOpacity)
         .accessibilityLabel(CameraPresenter.flipLabel(position: model.position))
         .accessibilityIdentifier("camera-flip")
+    }
+
+    /// The shutter and Flip act only with camera access (MSGR-11.216-IOS: denied drew them live and silent).
+    private var capturesEnabled: Bool {
+        CameraStyle.capturesEnabled(permission: model.permission)
     }
 
     private var picker: some View {

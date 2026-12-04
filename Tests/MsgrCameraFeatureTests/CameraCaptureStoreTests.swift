@@ -48,6 +48,8 @@ final class CameraCaptureStoreTests: XCTestCase {
         model.backFromReview()
 
         XCTAssertNil(model.review, "Back did not return to the camera")
+        let discard = try XCTUnwrap(model.discardTask, "Back started no delete")
+        await discard.value
         XCTAssertEqual(captureFiles(in: store), [], "a discarded capture stayed in the temporary directory")
         XCTAssertEqual(library.count, before, "the photo library changed")
     }

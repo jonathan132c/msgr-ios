@@ -46,6 +46,10 @@ public final class CameraModel {
     /// The one zoom write in flight: each new zoom replaces it and runs after it, so the device ends on the last
     /// factor.
     @ObservationIgnored var zoomTask: Task<Void, Never>?
+    /// The off-main delete Back started (MSGR-11.216-IOS); tests await it.
+    @ObservationIgnored var discardTask: Task<Void, Never>?
+    /// The timer that takes a capture failure down after `captureFailureDisplay` (MSGR-11.216-IOS).
+    @ObservationIgnored var failureTask: Task<Void, Never>?
     @ObservationIgnored private var pinchStart: Double?
     @ObservationIgnored private var isOpen = false
     /// Bumped by every open and close, so an `open()` resuming after a close (or a reopen) configures nothing.
@@ -182,7 +186,7 @@ public final class CameraModel {
     public func shutterTapped() async {
         guard permission == .authorized, mode == .photo, review == nil, !isCapturing, !isWriting else { return }
         isCapturing = true
-        captureFailed = false
+        clearCaptureFailure()
         defer { isCapturing = false }
         var lowLight = false
         if position == .front, flash == .auto {
@@ -198,7 +202,7 @@ public final class CameraModel {
             let bytes = try await capture.capturePhoto(flash: CameraFlashPolicy.deviceFlash(flash, position: position))
             try await toReview(bytes)
         } catch {
-            captureFailed = true
+            showCaptureFailure()
         }
     }
 
@@ -207,17 +211,44 @@ public final class CameraModel {
         guard review == nil, !isCapturing, !isWriting else { return }
         do {
             try await toReview(data)
-            captureFailed = false
+            clearCaptureFailure()
         } catch {
-            captureFailed = true
+            showCaptureFailure()
         }
     }
 
-    /// Back from review: discards the capture and returns to the camera.
+    /// Back from review: returns to the camera at once and deletes the capture's file OFF the main actor, like every
+    /// other store call here (MSGR-11.216-IOS: the delete ran synchronously on the main actor). The delete names only
+    /// this capture's file, so a new capture written meanwhile is never touched.
     public func backFromReview() {
         guard let review else { return }
-        store.discard(review)
         self.review = nil
+        let store = store
+        discardTask = Task.detached { store.discard(review) }
+    }
+
+    // MARK: Capture failure
+
+    /// How long a capture failure shows in the status line before the idle line returns (MSGR-11.216-IOS; derived — the
+    /// artboard draws no failure state). The next shutter tap or pick still clears it at once.
+    public static let captureFailureDisplay: Duration = .seconds(4)
+
+    /// Shows the failure and starts its display timer on the injected clock.
+    private func showCaptureFailure() {
+        failureTask?.cancel()
+        captureFailed = true
+        failureTask = Task { [weak self, sleep] in
+            await sleep(Self.captureFailureDisplay)
+            guard !Task.isCancelled else { return }
+            self?.captureFailed = false
+        }
+    }
+
+    /// Clears the failure at once (a new shutter tap or a successful pick) and stops its timer.
+    private func clearCaptureFailure() {
+        failureTask?.cancel()
+        failureTask = nil
+        captureFailed = false
     }
 
     // MARK: Private

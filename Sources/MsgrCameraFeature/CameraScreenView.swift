@@ -79,13 +79,7 @@ public struct CameraScreenView: View {
             }
         }
         .ignoresSafeArea()
-        .simultaneousGesture(
-            DragGesture(minimumDistance: CameraStyle.minHitTarget).onEnded { drag in
-                if CameraStyle.isDismissSwipe(drag.translation) {
-                    close()
-                }
-            }
-        )
+        .cameraDismissSwipe(close)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera-screen")
     }

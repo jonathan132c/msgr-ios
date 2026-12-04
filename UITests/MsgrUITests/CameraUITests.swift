@@ -41,6 +41,72 @@ final class CameraUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["camera-denied-message"].exists, "the in-screen message is missing")
         XCTAssertFalse(Self.element("camera-viewfinder", in: app).exists, "a denied camera attached a viewfinder")
         XCTAssertFalse(app.buttons["camera-zoom-1"].exists, "a denied camera drew zoom pills")
+        // MSGR-11.216-IOS: the shutter and Flip are drawn disabled, never live controls that silently do nothing.
+        XCTAssertTrue(app.buttons["camera-shutter"].exists)
+        XCTAssertFalse(app.buttons["camera-shutter"].isEnabled, "a denied camera drew an enabled shutter")
+        XCTAssertFalse(app.buttons["camera-flip"].isEnabled, "a denied camera drew an enabled Flip")
+    }
+
+    /// MSGR-11.216-IOS: a swipe down closes the sheet while review is showing, as it does on the viewfinder.
+    @MainActor
+    func testSwipeDownOnReviewClosesTheCamera() {
+        let app = Self.openCamera(fixture: "fixture")
+        let shutter = app.buttons["camera-shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: UIWait.standard))
+        shutter.tap()
+        let image = Self.element("camera-review-image", in: app)
+        XCTAssertTrue(image.waitForExistence(timeout: UIWait.standard), "the review never opened")
+
+        Self.swipeDown(on: image)
+
+        XCTAssertTrue(
+            app.buttons["chats-camera"].waitForExistence(timeout: UIWait.standard),
+            "a swipe down on review did not close the camera"
+        )
+    }
+
+    /// The viewfinder's swipe down still closes the camera (unchanged by moving the gesture into a shared modifier).
+    @MainActor
+    func testSwipeDownOnTheViewfinderClosesTheCamera() {
+        let app = Self.openCamera(fixture: "fixture")
+        let viewfinder = Self.element("camera-viewfinder", in: app)
+        XCTAssertTrue(viewfinder.waitForExistence(timeout: UIWait.standard))
+
+        Self.swipeDown(on: viewfinder)
+
+        XCTAssertTrue(
+            app.buttons["chats-camera"].waitForExistence(timeout: UIWait.standard),
+            "a swipe down on the viewfinder did not close the camera"
+        )
+    }
+
+    /// MSGR-11.216-IOS: the decorative grid is not a VoiceOver element while it is on; the Grid toggle says it is on.
+    @MainActor
+    func testTheGridOverlayIsNotAnAccessibilityElement() {
+        let app = Self.openCamera(fixture: "fixture")
+        let grid = app.buttons["camera-grid"]
+        XCTAssertTrue(grid.waitForExistence(timeout: UIWait.standard))
+        grid.tap()
+        XCTAssertTrue(grid.isSelected, "the Grid toggle does not read selected while the grid is on")
+        XCTAssertEqual(grid.label, "Hide grid")
+        // Scoped to the viewfinder, where the overlay is drawn: XCUITest also lists the toggle's own glyph (an Image
+        // labelled "Grid" under `camera-grid`) though VoiceOver reads only the button, so an app-wide query matches it.
+        let viewfinder = Self.element("camera-viewfinder", in: app)
+        XCTAssertTrue(viewfinder.exists)
+        XCTAssertEqual(
+            viewfinder.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Grid")).count,
+            0,
+            "the grid overlay is a VoiceOver element"
+        )
+        XCTAssertFalse(Self.element("camera-grid-overlay", in: app).exists, "the grid overlay is a VoiceOver element")
+    }
+
+    /// A long downward drag from the element's upper part (well past `cameraDismissSwipeDistance`).
+    @MainActor
+    static func swipeDown(on element: XCUIElement) {
+        let start = element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+        let end = start.withOffset(CGVector(dx: 0, dy: 300))
+        start.press(forDuration: 0.05, thenDragTo: end)
     }
 
     // MARK: AC4
@@ -156,13 +222,15 @@ final class CameraPersistenceUITests: XCTestCase {
         let store = ["-msgr-ui-test-store", "camera-\(UUID().uuidString)"]
         let app = CameraUITests.openCamera(fixture: "fixture", extra: store)
         XCTAssertEqual(app.buttons["camera-flash"].label, "Flash Auto", "a fresh device does not start at Auto")
-        XCTAssertFalse(CameraUITests.element("camera-grid-overlay", in: app).exists, "the grid is not off by default")
+        // The grid overlay is hidden from VoiceOver (MSGR-11.216-IOS); the Grid toggle reads its state.
+        XCTAssertEqual(app.buttons["camera-grid"].label, "Show grid", "the grid is not off by default")
 
         app.buttons["camera-flash"].tap()
         app.buttons["camera-flash"].tap()
         XCTAssertEqual(app.buttons["camera-flash"].label, "Flash Off")
         app.buttons["camera-grid"].tap()
-        XCTAssertTrue(CameraUITests.element("camera-grid-overlay", in: app).waitForExistence(timeout: UIWait.standard))
+        XCTAssertEqual(app.buttons["camera-grid"].label, "Hide grid")
+        XCTAssertTrue(app.buttons["camera-grid"].isSelected)
         app.buttons["camera-close"].tap()
         XCTAssertTrue(app.buttons["chats-camera"].waitForExistence(timeout: UIWait.standard), "Close did not close")
 
@@ -171,10 +239,7 @@ final class CameraPersistenceUITests: XCTestCase {
         CameraUITests.tapCamera(in: app)
 
         XCTAssertEqual(app.buttons["camera-flash"].label, "Flash Off", "Flash Off did not survive the relaunch")
-        XCTAssertTrue(
-            CameraUITests.element("camera-grid-overlay", in: app).waitForExistence(timeout: UIWait.standard),
-            "the grid did not survive the relaunch"
-        )
-        XCTAssertEqual(app.buttons["camera-grid"].label, "Hide grid")
+        XCTAssertEqual(app.buttons["camera-grid"].label, "Hide grid", "the grid did not survive the relaunch")
+        XCTAssertTrue(app.buttons["camera-grid"].isSelected)
     }
 }

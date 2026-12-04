@@ -27,7 +27,13 @@ public extension MsgrColor {
     static let cameraPickerFill = MsgrAccentFade(start: Color(hex: 0x6B7A73), end: Color(hex: 0x2E3A3F))
     /// The viewfinder's scene behind the live preview (`.cam .scene` `radial-gradient(… #5b6b74 0%, #2c363c 45%,
     /// #12171a 100%)`): what a fixture capture device draws, and what shows for the instant before the first frame.
-    static let cameraSceneStops: [Color] = [Color(hex: 0x5B6B74), Color(hex: 0x2C363C), Color(hex: 0x12171A)]
+    /// Located stops, so the middle one sits at the artboard's 45 % (MSGR-11.216-IOS: evenly spread colours put it at
+    /// 50 %).
+    static let cameraSceneStops: [Gradient.Stop] = [
+        Gradient.Stop(color: Color(hex: 0x5B6B74), location: 0),
+        Gradient.Stop(color: Color(hex: 0x2C363C), location: 0.45),
+        Gradient.Stop(color: Color(hex: 0x12171A), location: 1),
+    ]
     /// The front camera's full-screen screen flash (MSGR-31.2-IOS: "a full-screen white screen flash").
     static let cameraScreenFlash = Color(hex: 0xFFFFFF)
 }
