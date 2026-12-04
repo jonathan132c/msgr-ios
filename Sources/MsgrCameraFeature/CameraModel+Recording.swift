@@ -199,6 +199,7 @@ extension CameraModel {
                 return
             }
             review = clip
+            clearQRChip()
         } catch {
             await Self.remove(file)
             if isCurrent(token) {

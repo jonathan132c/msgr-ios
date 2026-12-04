@@ -19,13 +19,13 @@ public final class CameraModel {
     public static let availableModes: Set<CameraMode> = [.photo, .video]
 
     /// Camera access; `.denied` shows the in-screen message and attaches no viewfinder.
-    public private(set) var permission: CameraPermission = .notDetermined
+    public internal(set) var permission: CameraPermission = .notDetermined
     public private(set) var mode: CameraMode = .photo
     public private(set) var flash: CameraFlash
     public private(set) var showsGrid: Bool
     public private(set) var position: CameraPosition = .back
     /// The zoom pills for the lenses the current camera has.
-    public private(set) var pills: [CameraZoomPill] = CameraLensPills.pills(for: [.wide])
+    public internal(set) var pills: [CameraZoomPill] = CameraLensPills.pills(for: [.wide])
     /// The current zoom in the pills' terms (1 = the wide lens).
     public private(set) var zoomFactor: Double = 1
     /// The capture under review, or nil while the viewfinder shows.
@@ -317,57 +317,6 @@ public final class CameraModel {
     /// Whether the open that took `token` is still the sheet on screen.
     func isCurrent(_ token: Int) -> Bool {
         isOpen && session == token
-    }
-
-    /// Writes `bytes` to the protected store OFF the main actor (multi-MB file I/O never blocks the shutter → review
-    /// path), then opens review — unless the sheet closed meanwhile, which deletes the file instead.
-    private func toReview(_ bytes: Data) async throws {
-        isWriting = true
-        defer { isWriting = false }
-        let token = session
-        let store = store
-        let written = try await Task.detached { try store.write(bytes) }.value
-        guard isCurrent(token) else {
-            await Task.detached { store.discard(written) }.value
-            return
-        }
-        review = written
-        clearQRChip()
-    }
-
-    /// Queues the current `zoomFactor` behind the zoom write in flight and cancels the superseded one: a write that has
-    /// not started yet is skipped, and writes reach the device in order, so it settles on the newest factor.
-    private func applyZoom() {
-        let factor = zoomFactor
-        let previous = zoomTask
-        previous?.cancel()
-        let capture = capture
-        zoomTask = Task {
-            await previous?.value
-            guard !Task.isCancelled else { return }
-            await capture.setZoom(factor)
-        }
-    }
-
-    /// Configures the session for the open that took `token`; a close (or reopen) during either await configures
-    /// nothing, and a close during the configure itself stops the session it started.
-    private func reconfigure(_ token: Int) async {
-        let lenses = await capture.lenses(at: position)
-        guard isCurrent(token) else { return }
-        pills = CameraLensPills.pills(for: lenses)
-        let configuration = CameraConfiguration(position: position, zoomFactor: zoomFactor, mode: mode)
-        do {
-            try await capture.configure(configuration)
-        } catch {
-            // No usable camera (the simulator without a fixture): the same in-screen message as a refusal.
-            if isCurrent(token) {
-                permission = .denied
-            }
-            return
-        }
-        if !isOpen {
-            await capture.stop()
-        }
     }
 
     private func save() {
