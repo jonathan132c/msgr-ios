@@ -132,4 +132,39 @@ final class CameraRenderTests: XCTestCase {
         XCTAssertNotEqual(pixels, try host(camera(gridded)), "the grid overlay did not draw")
         XCTAssertNotEqual(pixels, try host(camera(denied)), "denied drew the viewfinder")
     }
+
+    /// MSGR-11.216-IOS: the zoom chip is laid out as the artboard draws it (`padding: 4px; gap: 4px`, 36 pt pills) —
+    /// the chip's measured width, not the pills' presence. The 44 pt hit targets reach past the drawn pills without
+    /// taking layout width (each pill's measured ≥ 44 pt frame is CameraUITests' AC9 case).
+    func testTheZoomChipKeepsTheArtboardsFourPointPaddingAndGap() async throws {
+        let model = try model()
+        await model.open()
+        XCTAssertEqual(model.pills.count, 3)
+        let host = NSHostingView(rootView: CameraZoomPills(model: model))
+        let pills = CGFloat(model.pills.count)
+        let expected = 2 * CameraStyle.zoomPadding + pills * CameraStyle.zoomPillMinWidth
+            + (pills - 1) * CameraStyle.zoomGap
+        XCTAssertEqual(host.fittingSize.width, expected, accuracy: 0.01, "the zoom chip is not 4 pt padding + 4 pt gap")
+        XCTAssertEqual(expected, 124)
+    }
+
+    /// MSGR-11.216-IOS: with access denied the shutter and Flip are drawn disabled and dimmed, not live controls that
+    /// silently do nothing — the control area redraws against the granted one.
+    func testDeniedDrawsTheShutterAndFlipDimmed() async throws {
+        let granted = try model()
+        await granted.open()
+        let denied = try model(permission: .denied)
+        await denied.open()
+
+        let grantedPixels = try host(CameraControlArea(model: granted, vertical: false))
+        XCTAssertEqual(grantedPixels, try host(CameraControlArea(model: granted, vertical: false)))
+        XCTAssertNotEqual(
+            grantedPixels,
+            try host(CameraControlArea(model: denied, vertical: false)),
+            "denied drew the shutter and Flip as live controls"
+        )
+        XCTAssertFalse(CameraStyle.capturesEnabled(permission: .denied))
+        XCTAssertFalse(CameraStyle.capturesEnabled(permission: .notDetermined))
+        XCTAssertTrue(CameraStyle.capturesEnabled(permission: .authorized))
+    }
 }

@@ -22,6 +22,20 @@ final class CameraPresenterTests: XCTestCase {
         XCTAssertEqual(CameraPresenter.photoHint, "Tap for a photo, hold for video")
     }
 
+    /// MSGR-11.216-IOS: the status line's text, the lock only beside the idle line, and what VoiceOver is told as the
+    /// text changes — idle → failed and back are announced, an unchanged line is not.
+    func testTheStatusLineAndItsAnnouncements() {
+        XCTAssertEqual(CameraPresenter.status(captureFailed: false), CameraPresenter.idleStatus)
+        XCTAssertEqual(CameraPresenter.status(captureFailed: true), "Couldn't take the photo. Try again.")
+        XCTAssertTrue(CameraPresenter.showsPrivacyLock(captureFailed: false))
+        XCTAssertFalse(CameraPresenter.showsPrivacyLock(captureFailed: true), "the privacy lock sat beside an error")
+        let idle = CameraPresenter.status(captureFailed: false)
+        let failed = CameraPresenter.status(captureFailed: true)
+        XCTAssertEqual(CameraPresenter.statusAnnouncement(from: idle, to: failed), failed)
+        XCTAssertEqual(CameraPresenter.statusAnnouncement(from: failed, to: idle), idle)
+        XCTAssertNil(CameraPresenter.statusAnnouncement(from: idle, to: idle))
+    }
+
     func testFlashCyclesAutoOnOff() {
         XCTAssertEqual(CameraFlash.auto.next, .on)
         XCTAssertEqual(CameraFlash.on.next, .off)

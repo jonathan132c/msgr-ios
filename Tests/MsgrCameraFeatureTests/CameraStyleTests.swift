@@ -100,6 +100,22 @@ final class CameraStyleTests: XCTestCase {
         )
     }
 
+    /// MSGR-11.216-IOS: the scene's middle stop sits at the artboard's 45 % (`#2c363c 45%`), not evenly at 50 %.
+    func testTheSceneGradientKeepsTheArtboardsStopLocations() {
+        XCTAssertEqual(CameraStyle.sceneStops.map(\.location), [0, 0.45, 1])
+        XCTAssertEqual(CameraStyle.sceneStops, MsgrColor.cameraSceneStops)
+    }
+
+    /// MSGR-11.216-IOS: the zoom chip's padding and gap are the artboard's 4 pt, and each 36 pt pill's hit shape
+    /// reaches 4 pt past each side to make 44 pt.
+    func testTheZoomPillsKeepTheArtboardsGapAndFortyFourPointTargets() {
+        XCTAssertEqual(CameraStyle.zoomPadding, 4)
+        XCTAssertEqual(CameraStyle.zoomGap, 4)
+        XCTAssertEqual(CameraStyle.zoomPillHitOutset, 4)
+        XCTAssertEqual(CameraStyle.zoomPillMinWidth + 2 * CameraStyle.zoomPillHitOutset, CameraStyle.minHitTarget)
+        XCTAssertLessThan(CameraStyle.disabledOpacity, 0.5)
+    }
+
     func testOnlyALongDownwardSwipeCloses() {
         XCTAssertTrue(CameraStyle.isDismissSwipe(CGSize(width: 10, height: 160)))
         XCTAssertFalse(CameraStyle.isDismissSwipe(CGSize(width: 0, height: 60)), "too short")

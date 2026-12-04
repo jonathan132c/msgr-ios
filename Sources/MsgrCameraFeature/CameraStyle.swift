@@ -48,6 +48,8 @@ public enum CameraStyle {
 
     public static let zoomBottom = MsgrMetric.cameraZoomBottom
     public static let zoomPadding = MsgrMetric.cameraZoomPadding
+    /// The gap between drawn pills (`gap: 4px`, the same token as the chip's padding).
+    public static let zoomGap = MsgrMetric.cameraZoomPadding
     public static let zoomCornerRadius = MsgrMetric.cameraZoomCornerRadius
     public static let zoomPillMinWidth = MsgrMetric.cameraZoomPillMinWidth
     public static let zoomPillPadding = MsgrMetric.cameraZoomPillPadding
@@ -60,6 +62,9 @@ public enum CameraStyle {
     /// How far a mode pill's hit area reaches past its drawn 32 pt on each side to make `minHitTarget` (6 pt), drawn
     /// as a content shape — never a layout frame, so the mode row keeps the artboard's 32 pt height.
     public static let pillHitOutset = (MsgrMetric.minHitTarget - MsgrMetric.cameraPillHeight) / 2
+    /// How far a zoom pill's hit area reaches past its drawn 36 pt minimum width on each side to make `minHitTarget`
+    /// (4 pt) — a content shape, never layout width, so the pills keep the artboard's 4 pt gap (MSGR-11.216-IOS).
+    public static let zoomPillHitOutset = (MsgrMetric.minHitTarget - MsgrMetric.cameraZoomPillMinWidth) / 2
 
     /// The press state the camera hands the shared press fill: never pressed under Reduce Motion (the ticket turns
     /// the 1 pt press growth off there), otherwise the button's own press (nil).
@@ -107,6 +112,14 @@ public enum CameraStyle {
     public static let shutterCapturingScale = MsgrMetric.cameraShutterCapturingScale
     public static let flipSize = MsgrMetric.cameraFlipSize
     public static let flipIconSize = MsgrMetric.cameraFlipIconSize
+    /// Whether the shutter and Flip are live (MSGR-11.216-IOS): only with camera access; otherwise they are drawn
+    /// disabled at `disabledOpacity` rather than as controls that silently do nothing.
+    public static func capturesEnabled(permission: CameraPermission) -> Bool {
+        permission == .authorized
+    }
+
+    /// A disabled capture control's opacity (MSGR-11.216-IOS; derived — the artboard draws no denied state).
+    public static let disabledOpacity = MsgrMetric.cameraDisabledOpacity
     public static let hintTop = MsgrMetric.cameraHintTop
     public static let hint = MsgrColor.cameraHint
 

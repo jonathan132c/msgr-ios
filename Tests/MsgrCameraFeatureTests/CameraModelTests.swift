@@ -113,6 +113,60 @@ final class CameraModelTests: XCTestCase {
         XCTAssertEqual(captureFiles(in: store), [])
     }
 
+    // MARK: MSGR-11.216-IOS: the capture failure's two endings (the timer's expiry and an explicit reset)
+
+    /// The failure text leaves on its own once its display window expires — no shutter tap needed.
+    func testACaptureFailureClearsWhenItsDisplayWindowExpires() async throws {
+        let sleeper = ManualSleeper()
+        let (model, _) = try model(capture: RecordingCapture(photo: nil), sleeper: sleeper)
+        await model.open()
+        await model.shutterTapped()
+        XCTAssertTrue(model.captureFailed)
+
+        await waitForSleeper(sleeper)
+        XCTAssertEqual(sleeper.durations, [CameraModel.captureFailureDisplay])
+        XCTAssertTrue(model.captureFailed, "the failure left before its window expired")
+        sleeper.elapse()
+        await model.failureTask?.value
+
+        XCTAssertFalse(model.captureFailed, "the failure outlived its display window")
+    }
+
+    /// A successful pick clears a showing failure at once, before its window expires, and its stale timer changes
+    /// nothing afterwards.
+    func testAPickClearsAShowingFailureAtOnce() async throws {
+        let sleeper = ManualSleeper()
+        let (model, _) = try model(capture: RecordingCapture(photo: nil), sleeper: sleeper)
+        await model.open()
+        await model.shutterTapped()
+        await waitForSleeper(sleeper)
+        let timer = try XCTUnwrap(model.failureTask)
+
+        await model.picked(Data([0xFF, 0xD8]))
+
+        XCTAssertFalse(model.captureFailed, "a pick did not clear the failure")
+        XCTAssertNotNil(model.review)
+        sleeper.elapse()
+        await timer.value
+        XCTAssertFalse(model.captureFailed)
+    }
+
+    /// Back returns to the camera at once; the capture's file goes in the delete Back started, off the main actor.
+    func testBackReturnsAtOnceAndDeletesTheCaptureOffTheMainActor() async throws {
+        let (model, store) = try model()
+        await model.open()
+        await model.shutterTapped()
+        let review = try XCTUnwrap(model.review)
+
+        model.backFromReview()
+
+        XCTAssertNil(model.review, "Back did not return at once")
+        let discard = try XCTUnwrap(model.discardTask, "Back deleted nothing off the main actor")
+        await discard.value
+        XCTAssertFalse(FileManager.default.fileExists(atPath: review.fileURL.path))
+        XCTAssertEqual(captureFiles(in: store), [])
+    }
+
     /// The Video pill is drawn but inert until MSGR-31.4-IOS: selecting it keeps Photo.
     func testVideoIsInertInThisTicket() async throws {
         let (model, _) = try model()
