@@ -13,15 +13,17 @@ struct AccentRender {
     /// The appearance it was drawn in (MSGR-27.13-IOS: `accentFillBounds` matches that theme's fade tones).
     let scheme: ColorScheme
 
+    /// The one render scale (MSGR-27.17-IOS): the window's backing scale, SwiftUI's display scale and the bitmap's.
+    nonisolated static let renderScale: CGFloat = 2
+
     /// Draws `view` at `size` on the theme `background`, in `scheme`.
     static func draw(_ view: some View, size: CGSize, scheme: ColorScheme) throws -> AccentRender {
-        // MSGR-27.17-IOS: a fixed 2x end to end, never the host screen's scale. Hosted CI measured the profile seal
-        // fill at 27pt against a 28pt reference while the line height and seal side were 31pt on both hosts
-        // (MSGR-27.13-IOS, PR #221). SwiftUI renders for the environment's display scale (forced to 1 on the dev
-        // host, the badge seal crops drift past their tolerance), so pinning it to 2 here and caching into a 2x
-        // bitmap in a fixed colour space removes the dependency on the host's display. ImageRenderer is not used:
-        // it leaves out AppKit-backed views such as the contact profile's ScrollView.
-        let scale: CGFloat = 2
+        // MSGR-27.17-IOS: a fixed 2x end to end, never the host screen's scale. Hosted CI (a display-less 1x VM)
+        // measured the profile seal fill at 27pt against a 28pt reference (MSGR-27.13-IOS, PR #221); a window whose
+        // backing scale is forced to 1 reproduces that on the dev host, so the window (`ScaledRenderWindow`), the
+        // SwiftUI environment and the bitmap all use `renderScale`. ImageRenderer is not used: it leaves out
+        // AppKit-backed views such as the contact profile's ScrollView.
+        let scale = renderScale
         let appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         let host = NSHostingView(
             rootView: view
@@ -32,7 +34,7 @@ struct AccentRender {
                 .environment(\.displayScale, scale)
         )
         host.appearance = appearance
-        let window = NSWindow(
+        let window = ScaledRenderWindow(
             contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false
         )
         window.isReleasedWhenClosed = false
@@ -138,6 +140,16 @@ struct AccentRender {
         stride(from: region.minY, to: region.maxY, by: 1 / scale).flatMap { y in
             stride(from: region.minX, to: region.maxX, by: 1 / scale).compactMap { x in rgb(at: CGPoint(x: x, y: y)) }
         }
+    }
+}
+
+/// MSGR-27.17-IOS: a render window whose backing scale is `AccentRender.scale` whatever screen the host has. AppKit
+/// aligns layout and rasterizes to the WINDOW's backing scale, not SwiftUI's `displayScale`: overriding this to 1 on
+/// the Retina dev host reproduced the display-less CI VM's profile seal fill exactly (x 322.5, w 26, h 27 against a
+/// 28pt reference), and pinning it to 2 draws the same pixels on both.
+final class ScaledRenderWindow: NSWindow {
+    override var backingScaleFactor: CGFloat {
+        AccentRender.renderScale
     }
 }
 
