@@ -1,0 +1,114 @@
+import CoreGraphics
+import Foundation
+@testable import MsgrCameraFeature
+import MsgrDesign
+import XCTest
+
+/// MSGR-31.2-IOS: the Camera artboard's values (design/msgr/Camera.dc.html) as CameraStyle maps them to MsgrDesign
+/// tokens, the tablet layout switch, the Reduce Motion / Dynamic Type rules and the ≥ 44 pt targets.
+final class CameraStyleTests: XCTestCase {
+    func testTheArtboardsLayoutValues() {
+        XCTAssertEqual(CameraStyle.controlAreaHeight, 188)
+        XCTAssertEqual(CameraStyle.viewfinderCornerRadius, 28)
+        XCTAssertEqual(CameraStyle.topOffset, 54)
+        XCTAssertEqual(CameraStyle.edgeInset, 12)
+        XCTAssertEqual(CameraStyle.topGap, 8)
+        XCTAssertEqual(CameraStyle.chipCornerRadius, 15)
+        XCTAssertEqual(CameraStyle.chipBlur, 12)
+        XCTAssertEqual(CameraStyle.statusTop, 110)
+        XCTAssertEqual(CameraStyle.statusHeight, 30)
+        XCTAssertEqual(CameraStyle.zoomBottom, 206)
+        XCTAssertEqual(CameraStyle.pillHeight, 32)
+        XCTAssertEqual(CameraStyle.pickerSize, 52)
+        XCTAssertEqual(CameraStyle.shutterSize, 84)
+        XCTAssertEqual(CameraStyle.shutterRingWidth, 4)
+        XCTAssertEqual(CameraStyle.shutterInnerSize, 66)
+        XCTAssertEqual(CameraStyle.flipSize, 52)
+        XCTAssertEqual(CameraStyle.focusSize, 78)
+    }
+
+    /// The always-dark chrome: #000 stage, white ink, the 42 % black chip, the selected pill white with dark ink.
+    func testTheDarkChromeColours() {
+        XCTAssertEqual(CameraStyle.background, MsgrColor.cameraBackground)
+        XCTAssertEqual(CameraStyle.ink, MsgrColor.cameraInk)
+        XCTAssertEqual(CameraStyle.chipFill, MsgrColor.cameraChip)
+        XCTAssertEqual(CameraStyle.pillFill(selected: true), MsgrColor.cameraPillSelected)
+        XCTAssertEqual(CameraStyle.pillInk(selected: true), MsgrColor.cameraPillSelectedInk)
+        XCTAssertEqual(CameraStyle.pillFill(selected: false), MsgrColor.transparent)
+        XCTAssertEqual(CameraStyle.pillInk(selected: false), MsgrColor.cameraInk)
+        let light = MsgrAppearance.environment(.light)
+        let dark = MsgrAppearance.environment(.dark)
+        for color in [MsgrColor.cameraBackground, MsgrColor.cameraInk, MsgrColor.cameraChip] {
+            XCTAssertEqual(color.resolve(in: light), color.resolve(in: dark), "the camera chrome follows the theme")
+        }
+        let chip = MsgrColor.cameraChip.resolve(in: dark)
+        XCTAssertEqual(chip.opacity, 0.42, accuracy: 0.001)
+        XCTAssertEqual(MsgrColor.cameraBackground.resolve(in: dark).red, 0, accuracy: 0.001)
+        XCTAssertEqual(MsgrColor.cameraInk.resolve(in: dark).red, 1, accuracy: 0.001)
+    }
+
+    /// Every drawn control is a hit target of at least 44 pt; the 32 pt pills keep their drawn size inside it, and the
+    /// zoom chip keeps the artboard's 40 pt (32 + 2 × 4) inside the taller hit row.
+    func testEveryTargetIsAtLeastFortyFourPoints() {
+        for size in [CameraStyle.buttonSize, CameraStyle.pickerSize, CameraStyle.shutterSize, CameraStyle.flipSize] {
+            XCTAssertGreaterThanOrEqual(size, CameraStyle.minHitTarget)
+        }
+        XCTAssertEqual(CameraStyle.minHitTarget, 44)
+        XCTAssertEqual(CameraStyle.minHitTarget - 2 * CameraStyle.zoomChipVerticalInset, 40)
+    }
+
+    /// Dynamic Type scales the hint and the status line; the flash word, pills and icons keep their size.
+    func testOnlyTheHintAndStatusScaleWithDynamicType() {
+        XCTAssertEqual(CameraStyle.TextRole.allCases.filter(\.scalesWithDynamicType), [.status, .hint])
+    }
+
+    /// Reduce Motion turns the shutter's shape animation off.
+    func testReduceMotionTurnsTheShutterAnimationOff() {
+        XCTAssertNil(CameraStyle.shutterAnimation(reduceMotion: true))
+        XCTAssertNotNil(CameraStyle.shutterAnimation(reduceMotion: false))
+    }
+
+    /// The phone layout keeps the control area at the bottom; a regular-width landscape container (the tablet) is a
+    /// large centred sheet with the control area on its right edge.
+    func testTheTabletLandscapeLayoutMovesTheControlAreaRight() {
+        XCTAssertEqual(CameraStyle.layout(regularWidth: false, size: CGSize(width: 390, height: 844)), .bottomControls)
+        XCTAssertEqual(
+            CameraStyle.layout(regularWidth: false, size: CGSize(width: 844, height: 390)),
+            .bottomControls,
+            "a compact phone in landscape is not the tablet"
+        )
+        XCTAssertEqual(CameraStyle.layout(regularWidth: true, size: CGSize(width: 820, height: 1180)), .bottomControls)
+        XCTAssertEqual(
+            CameraStyle.layout(regularWidth: true, size: CGSize(width: 1180, height: 820)),
+            .trailingControls(sheetSize: CGSize(width: 1062, height: 738))
+        )
+    }
+
+    func testOnlyALongDownwardSwipeCloses() {
+        XCTAssertTrue(CameraStyle.isDismissSwipe(CGSize(width: 10, height: 160)))
+        XCTAssertFalse(CameraStyle.isDismissSwipe(CGSize(width: 0, height: 60)), "too short")
+        XCTAssertFalse(CameraStyle.isDismissSwipe(CGSize(width: 200, height: 150)), "more sideways than down")
+        XCTAssertFalse(CameraStyle.isDismissSwipe(CGSize(width: 0, height: -200)), "upwards")
+    }
+}
+
+/// MSGR-31.2-IOS (AC5): nothing in the camera module can write to the photo library — no source names the library's
+/// write APIs — so the counting-library tests are not just a stub that nothing could have moved.
+final class CameraPhotoLibraryTests: XCTestCase {
+    func testNoCameraSourceReachesThePhotoLibrary() throws {
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/MsgrCameraFeature", isDirectory: true)
+        let files = try FileManager.default.contentsOfDirectory(atPath: sources.path).filter { $0.hasSuffix(".swift") }
+        XCTAssertGreaterThan(files.count, 5, "the sweep found no sources")
+        let banned = [
+            "PHPhotoLibrary", "PHAssetCreationRequest", "PHAssetChangeRequest", "UIImageWriteToSavedPhotosAlbum",
+        ]
+        for file in files {
+            let text = try String(contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
+            for name in banned {
+                XCTAssertFalse(text.contains(name), "\(file) names \(name)")
+            }
+        }
+    }
+}

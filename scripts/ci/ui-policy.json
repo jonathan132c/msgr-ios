@@ -293,6 +293,20 @@
     },
     {
       "paths": [
+        "Sources/MsgrCameraFeature/**",
+        "Sources/MsgrDesign/CameraMetrics.swift",
+        "Sources/MsgrDesign/Tokens+Camera.swift",
+        "Sources/MsgrAppShell/CameraWiring.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+Camera.swift",
+        "Sources/MsgrAppShell/TabScreens.swift",
+        "UITests/MsgrUITests/CameraUITests.swift"
+      ],
+      "tests": [
+        "MsgrUITests/Camera*"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrCalls/**"
       ],
       "tests": [

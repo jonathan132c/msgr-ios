@@ -21,4 +21,9 @@ public enum SensitiveScreen: String, CaseIterable, Sendable {
     /// The story composer (MSGR-23.14-IOS, registered by MSGR-11.174-IOS): an unsent story's text, link, photo or video
     /// and caption, the same plaintext the viewer protects once it is posted.
     case storyComposer
+    /// The full-screen camera (MSGR-31.2-IOS, design/msgr/Camera.dc.html): the live viewfinder of whatever is in
+    /// front of the lens, before anything is sent.
+    case camera
+    /// The camera's review of a capture (MSGR-31.2-IOS's placeholder, replaced by MSGR-31.6-IOS): the unsent photo.
+    case cameraReview
 }

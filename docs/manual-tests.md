@@ -2500,3 +2500,37 @@ and received messages:
 | Step 2: light palette applied live, System follows the device | |
 | Step 3: every accent surface monochrome, verified seal correct | |
 | Step 4: Reduce Motion suppresses the press growth | |
+
+## MSGR-31.2-IOS — Camera warm start under 500 ms
+
+**Status: PENDING.** The ticket names this timing as a documented manual step: the simulator has no camera and `swift
+test` runs on macOS, so no automated proof can show a live frame. A blank field means not observed, never passed.
+
+What is automated: CameraModelTests pins the session configuration the camera asks for on open (rear, 1×, Photo, once);
+CameraUITests drives the chat list's Camera button, the sheet, the shutter, review and the denied state against the
+DEBUG fixture device. What only this check shows: how fast the REAL `AVCaptureSession` shows its first frame on a second
+open. The shell keeps ONE `LiveCameraCapture` for the process and leaves its input configured between opens (only the
+session's running state stops on close), so a second open restarts a configured session instead of building one.
+
+**Actions**
+
+1. On a mid-range iPhone (for example an iPhone 13 or SE 3rd generation) running iOS 17+ with a build of this commit and a
+   registered account, open the **Chats** tab and tap the header's **Camera** button. Allow camera access if asked, wait
+   for the live viewfinder, then tap **Close camera**.
+2. Without leaving the app (the same session), start a slow-motion screen recording from another device pointed at the
+   phone — or the phone's own screen recording — and tap **Camera** again.
+3. In the recording, count from the frame where the Camera button is touched to the first frame where the viewfinder
+   shows live camera content (not the dark scene behind it). Repeat steps 2–3 three times.
+
+**Expected observation**
+
+- Every second-or-later open shows a live frame less than 500 ms after the tap (all three measurements).
+- The camera opens on the rear lens with the 1× pill checked and Photo selected each time; nothing is added to Photos.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Tap → first live frame, three warm opens (ms) | |
