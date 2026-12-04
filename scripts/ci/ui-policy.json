@@ -298,7 +298,6 @@
         "Sources/MsgrDesign/Tokens+Camera.swift",
         "Sources/MsgrAppShell/CameraWiring.swift",
         "Sources/MsgrAppShell/UITestLaunchMode+Camera.swift",
-        "Sources/MsgrAppShell/TabScreens.swift",
         "UITests/MsgrUITests/CameraUITests.swift"
       ],
       "tests": [

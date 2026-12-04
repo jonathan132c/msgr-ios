@@ -67,7 +67,7 @@ struct CameraViewfinder: View {
             )
             .simultaneousGesture(
                 MagnifyGesture()
-                    .onChanged { value in Task { await model.pinchChanged(scale: value.magnification) } }
+                    .onChanged { value in model.pinchChanged(scale: value.magnification) }
                     .onEnded { _ in model.pinchEnded() }
             )
         }
@@ -98,20 +98,48 @@ struct CameraGridOverlay: View {
 }
 
 /// The camera's translucent dark chip (`.cam .chip`): the 42 % black fill over the system's thin material, which
-/// stands in for the artboard's 12 pt backdrop blur. It grows 1 pt while its button is held (the shared press fill,
-/// still under Reduce Motion — only its animation is dropped).
+/// stands in for the artboard's 12 pt backdrop blur. It grows 1 pt while its button is held (`CameraPressFill`).
 struct CameraChip<S: InsettableShape>: ViewModifier {
     let shape: S
 
     func body(content: Content) -> some View {
         content
-            .msgrPressFill(CameraStyle.chipFill, in: shape)
+            .cameraPressFill(CameraStyle.chipFill, in: shape)
             .background(.ultraThinMaterial, in: shape)
+    }
+}
+
+/// Every camera control's press paint: the shared MSGR-27.1-IOS press fill (its 1 pt growth while held), except that
+/// Reduce Motion turns the growth off on this screen (the ticket), so the fill stays at its rest size under it. A
+/// control with no rest fill (the picker tile) still shows the held fill there, drawn at its own bounds.
+struct CameraPressFill<S: InsettableShape>: ViewModifier {
+    let fill: (any ShapeStyle)?
+    let shape: S
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.msgrButtonPressed) private var buttonPressed
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .msgrPressFill(fill, in: shape, isPressed: CameraStyle.pressOverride(reduceMotion: reduceMotion))
+            .background {
+                if CameraStyle.showsStillHeldFill(
+                    reduceMotion: reduceMotion, hasRestFill: fill != nil, pressed: isEnabled && buttonPressed
+                ) {
+                    shape.fill(CameraStyle.heldFill)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }
 
 extension View {
     func cameraChip(_ shape: some InsettableShape) -> some View {
         modifier(CameraChip(shape: shape))
+    }
+
+    func cameraPressFill(_ fill: (any ShapeStyle)? = nil, in shape: some InsettableShape) -> some View {
+        modifier(CameraPressFill(fill: fill, shape: shape))
     }
 }

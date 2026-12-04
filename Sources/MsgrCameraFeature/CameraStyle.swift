@@ -57,6 +57,24 @@ public enum CameraStyle {
     /// chip is drawn this far inside the taller hit row so it keeps the artboard's 40 pt (32 + 2 × 4).
     public static let zoomChipVerticalInset = (MsgrMetric.minHitTarget - MsgrMetric.cameraPillHeight) / 2
         - MsgrMetric.cameraZoomPadding
+    /// How far a mode pill's hit area reaches past its drawn 32 pt on each side to make `minHitTarget` (6 pt), drawn
+    /// as a content shape — never a layout frame, so the mode row keeps the artboard's 32 pt height.
+    public static let pillHitOutset = (MsgrMetric.minHitTarget - MsgrMetric.cameraPillHeight) / 2
+
+    /// The press state the camera hands the shared press fill: never pressed under Reduce Motion (the ticket turns
+    /// the 1 pt press growth off there), otherwise the button's own press (nil).
+    public static func pressOverride(reduceMotion: Bool) -> Bool? {
+        reduceMotion ? false : nil
+    }
+
+    /// The held fill of a control with no rest fill (the shared press style's `raised`).
+    public static let heldFill = MsgrColor.raised
+
+    /// Whether the camera draws `heldFill` itself, at the control's own bounds: only under Reduce Motion (where the
+    /// shared fill is held at rest, so it never grows), only for a control with no rest fill, and only while held.
+    public static func showsStillHeldFill(reduceMotion: Bool, hasRestFill: Bool, pressed: Bool) -> Bool {
+        reduceMotion && !hasRestFill && pressed
+    }
 
     /// A pill's fill and ink (`pill(on)`): the selected one white with dark ink, the others clear with white ink.
     public static func pillFill(selected: Bool) -> Color {
@@ -112,7 +130,7 @@ public enum CameraStyle {
     // MARK: Motion (the ticket's Reduce Motion rule)
 
     /// The shutter's shape animation (the artboard's `transition: all .2s cubic-bezier(.2,.9,.3,1.25)`), or none under
-    /// Reduce Motion. The 1 pt press growth is the shared `msgrPressFill`, which already drops its animation there.
+    /// Reduce Motion. The 1 pt press growth is turned off there too (`pressOverride`).
     public static func shutterAnimation(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .timingCurve(0.2, 0.9, 0.3, 1.25, duration: 0.2)
     }

@@ -64,7 +64,9 @@ struct CameraStatusLine: View {
             CameraIcon(systemName: "lock", size: CameraStyle.statusIconSize)
             Text(model.captureFailed ? CameraPresenter.captureFailed : CameraPresenter.idleStatus)
                 .font(CameraStyle.statusFont)
-                .lineLimit(1)
+                // Wraps at large Dynamic Type sizes instead of truncating the message.
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, CameraStyle.statusPadding)
         .frame(minHeight: CameraStyle.statusHeight)
@@ -94,7 +96,7 @@ struct CameraZoomPills: View {
                         .foregroundStyle(CameraStyle.pillInk(selected: selected))
                         .padding(.horizontal, CameraStyle.zoomPillPadding)
                         .frame(minWidth: CameraStyle.zoomPillMinWidth, minHeight: CameraStyle.pillHeight)
-                        .msgrPressFill(CameraStyle.pillFill(selected: selected), in: Capsule())
+                        .cameraPressFill(CameraStyle.pillFill(selected: selected), in: Capsule())
                         .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
                         .contentShape(Rectangle())
                 }
@@ -166,9 +168,12 @@ struct CameraControlArea: View {
                 .foregroundStyle(CameraStyle.pillInk(selected: selected))
                 .padding(.horizontal, CameraStyle.modePadding)
                 .frame(minHeight: CameraStyle.pillHeight)
-                .msgrPressFill(CameraStyle.pillFill(selected: selected), in: Capsule())
-                .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
-                .contentShape(Rectangle())
+                .cameraPressFill(CameraStyle.pillFill(selected: selected), in: Capsule())
+                .frame(minWidth: CameraStyle.minHitTarget)
+                // The 44 pt target reaches into the row's top / bottom padding without taking layout height; the
+                // outset shape also sets the button's accessibility frame, which CameraUITests' AC9 case measures
+                // at ≥ 44 pt.
+                .contentShape(Rectangle().inset(by: -CameraStyle.pillHitOutset))
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityLabel(CameraPresenter.modeTitle(mode))
@@ -249,7 +254,7 @@ struct CameraPickerTile: View {
                     .strokeBorder(CameraStyle.pickerBorder, lineWidth: CameraStyle.pickerBorderWidth)
             )
             .frame(width: CameraStyle.pickerSize, height: CameraStyle.pickerSize)
-            .msgrPressFill(in: RoundedRectangle(cornerRadius: CameraStyle.pickerCornerRadius))
+            .cameraPressFill(in: RoundedRectangle(cornerRadius: CameraStyle.pickerCornerRadius))
     }
 }
 
@@ -272,7 +277,7 @@ struct CameraPickerTile: View {
                 item = nil
                 Task {
                     if let data = try? await picked.loadTransferable(type: Data.self) {
-                        model.picked(data)
+                        await model.picked(data)
                     }
                 }
             }

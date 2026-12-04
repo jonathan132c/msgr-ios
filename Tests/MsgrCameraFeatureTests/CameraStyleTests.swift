@@ -55,6 +55,22 @@ final class CameraStyleTests: XCTestCase {
         }
         XCTAssertEqual(CameraStyle.minHitTarget, 44)
         XCTAssertEqual(CameraStyle.minHitTarget - 2 * CameraStyle.zoomChipVerticalInset, 40)
+        XCTAssertEqual(CameraStyle.pillHeight + 2 * CameraStyle.pillHitOutset, CameraStyle.minHitTarget)
+    }
+
+    /// Reduce Motion turns the 1 pt press growth off on the camera (never pressed); otherwise the button's own press.
+    func testReduceMotionTurnsThePressGrowthOff() {
+        XCTAssertEqual(CameraStyle.pressOverride(reduceMotion: true), false)
+        XCTAssertNil(CameraStyle.pressOverride(reduceMotion: false))
+    }
+
+    /// Under Reduce Motion a control with no rest fill (the picker tile) still shows its held fill, without growth.
+    func testReduceMotionKeepsTheHeldFillOfAControlWithoutARestFill() {
+        XCTAssertTrue(CameraStyle.showsStillHeldFill(reduceMotion: true, hasRestFill: false, pressed: true))
+        XCTAssertFalse(CameraStyle.showsStillHeldFill(reduceMotion: true, hasRestFill: false, pressed: false))
+        XCTAssertFalse(CameraStyle.showsStillHeldFill(reduceMotion: true, hasRestFill: true, pressed: true))
+        XCTAssertFalse(CameraStyle.showsStillHeldFill(reduceMotion: false, hasRestFill: false, pressed: true))
+        XCTAssertEqual(CameraStyle.heldFill, MsgrColor.raised)
     }
 
     /// Dynamic Type scales the hint and the status line; the flash word, pills and icons keep their size.

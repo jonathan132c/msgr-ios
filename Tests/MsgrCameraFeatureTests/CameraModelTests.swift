@@ -158,13 +158,41 @@ final class CameraModelTests: XCTestCase {
 
         await model.selectPill(half)
         XCTAssertEqual(model.selectedPill, half)
-        await model.pinchChanged(scale: 3)
+        model.pinchChanged(scale: 3)
         model.pinchEnded()
         XCTAssertEqual(model.zoomFactor, 1.5, accuracy: 0.0001)
         XCTAssertEqual(model.selectedPill?.title, "1×", "between 1× and 2 the 1× pill stays checked")
-        await model.pinchChanged(scale: 100)
+        model.pinchChanged(scale: 100)
+        await model.zoomTask?.value
         XCTAssertEqual(model.zoomFactor, 2, "a pinch stops at the largest pill")
         XCTAssertEqual(capture.calls.last, .zoom(2))
+    }
+
+    /// A burst of pinch updates reaches the device in order and ends on the newest factor; a pinch's end always lands
+    /// after its updates, so the next pinch starts from the settled zoom.
+    func testABurstOfPinchUpdatesSettlesOnTheNewestFactor() async throws {
+        let capture = RecordingCapture()
+        let (model, _) = try model(capture: capture)
+        await model.open()
+
+        for scale in [1.1, 1.3, 1.5, 1.7, 1.9] {
+            model.pinchChanged(scale: scale)
+        }
+        model.pinchEnded()
+        await model.zoomTask?.value
+        XCTAssertEqual(capture.calls.last, .zoom(model.zoomFactor))
+        XCTAssertEqual(model.zoomFactor, 1.9, accuracy: 0.0001)
+        let zooms = capture.calls.compactMap { call -> Double? in
+            if case let .zoom(factor) = call {
+                factor
+            } else {
+                nil
+            }
+        }
+        XCTAssertEqual(zooms, zooms.sorted(), "zoom writes arrived out of order")
+
+        model.pinchChanged(scale: 1)
+        XCTAssertEqual(model.zoomFactor, 1.9, accuracy: 0.0001, "the next pinch started from a stale base")
     }
 
     func testFlipSwitchesToTheFrontCameraAtOneX() async throws {

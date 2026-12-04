@@ -43,8 +43,14 @@ public final class CameraModel {
     @ObservationIgnored let store: CameraCaptureStore
     @ObservationIgnored let sleep: @Sendable (Duration) async -> Void
     @ObservationIgnored var focusTask: Task<Void, Never>?
+    /// The one zoom write in flight: each new zoom replaces it and runs after it, so the device ends on the last
+    /// factor.
+    @ObservationIgnored var zoomTask: Task<Void, Never>?
     @ObservationIgnored private var pinchStart: Double?
     @ObservationIgnored private var isOpen = false
+    /// Bumped by every open and close, so an `open()` resuming after a close (or a reopen) configures nothing.
+    @ObservationIgnored private var session = 0
+    @ObservationIgnored private var isWriting = false
 
     /// `settings` nil keeps the choices for this session only; `sleep` is the focus square's clock (tests inject one).
     public init(
@@ -72,10 +78,13 @@ public final class CameraModel {
     // MARK: Lifecycle
 
     /// Opens the camera: asks for access the first time, then configures the session rear / 1× / Photo. Denied or
-    /// restricted access configures nothing.
+    /// restricted access configures nothing. A close that lands while this waits (on the prompt or the lens query)
+    /// wins: nothing is configured afterwards, so no session runs without the sheet.
     public func open() async {
         guard !isOpen else { return }
         isOpen = true
+        session += 1
+        let token = session
         switch authorization.status() {
         case .authorized:
             permission = .authorized
@@ -84,28 +93,37 @@ public final class CameraModel {
         case .denied:
             permission = .denied
         }
-        guard permission == .authorized else { return }
+        guard permission == .authorized, isCurrent(token) else { return }
         position = .back
         mode = .photo
         zoomFactor = 1
-        await reconfigure()
+        await reconfigure(token)
     }
 
     /// Closes the sheet (Close, or a swipe down): discards any capture and stops the session.
     public func close() async {
-        if let review {
-            store.discard(review)
-            self.review = nil
-        }
-        store.discardAll()
+        let discarded = review
+        review = nil
         focusTask?.cancel()
         focusTask = nil
         focus = nil
-        guard isOpen else { return }
+        zoomTask?.cancel()
+        zoomTask = nil
+        let wasOpen = isOpen
         isOpen = false
-        if permission == .authorized {
+        session += 1
+        // The session stops before the off-main delete, so a reopen while the delete runs is never stopped by this
+        // (earlier) close.
+        if wasOpen, permission == .authorized {
             await capture.stop()
         }
+        let store = store
+        await Task.detached {
+            if let discarded {
+                store.discard(discarded)
+            }
+            store.discardAll()
+        }.value
     }
 
     // MARK: Controls
@@ -132,16 +150,18 @@ public final class CameraModel {
     public func selectPill(_ pill: CameraZoomPill) async {
         guard pills.contains(pill) else { return }
         zoomFactor = pill.zoomFactor
-        await capture.setZoom(zoomFactor)
+        applyZoom()
+        await zoomTask?.value
     }
 
-    /// A pinch's progress: `scale` relative to where the pinch started, zoomed smoothly within the pills' range.
-    public func pinchChanged(scale: Double) async {
+    /// A pinch's progress: `scale` relative to where the pinch started, zoomed smoothly within the pills' range. The
+    /// state changes synchronously (so `pinchEnded` always lands after it); the device write joins the one zoom chain.
+    public func pinchChanged(scale: Double) {
         let start = pinchStart ?? zoomFactor
         pinchStart = start
         let range = CameraLensPills.zoomRange(for: pills)
         zoomFactor = min(max(start * scale, range.lowerBound), range.upperBound)
-        await capture.setZoom(zoomFactor)
+        applyZoom()
     }
 
     /// The pinch ended.
@@ -151,16 +171,16 @@ public final class CameraModel {
 
     /// Flip camera: rear ↔ front, back at 1× on the new camera's lenses.
     public func flip() async {
-        guard permission == .authorized, review == nil else { return }
+        guard permission == .authorized, review == nil, isOpen else { return }
         position = position == .back ? .front : .back
         zoomFactor = 1
-        await reconfigure()
+        await reconfigure(session)
     }
 
     /// The shutter in Photo mode: takes one photo, writes it to the protected store and opens review. A failed capture
     /// (or write) opens nothing and writes nothing.
     public func shutterTapped() async {
-        guard permission == .authorized, mode == .photo, review == nil, !isCapturing else { return }
+        guard permission == .authorized, mode == .photo, review == nil, !isCapturing, !isWriting else { return }
         isCapturing = true
         captureFailed = false
         defer { isCapturing = false }
@@ -176,17 +196,17 @@ public final class CameraModel {
         defer { isScreenFlashing = false }
         do {
             let bytes = try await capture.capturePhoto(flash: CameraFlashPolicy.deviceFlash(flash, position: position))
-            review = try store.write(bytes)
+            try await toReview(bytes)
         } catch {
             captureFailed = true
         }
     }
 
     /// A photo chosen in the out-of-process picker goes to review like a capture.
-    public func picked(_ data: Data) {
-        guard review == nil else { return }
+    public func picked(_ data: Data) async {
+        guard review == nil, !isCapturing, !isWriting else { return }
         do {
-            review = try store.write(data)
+            try await toReview(data)
             captureFailed = false
         } catch {
             captureFailed = true
@@ -202,14 +222,58 @@ public final class CameraModel {
 
     // MARK: Private
 
-    private func reconfigure() async {
-        pills = await CameraLensPills.pills(for: capture.lenses(at: position))
+    /// Whether the open that took `token` is still the sheet on screen.
+    private func isCurrent(_ token: Int) -> Bool {
+        isOpen && session == token
+    }
+
+    /// Writes `bytes` to the protected store OFF the main actor (multi-MB file I/O never blocks the shutter → review
+    /// path), then opens review — unless the sheet closed meanwhile, which deletes the file instead.
+    private func toReview(_ bytes: Data) async throws {
+        isWriting = true
+        defer { isWriting = false }
+        let token = session
+        let store = store
+        let written = try await Task.detached { try store.write(bytes) }.value
+        guard isCurrent(token) else {
+            await Task.detached { store.discard(written) }.value
+            return
+        }
+        review = written
+    }
+
+    /// Queues the current `zoomFactor` behind the zoom write in flight and cancels the superseded one: a write that has
+    /// not started yet is skipped, and writes reach the device in order, so it settles on the newest factor.
+    private func applyZoom() {
+        let factor = zoomFactor
+        let previous = zoomTask
+        previous?.cancel()
+        let capture = capture
+        zoomTask = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            await capture.setZoom(factor)
+        }
+    }
+
+    /// Configures the session for the open that took `token`; a close (or reopen) during either await configures
+    /// nothing, and a close during the configure itself stops the session it started.
+    private func reconfigure(_ token: Int) async {
+        let lenses = await capture.lenses(at: position)
+        guard isCurrent(token) else { return }
+        pills = CameraLensPills.pills(for: lenses)
         let configuration = CameraConfiguration(position: position, zoomFactor: zoomFactor, mode: mode)
         do {
             try await capture.configure(configuration)
         } catch {
             // No usable camera (the simulator without a fixture): the same in-screen message as a refusal.
-            permission = .denied
+            if isCurrent(token) {
+                permission = .denied
+            }
+            return
+        }
+        if !isOpen {
+            await capture.stop()
         }
     }
 

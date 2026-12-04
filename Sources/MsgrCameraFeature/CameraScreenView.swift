@@ -200,7 +200,7 @@ struct CameraDeniedMessage: View {
                     .foregroundStyle(CameraStyle.pillInk(selected: true))
                     .padding(.horizontal, CameraStyle.statusPadding)
                     .frame(minHeight: CameraStyle.pillHeight)
-                    .msgrPressFill(CameraStyle.pillFill(selected: true), in: Capsule())
+                    .cameraPressFill(CameraStyle.pillFill(selected: true), in: Capsule())
                     .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
                     .contentShape(Rectangle())
             }

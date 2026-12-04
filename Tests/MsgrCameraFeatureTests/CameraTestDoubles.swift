@@ -16,11 +16,17 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
     private var recorded: [Call] = []
     private let backLenses: [CameraLens]
     private let photo: Data?
+    private let lensGate: ManualSleeper?
 
-    /// `photo` nil makes every capture throw.
-    init(backLenses: [CameraLens] = [.ultraWide, .wide, .telephoto], photo: Data? = Data([0xFF, 0xD8, 0x01, 0x02])) {
+    /// `photo` nil makes every capture throw; `lensGate` holds each `lenses` call until the test elapses it.
+    init(
+        backLenses: [CameraLens] = [.ultraWide, .wide, .telephoto],
+        photo: Data? = Data([0xFF, 0xD8, 0x01, 0x02]),
+        lensGate: ManualSleeper? = nil
+    ) {
         self.backLenses = backLenses
         self.photo = photo
+        self.lensGate = lensGate
     }
 
     var calls: [Call] {
@@ -41,7 +47,10 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
     }
 
     func lenses(at position: CameraPosition) async -> [CameraLens] {
-        position == .back ? backLenses : [.wide]
+        if let lensGate {
+            await lensGate.sleep(.zero)
+        }
+        return position == .back ? backLenses : [.wide]
     }
 
     func configure(_ configuration: CameraConfiguration) async throws {
@@ -94,6 +103,20 @@ final class StubAuthorization: CameraAuthorizing, @unchecked Sendable {
     func request() async -> Bool {
         lock.withLock { prompts += 1 }
         return grants
+    }
+}
+
+/// A first-time permission prompt the test answers: `request` waits on `gate` until the test elapses it.
+final class GatedAuthorization: CameraAuthorizing, @unchecked Sendable {
+    let gate = ManualSleeper()
+
+    func status() -> CameraPermission {
+        .notDetermined
+    }
+
+    func request() async -> Bool {
+        await gate.sleep(.zero)
+        return true
     }
 }
 

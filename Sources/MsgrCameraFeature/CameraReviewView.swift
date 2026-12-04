@@ -11,6 +11,8 @@ public struct CameraReviewView: View {
     private let capture: CameraCapture
     private let onBack: @MainActor () -> Void
     private let onClose: @MainActor () -> Void
+    /// The capture decoded once per capture (off the main actor), never per `body` evaluation.
+    @State private var image: CGImage?
 
     public init(
         capture: CameraCapture,
@@ -25,7 +27,7 @@ public struct CameraReviewView: View {
     public var body: some View {
         ZStack(alignment: .top) {
             CameraStyle.background
-            if let image = CameraReviewImage.decode(capture.data) {
+            if let image {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .scaledToFit()
@@ -59,17 +61,40 @@ public struct CameraReviewView: View {
             .padding(.top, CameraStyle.topOffset)
         }
         .ignoresSafeArea()
+        .task(id: capture.fileURL) {
+            image = await CameraReviewImage.decodeOffMain(capture.data)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera-review")
         .msgrSensitiveScreen(.cameraReview)
     }
 }
 
-/// Decodes the capture for display with ImageIO only (no UIKit, so it draws on macOS too); nothing is written.
+/// Decodes the capture for display with ImageIO only (no UIKit, so it draws on macOS too); nothing is written. The
+/// bitmap is a thumbnail no longer than `maxPixelSize` on its long edge (a screen's worth, never the full 12 MP), with
+/// the EXIF orientation applied.
 enum CameraReviewImage {
+    /// The decoded bitmap's longest edge, in pixels: a full-screen photo on the largest phone, never more.
+    static let maxPixelSize = 2048
+
     static func decode(_ data: Data) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailWithTransform: true]
-        return CGImageSourceCreateImageAtIndex(source, 0, options as CFDictionary)
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    /// Decodes `data` once, off the main actor.
+    static func decodeOffMain(_ data: Data) async -> CGImage? {
+        await Task.detached { Decoded(image: decode(data)) }.value.image
+    }
+
+    /// Carries the immutable decoded bitmap back to the main actor.
+    private struct Decoded: @unchecked Sendable {
+        let image: CGImage?
     }
 }
