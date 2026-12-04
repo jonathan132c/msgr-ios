@@ -7,7 +7,8 @@
     import MsgrSettingsFeature
 
     /// DEBUG builds only (MSGR-31.12-IOS): `-msgr-ui-test-camera qr-link|qr-username|qr-group|qr-group-expired|
-    /// qr-safety|qr-url` is the granted `fixture` camera whose frame source decodes ONE scripted QR code, plus the
+    /// qr-safety|qr-url` is the granted `fixture` camera whose frame source decodes ONE QR image of a scripted code
+    /// (UITestCameraQRFrame renders it, Core Image reads it back), plus the
     /// scripted lookups a chip's tap needs — a UI-test launch has no network. The codes are the real formats the
     /// classifier parses (a linking code, `<base>/u/mara.42`, `<base>/g/<32 hex>`, the fixture safety number's QR text,
     /// an https URL); the chips read "Add Mara Okafor" and "Join Tenants Union" because this fixture names them (the
@@ -36,7 +37,7 @@
             return UITestCameraQRFixture(rawValue: arguments[index + 1])
         }
 
-        /// The code the fixture frame source decodes.
+        /// The code drawn into the fixture's QR image, which the fixture frame source decodes.
         var code: String {
             let base = AppEnvironment.launch.baseURL
             switch self {

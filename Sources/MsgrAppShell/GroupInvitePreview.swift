@@ -47,7 +47,8 @@ extension LiveConversationMessaging {
 }
 
 /// The group preview a scanned invite link opens (MSGR-31.12-IOS): the group's name with Join — or, once the join
-/// lookup says the link is gone, "This invite has expired" and NO Join.
+/// lookup says the link is gone, "This invite has expired" and NO Join. The server has no non-joining lookup route, so
+/// the 410 is only observable through the join POST itself; once it is seen, Join is dropped permanently.
 ///
 /// Invariants:
 /// - Nothing is sent until Join is tapped; exactly one join request per tap, never two at once.

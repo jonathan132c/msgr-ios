@@ -2544,7 +2544,12 @@ observed, never passed.
 What is automated: CameraModelQRTests pins arrival, de-duplication, clearing and stop-on-close over a scripted frame
 source; CameraQRClassifierTests, CameraLinkConfirmTests and GroupInvitePreviewTests pin the classification, the link
 confirmation (no provisioning request before Link) and the expired invite; CameraQRUITests drives every chip end to end
-with the DEBUG fixture frame source (`-msgr-ui-test-camera qr-*`). What only this check shows: that the real camera
+with the DEBUG fixture frame source (`-msgr-ui-test-camera qr-*`), including the expired invite (`qr-group-expired`).
+The fixture frame source is fed a QR IMAGE of each code (`UITestCameraQRFrame`: Core Image renders it, `CIDetector`
+reads it back; pinned by CameraQRFrameTests), so the chip comes from decoding a picture, not from a scripted string;
+only the live `AVCaptureMetadataOutput` decoder stays manual. An expired invite's
+410 is only observable through the join POST (`POST /groups/join/{linkId}`, the server has no non-joining lookup
+route), so the preview first offers Join and drops it permanently once the 410 is seen. What only this check shows: that the real camera
 decodes a printed / on-screen code and that the reader survives Flip and a warm reopen.
 
 **Actions**

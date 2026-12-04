@@ -181,6 +181,7 @@ extension AppEnvironment {
     ) -> CameraQRActions {
         #if DEBUG
             if let fixture = UITestCameraQRFixture.requested() {
+                UITestCameraQRFrame.warmUp()
                 return fixture.actions(
                     base: baseURL, makeLinkedDevices: makeLinkedDevices, makeConversation: makeConversation,
                     pasteboard: Self.makePasteboard()

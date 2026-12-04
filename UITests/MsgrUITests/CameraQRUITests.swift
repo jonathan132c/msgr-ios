@@ -1,10 +1,12 @@
 import XCTest
 
-/// MSGR-31.12-IOS: QR codes in the camera. The simulator has no camera, so each launch feeds ONE scripted code
-/// through the fixture frame source (`-msgr-ui-test-camera qr-*`, UITestLaunchMode+CameraQR.swift); the production
-/// model, classifier, chip, actions and destination screens are all real.
+/// MSGR-31.12-IOS: QR codes in the camera. The simulator has no camera, so each launch feeds the fixture frame source
+/// ONE QR image of a scripted code (`-msgr-ui-test-camera qr-*`, UITestLaunchMode+CameraQR.swift), which it decodes
+/// with Core Image (UITestCameraQRFrame); the production model, classifier, chip, actions and destination screens are
+/// all real.
 final class CameraQRUITests: XCTestCase {
-    /// AC1: the chip shows within 1 s of the camera's first frame (the fixture decodes its code as the session starts).
+    /// AC1: the chip shows within 1 s of the camera's first frame (the fixture decodes its QR image as the session
+    /// starts).
     private static let chipArrival: TimeInterval = 1
 
     override func setUp() {
@@ -56,6 +58,27 @@ final class CameraQRUITests: XCTestCase {
         XCTAssertTrue(join.waitForExistence(timeout: UIWait.standard), "the chip did not open the group preview")
         XCTAssertEqual(join.label, "Join")
         XCTAssertEqual(CameraUITests.element("group-invite-name", in: app).label, "Tenants Union")
+    }
+
+    // MARK: AC4
+
+    /// An expired group invite: the server has no lookup route, so the 410 is only seen once Join is tapped — then the
+    /// preview says "This invite has expired" and Join is gone for good.
+    @MainActor
+    func testAnExpiredGroupInviteSaysSoAndOffersNoJoin() {
+        let app = CameraUITests.openCamera(fixture: "qr-group-expired")
+        let chip = Self.chip(in: app, label: "Join Tenants Union")
+
+        chip.tap()
+
+        let join = app.buttons["group-invite-join"]
+        XCTAssertTrue(join.waitForExistence(timeout: UIWait.standard), "the chip did not open the group preview")
+        join.tap()
+
+        let expired = CameraUITests.element("group-invite-expired", in: app)
+        XCTAssertTrue(expired.waitForExistence(timeout: UIWait.standard), "the expired invite never said so")
+        XCTAssertEqual(expired.label, "This invite has expired")
+        XCTAssertFalse(app.buttons["group-invite-join"].exists, "an expired invite still offers Join")
     }
 
     /// A safety number code: "Verify safety number", whose tap runs the comparison and shows the match result.

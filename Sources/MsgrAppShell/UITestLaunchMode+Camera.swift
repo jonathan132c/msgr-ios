@@ -31,7 +31,8 @@
             else { return nil }
             let value = arguments[index + 1]
             if let qr = UITestCameraQRFixture(rawValue: value) {
-                return granted(lenses: [.ultraWide, .wide, .telephoto], qrCode: qr.code)
+                let frame = UITestCameraQRFrame.png(for: qr.code)
+                return granted(lenses: [.ultraWide, .wide, .telephoto], qrFrame: frame)
             }
             switch value {
             case "fixture":
@@ -49,9 +50,9 @@
             }
         }
 
-        private static func granted(lenses: [CameraLens], qrCode: String? = nil) -> UITestCameraFixture {
+        private static func granted(lenses: [CameraLens], qrFrame: Data? = nil) -> UITestCameraFixture {
             UITestCameraFixture(
-                capture: FixtureCameraCapture(backLenses: lenses, qrCode: qrCode),
+                capture: FixtureCameraCapture(backLenses: lenses, qrFrame: qrFrame),
                 authorization: FixtureCameraAuthorization(permission: .authorized),
                 // The fixture "preview" is the artboard's scene alone (the viewfinder draws it under any preview).
                 preview: CameraPreviewSurface { AnyView(EmptyView()) }
@@ -77,16 +78,17 @@
     }
 
     /// The scripted capture device: the lenses it was given, configure / zoom / focus accepted, every photo the fixture
-    /// PNG. MSGR-31.12-IOS: with a `qrCode` it is the fixture frame source — the code is "decoded" as soon as the
-    /// camera asks for codes, and the stream then stays open until the camera stops reading it.
+    /// PNG. MSGR-31.12-IOS: with a `qrFrame` (a QR image, UITestCameraQRFrame) it is the fixture frame source — the
+    /// image is decoded as soon as the camera asks for codes, each code read out of it is yielded, and the stream then
+    /// stays open until the camera stops reading it.
     struct FixtureCameraCapture: CameraCapturing {
         let backLenses: [CameraLens]
-        var qrCode: String?
+        var qrFrame: Data?
 
         func qrCodes() -> AsyncStream<String> {
-            let code = qrCode
+            let codes = qrFrame.map(UITestCameraQRFrame.codes(in:)) ?? []
             return AsyncStream { continuation in
-                if let code {
+                for code in codes {
                     continuation.yield(code)
                 }
             }
