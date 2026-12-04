@@ -149,6 +149,31 @@ final class CameraModelRecordingTests: XCTestCase {
         XCTAssertEqual(CameraStyle.holdZoomScale(dragUp: -40), 1, "dragging down zoomed out")
     }
 
+    /// The first hold's microphone prompt takes the touch, so the press is cancelled and the shutter ends the hold
+    /// while the clip is still starting: the clip stops as soon as it started and opens review — it never records
+    /// with no finger down.
+    func testAHoldEndedWhileTheMicrophonePromptIsUpStopsTheClipOnceItStarts() async throws {
+        let microphone = StubMicrophone(.notDetermined)
+        let rig = try rig(microphone: microphone)
+        await rig.model.open()
+        let model = rig.model
+        microphone.onPrompt {
+            XCTAssertEqual(model.recordingPhase, .starting)
+            // `holdEnded()` while starting is exactly this, synchronously: the stop is requested, nothing awaited.
+            XCTAssertNil(model.beginStop())
+        }
+
+        await rig.model.holdBegan()
+        await rig.model.recordingStopTask?.value
+
+        XCTAssertEqual(microphone.promptCount, 1)
+        XCTAssertFalse(rig.model.isRecording, "the clip kept recording after the cancelled hold")
+        XCTAssertFalse(rig.model.isRecordingHeld)
+        XCTAssertEqual(rig.model.recordingPhase, .idle)
+        XCTAssertNotNil(rig.model.review, "the cancelled hold's clip did not open review")
+        XCTAssertEqual(rig.capture.calls.filter { $0 == .stopRecording }.count, 1)
+    }
+
     /// In Video mode a hold is not a recording of its own (Video records from a tap).
     func testAHoldInVideoModeStartsNothing() async throws {
         let rig = try rig()

@@ -14,10 +14,10 @@ struct CameraShutter: View {
     let model: CameraModel
     let enabled: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Whether a finger is on the shutter (the press's first change arms the hold).
-    @State private var pressed = false
-    /// Whether this press became a hold that records, so its release is not also a tap.
-    @State private var holdRecords = false
+    /// The press under the button (the press's first change arms the hold).
+    @State private var shutterPress = ShutterPress()
+    /// True while the press gesture is active; it resets when the gesture ends AND when the system cancels it.
+    @GestureState private var touching = false
     @State private var holdTask: Task<Void, Never>?
 
     var body: some View {
@@ -38,7 +38,14 @@ struct CameraShutter: View {
         }
         // The ring has no fill to grow: the press reads as the fill's shape change.
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .simultaneousGesture(press)
+        .simultaneousGesture(pressGesture)
+        // A cancelled gesture never calls `onEnded`, but its gesture state still resets: the press ends either way.
+        .onChange(of: touching) { _, active in
+            if !active {
+                pressEnded()
+            }
+        }
+        .onDisappear(perform: pressEnded)
         .disabled(model.isCapturing || !enabled)
         .opacity(enabled ? 1 : CameraStyle.disabledOpacity)
         .accessibilityLabel(CameraPresenter.shutterLabel(mode: model.mode, recording: model.isRecording))
@@ -46,32 +53,38 @@ struct CameraShutter: View {
     }
 
     private func tapped() {
-        guard !holdRecords else { return }
+        guard shutterPress.releaseIsTap else { return }
         Task { await model.shutterTapped() }
     }
 
-    /// The press under the button: arms the hold on touch-down, zooms while a hold records, ends the hold on release.
-    private var press: some Gesture {
+    /// The press under the button: arms the hold on touch-down, zooms while a hold records; its end (lifted or
+    /// cancelled) is `pressEnded`.
+    private var pressGesture: some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($touching) { _, state, _ in
+                state = true
+            }
             .onChanged { value in
-                if !pressed {
-                    pressed = true
-                    holdRecords = false
+                if shutterPress.changed() {
                     armHold()
                 }
-                if holdRecords {
+                if shutterPress.holdRecords {
                     model.pinchChanged(scale: CameraStyle.holdZoomScale(dragUp: -value.translation.height))
                 }
             }
             .onEnded { _ in
-                pressed = false
-                holdTask?.cancel()
-                holdTask = nil
-                if holdRecords {
-                    model.pinchEnded()
-                    Task { await model.holdEnded() }
-                }
+                pressEnded()
             }
+    }
+
+    /// The press ended — released, cancelled by the system (the first clip's microphone prompt) or the view gone:
+    /// disarms the hold and ends a recording one. Only the first call for a press does anything.
+    private func pressEnded() {
+        holdTask?.cancel()
+        holdTask = nil
+        guard shutterPress.ended() else { return }
+        model.pinchEnded()
+        Task { await model.holdEnded() }
     }
 
     /// Photo mode only: still pressed after the hold delay, the press records.
@@ -80,8 +93,7 @@ struct CameraShutter: View {
         guard enabled, model.mode == .photo, !model.isRecording, model.review == nil else { return }
         holdTask = Task { @MainActor in
             try? await Task.sleep(for: CameraStyle.holdToRecordDelay)
-            guard !Task.isCancelled, pressed else { return }
-            holdRecords = true
+            guard !Task.isCancelled, shutterPress.holdFired() else { return }
             await model.holdBegan()
         }
     }
