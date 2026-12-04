@@ -214,8 +214,9 @@
                 return
             }
             if !started {
-                guard writer.startWriting() else { return }
-                writer.startSession(atSourceTime: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+                // A failed start leaves the writer `.failed`; later frames return here, never restarting it.
+                guard MovieWriterStart.start(writer, at: CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+                else { return }
                 started = true
             }
             if videoInput.isReadyForMoreMediaData {
