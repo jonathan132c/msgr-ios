@@ -55,4 +55,18 @@ final class CameraPresenterTests: XCTestCase {
         XCTAssertEqual(CameraFlashPolicy.deviceFlash(.on, position: .front), .off)
         XCTAssertEqual(CameraFlashPolicy.deviceFlash(.auto, position: .back), .auto)
     }
+
+    /// MSGR-31.12-IOS: the chip's words and its announcement, as the ticket spells them.
+    func testTheQRChipStrings() {
+        XCTAssertEqual(CameraPresenter.qrLinkDesktop, "Link this desktop")
+        XCTAssertEqual(CameraPresenter.qrAdd("Mara Okafor"), "Add Mara Okafor")
+        XCTAssertEqual(CameraPresenter.qrJoin("Tenants Union"), "Join Tenants Union")
+        XCTAssertEqual(CameraPresenter.qrVerifySafetyNumber, "Verify safety number")
+        XCTAssertEqual(CameraPresenter.qrCopy, "Copy")
+        let chip = CameraQRChip(kind: .deviceLink, label: CameraPresenter.qrLinkDesktop, code: "msgr://link")
+        XCTAssertEqual(CameraPresenter.qrAnnouncement(chip), "QR code found: Link this desktop")
+        XCTAssertTrue(chip.opens)
+        XCTAssertFalse(CameraQRChip.text("https://example.com").opens, "a text chip is a button that opens")
+        XCTAssertEqual(CameraQRChip.text("https://example.com").label, "https://example.com")
+    }
 }

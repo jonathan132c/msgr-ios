@@ -169,7 +169,8 @@ public struct ShellView: View {
                             makeSecureBackups: secureBackupsFactory,
                             callHistory: callHistory,
                             inAppBanner: delivery?.inAppBanner,
-                            stories: stories
+                            stories: stories,
+                            cameraQR: route.cameraQR(chatList, linkedDevicesFactory, conversationFactory)
                         )
                         .overlay(alignment: .top) {
                             if let groupJoin {

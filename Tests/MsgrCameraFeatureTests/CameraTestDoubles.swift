@@ -78,6 +78,59 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
     func stop() async {
         record(.stop)
     }
+
+    // MARK: QR (MSGR-31.12-IOS)
+
+    private var qrContinuation: AsyncStream<String>.Continuation?
+    private var qrStreams = 0
+
+    /// How many times the camera asked for the QR stream (once per granted open).
+    var qrStreamCount: Int {
+        lock.withLock { qrStreams }
+    }
+
+    func qrCodes() -> AsyncStream<String> {
+        let (stream, continuation) = AsyncStream.makeStream(of: String.self)
+        let previous = lock.withLock {
+            qrStreams += 1
+            defer { qrContinuation = continuation }
+            return qrContinuation
+        }
+        previous?.finish()
+        return stream
+    }
+
+    /// The scripted frame source: the device decoded `text` from the preview.
+    func emitQR(_ text: String) {
+        let continuation = lock.withLock { qrContinuation }
+        continuation?.yield(text)
+    }
+}
+
+/// A scripted classifier: each code's chip from `chips` (else `.text`), counting the calls. `gate` (optional) holds
+/// each classification until the test elapses it.
+final class StubQRClassifier: CameraQRClassifying, @unchecked Sendable {
+    private let lock = NSLock()
+    private let chips: [String: CameraQRChip]
+    private let gate: ManualSleeper?
+    private var calls: [String] = []
+
+    init(_ chips: [String: CameraQRChip] = [:], gate: ManualSleeper? = nil) {
+        self.chips = chips
+        self.gate = gate
+    }
+
+    var classified: [String] {
+        lock.withLock { calls }
+    }
+
+    func chip(for text: String) async -> CameraQRChip {
+        lock.withLock { calls.append(text) }
+        if let gate {
+            await gate.sleep(.zero)
+        }
+        return chips[text] ?? .text(text)
+    }
 }
 
 /// A scripted permission that counts the system prompts it would have shown.

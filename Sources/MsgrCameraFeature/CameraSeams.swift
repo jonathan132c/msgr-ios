@@ -83,6 +83,10 @@ public protocol CameraCapturing: Sendable {
     func capturePhoto(flash: CameraFlash) async throws -> Data
     /// Stops the session.
     func stop() async
+    /// MSGR-31.12-IOS: the text of every QR code the running session decodes on the device (QR only, no separate
+    /// mode — CameraSeams+QR.swift). Each call starts a fresh stream and finishes the one before (the model takes one
+    /// per open and stops reading it on close). Only the decoded text leaves the device seam, never a frame.
+    func qrCodes() -> AsyncStream<String>
 }
 
 /// Why a capture device could not run or take a photo (no camera, or no image in the result).

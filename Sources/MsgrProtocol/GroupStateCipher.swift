@@ -119,6 +119,8 @@ public enum GroupFailure: Error, Equatable, Sendable {
     case revisionConflict
     /// The group already has the most members it can hold.
     case groupFull
+    /// MSGR-31.12-IOS: `POST /groups/join/{linkId}` answered 410 — the invite link was reset or turned off.
+    case inviteExpired
     /// The state could not be sealed or opened (no key yet, a wrong key, altered bytes).
     case invalidState
     /// A key or sender-key message could not be delivered to a member.

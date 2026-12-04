@@ -9,7 +9,8 @@ import Observation
 /// photo library.
 ///
 /// A shutter tap in Photo mode captures and goes straight to review (`review`); Back discards the capture and returns
-/// to the camera, and closing the sheet discards it too. Focus and exposure live in CameraModel+Focus.swift.
+/// to the camera, and closing the sheet discards it too. Focus and exposure live in CameraModel+Focus.swift; QR code
+/// detection (MSGR-31.12-IOS) in CameraModel+QR.swift.
 @MainActor
 @Observable
 public final class CameraModel {
@@ -51,23 +52,37 @@ public final class CameraModel {
     /// The timer that takes a capture failure down after `captureFailureDisplay` (MSGR-11.216-IOS).
     @ObservationIgnored var failureTask: Task<Void, Never>?
     @ObservationIgnored private var pinchStart: Double?
-    @ObservationIgnored private var isOpen = false
+    @ObservationIgnored private(set) var isOpen = false
     /// Bumped by every open and close, so an `open()` resuming after a close (or a reopen) configures nothing.
-    @ObservationIgnored private var session = 0
+    @ObservationIgnored private(set) var session = 0
     @ObservationIgnored private var isWriting = false
 
+    /// MSGR-31.12-IOS: the chip for the last QR code the session decoded, or nil (CameraModel+QR.swift).
+    public internal(set) var qrChip: CameraQRChip?
+    /// The shell's classifier; nil shows every code as `.text` (its text with Copy only).
+    @ObservationIgnored let qrClassifier: (any CameraQRClassifying)?
+    /// The task reading the session's decoded codes, from a granted open until close.
+    @ObservationIgnored var qrTask: Task<Void, Never>?
+    /// The code being classified now, so the same code decoded on every frame is classified once.
+    @ObservationIgnored var qrPending: String?
+    /// Bumped whenever the chip is cleared (close, Flip, review), so a classification that finishes later sets nothing.
+    @ObservationIgnored var qrEpoch = 0
+
     /// `settings` nil keeps the choices for this session only; `sleep` is the focus square's clock (tests inject one).
+    /// `qrClassifier` names decoded QR codes (MSGR-31.12-IOS; the shell's, nil in previews).
     public init(
         capture: any CameraCapturing,
         authorization: any CameraAuthorizing,
         settings: (any CameraSettingsStoring)?,
         store: CameraCaptureStore,
+        qrClassifier: (any CameraQRClassifying)? = nil,
         sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     ) {
         self.capture = capture
         self.authorization = authorization
         self.settings = settings
         self.store = store
+        self.qrClassifier = qrClassifier
         self.sleep = sleep
         let saved = settings?.read() ?? .defaults
         flash = saved.flash
@@ -102,10 +117,15 @@ public final class CameraModel {
         mode = .photo
         zoomFactor = 1
         await reconfigure(token)
+        // MSGR-31.12-IOS: QR codes are read while the camera is open; there is no separate mode.
+        if permission == .authorized, isCurrent(token) {
+            startQRDetection(token)
+        }
     }
 
     /// Closes the sheet (Close, or a swipe down): discards any capture and stops the session.
     public func close() async {
+        stopQRDetection()
         let discarded = review
         review = nil
         focusTask?.cancel()
@@ -178,6 +198,7 @@ public final class CameraModel {
         guard permission == .authorized, review == nil, isOpen else { return }
         position = position == .back ? .front : .back
         zoomFactor = 1
+        clearQRChip()
         await reconfigure(session)
     }
 
@@ -271,6 +292,7 @@ public final class CameraModel {
             return
         }
         review = written
+        clearQRChip()
     }
 
     /// Queues the current `zoomFactor` behind the zoom write in flight and cancels the superseded one: a write that has
