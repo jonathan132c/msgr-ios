@@ -108,6 +108,39 @@ final class CameraCaptureStoreTests: XCTestCase {
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
     }
+
+    /// MSGR-31.4-IOS: a clip is recorded into a file named inside the protected directory, and the finished file is
+    /// protected and kept out of backups like a photo — the same encrypted temporary store, swept the same way.
+    func testAClipIsKeptInTheProtectedDirectoryWithCompleteProtection() throws {
+        let protected = ProtectionLog()
+        let store = try CameraCaptureStore(base: XCTUnwrap(base), applyProtection: protected.record)
+
+        let url = try store.reserveMovie()
+        XCTAssertEqual(url.deletingLastPathComponent().standardizedFileURL, store.directory.standardizedFileURL)
+        try Data("clip".utf8).write(to: url)
+        let clip = try store.adoptMovie(at: url, seconds: 12)
+
+        XCTAssertEqual(clip.kind, .video(seconds: 12))
+        XCTAssertEqual(clip.data, Data(), "a clip was read into memory")
+        XCTAssertEqual(protected.entries.map(\.0), [.complete, .complete])
+        XCTAssertEqual(protected.entries.last?.1.standardizedFileURL, url.standardizedFileURL)
+        let values = try clip.fileURL.resourceValues(forKeys: [.isExcludedFromBackupKey])
+        XCTAssertEqual(values.isExcludedFromBackup, true)
+
+        store.discard(clip)
+        XCTAssertEqual(captureFiles(in: store), [])
+    }
+
+    /// A clip outside the directory, or one never written, is refused.
+    func testAdoptRefusesAClipOutsideTheDirectoryOrMissing() throws {
+        let root = try XCTUnwrap(base)
+        let store = CameraCaptureStore(base: root)
+        let outside = root.appendingPathComponent("outside.mov")
+        try Data([1]).write(to: outside)
+
+        XCTAssertThrowsError(try store.adoptMovie(at: outside, seconds: 1))
+        XCTAssertThrowsError(try store.adoptMovie(at: store.reserveMovie(), seconds: 1))
+    }
 }
 
 /// The protection classes a store applied, in order.

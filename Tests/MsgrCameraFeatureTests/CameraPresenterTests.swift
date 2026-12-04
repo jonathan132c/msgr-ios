@@ -36,6 +36,35 @@ final class CameraPresenterTests: XCTestCase {
         XCTAssertNil(CameraPresenter.statusAnnouncement(from: idle, to: idle))
     }
 
+    /// MSGR-31.4-IOS: the shutter's label and the hint by mode and recording state (Photo's are unchanged).
+    func testTheShutterLabelAndHintByModeAndRecording() {
+        XCTAssertEqual(CameraPresenter.shutterLabel(mode: .photo, recording: false), "Take photo")
+        XCTAssertEqual(CameraPresenter.shutterLabel(mode: .video, recording: false), "Start recording")
+        XCTAssertEqual(CameraPresenter.shutterLabel(mode: .video, recording: true), "Stop recording")
+        XCTAssertEqual(CameraPresenter.shutterLabel(mode: .photo, recording: true), "Stop recording")
+        XCTAssertEqual(CameraPresenter.hint(mode: .photo, recording: false), "Tap for a photo, hold for video")
+        XCTAssertEqual(CameraPresenter.hint(mode: .video, recording: false), "Tap to record")
+        XCTAssertEqual(CameraPresenter.hint(mode: .video, recording: true), "Tap to stop. Up to 1 minute.")
+    }
+
+    /// MSGR-31.4-IOS: the timer is zero-padded minutes and seconds over the one-minute limit, and a clip's failure has
+    /// its own line.
+    func testTheRecordingTimerAndFailureCopy() {
+        XCTAssertEqual(CameraPresenter.timerText(elapsed: 0), "00:00 / 01:00")
+        XCTAssertEqual(CameraPresenter.timerText(elapsed: 7), "00:07 / 01:00")
+        XCTAssertEqual(CameraPresenter.timerText(elapsed: 59), "00:59 / 01:00")
+        XCTAssertEqual(CameraPresenter.timerText(elapsed: 60), "01:00 / 01:00")
+        XCTAssertEqual(CameraPresenter.timerText(elapsed: -1), "00:00 / 01:00")
+        XCTAssertEqual(CameraPresenter.withoutSound, "Recording without sound")
+        XCTAssertEqual(
+            CameraPresenter.status(captureFailed: true, video: true), "Couldn't record the video. Try again."
+        )
+        XCTAssertEqual(CameraPresenter.status(captureFailed: false, video: true), CameraPresenter.idleStatus)
+        XCTAssertEqual(CameraPresenter.reviewVideoValue(seconds: 3), "00:03")
+        XCTAssertEqual(CameraPresenter.recordingStarted, "Recording started")
+        XCTAssertEqual(CameraPresenter.recordingStopped, "Recording stopped")
+    }
+
     func testFlashCyclesAutoOnOff() {
         XCTAssertEqual(CameraFlash.auto.next, .on)
         XCTAssertEqual(CameraFlash.on.next, .off)

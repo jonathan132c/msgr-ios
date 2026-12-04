@@ -167,11 +167,21 @@ final class CameraModelTests: XCTestCase {
         XCTAssertEqual(captureFiles(in: store), [])
     }
 
-    /// The Video pill is drawn but inert until MSGR-31.4-IOS: selecting it keeps Photo.
-    func testVideoIsInertInThisTicket() async throws {
-        let (model, _) = try model()
+    /// MSGR-31.4-IOS: the Video pill selects Video (it was inert under MSGR-31.2-IOS), and a Video-mode tap records
+    /// instead of taking a photo.
+    func testVideoSelectsAndItsShutterRecordsInsteadOfTakingAPhoto() async throws {
+        let capture = RecordingCapture()
+        let (model, _) = try model(capture: capture)
         await model.open()
         model.selectMode(.video)
+        XCTAssertEqual(model.mode, .video)
+        XCTAssertEqual(CameraModel.availableModes, [.photo, .video])
+
+        await model.shutterTapped()
+
+        XCTAssertTrue(model.isRecording)
+        XCTAssertFalse(capture.calls.contains(.capture(.auto)), "Video mode took a photo")
+        model.selectMode(.photo)
         XCTAssertEqual(model.mode, .photo)
     }
 

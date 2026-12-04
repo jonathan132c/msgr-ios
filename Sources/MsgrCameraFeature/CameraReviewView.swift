@@ -5,7 +5,8 @@ import MsgrDesign
 import SwiftUI
 
 /// MSGR-31.2-IOS's placeholder review: the capture filling the dark stage with Back (discard, back to the camera) and
-/// Close. It is the sensitive `.cameraReview` screen (the unsent photo). MSGR-31.6-IOS replaces it through
+/// Close — a photo, or (MSGR-31.4-IOS) a recorded clip's row with its length. It is the sensitive `.cameraReview`
+/// screen (the unsent capture). MSGR-31.6-IOS replaces it through
 /// `CameraScreenView`'s `review` slot, so the camera screen itself needs no rework.
 public struct CameraReviewView: View {
     private let capture: CameraCapture
@@ -27,7 +28,20 @@ public struct CameraReviewView: View {
     public var body: some View {
         ZStack(alignment: .top) {
             CameraStyle.background
-            if let image {
+            if case let .video(seconds) = capture.kind {
+                // MSGR-31.4-IOS: the recorded clip, named with its length (MSGR-31.6-IOS plays it).
+                VStack(spacing: CameraStyle.statusGap) {
+                    CameraIcon(systemName: "video", size: CameraStyle.flipIconSize)
+                    Text(CameraPresenter.reviewVideoValue(seconds: seconds))
+                        .font(CameraStyle.timerFont)
+                }
+                .foregroundStyle(CameraStyle.ink)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(CameraPresenter.reviewVideoLabel)
+                .accessibilityValue(CameraPresenter.reviewVideoValue(seconds: seconds))
+                .accessibilityIdentifier("camera-review-video")
+            } else if let image {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .scaledToFit()
@@ -64,6 +78,7 @@ public struct CameraReviewView: View {
         // A swipe down closes the sheet here too, as on the viewfinder (MSGR-11.216-IOS: review had no swipe).
         .cameraDismissSwipe(onClose)
         .task(id: capture.fileURL) {
+            guard capture.kind == .photo else { return }
             image = await CameraReviewImage.decodeOffMain(capture.data)
         }
         .accessibilityElement(children: .contain)

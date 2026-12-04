@@ -58,22 +58,29 @@ struct CameraTopRow: View {
 /// privacy cue is not drawn beside an error (MSGR-11.216-IOS).
 ///
 /// SwiftUI has no live-region trait (`.updatesFrequently` alone announces nothing), so the line posts each change of
-/// its text as a VoiceOver announcement (`CameraPresenter.statusAnnouncement`) — the `role="status"` behaviour that
-/// MSGR-31.4-IOS's recording state relies on.
+/// its text as a VoiceOver announcement (`CameraPresenter.statusAnnouncement`). While a clip records (MSGR-31.4-IOS)
+/// it shows the pulsing red dot and the elapsed / limit timer ("00:07 / 01:00", plus "Recording without sound" without
+/// the microphone); the timer is never read out every second — the model announces Recording started, "10 seconds
+/// left" and Recording stopped itself.
 struct CameraStatusLine: View {
     let model: CameraModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let text = CameraPresenter.status(captureFailed: model.captureFailed)
+        let text = CameraPresenter.status(captureFailed: model.captureFailed, video: model.failureWasRecording)
         HStack(spacing: CameraStyle.statusGap) {
-            if CameraPresenter.showsPrivacyLock(captureFailed: model.captureFailed) {
-                CameraIcon(systemName: "lock", size: CameraStyle.statusIconSize)
+            if model.isRecording {
+                recording
+            } else {
+                if CameraPresenter.showsPrivacyLock(captureFailed: model.captureFailed) {
+                    CameraIcon(systemName: "lock", size: CameraStyle.statusIconSize)
+                }
+                Text(text)
+                    .font(CameraStyle.statusFont)
+                    // Wraps at large Dynamic Type sizes instead of truncating the message.
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(text)
-                .font(CameraStyle.statusFont)
-                // Wraps at large Dynamic Type sizes instead of truncating the message.
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, CameraStyle.statusPadding)
         .frame(minHeight: CameraStyle.statusHeight)
@@ -87,6 +94,29 @@ struct CameraStatusLine: View {
             if let announcement = CameraPresenter.statusAnnouncement(from: previous, to: current) {
                 AccessibilityNotification.Announcement(announcement).post()
             }
+        }
+    }
+
+    /// The dot (pulsing on one timeline, still under Reduce Motion) and the timer.
+    @ViewBuilder private var recording: some View {
+        TimelineView(.animation(paused: reduceMotion)) { context in
+            Circle()
+                .fill(CameraStyle.recordingDot)
+                .frame(width: CameraStyle.recordingDotSize, height: CameraStyle.recordingDotSize)
+                .opacity(
+                    CameraStyle.recordingDotOpacity(
+                        at: context.date.timeIntervalSinceReferenceDate, reduceMotion: reduceMotion
+                    )
+                )
+        }
+        .frame(width: CameraStyle.recordingDotSize, height: CameraStyle.recordingDotSize)
+        .accessibilityHidden(true)
+        Text(CameraPresenter.timerText(elapsed: model.recordingElapsed))
+            .font(CameraStyle.timerFont)
+            .monospacedDigit()
+        if model.recordsWithoutSound {
+            Text(CameraPresenter.withoutSound)
+                .font(CameraStyle.statusFont)
         }
     }
 }
@@ -137,7 +167,6 @@ struct CameraZoomPills: View {
 struct CameraControlArea: View {
     let model: CameraModel
     let vertical: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -162,7 +191,7 @@ struct CameraControlArea: View {
             }
             .padding(.horizontal, vertical ? 0 : CameraStyle.captureRowInset)
             .padding(.top, CameraStyle.captureRowTop)
-            Text(CameraPresenter.photoHint)
+            Text(CameraPresenter.hint(mode: model.mode, recording: model.isRecording))
                 .font(CameraStyle.hintFont)
                 .foregroundStyle(CameraStyle.hint)
                 .multilineTextAlignment(.center)
@@ -198,26 +227,7 @@ struct CameraControlArea: View {
     }
 
     private var shutter: some View {
-        Button {
-            Task { await model.shutterTapped() }
-        } label: {
-            ZStack {
-                Circle().strokeBorder(CameraStyle.ink, lineWidth: CameraStyle.shutterRingWidth)
-                Circle()
-                    .fill(CameraStyle.shutterFill)
-                    .frame(width: CameraStyle.shutterInnerSize, height: CameraStyle.shutterInnerSize)
-                    .scaleEffect(model.isCapturing ? CameraStyle.shutterCapturingScale : 1)
-                    .animation(CameraStyle.shutterAnimation(reduceMotion: reduceMotion), value: model.isCapturing)
-            }
-            .frame(width: CameraStyle.shutterSize, height: CameraStyle.shutterSize)
-            .contentShape(Circle())
-        }
-        // The ring has no fill to grow: the press reads as the fill's shape change while the photo is taken.
-        .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .disabled(model.isCapturing || !capturesEnabled)
-        .opacity(capturesEnabled ? 1 : CameraStyle.disabledOpacity)
-        .accessibilityLabel(CameraPresenter.shutterLabel)
-        .accessibilityIdentifier("camera-shutter")
+        CameraShutter(model: model, enabled: capturesEnabled)
     }
 
     private var flip: some View {

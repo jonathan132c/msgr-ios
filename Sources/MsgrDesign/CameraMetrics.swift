@@ -104,6 +104,24 @@ public extension MsgrMetric {
     static let cameraHintTop: CGFloat = 14
     static let cameraHintTextSize: CGFloat = 12
 
+    // MARK: Recording (MSGR-31.4-IOS, the Camera artboard's recording state)
+
+    /// The shutter's fill while recording shrinks to a square (`innerSize: 30`, `innerRadius: 8`).
+    static let cameraRecordingShutterSize: CGFloat = 30
+    static let cameraRecordingShutterRadius: CGFloat = 8
+    /// The status line's red dot (`width: 8px; height: 8px; border-radius: 4px`).
+    static let cameraRecordingDotSize: CGFloat = 8
+    /// The dot's pulse (`@keyframes rec{0%,100%{opacity:1}50%{opacity:.35}}`, `1.2s ease-in-out infinite`).
+    static let cameraRecordingPulsePeriod: Double = 1.2
+    static let cameraRecordingPulseMinOpacity: Double = 0.35
+    /// The elapsed / limit timer (JetBrains Mono, `font-size: 13px`).
+    static let cameraTimerTextSize: CGFloat = 13
+    /// How long the shutter is held in Photo mode before it records (derived — the artboard has no gesture values; a
+    /// shorter press is a photo).
+    static let cameraHoldToRecordDelay: Double = 0.3
+    /// How far a hold drags up to double the zoom (derived: "dragging up while holding zooms in").
+    static let cameraHoldZoomDistance: CGFloat = 160
+
     // MARK: Viewfinder overlays
 
     /// The focus square (`width: 78px; height: 78px; border: 1.5px; border-radius: 18px`).

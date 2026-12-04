@@ -1,12 +1,27 @@
 import Foundation
 
-/// A photo the camera took (or the picker chose), held for review: its bytes in memory for the review screen and the
-/// one protected file `CameraCaptureStore` wrote for the send step (MSGR-31.6-IOS).
+/// A photo the camera took (or the picker chose), or a clip it recorded (MSGR-31.4-IOS), held for review: the one
+/// protected file `CameraCaptureStore` holds for the send step (MSGR-31.6-IOS), plus a photo's bytes in memory for the
+/// review screen. A clip stays on disk only — a minute of video is never read into memory.
 public struct CameraCapture: Equatable, Sendable {
+    /// What was captured.
+    public enum Kind: Equatable, Sendable {
+        case photo
+        /// A clip and how long it ran, in whole seconds.
+        case video(seconds: Int)
+    }
+
     /// The capture's file inside `CameraCaptureStore.directory`.
     public let fileURL: URL
-    /// The captured image's bytes.
+    /// The captured image's bytes (empty for a clip).
     public let data: Data
+    public let kind: Kind
+
+    public init(fileURL: URL, data: Data, kind: Kind = .photo) {
+        self.fileURL = fileURL
+        self.data = data
+        self.kind = kind
+    }
 }
 
 /// The camera's ONLY place on disk (MSGR-31.2-IOS): an app-owned directory, `msgr-camera`, in the app's own sandboxed
@@ -65,6 +80,30 @@ public final class CameraCaptureStore: Sendable {
             throw error
         }
         return CameraCapture(fileURL: url, data: data)
+    }
+
+    /// Names the file a clip is recorded into (MSGR-31.4-IOS): a fresh `.mov` in the protected directory, which is
+    /// created (and protected) first, so the recorder's file is created inside it. Nothing is written yet.
+    public func reserveMovie() throws -> URL {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try protect(directory)
+        return directory.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
+            .appendingPathExtension("mov")
+    }
+
+    /// Takes the finished clip at `url` (a `reserveMovie()` file) as a capture `seconds` long: protects it and excludes
+    /// it from backup. A file outside the directory, or none, throws; a failed protection deletes the file.
+    public func adoptMovie(at url: URL, seconds: Int) throws -> CameraCapture {
+        guard url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL,
+              FileManager.default.fileExists(atPath: url.path)
+        else { throw CameraCaptureError.noClip }
+        do {
+            try protect(url)
+        } catch {
+            try? FileManager.default.removeItem(at: url)
+            throw error
+        }
+        return CameraCapture(fileURL: url, data: Data(), kind: .video(seconds: seconds))
     }
 
     /// Deletes `capture`'s file (Back from review, or the sheet closing). Never throws: a file that cannot be deleted

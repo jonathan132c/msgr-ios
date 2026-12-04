@@ -9,12 +9,14 @@ import Observation
 /// photo library.
 ///
 /// A shutter tap in Photo mode captures and goes straight to review (`review`); Back discards the capture and returns
-/// to the camera, and closing the sheet discards it too. Focus and exposure live in CameraModel+Focus.swift.
+/// to the camera, and closing the sheet discards it too. Focus and exposure live in CameraModel+Focus.swift; video
+/// recording (MSGR-31.4-IOS: Video mode's two taps, Photo mode's hold, the one-minute limit on the injected `tick`
+/// clock, interruptions) in CameraModel+Recording.swift.
 @MainActor
 @Observable
 public final class CameraModel {
-    /// The modes this ticket makes live: Photo. The Video pill is drawn; MSGR-31.4-IOS adds `.video` here.
-    public static let availableModes: Set<CameraMode> = [.photo]
+    /// The modes the switch selects: Photo and (MSGR-31.4-IOS) Video.
+    public static let availableModes: Set<CameraMode> = [.photo, .video]
 
     /// Camera access; `.denied` shows the in-screen message and attaches no viewfinder.
     public private(set) var permission: CameraPermission = .notDetermined
@@ -27,7 +29,7 @@ public final class CameraModel {
     /// The current zoom in the pills' terms (1 = the wide lens).
     public private(set) var zoomFactor: Double = 1
     /// The capture under review, or nil while the viewfinder shows.
-    public private(set) var review: CameraCapture?
+    public internal(set) var review: CameraCapture?
     /// Whether a photo is being taken (a second shutter tap is ignored meanwhile).
     public private(set) var isCapturing = false
     /// Whether the last capture failed (the camera stays open; nothing is written).
@@ -36,12 +38,35 @@ public final class CameraModel {
     public private(set) var isScreenFlashing = false
     /// The focus square, or nil (CameraModel+Focus.swift).
     public internal(set) var focus: CameraFocus?
+    /// Whether a clip is recording (MSGR-31.4-IOS, CameraModel+Recording.swift).
+    public internal(set) var isRecording = false
+    /// The recording clock's whole seconds since the clip started.
+    public internal(set) var recordingElapsed = 0
+    /// Whether the clip records without sound (microphone access refused).
+    public internal(set) var recordsWithoutSound = false
+    /// Whether the failure showing is a clip's (its own text) rather than a photo's.
+    public internal(set) var failureWasRecording = false
 
     @ObservationIgnored let capture: any CameraCapturing
     @ObservationIgnored private let authorization: any CameraAuthorizing
     @ObservationIgnored private let settings: (any CameraSettingsStoring)?
     @ObservationIgnored let store: CameraCaptureStore
     @ObservationIgnored let sleep: @Sendable (Duration) async -> Void
+    /// MSGR-31.4-IOS: the microphone permission, the recording clock (one call per `CameraRecording.tick`), the live
+    /// region's announcer, and where the interruptions that stop a clip are posted.
+    @ObservationIgnored let microphone: any MicrophoneAuthorizing
+    @ObservationIgnored let tick: @Sendable (Duration) async -> Void
+    @ObservationIgnored let announce: @MainActor (String) -> Void
+    @ObservationIgnored let notifications: NotificationCenter
+    @ObservationIgnored let interruptionNames: [Notification.Name]
+    @ObservationIgnored var recordingPhase: RecordingPhase = .idle
+    /// A stop asked for while the clip was still starting (a hold released at once): applied once it started.
+    @ObservationIgnored var stopRequested = false
+    /// The recording clock's loop; cancelled when the clip stops.
+    @ObservationIgnored var recordingTask: Task<Void, Never>?
+    /// The stop in flight (a tap, a release, the limit or an interruption); tests await it.
+    @ObservationIgnored var recordingStopTask: Task<Void, Never>?
+    @ObservationIgnored var interruptionObservers: [any NSObjectProtocol] = []
     @ObservationIgnored var focusTask: Task<Void, Never>?
     /// The one zoom write in flight: each new zoom replaces it and runs after it, so the device ends on the last
     /// factor.
@@ -51,24 +76,37 @@ public final class CameraModel {
     /// The timer that takes a capture failure down after `captureFailureDisplay` (MSGR-11.216-IOS).
     @ObservationIgnored var failureTask: Task<Void, Never>?
     @ObservationIgnored private var pinchStart: Double?
-    @ObservationIgnored private var isOpen = false
+    @ObservationIgnored private(set) var isOpen = false
     /// Bumped by every open and close, so an `open()` resuming after a close (or a reopen) configures nothing.
-    @ObservationIgnored private var session = 0
-    @ObservationIgnored private var isWriting = false
+    @ObservationIgnored private(set) var session = 0
+    @ObservationIgnored var isWriting = false
 
     /// `settings` nil keeps the choices for this session only; `sleep` is the focus square's clock (tests inject one).
+    /// MSGR-31.4-IOS: `microphone` is asked on the first clip (none wired records silently), `tick` is the recording
+    /// clock, `announce` posts the live region's announcements, and `interruptionNames` posted on `notifications`
+    /// (the app resigning active, the capture session interrupted) stop a clip and keep it.
     public init(
         capture: any CameraCapturing,
         authorization: any CameraAuthorizing,
         settings: (any CameraSettingsStoring)?,
         store: CameraCaptureStore,
-        sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
+        sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        microphone: any MicrophoneAuthorizing = NoMicrophone(),
+        tick: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        announce: @escaping @MainActor (String) -> Void = CameraModel.postAnnouncement,
+        notifications: NotificationCenter = .default,
+        interruptionNames: [Notification.Name] = CameraModel.interruptionNotifications
     ) {
         self.capture = capture
         self.authorization = authorization
         self.settings = settings
         self.store = store
         self.sleep = sleep
+        self.microphone = microphone
+        self.tick = tick
+        self.announce = announce
+        self.notifications = notifications
+        self.interruptionNames = interruptionNames
         let saved = settings?.read() ?? .defaults
         flash = saved.flash
         showsGrid = saved.showsGrid
@@ -89,6 +127,7 @@ public final class CameraModel {
         isOpen = true
         session += 1
         let token = session
+        observeInterruptions()
         switch authorization.status() {
         case .authorized:
             permission = .authorized
@@ -116,6 +155,9 @@ public final class CameraModel {
         let wasOpen = isOpen
         isOpen = false
         session += 1
+        stopObservingInterruptions()
+        // A clip still recording is finished and then deleted with the rest (closing discards every capture).
+        await abandonRecording()
         // The session stops before the off-main delete, so a reopen while the delete runs is never stopped by this
         // (earlier) close.
         if wasOpen, permission == .authorized {
@@ -144,7 +186,8 @@ public final class CameraModel {
         save()
     }
 
-    /// The Photo / Video switch: only `availableModes` select (Video is inert until MSGR-31.4-IOS).
+    /// The Photo / Video switch: only `availableModes` select. Switching while a clip records never discards it — the
+    /// clip keeps recording until the shutter (or the limit) stops it (MSGR-31.4-IOS).
     public func selectMode(_ mode: CameraMode) {
         guard Self.availableModes.contains(mode) else { return }
         self.mode = mode
@@ -173,18 +216,30 @@ public final class CameraModel {
         pinchStart = nil
     }
 
-    /// Flip camera: rear ↔ front, back at 1× on the new camera's lenses.
+    /// Flip camera: rear ↔ front, back at 1× on the new camera's lenses. While a clip records this is only the
+    /// session's `configure` — the recording goes on into the same file (one continuous clip, MSGR-31.4-IOS).
     public func flip() async {
-        guard permission == .authorized, review == nil, isOpen else { return }
+        guard permission == .authorized, review == nil, isOpen,
+              recordingPhase == .idle || recordingPhase == .recording
+        else { return }
         position = position == .back ? .front : .back
         zoomFactor = 1
         await reconfigure(session)
     }
 
-    /// The shutter in Photo mode: takes one photo, writes it to the protected store and opens review. A failed capture
-    /// (or write) opens nothing and writes nothing.
+    /// The shutter: while a clip records (or starts) a tap stops it; otherwise Video mode starts a clip
+    /// (CameraModel+Recording.swift) and Photo mode takes one photo, writes it to the protected store and opens review.
+    /// A failed capture (or write) opens nothing and writes nothing.
     public func shutterTapped() async {
-        guard permission == .authorized, mode == .photo, review == nil, !isCapturing, !isWriting else { return }
+        if recordingPhase != .idle {
+            await stopRecording()
+            return
+        }
+        if mode == .video {
+            await startRecording()
+            return
+        }
+        guard permission == .authorized, review == nil, !isCapturing, !isWriting else { return }
         isCapturing = true
         clearCaptureFailure()
         defer { isCapturing = false }
@@ -208,7 +263,7 @@ public final class CameraModel {
 
     /// A photo chosen in the out-of-process picker goes to review like a capture.
     public func picked(_ data: Data) async {
-        guard review == nil, !isCapturing, !isWriting else { return }
+        guard review == nil, !isCapturing, !isWriting, recordingPhase == .idle else { return }
         do {
             try await toReview(data)
             clearCaptureFailure()
@@ -227,34 +282,10 @@ public final class CameraModel {
         discardTask = Task.detached { store.discard(review) }
     }
 
-    // MARK: Capture failure
-
-    /// How long a capture failure shows in the status line before the idle line returns (MSGR-11.216-IOS; derived — the
-    /// artboard draws no failure state). The next shutter tap or pick still clears it at once.
-    public static let captureFailureDisplay: Duration = .seconds(4)
-
-    /// Shows the failure and starts its display timer on the injected clock.
-    private func showCaptureFailure() {
-        failureTask?.cancel()
-        captureFailed = true
-        failureTask = Task { [weak self, sleep] in
-            await sleep(Self.captureFailureDisplay)
-            guard !Task.isCancelled else { return }
-            self?.captureFailed = false
-        }
-    }
-
-    /// Clears the failure at once (a new shutter tap or a successful pick) and stops its timer.
-    private func clearCaptureFailure() {
-        failureTask?.cancel()
-        failureTask = nil
-        captureFailed = false
-    }
-
     // MARK: Private
 
     /// Whether the open that took `token` is still the sheet on screen.
-    private func isCurrent(_ token: Int) -> Bool {
+    func isCurrent(_ token: Int) -> Bool {
         isOpen && session == token
     }
 
@@ -313,30 +344,31 @@ public final class CameraModel {
     }
 }
 
-/// MSGR-31.2-IOS's flash rules, pure: Auto fires only in low light, On on every photo, Off never. The rear camera hands
-/// the setting to the device (`AVCapturePhotoSettings.flashMode` measures the light); the front camera has no flash,
-/// so it lights the face with a full-screen white screen flash instead, and tells the device Off.
-public enum CameraFlashPolicy {
-    /// How long the screen flash is up before the frame is taken (one display refresh plus the panel's rise; no
-    /// design value exists for it).
-    public static let screenFlashLead: Duration = .milliseconds(150)
+// MARK: Capture failure
 
-    /// Whether a photo with `flash` fires, given the scene's light.
-    public static func fires(_ flash: CameraFlash, lowLight: Bool) -> Bool {
-        switch flash {
-        case .auto: lowLight
-        case .on: true
-        case .off: false
+public extension CameraModel {
+    /// How long a capture failure shows in the status line before the idle line returns (MSGR-11.216-IOS; derived — the
+    /// artboard draws no failure state). The next shutter tap or pick still clears it at once.
+    static let captureFailureDisplay: Duration = .seconds(4)
+}
+
+extension CameraModel {
+    /// Shows the failure (a clip's text when `recording`) and starts its display timer on the injected clock.
+    func showCaptureFailure(recording: Bool = false) {
+        failureTask?.cancel()
+        failureWasRecording = recording
+        captureFailed = true
+        failureTask = Task { [weak self, sleep] in
+            await sleep(Self.captureFailureDisplay)
+            guard !Task.isCancelled else { return }
+            self?.captureFailed = false
         }
     }
 
-    /// Whether the full-screen white screen flash shows for this photo: only on the front camera, by `fires`.
-    public static func usesScreenFlash(flash: CameraFlash, position: CameraPosition, lowLight: Bool) -> Bool {
-        position == .front && fires(flash, lowLight: lowLight)
-    }
-
-    /// The flash the capture device is asked for: the setting on the rear camera, Off on the front.
-    public static func deviceFlash(_ flash: CameraFlash, position: CameraPosition) -> CameraFlash {
-        position == .front ? .off : flash
+    /// Clears the failure at once (a new shutter tap or a successful pick) and stops its timer.
+    func clearCaptureFailure() {
+        failureTask?.cancel()
+        failureTask = nil
+        captureFailed = false
     }
 }
