@@ -1,0 +1,33 @@
+import SwiftUI
+
+/// The camera's colours (MSGR-31.2-IOS, design/msgr/Camera.dc.html `.cam`, `.cam .chip`, `.cam .scene` and the inline
+/// styles of the Camera artboard). Like the call screen and the story viewer the camera is a DARK stage in both
+/// appearances (`.cam{background:#000;color:#fff}`), so every value here is appearance-independent.
+public extension MsgrColor {
+    /// The camera's backdrop and control area (`.cam` `background: #000`).
+    static let cameraBackground = Color(hex: 0x000000)
+    /// The camera's ink: icons, the status text, the shutter ring (`.cam` `color: #fff`, `border: 4px solid #fff`).
+    static let cameraInk = Color(hex: 0xFFFFFF)
+    /// The translucent dark chip under every top-row button, the status line, the zoom pills and Flip
+    /// (`.cam .chip` `background: rgba(0,0,0,.42)`, drawn over a 12 pt blur).
+    static let cameraChip = Color(hex: 0x000000).opacity(0.42)
+    /// A selected zoom / mode pill's fill (`pill(on)` `rgba(255,255,255,.95)`).
+    static let cameraPillSelected = Color(hex: 0xFFFFFF).opacity(0.95)
+    /// A selected pill's dark ink (`pill(on)` `ink: '#0F1315'`).
+    static let cameraPillSelectedInk = Color(hex: 0x0F1315)
+    /// The 78 pt focus square's outline (`border: 1.5px solid rgba(255,255,255,.85)`).
+    static let cameraFocusRing = Color(hex: 0xFFFFFF).opacity(0.85)
+    /// The rule-of-thirds grid lines (`linear-gradient(rgba(255,255,255,.18) 1px, transparent 1px)`).
+    static let cameraGridLine = Color(hex: 0xFFFFFF).opacity(0.18)
+    /// The hint under the shutter ("Tap for a photo, hold for video", `color: rgba(255,255,255,.62)`).
+    static let cameraHint = Color(hex: 0xFFFFFF).opacity(0.62)
+    /// The photo picker's outline (`border: 2px solid rgba(255,255,255,.7)`).
+    static let cameraPickerBorder = Color(hex: 0xFFFFFF).opacity(0.7)
+    /// The photo picker's fill, top-leading → bottom-trailing (`linear-gradient(135deg,#6b7a73,#2e3a3f)`).
+    static let cameraPickerFill = MsgrAccentFade(start: Color(hex: 0x6B7A73), end: Color(hex: 0x2E3A3F))
+    /// The viewfinder's scene behind the live preview (`.cam .scene` `radial-gradient(… #5b6b74 0%, #2c363c 45%,
+    /// #12171a 100%)`): what a fixture capture device draws, and what shows for the instant before the first frame.
+    static let cameraSceneStops: [Color] = [Color(hex: 0x5B6B74), Color(hex: 0x2C363C), Color(hex: 0x12171A)]
+    /// The front camera's full-screen screen flash (MSGR-31.2-IOS: "a full-screen white screen flash").
+    static let cameraScreenFlash = Color(hex: 0xFFFFFF)
+}

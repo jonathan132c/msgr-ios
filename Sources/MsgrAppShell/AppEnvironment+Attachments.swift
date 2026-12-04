@@ -1,5 +1,6 @@
 import Foundation
 import MsgrAPI
+import MsgrCameraFeature
 import MsgrConversationFeature
 import MsgrProtocol
 
@@ -23,8 +24,9 @@ extension AppEnvironment {
     /// Deletes every plaintext copy a previous process could have left by dying mid-view or mid-send: the store's
     /// decrypted temp files (the container's `attachments/tmp`, never purged by iOS) and the conversation screen's
     /// scratch directories under `systemTemporary`, and (MSGR-9.6-IOS) the backup work directory's abandoned
-    /// `restore-*` / `backup-*` runs — a killed restore's staged, decrypted archive lines. Call only at cold launch,
-    /// when nothing can be using them.
+    /// `restore-*` / `backup-*` runs — a killed restore's staged, decrypted archive lines — and (MSGR-31.2-IOS) the
+    /// camera's capture directory, so a photo a killed app left is removed. Call only at cold launch, when nothing can
+    /// be using them.
     static func purgeLeftoverPlaintext(
         store: EncryptedAttachmentStore,
         systemTemporary: URL = FileManager.default.temporaryDirectory
@@ -32,6 +34,7 @@ extension AppEnvironment {
         store.purgeTemporary()
         AttachmentScratch.purge(in: systemTemporary)
         BackupWorkDirectory.sweepAtLaunch(in: LiveBackupRunning.workDirectory(in: systemTemporary))
+        CameraCaptureStore.purge(in: systemTemporary)
     }
 
     /// The background session on iOS (uploads and downloads finish while the app is backgrounded); `.shared` elsewhere.

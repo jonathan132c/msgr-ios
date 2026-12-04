@@ -1,0 +1,220 @@
+import MsgrDesign
+import SwiftUI
+
+/// The full-screen camera (MSGR-31.2-IOS, design/msgr/Camera.dc.html), the chat list's Camera button's sheet: the
+/// viewfinder above the fixed 188 pt control area (28 pt bottom corners), the top row, the status line and the zoom
+/// pills — an always-dark stage in both appearances. It is the sensitive `.camera` screen; a capture's review is the
+/// `review` slot (the `.cameraReview` placeholder until MSGR-31.6-IOS). Denied access shows an in-screen message with
+/// Open Settings and builds no viewfinder.
+///
+/// On a regular-width device in landscape (the tablet) it is a large centred sheet with the control area on its right
+/// edge (`CameraStyle.layout`). Lifecycle (`open()` / `close()`) runs outside the sensitive host.
+public struct CameraScreenView: View {
+    private let model: CameraModel
+    private let preview: CameraPreviewSurface?
+    private let onClose: @MainActor () -> Void
+    private let onOpenSettings: @MainActor () -> Void
+    private let review: @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
+
+    /// `review` builds the review screen for a capture (`CameraReviewView` by default); its close action closes the
+    /// sheet.
+    public init(
+        model: CameraModel,
+        preview: CameraPreviewSurface?,
+        onClose: @escaping @MainActor () -> Void,
+        onOpenSettings: @escaping @MainActor () -> Void,
+        review: @escaping @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
+            = CameraScreenView.placeholderReview
+    ) {
+        self.model = model
+        self.preview = preview
+        self.onClose = onClose
+        self.onOpenSettings = onOpenSettings
+        self.review = review
+    }
+
+    /// MSGR-31.2-IOS's placeholder review: the capture with Back (discard) and Close.
+    public static func placeholderReview(
+        _ capture: CameraCapture,
+        _ model: CameraModel,
+        _ close: @escaping @MainActor () -> Void
+    ) -> AnyView {
+        AnyView(CameraReviewView(capture: capture, onBack: { model.backFromReview() }, onClose: close))
+    }
+
+    public var body: some View {
+        Group {
+            if let capture = model.review {
+                review(capture, model, close)
+            } else {
+                stage.msgrSensitiveScreen(.camera)
+            }
+        }
+        .environment(\.colorScheme, .dark)
+        // The environment above darkens only SwiftUI's content; the status bar and the presentation behind the
+        // secure container take the presentation's trait collection, set dark here in either system appearance, as
+        // the call screen and the story viewer do.
+        .preferredColorScheme(.dark)
+        .task { await model.open() }
+    }
+
+    private var stage: some View {
+        GeometryReader { proxy in
+            let layout = CameraStyle.layout(regularWidth: isRegularWidth, size: proxy.size)
+            ZStack {
+                CameraStyle.background
+                switch layout {
+                case .bottomControls:
+                    phone(size: proxy.size)
+                case let .trailingControls(sheetSize):
+                    tablet(sheetSize: sheetSize)
+                        .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                }
+                if model.isScreenFlashing {
+                    CameraStyle.screenFlash.allowsHitTesting(false)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .simultaneousGesture(
+            DragGesture(minimumDistance: CameraStyle.minHitTarget).onEnded { drag in
+                if CameraStyle.isDismissSwipe(drag.translation) {
+                    close()
+                }
+            }
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("camera-screen")
+    }
+
+    /// The phone layout, positioned as the artboard is (every offset measured from the screen's edges).
+    private func phone(size: CGSize) -> some View {
+        ZStack(alignment: .top) {
+            viewfinderArea(
+                shape: UnevenRoundedRectangle(
+                    bottomLeadingRadius: CameraStyle.viewfinderCornerRadius,
+                    bottomTrailingRadius: CameraStyle.viewfinderCornerRadius
+                )
+            )
+            .frame(width: size.width, height: max(size.height - CameraStyle.controlAreaHeight, 0))
+            .frame(maxHeight: .infinity, alignment: .top)
+            overlays(width: size.width)
+            if model.permission == .authorized {
+                CameraZoomPills(model: model)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    // The chip's drawn bottom edge sits `zoomBottom` above the screen's (its hit row is taller).
+                    .padding(.bottom, CameraStyle.zoomBottom - CameraStyle.zoomChipVerticalInset)
+            }
+            CameraControlArea(model: model, vertical: false)
+                .frame(width: size.width, height: CameraStyle.controlAreaHeight)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    /// The tablet layout: the same pieces in a centred sheet, the control area a 188 pt column on its right edge.
+    private func tablet(sheetSize: CGSize) -> some View {
+        HStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                viewfinderArea(
+                    shape: UnevenRoundedRectangle(
+                        bottomTrailingRadius: CameraStyle.viewfinderCornerRadius,
+                        topTrailingRadius: CameraStyle.viewfinderCornerRadius
+                    )
+                )
+                overlays(width: sheetSize.width - CameraStyle.controlAreaHeight)
+                if model.permission == .authorized {
+                    CameraZoomPills(model: model)
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                        .padding(.bottom, CameraStyle.edgeInset)
+                }
+            }
+            CameraControlArea(model: model, vertical: true)
+                .frame(width: CameraStyle.controlAreaHeight)
+        }
+        .frame(width: sheetSize.width, height: sheetSize.height)
+        .background(CameraStyle.background)
+        .clipShape(RoundedRectangle(cornerRadius: CameraStyle.viewfinderCornerRadius))
+        .accessibilityIdentifier("camera-tablet-sheet")
+    }
+
+    /// The viewfinder while access is granted; the denied message otherwise (never a black viewfinder).
+    @ViewBuilder
+    private func viewfinderArea(shape: UnevenRoundedRectangle) -> some View {
+        switch model.permission {
+        case .authorized:
+            CameraViewfinder(model: model, preview: preview).clipShape(shape)
+        case .denied:
+            CameraDeniedMessage(onOpenSettings: onOpenSettings)
+        case .notDetermined:
+            CameraStyle.background
+        }
+    }
+
+    /// The top row (54 pt from the top, 12 pt from the sides) and the status chip (110 pt from the top, centred).
+    private func overlays(width: CGFloat) -> some View {
+        ZStack(alignment: .top) {
+            CameraTopRow(model: model, onClose: close)
+                .padding(.horizontal, CameraStyle.edgeInset)
+                .padding(.top, CameraStyle.topOffset)
+            CameraStatusLine(model: model)
+                .padding(.top, CameraStyle.statusTop)
+        }
+        .frame(width: width)
+    }
+
+    private var isRegularWidth: Bool {
+        #if os(iOS)
+            horizontalSizeClass == .regular
+        #else
+            false
+        #endif
+    }
+
+    private func close() {
+        Task {
+            await model.close()
+            onClose()
+        }
+    }
+}
+
+/// Camera access denied or restricted: an in-screen message and Open Settings (the app's Settings page) in place of
+/// the viewfinder (the artboard draws no denied state; it reuses the stage's ink and type).
+struct CameraDeniedMessage: View {
+    let onOpenSettings: @MainActor () -> Void
+
+    var body: some View {
+        VStack(spacing: CameraStyle.statusGap) {
+            Spacer(minLength: 0)
+            Text(CameraPresenter.deniedTitle)
+                .font(CameraStyle.deniedTitleFont)
+                .accessibilityIdentifier("camera-denied-title")
+            Text(CameraPresenter.deniedMessage)
+                .font(CameraStyle.deniedBodyFont)
+                .foregroundStyle(CameraStyle.hint)
+                .multilineTextAlignment(.center)
+                .accessibilityIdentifier("camera-denied-message")
+            Button(action: onOpenSettings) {
+                Text(CameraPresenter.openSettings)
+                    .font(CameraStyle.deniedTitleFont)
+                    .foregroundStyle(CameraStyle.pillInk(selected: true))
+                    .padding(.horizontal, CameraStyle.statusPadding)
+                    .frame(minHeight: CameraStyle.pillHeight)
+                    .cameraPressFill(CameraStyle.pillFill(selected: true), in: Capsule())
+                    .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
+            .accessibilityIdentifier("camera-open-settings")
+            .padding(.top, CameraStyle.modeTop)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(CameraStyle.ink)
+        .padding(.horizontal, CameraStyle.captureRowInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}

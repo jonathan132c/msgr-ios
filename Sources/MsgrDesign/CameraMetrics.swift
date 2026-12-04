@@ -1,0 +1,122 @@
+import CoreGraphics
+
+/// The camera's sizes (MSGR-31.2-IOS, design/msgr/Camera.dc.html — the Camera artboard's inline styles). Its colours
+/// stay in Tokens+Camera.swift; these live beside Tokens.swift only for that file's length limit.
+public extension MsgrMetric {
+    // MARK: Layout
+
+    /// The fixed control area under the viewfinder (`inset: 0 0 188px 0`, `height: 188px`).
+    static let cameraControlAreaHeight: CGFloat = 188
+    /// The viewfinder's bottom corners (`border-radius: 0 0 28px 28px`).
+    static let cameraViewfinderCornerRadius: CGFloat = 28
+    /// The top row's distance from the top of the screen (`top: 54px`).
+    static let cameraTopOffset: CGFloat = 54
+    /// The top row's inset from the screen's sides (`left: 12px; right: 12px`).
+    static let cameraEdgeInset: CGFloat = 12
+    /// Gap between the top row's buttons (`gap: 8px`).
+    static let cameraTopGap: CGFloat = 8
+    /// Side of Close and Grid (`width: 44px; height: 44px`), also Flash's height.
+    static let cameraButtonSize: CGFloat = 44
+    /// Corner radius of the top row's chips and the status chip (`border-radius: 15px`).
+    static let cameraChipCornerRadius: CGFloat = 15
+    /// The chip's background blur (`backdrop-filter: blur(12px)`).
+    static let cameraChipBlur: CGFloat = 12
+
+    // MARK: Top row
+
+    /// Close's glyph (`width="22"`).
+    static let cameraCloseIconSize: CGFloat = 22
+    /// Flash's and Grid's glyphs (`width="20"`).
+    static let cameraToolIconSize: CGFloat = 20
+    /// Flash's leading / trailing padding (`padding: 0 14px 0 11px`).
+    static let cameraFlashLeadingPadding: CGFloat = 11
+    static let cameraFlashTrailingPadding: CGFloat = 14
+    /// Gap between Flash's glyph and its word (`gap: 6px`).
+    static let cameraFlashGap: CGFloat = 6
+    /// The flash word's minimum width (`min-width: 26px`), so Auto / On / Off do not shift the row.
+    static let cameraFlashWordMinWidth: CGFloat = 26
+    /// The flash word (Hanken 600, `13px`).
+    static let cameraFlashTextSize: CGFloat = 13
+
+    // MARK: Status line
+
+    /// The status chip's distance from the top of the screen (`top: 110px`), centred.
+    static let cameraStatusTop: CGFloat = 110
+    /// The status chip's height (`height: 30px`).
+    static let cameraStatusHeight: CGFloat = 30
+    /// Its horizontal padding (`padding: 0 12px`).
+    static let cameraStatusPadding: CGFloat = 12
+    /// Gap between the lock glyph and the text (`gap: 7px`).
+    static let cameraStatusGap: CGFloat = 7
+    /// The lock glyph (`width="13"`).
+    static let cameraStatusIconSize: CGFloat = 13
+    /// The status text (Hanken 600, `12px`).
+    static let cameraStatusTextSize: CGFloat = 12
+
+    // MARK: Zoom pills
+
+    /// The zoom chip's distance above the bottom of the screen (`bottom: 206px`: 18 pt above the control area).
+    static let cameraZoomBottom: CGFloat = 206
+    /// Padding inside the zoom chip, and the gap between pills (`padding: 4px; gap: 4px`).
+    static let cameraZoomPadding: CGFloat = 4
+    /// The zoom chip's corner radius (`border-radius: 20px`).
+    static let cameraZoomCornerRadius: CGFloat = 20
+    /// A zoom pill (`min-width: 36px; height: 32px; padding: 0 8px; border-radius: 16px`).
+    static let cameraZoomPillMinWidth: CGFloat = 36
+    static let cameraPillHeight: CGFloat = 32
+    static let cameraZoomPillPadding: CGFloat = 8
+    static let cameraPillCornerRadius: CGFloat = 16
+    /// A zoom pill's label (Hanken 600, `12px`).
+    static let cameraZoomTextSize: CGFloat = 12
+
+    // MARK: Control area
+
+    /// The mode switch's distance from the top of the control area (`margin-top: 14px`).
+    static let cameraModeTop: CGFloat = 14
+    /// Gap between the Photo / Video pills (`gap: 6px`).
+    static let cameraModeGap: CGFloat = 6
+    /// A mode pill's horizontal padding (`padding: 0 14px`).
+    static let cameraModePadding: CGFloat = 14
+    /// A mode pill's label (Hanken 600, `13px`, `letter-spacing: .4px`, uppercase).
+    static let cameraModeTextSize: CGFloat = 13
+    static let cameraModeTracking: CGFloat = 0.4
+    /// The capture row's distance below the mode switch (`margin-top: 16px`) and its side padding (`padding: 0 28px`).
+    static let cameraCaptureRowTop: CGFloat = 16
+    static let cameraCaptureRowInset: CGFloat = 28
+    /// The photo picker (`width: 52px; height: 52px; border: 2px; border-radius: 16px`).
+    static let cameraPickerSize: CGFloat = 52
+    static let cameraPickerBorderWidth: CGFloat = 2
+    static let cameraPickerCornerRadius: CGFloat = 16
+    /// The shutter's ring (`width: 84px; height: 84px; border: 4px solid #fff`) and its Photo-mode fill (`66px`).
+    static let cameraShutterSize: CGFloat = 84
+    static let cameraShutterRingWidth: CGFloat = 4
+    static let cameraShutterInnerSize: CGFloat = 66
+    /// The Photo fill's scale while a photo is taken (derived: the artboard animates only Video's fill, 66 → 30 pt, on
+    /// `transition: all .2s`), turned off with the rest of the shape animation under Reduce Motion.
+    static let cameraShutterCapturingScale: CGFloat = 0.92
+    /// Flip camera (`width: 52px; height: 52px; border-radius: 26px`) and its glyph (`width="24"`).
+    static let cameraFlipSize: CGFloat = 52
+    static let cameraFlipIconSize: CGFloat = 24
+    /// The hint's distance below the capture row (`margin: 14px 0 0 0`) and its size (`font-size: 12px`).
+    static let cameraHintTop: CGFloat = 14
+    static let cameraHintTextSize: CGFloat = 12
+
+    // MARK: Viewfinder overlays
+
+    /// The focus square (`width: 78px; height: 78px; border: 1.5px; border-radius: 18px`).
+    static let cameraFocusSize: CGFloat = 78
+    static let cameraFocusBorderWidth: CGFloat = 1.5
+    static let cameraFocusCornerRadius: CGFloat = 18
+    /// A grid line's width (`1px`).
+    static let cameraGridLineWidth: CGFloat = 1
+
+    /// How far a downward swipe travels before it closes the camera (the ticket's "swipe down dismisses it"; derived —
+    /// the artboard has no gesture values).
+    static let cameraDismissSwipeDistance: CGFloat = 120
+
+    // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
+
+    /// The landscape sheet's share of the screen on a regular-width device: large and centred. No artboard draws the
+    /// tablet camera, so this is the ticket's "large centred sheet" at nine tenths of each side.
+    static let cameraTabletSheetFraction: CGFloat = 0.9
+}

@@ -1,0 +1,108 @@
+#if DEBUG
+    import CoreGraphics
+    import Foundation
+    import ImageIO
+    import MsgrCameraFeature
+    import SwiftUI
+    import UniformTypeIdentifiers
+
+    /// DEBUG builds only (MSGR-31.2-IOS): `-msgr-ui-test-camera fixture|denied|lenses-wide-tele` replaces the camera's
+    /// device with a scripted one, because the simulator has no camera. `fixture` grants access and offers the
+    /// ultra-wide, wide and telephoto lenses; `lenses-wide-tele` offers only wide + telephoto (no `.5` pill); `denied`
+    /// answers camera access as denied without any system prompt. A shutter tap returns `UITestCameraFixture.photo`
+    /// (`photoWidth` × `photoHeight` pixels), so the review can be checked for exactly that image. Compiled out of
+    /// Release; never touches a real camera or the photo library.
+    struct UITestCameraFixture {
+        static let argument = "-msgr-ui-test-camera"
+        /// The fixture photo's size: odd on purpose, so the review's `width×height` value names this image.
+        static let photoWidth = 30
+        static let photoHeight = 40
+
+        let capture: any CameraCapturing
+        let authorization: any CameraAuthorizing
+        let preview: CameraPreviewSurface?
+
+        /// The fixture the launch arguments ask for, or nil (the live camera).
+        static func requested(arguments: [String] = ProcessInfo.processInfo.arguments) -> UITestCameraFixture? {
+            guard UITestLaunchMode.isActive(arguments: arguments),
+                  let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1)
+            else { return nil }
+            switch arguments[index + 1] {
+            case "fixture":
+                return granted(lenses: [.ultraWide, .wide, .telephoto])
+            case "lenses-wide-tele":
+                return granted(lenses: [.wide, .telephoto])
+            case "denied":
+                return UITestCameraFixture(
+                    capture: FixtureCameraCapture(backLenses: []),
+                    authorization: FixtureCameraAuthorization(permission: .denied),
+                    preview: nil
+                )
+            default:
+                return nil
+            }
+        }
+
+        private static func granted(lenses: [CameraLens]) -> UITestCameraFixture {
+            UITestCameraFixture(
+                capture: FixtureCameraCapture(backLenses: lenses),
+                authorization: FixtureCameraAuthorization(permission: .authorized),
+                // The fixture "preview" is the artboard's scene alone (the viewfinder draws it under any preview).
+                preview: CameraPreviewSurface { AnyView(EmptyView()) }
+            )
+        }
+
+        /// A `photoWidth` × `photoHeight` PNG, drawn here so no fixture file ships in the app.
+        static let photo: Data = {
+            let data = NSMutableData()
+            guard let context = CGContext(
+                data: nil, width: photoWidth, height: photoHeight, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+            ) else { return Data() }
+            context.setFillColor(gray: 0.5, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: photoWidth, height: photoHeight))
+            guard let image = context.makeImage(),
+                  let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
+            else { return Data() }
+            CGImageDestinationAddImage(destination, image, nil)
+            CGImageDestinationFinalize(destination)
+            return data as Data
+        }()
+    }
+
+    /// The scripted capture device: the lenses it was given, configure / zoom / focus accepted, every photo the fixture
+    /// PNG.
+    struct FixtureCameraCapture: CameraCapturing {
+        let backLenses: [CameraLens]
+
+        func lenses(at position: CameraPosition) async -> [CameraLens] {
+            position == .back ? backLenses : [.wide]
+        }
+
+        func configure(_: CameraConfiguration) async throws {}
+        func setZoom(_: Double) async {}
+        func focus(at _: CGPoint, locked _: Bool) async {}
+        func isLowLight() async -> Bool {
+            false
+        }
+
+        func capturePhoto(flash _: CameraFlash) async throws -> Data {
+            UITestCameraFixture.photo
+        }
+
+        func stop() async {}
+    }
+
+    /// The scripted permission: answers `permission` and never shows the system prompt.
+    struct FixtureCameraAuthorization: CameraAuthorizing {
+        let permission: CameraPermission
+
+        func status() -> CameraPermission {
+            permission
+        }
+
+        func request() async -> Bool {
+            permission == .authorized
+        }
+    }
+#endif

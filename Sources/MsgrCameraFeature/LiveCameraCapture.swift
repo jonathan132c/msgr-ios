@@ -1,0 +1,252 @@
+#if os(iOS)
+    import AVFoundation
+    import SwiftUI
+    import UIKit
+
+    /// Camera access through AVFoundation (MSGR-31.2-IOS): `.authorized`, `.notDetermined` (asked once), and everything
+    /// else (denied, restricted) as `.denied` — the QRCaptureView rule.
+    public struct LiveCameraAuthorization: CameraAuthorizing {
+        public init() {}
+
+        public func status() -> CameraPermission {
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized: .authorized
+            case .notDetermined: .notDetermined
+            default: .denied
+            }
+        }
+
+        public func request() async -> Bool {
+            await AVCaptureDevice.requestAccess(for: .video)
+        }
+    }
+
+    /// The production `CameraCapturing` (MSGR-31.2-IOS): ONE `AVCaptureSession` with one `AVCapturePhotoOutput`, owned
+    /// by the shell for the whole process so a second open in a session reuses the configured session (the warm start
+    /// docs/manual-tests.md times). Modelled on MsgrDesign's QRCaptureView: `@unchecked Sendable` because every session
+    /// and device call runs on ONE serial queue. It never keeps, logs or saves a frame — a photo is handed back as
+    /// bytes, and no preview layer exists until the screen asks for one after access was granted.
+    public final class LiveCameraCapture: CameraCapturing, @unchecked Sendable {
+        /// The light level (ISO as a share of the format's maximum) at which Auto lights the front camera's screen
+        /// flash. AVFoundation measures the rear flash's Auto itself; the front camera has no flash to ask.
+        static let lowLightISOShare: Float = 0.8
+
+        private let session = AVCaptureSession()
+        private let photoOutput = AVCapturePhotoOutput()
+        private let queue = DispatchQueue(label: "msgr.camera.capture")
+        // Touched only on `queue`.
+        private var input: AVCaptureDeviceInput?
+        private var position: CameraPosition = .back
+        private var inFlight: [Int64: PhotoDelegate] = [:]
+
+        public init() {}
+
+        /// The preview slot: an `AVCaptureVideoPreviewLayer` over this session, built only when the screen draws it.
+        public var preview: CameraPreviewSurface {
+            CameraPreviewSurface { [session] in AnyView(CameraPreviewLayer(session: session)) }
+        }
+
+        public func lenses(at position: CameraPosition) async -> [CameraLens] {
+            AVCaptureDevice.DiscoverySession(
+                deviceTypes: [.builtInUltraWideCamera, .builtInWideAngleCamera, .builtInTelephotoCamera],
+                mediaType: .video,
+                position: position.capturePosition
+            ).devices.compactMap { device in
+                switch device.deviceType {
+                case .builtInUltraWideCamera: .ultraWide
+                case .builtInWideAngleCamera: .wide
+                case .builtInTelephotoCamera: .telephoto
+                default: nil
+                }
+            }
+        }
+
+        public func configure(_ configuration: CameraConfiguration) async throws {
+            try await onQueue { [self] in
+                let device = try Self.device(at: configuration.position)
+                if input?.device.uniqueID != device.uniqueID {
+                    session.beginConfiguration()
+                    defer { session.commitConfiguration() }
+                    session.sessionPreset = .photo
+                    if let input {
+                        session.removeInput(input)
+                    }
+                    let next = try AVCaptureDeviceInput(device: device)
+                    guard session.canAddInput(next) else { throw CameraCaptureError.unavailable }
+                    session.addInput(next)
+                    if !session.outputs.contains(photoOutput) {
+                        guard session.canAddOutput(photoOutput) else { throw CameraCaptureError.unavailable }
+                        session.addOutput(photoOutput)
+                    }
+                    input = next
+                }
+                position = configuration.position
+                applyZoom(configuration.zoomFactor)
+                if !session.isRunning {
+                    session.startRunning()
+                }
+            }
+        }
+
+        public func setZoom(_ factor: Double) async {
+            try? await onQueue { [self] in applyZoom(factor) }
+        }
+
+        public func focus(at point: CGPoint, locked: Bool) async {
+            try? await onQueue { [self] in
+                guard let device = input?.device else { return }
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                // The viewfinder is portrait; the sensor's point space is landscape-right.
+                let sensorPoint = CGPoint(x: point.y, y: position == .front ? point.x : 1 - point.x)
+                if device.isFocusPointOfInterestSupported {
+                    device.focusPointOfInterest = sensorPoint
+                    let mode: AVCaptureDevice.FocusMode = locked ? .autoFocus : .continuousAutoFocus
+                    if device.isFocusModeSupported(mode) {
+                        device.focusMode = mode
+                    }
+                }
+                if device.isExposurePointOfInterestSupported {
+                    device.exposurePointOfInterest = sensorPoint
+                    let mode: AVCaptureDevice.ExposureMode = locked ? .autoExpose : .continuousAutoExposure
+                    if device.isExposureModeSupported(mode) {
+                        device.exposureMode = mode
+                    }
+                }
+            }
+        }
+
+        public func isLowLight() async -> Bool {
+            await (try? onQueue { [self] in
+                guard let device = input?.device else { return false }
+                return device.iso >= device.activeFormat.maxISO * Self.lowLightISOShare
+            }) ?? false
+        }
+
+        public func capturePhoto(flash: CameraFlash) async throws -> Data {
+            try await withCheckedThrowingContinuation { continuation in
+                queue.async { [self] in
+                    let settings = AVCapturePhotoSettings()
+                    let mode = flash.captureFlashMode
+                    if photoOutput.supportedFlashModes.contains(mode) {
+                        settings.flashMode = mode
+                    }
+                    let id = settings.uniqueID
+                    let delegate = PhotoDelegate { [weak self] result in
+                        continuation.resume(with: result)
+                        self?.release(id)
+                    }
+                    inFlight[id] = delegate
+                    photoOutput.capturePhoto(with: settings, delegate: delegate)
+                }
+            }
+        }
+
+        public func stop() async {
+            queue.async { [session] in session.stopRunning() }
+        }
+
+        private func release(_ id: Int64) {
+            queue.async { [self] in inFlight[id] = nil }
+        }
+
+        /// The rear camera's best virtual device (so the zoom crosses lenses smoothly), or the front wide camera.
+        private static func device(at position: CameraPosition) throws -> AVCaptureDevice {
+            let types: [AVCaptureDevice.DeviceType] = position == .back
+                ? [.builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera]
+                : [.builtInWideAngleCamera]
+            let found = AVCaptureDevice.DiscoverySession(
+                deviceTypes: types, mediaType: .video, position: position.capturePosition
+            ).devices
+            for type in types {
+                if let device = found.first(where: { $0.deviceType == type }) {
+                    return device
+                }
+            }
+            throw CameraCaptureError.unavailable
+        }
+
+        /// The pills' zoom (1 = the wide lens) in the device's terms: a virtual device with an ultra-wide starts at the
+        /// ultra-wide, so its wide lens is its first switch-over factor.
+        private func applyZoom(_ factor: Double) {
+            guard let device = input?.device, (try? device.lockForConfiguration()) != nil else { return }
+            defer { device.unlockForConfiguration() }
+            let hasUltraWide = device.constituentDevices.contains { $0.deviceType == .builtInUltraWideCamera }
+            let wide = hasUltraWide ? (device.virtualDeviceSwitchOverVideoZoomFactors.first?.doubleValue ?? 2) : 1
+            let target = min(
+                max(CGFloat(factor * wide), device.minAvailableVideoZoomFactor),
+                device.maxAvailableVideoZoomFactor
+            )
+            device.videoZoomFactor = target
+        }
+
+        private func onQueue<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
+            try await withCheckedThrowingContinuation { continuation in
+                queue.async {
+                    continuation.resume(with: Result { try body() })
+                }
+            }
+        }
+    }
+
+    /// One photo's delegate, kept alive by `LiveCameraCapture.inFlight` until its bytes (or its error) arrive.
+    private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+        private let finish: @Sendable (Result<Data, Error>) -> Void
+
+        init(finish: @escaping @Sendable (Result<Data, Error>) -> Void) {
+            self.finish = finish
+        }
+
+        func photoOutput(_: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+            if let error {
+                finish(.failure(error))
+            } else if let data = photo.fileDataRepresentation() {
+                finish(.success(data))
+            } else {
+                finish(.failure(CameraCaptureError.noImage))
+            }
+        }
+    }
+
+    /// The live preview: a view whose layer IS the `AVCaptureVideoPreviewLayer`, filling the viewfinder.
+    private struct CameraPreviewLayer: UIViewRepresentable {
+        let session: AVCaptureSession
+
+        func makeUIView(context _: Context) -> PreviewView {
+            let view = PreviewView()
+            view.previewLayer.session = session
+            view.previewLayer.videoGravity = .resizeAspectFill
+            view.isUserInteractionEnabled = false
+            return view
+        }
+
+        func updateUIView(_: PreviewView, context _: Context) {}
+
+        final class PreviewView: UIView {
+            override static var layerClass: AnyClass {
+                AVCaptureVideoPreviewLayer.self
+            }
+
+            var previewLayer: AVCaptureVideoPreviewLayer {
+                // `layerClass` above makes this cast always succeed.
+                layer as? AVCaptureVideoPreviewLayer ?? AVCaptureVideoPreviewLayer()
+            }
+        }
+    }
+
+    private extension CameraPosition {
+        var capturePosition: AVCaptureDevice.Position {
+            self == .back ? .back : .front
+        }
+    }
+
+    private extension CameraFlash {
+        var captureFlashMode: AVCaptureDevice.FlashMode {
+            switch self {
+            case .auto: .auto
+            case .on: .on
+            case .off: .off
+            }
+        }
+    }
+#endif

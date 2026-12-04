@@ -1,3 +1,4 @@
+import MsgrCameraFeature
 import MsgrChatsFeature
 import MsgrConversationFeature
 import MsgrDesign
@@ -37,6 +38,8 @@ public struct ChatsView: View {
     private let onConversationVisibility: @MainActor (String, Bool) -> Void
     /// Owned by `MainTabView`, so a notification tap (MSGR-2.9-IOS `NotificationRoute`) can open a conversation.
     @Binding private var path: [ChatsRoute]
+    /// MSGR-31.2-IOS: the open camera sheet, or nil.
+    @State private var camera: CameraSession?
 
     public init() {
         model = nil
@@ -57,32 +60,35 @@ public struct ChatsView: View {
 
     public var body: some View {
         NavigationStack(path: $path) {
-            ChatListView(model: model, onOpen: open, onOpenRequests: openRequests, onEditFolders: openFolders)
-                .task {
-                    model?.start()
-                }
+            ChatListView(
+                model: model, onOpen: open, onOpenRequests: openRequests, onEditFolders: openFolders,
+                onCamera: openCamera
+            )
+            .task {
+                model?.start()
+            }
             #if os(iOS)
-                .toolbar(.hidden, for: .navigationBar)
+            .toolbar(.hidden, for: .navigationBar)
             #endif
-                .navigationDestination(for: ChatsRoute.self) { route in
-                    switch route {
-                    case let .conversation(conversationID):
-                        if let makeConversation {
-                            ConversationScreen(
-                                conversationID: conversationID, makeModel: makeConversation, onBack: pop,
-                                onVisibility: onConversationVisibility
-                            )
-                        }
-                    case .requests:
-                        if let model {
-                            RequestsScreen(makeModel: model.makeRequestsModel, onBack: pop, onOpen: open)
-                        }
-                    case .folders:
-                        if let model {
-                            FoldersScreen(model: model, onBack: pop)
-                        }
+            .navigationDestination(for: ChatsRoute.self) { route in
+                switch route {
+                case let .conversation(conversationID):
+                    if let makeConversation {
+                        ConversationScreen(
+                            conversationID: conversationID, makeModel: makeConversation, onBack: pop,
+                            onVisibility: onConversationVisibility
+                        )
+                    }
+                case .requests:
+                    if let model {
+                        RequestsScreen(makeModel: model.makeRequestsModel, onBack: pop, onOpen: open)
+                    }
+                case .folders:
+                    if let model {
+                        FoldersScreen(model: model, onBack: pop)
                     }
                 }
+            }
         }
         #if DEBUG
         .overlay(alignment: .bottomLeading) {
@@ -91,6 +97,22 @@ public struct ChatsView: View {
             }
         }
         #endif
+        #if os(iOS)
+        .fullScreenCover(item: $camera) { session in
+            CameraSheet(session: session) { camera = nil }
+        }
+        #else
+        .sheet(item: $camera) { session in
+            CameraSheet(session: session) { camera = nil }
+        }
+        #endif
+    }
+
+    /// MSGR-31.2-IOS: the header's Camera button opens the full-screen camera (a fresh model per open; the capture
+    /// session itself is the process's one `LiveCameraCapture`).
+    private func openCamera() {
+        guard camera == nil else { return }
+        camera = CameraWiring.makeSession()
     }
 
     private func open(_ conversationID: String) {
@@ -122,6 +144,25 @@ enum ChatsRoute: Hashable {
     case requests
     /// The Chat folders screen (MSGR-4.18-IOS), from the chip row's Edit folders button.
     case folders
+}
+
+/// The camera sheet (MSGR-31.2-IOS): Close, a swipe down and Back-then-Close all end in `onDismiss`; however the sheet
+/// goes away, its disappearance closes the model too, which deletes any capture and stops the session.
+private struct CameraSheet: View {
+    let session: CameraSession
+    let onDismiss: @MainActor () -> Void
+
+    var body: some View {
+        CameraScreenView(
+            model: session.model,
+            preview: session.preview,
+            onClose: onDismiss,
+            onOpenSettings: CameraWiring.openSettings
+        )
+        .onDisappear {
+            Task { await session.model.close() }
+        }
+    }
 }
 
 /// The pushed Chat folders screen (MSGR-4.18-IOS): it works on the chat list's own model, so its renames, creates and

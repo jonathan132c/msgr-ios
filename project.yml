@@ -42,7 +42,7 @@ targets:
     dependencies:
       - package: Msgr
         products:
-          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrStoriesFeature, MsgrConversationFeature, MsgrCallFeature, MsgrNotificationService, MsgrShareExtension, MsgrAppShell]
+          [MsgrCore, MsgrDesign, MsgrAPI, MsgrSecurity, MsgrRegistration, MsgrStorage, MsgrProtocol, MsgrChatsFeature, MsgrStoriesFeature, MsgrConversationFeature, MsgrCallFeature, MsgrCameraFeature, MsgrNotificationService, MsgrShareExtension, MsgrAppShell]
       # MSGR-8.3-IOS: the WebRTC peer connections the shell's call coordinator drives (ShellView(callMedia:)).
       - target: MsgrCalls
       # MsgrCalls loads this dynamic runtime; the application must embed and sign it itself.

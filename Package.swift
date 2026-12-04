@@ -46,6 +46,7 @@ let package = Package(
         .library(name: "MsgrConversationFeature", targets: ["MsgrConversationFeature"]),
         .library(name: "MsgrSettingsFeature", targets: ["MsgrSettingsFeature"]),
         .library(name: "MsgrCallFeature", targets: ["MsgrCallFeature"]),
+        .library(name: "MsgrCameraFeature", targets: ["MsgrCameraFeature"]),
         .library(name: "MsgrNotificationService", targets: ["MsgrNotificationService"]),
         .library(name: "MsgrShareExtension", targets: ["MsgrShareExtension"]),
         .library(name: "MsgrAppShell", targets: ["MsgrAppShell"]),
@@ -329,6 +330,29 @@ let package = Package(
             ]
         ),
 
+        // The camera (MSGR-31.2-IOS, design/msgr/Camera.dc.html): CameraModel (@Observable, macOS-buildable), the pure
+        // CameraLensPills / CameraPresenter / CameraFlashPolicy, CameraStyle (every visual value, mapped to MsgrDesign
+        // tokens), CameraScreenView (the sensitive `.camera` screen) and the CameraReviewView placeholder (the
+        // `.cameraReview` screen MSGR-31.6-IOS replaces). It acts only through the CameraCapturing / CameraAuthorizing
+        // / CameraSettingsStoring seams; the iOS-only LiveCameraCapture (one AVCaptureSession — a system framework) is
+        // the production device. Captures go only to CameraCaptureStore's protected temporary directory, never the
+        // photo library. Links only MsgrCore + MsgrDesign, like MsgrCallFeature; no logging.
+        .target(
+            name: "MsgrCameraFeature",
+            dependencies: [
+                "MsgrCore",
+                "MsgrDesign",
+            ]
+        ),
+        .testTarget(
+            name: "MsgrCameraFeatureTests",
+            dependencies: [
+                "MsgrCameraFeature",
+                "MsgrCore",
+                "MsgrDesign",
+            ]
+        ),
+
         // The Notification Service Extension's whole behaviour (MSGR-4.21-IOS): NotificationServiceCore, the
         // production UNNotificationServiceExtension the extension target's principal class subclasses, which drains
         // the mailbox through the app's own DeliveryCoordinator / EnvelopeProcessor over the App Group's shared
@@ -405,6 +429,8 @@ let package = Package(
                 "MsgrConversationFeature",
                 "MsgrSettingsFeature",
                 "MsgrCallFeature",
+                // MSGR-31.2-IOS: the chat list's Camera sheet.
+                "MsgrCameraFeature",
                 // MSGR-4.21-IOS: the notification vocabulary shared with the extension (one content builder, one gate).
                 "MsgrNotificationService",
             ]
@@ -418,6 +444,7 @@ let package = Package(
                 "MsgrCore", "MsgrChatsFeature", "MsgrSettingsFeature", "MsgrCallFeature", "MsgrNotificationService",
                 "MsgrStoriesFeature",
                 "MsgrRegistration",
+                "MsgrCameraFeature",
                 .product(name: "LibSignalClient", package: "libsignal-client-swift"),
             ]
         ),
