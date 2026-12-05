@@ -7,8 +7,13 @@ import SwiftUI
 /// A msgr code's chip is ONE button ("Link this desktop", "Add <name>", "Join <group>", "Verify safety number") whose
 /// tap goes to the shell. Any other code shows its text and a Copy button only: the text itself is not a control,
 /// so nothing here can open or follow it. The chip is announced when it appears ("QR code found: …").
+///
+/// MSGR-11.218-IOS: while the shell is still answering the chip's tap (`isOpening`: a lookup, a safety number
+/// comparison) the button is disabled and shows a spinner in the chip's ink, its accessibility value "Opening" — a
+/// tap that waits shows it is working instead of silently ignoring further taps.
 struct CameraQRChipView: View {
     let chip: CameraQRChip
+    let isOpening: Bool
     let onOpen: @MainActor (CameraQRChip) -> Void
     let onCopy: @MainActor (String) -> Void
 
@@ -26,13 +31,22 @@ struct CameraQRChipView: View {
             Button {
                 onOpen(chip)
             } label: {
-                label
-                    .padding(.horizontal, CameraStyle.qrChipPadding)
-                    .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.qrChipHeight)
-                    .cameraChip(shape)
+                HStack(spacing: CameraStyle.qrChipGap) {
+                    label
+                    if isOpening {
+                        ProgressView()
+                            .tint(CameraStyle.qrChipProgressTint)
+                            .accessibilityIdentifier("camera-qr-chip-progress")
+                    }
+                }
+                .padding(.horizontal, CameraStyle.qrChipPadding)
+                .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.qrChipHeight)
+                .cameraChip(shape)
             }
             .buttonStyle(MsgrPressStyle(paintsLabel: false))
+            .disabled(isOpening)
             .accessibilityLabel(chip.label)
+            .accessibilityValue(isOpening ? CameraPresenter.qrOpening : "")
         } else {
             HStack(spacing: CameraStyle.qrChipGap) {
                 label

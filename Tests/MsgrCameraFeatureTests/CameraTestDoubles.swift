@@ -358,6 +358,12 @@ final class ManualSleeper: @unchecked Sendable {
         }
     }
 
+    /// Wakes only the sleeper that has waited longest (MSGR-11.218-IOS: one timer's window, not a later one's).
+    func elapseOldest() {
+        let woken = lock.withLock { waiting.isEmpty ? nil : waiting.removeFirst() }
+        woken?.resume()
+    }
+
     /// Wakes every sleeper waiting now.
     func elapse() {
         let woken = lock.withLock {

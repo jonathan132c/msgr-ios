@@ -80,7 +80,7 @@ final class CameraQRClassifierTests: XCTestCase {
     }
 
     /// A safety number chip runs the comparison on the code's own bytes and shows its result; a username that no one
-    /// has says so.
+    /// has says so once Add is tapped (MSGR-11.218-IOS: the chip's tap only asks).
     func testSafetyNumberAndUsernameTapsShowTheirResults() async {
         let safety = StubSafetyScanning(.match(name: "Mara Okafor"))
         let actions = CameraQRDoubles.actions(openContact: { _ in .notFound }, safetyNumbers: safety)
@@ -88,7 +88,10 @@ final class CameraQRClassifierTests: XCTestCase {
         let safetyChip = await actions.classifier.chip(for: SafetyNumberQRPayload.encode(Self.scannable))
         let compared = await actions.destination(for: safetyChip)
         let usernameChip = await actions.classifier.chip(for: Self.usernameLink)
-        let looked = await actions.destination(for: usernameChip)
+        guard case let .confirmContact(username, _)? = await actions.destination(for: usernameChip) else {
+            return XCTFail("a username chip did not ask first")
+        }
+        let looked = await actions.confirmContact(username)
 
         XCTAssertEqual(safety.scanned, [Self.scannable])
         guard case let .result(result)? = compared else { return XCTFail("no safety number result") }

@@ -1,4 +1,6 @@
+import MsgrCameraFeature
 import MsgrConversationFeature
+import MsgrCore
 import MsgrDesign
 import MsgrSettingsFeature
 import SwiftUI
@@ -17,6 +19,8 @@ enum CameraQRSheetStyle {
     static let minHitTarget = MsgrMetric.minHitTarget
     static let headerHeight = MsgrMetric.headerHeight
     static let buttonCornerRadius = MsgrMetric.groupCardCornerRadius
+    /// The gap between a busy button's title and its spinner (MSGR-11.218-IOS): the camera chip's own gap.
+    static let busyGap = MsgrMetric.cameraQRChipGap
 
     static var bodyFont: Font {
         MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.bodySize)
@@ -29,15 +33,26 @@ enum CameraQRSheetStyle {
 
 /// The screen a tapped QR chip opens, over the camera (MSGR-31.12-IOS). The link confirmation and the contact profile
 /// are the existing MSGR-7.3-IOS / MSGR-18.2-IOS screens; the profile's Message (and Back) open the conversation.
+/// MSGR-11.218-IOS: a username link first asks "Add …?"; `onConfirmContact` is its Add, `isOpening` its lookup.
 struct CameraQRDestinationView: View {
     let destination: CameraQRDestination
+    let isOpening: Bool
     let onDone: @MainActor () -> Void
+    let onConfirmContact: @MainActor (Username) -> Void
     let onOpenConversation: @MainActor (String) -> Void
 
     var body: some View {
         switch destination {
         case let .linkDevice(model):
             LinkedDevicesView(model: model, onBack: onDone)
+        case let .confirmContact(username, label):
+            CameraQRConfirmContactView(
+                title: "\(label)?",
+                username: username,
+                isAdding: isOpening,
+                onAdd: { onConfirmContact(username) },
+                onClose: onDone
+            )
         case let .contact(model, conversationID):
             NavigationStack {
                 ContactProfileView(model: model) { onOpenConversation(conversationID) }
@@ -72,6 +87,27 @@ struct GroupInvitePreviewView: View {
         // A container: its own identifier must not replace the name's and Join's.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("group-invite-preview")
+    }
+}
+
+/// "Add <name>?" before a username link looks anything up (MSGR-11.218-IOS, like MSGR-7.3-IOS's "Link this device?").
+/// Close leaves nothing behind; only Add runs the lookup that opens (creating when needed) the direct conversation.
+/// While that lookup runs, Add is disabled and shows a spinner.
+struct CameraQRConfirmContactView: View {
+    let title: String
+    let username: Username
+    let isAdding: Bool
+    let onAdd: @MainActor () -> Void
+    let onClose: @MainActor () -> Void
+
+    var body: some View {
+        CameraQRSheetLayout(title: title, titleIdentifier: "camera-qr-confirm-title", onClose: onClose) {
+            Text("Looks up @\(username.value) and opens your chat. Nothing is sent until you send a message.")
+                .font(CameraQRSheetStyle.bodyFont)
+                .foregroundStyle(CameraQRSheetStyle.secondary)
+                .accessibilityIdentifier("camera-qr-confirm-message")
+            CameraQRSheetButton(title: "Add", identifier: "camera-qr-confirm-add", isBusy: isAdding, action: onAdd)
+        }
     }
 }
 
@@ -124,24 +160,34 @@ private struct CameraQRSheetLayout<Content: View>: View {
     }
 }
 
-/// The accent-fade, full-width, ≥ 44 pt action button.
+/// The accent-fade, full-width, ≥ 44 pt action button; while `isBusy` (MSGR-11.218-IOS) it is disabled and shows a
+/// spinner in its ink after the title.
 private struct CameraQRSheetButton: View {
     let title: String
     let identifier: String
+    var isBusy = false
     let action: @MainActor () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(CameraQRSheetStyle.buttonFont)
-                .foregroundStyle(CameraQRSheetStyle.buttonInk)
-                .frame(maxWidth: .infinity, minHeight: CameraQRSheetStyle.minHitTarget)
-                .msgrPressFill(
-                    CameraQRSheetStyle.buttonFill,
-                    in: RoundedRectangle(cornerRadius: CameraQRSheetStyle.buttonCornerRadius, style: .continuous)
-                )
+            HStack(spacing: CameraQRSheetStyle.busyGap) {
+                Text(title)
+                if isBusy {
+                    ProgressView()
+                        .tint(CameraQRSheetStyle.buttonInk)
+                }
+            }
+            .font(CameraQRSheetStyle.buttonFont)
+            .foregroundStyle(CameraQRSheetStyle.buttonInk)
+            .frame(maxWidth: .infinity, minHeight: CameraQRSheetStyle.minHitTarget)
+            .msgrPressFill(
+                CameraQRSheetStyle.buttonFill,
+                in: RoundedRectangle(cornerRadius: CameraQRSheetStyle.buttonCornerRadius, style: .continuous)
+            )
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .disabled(isBusy)
         .accessibilityIdentifier(identifier)
+        .accessibilityValue(isBusy ? CameraPresenter.qrOpening : "")
     }
 }

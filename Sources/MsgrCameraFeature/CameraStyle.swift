@@ -113,6 +113,8 @@ public enum CameraStyle {
     public static let qrChipTextSize = MsgrMetric.cameraQRChipTextSize
     public static let qrChipPadding = MsgrMetric.cameraQRChipPadding
     public static let qrChipGap = MsgrMetric.cameraQRChipGap
+    /// The spinner a chip shows while its tap is answered (MSGR-11.218-IOS): the chip's own ink, after its text.
+    public static let qrChipProgressTint = MsgrColor.cameraInk
     /// The zoom chip's drawn height: its 32 pt pills inside 4 pt padding (40 pt).
     public static let zoomChipHeight = MsgrMetric.cameraPillHeight + 2 * MsgrMetric.cameraZoomPadding
 

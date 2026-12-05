@@ -5,7 +5,7 @@ import XCTest
 
 /// MSGR-31.12-IOS: QR codes decoded by the camera's frame source become ONE chip within 1 s of the frame, are
 /// classified once, are cleared by Flip / review / close, never arrive after an explicit close, and never touch the
-/// shutter.
+/// shutter. MSGR-11.218-IOS: a chip no frame decodes for `qrChipLinger` goes (injected clock).
 @MainActor
 final class CameraModelQRTests: XCTestCase {
     private static let link = "msgr://link?address=abc&key=def"
@@ -26,7 +26,8 @@ final class CameraModelQRTests: XCTestCase {
     private func model(
         capture: RecordingCapture,
         classifier: (any CameraQRClassifying)? = StubQRClassifier([link: linkChip]),
-        permission: CameraPermission = .authorized
+        permission: CameraPermission = .authorized,
+        sleeper: ManualSleeper = ManualSleeper()
     ) throws -> CameraModel {
         try CameraModel(
             capture: capture,
@@ -34,7 +35,7 @@ final class CameraModelQRTests: XCTestCase {
             settings: nil,
             store: CameraCaptureStore(base: XCTUnwrap(base)),
             qrClassifier: classifier,
-            sleep: ManualSleeper().sleep
+            sleep: sleeper.sleep
         )
     }
 
@@ -144,6 +145,82 @@ final class CameraModelQRTests: XCTestCase {
         await model.flip()
 
         XCTAssertNil(model.qrChip)
+    }
+
+    // MARK: Expiry (MSGR-11.218-IOS)
+
+    /// TIMER EXPIRY: with the camera still open and no flip, review or close, a chip whose code no frame decodes any
+    /// more is taken down once the linger elapses on the injected clock.
+    func testAShownChipClearsOnceNoFrameDecodesItForTheLinger() async throws {
+        let capture = RecordingCapture()
+        let sleeper = ManualSleeper()
+        let model = try model(capture: capture, sleeper: sleeper)
+        await model.open()
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+
+        await untilChipChanges(model) {
+            Task {
+                await sleeper.untilSleeping()
+                sleeper.elapse()
+            }
+        }
+
+        XCTAssertNil(model.qrChip, "the chip outlived its code")
+        XCTAssertEqual(sleeper.durations, [CameraModel.qrChipLinger])
+        XCTAssertTrue(model.isOpen, "expiry closed the camera")
+        XCTAssertNotNil(model.qrTask, "expiry stopped detection")
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+        XCTAssertEqual(model.qrChip, Self.linkChip, "the code seen again showed no chip after expiry")
+    }
+
+    /// The chip's own code decoded again keeps it up past the first window — without classifying it again.
+    func testTheSameCodeDecodedAgainRefreshesTheLingerWithoutReclassifying() async throws {
+        let capture = RecordingCapture()
+        let sleeper = ManualSleeper()
+        let classifier = StubQRClassifier([Self.link: Self.linkChip])
+        let model = try model(capture: capture, classifier: classifier, sleeper: sleeper)
+        await model.open()
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+        await sleeper.untilSleeping()
+        let first = try XCTUnwrap(model.qrExpiryTask)
+
+        await model.qrDetected(Self.link, token: model.session)
+        sleeper.elapseOldest()
+        await first.value
+
+        XCTAssertEqual(model.qrChip, Self.linkChip, "the first window took down a chip whose code was seen again")
+        XCTAssertEqual(classifier.classified, [Self.link], "the same code was classified again")
+        await sleeper.untilSleeping()
+        let second = try XCTUnwrap(model.qrExpiryTask)
+        sleeper.elapse()
+        await second.value
+        XCTAssertNil(model.qrChip, "the refreshed window never ended")
+    }
+
+    /// EXPLICIT STOP, distinct from expiry: close and Flip clear at once and cancel the timer, whose late wake (an
+    /// earlier chip's) then clears nothing — not a chip shown after the flip.
+    func testCloseAndFlipClearAtOnceAndAnEarlierTimerClearsNothing() async throws {
+        let capture = RecordingCapture()
+        let sleeper = ManualSleeper()
+        let model = try model(capture: capture, sleeper: sleeper)
+        await model.open()
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+        await sleeper.untilSleeping()
+        let beforeFlip = try XCTUnwrap(model.qrExpiryTask)
+
+        await model.flip()
+        XCTAssertNil(model.qrChip, "Flip waited for the timer")
+        XCTAssertTrue(beforeFlip.isCancelled, "Flip left the timer running")
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+        sleeper.elapseOldest()
+        await beforeFlip.value
+        XCTAssertEqual(model.qrChip, Self.linkChip, "an earlier chip's timer took down the new chip")
+
+        let beforeClose = try XCTUnwrap(model.qrExpiryTask)
+        await model.close()
+        XCTAssertNil(model.qrChip)
+        XCTAssertTrue(beforeClose.isCancelled, "close left the timer running")
+        XCTAssertNil(model.qrExpiryTask)
     }
 
     // MARK: AC5 (unit twin): the shutter works while the chip shows

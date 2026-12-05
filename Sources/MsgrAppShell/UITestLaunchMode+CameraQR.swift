@@ -13,12 +13,15 @@
     /// classifier parses (a linking code, `<base>/u/mara.42`, `<base>/g/<32 hex>`, the fixture safety number's QR text,
     /// an https URL); the chips read "Add Mara Okafor" and "Join Tenants Union" because this fixture names them (the
     /// seeded artboard's Mara Okafor conversation and Tenants Union group). Compiled out of Release.
+    /// MSGR-11.218-IOS: `qr-safety-pending` is the safety number code whose comparison never answers, so a test sees
+    /// the chip while its tap is still being answered.
     enum UITestCameraQRFixture: String {
         case link = "qr-link"
         case username = "qr-username"
         case group = "qr-group"
         case groupExpired = "qr-group-expired"
         case safety = "qr-safety"
+        case safetyPending = "qr-safety-pending"
         case url = "qr-url"
 
         static let contactName = "Mara Okafor"
@@ -52,7 +55,7 @@
                 return base.appending(path: "g").appending(component: Self.groupLinkId).absoluteString
             case .groupExpired:
                 return base.appending(path: "g").appending(component: Self.expiredGroupLinkId).absoluteString
-            case .safety:
+            case .safety, .safetyPending:
                 return SafetyNumberQRPayload.encode(FixtureSafetyNumbers.scannable)
             case .url:
                 return "https://example.com/x"
@@ -78,7 +81,7 @@
                 openContact: { _ in .opened(conversationID: Self.contactConversationID) },
                 makeConversation: makeConversation,
                 groupInvites: Joining(),
-                safetyNumbers: SafetyNumbers(),
+                safetyNumbers: SafetyNumbers(answers: self != .safetyPending),
                 pasteboard: pasteboard
             )
         }
@@ -100,10 +103,18 @@
             }
         }
 
-        /// The fixture safety number matches Mara Okafor; anything else matches nobody.
+        /// The fixture safety number matches Mara Okafor; anything else matches nobody. Unless it `answers`, the
+        /// comparison waits for as long as the launch runs (`qr-safety-pending`).
         struct SafetyNumbers: SafetyNumberScanning {
+            let answers: Bool
+
             func match(scanned: Data) async -> CameraSafetyNumberResult {
-                scanned == FixtureSafetyNumbers.scannable ? .match(name: UITestCameraQRFixture.contactName) : .noMatch
+                guard answers else {
+                    try? await Task.sleep(for: .seconds(3600))
+                    return .unavailable
+                }
+                return scanned == FixtureSafetyNumbers.scannable
+                    ? .match(name: UITestCameraQRFixture.contactName) : .noMatch
             }
         }
     }

@@ -17,13 +17,15 @@ public struct CameraScreenView: View {
     private let review: @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
     private let onQRChip: @MainActor (CameraQRChip) -> Void
     private let onQRCopy: @MainActor (String) -> Void
+    private let qrOpening: Bool
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
 
     /// `review` builds the review screen for a capture (`CameraReviewView` by default); its close action closes the
     /// sheet. MSGR-31.12-IOS: `onQRChip` is a msgr code chip's tap, `onQRCopy` a `.text` chip's Copy (both the shell's;
-    /// by default they do nothing).
+    /// by default they do nothing). MSGR-11.218-IOS: `qrOpening` is the shell's "still answering the chip's tap"
+    /// (the chip is drawn disabled with a spinner meanwhile).
     public init(
         model: CameraModel,
         preview: CameraPreviewSurface?,
@@ -31,6 +33,7 @@ public struct CameraScreenView: View {
         onOpenSettings: @escaping @MainActor () -> Void,
         onQRChip: @escaping @MainActor (CameraQRChip) -> Void = { _ in },
         onQRCopy: @escaping @MainActor (String) -> Void = { _ in },
+        qrOpening: Bool = false,
         review: @escaping @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
             = CameraScreenView.placeholderReview
     ) {
@@ -40,6 +43,7 @@ public struct CameraScreenView: View {
         self.onOpenSettings = onOpenSettings
         self.onQRChip = onQRChip
         self.onQRCopy = onQRCopy
+        self.qrOpening = qrOpening
         self.review = review
     }
 
@@ -151,7 +155,7 @@ public struct CameraScreenView: View {
     @ViewBuilder
     private func qrChip(maxWidth: CGFloat) -> some View {
         if model.permission == .authorized, let chip = model.qrChip {
-            CameraQRChipView(chip: chip, onOpen: onQRChip, onCopy: onQRCopy)
+            CameraQRChipView(chip: chip, isOpening: qrOpening, onOpen: onQRChip, onCopy: onQRCopy)
                 .frame(maxWidth: max(maxWidth - 2 * CameraStyle.edgeInset, 0))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxHeight: .infinity, alignment: .bottom)
