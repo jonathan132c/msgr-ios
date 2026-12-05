@@ -50,7 +50,9 @@ public enum CameraSendStyle {
     public static let checkboxSize = MsgrMetric.cameraSendCheckboxSize
     public static let checkboxBorderWidth = MsgrMetric.cameraSendCheckboxBorderWidth
     public static let checkSize = MsgrMetric.cameraSendCheckSize
-    public static let checkboxRing = MsgrColor.cameraSendCheckboxRing
+    /// An unchecked box's outline (`border: 2px solid var(--line-strong)`): the artboard's `line-strong`, which the
+    /// repo maps to `timerInactiveRing` (as Add members' unchecked ring and the story styles do).
+    public static let checkboxRing = MsgrColor.timerInactiveRing
     /// A checked box (`background: var(--accent-fade)`) and its check (`color: var(--on-accent)`).
     public static let checkboxFill = MsgrColor.accentFade
     public static let checkInk = MsgrColor.onAccent

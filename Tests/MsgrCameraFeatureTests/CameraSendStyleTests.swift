@@ -42,7 +42,7 @@ final class CameraSendStyleTests: XCTestCase {
         XCTAssertEqual(CameraSendStyle.checkboxBorderWidth, 2)
         XCTAssertEqual(CameraSendStyle.checkboxFill, MsgrColor.accentFade)
         XCTAssertEqual(CameraSendStyle.checkInk, MsgrColor.onAccent)
-        XCTAssertEqual(CameraSendStyle.checkboxRing, MsgrColor.cameraSendCheckboxRing)
+        XCTAssertEqual(CameraSendStyle.checkboxRing, MsgrColor.timerInactiveRing, "the artboard's line-strong")
     }
 
     func testSendIsTheAccentFadeOnlyWithSomebodyPicked() {
