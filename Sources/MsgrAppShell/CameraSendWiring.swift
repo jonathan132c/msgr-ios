@@ -71,10 +71,11 @@ enum CameraSendFailure: Error, Equatable {
     case unavailable
 }
 
-/// The review's Send over ONE lazily built `MessageSender` (MSGR-31.14-IOS): the capture's bytes (held in memory, so
-/// the sheet may close and delete its file at once) go to `sendCaptureToMany` — strip, one upload, one message per
-/// picked chat, My story through the story send path. Nothing here logs: no capture byte, caption or recipient ever
-/// reaches a log or analytics sink.
+/// The review's Send over ONE lazily built `MessageSender` (MSGR-31.14-IOS): the capture (a photo's bytes from
+/// memory, a clip from its file, which `CameraSendModel` marks in flight with `CameraCaptureStore.beginSending`, so
+/// no camera session's close deletes it before this send returns) goes to `sendCaptureToMany`: strip, one
+/// upload, one message per picked chat, My story through the story send path. Nothing here logs: no capture byte,
+/// caption or recipient ever reaches a log or analytics sink.
 actor CameraCaptureSender {
     private let resolve: (@Sendable () async throws -> MessageSender)?
     private let makeGroups: @Sendable () throws -> GroupStore

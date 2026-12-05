@@ -110,7 +110,8 @@ public final class CameraSendModel {
     /// excluded from backup) is removed by the next camera session's close sweep or the launch purge
     /// (`AppEnvironment.purgeLeftoverPlaintext`). A send whose My story post failed (`CameraSendResult.storyFailed`)
     /// keeps the file the same way: the failed story post stores no row and is not retried automatically, so the kept
-    /// capture is never silently deleted with it.
+    /// capture is never silently deleted with it. Until the send returns, the file is marked in flight
+    /// (`CameraCaptureStore.beginSending`), so no camera session's close sweep deletes it while the send reads it.
     public func send() {
         guard canSend else { return }
         isSending = true
@@ -124,13 +125,17 @@ public final class CameraSendModel {
         let seams = seams
         let store = store
         let capture = capture
+        // While the send reads the capture (a clip is sent from its file), no camera session's close deletes it.
+        store.beginSending(capture)
         sendTask = Task.detached {
             let result: CameraSendResult
             do {
                 result = try await seams.send(request)
             } catch {
+                store.endSending(capture)
                 return
             }
+            store.endSending(capture)
             guard !result.storyFailed else { return }
             store.discard(capture)
         }

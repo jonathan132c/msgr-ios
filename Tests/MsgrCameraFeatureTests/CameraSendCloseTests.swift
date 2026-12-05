@@ -92,6 +92,51 @@ final class CameraSendCloseTests: XCTestCase {
         XCTAssertEqual(captureFiles(in: rig.store), [], "the capture outlived its finished send")
     }
 
+    /// Each camera session has its own store over the same shared `msgr-camera` directory. A LATER session opened and
+    /// closed while an earlier send still reads its capture (a clip is sent from its file) must not delete that file.
+    func testALaterSessionsCloseKeepsACaptureAnEarlierSendStillReads() async throws {
+        let gate = ManualSleeper()
+        let rig = try await rig(gate: gate, failing: false)
+        rig.send.send()
+        await waitUntilSending(gate)
+        await rig.camera.close()
+
+        let laterStore = try CameraCaptureStore(base: XCTUnwrap(base))
+        let later = CameraModel(
+            capture: RecordingCapture(), authorization: StubAuthorization(.authorized), settings: nil, store: laterStore
+        )
+        await later.open()
+        await later.close()
+
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: rig.capture.fileURL.path),
+            "a later camera session's close deleted the capture an earlier send was still reading"
+        )
+        gate.elapse()
+        await rig.send.sendTask?.value
+        XCTAssertEqual(captureFiles(in: rig.store), [], "the capture outlived its finished send")
+    }
+
+    /// Once a failed send returned, its kept capture is no longer in flight: the next session's close sweeps it.
+    func testALaterSessionsCloseSweepsTheCaptureAFailedSendKept() async throws {
+        let gate = ManualSleeper()
+        let rig = try await rig(gate: gate, failing: true)
+        rig.send.send()
+        await waitUntilSending(gate)
+        await rig.camera.close()
+        gate.elapse()
+        await rig.send.sendTask?.value
+
+        let laterStore = try CameraCaptureStore(base: XCTUnwrap(base))
+        let later = CameraModel(
+            capture: RecordingCapture(), authorization: StubAuthorization(.authorized), settings: nil, store: laterStore
+        )
+        await later.open()
+        await later.close()
+
+        XCTAssertEqual(captureFiles(in: rig.store), [], "the next session's close kept a capture no send reads")
+    }
+
     func testClosingWithoutSendingStillDiscardsTheCapture() async throws {
         let rig = try await rig(gate: ManualSleeper(), failing: false)
 
