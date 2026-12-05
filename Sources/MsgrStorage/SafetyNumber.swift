@@ -123,9 +123,36 @@ public final class SafetyNumberStore: Sendable {
         localAci: String
     ) throws(MsgrStorageError) -> SafetyNumberComparison {
         let ours = try fingerprint(conversationID: conversationID, localAci: localAci).1.scannable
-        // A false AND a thrown parse / version error are both a mismatch: either way it is not our safety number.
-        let matched = (try? ours.compare(againstEncoding: scanned)) ?? false
-        return matched ? .match : .mismatch
+        return Self.matches(ours, scanned) ? .match : .mismatch
+    }
+
+    /// The first of `conversationIDs` (in order) whose safety number `scanned` is, or nil (MSGR-11.218-IOS: the
+    /// camera's scan of a code that names no conversation). The Keychain identity is read ONCE for the whole list, not
+    /// per conversation; a conversation whose peer has no stored key, or whose fingerprint cannot be computed, is not
+    /// a match. Throws only when the local identity cannot be read. Writes nothing.
+    public func firstMatch(
+        scanned: Data,
+        conversationIDs: [String],
+        localAci: String
+    ) throws(MsgrStorageError) -> String? {
+        let localKey = try localIdentityKey()
+        for conversationID in conversationIDs {
+            guard let (remoteAci, remoteKey) = try? remoteIdentity(conversationID: conversationID),
+                  let computed = try? SafetyNumberGenerator.compute(
+                      localAci: localAci, localKey: localKey, remoteAci: remoteAci, remoteKey: remoteKey
+                  )
+            else { continue }
+            if Self.matches(computed.scannable, scanned) {
+                return conversationID
+            }
+        }
+        return nil
+    }
+
+    /// Whether `scanned` is `ours`' other side. A false AND a thrown parse / version error are both a mismatch: either
+    /// way it is not our safety number.
+    private static func matches(_ ours: ScannableFingerprint, _ scanned: Data) -> Bool {
+        (try? ours.compare(againstEncoding: scanned)) ?? false
     }
 
     /// The "Mark as verified" toggle for `conversationID`'s peer (`MsgrSignalProtocolStore.setVerified`).

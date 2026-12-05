@@ -85,7 +85,11 @@
     /// review opens with a real file and nothing touches a camera or microphone. MSGR-31.12-IOS: with a `qrFrame` (a QR
     /// image, UITestCameraQRFrame) it is the fixture frame source — the image is decoded as soon as the camera asks for
     /// codes, each code read out of it is yielded, and the stream then stays open until the camera stops reading it.
+    /// MSGR-11.218-IOS: the image stays in front of the fixture camera, so its codes are yielded again every
+    /// `frameInterval`, as a live reader decodes a code frame after frame — and the chip's linger never runs out.
     final class FixtureCameraCapture: CameraCapturing, @unchecked Sendable {
+        static let frameInterval: Duration = .milliseconds(250)
+
         let backLenses: [CameraLens]
         let qrFrame: Data?
         private let lock = NSLock()
@@ -99,9 +103,16 @@
         func qrCodes() -> AsyncStream<String> {
             let codes = qrFrame.map(UITestCameraQRFrame.codes(in:)) ?? []
             return AsyncStream { continuation in
-                for code in codes {
-                    continuation.yield(code)
+                guard !codes.isEmpty else { return }
+                let frames = Task {
+                    while !Task.isCancelled {
+                        for code in codes {
+                            continuation.yield(code)
+                        }
+                        try? await Task.sleep(for: Self.frameInterval)
+                    }
                 }
+                continuation.onTermination = { _ in frames.cancel() }
             }
         }
 
