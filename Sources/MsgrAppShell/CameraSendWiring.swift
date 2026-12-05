@@ -107,10 +107,11 @@ actor CameraCaptureSender {
 
     /// The capture as the attachment path's source: never view-once, no file name (the photo is re-encoded as a JPEG
     /// and the clip re-muxed whatever they were). No duration: the send path measures a clip's length while stripping
-    /// it, and the My story leg checks that measured length.
+    /// it, and the My story leg checks that measured length. A clip is sent from its file (MSGR-31.4-IOS keeps a clip
+    /// on disk only, so its `data` is empty).
     static func source(_ capture: CameraCapture) -> OutgoingAttachmentSource {
         OutgoingAttachmentSource(
-            content: .data(capture.data),
+            content: capture.kind == .photo ? .data(capture.data) : .file(capture.fileURL),
             contentType: capture.kind.contentType,
             fileName: nil,
             durationMs: nil,

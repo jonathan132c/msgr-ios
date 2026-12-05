@@ -141,8 +141,10 @@ final class CameraSendWiringTests: XCTestCase {
         XCTAssertEqual(photo.contentType, "image/jpeg")
         XCTAssertFalse(photo.viewOnce)
         XCTAssertNil(photo.fileName)
-        let clip = CameraCaptureSender.source(CameraCapture(fileURL: url, data: Data([2]), kind: .video))
+        XCTAssertEqual(photo.content, .data(Data([1])))
+        let clip = CameraCaptureSender.source(CameraCapture(fileURL: url, data: Data(), kind: .video(seconds: 12)))
         XCTAssertEqual(clip.contentType, "video/quicktime")
+        XCTAssertEqual(clip.content, .file(url))
     }
 
     /// Serves real prekeys as Mara's bundle on `shell`'s relay.

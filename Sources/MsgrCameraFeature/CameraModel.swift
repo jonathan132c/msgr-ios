@@ -54,7 +54,8 @@ public final class CameraModel {
     @ObservationIgnored private let settings: (any CameraSettingsStoring)?
     @ObservationIgnored let store: CameraCaptureStore
     @ObservationIgnored let sleep: @Sendable (Duration) async -> Void
-    /// What a Photo-mode shutter capture is written as: a photo, unless a DEBUG fixture scripts a clip (MSGR-31.14-IOS).
+    /// What a Photo-mode shutter capture is written as: a photo, unless a DEBUG fixture scripts a clip
+    /// (MSGR-31.14-IOS).
     @ObservationIgnored let captureKind: CameraCaptureKind
     /// MSGR-31.4-IOS: the microphone permission, the recording clock (one call per `CameraRecording.tick`), the live
     /// region's announcer, and where the interruptions that stop a clip are posted.

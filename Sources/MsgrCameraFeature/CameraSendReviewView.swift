@@ -50,7 +50,7 @@ public struct CameraSendReviewView: View {
         }
         .ignoresSafeArea(.container)
         .confirmationDialog(
-            CameraSendPresenter.discardTitle(kind: model.capture.kind),
+            CameraSendPresenter.discardTitle(kind: model.capture.kind.media),
             isPresented: $model.isDiscardDialogPresented,
             titleVisibility: .visible
         ) {
