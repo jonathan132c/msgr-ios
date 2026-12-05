@@ -13,7 +13,8 @@
     /// `lenses-wide-tele` offers only wide + telephoto (no `.5` pill); `denied`
     /// answers camera access as denied without any system prompt. A shutter tap returns `UITestCameraFixture.photo`
     /// (`photoWidth` × `photoHeight` pixels), so the review can be checked for exactly that image. Compiled out of
-    /// Release; never touches a real camera or the photo library.
+    /// Release; never touches a real camera or the photo library. MSGR-31.4-IOS: its clips and granted microphone are
+    /// scripted too (`FixtureCameraCapture`, `FixtureMicrophoneAuthorization`; `UITestCameraClock` steps the timer).
     struct UITestCameraFixture {
         static let argument = "-msgr-ui-test-camera"
         /// The fixture photo's size: odd on purpose, so the review's `width×height` value names this image.
@@ -23,6 +24,8 @@
         let capture: any CameraCapturing
         let authorization: any CameraAuthorizing
         let preview: CameraPreviewSurface?
+        /// MSGR-31.4-IOS: the scripted microphone — granted, so a fixture clip's status line shows only the timer.
+        var microphone: any MicrophoneAuthorizing = FixtureMicrophoneAuthorization()
 
         /// The fixture the launch arguments ask for, or nil (the live camera).
         static func requested(arguments: [String] = ProcessInfo.processInfo.arguments) -> UITestCameraFixture? {
@@ -78,12 +81,20 @@
     }
 
     /// The scripted capture device: the lenses it was given, configure / zoom / focus accepted, every photo the fixture
-    /// PNG. MSGR-31.12-IOS: with a `qrFrame` (a QR image, UITestCameraQRFrame) it is the fixture frame source — the
-    /// image is decoded as soon as the camera asks for codes, each code read out of it is yielded, and the stream then
-    /// stays open until the camera stops reading it.
-    struct FixtureCameraCapture: CameraCapturing {
+    /// PNG. MSGR-31.4-IOS: a clip is a few placeholder bytes written into the store's reserved file when it stops, so
+    /// review opens with a real file and nothing touches a camera or microphone. MSGR-31.12-IOS: with a `qrFrame` (a QR
+    /// image, UITestCameraQRFrame) it is the fixture frame source — the image is decoded as soon as the camera asks for
+    /// codes, each code read out of it is yielded, and the stream then stays open until the camera stops reading it.
+    final class FixtureCameraCapture: CameraCapturing, @unchecked Sendable {
         let backLenses: [CameraLens]
-        var qrFrame: Data?
+        let qrFrame: Data?
+        private let lock = NSLock()
+        private var clipURL: URL?
+
+        init(backLenses: [CameraLens], qrFrame: Data? = nil) {
+            self.backLenses = backLenses
+            self.qrFrame = qrFrame
+        }
 
         func qrCodes() -> AsyncStream<String> {
             let codes = qrFrame.map(UITestCameraQRFrame.codes(in:)) ?? []
@@ -93,6 +104,23 @@
                 }
             }
         }
+
+        func startRecording(
+            to url: URL, settings _: CameraRecordingSettings, torch _: Bool, audio _: Bool
+        ) async throws {
+            lock.withLock { clipURL = url }
+        }
+
+        func stopRecording() async throws -> URL {
+            guard let url = lock.withLock({ () -> URL? in
+                defer { clipURL = nil }
+                return clipURL
+            }) else { throw CameraCaptureError.noClip }
+            try Data("msgr-ui-test-clip".utf8).write(to: url, options: .atomic)
+            return url
+        }
+
+        func setRecordingTorch(_: Bool) async {}
 
         func lenses(at position: CameraPosition) async -> [CameraLens] {
             position == .back ? backLenses : [.wide]
@@ -122,6 +150,56 @@
 
         func request() async -> Bool {
             permission == .authorized
+        }
+    }
+
+    /// The scripted microphone: granted, never a system prompt.
+    struct FixtureMicrophoneAuthorization: MicrophoneAuthorizing {
+        func status() -> CameraPermission {
+            .authorized
+        }
+
+        func request() async -> Bool {
+            true
+        }
+    }
+
+    /// DEBUG builds only (MSGR-31.4-IOS): `-msgr-ui-test-camera-clock <n>` steps the recording clock `n` seconds at
+    /// once and then holds it, so a UI test reads the recording state at exactly `n` s ("00:07 / 01:00") without
+    /// racing real time. Absent, the clock is real.
+    final class UITestCameraClock: @unchecked Sendable {
+        static let argument = "-msgr-ui-test-camera-clock"
+
+        private let lock = NSLock()
+        private var remaining: Int
+
+        init(steps: Int) {
+            remaining = steps
+        }
+
+        /// The recording clock this launch asks for: the stepped one, or real time.
+        static func requested(
+            arguments: [String] = ProcessInfo.processInfo.arguments
+        ) -> @Sendable (Duration) async -> Void {
+            guard UITestLaunchMode.isActive(arguments: arguments),
+                  let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1),
+                  let steps = Int(arguments[index + 1])
+            else { return { try? await Task.sleep(for: $0) } }
+            let clock = UITestCameraClock(steps: steps)
+            return { duration in await clock.tick(duration) }
+        }
+
+        /// One tick: returns at once while steps remain, then waits until the recording stops (its task is cancelled).
+        func tick(_: Duration) async {
+            let stepped = lock.withLock { () -> Bool in
+                guard remaining > 0 else { return false }
+                remaining -= 1
+                return true
+            }
+            guard !stepped else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
     }
 #endif

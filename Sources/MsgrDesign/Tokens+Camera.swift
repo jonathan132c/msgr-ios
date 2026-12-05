@@ -36,4 +36,9 @@ public extension MsgrColor {
     ]
     /// The front camera's full-screen screen flash (MSGR-31.2-IOS: "a full-screen white screen flash").
     static let cameraScreenFlash = Color(hex: 0xFFFFFF)
+    /// MSGR-31.4-IOS: Video mode's shutter fill (`innerBg: 'var(--warn-fade)'`, #DE2D35 → #B01820) — the shared
+    /// `warnFade`, no new hex.
+    static let cameraVideoShutterFill = MsgrColor.warnFade
+    /// The status line's recording dot (`background: var(--warn-1)`).
+    static let cameraRecordingDot = MsgrColor.warn1
 }

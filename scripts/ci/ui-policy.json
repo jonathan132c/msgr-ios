@@ -306,6 +306,7 @@
         "Sources/MsgrAppShell/GroupInvitePreview.swift",
         "Sources/MsgrCore/UsernameLinkPayload.swift",
         "UITests/MsgrUITests/CameraUITests.swift",
+        "UITests/MsgrUITests/CameraRecordingUITests.swift",
         "UITests/MsgrUITests/CameraQRUITests.swift"
       ],
       "tests": [

@@ -102,6 +102,40 @@ final class CameraStyleTests: XCTestCase {
         XCTAssertNotNil(CameraStyle.shutterAnimation(reduceMotion: false))
     }
 
+    /// MSGR-31.4-IOS: the shutter fills white in Photo mode and with the shared warn fade (#DE2D35 → #B01820) in Video
+    /// mode; while recording the fill is the artboard's 30 pt square with 8 pt corners, else the 66 pt circle.
+    func testTheShutterFillAndRecordingShape() {
+        XCTAssertEqual(CameraStyle.shutterFill(mode: .photo), .flat(MsgrColor.cameraInk))
+        XCTAssertEqual(CameraStyle.shutterFill(mode: .video), .fade(MsgrColor.warnFade))
+        XCTAssertEqual(MsgrColor.cameraVideoShutterFill, MsgrAccentFade(start: MsgrColor.warn1, end: MsgrColor.warn2))
+        XCTAssertEqual(CameraStyle.shutterInner(recording: true).size, 30)
+        XCTAssertEqual(CameraStyle.shutterInner(recording: true).cornerRadius, 8)
+        XCTAssertEqual(CameraStyle.shutterInner(recording: false).size, 66)
+        XCTAssertEqual(CameraStyle.shutterInner(recording: false).cornerRadius, 33)
+        XCTAssertEqual(CameraStyle.recordingDot, MsgrColor.warn1)
+        XCTAssertEqual(CameraStyle.recordingDotSize, 8)
+    }
+
+    /// MSGR-31.4-IOS: the dot pulses 1 → .35 → 1 every 1.2 s; Reduce Motion holds it at 1 (the dot still shows).
+    func testTheRecordingDotPulsesExceptUnderReduceMotion() {
+        XCTAssertEqual(CameraStyle.recordingDotOpacity(at: 0, reduceMotion: false), 1, accuracy: 0.0001)
+        XCTAssertEqual(CameraStyle.recordingDotOpacity(at: 0.6, reduceMotion: false), 0.35, accuracy: 0.0001)
+        XCTAssertEqual(CameraStyle.recordingDotOpacity(at: 1.2, reduceMotion: false), 1, accuracy: 0.0001)
+        for time in stride(from: 0.0, through: 2.4, by: 0.1) {
+            XCTAssertEqual(
+                CameraStyle.recordingDotOpacity(at: time, reduceMotion: true), 1, "pulsed under Reduce Motion"
+            )
+        }
+    }
+
+    /// MSGR-31.4-IOS: a hold zooms in as it drags up (doubling every 160 pt), never out.
+    func testTheHoldZoomScale() {
+        XCTAssertEqual(CameraStyle.holdZoomScale(dragUp: 0), 1)
+        XCTAssertEqual(CameraStyle.holdZoomScale(dragUp: 160), 2, accuracy: 0.0001)
+        XCTAssertEqual(CameraStyle.holdZoomScale(dragUp: -80), 1)
+        XCTAssertEqual(CameraStyle.holdToRecordDelay, .milliseconds(300))
+    }
+
     /// The phone layout keeps the control area at the bottom; a regular-width landscape container (the tablet) is a
     /// large centred sheet with the control area on its right edge.
     func testTheTabletLandscapeLayoutMovesTheControlAreaRight() {

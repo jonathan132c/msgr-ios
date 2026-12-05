@@ -167,4 +167,26 @@ final class CameraRenderTests: XCTestCase {
         XCTAssertFalse(CameraStyle.capturesEnabled(permission: .notDetermined))
         XCTAssertTrue(CameraStyle.capturesEnabled(permission: .authorized))
     }
+
+    /// MSGR-31.4-IOS: Video mode redraws the shutter's fill (the warn fade), and recording redraws it again (the 30 pt
+    /// square). Each model is in its state before it is drawn, so no animation is in flight.
+    func testVideoModeAndRecordingRedrawTheShutter() async throws {
+        let photo = try model()
+        await photo.open()
+        let video = try model()
+        await video.open()
+        video.selectMode(.video)
+        let recording = try model()
+        await recording.open()
+        recording.selectMode(.video)
+        await recording.shutterTapped()
+        XCTAssertTrue(recording.isRecording)
+
+        let area = { (model: CameraModel) in CameraControlArea(model: model, vertical: false) }
+        let photoPixels = try host(area(photo))
+        let videoPixels = try host(area(video))
+        XCTAssertNotEqual(photoPixels, videoPixels, "Video mode drew Photo's white shutter")
+        XCTAssertNotEqual(videoPixels, try host(area(recording)), "recording did not redraw the shutter's shape")
+        await recording.close()
+    }
 }

@@ -43,6 +43,19 @@ public enum CameraStyle {
     public static let statusPadding = MsgrMetric.cameraStatusPadding
     public static let statusGap = MsgrMetric.cameraStatusGap
     public static let statusIconSize = MsgrMetric.cameraStatusIconSize
+    /// The recording dot (8 pt, `warn-1`) and its pulse (MSGR-31.4-IOS).
+    public static let recordingDot = MsgrColor.cameraRecordingDot
+    public static let recordingDotSize = MsgrMetric.cameraRecordingDotSize
+
+    /// The dot's opacity `seconds` into its pulse (`@keyframes rec`: 1 → .35 → 1 every 1.2 s, eased), or a steady 1
+    /// under Reduce Motion — the dot still shows, only the pulse stops.
+    public static func recordingDotOpacity(at seconds: Double, reduceMotion: Bool) -> Double {
+        guard !reduceMotion else { return 1 }
+        let phase = seconds.truncatingRemainder(dividingBy: MsgrMetric.cameraRecordingPulsePeriod)
+            / MsgrMetric.cameraRecordingPulsePeriod
+        let low = MsgrMetric.cameraRecordingPulseMinOpacity
+        return low + (1 - low) * (1 + cos(2 * Double.pi * phase)) / 2
+    }
 
     // MARK: Zoom pills
 
@@ -133,8 +146,32 @@ public enum CameraStyle {
     public static let shutterInnerSize = MsgrMetric.cameraShutterInnerSize
     /// The shutter's Photo-mode fill: white (`innerBg: '#fff'`).
     public static let shutterFill = MsgrColor.cameraInk
+
+    /// The shutter's fill by mode (MSGR-31.4-IOS, `innerBg: video ? 'var(--warn-fade)' : '#fff'`): white in Photo mode,
+    /// the warn fade in Video mode.
+    public static func shutterFill(mode: CameraMode) -> MsgrAccentFill {
+        mode == .video ? .fade(MsgrColor.cameraVideoShutterFill) : .flat(shutterFill)
+    }
+
+    /// The fill's side and corner radius (`innerSize: recording ? 30 : 66`, `innerRadius: recording ? 8 : 33`): the
+    /// 66 pt circle, or the 30 pt square with 8 pt corners while a clip records.
+    public static func shutterInner(recording: Bool) -> (size: CGFloat, cornerRadius: CGFloat) {
+        recording
+            ? (MsgrMetric.cameraRecordingShutterSize, MsgrMetric.cameraRecordingShutterRadius)
+            : (shutterInnerSize, shutterInnerSize / 2)
+    }
+
     /// The fill's shape change while a photo is taken (the artboard animates only Video's fill, so this is derived).
     public static let shutterCapturingScale = MsgrMetric.cameraShutterCapturingScale
+    /// How long a Photo-mode press is held before it records (a shorter press is a photo).
+    public static let holdToRecordDelay: Duration = .milliseconds(Int(MsgrMetric.cameraHoldToRecordDelay * 1000))
+
+    /// The zoom scale a hold dragged `dragUp` points upwards asks for: 1 at rest, doubling every
+    /// `cameraHoldZoomDistance`; dragging down never zooms out past where the hold began.
+    public static func holdZoomScale(dragUp: CGFloat) -> Double {
+        pow(2, Double(max(dragUp, 0) / MsgrMetric.cameraHoldZoomDistance))
+    }
+
     public static let flipSize = MsgrMetric.cameraFlipSize
     public static let flipIconSize = MsgrMetric.cameraFlipIconSize
     /// Whether the shutter and Flip are live (MSGR-11.216-IOS): only with camera access; otherwise they are drawn
@@ -178,6 +215,11 @@ public enum CameraStyle {
     /// The status line (Hanken 600, 12 pt): it scales with Dynamic Type.
     static var statusFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.cameraStatusTextSize)
+    }
+
+    /// The recording timer (JetBrains Mono 500, 13 pt), scaling with the status line.
+    static var timerFont: Font {
+        MsgrFont.scaled(MsgrFont.monoMedium, size: MsgrMetric.cameraTimerTextSize)
     }
 
     /// The hint (Hanken 400, 12 pt): it scales with Dynamic Type.
