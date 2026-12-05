@@ -86,16 +86,60 @@ final class CameraSendWiringTests: XCTestCase {
         let capture = try CameraCaptureStore(base: base).write(UITestCameraFixture.photo)
         let mara = try XCTUnwrap(ids["mara"])
 
-        try await seams.send(
+        let result = try await seams.send(
             CameraSendRequest(capture: capture, caption: "hi", conversationIDs: [mara], myStory: false)
         )
 
+        XCTAssertFalse(result.storyFailed)
         XCTAssertEqual(shell.fixture.server.requests("POST /v1/attachments/upload-url").count, 1, "one upload")
         XCTAssertEqual(shell.fixture.server.requests("PUT /v1/messages/\(Self.mara)").count, 1, "one message")
         let entries = try ConversationStore(database: shell.fixture.database).snapshot(ChatListQuery()).entries
         XCTAssertEqual(entries.first?.id, mara, "the picked chat did not move to the top")
         XCTAssertEqual(entries.first?.latestBody, "hi")
         XCTAssertEqual(entries.first?.outgoingTick, .sent, "the moved chat's tick is not sent")
+    }
+
+    func testAFailedMyStoryPostKeepsTheCaptureFile() async throws {
+        let (shell, _) = try shell()
+        defer { shell.remove() }
+        try await serveMaraKeys(on: shell)
+        shell.fixture.server.on("PUT /v1/messages/\(Self.mara)", RouteResponse(status: 500, body: Data("{}".utf8)))
+        let objectID = UUID().uuidString.lowercased()
+        let host = try XCTUnwrap(shell.fixture.server.client.baseURL.host())
+        let target = "https://\(host)/objects/\(objectID)?X-Amz-Signature=a"
+        shell.fixture.server.on(
+            "POST /v1/attachments/upload-url",
+            RouteResponse(
+                status: 200,
+                body: Data(#"{"attachmentId":"\#(objectID)","uploadUrl":"\#(target)","uploadHeaders":{}}"#.utf8)
+            )
+        )
+        shell.fixture.server.on("PUT /objects/\(objectID)", RouteResponse(status: 200, body: Data()))
+        let credential = shell.fixture.credential
+        let seams = shell.environment.makeCameraSendSeams(client: shell.fixture.server.client) { credential }
+        let base = shell.fixture.directory.appendingPathComponent("camera", isDirectory: true)
+        let store = CameraCaptureStore(base: base)
+        let capture = try store.write(UITestCameraFixture.photo)
+        let result = try await seams.send(
+            CameraSendRequest(capture: capture, caption: nil, conversationIDs: [], myStory: true)
+        )
+        XCTAssertTrue(result.storyFailed, "the seam dropped the failed My story post")
+        let model = CameraSendModel(
+            capture: capture, seams: seams, store: store, onBack: {}, onClose: {}, onSend: {}
+        )
+        await model.start()
+        model.toggleMyStory()
+
+        model.send()
+        await model.sendTask?.value
+
+        XCTAssertGreaterThan(
+            shell.fixture.server.requests("PUT /v1/messages/\(Self.mara)").count, 0, "the story was never posted"
+        )
+        XCTAssertTrue(
+            FileManager.default.fileExists(atPath: capture.fileURL.path),
+            "a failed My story post deleted the capture"
+        )
     }
 
     func testTheAccountIsReadOnlyWhenSendBuildsTheSender() async throws {
@@ -109,7 +153,7 @@ final class CameraSendWiringTests: XCTestCase {
 
         let capture = CameraCapture(fileURL: shell.fixture.directory, data: Data([1]))
         do {
-            try await seams.send(
+            _ = try await seams.send(
                 CameraSendRequest(capture: capture, caption: nil, conversationIDs: ["x"], myStory: false)
             )
             XCTFail("a send went out without an account")
@@ -126,7 +170,7 @@ final class CameraSendWiringTests: XCTestCase {
         let capture = CameraCapture(fileURL: shell.fixture.directory, data: Data([1]))
 
         do {
-            try await sender.send(
+            _ = try await sender.send(
                 CameraSendRequest(capture: capture, caption: nil, conversationIDs: ["x"], myStory: false)
             )
             XCTFail("a send went out without an account")

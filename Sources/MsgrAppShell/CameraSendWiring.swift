@@ -88,21 +88,22 @@ actor CameraCaptureSender {
         self.makeGroups = makeGroups
     }
 
-    @discardableResult
-    func send(_ request: CameraSendRequest) async throws -> CaptureSendOutcome? {
+    /// Sends the capture and reports a failed My story post (`storyFailed`), so the review keeps the capture's file.
+    func send(_ request: CameraSendRequest) async throws -> CameraSendResult {
         #if DEBUG
             if resolve == nil, UITestLaunchMode.isActive() {
-                return nil
+                return CameraSendResult()
             }
         #endif
         let sender = try await current()
-        return try await sender.sendCaptureToMany(
+        let outcome = try await sender.sendCaptureToMany(
             Self.source(request.capture),
             caption: request.caption,
             conversationIDs: request.conversationIDs,
             myStory: request.myStory,
             groups: makeGroups()
         )
+        return CameraSendResult(storyFailed: outcome.storyFailed)
     }
 
     /// The capture as the attachment path's source: never view-once, no file name (the photo is re-encoded as a JPEG

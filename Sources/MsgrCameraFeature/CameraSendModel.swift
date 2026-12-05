@@ -108,7 +108,9 @@ public final class CameraSendModel {
     /// upload failed, so every picked chat holds its message in the retry state — keeps the capture's file. Each
     /// pending row retries from its own sealed copy of the stripped bytes, never this file; the kept file (`.complete`,
     /// excluded from backup) is removed by the next camera session's close sweep or the launch purge
-    /// (`AppEnvironment.purgeLeftoverPlaintext`).
+    /// (`AppEnvironment.purgeLeftoverPlaintext`). A send whose My story post failed (`CameraSendResult.storyFailed`)
+    /// keeps the file the same way: the failed story post stores no row and is not retried automatically, so the kept
+    /// capture is never silently deleted with it.
     public func send() {
         guard canSend else { return }
         isSending = true
@@ -123,11 +125,13 @@ public final class CameraSendModel {
         let store = store
         let capture = capture
         sendTask = Task.detached {
+            let result: CameraSendResult
             do {
-                try await seams.send(request)
+                result = try await seams.send(request)
             } catch {
                 return
             }
+            guard !result.storyFailed else { return }
             store.discard(capture)
         }
         onSend()

@@ -33,6 +33,17 @@ public struct CameraSendRequest: Equatable, Sendable {
     }
 }
 
+/// What a finished camera send reports back to the review (MSGR-31.14-IOS), as plain data: whether the My story post
+/// failed. A failed story post stores no row, so nothing else would keep a trace of it.
+public struct CameraSendResult: Equatable, Sendable {
+    /// True when My story was picked and its post failed.
+    public let storyFailed: Bool
+
+    public init(storyFailed: Bool = false) {
+        self.storyFailed = storyFailed
+    }
+}
+
 /// The review's data-only seams (MSGR-31.14-IOS): MsgrCameraFeature links only MsgrCore and MsgrDesign, so the shell
 /// fills these with the stored conversation picker data and MsgrProtocol's ONE capture send pipeline
 /// (`MessageSender.sendCaptureToMany`). Search never calls a seam: it filters the snapshot `recipients` returned, so it
@@ -41,12 +52,13 @@ public struct CameraSendSeams: Sendable {
     public let recipients: @Sendable () async throws -> [CameraSendRecipient]
     /// Strips, uploads once and sends; returns once every upload and message finished (a failed chat keeps its retry
     /// state in that conversation). Throws when the send could not finish — the one upload failed, every picked chat
-    /// keeping its message in the retry state — and the review then keeps the capture's file.
-    public let send: @Sendable (CameraSendRequest) async throws -> Void
+    /// keeping its message in the retry state. On a throw, or a result whose `storyFailed` is set (the My story post
+    /// failed and stored nothing), the review keeps the capture's file.
+    public let send: @Sendable (CameraSendRequest) async throws -> CameraSendResult
 
     public init(
         recipients: @escaping @Sendable () async throws -> [CameraSendRecipient],
-        send: @escaping @Sendable (CameraSendRequest) async throws -> Void
+        send: @escaping @Sendable (CameraSendRequest) async throws -> CameraSendResult
     ) {
         self.recipients = recipients
         self.send = send

@@ -191,6 +191,40 @@ final class CameraSendModelTests: XCTestCase {
         XCTAssertEqual(captureFiles(in: store).count, 1, "the capture was deleted although its upload failed")
     }
 
+    func testAFailedStoryPostKeepsTheCaptureFile() async throws {
+        let store = try CameraCaptureStore(base: XCTUnwrap(base))
+        let capture = try store.write(Data("capture".utf8))
+        let model = CameraSendModel(
+            capture: capture,
+            seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult(storyFailed: true) }),
+            store: store, onBack: {}, onClose: {}, onSend: {}
+        )
+        await model.start()
+        model.toggleMyStory()
+
+        model.send()
+        await model.sendTask?.value
+
+        XCTAssertEqual(captureFiles(in: store).count, 1, "the capture was deleted although its story post failed")
+    }
+
+    func testAPostedStoryDeletesTheCaptureFile() async throws {
+        let store = try CameraCaptureStore(base: XCTUnwrap(base))
+        let capture = try store.write(Data("capture".utf8))
+        let model = CameraSendModel(
+            capture: capture,
+            seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult(storyFailed: false) }),
+            store: store, onBack: {}, onClose: {}, onSend: {}
+        )
+        await model.start()
+        model.toggleMyStory()
+
+        model.send()
+        await model.sendTask?.value
+
+        XCTAssertEqual(captureFiles(in: store), [], "the capture outlived its posted story")
+    }
+
     func testABlankCaptionIsNone() async throws {
         let harness = try await harness()
         harness.model.toggle(Self.recipients[0])
@@ -207,7 +241,9 @@ final class CameraSendModelTests: XCTestCase {
         let capture = try store.write(Data([1]))
         let model = CameraSendModel(
             capture: capture,
-            seams: CameraSendSeams(recipients: { throw CameraCaptureError.unavailable }, send: { _ in }),
+            seams: CameraSendSeams(
+                recipients: { throw CameraCaptureError.unavailable }, send: { _ in CameraSendResult() }
+            ),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
 
@@ -245,7 +281,10 @@ final class RecordingSendSeams: @unchecked Sendable {
                     return list
                 }
             },
-            send: { [self] request in lock.withLock { requests.append(request) } }
+            send: { [self] request in
+                lock.withLock { requests.append(request) }
+                return CameraSendResult()
+            }
         )
     }
 }

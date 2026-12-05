@@ -46,6 +46,7 @@ final class CameraSendCloseTests: XCTestCase {
                     if failing {
                         throw CameraCaptureError.unavailable
                     }
+                    return CameraSendResult()
                 }
             ),
             store: store,
