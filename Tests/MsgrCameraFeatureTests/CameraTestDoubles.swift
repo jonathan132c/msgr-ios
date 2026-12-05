@@ -9,24 +9,58 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
         case zoom(Double)
         case focus(CGPoint, locked: Bool)
         case capture(CameraFlash)
+        /// MSGR-31.4-IOS: a clip started (with the torch / audio it was asked for) and stopped.
+        case startRecording(settings: CameraRecordingSettings, torch: Bool, audio: Bool)
+        case stopRecording
+        /// A Flash change mid-clip relit (or darkened) the recording torch.
+        case recordingTorch(Bool)
         case stop
     }
 
     private let lock = NSLock()
     private var recorded: [Call] = []
+    private var clipURL: URL?
+    private var clipURLs: [URL] = []
     private let backLenses: [CameraLens]
     private let photo: Data?
     private let lensGate: ManualSleeper?
+    private let recordingFails: Bool
+    private let firstFrameArrives: Bool
 
-    /// `photo` nil makes every capture throw; `lensGate` holds each `lenses` call until the test elapses it.
+    /// `photo` nil makes every capture throw; `lensGate` holds each `lenses` call until the test elapses it;
+    /// `recordingFails` makes every clip's stop throw, leaving the partly written file behind (as a writer that failed
+    /// to finish does); `firstFrameArrives` false is a clip stopped before the device delivered any frame — its stop
+    /// throws `.noClip` and writes nothing more, as `MovieRecorder.finish` does for a writer that never started.
     init(
         backLenses: [CameraLens] = [.ultraWide, .wide, .telephoto],
         photo: Data? = Data([0xFF, 0xD8, 0x01, 0x02]),
-        lensGate: ManualSleeper? = nil
+        lensGate: ManualSleeper? = nil,
+        recordingFails: Bool = false,
+        firstFrameArrives: Bool = true
     ) {
         self.backLenses = backLenses
         self.photo = photo
         self.lensGate = lensGate
+        self.recordingFails = recordingFails
+        self.firstFrameArrives = firstFrameArrives
+    }
+
+    /// Every file a clip was finished into (one per started clip, however often the camera flipped).
+    var clipFiles: [URL] {
+        lock.withLock { clipURLs }
+    }
+
+    /// The calls made between the clip's start and its stop.
+    var callsWhileRecording: [Call] {
+        let all = calls
+        guard let start = all.firstIndex(where: {
+            if case .startRecording = $0 {
+                return true
+            }
+            return false
+        }) else { return [] }
+        let rest = all[(start + 1)...]
+        return Array(rest.prefix { $0 != .stopRecording })
     }
 
     var calls: [Call] {
@@ -73,6 +107,32 @@ final class RecordingCapture: CameraCapturing, @unchecked Sendable {
         record(.capture(flash))
         guard let photo else { throw CameraCaptureError.noImage }
         return photo
+    }
+
+    func startRecording(to url: URL, settings: CameraRecordingSettings, torch: Bool, audio: Bool) async throws {
+        record(.startRecording(settings: settings, torch: torch, audio: audio))
+        lock.withLock { clipURL = url }
+        if recordingFails || !firstFrameArrives {
+            try Data("partial".utf8).write(to: url)
+        }
+    }
+
+    /// Writes the clip's placeholder bytes into the file `startRecording` was given and returns it (throws `.noClip`
+    /// for a failing writer or a clip that never got a frame).
+    func stopRecording() async throws -> URL {
+        record(.stopRecording)
+        let url = lock.withLock { () -> URL? in
+            defer { clipURL = nil }
+            return clipURL
+        }
+        guard let url, !recordingFails, firstFrameArrives else { throw CameraCaptureError.noClip }
+        try Data("clip".utf8).write(to: url)
+        lock.withLock { clipURLs.append(url) }
+        return url
+    }
+
+    func setRecordingTorch(_ on: Bool) async {
+        record(.recordingTorch(on))
     }
 
     func stop() async {
@@ -130,6 +190,56 @@ final class StubQRClassifier: CameraQRClassifying, @unchecked Sendable {
             await gate.sleep(.zero)
         }
         return chips[text] ?? .text(text)
+    }
+}
+
+/// A scripted microphone (MSGR-31.4-IOS): `initial` until asked; a prompt answers `grants` and the status follows it,
+/// as the system's does — so a second clip is never asked again.
+final class StubMicrophone: MicrophoneAuthorizing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: CameraPermission
+    private let grants: Bool
+    private var prompts = 0
+    private var shown: (@MainActor @Sendable () -> Void)?
+
+    init(_ initial: CameraPermission, grants: Bool = true) {
+        current = initial
+        self.grants = grants
+    }
+
+    var promptCount: Int {
+        lock.withLock { prompts }
+    }
+
+    /// Runs on the main actor while the prompt is up — what the system's alert does to the app (willResignActive).
+    func onPrompt(_ hook: @escaping @MainActor @Sendable () -> Void) {
+        lock.withLock { shown = hook }
+    }
+
+    func status() -> CameraPermission {
+        lock.withLock { current }
+    }
+
+    func request() async -> Bool {
+        let hook = lock.withLock {
+            prompts += 1
+            current = grants ? .authorized : .denied
+            return shown
+        }
+        if let hook {
+            await hook()
+        }
+        return grants
+    }
+}
+
+/// The live region as the camera spoke to it: every announcement, in order (MSGR-31.4-IOS).
+@MainActor
+final class AnnouncementRecorder {
+    private(set) var lines: [String] = []
+
+    var announce: @MainActor (String) -> Void {
+        { [weak self] line in self?.lines.append(line) }
     }
 }
 

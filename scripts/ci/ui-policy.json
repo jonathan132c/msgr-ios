@@ -308,6 +308,7 @@
         "Sources/MsgrCore/UsernameLinkPayload.swift",
         "UITests/MsgrUITests/CameraUITests.swift",
         "UITests/MsgrUITests/CameraSendUITests.swift",
+        "UITests/MsgrUITests/CameraRecordingUITests.swift",
         "UITests/MsgrUITests/CameraQRUITests.swift"
       ],
       "tests": [

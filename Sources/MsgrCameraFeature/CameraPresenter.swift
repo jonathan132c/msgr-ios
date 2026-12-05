@@ -34,12 +34,44 @@ public enum CameraPresenter {
 
     // MARK: Status line
 
-    /// The idle status line under the top row (announced as it changes; MSGR-31.4-IOS adds recording).
+    /// The idle status line under the top row (announced as it changes; while recording it is the timer instead).
     public static let idleStatus = "Nothing is saved until you send"
 
-    /// The status line's text: the failure while a capture failure shows, the idle line otherwise.
-    public static func status(captureFailed: Bool) -> String {
-        captureFailed ? Self.captureFailed : idleStatus
+    /// The status line's text: the failure while a capture failure shows (`recordFailed` after a clip), the idle line
+    /// otherwise.
+    public static func status(captureFailed: Bool, video: Bool = false) -> String {
+        guard captureFailed else { return idleStatus }
+        return video ? recordFailed : Self.captureFailed
+    }
+
+    // MARK: Recording (MSGR-31.4-IOS)
+
+    /// The status line's timer while recording, elapsed / limit in minutes and seconds: "00:07 / 01:00".
+    public static func timerText(elapsed: Int, limit: Int = CameraRecording.limitSeconds) -> String {
+        "\(clock(elapsed)) / \(clock(limit))"
+    }
+
+    /// Shown in the status line, after the timer, while a clip records without microphone access.
+    public static let withoutSound = "Recording without sound"
+
+    /// What the live region announces as recording starts.
+    public static let recordingStarted = "Recording started"
+    /// What it announces as recording stops (a tap, a release, the limit or an interruption).
+    public static let recordingStopped = "Recording stopped"
+    /// What it announces at `CameraRecording.warningSeconds` (00:50).
+    public static let tenSecondsLeft = "10 seconds left"
+
+    /// What the live region announces when the recording clock reaches `elapsed`: "10 seconds left" at 00:50, nothing
+    /// otherwise (the timer itself is never read out every second).
+    public static func recordingAnnouncement(elapsed: Int) -> String? {
+        elapsed == CameraRecording.warningSeconds ? tenSecondsLeft : nil
+    }
+
+    private static func clock(_ seconds: Int) -> String {
+        let clamped = max(seconds, 0)
+        let minutes = clamped / 60
+        let rest = clamped % 60
+        return (minutes < 10 ? "0" : "") + "\(minutes):" + (rest < 10 ? "0" : "") + "\(rest)"
     }
 
     /// Whether the privacy lock is drawn beside the status text: only beside the idle "Nothing is saved" line, never
@@ -64,8 +96,18 @@ public enum CameraPresenter {
     }
 
     public static let pickerLabel = "Choose from your photos"
-    /// The shutter's label in Photo mode (MSGR-31.4-IOS adds Start / Stop recording).
+    /// The shutter's label in Photo mode.
     public static let shutterLabel = "Take photo"
+
+    /// The shutter's label (MSGR-31.4-IOS): Take photo in Photo mode, Start / Stop recording in Video mode — and Stop
+    /// recording whenever a clip is recording (a hold in Photo mode, or after switching modes mid-clip).
+    public static func shutterLabel(mode: CameraMode, recording: Bool) -> String {
+        if recording {
+            return "Stop recording"
+        }
+        return mode == .video ? "Start recording" : shutterLabel
+    }
+
     /// Flip's label: the camera a tap switches to.
     public static func flipLabel(position: CameraPosition) -> String {
         position == .back ? "Switch to front camera" : "Switch to rear camera"
@@ -73,8 +115,21 @@ public enum CameraPresenter {
 
     /// The hint under the shutter in Photo mode.
     public static let photoHint = "Tap for a photo, hold for video"
+
+    /// The hint under the shutter: Photo's, or Video's "Tap to record" idle and "Tap to stop. Up to 1 minute." while a
+    /// clip records (MSGR-31.4-IOS) — "Release to stop. Up to 1 minute." while Photo mode's hold (`held`) records,
+    /// which stops on release, not on a tap.
+    public static func hint(mode: CameraMode, recording: Bool, held: Bool = false) -> String {
+        if recording {
+            return held ? "Release to stop. Up to 1 minute." : "Tap to stop. Up to 1 minute."
+        }
+        return mode == .video ? "Tap to record" : photoHint
+    }
+
     /// Shown above the shutter when a capture failed; the camera stays open.
     public static let captureFailed = "Couldn't take the photo. Try again."
+    /// Shown when a clip could not be recorded or kept (MSGR-31.4-IOS).
+    public static let recordFailed = "Couldn't record the video. Try again."
 
     // MARK: QR chip (MSGR-31.12-IOS)
 
@@ -110,6 +165,12 @@ public enum CameraPresenter {
     // MARK: Review placeholder (MSGR-31.6-IOS replaces it)
 
     public static let reviewImageLabel = "Captured photo"
+    /// The recorded clip's row on the placeholder review, and its length ("Recorded video", "00:03").
+    public static let reviewVideoLabel = "Recorded video"
+    public static func reviewVideoValue(seconds: Int) -> String {
+        clock(seconds)
+    }
+
     public static let reviewBackLabel = "Back"
     public static let reviewCloseLabel = "Close camera"
 }

@@ -43,4 +43,9 @@ public extension MsgrColor {
     static let cameraSendMessageField = Color(hex: 0x000000).opacity(0.45)
     /// The message field's placeholder and typed text (`color: rgba(255,255,255,.7)`).
     static let cameraSendMessageInk = Color(hex: 0xFFFFFF).opacity(0.7)
+    /// MSGR-31.4-IOS: Video mode's shutter fill (`innerBg: 'var(--warn-fade)'`, #DE2D35 → #B01820) — the shared
+    /// `warnFade`, no new hex.
+    static let cameraVideoShutterFill = MsgrColor.warnFade
+    /// The status line's recording dot (`background: var(--warn-1)`).
+    static let cameraRecordingDot = MsgrColor.warn1
 }

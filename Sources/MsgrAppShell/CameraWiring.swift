@@ -68,7 +68,8 @@ struct CameraSession: Identifiable {
 
 /// The camera's composition (MSGR-31.2-IOS): the chat list's Camera button builds one `CameraSession` here. Production
 /// uses the ONE `LiveCameraCapture` (kept for the process, so a second open reuses the configured session) and the live
-/// permission; a DEBUG UI-test launch with `-msgr-ui-test-camera` gets the scripted fixture device instead (the
+/// camera and (MSGR-31.4-IOS) microphone permissions; a DEBUG UI-test launch with `-msgr-ui-test-camera` gets the
+/// scripted fixture device, microphone and recording clock instead (the
 /// simulator has no camera). Every capture goes to `CameraCaptureStore` in the app's temporary directory, which the
 /// cold-launch purge sweeps (`AppEnvironment.purgeLeftoverPlaintext`).
 @MainActor
@@ -90,8 +91,13 @@ enum CameraWiring {
             if let fixture = UITestCameraFixture.requested(arguments: arguments) {
                 return CameraSession(
                     model: CameraModel(
-                        capture: fixture.capture, authorization: fixture.authorization, settings: settings,
-                        store: store, qrClassifier: qrClassifier,
+                        capture: fixture.capture,
+                        authorization: fixture.authorization,
+                        settings: settings,
+                        store: store,
+                        qrClassifier: qrClassifier,
+                        microphone: fixture.microphone,
+                        tick: UITestCameraClock.requested(arguments: arguments),
                         captureKind: UITestCameraFixture.captureKind(arguments: arguments)
                     ),
                     preview: fixture.preview,
@@ -102,8 +108,12 @@ enum CameraWiring {
         #if os(iOS)
             return CameraSession(
                 model: CameraModel(
-                    capture: liveCapture, authorization: LiveCameraAuthorization(), settings: settings, store: store,
-                    qrClassifier: qrClassifier
+                    capture: liveCapture,
+                    authorization: LiveCameraAuthorization(),
+                    settings: settings,
+                    store: store,
+                    qrClassifier: qrClassifier,
+                    microphone: LiveMicrophoneAuthorization()
                 ),
                 preview: liveCapture.preview,
                 review: review
@@ -160,6 +170,17 @@ enum CameraWiring {
             throw CameraCaptureError.unavailable
         }
 
+        func startRecording(
+            to _: URL, settings _: CameraRecordingSettings, torch _: Bool, audio _: Bool
+        ) async throws {
+            throw CameraCaptureError.unavailable
+        }
+
+        func stopRecording() async throws -> URL {
+            throw CameraCaptureError.noClip
+        }
+
+        func setRecordingTorch(_: Bool) async {}
         func stop() async {}
 
         /// No camera, so no code is ever decoded: a stream that has already finished.

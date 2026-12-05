@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// The two capture modes of the Photo / Video switch (MSGR-31.2-IOS). This ticket ships Photo only: the Video pill is
-/// drawn and MSGR-31.4-IOS makes it record (`CameraModel.availableModes`).
+/// The two capture modes of the Photo / Video switch (MSGR-31.2-IOS): Photo takes a photo on a tap (and records while
+/// the shutter is held), Video records from one tap to the next (MSGR-31.4-IOS, `CameraModel.availableModes`).
 public enum CameraMode: String, CaseIterable, Sendable {
     case photo
     case video
@@ -81,6 +81,14 @@ public protocol CameraCapturing: Sendable {
     func isLowLight() async -> Bool
     /// Takes one photo with the rear flash set to `flash` (Auto / On / Off as `AVCapturePhotoSettings.flashMode`).
     func capturePhoto(flash: CameraFlash) async throws -> Data
+    /// Starts recording ONE clip into `url` (a file `CameraCaptureStore.reserveMovie()` named) with `settings`
+    /// (MSGR-31.4-IOS). `torch` lights the rear camera's torch while it records; `audio` false adds no audio track at
+    /// all (microphone access refused). A flip while recording is a `configure` that keeps writing the same file.
+    func startRecording(to url: URL, settings: CameraRecordingSettings, torch: Bool, audio: Bool) async throws
+    /// Finishes the clip and returns its file: the one continuous file `startRecording` began, whatever was flipped.
+    func stopRecording() async throws -> URL
+    /// Updates the torch of the clip recording now (Flash changed mid-clip); a no-op when nothing records.
+    func setRecordingTorch(_ on: Bool) async
     /// Stops the session.
     func stop() async
     /// MSGR-31.12-IOS: the text of every QR code the running session decodes on the device (QR only, no separate
@@ -89,10 +97,32 @@ public protocol CameraCapturing: Sendable {
     func qrCodes() -> AsyncStream<String>
 }
 
-/// Why a capture device could not run or take a photo (no camera, or no image in the result).
+/// Microphone permission (MSGR-31.4-IOS): asked only when the first video starts, never at open; a refusal records
+/// silently. Restricted counts as denied.
+public protocol MicrophoneAuthorizing: Sendable {
+    func status() -> CameraPermission
+    /// Shows the system prompt (the project's `NSMicrophoneUsageDescription`) and returns whether access was granted.
+    func request() async -> Bool
+}
+
+/// No microphone: every clip records without sound (the default where none is wired, and macOS).
+public struct NoMicrophone: MicrophoneAuthorizing {
+    public init() {}
+
+    public func status() -> CameraPermission {
+        .denied
+    }
+
+    public func request() async -> Bool {
+        false
+    }
+}
+
+/// Why a capture device could not run, take a photo or record (no camera, no image in the result, or no clip file).
 public enum CameraCaptureError: Error, Equatable, Sendable {
     case unavailable
     case noImage
+    case noClip
 }
 
 /// Camera permission (MSGR-31.2-IOS): asked the first time the camera opens, never again once answered.

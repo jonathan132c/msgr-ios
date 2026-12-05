@@ -32,17 +32,24 @@
         /// flash. AVFoundation measures the rear flash's Auto itself; the front camera has no flash to ask.
         static let lowLightISOShare: Float = 0.8
 
-        private let session = AVCaptureSession()
+        let session = AVCaptureSession()
         private let photoOutput = AVCapturePhotoOutput()
         /// MSGR-31.12-IOS: the one QR reader on the same session (QR only), added beside `photoOutput` and kept across
         /// Flip's input swap. Its delegate runs on `queue` and hands only the decoded text on.
         private let metadataOutput = AVCaptureMetadataOutput()
         private let qrReader = QRMetadataReader()
-        private let queue = DispatchQueue(label: "msgr.camera.capture")
+        let queue = DispatchQueue(label: "msgr.camera.capture")
         // Touched only on `queue`.
-        private var input: AVCaptureDeviceInput?
+        var input: AVCaptureDeviceInput?
         private var position: CameraPosition = .back
         private var inFlight: [Int64: PhotoDelegate] = [:]
+        /// MSGR-31.4-IOS (LiveCameraCapture+Recording.swift): the clip being written, its data outputs, the microphone
+        /// input (only with microphone access) and whether Flash On asked for the torch. Touched only on `queue`.
+        var recorder: MovieRecorder?
+        var videoDataOutput: AVCaptureVideoDataOutput?
+        var audioDataOutput: AVCaptureAudioDataOutput?
+        var microphoneInput: AVCaptureDeviceInput?
+        var wantsTorch = false
         /// Each position's built-in cameras, discovered ONCE per process (MSGR-11.216-IOS: every open, warm ones too,
         /// ran two `DiscoverySession` queries before `startRunning`). A phone's built-in cameras never change while the
         /// app runs, and this object lives for the whole process.
@@ -80,8 +87,12 @@
                 if input?.device.uniqueID != device.uniqueID {
                     session.beginConfiguration()
                     defer { session.commitConfiguration() }
-                    session.sessionPreset = .photo
+                    // A clip recording keeps its video preset: a flip only swaps the camera under the same writer.
+                    if recorder == nil {
+                        session.sessionPreset = .photo
+                    }
                     if let input {
+                        setTorch(false, device: input.device)
                         session.removeInput(input)
                     }
                     let next = try AVCaptureDeviceInput(device: device)
@@ -93,6 +104,10 @@
                     }
                     addQRReader()
                     input = next
+                    if recorder != nil {
+                        orientVideoConnection()
+                        applyRecordingDevice()
+                    }
                 }
                 position = configuration.position
                 applyZoom(configuration.zoomFactor)
@@ -222,7 +237,7 @@
             device.videoZoomFactor = target
         }
 
-        private func onQueue<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
+        func onQueue<T: Sendable>(_ body: @escaping @Sendable () throws -> T) async throws -> T {
             try await withCheckedThrowingContinuation { continuation in
                 queue.async {
                     continuation.resume(with: Result { try body() })
