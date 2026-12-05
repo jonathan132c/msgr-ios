@@ -28,11 +28,16 @@ final class CameraQROpener {
         answer { await actions.confirmContact(username) }
     }
 
+    /// Runs `lookup`; its answer replaces the screen only if the screen up when it started is still up (a sheet the
+    /// user closed meanwhile does not come back with a late answer).
     private func answer(_ lookup: @escaping @MainActor () async -> CameraQRDestination?) {
         isOpening = true
+        let started = destination?.id
         task = Task {
             let answered = await lookup()
-            destination = answered
+            if destination?.id == started {
+                destination = answered
+            }
             isOpening = false
         }
     }

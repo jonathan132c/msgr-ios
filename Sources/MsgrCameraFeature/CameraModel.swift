@@ -103,6 +103,8 @@ public final class CameraModel {
     /// MSGR-11.218-IOS: takes the chip down `qrChipLinger` after the last frame that decoded its code; re-armed by
     /// every such decode, cancelled whenever the chip is cleared (CameraModel+QR.swift).
     @ObservationIgnored var qrExpiryTask: Task<Void, Never>?
+    /// Whether the shell is still answering the chip's tap; the linger waits meanwhile (`holdQRChip`).
+    @ObservationIgnored var qrChipHeld = false
 
     /// `settings` nil keeps the choices for this session only; `sleep` is the focus square's clock (tests inject one).
     /// `qrClassifier` names decoded QR codes (MSGR-31.12-IOS; the shell's, nil in previews).

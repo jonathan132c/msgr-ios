@@ -113,6 +113,29 @@ final class LiveSafetyNumbersScanTests: XCTestCase {
         XCTAssertEqual(result, .unavailable)
     }
 
+    /// An unreadable local identity compares nothing, exactly as before MSGR-11.218-IOS (each per-chat compare failed):
+    /// `.noMatch` within `scanLimit`, never `.unavailable`.
+    func testAnUnreadableIdentityIsNoMatch() async throws {
+        let device = try makeDevice()
+        try device.addPeer()
+        device.keychain.failIdentityReads()
+
+        let result = await device.scanner.match(scanned: Data([0x01]))
+
+        XCTAssertEqual(result, .noMatch)
+    }
+
+    /// No candidate chats: `.noMatch` without reading the Keychain identity at all.
+    func testNoCandidatesReadsNoIdentity() async throws {
+        let device = try makeDevice()
+        device.keychain.resetIdentityReads()
+
+        let result = await device.scanner.match(scanned: Data([0x01]))
+
+        XCTAssertEqual(result, .noMatch)
+        XCTAssertEqual(device.keychain.identityReads, 0)
+    }
+
     // MARK: Fixture
 
     private func makeDevice() throws -> ScanDevice {
@@ -198,6 +221,7 @@ private final class CountingKeychain: KeychainStoring, @unchecked Sendable {
     private let lock = NSLock()
     private let inner: InMemoryKeychain
     private var reads = 0
+    private var identityFails = false
 
     init(seed: [String: Data]) {
         inner = InMemoryKeychain(seed: seed)
@@ -211,13 +235,24 @@ private final class CountingKeychain: KeychainStoring, @unchecked Sendable {
         lock.withLock { reads = 0 }
     }
 
+    /// Every later read of the identity key pair throws, as an unreadable Keychain item would.
+    func failIdentityReads() {
+        lock.withLock { identityFails = true }
+    }
+
     func set(_ data: Data, account: String) throws(KeychainError) {
         try inner.set(data, account: account)
     }
 
     func get(account: String) throws(KeychainError) -> Data? {
         if account == KeychainItem.identityKeyPair.rawValue {
-            lock.withLock { reads += 1 }
+            let fails = lock.withLock {
+                reads += 1
+                return identityFails
+            }
+            if fails {
+                throw .unexpectedStatus(-25308)
+            }
         }
         return try inner.get(account: account)
     }

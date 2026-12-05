@@ -14,7 +14,8 @@ import Foundation
 ///   so a chip no frame has decoded for `qrChipLinger` is taken down (on the injected `sleep` clock); each decode of
 ///   the chip's own code re-arms that timer without classifying it again. Expiry is not a stop: detection goes on,
 ///   and the code seen again shows its chip again. Flip, review and close still clear at once and cancel the timer,
-///   and a timer of an earlier chip, open or camera clears nothing.
+///   and a timer of an earlier chip, open or camera clears nothing. While the shell is still answering the chip's tap
+///   (`holdQRChip`) no linger runs, so the chip's spinner stays until the answer is in.
 /// - Nothing here opens, follows, fetches or logs a code: the chip's tap goes to the shell, whose classifier decides
 ///   what a code is.
 extension CameraModel {
@@ -79,12 +80,27 @@ extension CameraModel {
     /// running for another code is left alone.
     private func armQRExpiry(_ token: Int) {
         qrExpiryTask?.cancel()
+        qrExpiryTask = nil
+        guard !qrChipHeld else { return }
         let epoch = qrEpoch
         qrExpiryTask = Task { [weak self, sleep] in
             await sleep(Self.qrChipLinger)
             guard !Task.isCancelled, let self, epoch == qrEpoch, isQRLive(token) else { return }
             qrChip = nil
             qrExpiryTask = nil
+        }
+    }
+
+    /// MSGR-11.218-IOS: while the shell is still answering the chip's tap (`held`), the linger does not take the chip
+    /// and its spinner down; once released, a fresh linger starts for a chip still up.
+    public func holdQRChip(_ held: Bool) {
+        guard held != qrChipHeld else { return }
+        qrChipHeld = held
+        if held {
+            qrExpiryTask?.cancel()
+            qrExpiryTask = nil
+        } else if qrChip != nil, isQRLive(session) {
+            armQRExpiry(session)
         }
     }
 

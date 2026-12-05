@@ -46,22 +46,18 @@ actor LiveSafetyNumbers: SafetyNumberVerifying, SafetyNumberScanning {
     ///
     /// MSGR-11.218-IOS: the candidates are one narrow read (`ConversationStore.safetyScanCandidates`, ids and titles
     /// only, `scanLimit + 1` rows to tell "more than the limit") instead of the whole chat-list snapshot, and the
-    /// Keychain identity is read once per scan (`SafetyNumberStore.firstMatch`), not once per conversation. An
-    /// unreadable identity is `.unavailable` too: nothing was compared.
+    /// Keychain identity is read once per scan (`SafetyNumberStore.firstMatch`), not once per conversation. The
+    /// results are unchanged: an unreadable identity matches nothing (`.noMatch`, or `.unavailable` past `scanLimit`),
+    /// as when each per-conversation compare failed, and no candidates read no identity at all.
     func match(scanned: Data) async -> CameraSafetyNumberResult {
         guard let store = try? resolve(),
               let opened = try? database.database(),
               let candidates = try? ConversationStore(database: opened).safetyScanCandidates(limit: Self.scanLimit + 1)
         else { return .unavailable }
         let compared = Array(candidates.prefix(Self.scanLimit))
-        let matched: String?
-        do {
-            matched = try store.firstMatch(
-                scanned: scanned, conversationIDs: compared.map(\.id), localAci: credential.aci
-            )
-        } catch {
-            return .unavailable
-        }
+        let matched = compared.isEmpty ? nil : try? store.firstMatch(
+            scanned: scanned, conversationIDs: compared.map(\.id), localAci: credential.aci
+        )
         if let matched, let candidate = compared.first(where: { $0.id == matched }) {
             return .match(name: candidate.title ?? ConversationPresenter.unknownName)
         }

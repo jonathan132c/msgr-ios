@@ -92,6 +92,26 @@ final class CameraQRUsernameConfirmTests: XCTestCase {
         XCTAssertFalse(opener.isOpening)
     }
 
+    /// Add, then Close before the lookup answers: the late answer shows nothing over the camera.
+    func testAnAnswerArrivingAfterTheSheetWasClosedShowsNothing() async throws {
+        let lookup = GatedLookup()
+        let actions = CameraQRDoubles.actions(openContact: lookup.open)
+        let opener = CameraQROpener()
+        let chip = await actions.classifier.chip(for: Self.usernameLink)
+        opener.open(chip, with: actions)
+        await opener.task?.value
+        XCTAssertEqual(opener.destination?.id, "confirm-mara.42")
+
+        try opener.confirmContact(XCTUnwrap(Username("mara.42")), with: actions)
+        await lookup.untilAsked()
+        opener.destination = nil
+        lookup.answer(.notFound)
+        await opener.task?.value
+
+        XCTAssertNil(opener.destination, "a closed sheet came back with the late answer")
+        XCTAssertFalse(opener.isOpening)
+    }
+
     private static let safetyCode = SafetyNumberQRPayload.encode(
         Data([0x08, 0x02, 0x12, 0x22, 0x0A, 0x20] + Array(repeating: 0x12, count: 32))
     )
@@ -143,6 +163,39 @@ final class GatedSafetyScanning: SafetyNumberScanning, @unchecked Sendable {
             return pending
         }
         waiting?.resume(returning: result)
+    }
+}
+
+/// `openContact` that answers only when told.
+@MainActor
+final class GatedLookup {
+    private var pending: CheckedContinuation<UsernameLookupOutcome, Never>?
+    private var askedWaiters: [CheckedContinuation<Void, Never>] = []
+
+    var open: @MainActor (Username) async -> UsernameLookupOutcome {
+        { [self] _ in
+            await withCheckedContinuation { continuation in
+                pending = continuation
+                let waiters = askedWaiters
+                askedWaiters = []
+                waiters.forEach { $0.resume() }
+            }
+        }
+    }
+
+    /// Returns once a lookup is waiting for its answer.
+    func untilAsked() async {
+        if pending != nil {
+            return
+        }
+        await withCheckedContinuation { askedWaiters.append($0) }
+    }
+
+    /// Answers the waiting lookup.
+    func answer(_ outcome: UsernameLookupOutcome) {
+        let waiting = pending
+        pending = nil
+        waiting?.resume(returning: outcome)
     }
 }
 

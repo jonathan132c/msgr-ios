@@ -70,6 +70,8 @@ public struct CameraScreenView: View {
         // the call screen and the story viewer do.
         .preferredColorScheme(.dark)
         .task { await model.open() }
+        // MSGR-11.218-IOS: the chip (and its spinner) outlives its linger while the shell is answering its tap.
+        .onChange(of: qrOpening, initial: true) { _, opening in model.holdQRChip(opening) }
     }
 
     private var stage: some View {

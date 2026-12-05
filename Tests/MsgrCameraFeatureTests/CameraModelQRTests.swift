@@ -223,6 +223,32 @@ final class CameraModelQRTests: XCTestCase {
         XCTAssertNil(model.qrExpiryTask)
     }
 
+    /// While the shell is still answering the chip's tap the linger does not take the chip (and its spinner) down;
+    /// once the answer is in, a fresh linger starts.
+    func testAHeldChipOutlivesItsLingerUntilReleased() async throws {
+        let capture = RecordingCapture()
+        let sleeper = ManualSleeper()
+        let model = try model(capture: capture, sleeper: sleeper)
+        await model.open()
+        await untilChipChanges(model) { capture.emitQR(Self.link) }
+        await sleeper.untilSleeping()
+        let beforeHold = try XCTUnwrap(model.qrExpiryTask)
+
+        model.holdQRChip(true)
+        sleeper.elapseOldest()
+        await beforeHold.value
+        await model.qrDetected(Self.link, token: model.session)
+
+        XCTAssertEqual(model.qrChip, Self.linkChip, "the linger took down a chip whose tap was still being answered")
+        XCTAssertNil(model.qrExpiryTask, "a held chip armed a linger")
+        model.holdQRChip(false)
+        await sleeper.untilSleeping()
+        let afterRelease = try XCTUnwrap(model.qrExpiryTask)
+        sleeper.elapse()
+        await afterRelease.value
+        XCTAssertNil(model.qrChip, "a released chip never expired")
+    }
+
     // MARK: AC5 (unit twin): the shutter works while the chip shows
 
     /// With the chip up, the shutter still takes a photo and opens review; review takes the chip down.
