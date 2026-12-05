@@ -177,15 +177,14 @@ enum ChatsRoute: Hashable {
 /// (`CameraModel.handOffReview`, MSGR-31.14-IOS) and stops the session.
 ///
 /// MSGR-31.12-IOS: a msgr chip's tap opens its screen over the camera (`CameraQRActions.destination`); a `.text`
-/// chip's Copy only copies.
+/// chip's Copy only copies. MSGR-11.218-IOS: `CameraQROpener` answers the tap; while it is answering, the chip (and
+/// the "Add …?" sheet's Add) shows it is working and a second tap starts nothing.
 private struct CameraSheet: View {
     let session: CameraSession
     let actions: CameraQRActions?
     let onOpenConversation: @MainActor (String) -> Void
     let onDismiss: @MainActor () -> Void
-    @State private var destination: CameraQRDestination?
-    /// Set from the tap until its lookup answers, so a second tap meanwhile starts no second lookup.
-    @State private var opening = false
+    @State private var opener = CameraQROpener()
 
     var body: some View {
         CameraScreenView(
@@ -193,28 +192,22 @@ private struct CameraSheet: View {
             preview: session.preview,
             onClose: onDismiss,
             onOpenSettings: CameraWiring.openSettings,
-            onQRChip: open,
+            onQRChip: { opener.open($0, with: actions) },
             onQRCopy: { actions?.copy($0) },
+            qrOpening: opener.isOpening,
             review: session.review
         )
         .onDisappear {
             Task { await session.model.close() }
         }
-        .sheet(item: $destination) { destination in
+        .sheet(item: $opener.destination) { destination in
             CameraQRDestinationView(
                 destination: destination,
-                onDone: { self.destination = nil },
+                isOpening: opener.isOpening,
+                onDone: { opener.destination = nil },
+                onConfirmContact: { opener.confirmContact($0, with: actions) },
                 onOpenConversation: onOpenConversation
             )
-        }
-    }
-
-    private func open(_ chip: CameraQRChip) {
-        guard let actions, destination == nil, !opening else { return }
-        opening = true
-        Task {
-            destination = await actions.destination(for: chip)
-            opening = false
         }
     }
 }

@@ -139,6 +139,8 @@ public enum CameraPresenter {
     public static let qrVerifySafetyNumber = "Verify safety number"
     /// The `.text` chip's one action.
     public static let qrCopy = "Copy"
+    /// The chip's accessibility value while its tap is still being answered (MSGR-11.218-IOS).
+    public static let qrOpening = "Opening"
 
     /// A username link's chip: "Add Mara Okafor".
     public static func qrAdd(_ name: String) -> String {

@@ -43,18 +43,25 @@ actor LiveSafetyNumbers: SafetyNumberVerifying, SafetyNumberScanning {
     /// never the main one — and the first match names its contact. A compare never writes; a peer with no key yet is
     /// not a match. An unreadable store, or more conversations than `scanLimit` with no match among those compared, is
     /// `.unavailable` — the comparison did not run against everyone, so it never reads as a mismatch.
+    ///
+    /// MSGR-11.218-IOS: the candidates are one narrow read (`ConversationStore.safetyScanCandidates`, ids and titles
+    /// only, `scanLimit + 1` rows to tell "more than the limit") instead of the whole chat-list snapshot, and the
+    /// Keychain identity is read once per scan (`SafetyNumberStore.firstMatch`), not once per conversation. The
+    /// results are unchanged: an unreadable identity matches nothing (`.noMatch`, or `.unavailable` past `scanLimit`),
+    /// as when each per-conversation compare failed, and no candidates read no identity at all.
     func match(scanned: Data) async -> CameraSafetyNumberResult {
         guard let store = try? resolve(),
-              let entries = try? ConversationStore(database: database.database()).snapshot(ChatListQuery()).entries
+              let opened = try? database.database(),
+              let candidates = try? ConversationStore(database: opened).safetyScanCandidates(limit: Self.scanLimit + 1)
         else { return .unavailable }
-        let direct = entries.filter { $0.kind == .direct && !$0.isBlocked }
-        for entry in direct.prefix(Self.scanLimit) {
-            let compared = try? store.compare(scanned: scanned, conversationID: entry.id, localAci: credential.aci)
-            if compared == .match {
-                return .match(name: entry.title ?? ConversationPresenter.unknownName)
-            }
+        let compared = Array(candidates.prefix(Self.scanLimit))
+        let matched = compared.isEmpty ? nil : try? store.firstMatch(
+            scanned: scanned, conversationIDs: compared.map(\.id), localAci: credential.aci
+        )
+        if let matched, let candidate = compared.first(where: { $0.id == matched }) {
+            return .match(name: candidate.title ?? ConversationPresenter.unknownName)
         }
-        return direct.count > Self.scanLimit ? .unavailable : .noMatch
+        return candidates.count > Self.scanLimit ? .unavailable : .noMatch
     }
 
     /// The most conversations one camera scan compares against (each compare is a 5200-iteration fingerprint).

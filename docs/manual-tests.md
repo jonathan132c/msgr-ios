@@ -2560,6 +2560,7 @@ decodes a printed / on-screen code and that the reader survives Flip and a warm 
 3. Point it at any https QR code (for example a website's). Note the chip; tap **Copy**; paste into Notes.
 4. With that chip showing, tap the shutter.
 5. Close the camera, reopen it, tap **Flip**, and point the front camera at the same https code.
+6. (MSGR-11.218-IOS) With the chip showing, point the camera away from the code and keep it there.
 
 **Expected observation**
 
@@ -2568,6 +2569,8 @@ decodes a printed / on-screen code and that the reader survives Flip and a warm 
 - Step 3: the chip shows the code's text with Copy only; nothing opens in Safari; Notes pastes exactly that text.
 - Step 4: the photo is taken and review opens; the chip is gone over review.
 - Step 5: the chip appears again from the front camera after the reopen and Flip.
+- Step 6: the chip stays while the code is in view and goes about 2 s after it leaves (`CameraModel.qrChipLinger`);
+  pointing back at the code shows it again.
 
 **Recorded evidence**
 

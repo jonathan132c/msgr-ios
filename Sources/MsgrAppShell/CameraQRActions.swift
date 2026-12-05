@@ -68,6 +68,9 @@ enum CameraQRDestination: Identifiable {
     /// The Linked devices screen with the MSGR-7.3-IOS "Link this device?" confirmation already up. Nothing has been
     /// sent: only its Link button links.
     case linkDevice(LinkedDevicesModel)
+    /// MSGR-11.218-IOS: "<chip label>?" with Add for a username link. Nothing has been looked up or created: only Add
+    /// runs the lookup (`CameraQRActions.confirmContact`).
+    case confirmContact(Username, label: String)
     /// The contact's profile (MSGR-18.2-IOS) over the direct conversation the username link opened.
     case contact(ContactProfileModel, conversationID: String)
     /// The group preview with Join (or "This invite has expired").
@@ -77,6 +80,7 @@ enum CameraQRDestination: Identifiable {
     var id: String {
         switch self {
         case let .linkDevice(model): "link-\(ObjectIdentifier(model).hashValue)"
+        case let .confirmContact(username, _): "confirm-\(username.value)"
         case let .contact(_, conversationID): "contact-\(conversationID)"
         case let .groupInvite(model): "group-\(model.id)"
         case let .result(result): "result-\(result.identifier)"
@@ -91,6 +95,9 @@ enum CameraQRDestination: Identifiable {
 /// - A tap re-parses the chip's code (`CameraQRCode`) and acts on that alone.
 /// - A desktop link code only raises the Linked devices confirmation (`LinkedDevicesModel.scanned`): NOTHING is sent
 ///   until its Link button is confirmed, so a planted code can never link silently.
+/// - MSGR-11.218-IOS: a username link likewise only asks "Add …?" (`.confirmContact`): its tap looks nothing up and
+///   creates nothing; the lookup that opens (creating when needed) the direct conversation runs only on Add, so a
+///   planted code never leaves a stored conversation behind on one tap.
 /// - A `.text` code leads nowhere: no destination, no open, no request. Copy puts it on the pasteboard local-only, for
 ///   `copyExpiry`, like the Username screen's Copy.
 @MainActor
@@ -102,6 +109,7 @@ struct CameraQRActions {
     let naming: any CameraQRNaming
     let makeLinkedDevices: LinkedDevicesFactory?
     /// Opens (creating when needed) the direct conversation a username points at: New message's lookup (MSGR-4.9-IOS).
+    /// Called only from `confirmContact`, i.e. after Add (MSGR-11.218-IOS).
     let openContact: @MainActor (Username) async -> UsernameLookupOutcome
     let makeConversation: ConversationFactory?
     let groupInvites: any GroupInviteJoining
@@ -122,16 +130,8 @@ struct CameraQRActions {
             model.scanned(chip.code)
             return .linkDevice(model)
         case let .username(username):
-            switch await openContact(username) {
-            case let .opened(conversationID):
-                guard let makeConversation else { return nil }
-                let profile = ContactProfileModel(conversation: makeConversation(conversationID))
-                return .contact(profile, conversationID: conversationID)
-            case .notFound:
-                return .result(.usernameNotFound)
-            case .failed:
-                return .result(.usernameFailed)
-            }
+            // Asks first: no lookup, no conversation before Add (MSGR-11.218-IOS).
+            return .confirmContact(username, label: chip.label)
         case let .groupInvite(linkId):
             let name = await naming.groupName(linkId: linkId)
             return .groupInvite(GroupInvitePreviewModel(linkId: linkId, name: name, joining: groupInvites))
@@ -139,6 +139,21 @@ struct CameraQRActions {
             return await .result(.safetyNumber(safetyNumbers.match(scanned: scanned)))
         case .text:
             return nil
+        }
+    }
+
+    /// Add on a username link's "Add …?" (MSGR-11.218-IOS): the lookup that opens — creating when needed — the direct
+    /// conversation, then its contact profile; or why it opened nothing. Nil when this launch cannot build the screen.
+    func confirmContact(_ username: Username) async -> CameraQRDestination? {
+        switch await openContact(username) {
+        case let .opened(conversationID):
+            guard let makeConversation else { return nil }
+            let profile = ContactProfileModel(conversation: makeConversation(conversationID))
+            return .contact(profile, conversationID: conversationID)
+        case .notFound:
+            return .result(.usernameNotFound)
+        case .failed:
+            return .result(.usernameFailed)
         }
     }
 

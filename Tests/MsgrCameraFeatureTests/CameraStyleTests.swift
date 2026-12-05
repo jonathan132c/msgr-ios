@@ -55,6 +55,7 @@ final class CameraStyleTests: XCTestCase {
         XCTAssertEqual(CameraStyle.qrChipCornerRadius, 15)
         XCTAssertEqual(CameraStyle.qrChipHeight, 44)
         XCTAssertEqual(CameraStyle.qrChipTextSize, 13)
+        XCTAssertEqual(CameraStyle.qrChipProgressTint, MsgrColor.cameraInk, "the chip's spinner is not its ink")
         XCTAssertGreaterThanOrEqual(CameraStyle.qrChipHeight, CameraStyle.minHitTarget)
         XCTAssertEqual(CameraStyle.zoomChipHeight, 40)
         XCTAssertGreaterThan(CameraStyle.qrChipBottom, CameraStyle.zoomBottom + CameraStyle.zoomChipHeight)

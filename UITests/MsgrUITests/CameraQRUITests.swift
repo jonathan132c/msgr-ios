@@ -32,13 +32,20 @@ final class CameraQRUITests: XCTestCase {
         XCTAssertTrue(app.buttons["linked-devices-link-cancel"].exists)
     }
 
-    /// A username link: "Add Mara Okafor", whose tap opens her contact profile with Message.
+    /// A username link: "Add Mara Okafor", whose tap only asks "Add Mara Okafor?" (MSGR-11.218-IOS: nothing is looked
+    /// up or created before Add); Add opens her contact profile with Message.
     @MainActor
     func testAUsernameLinkOpensTheContactProfileWithMessage() {
         let app = CameraUITests.openCamera(fixture: "qr-username")
         let chip = Self.chip(in: app, label: "Add Mara Okafor")
 
         chip.tap()
+
+        let add = app.buttons["camera-qr-confirm-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: UIWait.standard), "the chip did not ask before adding")
+        XCTAssertEqual(CameraUITests.element("camera-qr-confirm-title", in: app).label, "Add Mara Okafor?")
+        XCTAssertFalse(app.buttons["contact-profile-message"].exists, "the profile opened before Add")
+        add.tap()
 
         let message = app.buttons["contact-profile-message"]
         XCTAssertTrue(message.waitForExistence(timeout: UIWait.standard), "the chip did not open the contact profile")
@@ -92,6 +99,20 @@ final class CameraQRUITests: XCTestCase {
         let result = CameraUITests.element("camera-qr-safety-match", in: app)
         XCTAssertTrue(result.waitForExistence(timeout: UIWait.standard), "the comparison's result never showed")
         XCTAssertEqual(result.label, "Safety numbers match")
+    }
+
+    /// MSGR-11.218-IOS: while a tap's lookup is in flight (a comparison that never answers here) the chip says so —
+    /// disabled, value "Opening" — instead of silently ignoring further taps.
+    @MainActor
+    func testAChipTapInFlightShowsTheChipAsOpening() {
+        let app = CameraUITests.openCamera(fixture: "qr-safety-pending")
+        let chip = Self.chip(in: app, label: "Verify safety number")
+
+        chip.tap()
+
+        let opening = NSPredicate(format: "value == %@ AND isEnabled == false", "Opening")
+        expectation(for: opening, evaluatedWith: chip)
+        waitForExpectations(timeout: UIWait.standard)
     }
 
     /// The chip is centred above the zoom pills, never over them (measured frames).
