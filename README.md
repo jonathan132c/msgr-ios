@@ -1,5 +1,13 @@
 # msgr-ios
 
+The native iOS app for **msgr**, a Signal-style end-to-end-encrypted private messenger. Swift 6,
+SwiftUI, Observation, Swift Concurrency; all message cryptography via LibSignalClient (the
+`jonathan132c/libsignal-client-swift` wrapper, pinned `exact: "0.105.0"`); the local database is encrypted at rest
+by SQLCipher (the `duckduckgo/GRDB.swift` fork, pinned `exact: "3.0.0"`).
+No third-party UI frameworks. iPhone, iOS 17+.
+
+### Recent changes
+
 MSGR-23.3-IOS adds `MsgrStoriesFeature`: the live Stories list over encrypted storage, with shared design tokens,
 individual 24-hour expiry, and a default-on Privacy switch. It depends only on Core, Design and Storage;
 Signal receipt remains in Protocol and lifecycle composition in AppShell. Compose actions are disabled until their
@@ -14,12 +22,6 @@ envelope); photos and videos come through the shell's `StoryViewerSeams` over MS
 checked before decryption, a protected temp file deleted when the story stops showing). It is the sensitive
 `.storyViewer` screen. No stored or wire format changes. UI tests: `-msgr-ui-test-stories [-msgr-ui-test-stories-media]`
 with the viewer probe's clock steps (StoryViewerUITests).
-
-The native iOS app for **msgr**, a Signal-style end-to-end-encrypted private messenger. Swift 6,
-SwiftUI, Observation, Swift Concurrency; all message cryptography via LibSignalClient (the
-`jonathan132c/libsignal-client-swift` wrapper, pinned `exact: "0.105.0"`); the local database is encrypted at rest
-by SQLCipher (the `duckduckgo/GRDB.swift` fork, pinned `exact: "3.0.0"`).
-No third-party UI frameworks. iPhone, iOS 17+.
 
 ## Layout
 
@@ -248,5 +250,5 @@ unit tests of the model's state machine use a scripted authorizer.
 
 ## Licence
 
-msgr links LibSignalClient, which is AGPL-3.0-only, so the combined work is distributed under AGPL-3.0. msgr has
+msgr links LibSignalClient, which is AGPL-3.0-only, so the combined work is distributed under AGPL-3.0 (see [LICENSE](LICENSE)). msgr has
 its own branding; the Signal name and marks are not used.
