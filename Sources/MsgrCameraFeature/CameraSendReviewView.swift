@@ -198,6 +198,9 @@ struct CameraSendSheet: View {
                             action: model.toggleMyStory
                         )
                     }
+                    if model.recipientsFailed {
+                        recipientsErrorRow
+                    }
                     ForEach(Array(model.visibleRecipients.enumerated()), id: \.element.id) { index, recipient in
                         CameraSendRow(
                             name: recipient.title,
@@ -249,6 +252,33 @@ struct CameraSendSheet: View {
         .padding(.horizontal, CameraSendStyle.searchPadding)
         .frame(minHeight: CameraSendStyle.searchHeight)
         .background(CameraSendStyle.searchFill, in: RoundedRectangle(cornerRadius: CameraSendStyle.searchCornerRadius))
+    }
+
+    /// MSGR-11.223-IOS: shown only while the recipients read failed — a muted "Couldn't load your chats." and a ≥ 44 pt
+    /// Retry that reads them again, so a failure never looks like having no chats (My story stays usable).
+    private var recipientsErrorRow: some View {
+        HStack(spacing: CameraSendStyle.rowGap) {
+            Text(CameraSendPresenter.recipientsUnavailable)
+                .font(CameraSendStyle.rowSubtitleFont)
+                .foregroundStyle(CameraSendStyle.muted)
+                .accessibilityIdentifier("camera-send-recipients-error")
+            Spacer(minLength: 0)
+            Button {
+                Task { await model.retryRecipients() }
+            } label: {
+                Text(CameraSendPresenter.recipientsRetry)
+                    .font(CameraSendStyle.rowNameFont)
+                    .foregroundStyle(CameraSendStyle.retryInk)
+                    .frame(minWidth: CameraSendStyle.retryMinSize, minHeight: CameraSendStyle.retryMinSize)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(MsgrPressStyle())
+            .disabled(model.isLoadingRecipients)
+            .accessibilityLabel(CameraSendPresenter.recipientsRetry)
+            .accessibilityIdentifier("camera-send-recipients-retry")
+        }
+        .padding(.horizontal, CameraSendStyle.rowPadding)
+        .frame(minHeight: CameraSendStyle.rowHeight)
     }
 
     private var sendButton: some View {

@@ -42,6 +42,19 @@ final class ChatRowTickTests: XCTestCase {
         XCTAssertEqual(ChatRowPresenter.rowAccessibilityLabel(for: incoming, avatar: .initials), "Mara Okafor")
     }
 
+    /// MSGR-11.223-IOS: the row hides its tick while somebody is typing (`ConversationRowView`), so VoiceOver reads
+    /// the typing text, never a tick that is not drawn.
+    func testATypingRowReadsTheTypingTextAndNotTheHiddenTick() {
+        let typing = presenter.row(for: entry(.sending), typers: ChatListTypers(firstNames: ["Mara"]))
+        XCTAssertEqual(typing.typingText, "typing")
+        XCTAssertEqual(typing.tick, .sending)
+        let label = ChatRowPresenter.rowAccessibilityLabel(for: typing, avatar: .initials)
+        XCTAssertEqual(label, "Mara Okafor, typing")
+        XCTAssertFalse(label.contains(ChatRowPresenter.tickLabel(.sending)))
+        let idle = presenter.row(for: entry(.sending))
+        XCTAssertEqual(ChatRowPresenter.rowAccessibilityLabel(for: idle, avatar: .initials), "Mara Okafor, Sending")
+    }
+
     func testTheReadTickIsTheAccentAndTheOthersAreMuted() {
         XCTAssertEqual(ChatListStyle.readTick, ChatListStyle.accent)
         XCTAssertEqual(ChatListStyle.tick, ChatListStyle.time)

@@ -122,15 +122,17 @@ actor CameraCaptureSender {
     }
 
     /// The Send to sheet's chats, in the chat list's order: ids, titles ("Unknown" when none) and a group's member
-    /// count — never an aci.
+    /// count — never an aci. Two reads whatever the number of chats: the targets, then every group's non-pending
+    /// member count at once (MSGR-11.223-IOS; never one roster load per chat).
     static func recipients(conversations: ConversationStore, groups: GroupStore) throws -> [CameraSendRecipient] {
-        try conversations.shareTargets().map { target in
-            let group = try groups.group(conversationID: target.id)
+        let targets = try conversations.shareTargets()
+        let memberCounts = try groups.memberCountsByConversation()
+        return targets.map { target in
             let title = target.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return CameraSendRecipient(
                 id: target.id,
                 title: title.isEmpty ? "Unknown" : title,
-                groupMembers: group.map { $0.members.filter { $0.role != .pending }.count }
+                groupMembers: memberCounts[target.id]
             )
         }
     }

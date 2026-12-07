@@ -19,6 +19,10 @@ public final class CameraSendModel {
     public let capture: CameraCapture
     /// Every recipient the seam returned (the chats; My story is its own row).
     public private(set) var recipients: [CameraSendRecipient] = []
+    /// Whether the last recipients read THREW (MSGR-11.223-IOS) — distinct from a read that answered no chats.
+    public private(set) var recipientsFailed = false
+    /// Whether a recipients read is in flight (Retry is disabled meanwhile).
+    public private(set) var isLoadingRecipients = false
     public var query = ""
     public var caption = ""
     public private(set) var selection: Set<String> = []
@@ -60,9 +64,30 @@ public final class CameraSendModel {
         self.onSend = onSend
     }
 
-    /// Reads the recipients once (a failed read lists none; My story stays).
+    /// Reads the recipients once. A failed read lists none and sets `recipientsFailed` (My story stays usable), so it
+    /// never looks like having no chats (MSGR-11.223-IOS).
     public func start() async {
-        recipients = await (try? seams.recipients()) ?? []
+        await loadRecipients()
+    }
+
+    /// Retry beside "Couldn't load your chats.": reads the recipients again; an answer clears `recipientsFailed`.
+    public func retryRecipients() async {
+        await loadRecipients()
+    }
+
+    /// One recipients read (the `StoryComposerModel.loadGroups` pattern, MSGR-11.175-IOS). A call while a read is in
+    /// flight returns at once without starting another.
+    private func loadRecipients() async {
+        guard !isLoadingRecipients else { return }
+        isLoadingRecipients = true
+        defer { isLoadingRecipients = false }
+        do {
+            recipients = try await seams.recipients()
+            recipientsFailed = false
+        } catch {
+            recipients = []
+            recipientsFailed = true
+        }
     }
 
     // MARK: Rows
