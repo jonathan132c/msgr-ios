@@ -42,6 +42,14 @@ public enum CameraSendStyle {
     }
 
     /// The option's "1" (JetBrains Mono 700, 14 pt), fixed inside its 44 pt circle like the camera's pills.
+    ///
+    /// Deliberately the Medium (500) face with a bold weight, not a true 700 face (the MSGR-31.15-IOS review nit,
+    /// declined in MSGR-11.225-IOS): the artboard asks for `font: 700 14px 'JetBrains Mono'`
+    /// (`MsgrMetric.cameraSendOnceTextSize`), but the app bundles only App/Fonts/JetBrainsMono-Medium.ttf
+    /// (project.yml `UIAppFonts`; `MsgrFont` declares `monoMedium` only, pinned by BundledFontTests). Shipping
+    /// the Bold face is an asset addition outside this fast follow: the licensed OFL JetBrainsMono-Bold.ttf in
+    /// App/Fonts, its `UIAppFonts` entry, a `MsgrFont.monoBold` name and a BundledFontTests pin. Until it ships,
+    /// `.weight(.bold)` keeps SwiftUI's synthesized bold as the closest rendering of the 700 artboard.
     static var onceFont: Font {
         .custom(MsgrFont.monoMedium, fixedSize: MsgrMetric.cameraSendOnceTextSize).weight(.bold)
     }
