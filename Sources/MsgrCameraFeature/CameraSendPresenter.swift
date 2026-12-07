@@ -46,6 +46,11 @@ public enum CameraSendPresenter {
     public static let myStoryInitials = "ME"
     public static let chatSubtitle = "Chat"
 
+    /// MSGR-11.223-IOS: shown under My story while the chats could not be read, so a failed read never looks like
+    /// having no chats; Retry reads them again.
+    public static let recipientsUnavailable = "Couldn't load your chats."
+    public static let recipientsRetry = "Retry"
+
     /// A group row's subtitle, "Group · 248 members".
     public static func groupSubtitle(members: Int) -> String {
         members == 1 ? "Group · 1 member" : "Group · \(members) members"

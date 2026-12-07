@@ -135,6 +135,9 @@ extension MessageSender {
         if group == nil, try !storage({ try messages.isNoteToSelf(conversationID: conversationID) }) {
             recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
         }
+        // MSGR-11.223-IOS review nit, declined: each picked chat re-seals its OWN copy on purpose. The row owns that
+        // file under its own per-file key, and a failed insert, an expiry, Delete for me and the orphan sweep each
+        // delete exactly one row's file; one shared copy would make deleting a chat's message remove the others'.
         let localCopy = media.viewOnce ? nil : keepLocalCopy(of: media.prepared.content)
         let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
         let timestamp = nextTimestamp()

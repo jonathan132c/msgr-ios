@@ -252,6 +252,88 @@ final class CameraSendModelTests: XCTestCase {
         XCTAssertEqual(model.visibleRecipients, [])
         XCTAssertTrue(model.showsMyStory)
     }
+
+    // MARK: MSGR-11.223-IOS: a failed read is not "no chats"
+
+    func testAThrownRecipientReadSetsRecipientsFailedAndMyStoryStaysUsable() async throws {
+        let store = try CameraCaptureStore(base: XCTUnwrap(base))
+        let model = try CameraSendModel(
+            capture: store.write(Data([1])),
+            seams: CameraSendSeams(
+                recipients: { throw CameraCaptureError.unavailable }, send: { _ in CameraSendResult() }
+            ),
+            store: store, onBack: {}, onClose: {}, onSend: {}
+        )
+
+        await model.start()
+
+        XCTAssertTrue(model.recipientsFailed, "a thrown read must be told apart from having no chats")
+        XCTAssertEqual(model.visibleRecipients, [])
+        model.toggleMyStory()
+        XCTAssertTrue(model.myStoryChecked)
+        XCTAssertTrue(model.canSend)
+    }
+
+    func testAnEmptyRecipientReadIsNotAFailure() async throws {
+        let store = try CameraCaptureStore(base: XCTUnwrap(base))
+        let model = try CameraSendModel(
+            capture: store.write(Data([1])),
+            seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult() }),
+            store: store, onBack: {}, onClose: {}, onSend: {}
+        )
+
+        await model.start()
+
+        XCTAssertFalse(model.recipientsFailed, "no chats is not an error")
+        XCTAssertEqual(model.visibleRecipients, [])
+    }
+
+    func testRetryAfterAFailedReadListsTheChatsAndClearsTheError() async throws {
+        let store = try CameraCaptureStore(base: XCTUnwrap(base))
+        let reads = FlakyRecipientReads(failures: 1, recipients: Self.recipients)
+        let model = try CameraSendModel(
+            capture: store.write(Data([1])),
+            seams: CameraSendSeams(recipients: { try reads.next() }, send: { _ in CameraSendResult() }),
+            store: store, onBack: {}, onClose: {}, onSend: {}
+        )
+        await model.start()
+        XCTAssertTrue(model.recipientsFailed)
+
+        await model.retryRecipients()
+
+        XCTAssertFalse(model.recipientsFailed)
+        XCTAssertFalse(model.isLoadingRecipients)
+        XCTAssertEqual(model.visibleRecipients, Self.recipients)
+        XCTAssertEqual(reads.count, 2)
+    }
+}
+
+/// A recipients read that throws for its first `failures` calls, then answers.
+final class FlakyRecipientReads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var failuresLeft: Int
+    private var calls = 0
+    private let list: [CameraSendRecipient]
+
+    init(failures: Int, recipients: [CameraSendRecipient]) {
+        failuresLeft = failures
+        list = recipients
+    }
+
+    var count: Int {
+        lock.withLock { calls }
+    }
+
+    func next() throws -> [CameraSendRecipient] {
+        try lock.withLock {
+            calls += 1
+            guard failuresLeft == 0 else {
+                failuresLeft -= 1
+                throw CameraCaptureError.unavailable
+            }
+            return list
+        }
+    }
 }
 
 /// Records what the review asked of its seams.

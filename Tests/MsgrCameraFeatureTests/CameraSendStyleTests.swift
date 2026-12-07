@@ -28,13 +28,24 @@ final class CameraSendStyleTests: XCTestCase {
 
     func testTheSearchFieldAndRows() {
         XCTAssertEqual(CameraSendStyle.searchTop, 10)
-        XCTAssertEqual(CameraSendStyle.searchHeight, 40)
         XCTAssertEqual(CameraSendStyle.searchCornerRadius, 13)
         XCTAssertEqual(CameraSendStyle.searchFill, MsgrColor.surface)
         XCTAssertEqual(CameraSendStyle.rowHeight, 52)
         XCTAssertEqual(CameraSendStyle.rowGap, 12)
         XCTAssertEqual(CameraSendStyle.avatarSize, 38)
         XCTAssertEqual(CameraSendStyle.avatarCornerRadius, 13)
+    }
+
+    /// MSGR-11.223-IOS: the search field's frame (`.frame(minHeight: searchHeight)`) is a touch target, so it is at
+    /// least 44 pt — the shared search field height, not the artboard's 40 px.
+    func testTheSearchFieldMeetsTheMinimumHitTarget() {
+        XCTAssertGreaterThanOrEqual(CameraSendStyle.searchHeight, MsgrMetric.minHitTarget)
+        XCTAssertEqual(CameraSendStyle.searchHeight, MsgrMetric.searchFieldHeight)
+    }
+
+    /// MSGR-11.223-IOS: the recipients-error line's Retry is a ≥ 44 pt button.
+    func testTheRecipientsRetryMeetsTheMinimumHitTarget() {
+        XCTAssertGreaterThanOrEqual(CameraSendStyle.retryMinSize, MsgrMetric.minHitTarget)
     }
 
     func testTheCheckboxFillsWithTheAccentFadeWhenChecked() {

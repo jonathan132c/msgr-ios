@@ -43,6 +43,11 @@ public enum ChatListTick: Equatable, Sendable {
     case read
 
     /// The tick for an outgoing row with `status` (nil = pending).
+    ///
+    /// MSGR-11.223-IOS review nit, declined: a failed send waiting for its retry also reads `sending` here, because
+    /// nothing stored tells it apart — `MessageStatus` holds only sent / delivered / read, and NULL is by design the
+    /// one retry state a failed upload leaves every picked chat in. Showing a failed tick needs a stored failure
+    /// marker (a migration) plus a new tick case drawn and spoken by the chat row: new behavior, not this fast follow.
     public init(status: MessageStatus?) {
         switch status {
         case nil: self = .sending

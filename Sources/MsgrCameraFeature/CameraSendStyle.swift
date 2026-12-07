@@ -60,7 +60,9 @@ public enum CameraSendStyle {
     public static let muted = MsgrColor.muted
 
     public static let searchTop = MsgrMetric.cameraSendSearchTop
-    public static let searchHeight = MsgrMetric.cameraSendSearchHeight
+    /// The search field's minimum height: the shared 44 pt search field (the chat list's and Add members'), never the
+    /// artboard's 40 px, so its touch area meets the 44 pt minimum (MSGR-11.223-IOS).
+    public static let searchHeight = MsgrMetric.searchFieldHeight
     public static let searchCornerRadius = MsgrMetric.cameraSendSearchCornerRadius
     public static let searchGap = MsgrMetric.cameraSendSearchGap
     public static let searchPadding = MsgrMetric.cameraSendSearchPadding
@@ -97,6 +99,13 @@ public enum CameraSendStyle {
         let tints = MsgrColor.avatarTints
         return tints[AvatarMonogram.tintIndex(for: id, count: tints.count)]
     }
+
+    // MARK: Recipients error (MSGR-11.223-IOS)
+
+    /// The Retry button beside "Couldn't load your chats.": at least the 44 pt minimum hit target, both ways.
+    public static let retryMinSize = MsgrMetric.minHitTarget
+    /// Retry's label (`var(--accent)`, like the story composer's groups Retry).
+    public static let retryInk = MsgrColor.accent
 
     // MARK: Send button
 

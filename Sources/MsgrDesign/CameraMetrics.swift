@@ -166,10 +166,10 @@ public extension MsgrMetric {
     /// The sheet title "Send to" (Bricolage, `font-size: 20px`) and the note beside it (`font-size: 12px`).
     static let cameraSendTitleTextSize: CGFloat = 20
     static let cameraSendNoteTextSize: CGFloat = 12
-    /// The search field (`margin-top: 10px; height: 40px; border-radius: 13px; gap: 8px; padding: 0 12px;
-    /// font-size: 14px`, a 16 pt glyph).
+    /// The search field (`margin-top: 10px; border-radius: 13px; gap: 8px; padding: 0 12px; font-size: 14px`, a 16 pt
+    /// glyph). Its height is the shared 44 pt `searchFieldHeight`, not the artboard's 40 px, so the touch area meets
+    /// the 44 pt minimum (MSGR-11.223-IOS).
     static let cameraSendSearchTop: CGFloat = 10
-    static let cameraSendSearchHeight: CGFloat = 40
     static let cameraSendSearchCornerRadius: CGFloat = 13
     static let cameraSendSearchGap: CGFloat = 8
     static let cameraSendSearchPadding: CGFloat = 12

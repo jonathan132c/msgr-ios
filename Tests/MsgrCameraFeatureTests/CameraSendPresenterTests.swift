@@ -49,4 +49,10 @@ final class CameraSendPresenterTests: XCTestCase {
         XCTAssertEqual(CameraCaptureKind.photo.contentType, "image/jpeg")
         XCTAssertEqual(CameraCaptureKind.video.contentType, "video/quicktime")
     }
+
+    /// MSGR-11.223-IOS: a failed recipients read says so and offers Retry.
+    func testTheRecipientsErrorCopy() {
+        XCTAssertEqual(CameraSendPresenter.recipientsUnavailable, "Couldn't load your chats.")
+        XCTAssertEqual(CameraSendPresenter.recipientsRetry, "Retry")
+    }
 }

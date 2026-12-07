@@ -157,6 +157,8 @@ public struct ChatRowPresenter: Sendable {
 
     /// The row speaks the peer's safety-number verification after the avatar it drew, including the initials fallback
     /// when picture bytes do not decode. Typing stays the trailing phrase. The tile itself is hidden from VoiceOver.
+    /// The tick is read only when it is drawn: `ConversationRowView` hides it while somebody is typing, so a typing row
+    /// reads the typing text instead (MSGR-11.223-IOS).
     public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
         var label = row.accessibilityLabel
         if avatar == .image {
@@ -167,10 +169,13 @@ public struct ChatRowPresenter: Sendable {
         if row.isVerified {
             label += ", safety number verified"
         }
+        if let typingText = row.typingText {
+            return "\(label), \(typingText)"
+        }
         if let tick = row.tick {
             label += ", \(tickLabel(tick))"
         }
-        return row.typingText.map { "\(label), \($0)" } ?? label
+        return label
     }
 
     /// The typing copy (MSGR-22.4-IOS, design/msgr/ChatListTyping.dc.html): exactly "typing" for a direct row; for a
