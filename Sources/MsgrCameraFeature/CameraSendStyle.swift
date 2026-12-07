@@ -60,6 +60,9 @@ public enum CameraSendStyle {
     public static let hdHeight = MsgrMetric.cameraSendHDHeight
     public static let hdPadding = MsgrMetric.cameraSendHDPadding
     public static let hdCornerRadius = MsgrMetric.cameraSendHDCornerRadius
+    /// The capsule's narrowest width: the two-letter label plus its padding comes to about 41 pt, so the tap target is
+    /// held at the 44 pt minimum on both axes.
+    public static let hdMinWidth = MsgrMetric.minHitTarget
 
     /// The option's fill (`hdBg`, the same `onPill(on)` as View once): white when on, the dark chip when off.
     public static func hdFill(on: Bool) -> Color {

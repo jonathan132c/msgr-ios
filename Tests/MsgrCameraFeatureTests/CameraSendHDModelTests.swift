@@ -131,6 +131,7 @@ final class CameraSendHDModelTests: XCTestCase {
     func testTheOptionIsA44PointCapsule() {
         XCTAssertEqual(CameraSendStyle.hdHeight, 44)
         XCTAssertGreaterThanOrEqual(CameraSendStyle.hdHeight, MsgrMetric.minHitTarget)
+        XCTAssertGreaterThanOrEqual(CameraSendStyle.hdMinWidth, MsgrMetric.minHitTarget)
         XCTAssertEqual(CameraSendStyle.hdPadding, 12)
         XCTAssertEqual(CameraSendStyle.hdCornerRadius, 22)
         XCTAssertEqual(MsgrMetric.cameraSendHDTextSize, 12)

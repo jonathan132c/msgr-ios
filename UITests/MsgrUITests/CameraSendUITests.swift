@@ -210,6 +210,7 @@ final class CameraSendUITests: XCTestCase {
         let hd = CameraUITests.element("camera-send-hd", in: app)
         XCTAssertTrue(hd.waitForExistence(timeout: UIWait.standard), "the HD option is missing")
         XCTAssertGreaterThanOrEqual(hd.frame.height, 44 - 0.001, "HD is shorter than 44 pt")
+        XCTAssertGreaterThanOrEqual(hd.frame.width, 44 - 0.001, "HD is narrower than 44 pt")
         XCTAssertEqual(hd.label, "High quality on", "a true server default did not start HD on")
         XCTAssertTrue(hd.isSelected, "HD does not read selected while on")
 

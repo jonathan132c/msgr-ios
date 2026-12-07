@@ -138,6 +138,7 @@ public struct CameraSendReviewView: View {
                 .font(CameraSendStyle.hdFont)
                 .foregroundStyle(CameraSendStyle.hdInk(on: on))
                 .padding(.horizontal, CameraSendStyle.hdPadding)
+                .frame(minWidth: CameraSendStyle.hdMinWidth)
                 .frame(height: CameraSendStyle.hdHeight)
                 .background(
                     CameraSendStyle.hdFill(on: on),
