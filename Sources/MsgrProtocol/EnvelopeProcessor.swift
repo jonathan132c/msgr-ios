@@ -274,10 +274,7 @@ public actor EnvelopeProcessor {
             return settled
         }
         if let groupID = envelope.groupId {
-            if case let .typing(action, _, documentGroup) = document {
-                return try groupTyping(action, groupID: groupID, documentGroup: documentGroup, envelope, context)
-            }
-            return .content(Self.groupContent(document, groupID: groupID, envelope: envelope))
+            return try groupDecrypted(document, groupID: groupID, envelope, context: context)
         }
         // MSGR-11.87-IOS: a `typing` envelope (the relay's no-wake tag) applies only a typing document; anything else
         // it carries is recorded guid-only, ahead of the call hand-off, so it can never land as a silent message.

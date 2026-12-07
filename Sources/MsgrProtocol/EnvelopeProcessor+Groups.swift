@@ -11,6 +11,8 @@ extension EnvelopeProcessor {
     /// `groupDecrypt` of a group fan-out envelope (type `ciphertext`, or `story` for a group story — MSGR-23.15-IOS)
     /// through the sender-key store; a refusal (no sender key from that sender yet, a key that was rotated away) is
     /// `.decryptionFailed`, recorded as Undecryptable (a story's guid alone, `.story(.decryptionRefused)`).
+    /// MSGR-6.18-IOS (Jira MSGR-637): `typing` is admitted too — msgr-desktop's group typing tags every item `typing`
+    /// (MSGR-22.3-DESKTOP), and such an item applies only a typing document (`decryptedContent`'s guard).
     ///
     /// The relay's `groupId` tag is untrusted: the SenderKeyMessage's own distribution id (the group it was encrypted
     /// for) must equal it, checked BEFORE decrypting, or a relay could re-tag group A's ciphertext into group B's
@@ -20,7 +22,7 @@ extension EnvelopeProcessor {
         from source: ProtocolAddress,
         context: StoreContext
     ) throws(EnvelopeFailure) -> Data {
-        guard [MessageSender.groupEnvelopeType, Self.storyType].contains(envelope.type) else {
+        guard [MessageSender.groupEnvelopeType, Self.storyType, TypingEnvelope.type].contains(envelope.type) else {
             throw .unsupportedEnvelopeType
         }
         guard let tagged = envelope.groupId.flatMap(UUID.init(uuidString:)),
@@ -34,6 +36,25 @@ extension EnvelopeProcessor {
         } catch {
             throw .storage
         }
+    }
+
+    /// What a decrypted group item becomes: a typing document goes to `groupTyping`; MSGR-6.18-IOS AC2: anything
+    /// else in a `typing`-tagged item (msgr-desktop's tag) is Unsupported — `.unsupportedEnvelopeType`, thrown after
+    /// decrypting, so the envelope's transaction writes nothing (no message row, no Unsupported system row) and
+    /// `DeliveryCoordinator` marks its guid processed and acks it as poison; every other document is `groupContent`.
+    func groupDecrypted(
+        _ document: ContentDocument,
+        groupID: String,
+        _ envelope: IncomingEnvelope,
+        context: StoreContext
+    ) throws -> Decrypted {
+        if case let .typing(action, _, documentGroup) = document {
+            return try groupTyping(action, groupID: groupID, documentGroup: documentGroup, envelope, context)
+        }
+        if envelope.type == TypingEnvelope.type {
+            throw EnvelopeFailure.unsupportedEnvelopeType
+        }
+        return .content(Self.groupContent(document, groupID: groupID, envelope: envelope))
     }
 
     /// Processes a 1:1 `senderKeyDistribution` document into the sender-key store (LibSignalClient, inside the
