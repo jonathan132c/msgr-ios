@@ -40,6 +40,11 @@ public struct CaptureSendOutcome: Equatable, Sendable {
 /// 5. My story: ONE `ContentDocument.Story(attachment:caption:)` around the same pointer through `postStory` to the
 ///    current audience (MSGR-23.9-IOS) — never a second upload.
 ///
+/// View once (MSGR-31.15-IOS) is the source's `viewOnce` flag on this same path, never a second one: every pointer
+/// says view once (the receiver opens it once through MSGR-5.5-IOS's view-once path), and the sender keeps NO local
+/// copy — its rows read "View-once photo · sent" (`consumed`), as `sendAttachment` does. A view-once capture is never
+/// a story: asking for both is `.invalidStory` before any row or request, whatever the caller.
+///
 /// Plaintext temp files and the outbox ciphertext are deleted on every path. Nothing logs.
 public extension MessageSender {
     @discardableResult
@@ -50,6 +55,9 @@ public extension MessageSender {
         myStory: Bool,
         groups: GroupStore?
     ) async throws(MessageSendFailure) -> CaptureSendOutcome {
+        if source.viewOnce, myStory {
+            throw .invalidStory
+        }
         let local = try localAddress()
         let trimmed = caption?.trimmingCharacters(in: .whitespacesAndNewlines)
         let body = trimmed?.isEmpty == false ? trimmed : nil
@@ -111,7 +119,8 @@ extension MessageSender {
     }
 
     /// The recipient is resolved first (an unknown chat writes nothing), then the pending row is stored with its own
-    /// local re-sealed copy of the capture — before the upload, so its object-store id is not known yet.
+    /// local re-sealed copy of the capture — before the upload, so its object-store id is not known yet. A view-once
+    /// capture keeps no copy: its row is `consumed` from the start (MSGR-31.15-IOS).
     private func storeCaptureRow(
         _ media: SealedMedia,
         body: String?,
@@ -126,7 +135,7 @@ extension MessageSender {
         if group == nil, try !storage({ try messages.isNoteToSelf(conversationID: conversationID) }) {
             recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
         }
-        let localCopy = keepLocalCopy(of: media.prepared.content)
+        let localCopy = media.viewOnce ? nil : keepLocalCopy(of: media.prepared.content)
         let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
         let timestamp = nextTimestamp()
         // No object-store id until the upload answers (`setUploadedRemoteID` records it).

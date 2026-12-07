@@ -9,6 +9,7 @@ import Observation
 ///   called while typing, so it can never reach the network.
 /// - Back (`back()`) returns to the camera WITHOUT a dialog; Close or a swipe down (`requestClose()`) asks "Discard
 ///   photo?" / "Discard video?" once per close attempt; Discard deletes the capture's file, then closes.
+/// - View once (MSGR-31.15-IOS) rides the same request: while it is on, My story cannot be picked and is never sent.
 /// - Send hands ONE `CameraSendRequest` to the seam (the shell's single send pipeline) and closes at once; the
 ///   capture's file is deleted once the send finished. Nothing here logs; nothing is ever written to the photo
 ///   library.
@@ -21,7 +22,11 @@ public final class CameraSendModel {
     public var query = ""
     public var caption = ""
     public private(set) var selection: Set<String> = []
+    /// Whether My story was picked. While View once is on the pick is kept but not live (`myStoryChecked` is false and
+    /// nothing is posted), as the artboard's `live` rule does; turning View once off brings it back.
     public private(set) var myStorySelected = false
+    /// View once (MSGR-31.15-IOS): the recipient can open the capture once, then it is gone. Off on open.
+    public private(set) var viewOnce = false
     /// Whether the discard question is up.
     public var isDiscardDialogPresented = false
     /// How many times the discard question was raised (each close attempt asks once).
@@ -84,15 +89,34 @@ public final class CameraSendModel {
         }
     }
 
+    /// Whether My story can be picked: never while View once is on (a view-once capture is never a story).
+    public var isMyStoryAvailable: Bool {
+        !viewOnce
+    }
+
+    /// Whether My story's row reads checked (and is sent to): picked AND available.
+    public var myStoryChecked: Bool {
+        myStorySelected && isMyStoryAvailable
+    }
+
+    /// A tap on My story; refused while View once is on (the row is drawn disabled).
     public func toggleMyStory() {
+        guard isMyStoryAvailable else { return }
         myStorySelected.toggle()
+    }
+
+    // MARK: Options
+
+    /// The View once option (`camera-send-once`).
+    public func toggleViewOnce() {
+        viewOnce.toggle()
     }
 
     // MARK: Send
 
-    /// How many destinations are picked (each chat, plus My story).
+    /// How many destinations are picked (each chat, plus My story while it is available).
     public var pickedCount: Int {
-        selection.count + (myStorySelected ? 1 : 0)
+        selection.count + (myStoryChecked ? 1 : 0)
     }
 
     public var sendLabel: String {
@@ -120,7 +144,8 @@ public final class CameraSendModel {
             capture: capture,
             caption: trimmed.isEmpty ? nil : trimmed,
             conversationIDs: recipients.map(\.id).filter(selection.contains),
-            myStory: myStorySelected
+            myStory: myStoryChecked,
+            viewOnce: viewOnce
         )
         let seams = seams
         let store = store

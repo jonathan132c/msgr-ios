@@ -6,7 +6,9 @@ import SwiftUI
 /// The review-and-send screen (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html), replacing MSGR-31.2-IOS's placeholder
 /// through `CameraScreenView`'s `review` slot: the capture fills the top of the screen above the 330 pt Send to sheet
 /// (26 pt top corners); the top row has Back ("Retake") on the left and the edit toolbar's slot (MSGR-31.8-IOS) with
-/// Close on the right; the options row above the sheet holds the "Add a message…" field. A clip plays muted in a loop.
+/// Close on the right; the options row above the sheet holds the "Add a message…" field and View once (MSGR-31.15-IOS:
+/// while on, My story is greyed out and the sheet note reads "View once: not available for stories"). A clip plays
+/// muted in a loop.
 ///
 /// It is the sensitive `.cameraReview` screen (the unsent capture). Every visual value goes through `CameraSendStyle`
 /// (the top row through `CameraStyle`), every string through `CameraSendPresenter`; the sheet's text scales with
@@ -40,7 +42,7 @@ public struct CameraSendReviewView: View {
                     .padding(.top, CameraStyle.topOffset)
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    messageField
+                    optionsRow
                         .padding(.horizontal, CameraStyle.edgeInset)
                         .padding(.bottom, CameraSendStyle.optionsGap)
                     CameraSendSheet(model: model)
@@ -118,6 +120,35 @@ public struct CameraSendReviewView: View {
         .foregroundStyle(CameraStyle.ink)
     }
 
+    /// The options row above the sheet: the message field, then View once (MSGR-31.15-IOS).
+    private var optionsRow: some View {
+        HStack(spacing: CameraSendStyle.optionsRowGap) {
+            messageField
+            viewOnceButton
+        }
+    }
+
+    /// View once (`camera-send-once`): a 44 pt circle reading "1", white with dark ink while on; exposed as a toggle
+    /// labelled "View once on" / "View once off".
+    private var viewOnceButton: some View {
+        let on = model.viewOnce
+        return Button { model.toggleViewOnce() } label: {
+            Text(CameraSendPresenter.viewOnceGlyph)
+                .font(CameraSendStyle.onceFont)
+                .foregroundStyle(CameraSendStyle.onceInk(on: on))
+                .frame(width: CameraSendStyle.onceSize, height: CameraSendStyle.onceSize)
+                .background(
+                    CameraSendStyle.onceFill(on: on),
+                    in: RoundedRectangle(cornerRadius: CameraSendStyle.onceCornerRadius)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .accessibilityLabel(CameraSendPresenter.viewOnceLabel(on: on))
+        .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
+        .accessibilityIdentifier("camera-send-once")
+    }
+
     /// "Add a message…": the optional caption every picked chat (and My story) receives.
     private var messageField: some View {
         TextField(
@@ -146,7 +177,7 @@ struct CameraSendSheet: View {
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("camera-send-title")
                 Spacer(minLength: CameraSendStyle.searchGap)
-                Text(CameraSendPresenter.locationNote)
+                Text(CameraSendPresenter.note(viewOnce: model.viewOnce))
                     .font(CameraSendStyle.noteFont)
                     .foregroundStyle(CameraSendStyle.muted)
                     .multilineTextAlignment(.trailing)
@@ -158,11 +189,12 @@ struct CameraSendSheet: View {
                     if model.showsMyStory {
                         CameraSendRow(
                             name: CameraSendPresenter.myStoryTitle,
-                            subtitle: CameraSendPresenter.myStorySubtitle,
+                            subtitle: CameraSendPresenter.myStoryRowSubtitle(viewOnce: model.viewOnce),
                             initials: CameraSendPresenter.myStoryInitials,
                             tint: CameraSendStyle.myStoryTint,
-                            checked: model.myStorySelected,
+                            checked: model.myStoryChecked,
                             identifier: "camera-send-row-my-story",
+                            available: model.isMyStoryAvailable,
                             action: model.toggleMyStory
                         )
                     }
@@ -244,7 +276,8 @@ struct CameraSendSheet: View {
 }
 
 /// One recipient row: avatar tile, name and subtitle, and a 22 pt checkbox — exposed to VoiceOver as ONE checkbox (a
-/// toggle) labelled with the name only, selected while checked.
+/// toggle) labelled with the name only, selected while checked. An unavailable row (My story while View once is on,
+/// MSGR-31.15-IOS) is drawn at `CameraSendStyle.rowOpacity` and disabled, so it cannot be picked.
 struct CameraSendRow: View {
     let name: String
     let subtitle: String
@@ -252,6 +285,7 @@ struct CameraSendRow: View {
     let tint: MsgrAvatarTint
     let checked: Bool
     let identifier: String
+    var available = true
     let action: @MainActor () -> Void
 
     var body: some View {
@@ -274,10 +308,14 @@ struct CameraSendRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(MsgrPressStyle())
+        .opacity(CameraSendStyle.rowOpacity(available: available))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
+        .accessibilityValue(available ? "" : subtitle)
         .accessibilityAddTraits(checked ? [.isToggle, .isSelected] : [.isToggle])
         .accessibilityIdentifier(identifier)
+        // After the element is formed, so the one element VoiceOver and XCUITest see reads as not enabled.
+        .disabled(!available)
     }
 
     @ViewBuilder

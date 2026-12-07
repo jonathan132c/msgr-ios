@@ -98,7 +98,7 @@ actor CameraCaptureSender {
         #endif
         let sender = try await current()
         let outcome = try await sender.sendCaptureToMany(
-            Self.source(request.capture),
+            Self.source(request.capture, viewOnce: request.viewOnce),
             caption: request.caption,
             conversationIDs: request.conversationIDs,
             myStory: request.myStory,
@@ -107,17 +107,17 @@ actor CameraCaptureSender {
         return CameraSendResult(storyFailed: outcome.storyFailed)
     }
 
-    /// The capture as the attachment path's source: never view-once, no file name (the photo is re-encoded as a JPEG
-    /// and the clip re-muxed whatever they were). No duration: the send path measures a clip's length while stripping
-    /// it, and the My story leg checks that measured length. A clip is sent from its file (MSGR-31.4-IOS keeps a clip
-    /// on disk only, so its `data` is empty).
-    static func source(_ capture: CameraCapture) -> OutgoingAttachmentSource {
+    /// The capture as the attachment path's source: view once as the review's toggle says (MSGR-31.15-IOS), no file
+    /// name (the photo is re-encoded as a JPEG and the clip re-muxed whatever they were). No duration: the send path
+    /// measures a clip's length while stripping it, and the My story leg checks that measured length. A clip is sent
+    /// from its file (MSGR-31.4-IOS keeps a clip on disk only, so its `data` is empty).
+    static func source(_ capture: CameraCapture, viewOnce: Bool) -> OutgoingAttachmentSource {
         OutgoingAttachmentSource(
             content: capture.kind == .photo ? .data(capture.data) : .file(capture.fileURL),
             contentType: capture.kind.contentType,
             fileName: nil,
             durationMs: nil,
-            viewOnce: false
+            viewOnce: viewOnce
         )
     }
 

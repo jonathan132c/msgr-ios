@@ -87,7 +87,7 @@ final class CameraSendWiringTests: XCTestCase {
         let mara = try XCTUnwrap(ids["mara"])
 
         let result = try await seams.send(
-            CameraSendRequest(capture: capture, caption: "hi", conversationIDs: [mara], myStory: false)
+            CameraSendRequest(capture: capture, caption: "hi", conversationIDs: [mara], myStory: false, viewOnce: false)
         )
 
         XCTAssertFalse(result.storyFailed)
@@ -121,7 +121,7 @@ final class CameraSendWiringTests: XCTestCase {
         let store = CameraCaptureStore(base: base)
         let capture = try store.write(UITestCameraFixture.photo)
         let result = try await seams.send(
-            CameraSendRequest(capture: capture, caption: nil, conversationIDs: [], myStory: true)
+            CameraSendRequest(capture: capture, caption: nil, conversationIDs: [], myStory: true, viewOnce: false)
         )
         XCTAssertTrue(result.storyFailed, "the seam dropped the failed My story post")
         let model = CameraSendModel(
@@ -154,7 +154,9 @@ final class CameraSendWiringTests: XCTestCase {
         let capture = CameraCapture(fileURL: shell.fixture.directory, data: Data([1]))
         do {
             _ = try await seams.send(
-                CameraSendRequest(capture: capture, caption: nil, conversationIDs: ["x"], myStory: false)
+                CameraSendRequest(
+                    capture: capture, caption: nil, conversationIDs: ["x"], myStory: false, viewOnce: false
+                )
             )
             XCTFail("a send went out without an account")
         } catch {
@@ -171,7 +173,9 @@ final class CameraSendWiringTests: XCTestCase {
 
         do {
             _ = try await sender.send(
-                CameraSendRequest(capture: capture, caption: nil, conversationIDs: ["x"], myStory: false)
+                CameraSendRequest(
+                    capture: capture, caption: nil, conversationIDs: ["x"], myStory: false, viewOnce: false
+                )
             )
             XCTFail("a send went out without an account")
         } catch {
@@ -179,16 +183,25 @@ final class CameraSendWiringTests: XCTestCase {
         }
     }
 
-    func testTheCaptureIsSentAsANonViewOnceSourceOfItsKind() {
+    func testTheCaptureIsSentAsASourceOfItsKind() {
         let url = URL(fileURLWithPath: "/tmp/capture")
-        let photo = CameraCaptureSender.source(CameraCapture(fileURL: url, data: Data([1])))
+        let photo = CameraCaptureSender.source(CameraCapture(fileURL: url, data: Data([1])), viewOnce: false)
         XCTAssertEqual(photo.contentType, "image/jpeg")
-        XCTAssertFalse(photo.viewOnce)
         XCTAssertNil(photo.fileName)
         XCTAssertEqual(photo.content, .data(Data([1])))
-        let clip = CameraCaptureSender.source(CameraCapture(fileURL: url, data: Data(), kind: .video(seconds: 12)))
+        let clip = CameraCaptureSender.source(
+            CameraCapture(fileURL: url, data: Data(), kind: .video(seconds: 12)), viewOnce: false
+        )
         XCTAssertEqual(clip.contentType, "video/quicktime")
         XCTAssertEqual(clip.content, .file(url))
+    }
+
+    /// MSGR-31.15-IOS: the review's View once toggle reaches the attachment source as it was set — off stays an
+    /// ordinary capture, on is view once (never the old hardcoded `false`).
+    func testTheReviewsViewOnceToggleReachesTheSource() {
+        let capture = CameraCapture(fileURL: URL(fileURLWithPath: "/tmp/capture"), data: Data([1]))
+        XCTAssertFalse(CameraCaptureSender.source(capture, viewOnce: false).viewOnce)
+        XCTAssertTrue(CameraCaptureSender.source(capture, viewOnce: true).viewOnce)
     }
 
     /// Serves real prekeys as Mara's bundle on `shell`'s relay.

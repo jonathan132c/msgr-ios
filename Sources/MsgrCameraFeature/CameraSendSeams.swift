@@ -17,19 +17,22 @@ public struct CameraSendRecipient: Identifiable, Equatable, Sendable {
     }
 }
 
-/// What Send hands the shell: the capture, the trimmed caption (nil when blank), the picked chats in list order and
-/// whether My story was picked.
+/// What Send hands the shell: the capture, the trimmed caption (nil when blank), the picked chats in list order,
+/// whether My story was picked and whether View once is on (MSGR-31.15-IOS: never together with My story).
 public struct CameraSendRequest: Equatable, Sendable {
     public let capture: CameraCapture
     public let caption: String?
     public let conversationIDs: [String]
     public let myStory: Bool
+    /// The recipient can open the capture once, then it is gone (MSGR-5.5-IOS's view-once path).
+    public let viewOnce: Bool
 
-    public init(capture: CameraCapture, caption: String?, conversationIDs: [String], myStory: Bool) {
+    public init(capture: CameraCapture, caption: String?, conversationIDs: [String], myStory: Bool, viewOnce: Bool) {
         self.capture = capture
         self.caption = caption
         self.conversationIDs = conversationIDs
         self.myStory = myStory
+        self.viewOnce = viewOnce
     }
 }
 

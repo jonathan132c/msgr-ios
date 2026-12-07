@@ -17,7 +17,7 @@ import XCTest
 final class CameraSendStripTests: XCTestCase {
     private var directory: URL?
 
-    private static var gpsPhoto: URL {
+    static var gpsPhoto: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -94,15 +94,15 @@ final class CameraSendStripTests: XCTestCase {
         return file
     }
 
-    private static func properties(_ data: Data) throws -> [CFString: Any] {
+    static func properties(_ data: Data) throws -> [CFString: Any] {
         let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
         return try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
     }
 
     /// The committed GPS + EXIF + TIFF fixture (Tests/Fixtures/gps-exif.jpg) re-written by ImageIO with an Apple maker
     /// note added (`{MakerApple}`, as an iPhone camera writes it), every other property and the pixels unchanged — so
-    /// the photo carries all four kinds of metadata the criterion names.
-    private static func photoWithMakerNotes() throws -> Data {
+    /// the photo carries all four kinds of metadata the criterion names. MSGR-31.15-IOS's view-once suite reuses it.
+    static func photoWithMakerNotes() throws -> Data {
         let original = try Data(contentsOf: gpsPhoto)
         let source = try XCTUnwrap(CGImageSourceCreateWithData(original as CFData, nil))
         var properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])

@@ -151,4 +151,53 @@ final class CameraSendUITests: XCTestCase {
         XCTAssertGreaterThan(largeRow, regularRow, "the row text did not grow (\(regularRow) → \(largeRow))")
         XCTAssertGreaterThanOrEqual(largeRow, 44 - 0.001)
     }
+
+    // MARK: MSGR-31.15-IOS: View once
+
+    @MainActor
+    func testViewOnceGreysOutMyStoryAndSwitchesTheNoteAndItsAccessibility() {
+        let app = Self.review()
+        // A toggle-trait button is not typed Button by XCUITest (as the checkbox rows), so look it up by identifier.
+        let once = CameraUITests.element("camera-send-once", in: app)
+        let note = app.staticTexts["camera-send-note"]
+        let story = CameraUITests.element("camera-send-row-my-story", in: app)
+        XCTAssertTrue(once.waitForExistence(timeout: UIWait.standard), "the View once option is missing")
+        XCTAssertEqual(once.label, "View once off")
+        XCTAssertFalse(once.isSelected)
+        XCTAssertEqual(note.label, "Location data is removed")
+        XCTAssertTrue(story.isEnabled)
+        XCTAssertGreaterThanOrEqual(once.frame.height, 44 - 0.001, "View once is shorter than 44 pt")
+        XCTAssertGreaterThanOrEqual(once.frame.width, 44 - 0.001, "View once is narrower than 44 pt")
+
+        once.tap()
+
+        XCTAssertEqual(once.label, "View once on")
+        XCTAssertTrue(once.isSelected, "View once does not read selected while on")
+        XCTAssertEqual(note.label, "View once: not available for stories")
+        XCTAssertFalse(story.isEnabled, "My story can still be picked while View once is on")
+        XCTAssertEqual(story.value as? String, "Not available for view-once")
+        story.tap()
+        XCTAssertFalse(story.isSelected, "a tap picked My story while View once is on")
+        XCTAssertEqual(app.buttons["camera-send-button"].label, "Choose who to send to")
+
+        once.tap()
+
+        XCTAssertEqual(once.label, "View once off")
+        XCTAssertEqual(note.label, "Location data is removed")
+        XCTAssertTrue(story.isEnabled, "My story stayed greyed out after View once was turned off")
+    }
+
+    @MainActor
+    func testAViewOnceSendClosesToTheChatList() {
+        let app = Self.review()
+        CameraUITests.element("camera-send-once", in: app).tap()
+        CameraUITests.element("camera-send-row-0", in: app).tap()
+
+        app.buttons["camera-send-button"].tap()
+
+        XCTAssertTrue(
+            app.buttons["chats-camera"].waitForExistence(timeout: UIWait.standard),
+            "a view-once Send did not close to the chat list"
+        )
+    }
 }

@@ -208,6 +208,17 @@ public extension MsgrMetric {
     /// Type sizes (derived — the artboard draws one size).
     static let cameraSendSheetMaxFraction: CGFloat = 0.7
 
+    // MARK: View once (MSGR-31.15-IOS, design/msgr/CameraSend.dc.html)
+
+    /// The View once option beside the message field (`width: 44px; height: 44px; border-radius: 22px; font: 700 14px
+    /// 'JetBrains Mono'`); the options row's gap (`gap: 8px`).
+    static let cameraSendOnceSize: CGFloat = 44
+    static let cameraSendOnceCornerRadius: CGFloat = 22
+    static let cameraSendOnceTextSize: CGFloat = 14
+    static let cameraSendOptionsRowGap: CGFloat = 8
+    /// My story's row while View once is on (`opacity: dis ? '0.45' : '1'`).
+    static let cameraSendDisabledRowOpacity: CGFloat = 0.45
+
     // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
 
     /// The landscape sheet's share of the screen on a regular-width device: large and centred. No artboard draws the
