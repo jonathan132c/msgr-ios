@@ -89,9 +89,7 @@ struct NewMessageSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: find) {
-                        Text("Find")
-                            .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
-                            .contentShape(Rectangle())
+                        SheetToolbarLabel(title: "Find")
                     }
                     .buttonStyle(MsgrPressStyle())
                     .foregroundStyle(canFind ? ChatListStyle.accent : ChatListStyle.disabledAction)

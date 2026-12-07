@@ -113,19 +113,34 @@ struct NewFolderSheet: View {
 
 /// A sheet toolbar's always-enabled text button (Cancel, Create / Save). `MsgrPressStyle` neither tints nor dims, so
 /// the label takes the accent itself, as the system toolbar button drew it. The label is framed at the 44 pt minimum
-/// hit target, like the New message sheet's Find button, so the press fill and the tap area cover the whole target.
+/// hit target, like the New message sheet's Find button, so the press fill and the tap area cover the whole target,
+/// and its title never wraps or truncates (`SheetToolbarLabel`, MSGR-27.19-IOS).
 struct SheetToolbarButton: View {
     let title: String
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
-                .contentShape(Rectangle())
+            SheetToolbarLabel(title: title)
         }
         .buttonStyle(MsgrPressStyle())
         .foregroundStyle(ChatListStyle.accent)
+    }
+}
+
+/// A sheet toolbar button's title (`SheetToolbarButton`'s, and the New message sheet's Find), framed at the 44 pt
+/// minimum hit target. MSGR-27.19-IOS: the title stays on one line, whole — the toolbar offers a narrow width the
+/// 44 pt frame used to pass on, so "Cancel" wrapped and hyphenated; `fixedSize` refuses that proposal, so the frame —
+/// and with it the press fill and the tap area — grows to the title's own width instead (never below 44 pt).
+struct SheetToolbarLabel: View {
+    let title: String
+
+    var body: some View {
+        Text(title)
+            .lineLimit(1)
+            .frame(minWidth: ChatListStyle.minHitTarget, minHeight: ChatListStyle.minHitTarget)
+            .contentShape(Rectangle())
+            .fixedSize(horizontal: true, vertical: false)
     }
 }
 
