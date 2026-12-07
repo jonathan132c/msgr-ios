@@ -4,7 +4,8 @@ import SwiftUI
 /// The full-screen camera (MSGR-31.2-IOS, design/msgr/Camera.dc.html), the chat list's Camera button's sheet: the
 /// viewfinder above the fixed 188 pt control area (28 pt bottom corners), the top row, the status line and the zoom
 /// pills — an always-dark stage in both appearances. It is the sensitive `.camera` screen; a capture's review is the
-/// `review` slot (the `.cameraReview` placeholder until MSGR-31.6-IOS). Denied access shows an in-screen message with
+/// `review` slot (MSGR-31.14-IOS's `sendReview(seams:)` in the shell, the `.cameraReview` placeholder by default).
+/// Denied access shows an in-screen message with
 /// Open Settings and builds no viewfinder.
 ///
 /// On a regular-width device in landscape (the tablet) it is a large centred sheet with the control area on its right
@@ -54,6 +55,19 @@ public struct CameraScreenView: View {
         _ close: @escaping @MainActor () -> Void
     ) -> AnyView {
         AnyView(CameraReviewView(capture: capture, onBack: { model.backFromReview() }, onClose: close))
+    }
+
+    /// MSGR-31.14-IOS's review-and-send screen for the `review` slot: Back ("Retake") returns to the camera through
+    /// `backFromReview()`, Discard and Send close the sheet. One `CameraSendModel` per capture.
+    public static func sendReview(
+        seams: CameraSendSeams
+    ) -> @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView {
+        { capture, model, close in
+            AnyView(
+                CameraSendReviewHost(capture: capture, camera: model, seams: seams, close: close)
+                    .id(capture.fileURL)
+            )
+        }
     }
 
     public var body: some View {
@@ -202,6 +216,27 @@ public struct CameraScreenView: View {
             await model.close()
             onClose()
         }
+    }
+}
+
+/// Holds one capture's `CameraSendModel` across the camera screen's re-renders.
+struct CameraSendReviewHost: View {
+    @State private var model: CameraSendModel
+
+    init(
+        capture: CameraCapture,
+        camera: CameraModel,
+        seams: CameraSendSeams,
+        close: @escaping @MainActor () -> Void
+    ) {
+        _model = State(initialValue: CameraSendModel(
+            capture: capture, seams: seams, store: camera.store,
+            onBack: { camera.backFromReview() }, onClose: close, onSend: { camera.handOffReview() }
+        ))
+    }
+
+    var body: some View {
+        CameraSendReviewView(model: model)
     }
 }
 

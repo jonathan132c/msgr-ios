@@ -79,6 +79,14 @@ struct ConversationRowView: View {
                     .lineLimit(1)
             }
             HStack(spacing: ChatListStyle.chipSpacing) {
+                if let tick = row.tick, row.typingText == nil {
+                    // MSGR-31.14-IOS: the newest message's own tick; the row's label reads it.
+                    Image(systemName: ChatRowPresenter.tickSymbol(tick))
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: ChatListStyle.tickSize, height: ChatListStyle.tickSize)
+                        .foregroundStyle(tick == .read ? ChatListStyle.readTick : ChatListStyle.tick)
+                }
                 previewLine
                 Spacer(minLength: 0)
                 if let badge = row.badgeText {

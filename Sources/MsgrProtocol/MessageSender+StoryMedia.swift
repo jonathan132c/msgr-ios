@@ -114,35 +114,94 @@ extension MessageSender {
         _ source: OutgoingAttachmentSource
     ) async throws(MessageSendFailure) -> ContentDocument.Attachment {
         var temporaries: [URL] = []
-        defer {
-            for url in temporaries {
-                try? FileManager.default.removeItem(at: url)
-            }
+        defer { Self.removeTemporaries(temporaries) }
+        return try await uploadMedia(source, temporaries: &temporaries).file
+    }
+
+    /// The pointer of one uploaded capture and the stripped plaintext it was sealed from (still on disk or in memory
+    /// while the caller's `temporaries` live), so a caller can keep its own local copy (MSGR-31.14-IOS).
+    struct UploadedMedia {
+        let file: ContentDocument.Attachment
+        let content: OutgoingAttachmentSource.Content
+    }
+
+    /// A stripped capture sealed into its outbox file, not yet uploaded (MSGR-31.14-IOS): everything a pointer carries
+    /// except the object-store id the upload mints.
+    struct SealedMedia {
+        let prepared: PreparedAttachment
+        let durationMs: Int64?
+        let key: Data
+        let nonce: Data
+        let outbox: URL
+        let sealed: SealedAttachment
+
+        /// The pointer naming `attachmentId`.
+        func file(attachmentId: String) -> ContentDocument.Attachment {
+            ContentDocument.Attachment(
+                attachmentId: attachmentId,
+                contentType: prepared.contentType,
+                digest: sealed.digest,
+                duration: durationMs,
+                fileName: prepared.fileName,
+                height: prepared.height,
+                key: key,
+                nonce: nonce,
+                size: sealed.plaintextSize,
+                viewOnce: false,
+                width: prepared.width
+            )
         }
-        let prepared: PreparedAttachment = if source.contentType.lowercased().hasPrefix("video/") {
-            try await prepareStoryVideo(source, temporaries: &temporaries)
+    }
+
+    /// The shared front half (MSGR-23.9-IOS stories, MSGR-31.14-IOS camera sends): strip, seal, then ONE upload.
+    /// Plaintext temp files and the outbox ciphertext are added to `temporaries` for the caller to delete.
+    func uploadMedia(
+        _ source: OutgoingAttachmentSource,
+        standardVideoSize: Bool = false,
+        temporaries: inout [URL]
+    ) async throws(MessageSendFailure) -> UploadedMedia {
+        let media = try await sealMedia(source, standardVideoSize: standardVideoSize, temporaries: &temporaries)
+        let target = try await uploadSealed(media.sealed, from: media.outbox)
+        return UploadedMedia(file: media.file(attachmentId: target.attachmentId), content: media.prepared.content)
+    }
+
+    /// The local half of `uploadMedia`, no request: strip (images by `prepare`, videos by `VideoMetadataStripper`),
+    /// cap, seal under a fresh key and nonce into an outbox file (added to `temporaries`).
+    ///
+    /// MSGR-31.14-IOS: `standardVideoSize` fits a video within the standard 1280 × 720 (camera sends), and a video
+    /// source without a `durationMs` (a camera capture) gets the length the strip measured on its pointer.
+    func sealMedia(
+        _ source: OutgoingAttachmentSource,
+        standardVideoSize: Bool,
+        temporaries: inout [URL]
+    ) async throws(MessageSendFailure) -> SealedMedia {
+        let prepared: PreparedAttachment
+        var duration = source.durationMs
+        if source.contentType.lowercased().hasPrefix("video/") {
+            let video = try await prepareStoryVideo(
+                source, standardSize: standardVideoSize, temporaries: &temporaries
+            )
+            prepared = video.prepared
+            duration = duration ?? video.durationMs
         } else {
-            try Self.prepare(source)
+            prepared = try Self.prepare(source)
         }
         guard AttachmentLimits.fits(plaintextCount: prepared.size) else { throw .attachmentTooLarge }
         let key = AttachmentCipher.generateKey()
         let nonce = AttachmentCipher.generateNonce()
         let outbox = attachmentStore.outbox.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
-        defer { try? FileManager.default.removeItem(at: outbox) }
-        let upload = try await upload(prepared.content, through: outbox, key: key, nonce: nonce)
-        return ContentDocument.Attachment(
-            attachmentId: upload.target.attachmentId,
-            contentType: prepared.contentType,
-            digest: upload.sealed.digest,
-            duration: source.durationMs,
-            fileName: prepared.fileName,
-            height: prepared.height,
-            key: key,
-            nonce: nonce,
-            size: upload.sealed.plaintextSize,
-            viewOnce: false,
-            width: prepared.width
+        temporaries.append(outbox)
+        let sealed = try sealCapped(prepared.content, to: outbox, key: key, nonce: nonce)
+        return SealedMedia(
+            prepared: prepared, durationMs: duration, key: key, nonce: nonce, outbox: outbox, sealed: sealed
         )
+    }
+
+    /// Deletes every plaintext temp file a front half wrote.
+    static func removeTemporaries(_ temporaries: [URL]) {
+        for url in temporaries {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     /// The story video re-muxed WITHOUT its metadata (location included) into a protected temp file under the
@@ -151,12 +210,16 @@ extension MessageSender {
     ///
     /// MSGR-11.178-IOS: a passthrough re-mux comes out about the size of its input, so an INPUT already over the cap is
     /// `.attachmentTooLarge` before it is copied or re-muxed — no long re-write for a guaranteed refusal. The cap on
-    /// the stripped file in `uploadStoryMedia` stays the authoritative one.
+    /// the stripped file in `uploadStoryMedia` stays the authoritative one. A `standardSize` re-encode can shrink a
+    /// clip below the cap, so with `standardSize` the stripper decides it once it knows whether the clip is downscaled
+    /// (a clip within the standard size is still a passthrough, refused before its export).
     private func prepareStoryVideo(
         _ source: OutgoingAttachmentSource,
+        standardSize: Bool,
         temporaries: inout [URL]
-    ) async throws(MessageSendFailure) -> PreparedAttachment {
-        if let inputSize = Self.byteCount(of: source.content), !AttachmentLimits.fits(plaintextCount: inputSize) {
+    ) async throws(MessageSendFailure) -> (prepared: PreparedAttachment, durationMs: Int64) {
+        let inputSize = Self.byteCount(of: source.content)
+        if !standardSize, let inputSize, !AttachmentLimits.fits(plaintextCount: inputSize) {
             throw .attachmentTooLarge
         }
         let directory = attachmentStore.temporary
@@ -183,16 +246,20 @@ extension MessageSender {
         let stripped = directory.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
             .appendingPathExtension(source.contentType.lowercased() == "video/mp4" ? "mp4" : "mov")
         temporaries.append(stripped)
+        let measured: VideoMetadataStripper.Stripped
         do throws(VideoMetadataStripper.Failure) {
-            try await VideoMetadataStripper.strip(input, contentType: source.contentType, to: stripped)
+            measured = try await VideoMetadataStripper.strip(
+                input, contentType: source.contentType, to: stripped, standardSize: standardSize,
+                inputByteCount: inputSize
+            )
         } catch {
-            throw .attachmentUploadFailed
+            throw error == .tooLarge ? .attachmentTooLarge : .attachmentUploadFailed
         }
         try? attachmentStore.protect(stripped)
         guard let bytes = try? FileManager.default.attributesOfItem(atPath: stripped.path)[.size] as? NSNumber else {
             throw .attachmentUploadFailed
         }
-        return PreparedAttachment(
+        let prepared = PreparedAttachment(
             content: .file(stripped),
             size: bytes.int64Value,
             contentType: source.contentType,
@@ -200,6 +267,7 @@ extension MessageSender {
             width: nil,
             height: nil
         )
+        return (prepared, measured.durationMs)
     }
 
     /// The byte count of a story video's input; nil when a file's size cannot be read (the strip then refuses it).

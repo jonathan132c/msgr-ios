@@ -1,0 +1,189 @@
+import Foundation
+import Observation
+
+/// The review-and-send screen's state (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html): the capture, an optional
+/// caption, the Send to sheet's recipients (My story first, then the chats in the chat list's order), the local search,
+/// the picks, the Send button and the one discard question.
+///
+/// - Search filters the snapshot `CameraSendSeams.recipients` returned with the pure `CameraSendFilter` — no seam is
+///   called while typing, so it can never reach the network.
+/// - Back (`back()`) returns to the camera WITHOUT a dialog; Close or a swipe down (`requestClose()`) asks "Discard
+///   photo?" / "Discard video?" once per close attempt; Discard deletes the capture's file, then closes.
+/// - Send hands ONE `CameraSendRequest` to the seam (the shell's single send pipeline) and closes at once; the
+///   capture's file is deleted once the send finished. Nothing here logs; nothing is ever written to the photo
+///   library.
+@MainActor
+@Observable
+public final class CameraSendModel {
+    public let capture: CameraCapture
+    /// Every recipient the seam returned (the chats; My story is its own row).
+    public private(set) var recipients: [CameraSendRecipient] = []
+    public var query = ""
+    public var caption = ""
+    public private(set) var selection: Set<String> = []
+    public private(set) var myStorySelected = false
+    /// Whether the discard question is up.
+    public var isDiscardDialogPresented = false
+    /// How many times the discard question was raised (each close attempt asks once).
+    public private(set) var discardPrompts = 0
+    public private(set) var isSending = false
+
+    @ObservationIgnored private let seams: CameraSendSeams
+    @ObservationIgnored private let store: CameraCaptureStore
+    @ObservationIgnored private let onBack: @MainActor () -> Void
+    @ObservationIgnored private let onClose: @MainActor () -> Void
+    @ObservationIgnored private let onSend: @MainActor () -> Void
+    /// The send in flight after Send; tests await it.
+    @ObservationIgnored public private(set) var sendTask: Task<Void, Never>?
+
+    /// `onBack` returns to the camera (it discards the capture); `onClose` closes the camera sheet; `onSend` runs on
+    /// Send before the sheet closes and hands the capture to the send (`CameraModel.handOffReview`), so closing the
+    /// camera never deletes the file the send still reads, or keeps after a failed upload.
+    public init(
+        capture: CameraCapture,
+        seams: CameraSendSeams,
+        store: CameraCaptureStore,
+        onBack: @escaping @MainActor () -> Void,
+        onClose: @escaping @MainActor () -> Void,
+        onSend: @escaping @MainActor () -> Void
+    ) {
+        self.capture = capture
+        self.seams = seams
+        self.store = store
+        self.onBack = onBack
+        self.onClose = onClose
+        self.onSend = onSend
+    }
+
+    /// Reads the recipients once (a failed read lists none; My story stays).
+    public func start() async {
+        recipients = await (try? seams.recipients()) ?? []
+    }
+
+    // MARK: Rows
+
+    /// Whether My story matches the search.
+    public var showsMyStory: Bool {
+        CameraSendFilter.matches(CameraSendPresenter.myStoryTitle, query: query)
+    }
+
+    /// The chats matching the search, in order.
+    public var visibleRecipients: [CameraSendRecipient] {
+        CameraSendFilter.filter(recipients, query: query)
+    }
+
+    public func isSelected(_ recipient: CameraSendRecipient) -> Bool {
+        selection.contains(recipient.id)
+    }
+
+    public func toggle(_ recipient: CameraSendRecipient) {
+        if selection.contains(recipient.id) {
+            selection.remove(recipient.id)
+        } else {
+            selection.insert(recipient.id)
+        }
+    }
+
+    public func toggleMyStory() {
+        myStorySelected.toggle()
+    }
+
+    // MARK: Send
+
+    /// How many destinations are picked (each chat, plus My story).
+    public var pickedCount: Int {
+        selection.count + (myStorySelected ? 1 : 0)
+    }
+
+    public var sendLabel: String {
+        CameraSendPresenter.sendLabel(count: pickedCount)
+    }
+
+    public var canSend: Bool {
+        pickedCount > 0 && !isSending
+    }
+
+    /// Send: one request to the seam, then the sheet closes to the chat list at once. The capture's file is deleted
+    /// once the send finished (a failed chat shows its retry state in that conversation). A send that THREW — the one
+    /// upload failed, so every picked chat holds its message in the retry state — keeps the capture's file. Each
+    /// pending row retries from its own sealed copy of the stripped bytes, never this file; the kept file (`.complete`,
+    /// excluded from backup) is removed by the next camera session's close sweep or the launch purge
+    /// (`AppEnvironment.purgeLeftoverPlaintext`). A send whose My story post failed (`CameraSendResult.storyFailed`)
+    /// keeps the file the same way: the failed story post stores no row and is not retried automatically, so the kept
+    /// capture is never silently deleted with it. Until the send returns, the file is marked in flight
+    /// (`CameraCaptureStore.beginSending`), so no camera session's close sweep deletes it while the send reads it.
+    public func send() {
+        guard canSend else { return }
+        isSending = true
+        let trimmed = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        let request = CameraSendRequest(
+            capture: capture,
+            caption: trimmed.isEmpty ? nil : trimmed,
+            conversationIDs: recipients.map(\.id).filter(selection.contains),
+            myStory: myStorySelected
+        )
+        let seams = seams
+        let store = store
+        let capture = capture
+        // While the send reads the capture (a clip is sent from its file), no camera session's close deletes it.
+        store.beginSending(capture)
+        sendTask = Task.detached {
+            let result: CameraSendResult
+            do {
+                result = try await seams.send(request)
+            } catch {
+                store.endSending(capture)
+                return
+            }
+            store.endSending(capture)
+            guard !result.storyFailed else { return }
+            store.discard(capture)
+        }
+        onSend()
+        onClose()
+    }
+
+    // MARK: Back, close and discard
+
+    /// Back ("Retake"): returns to the camera without asking; the camera discards the capture.
+    public func back() {
+        isDiscardDialogPresented = false
+        onBack()
+    }
+
+    /// Close or a swipe down: asks once whether to discard. A second request while the question is up asks nothing
+    /// more.
+    public func requestClose() {
+        guard !isDiscardDialogPresented, !isSending else { return }
+        isDiscardDialogPresented = true
+        discardPrompts += 1
+    }
+
+    /// Keep editing: the question goes away and the review stays.
+    public func keepEditing() {
+        isDiscardDialogPresented = false
+    }
+
+    /// Discard: deletes the capture's file (off the main actor), then closes.
+    public func discard() async {
+        isDiscardDialogPresented = false
+        let store = store
+        let capture = capture
+        await Task.detached { store.discard(capture) }.value
+        onClose()
+    }
+}
+
+/// The Send to sheet's local search (MSGR-31.14-IOS), pure: a case- and diacritic-insensitive match on the title. It
+/// takes only the snapshot it is given, so it cannot reach the network.
+public enum CameraSendFilter {
+    public static func matches(_ title: String, query: String) -> Bool {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return true }
+        return title.range(of: needle, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+    }
+
+    public static func filter(_ recipients: [CameraSendRecipient], query: String) -> [CameraSendRecipient] {
+        recipients.filter { matches($0.title, query: query) }
+    }
+}

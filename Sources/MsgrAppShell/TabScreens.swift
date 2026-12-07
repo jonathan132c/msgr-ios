@@ -173,7 +173,8 @@ enum ChatsRoute: Hashable {
 }
 
 /// The camera sheet (MSGR-31.2-IOS): Close, a swipe down and Back-then-Close all end in `onDismiss`; however the sheet
-/// goes away, its disappearance closes the model too, which deletes any capture and stops the session.
+/// goes away, its disappearance closes the model too, which deletes any capture not handed to a send
+/// (`CameraModel.handOffReview`, MSGR-31.14-IOS) and stops the session.
 ///
 /// MSGR-31.12-IOS: a msgr chip's tap opens its screen over the camera (`CameraQRActions.destination`); a `.text`
 /// chip's Copy only copies. MSGR-11.218-IOS: `CameraQROpener` answers the tap; while it is answering, the chip (and
@@ -193,7 +194,8 @@ private struct CameraSheet: View {
             onOpenSettings: CameraWiring.openSettings,
             onQRChip: { opener.open($0, with: actions) },
             onQRCopy: { actions?.copy($0) },
-            qrOpening: opener.isOpening
+            qrOpening: opener.isOpening,
+            review: session.review
         )
         .onDisappear {
             Task { await session.model.close() }

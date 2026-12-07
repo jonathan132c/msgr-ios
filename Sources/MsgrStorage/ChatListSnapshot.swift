@@ -33,6 +33,26 @@ public struct ChatListQuery: Equatable, Sendable {
     }
 }
 
+/// The tick a chat-list row shows when this account sent the conversation's newest message (MSGR-31.14-IOS): a
+/// pending outgoing row (NULL status — still sending, or a failed send waiting for its retry) is `sending`, otherwise
+/// the stored `MessageStatus`.
+public enum ChatListTick: Equatable, Sendable {
+    case sending
+    case sent
+    case delivered
+    case read
+
+    /// The tick for an outgoing row with `status` (nil = pending).
+    public init(status: MessageStatus?) {
+        switch status {
+        case nil: self = .sending
+        case .sent: self = .sent
+        case .delivered: self = .delivered
+        case .read: self = .read
+        }
+    }
+}
+
 /// One conversation as the chat list needs it. Deliberately carries no recipient aci or number: a row can never show
 /// one because it never receives one.
 public struct ChatListEntry: Equatable, Sendable, Identifiable {
@@ -64,6 +84,9 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
     public let isMuted: Bool
     /// The peer is blocked (`conversations.blocked`, MSGR-5.7-IOS): the chat list never shows typing for it.
     public let isBlocked: Bool
+    /// The newest message's tick when this account sent it (MSGR-31.14-IOS); nil when it is incoming, a system row or
+    /// there is none.
+    public let outgoingTick: ChatListTick?
 
     public init(
         id: String,
@@ -79,8 +102,10 @@ public struct ChatListEntry: Equatable, Sendable, Identifiable {
         isVerified: Bool = false,
         avatar: Data? = nil,
         isMuted: Bool = false,
-        isBlocked: Bool = false
+        isBlocked: Bool = false,
+        outgoingTick: ChatListTick? = nil
     ) {
+        self.outgoingTick = outgoingTick
         self.avatar = avatar
         self.isMuted = isMuted
         self.isBlocked = isBlocked

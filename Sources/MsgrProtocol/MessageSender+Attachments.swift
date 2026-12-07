@@ -115,8 +115,28 @@ extension MessageSender {
         key: Data,
         nonce: Data
     ) async throws(MessageSendFailure) -> Upload {
+        let sealed = try sealCapped(content, to: outbox, key: key, nonce: nonce)
+        let target = try await uploadSealed(sealed, from: outbox)
+        return Upload(target: target, sealed: sealed)
+    }
+
+    /// Seals `content` into `outbox` and checks the sealed size against the cap — no request yet.
+    func sealCapped(
+        _ content: OutgoingAttachmentSource.Content,
+        to outbox: URL,
+        key: Data,
+        nonce: Data
+    ) throws(MessageSendFailure) -> SealedAttachment {
         let sealed = try seal(content, to: outbox, key: key, nonce: nonce)
         guard sealed.ciphertextSize <= AttachmentLimits.maxCiphertextBytes else { throw .attachmentTooLarge }
+        return sealed
+    }
+
+    /// The network half of `upload`: asks for an upload URL for exactly the sealed length and PUTs `outbox` there.
+    func uploadSealed(
+        _ sealed: SealedAttachment,
+        from outbox: URL
+    ) async throws(MessageSendFailure) -> AttachmentUploadTarget {
         let target: AttachmentUploadTarget
         do throws(MsgrAPIError) {
             target = try await client.requestAttachmentUpload(contentLength: sealed.ciphertextSize)
@@ -128,7 +148,7 @@ extension MessageSender {
         } catch {
             throw .attachmentUploadFailed
         }
-        return Upload(target: target, sealed: sealed)
+        return target
     }
 
     /// The sender's row for `file`: no transport key is kept; a view-once original is `consumed` (never kept), any

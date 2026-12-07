@@ -13,14 +13,52 @@ public struct CameraCapture: Equatable, Sendable {
 
     /// The capture's file inside `CameraCaptureStore.directory`.
     public let fileURL: URL
-    /// The captured image's bytes (empty for a clip).
+    /// The captured image's bytes (empty for a clip recorded by MSGR-31.4-IOS, which stays on disk only).
     public let data: Data
+    /// A photo, or a clip (MSGR-31.14-IOS: the review plays a clip muted in a loop and asks "Discard video?").
     public let kind: Kind
 
     public init(fileURL: URL, data: Data, kind: Kind = .photo) {
         self.fileURL = fileURL
         self.data = data
         self.kind = kind
+    }
+}
+
+public extension CameraCapture.Kind {
+    /// The capture's kind without a clip's length (MSGR-31.14-IOS's review and send words).
+    var media: CameraCaptureKind {
+        switch self {
+        case .photo: .photo
+        case .video: .video
+        }
+    }
+
+    /// The content type the send path declares for it.
+    var contentType: String {
+        media.contentType
+    }
+}
+
+/// What a capture is, without a clip's length (MSGR-31.14-IOS).
+public enum CameraCaptureKind: String, Sendable {
+    case photo
+    case video
+
+    /// The content type the send path declares for it (the photo is re-encoded as a JPEG whatever it was).
+    public var contentType: String {
+        switch self {
+        case .photo: "image/jpeg"
+        case .video: "video/quicktime"
+        }
+    }
+
+    /// The stored kind a capture written as this is (a scripted DEBUG clip has no measured length).
+    var capture: CameraCapture.Kind {
+        switch self {
+        case .photo: .photo
+        case .video: .video(seconds: 0)
+        }
     }
 }
 
@@ -64,7 +102,7 @@ public final class CameraCaptureStore: Sendable {
 
     /// Writes `data` as a new protected file and returns the capture. The directory is created (and protected) first,
     /// and the file is protected before this returns; any failure deletes what was written and throws.
-    public func write(_ data: Data) throws -> CameraCapture {
+    public func write(_ data: Data, kind: CameraCaptureKind = .photo) throws -> CameraCapture {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try protect(directory)
         let url = directory.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
@@ -79,7 +117,7 @@ public final class CameraCaptureStore: Sendable {
             try? FileManager.default.removeItem(at: url)
             throw error
         }
-        return CameraCapture(fileURL: url, data: data)
+        return CameraCapture(fileURL: url, data: data, kind: kind.capture)
     }
 
     /// Names the file a clip is recorded into (MSGR-31.4-IOS): a fresh `.mov` in the protected directory, which is
@@ -115,10 +153,30 @@ public final class CameraCaptureStore: Sendable {
         try? FileManager.default.removeItem(at: capture.fileURL)
     }
 
-    /// Deletes every capture in the directory (the sheet closing).
-    public func discardAll() {
-        Self.purge(in: directory.deletingLastPathComponent())
+    /// Deletes every capture in the directory (the sheet closing) except the `kept` ones — the captures this session
+    /// handed to a send (MSGR-31.14-IOS), which the send deletes once it finished and keeps when its upload failed —
+    /// and except any capture a send is still reading (`beginSending`), whichever session's store handed it off: every
+    /// session's store shares the one `msgr-camera` directory, and a clip is sent from its file.
+    public func discardAll(keeping kept: Set<URL> = []) {
+        let keptNames = Set(kept.map(\.lastPathComponent))
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !keptNames.contains(file.lastPathComponent) && !Self.sending.contains(file) {
+            try? FileManager.default.removeItem(at: file)
+        }
     }
+
+    /// Marks `capture` as read by a send in flight: no store's `discardAll` deletes it until `endSending`.
+    public func beginSending(_ capture: CameraCapture) {
+        Self.sending.insert(capture.fileURL)
+    }
+
+    /// The send reading `capture` returned (finished or failed); a later close sweep may delete it again.
+    public func endSending(_ capture: CameraCapture) {
+        Self.sending.remove(capture.fileURL)
+    }
+
+    /// The process-wide set of capture files a send is still reading.
+    private static let sending = SendingCaptures()
 
     /// Deletes the whole capture directory under `base`. Never throws — a missing directory is already clean, and
     /// what cannot be deleted is tried again next launch. Call only when no camera is open (the cold launch).
@@ -132,5 +190,31 @@ public final class CameraCaptureStore: Sendable {
         values.isExcludedFromBackup = true
         var target = url
         try target.setResourceValues(values)
+    }
+}
+
+/// The capture files sends in flight are reading, shared by every `CameraCaptureStore` of the process.
+private final class SendingCaptures: @unchecked Sendable {
+    private let lock = NSLock()
+    private var paths: [String: Int] = [:]
+
+    func insert(_ url: URL) {
+        lock.withLock { paths[Self.key(url), default: 0] += 1 }
+    }
+
+    func remove(_ url: URL) {
+        lock.withLock {
+            let key = Self.key(url)
+            let count = (paths[key] ?? 0) - 1
+            paths[key] = count > 0 ? count : nil
+        }
+    }
+
+    func contains(_ url: URL) -> Bool {
+        lock.withLock { paths[Self.key(url)] != nil }
+    }
+
+    private static func key(_ url: URL) -> String {
+        url.standardizedFileURL.resolvingSymlinksInPath().path
     }
 }

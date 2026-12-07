@@ -263,7 +263,8 @@ public final class ConversationStore: Sendable {
             SELECT * FROM (
                 SELECT x.*, latest.body AS latest_body, a.content_type AS latest_content_type,
                     a.duration_ms AS latest_duration_ms, a.view_once AS latest_view_once,
-                    a.file_name AS latest_file_name
+                    a.file_name AS latest_file_name, latest.direction AS latest_direction,
+                    latest.kind AS latest_kind, latest.status AS latest_status
                 FROM (
                     SELECT c.id, c.kind, c.title, c.unread_count, c.pinned, c.folder, c.last_message_at, c.draft,
                         COALESCE(c.muted, 0) AS muted, COALESCE(c.blocked, 0) AS blocked,
@@ -298,7 +299,8 @@ public final class ConversationStore: Sendable {
                 isVerified: row["is_verified"],
                 avatar: avatars.resolve(db, row),
                 isMuted: row["muted"],
-                isBlocked: row["blocked"]
+                isBlocked: row["blocked"],
+                outgoingTick: outgoingTick(row)
             )
         }
     }
@@ -354,6 +356,16 @@ extension ConversationStore {
 
     static func milliseconds(_ date: Date) -> Int64 {
         Int64((date.timeIntervalSince1970 * 1000).rounded())
+    }
+
+    /// The latest message's tick (MSGR-31.14-IOS): only for an outgoing, non-system message; an unknown stored status
+    /// reads as still sending, never as delivered.
+    static func outgoingTick(_ row: Row) -> ChatListTick? {
+        let direction: String? = row["latest_direction"]
+        let kind: String? = row["latest_kind"]
+        guard direction == MessageDirection.outgoing.rawValue, kind != MessageKind.system.rawValue else { return nil }
+        let status: String? = row["latest_status"]
+        return ChatListTick(status: status.flatMap(MessageStatus.init(rawValue:)))
     }
 
     /// The latest message's first file as the chat list summarizes it (MSGR-5.5-IOS), or nil without one.

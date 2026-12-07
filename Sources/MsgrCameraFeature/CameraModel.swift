@@ -54,6 +54,9 @@ public final class CameraModel {
     @ObservationIgnored private let settings: (any CameraSettingsStoring)?
     @ObservationIgnored let store: CameraCaptureStore
     @ObservationIgnored let sleep: @Sendable (Duration) async -> Void
+    /// What a Photo-mode shutter capture is written as: a photo, unless a DEBUG fixture scripts a clip
+    /// (MSGR-31.14-IOS).
+    @ObservationIgnored let captureKind: CameraCaptureKind
     /// MSGR-31.4-IOS: the microphone permission, the recording clock (one call per `CameraRecording.tick`), the live
     /// region's announcer, and where the interruptions that stop a clip are posted.
     @ObservationIgnored let microphone: any MicrophoneAuthorizing
@@ -89,6 +92,8 @@ public final class CameraModel {
     /// Bumped by every open and close, so an `open()` resuming after a close (or a reopen) configures nothing.
     @ObservationIgnored private(set) var session = 0
     @ObservationIgnored var isWriting = false
+    /// The capture files handed to a send (`handOffReview`); closing the sheet never deletes them.
+    @ObservationIgnored private var handedOff: Set<URL> = []
 
     /// MSGR-31.12-IOS: the chip for the last QR code the session decoded, or nil (CameraModel+QR.swift).
     public internal(set) var qrChip: CameraQRChip?
@@ -122,9 +127,11 @@ public final class CameraModel {
         tick: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
         announce: @escaping @MainActor (String) -> Void = CameraModel.postAnnouncement,
         notifications: NotificationCenter = .default,
-        interruptionNames: [Notification.Name] = CameraModel.interruptionNotifications
+        interruptionNames: [Notification.Name] = CameraModel.interruptionNotifications,
+        captureKind: CameraCaptureKind = .photo
     ) {
         self.capture = capture
+        self.captureKind = captureKind
         self.authorization = authorization
         self.settings = settings
         self.store = store
@@ -197,12 +204,20 @@ public final class CameraModel {
             await capture.stop()
         }
         let store = store
+        let kept = handedOff
         await Task.detached {
-            if let discarded {
+            if let discarded, !kept.contains(discarded.fileURL) {
                 store.discard(discarded)
             }
-            store.discardAll()
+            store.discardAll(keeping: kept)
         }.value
+    }
+
+    /// Send (MSGR-31.14-IOS): the capture under review now belongs to the send, which deletes its file once the send
+    /// finished and keeps it when the upload failed — so the close that follows Send never deletes it.
+    public func handOffReview() {
+        guard let review else { return }
+        handedOff.insert(review.fileURL)
     }
 
     // MARK: Controls

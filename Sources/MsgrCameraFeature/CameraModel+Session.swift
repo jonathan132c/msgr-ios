@@ -12,7 +12,8 @@ extension CameraModel {
         defer { isWriting = false }
         let token = session
         let store = store
-        let written = try await Task.detached { try store.write(bytes) }.value
+        let kind = captureKind
+        let written = try await Task.detached { try store.write(bytes, kind: kind) }.value
         guard isCurrent(token) else {
             await Task.detached { store.discard(written) }.value
             return

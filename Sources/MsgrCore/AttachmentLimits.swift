@@ -15,6 +15,15 @@ public enum AttachmentLimits {
     public static let tagSize = 16
     /// The long edge every sent image is downscaled to (standard quality).
     public static let maxImagePixel = 2048
+    /// The standard video size (MSGR-5.5-IOS, applied to camera sends by MSGR-31.14-IOS): a clip is fitted within
+    /// 1280 × 720 on its long / short edge, orientation kept; a smaller clip keeps its size.
+    public static let maxVideoLongEdge = 1280
+    public static let maxVideoShortEdge = 720
+
+    /// Whether a clip of `width` × `height` (as displayed) exceeds the standard video size.
+    public static func exceedsStandardVideoSize(width: Double, height: Double) -> Bool {
+        max(width, height) > Double(maxVideoLongEdge) || min(width, height) > Double(maxVideoShortEdge)
+    }
 
     /// How many chunks `plaintextCount` bytes seal into: at least one (an empty input is one empty final chunk).
     public static func chunkCount(plaintextCount: Int64) -> Int64 {

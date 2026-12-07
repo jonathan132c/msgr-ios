@@ -6,8 +6,9 @@ import SwiftUI
 
 /// MSGR-31.2-IOS's placeholder review: the capture filling the dark stage with Back (discard, back to the camera) and
 /// Close — a photo, or (MSGR-31.4-IOS) a recorded clip's row with its length. It is the sensitive `.cameraReview`
-/// screen (the unsent capture). MSGR-31.6-IOS replaces it through
-/// `CameraScreenView`'s `review` slot, so the camera screen itself needs no rework.
+/// screen (the unsent capture). The shell replaces it with MSGR-31.14-IOS's review-and-send screen
+/// (`CameraScreenView.sendReview(seams:)`) through `CameraScreenView`'s `review` slot; it stays only as the slot's
+/// default for a host without send seams.
 public struct CameraReviewView: View {
     private let capture: CameraCapture
     private let onBack: @MainActor () -> Void

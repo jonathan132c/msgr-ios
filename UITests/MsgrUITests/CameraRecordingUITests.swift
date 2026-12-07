@@ -32,7 +32,8 @@ final class CameraRecordingUITests: XCTestCase {
 
         let clip = CameraUITests.element("camera-review-video", in: app)
         XCTAssertTrue(clip.waitForExistence(timeout: UIWait.standard), "the second tap did not open review with a clip")
-        XCTAssertEqual(clip.label, "Recorded video")
+        // MSGR-31.14-IOS: review is the review-and-send screen, which labels the clip "Captured video".
+        XCTAssertEqual(clip.label, "Captured video")
         XCTAssertFalse(CameraUITests.element("camera-review-image", in: app).exists, "review showed a photo")
     }
 
