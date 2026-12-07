@@ -2579,3 +2579,43 @@ decodes a printed / on-screen code and that the reader survives Flip and a warm 
 | Date / operator / device + iOS version | |
 | Build (commit SHA) | |
 | Steps 2–5 observed as expected (yes / no + note) | |
+
+## MSGR-27.19-IOS — New-message Cancel button renders on one line
+
+**Status: PENDING.** AC1 is observed on the iOS New message screen itself; this attended pass records that observation.
+A blank field means not observed, never passed.
+
+What is automated: SheetToolbarButtonLayoutTests offers every sheet toolbar title (Cancel, Create, Save through
+`SheetToolbarButton`, and Find through the shared `SheetToolbarLabel`) the toolbar's narrow 44 pt width at 17 pt and
+28 pt and asserts it lays out at exactly its unconstrained single-line size — a wrapped or hyphenated title is taller, a
+truncated one narrower — while the 44 pt minimum hit target still holds. It runs in `swift test`, so in `make gate`.
+What only this check shows: the width the real iOS toolbar proposes on a device.
+
+**Actions**
+
+1. On an iPhone (or simulator) running iOS 17+ with a build of this commit and a registered account, open the **Chats**
+   tab and tap **New message** (the compose button, `chats-new-message`) to present the New message sheet.
+2. Look at the toolbar's **Cancel** (top leading) and **Find** (top trailing).
+3. Tap **Cancel**: the sheet closes.
+4. Settings → Accessibility → Display & Text Size → Larger Text: turn on Larger Accessibility Sizes and drag to the
+   largest size. Return to msgr and repeat steps 1–2.
+5. Back at the default text size, open Chats → Edit folders → **Create folder** (and a folder's Edit sheet) and look at
+   its **Cancel** and **Create** / **Save**.
+
+**Expected observation**
+
+- Steps 2 and 4: the full word "Cancel" on ONE line — no hyphen, no second line ("Can-" / "cel"), no ellipsis; "Find" is
+  whole on one line beside it, and the two do not overlap.
+- Step 3: Cancel stays tappable across the whole word and dismisses the sheet.
+- Step 5: Cancel, Create and Save are each whole on one line.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 2: Cancel and Find whole on one line at the default size | |
+| Step 3: Cancel dismisses the sheet | |
+| Step 4: Cancel and Find whole on one line at the largest size | |
+| Step 5: New folder sheet's Cancel / Create / Save on one line | |
