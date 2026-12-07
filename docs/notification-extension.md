@@ -5,7 +5,7 @@
 | | Before | Now |
 |---|---|---|
 | Keychain accessibility (dbKey, identityKeyPair, registrationId, deviceCredential) | `kSecAttrAccessibleWhenUnlockedThisDeviceOnly` | `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` |
-| Keychain access group (the same four items) | the app's default (its application identifier) | `C7NXXNYHK8.com.jonathanecole.msgr.shared`, shared by app + extension |
+| Keychain access group (the same four items) | the app's default (its application identifier) | `C7NXKNYHK8.com.jonathanecole.msgr.shared`, shared by app + extension |
 | Secure-backup items (backupId, backupAuthKey, backupArchiveKey, backupEnrollmentPending) | WhenUnlockedThisDeviceOnly, app's default group | unchanged: WhenUnlockedThisDeviceOnly, app's default group, never migrated, unreadable by the extension |
 | Database, attachments | Application Support | App Group `group.com.jonathanecole.msgr` container |
 | SQLite journal | rollback journal, one process | WAL + `busy_timeout`, two processes |
@@ -297,7 +297,7 @@ generic alert shows. Its real headroom is only measurable on a device (the MSGR-
 ## Human steps signing cannot do
 
 Both App IDs (`com.jonathanecole.msgr`, `com.jonathanecole.msgr.NotificationService`) and the App Group are registered
-on team C7NXXNYHK8 with App Groups enabled (2026-11-03); the TestFlight archive's automatic signing
+on team C7NXKNYHK8 with App Groups enabled (2026-11-03); the TestFlight archive's automatic signing
 (`-allowProvisioningUpdates`) mints the extension's profile. If the archive reports a missing capability for
 `keychain-access-groups` or the App Group on either App ID, enabling it in the Apple Developer portal is a human step.
 
