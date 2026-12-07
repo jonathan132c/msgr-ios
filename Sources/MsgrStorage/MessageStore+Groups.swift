@@ -4,19 +4,45 @@ import MsgrCore
 
 /// Groups (MSGR-6.3-IOS) inside `MessageStore.apply`'s one transaction: group texts and incoming group keys.
 extension MessageStore {
-    /// SQL for an incoming group text's sender name (the conversation screen's bubble label): the sender's direct
-    /// conversation title, else the roster's display name, else "Unknown"; NULL outside groups and on outgoing or
-    /// system
-    /// rows. Never an aci.
+    /// SQL columns for an incoming group text's sender-name SOURCES (the conversation screen's bubble label,
+    /// MSGR-6.10-IOS): `group_sender` (1 on an incoming group text, else 0), the sender's peer_profiles fields
+    /// (through `groupSenderProfileJoinSQL`) and `sender_fallback_name` (the direct conversation's title, else the
+    /// roster's display name). `groupSenderName(_:)` resolves them exactly as `GroupStore.memberName` does — the chain
+    /// is never spelled in SQL (`DisplayNameRule`). Read at snapshot time, so the live observation tracks
+    /// peer_profiles and a name learned later renames the bubble. Never an aci.
     static let groupSenderNameSQL = """
-    CASE WHEN c.kind = 'group' AND m.direction = 'incoming' AND m.kind = 'text' THEN COALESCE(
-        (SELECT NULLIF(TRIM(d.title), '') FROM conversations d
-         WHERE d.kind = 'direct' AND d.recipient_aci = m.sender_aci),
-        (SELECT NULLIF(TRIM(gm.display_name), '') FROM group_members gm JOIN groups g ON g.id = gm.group_id
-         WHERE g.conversation_id = c.id AND gm.aci = m.sender_aci),
-        'Unknown'
-    ) END
+    CASE WHEN c.kind = 'group' AND m.direction = 'incoming' AND m.kind = 'text' THEN 1 ELSE 0 END AS group_sender,
+        sp.nickname AS sender_nickname, sp.name AS sender_profile_name, sp.username AS sender_username,
+        sp.contact_name AS sender_contact_name,
+        CASE WHEN c.kind = 'group' AND m.direction = 'incoming' AND m.kind = 'text' THEN COALESCE(
+            (SELECT NULLIF(TRIM(d.title), '') FROM conversations d
+             WHERE d.kind = 'direct' AND d.recipient_aci = m.sender_aci),
+            (SELECT NULLIF(TRIM(gm.display_name), '') FROM group_members gm JOIN groups g ON g.id = gm.group_id
+             WHERE g.conversation_id = c.id AND gm.aci = m.sender_aci)
+        ) END AS sender_fallback_name
     """
+
+    /// The join `groupSenderNameSQL`'s `sp` columns read: the sender's peer_profiles row (keyed by the lowercased
+    /// aci, at most one), only for an incoming group text.
+    static let groupSenderProfileJoinSQL = """
+    LEFT JOIN peer_profiles sp ON c.kind = 'group' AND m.direction = 'incoming' AND m.kind = 'text'
+        AND sp.aci = LOWER(m.sender_aci)
+    """
+
+    /// A snapshot row's group sender name: `DisplayNameRule` over the sender's peer_profiles fields, else the direct
+    /// title / roster name, else "Unknown" — the order of `GroupStore.memberName`, so a bubble and Group info always
+    /// agree. nil outside an incoming group text.
+    static func groupSenderName(_ row: Row) -> String? {
+        let isGroupSender: Bool = row["group_sender"]
+        guard isGroupSender else { return nil }
+        let fallback: String? = row["sender_fallback_name"]
+        return DisplayNameRule.resolve(
+            nickname: row["sender_nickname"],
+            profileName: row["sender_profile_name"],
+            username: row["sender_username"],
+            deviceContactName: row["sender_contact_name"]
+        ) ?? fallback ?? "Unknown"
+    }
 
     /// `apply`'s group kinds (a group text, a group key, a processed sender key); `.ignored` for any other content.
     static func applyGroupContent(
