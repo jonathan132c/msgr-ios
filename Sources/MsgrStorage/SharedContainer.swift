@@ -7,7 +7,7 @@ import Foundation
 /// Invariant: `url()` never falls back to another directory. An unentitled or mis-signed build has no container, and
 /// a silent fallback would split the store between two places; it throws `.sharedContainerUnavailable` instead.
 public enum SharedContainer {
-    /// The App Group both targets carry in `com.apple.security.application-groups` (registered on team C7NXXNYHK8).
+    /// The App Group both targets carry in `com.apple.security.application-groups` (registered on team C7NXKNYHK8).
     public static let appGroupIdentifier = "group.com.jonathanecole.msgr"
 
     /// The attachment store's directory name under the container.

@@ -22,10 +22,10 @@ public struct MsgrKeychain: KeychainStoring, KeychainAccessibilityMigrating {
     public static let defaultService = "com.jonathanecole.msgr"
 
     /// MSGR-4.21-IOS: the keychain access group the app and its Notification Service Extension share — the
-    /// `keychain-access-groups` entry `$(AppIdentifierPrefix)com.jonathanecole.msgr.shared` on team C7NXXNYHK8. It is
+    /// `keychain-access-groups` entry `$(AppIdentifierPrefix)com.jonathanecole.msgr.shared` on team C7NXKNYHK8. It is
     /// NOT the app's default group (`$(AppIdentifierPrefix)com.jonathanecole.msgr`, listed first by the app only), so
     /// an item that names no group — every app-only item — stays out of the extension's reach.
-    public static let sharedAccessGroup = "C7NXXNYHK8.com.jonathanecole.msgr.shared"
+    public static let sharedAccessGroup = "C7NXKNYHK8.com.jonathanecole.msgr.shared"
 
     /// The class of the items the extension needs (`KeychainItem.isSharedWithExtension`).
     public static let sharedAccessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String

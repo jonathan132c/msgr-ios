@@ -71,7 +71,7 @@ final class KeychainAccessibilityMigrationTests: XCTestCase {
             kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String
         )
         XCTAssertEqual(
-            attributes[kSecAttrAccessGroup as String] as? String, "C7NXXNYHK8.com.jonathanecole.msgr.shared"
+            attributes[kSecAttrAccessGroup as String] as? String, "C7NXKNYHK8.com.jonathanecole.msgr.shared"
         )
         XCTAssertNil(attributes[kSecValueData as String], "the migration never rewrites an item's bytes")
         XCTAssertEqual(attributes.count, 2)

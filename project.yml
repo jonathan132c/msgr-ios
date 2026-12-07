@@ -61,7 +61,7 @@ targets:
     # keychain access group the app SHARES with the extension, `.shared` (the dbKey and identity material it decrypts
     # with). The app's own group comes FIRST, so it stays the app's default: the secure-backup keys (and any item that
     # names no group) live there, out of the extension's reach. Both App IDs (com.jonathanecole.msgr,
-    # com.jonathanecole.msgr.NotificationService) have App Groups enabled with this group on team C7NXXNYHK8;
+    # com.jonathanecole.msgr.NotificationService) have App Groups enabled with this group on team C7NXKNYHK8;
     # scripts/check_extension_plist.sh asserts the entitlements on both targets.
     entitlements:
       path: App/Msgr.entitlements
@@ -247,7 +247,7 @@ targets:
   # rows); the app places it into that conversation's composer and sends it through its existing encrypted path. Its
   # only source is the thin principal-class shim in ShareExtension/; every behaviour is the MsgrShareExtension package
   # library (swift test-covered). It links no MsgrAppShell or WebRTC (an extension's memory is small) and transmits
-  # nothing. The App ID com.jonathanecole.msgr.ShareExtension needs App Groups with this group on team C7NXXNYHK8 (the
+  # nothing. The App ID com.jonathanecole.msgr.ShareExtension needs App Groups with this group on team C7NXKNYHK8 (the
   # TestFlight archive's -allowProvisioningUpdates mints its profile). Info.plist and entitlements are generated and
   # gitignored; scripts/check_extension_plist.sh asserts them.
   ShareExtension:
