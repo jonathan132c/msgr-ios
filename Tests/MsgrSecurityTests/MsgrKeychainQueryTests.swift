@@ -39,7 +39,7 @@ final class MsgrKeychainQueryTests: XCTestCase {
         let shared = MsgrKeychain.addAttributes(
             service: "svc", account: account, data: data, accessGroup: MsgrKeychain.sharedAccessGroup
         )
-        XCTAssertEqual(shared[kSecAttrAccessGroup as String] as? String, "C7NXXNYHK8.com.jonathanecole.msgr.shared")
+        XCTAssertEqual(shared[kSecAttrAccessGroup as String] as? String, "C7NXKNYHK8.com.jonathanecole.msgr.shared")
         let local = MsgrKeychain.addAttributes(service: "svc", account: account, data: data)
         XCTAssertNil(local[kSecAttrAccessGroup as String])
         XCTAssertNil(MsgrKeychain.baseQuery(service: "svc", account: "acct")[kSecAttrAccessGroup as String])
