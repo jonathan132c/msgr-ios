@@ -8,7 +8,7 @@ extension CameraWiring {
     /// MSGR-31.14-IOS: the review's seams for the registered account of this launch's environment. The account is
     /// read (its Keychain items) only when Send first builds the sender — never when the camera opens.
     static func sendSeams(environment: AppEnvironment = .launch) -> CameraSendSeams {
-        environment.makeCameraSendSeams {
+        environment.makeCameraSendSeams(hdDefaults: environment.hdDefaultMemo) {
             if case let .registered(registered) = environment.launchState() {
                 return registered
             }
@@ -24,8 +24,12 @@ extension AppEnvironment {
     /// story sends' construction) and its `sendCaptureToMany` — the single capture send pipeline. `credential` is
     /// called only when Send first builds that sender, never when the review opens. A DEBUG UI-test launch lists the
     /// seeded chats the same way but never sends (no network); without a credential Send throws.
+    ///
+    /// MSGR-31.6-IOS: HD starts at `hdDefaults`' cached server default (`CameraHDDefault.resolve`: off with none), and
+    /// the request's `hd` reaches `sendCaptureToMany`.
     func makeCameraSendSeams(
         client: MsgrClient? = nil,
+        hdDefaults: any HDDefaultStoring,
         credential: @escaping @MainActor @Sendable () -> DeviceCredential?
     ) -> CameraSendSeams {
         let database = database
@@ -40,7 +44,8 @@ extension AppEnvironment {
                     groups: GroupStore(database: database.database())
                 )
             },
-            send: { request in try await sender.send(request) }
+            send: { request in try await sender.send(request) },
+            hdDefault: { CameraHDDefault.resolve(hdDefaults) }
         )
     }
 
@@ -73,8 +78,9 @@ enum CameraSendFailure: Error, Equatable {
 
 /// The review's Send over ONE lazily built `MessageSender` (MSGR-31.14-IOS): the capture (a photo's bytes from
 /// memory, a clip from its file, which `CameraSendModel` marks in flight with `CameraCaptureStore.beginSending`, so
-/// no camera session's close deletes it before this send returns) goes to `sendCaptureToMany`: strip, one
-/// upload, one message per picked chat, My story through the story send path. Nothing here logs: no capture byte,
+/// no camera session's close deletes it before this send returns) goes to `sendCaptureToMany`: strip (at the original
+/// resolution when the review's HD is on), one upload, one message per picked chat, My story through the story send
+/// path. Nothing here logs: no capture byte,
 /// caption or recipient ever reaches a log or analytics sink.
 actor CameraCaptureSender {
     private let resolve: (@Sendable () async throws -> MessageSender)?
@@ -102,6 +108,7 @@ actor CameraCaptureSender {
             caption: request.caption,
             conversationIDs: request.conversationIDs,
             myStory: request.myStory,
+            hd: request.hd,
             groups: makeGroups()
         )
         return CameraSendResult(storyFailed: outcome.storyFailed)

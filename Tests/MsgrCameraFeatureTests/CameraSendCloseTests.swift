@@ -47,7 +47,8 @@ final class CameraSendCloseTests: XCTestCase {
                         throw CameraCaptureError.unavailable
                     }
                     return CameraSendResult()
-                }
+                },
+                hdDefault: { false }
             ),
             store: store,
             onBack: { camera.backFromReview() },

@@ -51,7 +51,7 @@ final class CameraSendWiringTests: XCTestCase {
     func testRecipientsAreTheAcceptedUnblockedChatsWithoutAnAci() async throws {
         let (shell, ids) = try shell()
         defer { shell.remove() }
-        let seams = shell.environment.makeCameraSendSeams { nil }
+        let seams = shell.environment.makeCameraSendSeams(hdDefaults: MemoryHDDefaultMemo()) { nil }
 
         let recipients = try await seams.recipients()
 
@@ -81,13 +81,17 @@ final class CameraSendWiringTests: XCTestCase {
         )
         shell.fixture.server.on("PUT /objects/\(objectID)", RouteResponse(status: 200, body: Data()))
         let credential = shell.fixture.credential
-        let seams = shell.environment.makeCameraSendSeams(client: shell.fixture.server.client) { credential }
+        let seams = shell.environment.makeCameraSendSeams(
+            client: shell.fixture.server.client, hdDefaults: MemoryHDDefaultMemo()
+        ) { credential }
         let base = shell.fixture.directory.appendingPathComponent("camera", isDirectory: true)
         let capture = try CameraCaptureStore(base: base).write(UITestCameraFixture.photo)
         let mara = try XCTUnwrap(ids["mara"])
 
         let result = try await seams.send(
-            CameraSendRequest(capture: capture, caption: "hi", conversationIDs: [mara], myStory: false, viewOnce: false)
+            CameraSendRequest(
+                capture: capture, caption: "hi", conversationIDs: [mara], myStory: false, viewOnce: false, hd: false
+            )
         )
 
         XCTAssertFalse(result.storyFailed)
@@ -116,12 +120,16 @@ final class CameraSendWiringTests: XCTestCase {
         )
         shell.fixture.server.on("PUT /objects/\(objectID)", RouteResponse(status: 200, body: Data()))
         let credential = shell.fixture.credential
-        let seams = shell.environment.makeCameraSendSeams(client: shell.fixture.server.client) { credential }
+        let seams = shell.environment.makeCameraSendSeams(
+            client: shell.fixture.server.client, hdDefaults: MemoryHDDefaultMemo()
+        ) { credential }
         let base = shell.fixture.directory.appendingPathComponent("camera", isDirectory: true)
         let store = CameraCaptureStore(base: base)
         let capture = try store.write(UITestCameraFixture.photo)
         let result = try await seams.send(
-            CameraSendRequest(capture: capture, caption: nil, conversationIDs: [], myStory: true, viewOnce: false)
+            CameraSendRequest(
+                capture: capture, caption: nil, conversationIDs: [], myStory: true, viewOnce: false, hd: false
+            )
         )
         XCTAssertTrue(result.storyFailed, "the seam dropped the failed My story post")
         let model = CameraSendModel(
@@ -146,7 +154,7 @@ final class CameraSendWiringTests: XCTestCase {
         let (shell, _) = try shell()
         defer { shell.remove() }
         let reads = CredentialReads()
-        let seams = shell.environment.makeCameraSendSeams { reads.read() }
+        let seams = shell.environment.makeCameraSendSeams(hdDefaults: MemoryHDDefaultMemo()) { reads.read() }
 
         _ = try await seams.recipients()
         XCTAssertEqual(reads.count, 0, "opening the review read the account")
@@ -155,7 +163,7 @@ final class CameraSendWiringTests: XCTestCase {
         do {
             _ = try await seams.send(
                 CameraSendRequest(
-                    capture: capture, caption: nil, conversationIDs: ["x"], myStory: false, viewOnce: false
+                    capture: capture, caption: nil, conversationIDs: ["x"], myStory: false, viewOnce: false, hd: false
                 )
             )
             XCTFail("a send went out without an account")
@@ -174,7 +182,7 @@ final class CameraSendWiringTests: XCTestCase {
         do {
             _ = try await sender.send(
                 CameraSendRequest(
-                    capture: capture, caption: nil, conversationIDs: ["x"], myStory: false, viewOnce: false
+                    capture: capture, caption: nil, conversationIDs: ["x"], myStory: false, viewOnce: false, hd: false
                 )
             )
             XCTFail("a send went out without an account")

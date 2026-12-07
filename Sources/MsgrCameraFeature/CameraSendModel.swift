@@ -10,6 +10,7 @@ import Observation
 /// - Back (`back()`) returns to the camera WITHOUT a dialog; Close or a swipe down (`requestClose()`) asks "Discard
 ///   photo?" / "Discard video?" once per close attempt; Discard deletes the capture's file, then closes.
 /// - View once (MSGR-31.15-IOS) rides the same request: while it is on, My story cannot be picked and is never sent.
+/// - HD (MSGR-31.6-IOS) rides it too: it starts at the seam's server default and a tap overrides it for this send.
 /// - Send hands ONE `CameraSendRequest` to the seam (the shell's single send pipeline) and closes at once; the
 ///   capture's file is deleted once the send finished. Nothing here logs; nothing is ever written to the photo
 ///   library.
@@ -31,6 +32,9 @@ public final class CameraSendModel {
     public private(set) var myStorySelected = false
     /// View once (MSGR-31.15-IOS): the recipient can open the capture once, then it is gone. Off on open.
     public private(set) var viewOnce = false
+    /// HD (MSGR-31.6-IOS): the original resolution is sent. Starts at the seam's `hdDefault()`; a tap changes it for
+    /// THIS capture's send only — the next review (a new model) starts at the default again.
+    public private(set) var hd: Bool
     /// Whether the discard question is up.
     public var isDiscardDialogPresented = false
     /// How many times the discard question was raised (each close attempt asks once).
@@ -62,6 +66,7 @@ public final class CameraSendModel {
         self.onBack = onBack
         self.onClose = onClose
         self.onSend = onSend
+        hd = seams.hdDefault()
     }
 
     /// Reads the recipients once. A failed read lists none and sets `recipientsFailed` (My story stays usable), so it
@@ -137,6 +142,11 @@ public final class CameraSendModel {
         viewOnce.toggle()
     }
 
+    /// The HD option (`camera-send-hd`): this send only; nothing is stored.
+    public func toggleHD() {
+        hd.toggle()
+    }
+
     // MARK: Send
 
     /// How many destinations are picked (each chat, plus My story while it is available).
@@ -170,7 +180,8 @@ public final class CameraSendModel {
             caption: trimmed.isEmpty ? nil : trimmed,
             conversationIDs: recipients.map(\.id).filter(selection.contains),
             myStory: myStoryChecked,
-            viewOnce: viewOnce
+            viewOnce: viewOnce,
+            hd: hd
         )
         let seams = seams
         let store = store

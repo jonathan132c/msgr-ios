@@ -200,4 +200,49 @@ final class CameraSendUITests: XCTestCase {
             "a view-once Send did not close to the chat list"
         )
     }
+
+    // MARK: MSGR-31.6-IOS: HD (`-msgr-ui-test-camera-hd` scripts the launch config fetch; the rule is production)
+
+    @MainActor
+    func testHDStartsOnFromTheServerDefaultReadsHighQualityAndATapTurnsItOff() {
+        let app = Self.review(extra: ["-msgr-ui-test-camera-hd", "on"])
+        // A toggle-trait button is looked up by identifier, like View once.
+        let hd = CameraUITests.element("camera-send-hd", in: app)
+        XCTAssertTrue(hd.waitForExistence(timeout: UIWait.standard), "the HD option is missing")
+        XCTAssertGreaterThanOrEqual(hd.frame.height, 44 - 0.001, "HD is shorter than 44 pt")
+        XCTAssertEqual(hd.label, "High quality on", "a true server default did not start HD on")
+        XCTAssertTrue(hd.isSelected, "HD does not read selected while on")
+
+        hd.tap()
+
+        XCTAssertEqual(hd.label, "High quality off")
+        XCTAssertFalse(hd.isSelected)
+        let once = CameraUITests.element("camera-send-once", in: app)
+        XCTAssertEqual(once.label, "View once off", "HD changed View once")
+    }
+
+    @MainActor
+    func testACachedTrueDefaultStartsHDOnWhenTheLaunchFetchFails() {
+        let app = Self.review(extra: ["-msgr-ui-test-camera-hd", "fail-cached-on"])
+        let hd = CameraUITests.element("camera-send-hd", in: app)
+        XCTAssertTrue(hd.waitForExistence(timeout: UIWait.standard), "the HD option is missing")
+
+        XCTAssertEqual(hd.label, "High quality on", "a cached true with a failed fetch did not start HD on")
+        XCTAssertTrue(hd.isSelected)
+    }
+
+    @MainActor
+    func testWithTheFetchFailingAndNoCacheHDStartsOff() {
+        let app = Self.review(extra: ["-msgr-ui-test-camera-hd", "fail-none"])
+        let hd = CameraUITests.element("camera-send-hd", in: app)
+        XCTAssertTrue(hd.waitForExistence(timeout: UIWait.standard), "the HD option is missing")
+
+        XCTAssertEqual(hd.label, "High quality off")
+        XCTAssertFalse(hd.isSelected)
+
+        hd.tap()
+
+        XCTAssertEqual(hd.label, "High quality on")
+        XCTAssertTrue(hd.isSelected)
+    }
 }

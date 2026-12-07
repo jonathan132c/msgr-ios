@@ -36,8 +36,8 @@ import SwiftUI
 /// Username row pushes the Username screen (MSGR-4.9-IOS), built per push by `usernameFactory`.
 ///
 /// Every launch of a registered device (and a completed registration or recovered launch) reconciles the local block
-/// flags with the server's block list (`AppEnvironment.reconcileBlocks`, MSGR-5.7-IOS), best-effort, never in a UI-test
-/// launch.
+/// flags with the server's block list (`AppEnvironment.reconcileBlocks`, MSGR-5.7-IOS) and refreshes the camera's HD
+/// default (`refreshHDDefault`, MSGR-31.6-IOS), best-effort, never in a UI-test launch.
 ///
 /// Profiles (MSGR-2.9-IOS): a registered launch and a registration completion both create the account's one profile
 /// key off the main actor (`AppEnvironment.prepareProfiles`), so an account upgraded from build 8 gets its key without
@@ -115,6 +115,7 @@ public struct ShellView: View {
             _privacy = State(initialValue: privacy)
             _onboarding = State(initialValue: environment.makeOnboarding(credential: credential, privacy: privacy))
             environment.reconcileBlocks(credential: credential)
+            environment.refreshHDDefault(credential: credential)
             let expiry = environment.makeExpiryJob()
             live?.expiryJob = expiry
             _expiryJob = State(initialValue: expiry)
@@ -307,6 +308,7 @@ public struct ShellView: View {
         privacy = settings
         onboarding = environment.makeOnboarding(credential: credential, privacy: settings)
         environment.reconcileBlocks(credential: credential)
+        environment.refreshHDDefault(credential: credential)
         let expiry = environment.makeExpiryJob()
         live?.expiryJob = expiry
         expiryJob = expiry

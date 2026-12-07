@@ -127,7 +127,8 @@ final class CameraSendViewOnceTests: XCTestCase {
 
         let capture = try ProcessLogCapture()
         let outcome = try await scene.sender.sendCaptureToMany(
-            Self.viewOnce(original), caption: caption, conversationIDs: scene.chats, myStory: false, groups: nil
+            Self.viewOnce(original), caption: caption, conversationIDs: scene.chats, myStory: false, hd: false,
+            groups: nil
         )
         let captured = try await capture.finish()
 
@@ -176,7 +177,7 @@ final class CameraSendViewOnceTests: XCTestCase {
         )
 
         let outcome = try await scene.sender.sendCaptureToMany(
-            Self.viewOnce(photo), caption: nil, conversationIDs: scene.chats, myStory: false, groups: nil
+            Self.viewOnce(photo), caption: nil, conversationIDs: scene.chats, myStory: false, hd: false, groups: nil
         )
 
         for chat in scene.chats {
@@ -201,7 +202,8 @@ final class CameraSendViewOnceTests: XCTestCase {
 
         do throws(MessageSendFailure) {
             try await scene.sender.sendCaptureToMany(
-                Self.viewOnce(photo), caption: nil, conversationIDs: scene.chats, myStory: true, groups: nil
+                Self.viewOnce(photo), caption: nil, conversationIDs: scene.chats, myStory: true, hd: false,
+                groups: nil
             )
             XCTFail("a view-once capture was posted to My story")
         } catch {

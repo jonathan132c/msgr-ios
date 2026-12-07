@@ -26,6 +26,15 @@ final class CameraSendLogCaptureTests: XCTestCase {
     }
 
     func testACaptionedSendToTwoChatsLogsNoImageCaptionOrRecipient() async throws {
+        try await assertCaptionedSendLogsNothing(hd: false)
+    }
+
+    /// MSGR-31.6-IOS AC3: an HD send (the original resolution, same pipeline) logs none of it either.
+    func testAnHDCaptionedSendToTwoChatsLogsNoImageCaptionOrRecipient() async throws {
+        try await assertCaptionedSendLogsNothing(hd: true)
+    }
+
+    private func assertCaptionedSendLogsNothing(hd: Bool) async throws {
         let root = try XCTUnwrap(directory)
         let rose = try MessagingFixture.party("rose", in: root)
         var markers: [String] = []
@@ -37,8 +46,11 @@ final class CameraSendLogCaptureTests: XCTestCase {
             chats.append(chat)
             markers += [peer.aci, chat]
         }
-        let photo = try AttachmentFixture.photo(side: 64)
-        let stripped = try ImageMetadataStripper.strip(photo).data
+        // HD: a photo above the standard 2048 px, so the HD path (original size kept) is the one exercised.
+        let photo = try AttachmentFixture.photo(side: hd ? 2200 : 64)
+        let stripped = try ImageMetadataStripper.strip(
+            photo, maxPixel: hd ? .max : AttachmentLimits.maxImagePixel
+        ).data
         for bytes in [photo, stripped] {
             let window = bytes.dropFirst(32).prefix(24)
             markers += [Data(window).base64EncodedString(), window.map { String(format: "%02x", $0) }.joined()]
@@ -55,7 +67,7 @@ final class CameraSendLogCaptureTests: XCTestCase {
 
         let capture = try ProcessLogCapture()
         let outcome = try await sender.sendCaptureToMany(
-            source, caption: caption, conversationIDs: chats, myStory: true, groups: nil
+            source, caption: caption, conversationIDs: chats, myStory: true, hd: hd, groups: nil
         )
         let captured = try await capture.finish()
 
