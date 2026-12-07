@@ -122,11 +122,16 @@ final class GroupStoreTests: XCTestCase {
         XCTAssertEqual(try party.store.senderKeyCount(distributionId: distribution), 0)
     }
 
+    /// MSGR-6.10-IOS: the sender is named through the production contact-name writer, not the roster display name
+    /// production never writes; the bubble reads what Group info reads for her.
     func testAGroupTextLandsInTheGroupWithTheSendersName() throws {
         let party = try Fixture.party(name: "alice", in: XCTUnwrap(directory))
         let groups = GroupStore(database: party.database)
         let messages = MessageStore(database: party.database)
-        let conversationID = try groups.save(record())
+        var unnamed = record()
+        unnamed.members[0].displayName = nil
+        let conversationID = try groups.save(unnamed)
+        try PeerProfileStore(database: party.database).rememberContactName(aci: ines, name: "Ines Vidal")
 
         let outcome = try messages.apply(
             .groupText(groupID: groupID, timestamp: 10, body: "Meeting at 7", quote: nil, expireTimerSeconds: nil),
@@ -144,6 +149,7 @@ final class GroupStoreTests: XCTestCase {
         let snapshot = try messages.snapshot(conversationID: conversationID)
         XCTAssertEqual(snapshot.messages.map(\.body), ["Meeting at 7", "You changed the group name"])
         XCTAssertEqual(snapshot.messages.map(\.senderName), ["Ines Vidal", nil])
+        XCTAssertEqual(snapshot.messages.first?.senderName, try groups.memberName(groupID: groupID, aci: ines))
         XCTAssertEqual(snapshot.messages.last?.kind, .system)
         XCTAssertNil(snapshot.messages.last?.systemType, "a group system row needs no new system_type")
     }
