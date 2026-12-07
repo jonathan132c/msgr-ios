@@ -11,14 +11,37 @@ public enum CameraSendPresenter {
     public static let messagePlaceholder = "Add a message…"
     public static let messageLabel = "Message"
 
+    /// The View once option's glyph (`1`) and its accessibility label (`onceLabel`), MSGR-31.15-IOS.
+    public static let viewOnceGlyph = "1"
+
+    public static func viewOnceLabel(on: Bool) -> String {
+        on ? "View once on" : "View once off"
+    }
+
     // MARK: Sheet
 
     public static let sheetTitle = "Send to"
-    /// The sheet note (the View once piece replaces it while View once is on).
+    /// The sheet note while View once is off.
     public static let locationNote = "Location data is removed"
+    /// The sheet note while View once is on (`onceNote`).
+    public static let viewOnceNote = "View once: not available for stories"
+
+    /// The sheet note for the View once state.
+    public static func note(viewOnce: Bool) -> String {
+        viewOnce ? viewOnceNote : locationNote
+    }
+
     public static let searchPlaceholder = "Search chats and contacts"
     public static let myStoryTitle = "My story"
     public static let myStorySubtitle = "Visible for 24 hours"
+    /// My story's subtitle while View once is on (the row is greyed out and cannot be picked).
+    public static let myStoryViewOnceSubtitle = "Not available for view-once"
+
+    /// My story's subtitle for the View once state.
+    public static func myStoryRowSubtitle(viewOnce: Bool) -> String {
+        viewOnce ? myStoryViewOnceSubtitle : myStorySubtitle
+    }
+
     /// My story's avatar initials (`'ME'`).
     public static let myStoryInitials = "ME"
     public static let chatSubtitle = "Chat"

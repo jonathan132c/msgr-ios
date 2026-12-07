@@ -17,6 +17,35 @@ public enum CameraSendStyle {
     public static let fieldFill = MsgrColor.cameraSendMessageField
     public static let fieldInk = MsgrColor.cameraSendMessageInk
 
+    // MARK: View once (MSGR-31.15-IOS)
+
+    /// The options row's gap between the field and the View once option (`gap: 8px`).
+    public static let optionsRowGap = MsgrMetric.cameraSendOptionsRowGap
+    /// The View once option: a 44 pt circle (`border-radius: 22px`).
+    public static let onceSize = MsgrMetric.cameraSendOnceSize
+    public static let onceCornerRadius = MsgrMetric.cameraSendOnceCornerRadius
+
+    /// The option's fill (`onPill(on).bg`): white (`rgba(255,255,255,.95)`) when on, the camera's dark chip
+    /// (`rgba(0,0,0,.42)`) when off — the MSGR-31.2-IOS camera pill tokens.
+    public static func onceFill(on: Bool) -> Color {
+        on ? MsgrColor.cameraPillSelected : MsgrColor.cameraChip
+    }
+
+    /// The option's ink (`onPill(on).ink`): dark (`#0F1315`) when on, white when off.
+    public static func onceInk(on: Bool) -> Color {
+        on ? MsgrColor.cameraPillSelectedInk : MsgrColor.cameraInk
+    }
+
+    /// My story's row opacity: 0.45 while View once makes it unavailable, 1 otherwise.
+    public static func rowOpacity(available: Bool) -> CGFloat {
+        available ? 1 : MsgrMetric.cameraSendDisabledRowOpacity
+    }
+
+    /// The option's "1" (JetBrains Mono 700, 14 pt), fixed inside its 44 pt circle like the camera's pills.
+    static var onceFont: Font {
+        .custom(MsgrFont.monoMedium, fixedSize: MsgrMetric.cameraSendOnceTextSize).weight(.bold)
+    }
+
     // MARK: Sheet
 
     public static let sheetHeight = MsgrMetric.cameraSendSheetHeight

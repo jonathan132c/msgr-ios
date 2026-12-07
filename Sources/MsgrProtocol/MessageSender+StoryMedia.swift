@@ -134,6 +134,8 @@ extension MessageSender {
         let nonce: Data
         let outbox: URL
         let sealed: SealedAttachment
+        /// The source's view-once flag (MSGR-31.15-IOS), carried on every pointer this capture's messages name.
+        let viewOnce: Bool
 
         /// The pointer naming `attachmentId`.
         func file(attachmentId: String) -> ContentDocument.Attachment {
@@ -147,7 +149,7 @@ extension MessageSender {
                 key: key,
                 nonce: nonce,
                 size: sealed.plaintextSize,
-                viewOnce: false,
+                viewOnce: viewOnce,
                 width: prepared.width
             )
         }
@@ -193,7 +195,8 @@ extension MessageSender {
         temporaries.append(outbox)
         let sealed = try sealCapped(prepared.content, to: outbox, key: key, nonce: nonce)
         return SealedMedia(
-            prepared: prepared, durationMs: duration, key: key, nonce: nonce, outbox: outbox, sealed: sealed
+            prepared: prepared, durationMs: duration, key: key, nonce: nonce, outbox: outbox, sealed: sealed,
+            viewOnce: source.viewOnce
         )
     }
 
