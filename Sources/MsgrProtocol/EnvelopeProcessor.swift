@@ -195,9 +195,10 @@ public actor EnvelopeProcessor {
     }
 
     /// After LibSignalClient refused `envelope` (callbacks rolled back): a poison placeholder, or only the guid for a
-    /// blocked sender (MSGR-5.7-IOS), a `sync` (MSGR-7.3-IOS: no conversation to hold a row), a `call`
-    /// (MSGR-8.3-IOS: never a message row) or a `typing` (MSGR-4.22-IOS: an ephemeral signal never earns an
-    /// Undecryptable row) — the caller acks it, so nothing rings and it is never retried.
+    /// blocked sender (MSGR-5.7-IOS), an own-aci group item (no sender key reaches the own aci), a `sync`
+    /// (MSGR-7.3-IOS: no conversation to hold a row), a `call` (MSGR-8.3-IOS: never a message row) or a `typing`
+    /// (MSGR-4.22-IOS: an ephemeral signal never earns an Undecryptable row) — the caller acks it, so nothing rings and
+    /// it is never retried.
     private func recordRefused(_ envelope: IncomingEnvelope) throws(EnvelopeFailure) -> AtomicApply {
         try storage {
             let receivedAt = Int64(clamping: clock.nowMilliseconds)
@@ -205,7 +206,10 @@ public actor EnvelopeProcessor {
                 let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
                 return recorded ? .story(.decryptionRefused) : .applied(.duplicate, timestamp: nil)
             }
-            if [Self.syncType, CallEnvelope.type, TypingEnvelope.type].contains(envelope.type) {
+            // A group item from this account's own aci: another own device's group send addresses this device too
+            // (the relay's rule), but it never hands its sender key to its own aci, so this device cannot read it.
+            let ownGroupItem = envelope.groupId != nil && isOwnAccount(envelope)
+            if ownGroupItem || [Self.syncType, CallEnvelope.type, TypingEnvelope.type].contains(envelope.type) {
                 let recorded = try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt)
                 return .applied(recorded ? .ignored : .duplicate, timestamp: nil)
             }

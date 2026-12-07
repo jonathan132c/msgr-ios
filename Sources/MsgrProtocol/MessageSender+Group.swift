@@ -12,9 +12,13 @@ import MsgrStorage
 ///   (this device, distribution id = the group id) goes 1:1 to every member as a `senderKeyDistribution` document,
 ///   through `submit` (sessions, 409 / 410 retry and all). Only then is the flag set.
 /// - The content is `groupEncrypt`ed ONCE and `PUT /groups/{id}/messages` carries those same bytes for every member
-///   device, envelope type `ciphertext`, `destinationRegistrationId` from the device's session.
+///   device, envelope type `ciphertext`, `destinationRegistrationId` from the device's session. "Every member device"
+///   is the relay's rule: every active member device except this sending one — this account's OTHER devices (a
+///   linked desktop) included, or the relay answers 409 on every send. They get the batch item only: no group key and
+///   no distribution message goes 1:1 to the own aci (linked clients refuse a group envelope from their own aci).
 /// - A 409 / 410 earns exactly ONE retry: extra and stale sessions are archived, missing and stale devices get a
-///   session from `GET /keys/{aci}/{id}` and the distribution message again (1:1), then the batch is rebuilt.
+///   session from `GET /keys/{aci}/{id}` and (other members' devices only) the distribution message again (1:1),
+///   then the batch is rebuilt.
 /// - The group key itself reaches a member only inside a 1:1 `groupKey` document (`sendGroupKey`). Every member owed
 ///   it is recorded in `group_key_pending` BEFORE the fan-out and cleared once their send was accepted; a member a
 ///   fan-out missed is re-sent the current key ahead of this device's next group send.
@@ -169,7 +173,9 @@ extension MessageSender {
         }
         var retried = false
         while true {
-            let batch = try groupBatch(content, to: recipients, timestamp: timestamp, type: envelopeType)
+            let batch = try groupBatch(
+                content, to: recipients + [local.name], skipping: local, timestamp: timestamp, type: envelopeType
+            )
             guard !batch.messages.isEmpty else { throw .noDevices }
             guard let error = await groupRejection(of: batch, groupID: record.id) else { return }
             guard !retried else { throw Self.finalGroupFailure(error) }
@@ -244,16 +250,18 @@ extension MessageSender {
         try await fanOutOrThrow(distribution, to: missing)
     }
 
-    /// One entry per member device holding a session: the same `content` everywhere, each item of type `type`.
+    /// One entry per device of `recipients` holding a session, never `local` itself: the same `content` everywhere,
+    /// each item of type `type`.
     private func groupBatch(
         _ content: Data,
         to recipients: [String],
+        skipping local: ProtocolAddress,
         timestamp: Int64,
         type: String
     ) throws(MessageSendFailure) -> GroupMessageBatch {
         var entries: [GroupMessageBatch.Message] = []
         for aci in recipients {
-            for deviceId in try activeDevices(aci) {
+            for deviceId in try activeDevices(aci) where aci != local.name || deviceId != local.deviceId {
                 let address = try address(aci, deviceId)
                 let registrationId: UInt32
                 do {
@@ -287,7 +295,7 @@ extension MessageSender {
     }
 
     /// Applies a group 409 / 410 before the one retry: extra and stale sessions archived, missing and stale devices
-    /// given a session and this device's distribution message.
+    /// given a session, and those of other members this device's distribution message (never the own aci's).
     private func correctGroupDevices(
         after error: MsgrAPIError,
         groupID: String,
@@ -312,6 +320,7 @@ extension MessageSender {
         } else {
             throw Self.finalGroupFailure(error)
         }
+        needDistribution.removeAll { $0 == local.name }
         guard !needDistribution.isEmpty else { return }
         let distribution = try distributionDocument(groupID: groupID, distributionId: distributionId, local: local)
         try await fanOutOrThrow(distribution, to: needDistribution)
@@ -384,17 +393,5 @@ extension MessageSender {
     static func unique(_ acis: [String]) -> [String] {
         var seen = Set<String>()
         return acis.map { $0.lowercased() }.filter { seen.insert($0).inserted }
-    }
-
-    /// What a group submission error means once no retry is left.
-    private static func finalGroupFailure(_ error: MsgrAPIError) -> MessageSendFailure {
-        if GroupMismatchedDevices(error) != nil || GroupStaleDevices(error) != nil {
-            return .deviceListRejected
-        }
-        switch error {
-        case .missingCredential: return .missingCredential
-        case .http(status: 404, body: _), .http(status: 403, body: _): return .conversationNotFound
-        default: return .network
-        }
     }
 }
