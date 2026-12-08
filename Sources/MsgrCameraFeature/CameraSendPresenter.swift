@@ -18,6 +18,13 @@ public enum CameraSendPresenter {
         on ? "View once on" : "View once off"
     }
 
+    /// The HD option's text (`HD`) and its accessibility label (`hdLabel`), MSGR-31.6-IOS.
+    public static let hdGlyph = "HD"
+
+    public static func hdLabel(on: Bool) -> String {
+        on ? "High quality on" : "High quality off"
+    }
+
     // MARK: Sheet
 
     public static let sheetTitle = "Send to"

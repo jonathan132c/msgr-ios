@@ -186,6 +186,36 @@
         }
     }
 
+    /// DEBUG builds only (MSGR-31.6-IOS): `-msgr-ui-test-camera-hd on|off|fail-cached-on|fail-none` scripts the
+    /// launch's `GET /v1/config` outcome for the camera's HD default — fetched true / false, or a failed fetch over a
+    /// cached true / no cache — and runs it through the production rule (`CameraHDDefault.record`) into this launch's
+    /// memory cache. A UI-test launch never fetches; absent, nothing is cached, so HD starts off.
+    enum UITestCameraHD {
+        static let argument = "-msgr-ui-test-camera-hd"
+
+        /// This launch's cache, seeded once from its arguments.
+        static let memo: MemoryHDDefaultMemo = seeded(arguments: ProcessInfo.processInfo.arguments)
+
+        static func seeded(arguments: [String]) -> MemoryHDDefaultMemo {
+            let memo = MemoryHDDefaultMemo()
+            guard let index = arguments.firstIndex(of: argument), arguments.indices.contains(index + 1) else {
+                return memo
+            }
+            switch arguments[index + 1] {
+            case "on":
+                CameraHDDefault.record(true, in: memo)
+            case "off":
+                CameraHDDefault.record(false, in: memo)
+            case "fail-cached-on":
+                memo.write(true)
+                CameraHDDefault.record(nil, in: memo)
+            default:
+                CameraHDDefault.record(nil, in: memo)
+            }
+            return memo
+        }
+    }
+
     /// DEBUG builds only (MSGR-31.4-IOS): `-msgr-ui-test-camera-clock <n>` steps the recording clock `n` seconds at
     /// once and then holds it, so a UI test reads the recording state at exactly `n` s ("00:07 / 01:00") without
     /// racing real time. Absent, the clock is real.

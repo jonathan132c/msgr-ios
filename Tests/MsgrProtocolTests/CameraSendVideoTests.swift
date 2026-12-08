@@ -77,7 +77,7 @@ final class CameraSendVideoTests: XCTestCase {
         )
 
         let outcome = try await scene.sender.sendCaptureToMany(
-            Self.capture(movie), caption: "hi", conversationIDs: [], myStory: true, groups: nil
+            Self.capture(movie), caption: "hi", conversationIDs: [], myStory: true, hd: false, groups: nil
         )
 
         XCTAssertFalse(outcome.storyFailed, "My story refused a clip the camera captured")
@@ -105,7 +105,7 @@ final class CameraSendVideoTests: XCTestCase {
         )
 
         try await scene.sender.sendCaptureToMany(
-            Self.capture(movie), caption: nil, conversationIDs: [scene.chat], myStory: false, groups: nil
+            Self.capture(movie), caption: nil, conversationIDs: [scene.chat], myStory: false, hd: false, groups: nil
         )
 
         let put = try XCTUnwrap(scene.rose.server.requests("PUT \(AttachmentFixture.objectPath(id))").first)

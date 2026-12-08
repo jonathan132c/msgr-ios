@@ -219,6 +219,15 @@ public extension MsgrMetric {
     /// My story's row while View once is on (`opacity: dis ? '0.45' : '1'`).
     static let cameraSendDisabledRowOpacity: CGFloat = 0.45
 
+    // MARK: HD (MSGR-31.6-IOS, design/msgr/CameraSend.dc.html)
+
+    /// The HD option after View once (`height: 44px; padding: 0 12px; border-radius: 22px; font: 700 12px 'Hanken
+    /// Grotesk'`).
+    static let cameraSendHDHeight: CGFloat = 44
+    static let cameraSendHDPadding: CGFloat = 12
+    static let cameraSendHDCornerRadius: CGFloat = 22
+    static let cameraSendHDTextSize: CGFloat = 12
+
     // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
 
     /// The landscape sheet's share of the screen on a regular-width device: large and centred. No artboard draws the

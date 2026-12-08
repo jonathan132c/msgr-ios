@@ -162,7 +162,9 @@ extension MessageSender {
         standardVideoSize: Bool = false,
         temporaries: inout [URL]
     ) async throws(MessageSendFailure) -> UploadedMedia {
-        let media = try await sealMedia(source, standardVideoSize: standardVideoSize, temporaries: &temporaries)
+        let media = try await sealMedia(
+            source, standardVideoSize: standardVideoSize, originalImageSize: false, temporaries: &temporaries
+        )
         let target = try await uploadSealed(media.sealed, from: media.outbox)
         return UploadedMedia(file: media.file(attachmentId: target.attachmentId), content: media.prepared.content)
     }
@@ -172,9 +174,13 @@ extension MessageSender {
     ///
     /// MSGR-31.14-IOS: `standardVideoSize` fits a video within the standard 1280 × 720 (camera sends), and a video
     /// source without a `durationMs` (a camera capture) gets the length the strip measured on its pointer.
+    ///
+    /// MSGR-31.6-IOS: `originalImageSize` (an HD camera send) keeps a photo at its original resolution instead of the
+    /// standard 2048 px long edge — still re-encoded from its decoded pixels with no metadata dictionary.
     func sealMedia(
         _ source: OutgoingAttachmentSource,
         standardVideoSize: Bool,
+        originalImageSize: Bool,
         temporaries: inout [URL]
     ) async throws(MessageSendFailure) -> SealedMedia {
         let prepared: PreparedAttachment
@@ -186,7 +192,7 @@ extension MessageSender {
             prepared = video.prepared
             duration = duration ?? video.durationMs
         } else {
-            prepared = try Self.prepare(source)
+            prepared = try Self.prepare(source, maxPixel: originalImageSize ? .max : AttachmentLimits.maxImagePixel)
         }
         guard AttachmentLimits.fits(plaintextCount: prepared.size) else { throw .attachmentTooLarge }
         let key = AttachmentCipher.generateKey()

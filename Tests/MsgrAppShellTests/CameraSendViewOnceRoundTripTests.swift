@@ -77,7 +77,9 @@ final class CameraSendViewOnceRoundTripTests: XCTestCase {
         )
         server.on("PUT /objects/\(objectID)", RouteResponse(status: 200, body: Data()))
         let credential = rose.fixture.credential
-        let seams = rose.environment.makeCameraSendSeams(client: server.client) { credential }
+        let seams = rose.environment.makeCameraSendSeams(
+            client: server.client, hdDefaults: MemoryHDDefaultMemo()
+        ) { credential }
         let captures = CameraCaptureStore(base: rose.fixture.directory.appendingPathComponent("camera"))
         let review = try CameraSendModel(
             capture: captures.write(UITestCameraFixture.photo), seams: seams, store: captures,

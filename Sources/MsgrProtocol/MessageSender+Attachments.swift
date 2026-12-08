@@ -182,6 +182,16 @@ extension MessageSender {
     /// Metadata stripping is decided by the BYTES as well as the declared type: a photo picked from Files with no (or
     /// the wrong) extension arrives as `application/octet-stream` and must still lose its GPS / EXIF.
     static func prepare(_ source: OutgoingAttachmentSource) throws(MessageSendFailure) -> PreparedAttachment {
+        try prepare(source, maxPixel: AttachmentLimits.maxImagePixel)
+    }
+
+    /// `prepare` with the photo's long-edge limit: the standard `AttachmentLimits.maxImagePixel` (2048 px), or — for an
+    /// HD camera send (MSGR-31.6-IOS) — `Int.max`, which keeps the original resolution (the stripper never upscales).
+    /// Either way the photo is re-encoded from its decoded pixels with no metadata dictionary.
+    static func prepare(
+        _ source: OutgoingAttachmentSource,
+        maxPixel: Int
+    ) throws(MessageSendFailure) -> PreparedAttachment {
         guard source.contentType.lowercased().hasPrefix("image/") || isImage(source.content) else {
             let size: Int64
             switch source.content {
@@ -223,7 +233,9 @@ extension MessageSender {
                 height: gif.height
             )
         }
-        guard let stripped = try? ImageMetadataStripper.strip(original) else { throw .attachmentUploadFailed }
+        guard let stripped = try? ImageMetadataStripper.strip(original, maxPixel: maxPixel) else {
+            throw .attachmentUploadFailed
+        }
         return PreparedAttachment(
             content: .data(stripped.data),
             size: Int64(stripped.data.count),

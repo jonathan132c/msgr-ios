@@ -21,7 +21,7 @@ public struct CaptureSendOutcome: Equatable, Sendable {
 }
 
 /// MSGR-31.14-IOS: the camera's review-and-send — the ONE send pipeline for a capture going to several chats and / or
-/// My story. View once and HD (the later pieces of the ticket) route through it; they must not add a second path.
+/// My story. View once (MSGR-31.15-IOS) and HD (MSGR-31.6-IOS) route through it; neither adds a second path.
 ///
 /// In order:
 /// 1. the metadata strip and the seal, no request yet (`sealMedia`, the MSGR-5.5-IOS / MSGR-23.9-IOS front half:
@@ -45,14 +45,22 @@ public struct CaptureSendOutcome: Equatable, Sendable {
 /// copy — its rows read "View-once photo · sent" (`consumed`), as `sendAttachment` does. A view-once capture is never
 /// a story: asking for both is `.invalidStory` before any row or request, whatever the caller.
 ///
+/// HD (MSGR-31.6-IOS) is `hd` on this same path, never a second one: it only sizes step 1. On, a photo keeps its
+/// original resolution (still re-encoded from the decoded pixels with no metadata dictionary) and a clip is re-muxed
+/// passthrough at its recorded size (still with no metadata item and no location atom; an input over the cap is
+/// refused before the re-mux); off, both get the standard size above. Everything after the seal is unchanged. `hd`
+/// deliberately has no default, so no caller can quietly send the standard size.
+///
 /// Plaintext temp files and the outbox ciphertext are deleted on every path. Nothing logs.
 public extension MessageSender {
     @discardableResult
+    // swiftlint:disable:next function_parameter_count
     func sendCaptureToMany(
         _ source: OutgoingAttachmentSource,
         caption: String?,
         conversationIDs: [String],
         myStory: Bool,
+        hd: Bool,
         groups: GroupStore?
     ) async throws(MessageSendFailure) -> CaptureSendOutcome {
         if source.viewOnce, myStory {
@@ -69,7 +77,9 @@ public extension MessageSender {
         }
         var temporaries: [URL] = []
         defer { Self.removeTemporaries(temporaries) }
-        let media = try await sealMedia(source, standardVideoSize: true, temporaries: &temporaries)
+        let media = try await sealMedia(
+            source, standardVideoSize: !hd, originalImageSize: hd, temporaries: &temporaries
+        )
 
         var sent: [String: String] = [:]
         var failed: Set<String> = []

@@ -177,7 +177,7 @@ final class CameraSendModelTests: XCTestCase {
         let model = CameraSendModel(
             capture: capture,
             seams: CameraSendSeams(
-                recipients: { recipients }, send: { _ in throw CameraCaptureError.unavailable }
+                recipients: { recipients }, send: { _ in throw CameraCaptureError.unavailable }, hdDefault: { false }
             ),
             store: store, onBack: {}, onClose: { events.append("close") }, onSend: {}
         )
@@ -196,7 +196,9 @@ final class CameraSendModelTests: XCTestCase {
         let capture = try store.write(Data("capture".utf8))
         let model = CameraSendModel(
             capture: capture,
-            seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult(storyFailed: true) }),
+            seams: CameraSendSeams(
+                recipients: { [] }, send: { _ in CameraSendResult(storyFailed: true) }, hdDefault: { false }
+            ),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
         await model.start()
@@ -213,7 +215,9 @@ final class CameraSendModelTests: XCTestCase {
         let capture = try store.write(Data("capture".utf8))
         let model = CameraSendModel(
             capture: capture,
-            seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult(storyFailed: false) }),
+            seams: CameraSendSeams(
+                recipients: { [] }, send: { _ in CameraSendResult(storyFailed: false) }, hdDefault: { false }
+            ),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
         await model.start()
@@ -242,7 +246,8 @@ final class CameraSendModelTests: XCTestCase {
         let model = CameraSendModel(
             capture: capture,
             seams: CameraSendSeams(
-                recipients: { throw CameraCaptureError.unavailable }, send: { _ in CameraSendResult() }
+                recipients: { throw CameraCaptureError.unavailable }, send: { _ in CameraSendResult() },
+                hdDefault: { false }
             ),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
@@ -260,7 +265,8 @@ final class CameraSendModelTests: XCTestCase {
         let model = try CameraSendModel(
             capture: store.write(Data([1])),
             seams: CameraSendSeams(
-                recipients: { throw CameraCaptureError.unavailable }, send: { _ in CameraSendResult() }
+                recipients: { throw CameraCaptureError.unavailable }, send: { _ in CameraSendResult() },
+                hdDefault: { false }
             ),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
@@ -278,7 +284,7 @@ final class CameraSendModelTests: XCTestCase {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         let model = try CameraSendModel(
             capture: store.write(Data([1])),
-            seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult() }),
+            seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult() }, hdDefault: { false }),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
 
@@ -293,7 +299,9 @@ final class CameraSendModelTests: XCTestCase {
         let reads = FlakyRecipientReads(failures: 1, recipients: Self.recipients)
         let model = try CameraSendModel(
             capture: store.write(Data([1])),
-            seams: CameraSendSeams(recipients: { try reads.next() }, send: { _ in CameraSendResult() }),
+            seams: CameraSendSeams(
+                recipients: { try reads.next() }, send: { _ in CameraSendResult() }, hdDefault: { false }
+            ),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
         await model.start()
@@ -340,11 +348,14 @@ final class FlakyRecipientReads: @unchecked Sendable {
 final class RecordingSendSeams: @unchecked Sendable {
     private let lock = NSLock()
     private let list: [CameraSendRecipient]
+    private let hd: Bool
     private var reads = 0
     private var requests: [CameraSendRequest] = []
 
-    init(recipients: [CameraSendRecipient]) {
+    /// `hdDefault` is what the seam's `hdDefault()` answers (MSGR-31.6-IOS).
+    init(recipients: [CameraSendRecipient], hdDefault: Bool = false) {
         list = recipients
+        hd = hdDefault
     }
 
     var recipientReads: Int {
@@ -366,7 +377,8 @@ final class RecordingSendSeams: @unchecked Sendable {
             send: { [self] request in
                 lock.withLock { requests.append(request) }
                 return CameraSendResult()
-            }
+            },
+            hdDefault: { [hd] in hd }
         )
     }
 }
