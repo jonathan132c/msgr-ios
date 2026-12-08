@@ -19,8 +19,31 @@ extension MessageStore {
             return .ignored
         }
         let conversationID = try sentConversation(db, with: destination)
-        // MSGR-7.5-IOS: a copy replayed under a new guid (an own device re-sending it) converges exactly once — the
-        // account's own text at that timestamp is already held, so only the guid is recorded.
+        guard let id = try insertSentCopy(text, conversationID: conversationID, from: source, db: db) else {
+            return .ignored
+        }
+        // MSGR-5.13-IOS: the card (never its thumbnail) is stored with the copy, in the same transaction.
+        if let preview = text.linkPreview {
+            try insertLinkPreview(
+                db,
+                messageID: id,
+                NewLinkPreview(url: preview.url, title: preview.title, description: preview.description, thumbnail: nil)
+            )
+        }
+        return .storedSentSync(messageID: id, conversationID: conversationID)
+    }
+
+    /// The row both own-device copies share (MSGR-11.229-IOS: one body for `applySentText` and `applySentGroupText`,
+    /// which differ only in how they resolve `conversationID`): `text` inserted as an OUTGOING row, status `sent`,
+    /// carrying the sending device's timer and expiring that long after it was sent. Returns the new message id, or
+    /// nil — nothing written — when the account's own text at that timestamp is already held in that conversation
+    /// (MSGR-7.5-IOS: a copy replayed under a new guid converges exactly once; the caller records only the guid).
+    static func insertSentCopy(
+        _ text: IncomingText,
+        conversationID: String,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> String? {
         let held = try Bool.fetchOne(
             db,
             sql: """
@@ -29,7 +52,7 @@ extension MessageStore {
             """,
             arguments: [conversationID, text.timestamp]
         ) ?? false
-        guard !held else { return .ignored }
+        guard !held else { return nil }
         let timer = DisappearingTimer.isOn(text.expireTimerSeconds)
             ? DisappearingTimer.normalized(text.expireTimerSeconds) : nil
         let id = UUID().uuidString.lowercased()
@@ -53,15 +76,7 @@ extension MessageStore {
             ),
             senderDeviceId: source.deviceId
         )
-        // MSGR-5.13-IOS: the card (never its thumbnail) is stored with the copy, in the same transaction.
-        if let preview = text.linkPreview {
-            try insertLinkPreview(
-                db,
-                messageID: id,
-                NewLinkPreview(url: preview.url, title: preview.title, description: preview.description, thumbnail: nil)
-            )
-        }
-        return .storedSentSync(messageID: id, conversationID: conversationID)
+        return id
     }
 
     /// The direct conversation with `aci`, created when none exists. Unlike the receive path's

@@ -1,6 +1,5 @@
 import Foundation
 import GRDB
-import MsgrCore
 
 /// MSGR-6.19-IOS (Jira MSGR-636): a group text this account sent from another of its devices (a group `sentSync`,
 /// docs/content-schema.md "Group sent sync"), applied inside `MessageStore.apply`'s one transaction.
@@ -58,38 +57,10 @@ extension MessageStore {
         guard let group = UUID(uuidString: groupID).map({ $0.uuidString.lowercased() }),
               let conversationID = try GroupStore.conversationID(db, groupID: group)
         else { return .ignored }
-        let held = try Bool.fetchOne(
-            db,
-            sql: """
-            SELECT EXISTS (SELECT 1 FROM messages
-                WHERE conversation_id = ? AND direction = 'outgoing' AND kind = 'text' AND timestamp = ?)
-            """,
-            arguments: [conversationID, text.timestamp]
-        ) ?? false
-        guard !held else { return .ignored }
-        let timer = DisappearingTimer.isOn(text.expireTimerSeconds)
-            ? DisappearingTimer.normalized(text.expireTimerSeconds) : nil
-        let id = UUID().uuidString.lowercased()
-        let quote = text.quote
-        try insert(
-            db,
-            NewMessage(
-                id: id,
-                conversationID: conversationID,
-                timestamp: text.timestamp,
-                body: text.body,
-                direction: .outgoing,
-                status: .sent,
-                guid: source.guid,
-                quoteTimestamp: quote?.timestamp,
-                quoteAuthorAci: quote?.authorAci?.lowercased(),
-                quoteText: quote?.text,
-                expireTimerSeconds: timer,
-                expiresAt: ExpiryRule.outgoingExpiry(sentAt: Self.date(text.timestamp), timerSeconds: timer)
-                    .map(Self.milliseconds)
-            ),
-            senderDeviceId: source.deviceId
-        )
+        // MSGR-11.229-IOS: the row itself is the 1:1 copy's (`insertSentCopy`, MessageStore+Sync.swift).
+        guard let id = try insertSentCopy(text, conversationID: conversationID, from: source, db: db) else {
+            return .ignored
+        }
         return .storedSentSync(messageID: id, conversationID: conversationID)
     }
 }
