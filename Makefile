@@ -1,6 +1,6 @@
 .PHONY: build test lint lint-selftest format format-check format-portability no-direct-launch nightly-check xcodeproj plist-check uitest gate regressions unit-regressions \
 	uitest-regressions coverage-check gate-checks uitest-prepare uitest-build uitest-run ui-full framework-check \
-	extension-check archive-check archive-run press-style-check
+	extension-check archive-check archive-run press-style-check layout-idiom built-plist-check uitest-ipad
 
 # Where `make uitest` runs: an iOS 17 simulator by default, the app's deployment floor and the runtime the shell's
 # acceptance criterion names. Install it once with `xcodebuild -downloadPlatform iOS -buildVersion 17.5`, or
@@ -32,6 +32,16 @@ SIM_PRODUCTS = $(DERIVED_DATA)/Build/Products/Debug-iphonesimulator
 # (scripts/call-history-evidence.sh). Empty for the gate: every test runs. The result bundle is UITEST_RESULT
 # (already passed as -resultBundlePath): override that, never add a second -resultBundlePath here.
 UITEST_ARGS ?=
+# Extra scripts/ci/ui-tests.py options (before its `--`), e.g. another --policy / --receipt (`make uitest-ipad`).
+# Empty for the iPhone pass.
+UI_RUNNER_ARGS ?=
+# MSGR-32.1-IOS: the iPad UI pass (`make uitest-ipad`) runs IPadShellUITests on this iPad simulator, passed through
+# the same SIMULATOR / IOS_VERSION / DESTINATION variables as the iPhone pass, from the products `uitest-build` built.
+# iPad Pro 11-inch (M4) on iOS 26.0: installed on the lane's Macs, and the iOS 26.0 runtime is the Xcode 26 line the
+# hosted macos-26 image ships (CI runs no UI suite, .github/testflight/test_ci_unit_only.py; override per machine).
+IPAD_SIMULATOR ?= iPad Pro 11-inch (M4)
+IPAD_IOS_VERSION ?= 26.0
+IPAD_UITEST_RESULT ?= .build/ui-gate-ipad.xcresult
 
 build:
 	swift build
@@ -68,6 +78,12 @@ format-portability:
 	python3 scripts/ci/format-portability.py --self-test
 	python3 scripts/ci/format-portability.py
 
+# MSGR-32.1-IOS: layout follows the horizontal size class, never the device idiom; the self-test proves the check
+# flags an idiom-based layout (scripts/ci/fixtures/layout-idiom) and spares the allow-listed account-mode file.
+layout-idiom:
+	python3 scripts/ci/layout_idiom.py --self-test
+	python3 scripts/ci/layout_idiom.py
+
 # MSGR-24.2-IOS: the app under test crashed when XCTest's in-process logging tripped the unified-logging quarantine.
 # The mitigation is a launch configuration that only UITests/MsgrUITests/MsgrLaunch.swift applies, so no test may build
 # or launch the app any other way; the self-test proves the check flags a direct and a self-built launch.
@@ -87,12 +103,20 @@ xcodeproj:
 
 # Regenerates App/Info.plist and asserts ATS stays strict, MSGR_BASE_URL is https://, and the orientation list and
 # build-number key the TestFlight upload needs, and the Face ID usage string App lock needs, are there (skipped
-# without xcodegen).
+# without xcodegen). MSGR-32.1-IOS: iPhone portrait only, all four iPad orientations, no UIRequiresFullScreen; and,
+# on the BUILT Msgr.app when one exists, UIDeviceFamily [1, 2] (a build setting only the built product carries) —
+# `built-plist-check`, the gate-plan phase after `uitest-build`, asserts it on every build and fails without one.
 plist-check:
 	@if command -v xcodegen >/dev/null; then \
 		xcodegen generate --quiet && sh scripts/check_info_plist.sh App/Info.plist && \
 		sh scripts/check_extension_plist.sh; \
 	else echo "skip: xcodegen not installed"; fi
+	@if [ -f '$(SIM_PRODUCTS)/Msgr.app/Info.plist' ]; then \
+		sh scripts/check_built_plist.sh '$(SIM_PRODUCTS)/Msgr.app/Info.plist'; \
+	else echo "skip: no built Msgr.app yet (make built-plist-check asserts it after uitest-build)"; fi
+
+built-plist-check:
+	sh scripts/check_built_plist.sh '$(SIM_PRODUCTS)/Msgr.app/Info.plist'
 
 # App-hosted font tests + UI tests on a simulator — the gate's last leg: the shell/screen criteria live here and
 # `swift test` cannot reach them (no app bundle, no fonts registered, no launched app).
@@ -111,13 +135,23 @@ uitest-build: uitest-prepare
 	xcodebuild build-for-testing $(XCODE_TEST_FLAGS) $(XCODE_PACKAGE_FLAGS)
 
 uitest-run:
-	python3 scripts/ci/ui-tests.py --mode $(UI_TEST_MODE) -- xcodebuild test-without-building $(XCODE_TEST_FLAGS) -resultBundlePath '$(UITEST_RESULT)' \
+	python3 scripts/ci/ui-tests.py --mode $(UI_TEST_MODE) $(UI_RUNNER_ARGS) -- xcodebuild test-without-building $(XCODE_TEST_FLAGS) -resultBundlePath '$(UITEST_RESULT)' \
 		-parallel-testing-enabled YES -parallel-testing-worker-count 2 -maximum-concurrent-test-simulator-destinations 1 \
 		-retry-tests-on-failure -test-iterations 2 $(XCODE_PACKAGE_FLAGS) \
 		$(UITEST_ARGS)
 
 ui-full:
 	@$(MAKE) --no-print-directory uitest UI_TEST_MODE=full
+
+# MSGR-32.1-IOS: the iPad UI pass — IPadShellUITests on IPAD_SIMULATOR / IPAD_IOS_VERSION from the products
+# `uitest-build` built, through `uitest-run` (the same runner, flags and DESTINATION scheme as the iPhone pass). Its own
+# policy (scripts/ci/ui-policy-ipad.json, narrow mode) only ever selects IPadShellUITests, its own receipt and result
+# bundle leave the iPhone pass's alone. The iPhone pass is unchanged.
+uitest-ipad:
+	rm -rf '$(IPAD_UITEST_RESULT)'
+	@$(MAKE) --no-print-directory uitest-run SIMULATOR='$(IPAD_SIMULATOR)' IOS_VERSION='$(IPAD_IOS_VERSION)' \
+		UI_TEST_MODE=narrow UITEST_RESULT='$(IPAD_UITEST_RESULT)' \
+		UI_RUNNER_ARGS='--policy scripts/ci/ui-policy-ipad.json --receipt .build/ui-selection-ipad.json'
 
 framework-check:
 	python3 .github/testflight/check_call_frameworks.py '$(DERIVED_DATA)/Build/Products/Debug-iphonesimulator/Msgr.app'
@@ -158,6 +192,8 @@ uitest: uitest-build
 	@$(MAKE) --no-print-directory uitest-run
 	@$(MAKE) --no-print-directory framework-check
 	@$(MAKE) --no-print-directory extension-check
+	@$(MAKE) --no-print-directory built-plist-check
+	@$(MAKE) --no-print-directory uitest-ipad
 
 # MSGR-4.13-IOS AC4: the existing expiry, view-once, send/receive and protected-screen regressions, named suite by
 # suite, beside the relayout ones. The UI half runs on an iOS 18+ simulator by default: the relayout fix changed the
@@ -208,6 +244,7 @@ gate-checks:
 	@$(MAKE) --no-print-directory nightly-check
 	@$(MAKE) --no-print-directory plist-check
 	@$(MAKE) --no-print-directory press-style-check
+	@$(MAKE) --no-print-directory layout-idiom
 
 # MSGR-27.1-IOS: every Button in App + Sources draws MsgrPressStyle (or is a native menu / dialog action);
 # the self-test proves the audit goes red on an unstyled or plain button.

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "kind": "xcode",
+  "testRoots": [
+    {
+      "path": "UITests/MsgrUITests",
+      "target": "MsgrUITests"
+    }
+  ],
+  "smoke": [
+    "MsgrUITests/IPadShellUITests"
+  ],
+  "always": [],
+  "features": [
+    {
+      "paths": [
+        "Sources/MsgrAppShell/*",
+        "Sources/MsgrDesign/*",
+        "Sources/Msgr*Feature/*",
+        "App/*",
+        "project.yml",
+        "UITests/MsgrUITests/IPadShellUITests.swift",
+        "UITests/MsgrUITests/MsgrLaunch.swift",
+        "UITests/MsgrUITests/UIWait.swift",
+        "scripts/ci/ui-policy-ipad.json"
+      ],
+      "tests": [
+        "MsgrUITests/IPadShellUITests"
+      ]
+    }
+  ],
+  "narrowScope": [
+    "Sources/MsgrAppShell/*",
+    "Sources/MsgrDesign/*",
+    "Sources/Msgr*Feature/*",
+    "App/*",
+    "project.yml",
+    "UITests/MsgrUITests/IPadShellUITests.swift",
+    "UITests/MsgrUITests/MsgrLaunch.swift",
+    "UITests/MsgrUITests/UIWait.swift",
+    "scripts/ci/ui-policy-ipad.json"
+  ]
+}

@@ -81,6 +81,7 @@ public struct ShellView: View {
     @State private var callHistory: CallHistoryModel?
     /// The onboarding gate (MSGR-4.19-IOS): while it blocks, onboarding shows instead of the tabs.
     @State private var onboarding: OnboardingGate?
+    @State private var shell = ShellState() // MSGR-32.1-IOS: the ONE navigation state both layouts share.
     @Environment(\.scenePhase) private var scenePhase
     var uiTestStoriesEnabled: Bool { // Privacy's Stories toggle (MSGR-23.3-IOS), for ShellView+UITest's probe.
         privacy?.preferences.stories ?? false
@@ -157,21 +158,10 @@ public struct ShellView: View {
                     // MSGR-8.6-IOS: a minimized call's green banner sits ABOVE the tabs (not over them), so it is on
                     // every tab and the pushed conversation without covering their headers; the tabs keep their
                     // identity (and navigation) while it comes and goes.
-                    VStack(spacing: 0) {
+                    VStack(spacing: 0) { // MSGR-32.1-IOS: the call and banners wrap the adaptive root (survive a flip).
                         ActiveCallBannerSlot(calls: calls)
-                        MainTabView(
-                            chatList: chatList,
-                            makeConversation: conversationFactory,
-                            privacy: privacy,
-                            makeUsername: usernameFactory,
-                            makeProfile: profileFactory,
-                            makeNotifications: notificationsFactory,
-                            makeLinkedDevices: linkedDevicesFactory,
-                            makeSecureBackups: secureBackupsFactory,
-                            callHistory: callHistory,
-                            inAppBanner: delivery?.inAppBanner,
-                            stories: stories,
-                            cameraQR: route.cameraQR(chatList, linkedDevicesFactory, conversationFactory)
+                        AdaptiveShellView(
+                            state: shell, destinations: destinations, inAppBanner: delivery?.inAppBanner
                         )
                         .overlay(alignment: .top) {
                             if let groupJoin {
@@ -278,6 +268,7 @@ public struct ShellView: View {
         callHistory?.stop()
         callHistory = nil
         onboarding = nil
+        shell = ShellState()
         CallPresentation.current = nil
         route = .needsRegistration
     }
@@ -388,6 +379,15 @@ extension ShellView {
         return {
             AppEnvironment.launch.makeBackupSetup(privacy: privacy, localAci: credential.aci, credential: credential)
         }
+    }
+
+    private var destinations: ShellDestinations { // MSGR-32.1-IOS: one set of destinations for both layouts.
+        ShellDestinations(
+            chatList: chatList, makeConversation: conversationFactory, privacy: privacy, makeUsername: usernameFactory,
+            makeProfile: profileFactory, makeNotifications: notificationsFactory,
+            makeLinkedDevices: linkedDevicesFactory, makeSecureBackups: secureBackupsFactory, callHistory: callHistory,
+            stories: stories, cameraQR: route.cameraQR(chatList, linkedDevicesFactory, conversationFactory)
+        )
     }
 
     /// The conversation screens for the registered credential (MSGR-4.6-IOS), or nil before registration.

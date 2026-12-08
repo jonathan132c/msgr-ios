@@ -256,9 +256,14 @@ private struct RequestsScreen: View {
 
 /// One pushed conversation: its model is built once per push (held in `@State`), and the system navigation and tab
 /// bars are hidden so the screen draws its own header edge to edge, as the artboard does.
+///
+/// MSGR-32.1-IOS: a size-class flip rebuilds this screen in the other layout without a back-out, so its composer is
+/// mirrored into the shared `ShellState` while it is open and a new screen of the same conversation starts from it
+/// (`ConversationModel.restoreSessionDraft`) — the same draft, byte for byte, before any store round trip.
 private struct ConversationScreen: View {
     @State private var model: ConversationModel
     @State private var sharedImageTake: Task<Void, Never>?
+    @Environment(ShellState.self) private var shell: ShellState?
     private let onBack: @MainActor () -> Void
     private let conversationID: String
     private let onVisibility: @MainActor (String, Bool) -> Void
@@ -276,6 +281,9 @@ private struct ConversationScreen: View {
     var body: some View {
         ConversationView(model: model, onBack: onBack)
             .onAppear {
+                if let draft = shell?.draft(for: conversationID) {
+                    model.restoreSessionDraft(draft)
+                }
                 onVisibility(conversationID, true)
                 // MSGR-28.4-IOS: an image shared into this conversation from another app opens as its pending
                 // attachment (the preview sheet; Send goes through the existing encrypted attachment path), decrypted
@@ -290,6 +298,9 @@ private struct ConversationScreen: View {
                 sharedImageTake?.cancel()
                 sharedImageTake = nil
                 onVisibility(conversationID, false)
+            }
+            .onChange(of: model.draft) { _, draft in
+                shell?.recordDraft(draft, conversationID: conversationID)
             }
         #if os(iOS)
             .toolbar(.hidden, for: .navigationBar)

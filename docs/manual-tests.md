@@ -2677,3 +2677,47 @@ What only this check shows: the relay's answers and the wipe arriving on other r
 | Step 6/7: group wiped on B (and C), no 1:1 chat or request | |
 | Server log order: DELETE 204 → PUT /messages → B's GET 404 | |
 | Step 8: offline failure text, nothing deleted | |
+
+## MSGR-32.1-IOS — Fold and unfold an iPhone Duo mid-conversation
+
+**Status: PENDING.** A size-class flip on a real foldable is observed only here; a blank field means not observed,
+never passed.
+
+What is automated: AdaptiveShellTests (app-hosted, `MsgrAppTests`) hosts the shell's adaptive root with a horizontal
+size-class trait override and measures the 248 pt sidebar at regular and the tab bar at compact, then drives ONE hosted
+shell compact → regular → compact with an open conversation and a draft and checks the same conversation, the
+byte-identical draft and the same `ShellState` instance; IPadShellUITests (the iPad UI pass, `make uitest-ipad`) taps
+each sidebar destination on an iPad simulator; ShellStateTests and ConversationSessionDraftTests pin the state and
+the session-draft rules on every `swift test`. What only this check shows: the system's own fold / unfold trait change on
+the device, with a live call.
+
+**Actions**
+
+1. Use a real iPhone Duo, or the iPhone Duo simulator on an iOS 27 runtime (the iOS 27.2 iPhone Duo simulator), with a
+   build of this commit and a registered account that has at least one accepted 1:1 conversation.
+2. Folded (the outer display): open that conversation from **Chats** and type a draft, for example
+   `Meet at 7  — bring the keys` (two spaces after 7); do not send it.
+3. Unfold the device.
+4. Fold it again.
+5. Start a **Voice call** from that conversation and, once connected, repeat steps 2–4 with the call running (return
+   to the conversation behind the call, type a draft, unfold, fold).
+
+**Expected observation**
+
+- Step 3: the split view — the 248 pt sidebar ("You" / "Profile and username", then Chats, Calls, Stories, Settings,
+  Chats selected) beside the content column — showing the SAME conversation with the SAME draft, character for
+  character (both spaces kept).
+- Step 4: the phone layout with the four-tab bar, Chats selected, the SAME conversation and the SAME draft.
+- Step 5: the call stays connected through both flips (the duration keeps counting, audio never drops, the green
+  active-call banner or the call screen stays up), and the conversation and draft are kept as in steps 3–4.
+- At no point does the app relaunch, return to the chat list or show registration.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device (or simulator) + iOS version | |
+| Build (commit SHA) | |
+| Step 3: split view, same conversation and draft | |
+| Step 4: tab bar, same conversation and draft | |
+| Step 5: call stays connected across fold / unfold; conversation and draft kept | |

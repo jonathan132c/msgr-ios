@@ -1,0 +1,16 @@
+import SwiftUI
+import UIKit
+
+/// The pre-MSGR-32.1-IOS shape: a root that picks the iPad layout from the device. An iPad in Split View is compact
+/// and an unfolded iPhone Duo is regular, so both lines below choose the wrong layout.
+struct IdiomRoot: View {
+    var body: some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            Text("sidebar")
+        } else {
+            Text("tabs")
+        }
+    }
+
+    var isPad: Bool { UITraitCollection.current.userInterfaceIdiom == .pad }
+}

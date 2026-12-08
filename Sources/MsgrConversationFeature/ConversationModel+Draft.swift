@@ -123,6 +123,23 @@ public extension ConversationModel {
         draftState.isLoaded
     }
 
+    /// MSGR-32.1-IOS: puts the text a previous screen of THIS conversation showed into this new screen's empty,
+    /// non-editing composer — the shell's layout switch (compact ⇄ regular) rebuilds the screen without a back-out, so
+    /// its draft would otherwise wait on the store round trip, and a read queued before the old screen's write would
+    /// miss it. Restoring is not typing: the outgoing typing indicator is not driven. The text counts as the user's,
+    /// so a later store read never overwrites it and `stop()` persists it. Blank text or a non-empty composer is a
+    /// no-op; answers whether the composer now shows `text`.
+    @discardableResult
+    func restoreSessionDraft(_ text: String) -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              draft.isEmpty, editingMessageID == nil, stashedComposer == nil else { return draft == text }
+        draftState.isRestoring = true
+        draft = text
+        draftState.isRestoring = false
+        draftState.composerEdited = true
+        return true
+    }
+
     /// MSGR-28.4-IOS: places `text` (shared from another app) into `conversationID`'s composer by appending it to the
     /// stored draft (`sharedDraft(stored:appending:)`), through the SAME ordered `DraftStoreQueue` every screen's draft
     /// read and write uses — so a screen torn down before the call has its draft written first, and a screen opened

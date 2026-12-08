@@ -79,9 +79,11 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr
-        # App Store upload validation: an iPhone-only portrait app. Without a device family the target
-        # builds for iPad too, and iPad multitasking demands all four orientations.
-        TARGETED_DEVICE_FAMILY: "1"
+        # MSGR-32.1-IOS: iPhone and iPad ("1,2"; the built Info.plist's UIDeviceFamily [1, 2], asserted by
+        # `make built-plist-check`), so msgr fills an iPad (and an unfolded iPhone Duo) with the sidebar layout. The
+        # layout follows the horizontal size class, never the device. Full iPad multitasking (Split View, Slide Over,
+        # Stage Manager) is kept: no UIRequiresFullScreen, so upload validation demands all four iPad orientations.
+        TARGETED_DEVICE_FAMILY: "1,2"
         # App/Assets.xcassets/AppIcon.appiconset; actool writes CFBundleIconName into the built Info.plist.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # CURRENT_PROJECT_VERSION / MARKETING_VERSION: project-level settings (above), shared with the extension.
@@ -94,8 +96,14 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleShortVersionString: $(MARKETING_VERSION)
         # Stated here, not as an INFOPLIST_KEY_ build setting: those are ignored once xcodegen writes its
-        # own plist, and upload validation rejects a bundle with no orientations.
+        # own plist, and upload validation rejects a bundle with no orientations. iPhone stays portrait only;
+        # MSGR-32.1-IOS: iPad supports all four, which multitasking requires (plist-check asserts both lists).
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         # Without this the app launches in legacy compatibility scaling (a 320x480 window).
         UILaunchScreen: {}
         # MSGR-4.7-IOS: a content-available (silent) push wakes the app to run the GET /messages pull path.
@@ -197,7 +205,8 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.NotificationService
-        TARGETED_DEVICE_FAMILY: "1"
+        # MSGR-32.1-IOS: the app's families, so the extension runs natively when the app is installed on an iPad.
+        TARGETED_DEVICE_FAMILY: "1,2"
         # CURRENT_PROJECT_VERSION / MARKETING_VERSION come from the project-level settings (one declaration each, shared
         # with the app; the TestFlight archive overrides both for every target), so the extension always matches.
   # App-hosted unit tests: run inside Msgr.app so the bundled fonts are registered and the real (data-protection)
@@ -292,7 +301,8 @@ targets:
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         PRODUCT_BUNDLE_IDENTIFIER: com.jonathanecole.msgr.ShareExtension
-        TARGETED_DEVICE_FAMILY: "1"
+        # MSGR-32.1-IOS: the app's families, so the share sheet offers msgr natively on an iPad too.
+        TARGETED_DEVICE_FAMILY: "1,2"
         # CURRENT_PROJECT_VERSION / MARKETING_VERSION come from the project-level settings, shared with the app.
 schemes:
   Msgr:
