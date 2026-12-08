@@ -215,6 +215,36 @@ conversation — and only its guid is recorded. iOS stores only the `text` copy;
 recorded guid-only (as the 1:1 attachment copy is), so a desktop must not expect an attachment row from an iOS
 linked device. See the "Group sent sync" vector.
 
+### Group disband (MSGR-33.15-IOS; the contract of MSGR-33.1-SERVER / 33.3 / 33.4 / 33.5)
+
+An admin disbands a group with `DELETE /v1/groups/{id}` (204; a member or pending caller gets 403, an unknown id 404).
+The relay deletes the group, its roster and its invite link in one transaction, and from then on every group route
+answers 404 for that id. After the 204 the admin's client sends
+
+`{"groupId":"<id>","kind":"groupDisband","timestamp":<ms>,"v":1}`
+
+1:1 — ordinary session encryption, envelope type `ciphertext`, `PUT /v1/messages/{aci}`, NEVER the group's sender
+keys — to every device of every member on its last-known roster except the sending device (its own other devices
+included). `groupId` is the group's lowercase UUID; anything else (or a missing field) makes the document
+Unsupported. The keys are already in sorted order, so the canonical encoder writes the vector below byte for byte.
+
+A receiver never acts on the document alone. A document for a group it does not hold, or from a sender who is not an
+active member (`admin` / `member`) of its stored roster, is acked and dropped (no request, no record). Otherwise it
+records the group as pending confirmation (no message row, no
+conversation, no message request, no notification — the document never touches the sender's 1:1 chat), acks the
+envelope, and then calls `GET /v1/groups/{id}`:
+
+- 404: the group is wiped (below);
+- 200 or 403: the document is dropped and nothing is deleted;
+- a network error (or any other answer): nothing is deleted and the confirmation is retried on the next connect.
+
+Any client that gets 404 from any group route for a group it holds wipes it the same way. Wiping deletes the group's
+conversation, every message, reaction, pin, draft and attachment file, its group key and sender keys, and cancels its
+delivered and pending notifications, leaving no system row; the database part is one transaction. A wiped group is
+remembered: any later group-tagged envelope for it (and any 1:1 `groupKey` / `senderKeyDistribution` naming it) is
+acked and dropped without recreating the group, any 1:1 conversation or a notification. See the "Group disband"
+vector.
+
 ### Group state (`stateCiphertext`, MSGR-6.3-IOS)
 
 The group's name, description, avatar and timer never reach the relay in plaintext. Clients seal the canonical JSON
@@ -620,6 +650,16 @@ Padded length: 320 bytes.
 
 (180 bytes before padding.) The own-device copy of a group text; the group is the "Group key" vector's. No
 `destinationAci`.
+
+### Group disband (MSGR-33.15-IOS)
+
+Padded length: 160 bytes.
+
+```json
+{"groupId":"00000000-0000-4000-8000-0000000000aa","kind":"groupDisband","timestamp":1800000000000,"v":1}
+```
+
+(104 bytes before padding.) Always 1:1; the receiver confirms with `GET /v1/groups/{id}` before wiping.
 
 ### Call offer (voice)
 

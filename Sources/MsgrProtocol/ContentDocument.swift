@@ -40,6 +40,7 @@ import MsgrStorage
 ///   ContentDocument+AccountState.swift and docs/linked-account-state.md): the linked-device account-state changes,
 ///   also only ever honoured inside an own-account `sync` envelope. `sentSync` itself is unchanged; MSGR-7.5-IOS only
 ///   APPLIES more of its nested kinds (reaction, edit, pin, timerUpdate).
+/// - `groupDisband` (MSGR-33.15-IOS, ContentDocument+GroupDisband.swift): always 1:1, confirmed before any wipe.
 ///
 /// Invariants:
 /// - Encoding is canonical: UTF-8 JSON, keys sorted (at every level), no whitespace, `/` not escaped — so both clients
@@ -119,6 +120,8 @@ public enum ContentDocument: Equatable, Sendable {
     case snapshotChunk(SnapshotChunk)
     /// One linked-device account-state change (MSGR-7.5-IOS), see `AccountState`.
     case accountState(AccountState)
+    /// An admin disbanded `groupId` (lowercased) at `timestamp`: only a hint, confirmed by `GET /groups/{id}`.
+    case groupDisband(groupId: String, timestamp: Int64)
     /// Anything this build cannot read; `timestamp` is the document's own when it carried an integer one.
     case unsupported(timestamp: Int64?)
 
@@ -245,7 +248,7 @@ extension ContentDocument {
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
             case .reaction, .edit, .pin, .sentSync, .groupSentSync, .snapshotRequest, .snapshotChunk, .accountState,
-                 .story:
+                 .story, .groupDisband:
                 setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
@@ -301,7 +304,7 @@ extension ContentDocument {
                 // Stories have their own strict decoder and ordered writer; they cannot be nested in sentSync.
                 kind = "story"
             default:
-                break
+                setGroupDisband(document) // MSGR-33.15-IOS (ContentDocument+GroupDisband.swift); else nothing.
             }
         }
 
@@ -313,6 +316,9 @@ extension ContentDocument {
 
         var document: ContentDocument {
             guard v == ContentDocument.version else { return .unsupported(timestamp: timestamp) }
+            if kind == "groupDisband" {
+                return groupDisband ?? .unsupported(timestamp: timestamp)
+            }
             switch kind {
             case "text":
                 guard let timestamp, let body else { break }
@@ -385,15 +391,6 @@ extension ContentDocument {
                 break
             }
             return .unsupported(timestamp: timestamp)
-        }
-
-        /// The text's profile key when it is base64 of exactly 32 bytes, else nil.
-        private var decodedProfileKey: Data? {
-            guard let raw = profileKey?.value,
-                  let key = Data(base64Encoded: raw),
-                  key.count == ContentDocument.profileKeyLength
-            else { return nil }
-            return key
         }
     }
 }

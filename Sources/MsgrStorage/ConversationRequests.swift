@@ -233,7 +233,7 @@ public extension ConversationStore {
     /// messages' row order and each message's files in attachment position order. One conversation-scoped JOIN with a
     /// single bound argument, so however many messages the chat holds it never approaches SQLite's bound-variable
     /// limit (the per-id `IN (...)` list of `MessageStore.localFiles(of:db:)` did). Runs in the caller's transaction.
-    private static func localFiles(
+    internal static func localFiles(
         conversationID: String,
         db: Database
     ) throws -> [(messageID: String, fileIDs: [String])] {

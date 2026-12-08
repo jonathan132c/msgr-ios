@@ -67,6 +67,10 @@ extension EnvelopeProcessor {
         context: StoreContext
     ) throws(EnvelopeFailure) -> IncomingContent? {
         guard case let .senderKeyDistribution(groupID, bytes) = document else { return nil }
+        // MSGR-33.15-IOS: a wiped group's sender key is never stored again; storage records the guid only.
+        if try storage({ try messages.isGroupWiped(groupID, context: context) }) {
+            return .senderKeyDistribution(groupID: groupID)
+        }
         let message: SenderKeyDistributionMessage
         do {
             message = try SenderKeyDistributionMessage(bytes: bytes)

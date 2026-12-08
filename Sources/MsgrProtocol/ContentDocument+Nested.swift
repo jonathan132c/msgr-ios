@@ -54,4 +54,14 @@ extension ContentDocument.Wire {
         guard let destinationAci else { return nil }
         return .sentSync(destinationAci: destinationAci, timestamp: timestamp, content: inner)
     }
+
+    /// The text's profile key when it is base64 of exactly 32 bytes, else nil. Moved here unchanged from
+    /// ContentDocument.swift for its length limit (MSGR-33.15-IOS).
+    var decodedProfileKey: Data? {
+        guard let raw = profileKey?.value,
+              let key = Data(base64Encoded: raw),
+              key.count == ContentDocument.profileKeyLength
+        else { return nil }
+        return key
+    }
 }

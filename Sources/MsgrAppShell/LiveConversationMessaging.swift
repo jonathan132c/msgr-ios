@@ -338,7 +338,7 @@ actor LiveConversationMessaging: ConversationMessaging {
                 sender: sender
             ),
             groups: groups,
-            manager: GroupManager(groups: groups, sender: sender, client: client),
+            manager: Self.groupManager(groups: groups, sender: sender, client: client, messages: messages),
             downloader: AttachmentDownloader(
                 messages: messages,
                 client: client,

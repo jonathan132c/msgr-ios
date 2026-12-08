@@ -75,6 +75,7 @@ private let shippedMigrationOrder = [
     "v31_pending_shares_conversation",
     // MSGR-6.16-IOS: the group's decrypted photo, appended after every shipped migration.
     "v32_group_avatar",
+    "v33_group_wipe",
 ]
 
 final class MsgrDatabaseTests: XCTestCase {

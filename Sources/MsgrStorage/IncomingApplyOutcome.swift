@@ -38,6 +38,13 @@ public enum IncomingApplyOutcome: Equatable, Sendable {
     /// An account-state change from another of this account's devices won and was applied (MSGR-7.5-IOS); a change
     /// that lost to a newer one, or named nothing held here, is `.ignored` instead.
     case accountStateApplied
+    /// MSGR-33.15-IOS: the envelope belongs to (or names) a group this device wiped, so only its guid was recorded:
+    /// nothing recreated the group, no 1:1 conversation, nothing to announce. Also a 1:1 `groupDisband` that is not
+    /// from an active member of a group this device holds (no confirmation, no pending row, no tombstone).
+    case droppedForWipedGroup
+    /// MSGR-33.15-IOS: a 1:1 `groupDisband` for `groupID` was recorded as awaiting its `GET /groups/{id}`
+    /// confirmation; no message row, no conversation, nothing to announce.
+    case groupDisbandRecorded(groupID: String)
     /// The sender has no conversation here (or is not a UUID), or a reaction / pin names no message here, so a receipt,
     /// typing indicator, reaction or pin was only recorded; also an own-device `sync` envelope with nothing to apply.
     case ignored

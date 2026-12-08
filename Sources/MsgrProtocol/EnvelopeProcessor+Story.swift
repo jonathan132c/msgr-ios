@@ -22,6 +22,11 @@ extension EnvelopeProcessor {
             try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
             return .blocked
         }
+        // MSGR-33.15-IOS: a 1:1 groupDisband is recorded for confirmation before any conversation routing, so it
+        // never reaches the sender's 1:1 chat (EnvelopeProcessor+GroupDisband.swift).
+        if envelope.groupId == nil {
+            return try groupDisband(document, envelope: envelope, receivedAt: receivedAt, context: context)
+        }
         return nil
     }
 

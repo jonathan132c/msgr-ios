@@ -30,6 +30,8 @@ public actor GroupManager {
     var avatarTasks: [String: Task<GroupAvatarOutcome, Never>] = [:]
     /// MSGR-6.16-IOS: per group id, the photo id whose last pass failed and when it may be tried again.
     var avatarBackoff: [String: GroupAvatarBackoff] = [:]
+    /// MSGR-33.15-IOS: wipes a held group when one of its routes answers 404 (`routeFailure`); nil wipes nothing.
+    let wiper: GroupWiper?
 
     /// `client` must carry this device's credential (the routes are device-auth and its aci marks "You").
     public init(
@@ -37,8 +39,10 @@ public actor GroupManager {
         sender: MessageSender,
         client: MsgrClient,
         clock: PreKeyClock = .system,
+        wiper: GroupWiper? = nil,
         makeKey: @escaping @Sendable () -> Data = { GroupStateCipher.randomKey() }
     ) {
+        self.wiper = wiper
         self.groups = groups
         self.sender = sender
         self.client = client
@@ -118,7 +122,7 @@ public actor GroupManager {
         do throws(MsgrAPIError) {
             response = try await client.fetchGroup(id: groupID.lowercased())
         } catch {
-            throw Self.failure(error)
+            throw await routeFailure(error, groupID: groupID)
         }
         var record = try storage { try groups.group(id: groupID) }
             ?? GroupRecord(id: response.id, key: nil, revision: 0, name: nil, serverConfirmed: false)
@@ -230,7 +234,9 @@ public actor GroupManager {
             do throws(MsgrAPIError) {
                 response = try await client.patchGroup(id: record.id, plan.request)
             } catch {
-                guard !retried, let conflict = GroupRevisionConflict(error) else { throw Self.failure(error) }
+                guard !retried, let conflict = GroupRevisionConflict(error) else {
+                    throw await routeFailure(error, groupID: record.id)
+                }
                 retried = true
                 if let fresh = try? await refresh(groupID: record.id) {
                     record = fresh
@@ -256,7 +262,7 @@ public actor GroupManager {
             let response = try await client.patchGroup(id: record.id, request)
             record.revision = response.revision
         } catch {
-            throw Self.failure(error)
+            throw await routeFailure(error, groupID: record.id)
         }
         record.members = remaining
         record.membership = .left
@@ -271,25 +277,7 @@ public actor GroupManager {
         try systemRow(record.id, GroupPresenterText.left)
     }
 
-    // MARK: - Invite links
-
-    /// Turns the invite link on (mints one; returns its id) or off. Minting replaces any earlier link on the server, so
-    /// turning it off mints a replacement and discards its id: the old link stops working, but the replacement stays
-    /// live on the server (only this device forgets it). The routes offer no revoke, so "off" is not revocation.
-    @discardableResult
-    public func setInviteLink(groupID: String, enabled: Bool) async throws(GroupFailure) -> String? {
-        guard var record = try storage({ try groups.group(id: groupID) }) else { throw .notFound }
-        let minted: InviteLinkResponse
-        do throws(MsgrAPIError) {
-            minted = try await client.mintInviteLink(groupID: record.id)
-        } catch {
-            throw Self.failure(error)
-        }
-        record.inviteLinkId = enabled ? minted.linkId.lowercased() : nil
-        let saved = record
-        try storage { _ = try groups.save(saved) }
-        return saved.inviteLinkId
-    }
+    // MARK: - Invite links (setInviteLink: GroupManager+Support.swift)
 
     /// Joins through invite link `linkId`. A `pending` answer stores the group as pending (the screen shows "Waiting
     /// for an admin to approve"); the group key arrives as a `groupKey` document once an admin approves.
