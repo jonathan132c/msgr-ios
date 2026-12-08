@@ -37,7 +37,7 @@ final class CameraSendModelEditTests: XCTestCase {
         let seams = RecordingSendSeams(recipients: Self.recipients)
         let events = EventLog()
         let model = CameraSendModel(
-            capture: capture, seams: seams.seams, store: store,
+            destination: .chatList, capture: capture, seams: seams.seams, store: store,
             onBack: { events.append("back") }, onClose: { events.append("close") }, onSend: { events.append("send") }
         )
         await model.start()
@@ -105,6 +105,7 @@ final class CameraSendModelEditTests: XCTestCase {
         let capture = try store.write(CameraEditFixture.encoded(width: 960, height: 600))
         let onDisk = try Data(contentsOf: capture.fileURL)
         let model = CameraSendModel(
+            destination: .chatList,
             capture: capture,
             seams: CameraSendSeams(
                 recipients: { [] }, send: { _ in CameraSendResult(storyFailed: true) }, hdDefault: { false }

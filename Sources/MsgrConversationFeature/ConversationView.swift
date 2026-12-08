@@ -17,13 +17,12 @@ import SwiftUI
 ///
 /// MSGR-5.7-IOS: the pinned banner sits above the list (a tap scrolls to the pinned message and advances the counter),
 /// each bubble has the long-press menu, More opens the emoji sheet, and the header's More menu offers Block in an
-/// accepted chat.
-///
-/// MSGR-29.2-IOS: a press held on the list's background (outside every bubble) and the More menu's Change chat
-/// background open `ChatBackgroundFlow`; the stored photo is drawn behind the list (`ConversationBackgroundView`).
+/// accepted chat. MSGR-29.2-IOS: a press held on the list's background (outside every bubble) and the More menu's
+/// Change chat background open `ChatBackgroundFlow`; the stored photo is drawn behind the list.
 public struct ConversationView: View {
     @Bindable private var model: ConversationModel
     private let onBack: @MainActor () -> Void
+    private let onCamera: (@MainActor () -> Void)? // MSGR-31.10-IOS: the shell's camera; nil draws no Camera button
     /// The message More reactions is open for.
     @State private var reactionTarget: ReactionTarget?
     /// The pushed Timer screen's model (MSGR-5.3-IOS), built once per push.
@@ -44,9 +43,10 @@ public struct ConversationView: View {
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: ConversationModel, onBack: @escaping @MainActor () -> Void) {
+    public init(model: ConversationModel, onBack: @escaping @MainActor () -> Void, onCamera: (@MainActor () -> Void)?) {
         self.model = model
         self.onBack = onBack
+        self.onCamera = onCamera
     }
 
     public var body: some View {
@@ -66,7 +66,7 @@ public struct ConversationView: View {
                 ChatBackgroundStatus(model: model)
             }
             pinnedAndMessages
-            ComposerView(model: model)
+            ComposerView(model: model, onCamera: onCamera)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(ConversationStyle.screenBackground.ignoresSafeArea())

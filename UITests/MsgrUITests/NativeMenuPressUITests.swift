@@ -108,8 +108,7 @@ final class NativeMenuPressUITests: XCTestCase, PressTraceReading {
 
     func testDiscardAlertPaintsItsNativeActionTargets() throws {
         let app = StoryComposerScreen.openStoriesTab(media: "photo", arguments: ["-msgr-ui-test-press-probe"])
-        app.buttons["New photo story"].tap()
-        let screen = StoryComposerScreen(app: app)
+        let screen = StoryComposerScreen.openPhotoComposer(in: app)
         let pick = screen.element("story-composer-pick")
         XCTAssertTrue(pick.waitForExistence(timeout: UIWait.standard))
         pick.tap()

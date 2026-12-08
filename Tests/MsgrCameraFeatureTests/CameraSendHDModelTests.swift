@@ -31,7 +31,7 @@ final class CameraSendHDModelTests: XCTestCase {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         let recording = seams ?? RecordingSendSeams(recipients: Self.recipients, hdDefault: hdDefault)
         let model = try CameraSendModel(
-            capture: store.write(Data("capture".utf8)), seams: recording.seams, store: store,
+            destination: .chatList, capture: store.write(Data("capture".utf8)), seams: recording.seams, store: store,
             onBack: {}, onClose: {}, onSend: {}
         )
         await model.start()

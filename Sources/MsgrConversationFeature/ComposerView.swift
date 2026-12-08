@@ -8,7 +8,8 @@ import SwiftUI
 /// MSGR-5.5-IOS (iOS): Add attachment is a menu of Photo Library (`PhotosPicker`), Camera and File (`.fileImporter`);
 /// a pick opens `AttachmentPreviewSheet` (with View once for images). Record voice message is hold-to-record,
 /// slide-up-to-lock (`VoiceRecorderButton`); while recording, the field shows the recording strip. On macOS (`swift
-/// build`) both stay inert.
+/// build`) both stay inert. MSGR-31.10-IOS: beside Add attachment, the 44 pt Camera tile (`conversation-camera`) opens
+/// the app's own camera through `onCamera` (the shell's), whose Send posts to this conversation only.
 ///
 /// The field sets `textContentType(.none)`, so no AutoFill or other system text service is offered message text.
 /// It writes through `model.composerText` (MSGR-4.31-IOS), never `draft` directly.
@@ -23,6 +24,9 @@ import SwiftUI
 /// sits above the field. The bars live in `ComposerView+Bars`.
 struct ComposerView: View {
     @Bindable var model: ConversationModel
+    /// MSGR-31.10-IOS: the Camera button's action — the shell's camera, sending to this conversation only. Nil draws no
+    /// button.
+    let onCamera: (@MainActor () -> Void)?
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -127,6 +131,15 @@ struct ComposerView: View {
                     ) {}
                         .disabled(true)
                 #endif
+                if let onCamera {
+                    // MSGR-31.10-IOS: the app's camera, the same 44 pt tile as Add attachment.
+                    tileButton(
+                        systemName: "camera",
+                        label: ConversationPresenter.cameraLabel,
+                        identifier: "conversation-camera",
+                        action: onCamera
+                    )
+                }
                 if model.recording == .idle {
                     field
                 } else {
@@ -185,7 +198,7 @@ struct ComposerView: View {
         systemName: String,
         label: String,
         identifier: String,
-        action: @escaping () -> Void
+        action: @escaping @MainActor () -> Void
     ) -> some View {
         Button(action: action) {
             tileLabel(systemName: systemName)

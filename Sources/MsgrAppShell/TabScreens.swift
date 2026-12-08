@@ -3,7 +3,6 @@ import MsgrChatsFeature
 import MsgrConversationFeature
 import MsgrDesign
 import MsgrSettingsFeature
-import MsgrStoriesFeature
 import SwiftUI
 
 /// Builds the conversation screen's model for a conversation id (`AppEnvironment.makeConversation`).
@@ -124,7 +123,7 @@ public struct ChatsView: View {
     /// shell's classifier.
     private func openCamera() {
         guard camera == nil else { return }
-        camera = CameraWiring.makeSession(qrClassifier: cameraQR?.classifier)
+        camera = CameraWiring.makeSession(qrClassifier: cameraQR?.classifier, destination: .chatList)
     }
 
     /// MSGR-31.12-IOS: a scanned contact's Message closes the camera, then opens the conversation.
@@ -178,8 +177,9 @@ enum ChatsRoute: Hashable {
 ///
 /// MSGR-31.12-IOS: a msgr chip's tap opens its screen over the camera (`CameraQRActions.destination`); a `.text`
 /// chip's Copy only copies. MSGR-11.218-IOS: `CameraQROpener` answers the tap; while it is answering, the chip (and
-/// the "Add …?" sheet's Add) shows it is working and a second tap starts nothing.
-private struct CameraSheet: View {
+/// the "Add …?" sheet's Add) shows it is working and a second tap starts nothing. MSGR-31.10-IOS: the conversation and
+/// Stories entries present it too (`CameraEntryCover`); the session's `pickerOverride` reaches the photo picker button.
+struct CameraSheet: View {
     let session: CameraSession
     let actions: CameraQRActions?
     let onOpenConversation: @MainActor (String) -> Void
@@ -195,6 +195,7 @@ private struct CameraSheet: View {
             onQRChip: { opener.open($0, with: actions) },
             onQRCopy: { actions?.copy($0) },
             qrOpening: opener.isOpening,
+            pickerOverride: session.pickerOverride,
             review: session.review
         )
         #if DEBUG
@@ -271,6 +272,8 @@ private struct ConversationScreen: View {
     @State private var model: ConversationModel
     @State private var sharedImageTake: Task<Void, Never>?
     @Environment(ShellState.self) private var shell: ShellState?
+    /// MSGR-31.10-IOS: the composer's camera (Send posts to this conversation only, then lands back here).
+    @State private var camera: CameraSession?
     private let onBack: @MainActor () -> Void
     private let conversationID: String
     private let onVisibility: @MainActor (String, Bool) -> Void
@@ -286,7 +289,8 @@ private struct ConversationScreen: View {
     }
 
     var body: some View {
-        ConversationView(model: model, onBack: onBack)
+        ConversationView(model: model, onBack: onBack, onCamera: openCamera)
+            .modifier(CameraEntryCover(session: $camera))
             .onAppear {
                 if let draft = shell?.draft(for: conversationID) {
                     model.restoreSessionDraft(draft)
@@ -315,6 +319,11 @@ private struct ConversationScreen: View {
         #endif
             .navigationBarBackButtonHidden(true)
     }
+
+    private func openCamera() {
+        guard camera == nil else { return }
+        camera = CameraEntry.conversation(conversationID)
+    }
 }
 
 /// The Calls tab (MSGR-8.8-IOS): call history read from the encrypted store (`CallHistoryView` over the launch's
@@ -333,19 +342,6 @@ public struct CallsView: View {
 
     public var body: some View {
         CallHistoryView(model: model)
-    }
-}
-
-/// Source-compatible shell export; the implementation lives in MsgrStoriesFeature.
-public struct StoriesView: View {
-    private let model: StoriesModel?
-
-    public init(model: StoriesModel? = nil) {
-        self.model = model
-    }
-
-    public var body: some View {
-        MsgrStoriesFeature.StoriesView(model: model)
     }
 }
 

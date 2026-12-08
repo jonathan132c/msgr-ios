@@ -9,17 +9,11 @@ final class StoryComposerMediaUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// The Stories tab, then New photo story.
+    /// The Stories tab, then New photo story (MSGR-31.10-IOS: the camera, then its photo picker button).
     @MainActor
     private func openPhotoComposer(media: String? = nil) -> StoryComposerScreen {
         let app = StoryComposerScreen.openStoriesTab(media: media)
-        let button = app.buttons["New photo story"]
-        XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard))
-        XCTAssertTrue(button.isEnabled, "New photo story is enabled")
-        button.tap()
-        let screen = StoryComposerScreen(app: app)
-        XCTAssertTrue(screen.post.waitForExistence(timeout: UIWait.standard))
-        return screen
+        return StoryComposerScreen.openPhotoComposer(in: app)
     }
 
     @MainActor

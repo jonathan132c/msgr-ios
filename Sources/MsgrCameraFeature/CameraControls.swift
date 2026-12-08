@@ -167,10 +167,12 @@ struct CameraZoomPills: View {
 }
 
 /// The control area (`height: 188px`): the Photo / Video switch, then the photo picker, the shutter and Flip, then the
-/// hint. `vertical` stacks the capture row top to bottom for the tablet's right-edge control area.
+/// hint. `vertical` stacks the capture row top to bottom for the tablet's right-edge control area. `pickerOverride`
+/// (MSGR-31.10-IOS, the Stories entry) replaces the system photo picker with the shell's action; nil keeps it.
 struct CameraControlArea: View {
     let model: CameraModel
     let vertical: Bool
+    var pickerOverride: (@MainActor () -> Void)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -254,15 +256,24 @@ struct CameraControlArea: View {
         CameraStyle.capturesEnabled(permission: model.permission)
     }
 
-    private var picker: some View {
-        #if os(iOS)
-            CameraPhotoPicker(model: model)
-        #else
-            Button {} label: { CameraPickerTile() }
-                .buttonStyle(MsgrPressStyle(paintsLabel: false))
-                .accessibilityLabel(CameraPresenter.pickerLabel)
-                .accessibilityIdentifier("camera-picker")
-        #endif
+    @ViewBuilder private var picker: some View {
+        if let pickerOverride {
+            pickerButton(action: pickerOverride)
+        } else {
+            #if os(iOS)
+                CameraPhotoPicker(model: model)
+            #else
+                pickerButton {}
+            #endif
+        }
+    }
+
+    /// The picker tile as a plain button (same tile, label and identifier as the system picker's).
+    private func pickerButton(action: @escaping @MainActor () -> Void) -> some View {
+        Button(action: action) { CameraPickerTile() }
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
+            .accessibilityLabel(CameraPresenter.pickerLabel)
+            .accessibilityIdentifier("camera-picker")
     }
 }
 

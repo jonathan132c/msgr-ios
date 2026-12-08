@@ -4,12 +4,25 @@ import SwiftUI
 /// Stories.dc.html, backed by the same encrypted store live receipt writes. A row opens the full-screen story viewer
 /// (MSGR-23.12-IOS); New text story and the My story card open the story composer on Text (MSGR-23.14-IOS), New photo
 /// story opens it on Photo (MSGR-23.9-IOS). MSGR-23.17-IOS: while an own story is active the card's image plays your
-/// own stories in the same viewer, and the rest of the card still opens the composer.
+/// own stories in the same viewer, and the rest of the card still opens the composer. MSGR-31.10-IOS: with
+/// `onPhotoStory` set (the shell's camera; this module cannot import MsgrCameraFeature) New photo story calls it
+/// instead; nil keeps the composer on Photo.
 public struct StoriesView: View {
     private let model: StoriesModel?
+    private let onPhotoStory: (@MainActor () -> Void)?
 
-    public init(model: StoriesModel? = nil) {
+    public init(model: StoriesModel? = nil, onPhotoStory: (@MainActor () -> Void)? = nil) {
         self.model = model
+        self.onPhotoStory = onPhotoStory
+    }
+
+    /// New photo story: the shell's camera when wired, else the composer on Photo.
+    func newPhotoStory() {
+        if let onPhotoStory {
+            onPhotoStory()
+        } else {
+            model?.openComposer(on: .photo)
+        }
     }
 
     public var body: some View {
@@ -82,7 +95,7 @@ public struct StoriesView: View {
             Spacer(minLength: 0)
             HStack(spacing: StoriesStyle.buttonGap) {
                 composeButton("New text story", symbol: "textformat") { model?.openComposer() }
-                composeButton("New photo story", symbol: "camera") { model?.openComposer(on: .photo) }
+                composeButton("New photo story", symbol: "camera") { newPhotoStory() }
             }
         }
         .padding(.horizontal, StoriesStyle.screenPadding)

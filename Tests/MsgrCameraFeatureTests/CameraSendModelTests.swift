@@ -38,7 +38,7 @@ final class CameraSendModelTests: XCTestCase {
         let seams = RecordingSendSeams(recipients: Self.recipients)
         let events = EventLog()
         let model = CameraSendModel(
-            capture: capture, seams: seams.seams, store: store,
+            destination: .chatList, capture: capture, seams: seams.seams, store: store,
             onBack: { events.append("back") }, onClose: { events.append("close") }, onSend: { events.append("send") }
         )
         await model.start()
@@ -175,7 +175,7 @@ final class CameraSendModelTests: XCTestCase {
         let events = EventLog()
         let recipients = Self.recipients
         let model = CameraSendModel(
-            capture: capture,
+            destination: .chatList, capture: capture,
             seams: CameraSendSeams(
                 recipients: { recipients }, send: { _ in throw CameraCaptureError.unavailable }, hdDefault: { false }
             ),
@@ -195,7 +195,7 @@ final class CameraSendModelTests: XCTestCase {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         let capture = try store.write(Data("capture".utf8))
         let model = CameraSendModel(
-            capture: capture,
+            destination: .chatList, capture: capture,
             seams: CameraSendSeams(
                 recipients: { [] }, send: { _ in CameraSendResult(storyFailed: true) }, hdDefault: { false }
             ),
@@ -214,7 +214,7 @@ final class CameraSendModelTests: XCTestCase {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         let capture = try store.write(Data("capture".utf8))
         let model = CameraSendModel(
-            capture: capture,
+            destination: .chatList, capture: capture,
             seams: CameraSendSeams(
                 recipients: { [] }, send: { _ in CameraSendResult(storyFailed: false) }, hdDefault: { false }
             ),
@@ -244,7 +244,7 @@ final class CameraSendModelTests: XCTestCase {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         let capture = try store.write(Data([1]))
         let model = CameraSendModel(
-            capture: capture,
+            destination: .chatList, capture: capture,
             seams: CameraSendSeams(
                 recipients: { throw CameraCaptureError.unavailable }, send: { _ in CameraSendResult() },
                 hdDefault: { false }
@@ -263,7 +263,7 @@ final class CameraSendModelTests: XCTestCase {
     func testAThrownRecipientReadSetsRecipientsFailedAndMyStoryStaysUsable() async throws {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         let model = try CameraSendModel(
-            capture: store.write(Data([1])),
+            destination: .chatList, capture: store.write(Data([1])),
             seams: CameraSendSeams(
                 recipients: { throw CameraCaptureError.unavailable }, send: { _ in CameraSendResult() },
                 hdDefault: { false }
@@ -283,7 +283,7 @@ final class CameraSendModelTests: XCTestCase {
     func testAnEmptyRecipientReadIsNotAFailure() async throws {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         let model = try CameraSendModel(
-            capture: store.write(Data([1])),
+            destination: .chatList, capture: store.write(Data([1])),
             seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult() }, hdDefault: { false }),
             store: store, onBack: {}, onClose: {}, onSend: {}
         )
@@ -298,7 +298,7 @@ final class CameraSendModelTests: XCTestCase {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         let reads = FlakyRecipientReads(failures: 1, recipients: Self.recipients)
         let model = try CameraSendModel(
-            capture: store.write(Data([1])),
+            destination: .chatList, capture: store.write(Data([1])),
             seams: CameraSendSeams(
                 recipients: { try reads.next() }, send: { _ in CameraSendResult() }, hdDefault: { false }
             ),

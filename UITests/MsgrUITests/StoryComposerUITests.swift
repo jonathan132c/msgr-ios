@@ -180,11 +180,14 @@ struct StoryComposerScreen {
     let app: XCUIApplication
 
     /// Launches registered with the Stories fixture on the Stories tab; `postOutcome` scripts the recorder and
-    /// `media` (MSGR-23.9-IOS) the fixture the pick button picks instead of the system picker.
+    /// `media` (MSGR-23.9-IOS) the fixture the pick button picks instead of the system picker. The scripted camera
+    /// (`-msgr-ui-test-camera fixture`) is on, since New photo story opens the camera (MSGR-31.10-IOS).
     static func openStoriesTab(
         postOutcome: String? = nil, media: String? = nil, arguments: [String] = []
     ) -> XCUIApplication {
-        var arguments = ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-stories"] + arguments
+        var arguments = [
+            "-msgr-ui-test-keychain", "registered", "-msgr-ui-test-stories", "-msgr-ui-test-camera", "fixture",
+        ] + arguments
         if let postOutcome {
             arguments += ["-msgr-ui-test-story-post", postOutcome]
         }
@@ -206,6 +209,24 @@ struct StoryComposerScreen {
         button.tap()
         let screen = StoryComposerScreen(app: app)
         XCTAssertTrue(screen.post.waitForExistence(timeout: UIWait.standard))
+        return screen
+    }
+
+    /// MSGR-31.10-IOS: New photo story opens the camera; its photo picker button closes it and opens the composer on
+    /// Photo (the composer's own picker stays reachable that way).
+    static func openPhotoComposer(in app: XCUIApplication) -> StoryComposerScreen {
+        let button = app.buttons["New photo story"]
+        XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard))
+        XCTAssertTrue(button.isEnabled, "New photo story is disabled")
+        button.tap()
+        let picker = app.buttons["camera-picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: UIWait.standard), "New photo story did not open the camera")
+        picker.tap()
+        let screen = StoryComposerScreen(app: app)
+        XCTAssertTrue(
+            screen.post.waitForExistence(timeout: UIWait.standard),
+            "the camera's photo picker did not open the story composer"
+        )
         return screen
     }
 

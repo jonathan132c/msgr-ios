@@ -8,7 +8,9 @@ import SwiftUI
 /// (26 pt top corners); the top row has Back ("Retake") on the left and the edit toolbar (MSGR-31.16-IOS: Crop and
 /// rotate, photos only; its panel opens below the row) with Close on the right; the options row above the sheet holds
 /// the "Add a message…" field, View once (MSGR-31.15-IOS: while on, My story is greyed out and the sheet note reads
-/// "View once: not available for stories") and HD (MSGR-31.6-IOS). A clip plays muted in a loop.
+/// "View once: not available for stories") and HD (MSGR-31.6-IOS). A clip plays muted in a loop. MSGR-31.10-IOS:
+/// opened from a conversation (`CameraSendDestination.conversation`), the Send to sheet is not built at all — the
+/// options row stays, with the sheet's Send button ("Send") below it.
 ///
 /// It is the sensitive `.cameraReview` screen (the unsent capture). Every visual value goes through `CameraSendStyle`
 /// (the top row through `CameraStyle`), every string through `CameraSendPresenter`; the sheet's text scales with
@@ -25,7 +27,11 @@ public struct CameraSendReviewView: View {
 
     public var body: some View {
         GeometryReader { proxy in
-            let sheetHeight = min(scaledSheetHeight, proxy.size.height * CameraSendStyle.sheetMaxFraction)
+            // MSGR-31.10-IOS: a conversation entry has no Send to sheet; the capture fills the screen above the
+            // options row and its Send button.
+            let showsSheet = model.destination.showsSendToSheet
+            let sheetHeight = showsSheet
+                ? min(scaledSheetHeight, proxy.size.height * CameraSendStyle.sheetMaxFraction) : 0
             ZStack(alignment: .top) {
                 CameraStyle.background
                 capture
@@ -55,8 +61,15 @@ public struct CameraSendReviewView: View {
                     optionsRow
                         .padding(.horizontal, CameraStyle.edgeInset)
                         .padding(.bottom, CameraSendStyle.optionsGap)
-                    CameraSendSheet(model: model)
-                        .frame(height: sheetHeight)
+                    if showsSheet {
+                        CameraSendSheet(model: model)
+                            .frame(height: sheetHeight)
+                    } else {
+                        // The sheet's own Send button, at the sheet's side and bottom insets.
+                        CameraSendButton(model: model)
+                            .padding(.horizontal, CameraSendStyle.sheetSidePadding)
+                            .padding(.bottom, CameraSendStyle.sheetBottomPadding)
+                    }
                 }
             }
         }
@@ -247,7 +260,7 @@ struct CameraSendSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .padding(.top, CameraSendStyle.listTop)
-            sendButton
+            CameraSendButton(model: model)
         }
         .foregroundStyle(CameraSendStyle.text)
         .padding(.top, CameraSendStyle.sheetTopPadding)
@@ -310,29 +323,6 @@ struct CameraSendSheet: View {
         }
         .padding(.horizontal, CameraSendStyle.rowPadding)
         .frame(minHeight: CameraSendStyle.rowHeight)
-    }
-
-    private var sendButton: some View {
-        let enabled = model.canSend
-        return Button { model.send() } label: {
-            HStack(spacing: CameraSendStyle.buttonGap) {
-                Text(model.sendLabel).font(CameraSendStyle.buttonFont)
-                Image(systemName: "arrow.right")
-                    .font(.system(size: CameraSendStyle.buttonIconSize, weight: .semibold))
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(CameraSendStyle.sendInk(enabled: enabled))
-            .frame(maxWidth: .infinity, minHeight: CameraSendStyle.buttonHeight)
-            .msgrPressFill(
-                CameraSendStyle.sendFill(enabled: enabled),
-                in: RoundedRectangle(cornerRadius: CameraSendStyle.buttonCornerRadius)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .disabled(!enabled)
-        .accessibilityLabel(model.sendLabel)
-        .accessibilityIdentifier("camera-send-button")
     }
 }
 
