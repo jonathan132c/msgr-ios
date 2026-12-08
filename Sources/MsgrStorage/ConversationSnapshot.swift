@@ -183,6 +183,17 @@ public enum IncomingContent: Equatable, Sendable {
         expireTimerSeconds: Int?,
         linkPreview: NewLinkPreview? = nil
     )
+    /// MSGR-6.19-IOS: a text this account sent to group `groupID` from another of its own devices (a group
+    /// `sentSync`), stored as an OUTGOING row, status sent, in that group's conversation — only when the group is held
+    /// here (an unknown group records only the guid and invents nothing). Like `sentText`, built only for an
+    /// own-account `sync` envelope.
+    case sentGroupText(
+        groupID: String,
+        timestamp: Int64,
+        body: String,
+        quote: QuoteReference?,
+        expireTimerSeconds: Int?
+    )
     /// An account-wide state change another device of this account made (MSGR-7.5-IOS, `AccountStateEvent`). Like
     /// `sentText`, the caller builds this only for an own-account, own-identity `sync` envelope.
     case accountState(AccountStateEvent)

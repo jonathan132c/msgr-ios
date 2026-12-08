@@ -47,19 +47,9 @@ extension MessageStore {
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
         case .groupText, .groupAttachment, .groupKey, .senderKeyDistribution:
             try applyGroupContent(content, from: source, db: db)
-        case let .sentText(destinationAci, timestamp, body, quote, timer, preview):
-            try applySentText(
-                IncomingText(
-                    timestamp: timestamp, body: body, quote: quote,
-                    profileKey: nil, expireTimerSeconds: timer,
-                    linkPreview: preview.map {
-                        NewLinkPreview(url: $0.url, title: $0.title, description: $0.description, thumbnail: nil)
-                    }
-                ),
-                to: destinationAci,
-                from: source,
-                db: db
-            )
+        case .sentText, .sentGroupText:
+            // MSGR-7.3-IOS / MSGR-6.19-IOS own-device copies (MessageStore+GroupSync.swift routes both).
+            try applySentCopy(content, from: source, db: db)
         }
     }
 

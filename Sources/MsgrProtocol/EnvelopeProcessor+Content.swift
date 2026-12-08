@@ -62,7 +62,20 @@ extension EnvelopeProcessor {
     /// What an own-device `sync` envelope's document means for storage (MSGR-7.3-IOS): a `sentSync` wrapping a text
     /// is this account's own outgoing row; nil for anything else, which is only recorded. The caller has already
     /// checked the envelope came from this account's own aci. The nested text's profile key is not learned: it is ours.
+    /// MSGR-6.19-IOS: a group copy (`groupSentSync`) of a text is this account's outgoing row in that group
+    /// (`sentGroupText`, stored only for a held group); a group copy of anything else is only recorded — it never
+    /// reaches the 1:1 paths (here or `accountStateContent`).
     static func sentSyncContent(_ document: ContentDocument) -> IncomingContent? {
+        if case let .groupSentSync(groupID, timestamp, inner) = document {
+            guard case let .text(_, body, quote, _, timer, _, _) = inner else { return nil }
+            return .sentGroupText(
+                groupID: groupID,
+                timestamp: timestamp,
+                body: body,
+                quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+                expireTimerSeconds: timer
+            )
+        }
         guard case let .sentSync(destinationAci, timestamp, inner) = document,
               case let .text(_, body, quote, _, timer, preview, _) = inner
         else { return nil }
