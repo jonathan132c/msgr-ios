@@ -15,9 +15,10 @@ import MsgrStorage
 /// - `{"v":1,"kind":"typing","action":"started"|"stopped","timestamp":<ms>,"groupId":"…"}` (`groupId` MSGR-22.4-IOS:
 ///   absent on a 1:1 signal, else the sender's group; not a UUID string = Unsupported, never a 1:1 signal);
 /// - `{"v":1,"kind":"timerUpdate","timestamp":<ms>,"expireTimerSeconds":<n>}` (MSGR-5.3-IOS; 0 turns the timer off);
-/// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…","expireTimerSeconds":<n>}`
-///   (MSGR-5.5-IOS; `body` is the optional caption, see `Attachment`; `expireTimerSeconds` as on a text, absent when
-///   the sender's chat has no disappearing-message timer);
+/// - `{"v":1,"kind":"attachment","timestamp":<ms>,"attachments":[{…}],"body":"…","expireTimerSeconds":<n>,
+///   "groupId":"…"}` (MSGR-5.5-IOS; `body` is the optional caption, see `Attachment`; `expireTimerSeconds` as on a
+///   text, absent when the sender's chat has no disappearing-message timer; `groupId` MSGR-6.12-IOS: absent on a 1:1
+///   attachment, else the group of the fan-out; not a UUID string = Unsupported);
 /// - `{"v":1,"kind":"reaction","timestamp":<ms>,"targetTimestamp":<ms>,"targetAuthorAci":"…","emoji":"…",
 ///   "remove":<bool>}` (MSGR-5.7-IOS: one reaction per sender per message, replaced on change, `remove` clears it;
 ///   MSGR-23.6-IOS: `"story":true`, written only when true, makes the target a story);
@@ -77,8 +78,12 @@ public enum ContentDocument: Equatable, Sendable {
         storyContext: StoryContext? = nil
     )
     /// Files sent in one message (MSGR-5.5-IOS), with an optional caption; at least one file. `expireTimerSeconds` is
-    /// the sender's disappearing-message timer, nil when it has none (as on a text).
-    case attachment(timestamp: Int64, body: String?, attachments: [Attachment], expireTimerSeconds: Int? = nil)
+    /// the sender's disappearing-message timer, nil when it has none (as on a text). `groupId` (MSGR-6.12-IOS,
+    /// lowercased) names the group of a group fan-out, nil for 1:1.
+    case attachment(
+        timestamp: Int64, body: String?, attachments: [Attachment], expireTimerSeconds: Int? = nil,
+        groupId: String? = nil
+    )
     case receipt(ReceiptType, timestamps: [Int64])
     /// The sender started or stopped typing; `groupId` (MSGR-22.4-IOS, lowercased) names its group, nil for 1:1.
     case typing(TypingAction, timestamp: Int64, groupId: String? = nil)
@@ -216,12 +221,13 @@ extension ContentDocument {
                 }
                 expireTimerSeconds = timer
                 linkPreview = preview.map(LenientLinkPreview.init)
-            case let .attachment(timestamp, body, attachments, timer):
+            case let .attachment(timestamp, body, attachments, timer, groupId):
                 kind = "attachment"
                 self.timestamp = timestamp
                 self.body = body
                 self.attachments = attachments.map(AttachmentWire.init)
                 expireTimerSeconds = timer
+                self.groupId = groupId
             case let .receipt(type, timestamps):
                 kind = "receipt"
                 self.type = type.rawValue
@@ -319,18 +325,9 @@ extension ContentDocument {
                     storyContext: storyContext?.validated
                 )
             case "attachment":
-                guard let timestamp, let wires = attachments, !wires.isEmpty else { break }
-                let parsed = wires.compactMap(\.attachment)
-                guard parsed.count == wires.count else { break }
-                if let expireTimerSeconds, expireTimerSeconds < 0 {
-                    break
+                if let attachment = attachmentDocument {
+                    return attachment
                 }
-                return .attachment(
-                    timestamp: timestamp,
-                    body: body,
-                    attachments: parsed,
-                    expireTimerSeconds: expireTimerSeconds
-                )
             case "receipt":
                 guard let type = type.flatMap(ReceiptType.init(rawValue:)), let timestamps else { break }
                 return .receipt(type, timestamps: timestamps)

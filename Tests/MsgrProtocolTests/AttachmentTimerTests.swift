@@ -35,7 +35,7 @@ final class AttachmentTimerTests: XCTestCase {
     func testTheTimerRoundTripsAndIsAbsentWithoutOne() {
         let timed = Self.document(timer: #""expireTimerSeconds":30,"#)
         let decoded = ContentDocument.decode(Data(timed.utf8))
-        guard case let .attachment(timestamp, body, files, timer) = decoded else {
+        guard case let .attachment(timestamp, body, files, timer, _) = decoded else {
             return XCTFail("did not decode as an attachment: \(decoded)")
         }
         XCTAssertEqual(timestamp, 9)
@@ -46,7 +46,7 @@ final class AttachmentTimerTests: XCTestCase {
 
         let untimed = Self.document()
         let plain = ContentDocument.decode(Data(untimed.utf8))
-        guard case let .attachment(_, _, _, none) = plain else { return XCTFail("did not decode: \(plain)") }
+        guard case let .attachment(_, _, _, none, _) = plain else { return XCTFail("did not decode: \(plain)") }
         XCTAssertNil(none)
         XCTAssertEqual(String(bytes: plain.encoded(), encoding: .utf8), untimed, "no timer, no key: bytes unchanged")
 

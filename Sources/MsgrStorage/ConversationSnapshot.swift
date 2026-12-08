@@ -153,6 +153,17 @@ public enum IncomingContent: Equatable, Sendable {
     /// MSGR-6.3-IOS: a text sent to group `groupID` (the envelope's group tag), decrypted with the sender's sender key;
     /// stored in the group's conversation (created untitled when the group is not known yet).
     case groupText(groupID: String, timestamp: Int64, body: String, quote: QuoteReference?, expireTimerSeconds: Int?)
+    /// MSGR-6.12-IOS: an attachment message sent to group `groupID` (the envelope's group tag); `documentGroupID` is
+    /// the `groupId` its document names (nil when it names none). Stored like a group text, its files `pending` like
+    /// a 1:1 attachment's, only when the document names that same group (else only the guid is recorded).
+    case groupAttachment(
+        groupID: String,
+        documentGroupID: String?,
+        timestamp: Int64,
+        body: String?,
+        attachments: [NewAttachment],
+        expireTimerSeconds: Int?
+    )
     /// MSGR-6.3-IOS: a member sent the group key (a 1:1 `groupKey` document) at `revision`. Applied when the group is
     /// unknown here or an unconfirmed placeholder, else only from an active member at a revision not older than the
     /// stored one; a different key rotates it (every sender key of the group is forgotten).
