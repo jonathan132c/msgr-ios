@@ -127,7 +127,7 @@ final class MessageSenderMultiSendTests: XCTestCase {
             let batches = try scene.rose.batches(to: peer.aci)
             XCTAssertEqual(batches.count, 1, "one message per chat")
             try ciphertexts.append(XCTUnwrap(batches.first?.messages.first?.content))
-            guard case let .attachment(_, body, attachments, _) = try document(from: scene.rose, to: peer) else {
+            guard case let .attachment(_, body, attachments, _, _) = try document(from: scene.rose, to: peer) else {
                 return XCTFail("\(peer.aci) did not receive an attachment document")
             }
             XCTAssertEqual(body, "hi", "the caption travels with every message")

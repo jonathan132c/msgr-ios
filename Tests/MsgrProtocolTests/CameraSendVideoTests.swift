@@ -109,7 +109,7 @@ final class CameraSendVideoTests: XCTestCase {
         )
 
         let put = try XCTUnwrap(scene.rose.server.requests("PUT \(AttachmentFixture.objectPath(id))").first)
-        guard case let .attachment(_, _, attachments, _) = try document(from: scene.rose, to: scene.mara),
+        guard case let .attachment(_, _, attachments, _, _) = try document(from: scene.rose, to: scene.mara),
               let file = attachments.first
         else { return XCTFail("Mara received no attachment") }
         let uploaded = try AttachmentCipher.open(XCTUnwrap(put.httpBody), key: file.key, nonce: file.nonce)

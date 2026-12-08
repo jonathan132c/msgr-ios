@@ -207,15 +207,24 @@ actor LiveConversationMessaging: ConversationMessaging {
         try await resolve().requests.unblock(conversationID: conversationID)
     }
 
+    /// MSGR-6.12-IOS: a group conversation's file goes through the group path (`GroupManager.sendAttachment`: roster
+    /// refresh, one upload, one group batch) — the same branch as its texts; a direct one stays 1:1. The share inbox's
+    /// image reaches this same call, so it inherits the branch.
     func sendAttachment(conversationID: String, draft: AttachmentDraft) async throws {
-        let sender: MessageSender
+        let parts: Parts
+        let isGroup: Bool
         do {
-            sender = try resolve().sender
+            parts = try resolve()
+            isGroup = try parts.groups.group(conversationID: conversationID) != nil
         } catch {
             throw AttachmentSendRefusal.failed
         }
         do throws(MessageSendFailure) {
-            try await sender.sendAttachment(conversationID: conversationID, source: Self.source(draft))
+            if isGroup {
+                try await parts.manager.sendAttachment(conversationID: conversationID, source: Self.source(draft))
+            } else {
+                try await parts.sender.sendAttachment(conversationID: conversationID, source: Self.source(draft))
+            }
         } catch {
             throw Self.refusal(error)
         }

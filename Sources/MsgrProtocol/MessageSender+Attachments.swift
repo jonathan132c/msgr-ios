@@ -49,6 +49,30 @@ extension MessageSender {
     ) async throws(MessageSendFailure) -> String {
         _ = try localAddress()
         let recipient = try storage { try messages.recipientAci(conversationID: conversationID) }
+        let stored = try await storeOutgoingAttachment(
+            conversationID: conversationID, body: body, source: source, groupId: nil
+        )
+        try await submit(stored.document, timestamp: stored.timestamp, to: recipient)
+        try storage { try messages.markSent(messageID: stored.messageID) }
+        return stored.messageID
+    }
+
+    /// The front half every attachment send shares (steps 1–5 up to the submit): what was stored and must be sent.
+    struct StoredOutgoingAttachment {
+        let messageID: String
+        let timestamp: Int64
+        let document: ContentDocument
+    }
+
+    /// Strips, caps, seals and uploads `source`, stores the outgoing row (with the sender's local copy) in
+    /// `conversationID` and returns it with the attachment document to submit — carrying `groupId` for a group
+    /// fan-out (MSGR-6.12-IOS), nil for 1:1. Nothing is submitted here.
+    func storeOutgoingAttachment(
+        conversationID: String,
+        body: String?,
+        source: OutgoingAttachmentSource,
+        groupId: String?
+    ) async throws(MessageSendFailure) -> StoredOutgoingAttachment {
         let prepared = try Self.prepare(source)
         guard AttachmentLimits.fits(plaintextCount: prepared.size) else { throw .attachmentTooLarge }
 
@@ -94,11 +118,10 @@ extension MessageSender {
             timestamp: timestamp,
             body: body,
             attachments: [file],
-            expireTimerSeconds: timer
+            expireTimerSeconds: timer,
+            groupId: groupId
         )
-        try await submit(document, timestamp: timestamp, to: recipient)
-        try storage { try messages.markSent(messageID: id) }
-        return id
+        return StoredOutgoingAttachment(messageID: id, timestamp: timestamp, document: document)
     }
 
     /// Where an attachment's ciphertext went: the server-minted target and what sealing produced.

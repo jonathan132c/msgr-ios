@@ -74,7 +74,8 @@ final class CameraSendViewOnceTests: XCTestCase {
             kyberPreKeyStore: recipient.party.store,
             context: NullContext()
         )
-        guard case let .attachment(_, body, attachments, _) = try ContentDocument.decode(ContentPadding.unpad(padded)),
+        let document = try ContentDocument.decode(ContentPadding.unpad(padded))
+        guard case let .attachment(_, body, attachments, _, _) = document,
               let file = attachments.first
         else { throw MessageSendFailure.attachmentUploadFailed }
         XCTAssertEqual(body, caption, "the caption travels inside each encrypted message")
