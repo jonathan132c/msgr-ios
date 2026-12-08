@@ -201,6 +201,12 @@ struct VoIPPushFixture {
         return try latestEnvelope(age: 0)
     }
 
+    /// MSGR-33.15-IOS: Alice's real 1:1 encrypted `document` (a `groupDisband`, say) through the production submit.
+    func sealedDocument(_ document: ContentDocument) async throws -> IncomingEnvelope {
+        try await alice.submit(document, timestamp: clock.milliseconds, to: bob.credential.aci)
+        return try latestEnvelope(age: 0)
+    }
+
     /// MSGR-19.5-IOS: Alice's real encrypted reaction (❤️) to the message with content timestamp `target` authored by
     /// `author` (Bob's aci for one of Bob's own messages, Alice's for one of hers).
     func sealedReaction(target: Int64, author: String, remove: Bool = false) async throws -> IncomingEnvelope {

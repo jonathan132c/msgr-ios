@@ -228,7 +228,7 @@ final class MsgrMigrationChatBackgroundTests: XCTestCase {
 
     func testItFollowsEveryShippedMigration() {
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(8)),
+            Array(MsgrMigrations.identifiers.suffix(9)),
             [
                 "v25_reaction_notifications",
                 "v26_chat_background",
@@ -238,6 +238,7 @@ final class MsgrMigrationChatBackgroundTests: XCTestCase {
                 "v30_pending_shares",
                 "v31_pending_shares_conversation",
                 "v32_group_avatar",
+                "v33_group_wipe",
             ]
         )
     }

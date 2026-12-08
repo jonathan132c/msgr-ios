@@ -104,24 +104,20 @@ extension AppEnvironment {
             transport: attachmentTransport,
             attachmentStore: attachmentStore
         )
-        let processor = EnvelopeProcessor(
-            store: store,
+        // MSGR-33.15-IOS: a received groupDisband is confirmed (GET /groups/{id}) and the group wiped on 404 by the
+        // ONE wipe; a confirmation a network error left pending is retried after every connect's drain.
+        let wiper = GroupWiper(
             messages: messages,
-            sender: sender,
-            localAci: credential.aci,
-            localDeviceId: credential.deviceId,
-            // MSGR-8.3-IOS: decrypted call steps go to the process's ONE call coordinator (the same one the call
-            // screen drives), after their envelope committed and before it is acked.
-            callHandler: callStack(credential: credential).coordinator,
-            // MSGR-7.4-IOS: an own linked device's initial-state request is answered from the production stores
-            // (the coordinator itself refuses on any device but the primary and for any requester not on the roster).
-            snapshotHandler: LinkedStateSnapshotCoordinator(
-                sender: sender, inventory: LinkedStateInventoryStore(database: database), client: client
-            ),
-            // MSGR-22.4-IOS: typing documents move the process's ONE typing state, which the Chats tab and the
-            // conversation screen both read.
-            typing: typing,
-            onStoryDiscard: StoryDiscardReporter.report
+            groups: GroupStore(database: database),
+            client: client,
+            notifications: GroupNotificationRemover.live()
+        )
+        let snapshots = LinkedStateSnapshotCoordinator(
+            sender: sender, inventory: LinkedStateInventoryStore(database: database), client: client
+        )
+        let processor = makeProcessor(
+            store: store, messages: messages, sender: sender, credential: credential,
+            handlers: (snapshots, wiper)
         )
         let request = try client.webSocketRequest()
         let coordinator = DeliveryCoordinator(
@@ -129,7 +125,7 @@ extension AppEnvironment {
             messages: messages,
             client: client,
             makeSocket: { onEvent in MessageSocket(request: request, onEvent: onEvent) },
-            afterDrain: hooks.afterDrain,
+            afterDrain: Self.afterDrain(hooks.afterDrain, retryingDisbandsWith: wiper),
             onNewText: hooks.onNewText,
             onReplaced: hooks.onReplaced,
             profiles: profileParts?.refresher,
@@ -148,6 +144,48 @@ extension AppEnvironment {
             accountState: Self.startAccountStatePublisher(sender: sender, database: database),
             localAci: credential.aci
         )
+    }
+
+    /// The delivery stack's `EnvelopeProcessor` with every after-commit hand-off installed (kept out of
+    /// `makeDeliveryParts` for its body length, MSGR-33.15-IOS).
+    private func makeProcessor(
+        store: MsgrSignalProtocolStore,
+        messages: MessageStore,
+        sender: MessageSender,
+        credential: DeviceCredential,
+        handlers: (snapshot: LinkedStateSnapshotCoordinator, disband: GroupWiper)
+    ) -> EnvelopeProcessor {
+        EnvelopeProcessor(
+            store: store,
+            messages: messages,
+            sender: sender,
+            localAci: credential.aci,
+            localDeviceId: credential.deviceId,
+            // MSGR-8.3-IOS: decrypted call steps go to the process's ONE call coordinator (the same one the call
+            // screen drives), after their envelope committed and before it is acked.
+            callHandler: callStack(credential: credential).coordinator,
+            // MSGR-7.4-IOS: an own linked device's initial-state request is answered from the production stores
+            // (the coordinator itself refuses on any device but the primary and for any requester not on the roster).
+            snapshotHandler: handlers.snapshot,
+            // MSGR-22.4-IOS: typing documents move the process's ONE typing state, which the Chats tab and the
+            // conversation screen both read.
+            typing: typing,
+            // MSGR-33.15-IOS: a recorded groupDisband goes to the ONE wiper for its GET /groups/{id} confirmation.
+            disbandHandler: handlers.disband,
+            onStoryDiscard: StoryDiscardReporter.report
+        )
+    }
+
+    /// MSGR-33.15-IOS: the drain hook the coordinator runs after every connect's drain — the shell's own hook, then
+    /// the pending disband confirmations started without holding the delivery gate.
+    static func afterDrain(
+        _ hook: @escaping @Sendable () async -> Void,
+        retryingDisbandsWith wiper: GroupWiper
+    ) -> @Sendable () async -> Void {
+        {
+            await hook()
+            await wiper.scheduleRetry()
+        }
     }
 
     /// MSGR-7.5-IOS: the store-only account-state changes (Delete for me, folders, privacy toggles) reach this

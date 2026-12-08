@@ -46,12 +46,17 @@ extension MessageStore {
     }
 
     /// `apply`'s group kinds (a group text, a group key, a processed sender key); `.ignored` for any other content.
+    /// MSGR-33.15-IOS: any of them naming a wiped group writes nothing (`.droppedForWipedGroup`, only the guid), so
+    /// no placeholder recreates a group this device wiped.
     static func applyGroupContent(
         _ content: IncomingContent,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
-        switch content {
+        if let named = groupNamed(by: content), try isGroupWiped(db, groupID: named) {
+            return .droppedForWipedGroup
+        }
+        return switch content {
         case let .groupText(groupID, timestamp, body, quote, timer):
             try applyGroupText(
                 groupID: groupID,
@@ -81,6 +86,17 @@ extension MessageStore {
             .senderKeyRecorded(groupID: groupID.lowercased())
         default:
             .ignored
+        }
+    }
+
+    /// The group a group kind names (nil for any other content).
+    private static func groupNamed(by content: IncomingContent) -> String? {
+        switch content {
+        case let .groupText(groupID, _, _, _, _), let .groupAttachment(groupID, _, _, _, _, _),
+             let .groupKey(groupID, _, _), let .senderKeyDistribution(groupID):
+            groupID
+        default:
+            nil
         }
     }
 

@@ -121,6 +121,9 @@ extension DeliveryCoordinator {
         switch applied {
         case .duplicate, .receiptApplied, .typingApplied, .reactionApplied:
             false
+        // MSGR-33.15-IOS: a wiped group's envelope and a recorded disband write no row and owe no notification.
+        case .droppedForWipedGroup, .groupDisbandRecorded:
+            false
         case .storedText, .storedAttachment, .storedUnsupported, .storedUndecryptable, .storedDroppedContent:
             true
         case .editApplied, .pinApplied, .timerApplied, .accountStateApplied:

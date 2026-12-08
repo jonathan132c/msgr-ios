@@ -24,11 +24,20 @@ public protocol SnapshotRequestHandling: Sendable {
     func receive(_ request: IncomingSnapshotRequest) async
 }
 
-/// What a committed envelope hands off instead of writing a message row: a call step (MSGR-8.3-IOS) or an own
-/// device's linked-state request (MSGR-7.4-IOS).
+/// What a committed envelope hands off instead of writing a message row: a call step (MSGR-8.3-IOS), an own
+/// device's linked-state request (MSGR-7.4-IOS) or a group disband to confirm (MSGR-33.15-IOS).
 enum HandOff: Equatable, Sendable {
     case call(CallContent)
     case snapshotRequest(timestamp: Int64)
+    case groupDisbandConfirm(groupID: String)
+
+    /// What `process` reports once the hand-off ran.
+    var outcome: IncomingApplyOutcome {
+        if case let .groupDisbandConfirm(groupID) = self {
+            return .groupDisbandRecorded(groupID: groupID)
+        }
+        return .ignored
+    }
 }
 
 /// Own-device `sync` content and the hand-offs (MSGR-7.3-IOS / MSGR-7.4-IOS), kept apart from EnvelopeProcessor.swift
@@ -77,6 +86,8 @@ extension EnvelopeProcessor {
             await snapshotHandler?.receive(
                 IncomingSnapshotRequest(sourceDeviceId: envelope.sourceDeviceId, timestamp: timestamp)
             )
+        case let .groupDisbandConfirm(groupID):
+            await disbandHandler?.disbandReceived(groupID: groupID)
         }
     }
 }

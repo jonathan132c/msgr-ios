@@ -83,6 +83,9 @@ public actor EnvelopeProcessor {
     var callHandler: (any CallEnvelopeHandling)?
     /// Where an own device's linked-state request goes after its envelope committed (MSGR-7.4-IOS).
     var snapshotHandler: (any SnapshotRequestHandling)?
+    /// Where a recorded `groupDisband` goes after its envelope committed (MSGR-33.15-IOS: the shell's `GroupWiper`).
+    /// Nil (the Notification Service Extension): the pending row alone stays, and the app confirms it on next connect.
+    var disbandHandler: (any GroupDisbandHandling)?
     /// The chat list's typing map (MSGR-22.4-IOS: the shell's ONE `TypingState`), updated after each typing envelope
     /// and each landed message committed. Nil where nothing reads it (the Notification Service Extension).
     let typing: TypingState?
@@ -99,8 +102,10 @@ public actor EnvelopeProcessor {
         snapshotHandler: (any SnapshotRequestHandling)? = nil,
         typing: TypingState? = nil,
         stories: StoryStore? = nil,
+        disbandHandler: (any GroupDisbandHandling)? = nil,
         onStoryDiscard: @escaping @Sendable (StoryDiscardReason) -> Void = { _ in }
     ) {
+        self.disbandHandler = disbandHandler
         self.store = store
         self.messages = messages
         self.sender = sender
@@ -154,7 +159,7 @@ public actor EnvelopeProcessor {
         case let .handOff(handOff):
             // Committed (only the guid): the handler acts on it now, and the caller acks once this returns.
             await deliver(handOff, from: envelope)
-            return .applied(.ignored)
+            return .applied(handOff.outcome)
         case let .applied(outcome, contentTimestamp, typingUpdate):
             // MSGR-22.4-IOS: the chat list's typing map moves only once the envelope committed.
             await moveTyping(typingUpdate, after: outcome, from: envelope)
@@ -240,8 +245,11 @@ public actor EnvelopeProcessor {
         /// A `sync` without a `sentSync` text (MSGR-7.3-IOS), a non-call `call` (MSGR-8.3-IOS) or a non-typing `typing`
         /// (MSGR-11.87-IOS); guid alone recorded.
         case recordedOnly
-        /// A call step (MSGR-8.3-IOS) or own linked-state request (MSGR-7.4-IOS); guid alone recorded, no message row.
+        /// A call step (MSGR-8.3-IOS), own linked-state request (MSGR-7.4-IOS) or a group disband to confirm
+        /// (MSGR-33.15-IOS); guid alone recorded (plus the pending disband), no message row.
         case handOff(HandOff)
+        /// MSGR-33.15-IOS: an envelope of (or naming) a wiped group; guid alone recorded, nothing recreated.
+        case wipedGroup
         /// A typing document (MSGR-22.4-IOS): `content` to apply (a 1:1 signal's conversation typing row; nil for a
         /// group signal, whose guid alone is recorded) and the chat list's map `update` (nil: no conversation).
         case typing(TypingUpdate?, content: IncomingContent?)
@@ -261,6 +269,12 @@ public actor EnvelopeProcessor {
     ) throws -> Decrypted {
         let source = try address(envelope.sourceAci.lowercased(), envelope.sourceDeviceId)
         let local = try address(localAci, localDeviceId)
+        // MSGR-33.15-IOS: a wiped group's envelope is recorded and acked BEFORE decrypting — its sender keys are gone,
+        // so decrypting would only turn it into an Undecryptable row (and a group text would recreate the group).
+        if let groupID = envelope.groupId, try messages.isGroupWiped(groupID, context: context) {
+            try messages.markProcessed(guid: envelope.guid, receivedAt: receivedAt, context: context)
+            return .wipedGroup
+        }
         // MSGR-23.15-IOS: a group story (`story`, groupId-tagged) is a sender-key batch item like a group text.
         let plaintext = if envelope.groupId != nil {
             try decryptGroup(envelope, from: source, context: context)
@@ -339,6 +353,8 @@ extension EnvelopeProcessor {
             return .applied(.ignored, timestamp: nil)
         case let .handOff(handOff):
             return .handOff(handOff)
+        case .wipedGroup:
+            return .applied(.droppedForWipedGroup, timestamp: nil)
         case let .typing(update, typingContent):
             let outcome = try applyTypingContent(
                 typingContent,

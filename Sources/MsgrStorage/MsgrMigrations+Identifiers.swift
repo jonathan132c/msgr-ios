@@ -48,5 +48,6 @@ extension MsgrMigrations {
         "v30_pending_shares",
         "v31_pending_shares_conversation",
         "v32_group_avatar",
+        "v33_group_wipe",
     ]
 }

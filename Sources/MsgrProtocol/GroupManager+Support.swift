@@ -3,6 +3,27 @@ import MsgrAPI
 import MsgrCore
 import MsgrStorage
 
+/// Moved here unchanged (but for the MSGR-33.15-IOS 404 wipe) from GroupManager.swift for the actor's body length.
+public extension GroupManager {
+    /// Turns the invite link on (mints one; returns its id) or off. Minting replaces any earlier link on the server, so
+    /// turning it off mints a replacement and discards its id: the old link stops working, but the replacement stays
+    /// live on the server (only this device forgets it). The routes offer no revoke, so "off" is not revocation.
+    @discardableResult
+    func setInviteLink(groupID: String, enabled: Bool) async throws(GroupFailure) -> String? {
+        guard var record = try storage({ try groups.group(id: groupID) }) else { throw .notFound }
+        let minted: InviteLinkResponse
+        do throws(MsgrAPIError) {
+            minted = try await client.mintInviteLink(groupID: record.id)
+        } catch {
+            throw await routeFailure(error, groupID: record.id)
+        }
+        record.inviteLinkId = enabled ? minted.linkId.lowercased() : nil
+        let saved = record
+        try storage { _ = try groups.save(saved) }
+        return saved.inviteLinkId
+    }
+}
+
 /// `GroupManager`'s planning, commit and wire helpers (MSGR-6.3-IOS), kept beside GroupManager.swift only to keep that
 /// file within the length limits.
 extension GroupManager {
@@ -207,6 +228,15 @@ extension GroupManager {
               let pin = GroupAccess(rawValue: wire.pinMessages)
         else { return nil }
         return GroupPermissions(addMembers: add, sendMessages: send, editInfo: edit, pinMessages: pin)
+    }
+
+    /// MSGR-33.15-IOS: the payload-free failure for a route error on `groupID`, after `wiper` wiped the group when the
+    /// route answered 404 and this device held it (never on a 403, a 5xx or a network error).
+    func routeFailure(_ error: MsgrAPIError, groupID: String) async -> GroupFailure {
+        if let wiper {
+            await wiper.routeFailed(error, groupID: groupID)
+        }
+        return Self.failure(error)
     }
 
     /// The payload-free failure for a route error.

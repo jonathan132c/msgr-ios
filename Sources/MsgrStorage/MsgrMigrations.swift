@@ -366,5 +366,8 @@ extension MsgrMigrations {
         // MSGR-6.16-IOS: the group's decrypted photo, appended after every shipped migration (so after
         // v31_pending_shares_conversation).
         registerGroupAvatar(&migrator)
+        // MSGR-33.15-IOS: wiped-group tombstones + unconfirmed disbands, appended after every shipped migration (so
+        // after v32_group_avatar).
+        registerGroupWipe(&migrator)
     }
 }
