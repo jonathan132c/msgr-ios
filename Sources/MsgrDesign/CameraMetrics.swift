@@ -228,6 +228,26 @@ public extension MsgrMetric {
     static let cameraSendHDCornerRadius: CGFloat = 22
     static let cameraSendHDTextSize: CGFloat = 12
 
+    // MARK: Edit toolbar (MSGR-31.16-IOS, design/msgr/CameraSend.dc.html)
+
+    /// The edit toolbar top right (`role="toolbar" aria-label="Edit"; display: flex; gap: 6px`) and each tool button
+    /// on its dark chip (`width: 44px; height: 44px; border-radius: 15px; font: 700 15px 'Bricolage Grotesque'`).
+    static let cameraSendEditButtonSize: CGFloat = 44
+    static let cameraSendEditCornerRadius: CGFloat = 15
+    static let cameraSendEditGap: CGFloat = 6
+    static let cameraSendEditGlyphTextSize: CGFloat = 15
+    /// The active tool's panel below the top row: its gap under the row, and its ratio pills — the options row's 44 pt
+    /// capsule (`height: 44px; padding: 0 12px; border-radius: 22px; 12px` text, the HD option's values). Derived: the
+    /// artboard draws the toolbar but not the Crop and rotate panel (MSGR-31.16-IOS).
+    static let cameraSendEditPanelTop: CGFloat = 8
+    static let cameraSendEditPillHeight: CGFloat = 44
+    static let cameraSendEditPillPadding: CGFloat = 12
+    static let cameraSendEditPillCornerRadius: CGFloat = 22
+    static let cameraSendEditPillTextSize: CGFloat = 12
+    /// The crop frame drawn over the capture while Crop and rotate is active (the artboard's 1.5 px tool outline,
+    /// `outline: 1.5px`; derived, MSGR-31.16-IOS).
+    static let cameraSendEditCropStrokeWidth: CGFloat = 1.5
+
     // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
 
     /// The landscape sheet's share of the screen on a regular-width device: large and centred. No artboard draws the

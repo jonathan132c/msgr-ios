@@ -53,6 +53,12 @@
             }
         }
 
+        /// MSGR-31.16-IOS: a UI-test launch skips the cold-launch purge (`AppEnvironment.purgeLeftoverPlaintext`), so
+        /// the first fixture camera of the process sweeps the capture directory instead — what earlier launches on the
+        /// same simulator kept (a UI-test send has no network, so its capture is kept as after a failed upload) never
+        /// shows up in this launch's `ui-test-camera-store` count. Evaluated once per process, before any session.
+        static let launchPurge: Void = CameraCaptureStore.purge()
+
         /// MSGR-31.14-IOS: `-msgr-ui-test-camera-capture video` makes the fixture's shutter capture a clip, so the
         /// review shows its muted looping player and asks "Discard video?" (no live recording until MSGR-31.4-IOS).
         static let captureArgument = "-msgr-ui-test-camera-capture"

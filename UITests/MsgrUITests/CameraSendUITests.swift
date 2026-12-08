@@ -246,4 +246,83 @@ final class CameraSendUITests: XCTestCase {
         XCTAssertEqual(hd.label, "High quality on")
         XCTAssertTrue(hd.isSelected)
     }
+
+    // MARK: MSGR-31.16-IOS: the edit toolbar's Crop and rotate
+
+    /// AC4 (photo): a toggle labelled "Crop and rotate" whose pressed state flips, measured at least 44 × 44 pt, inside
+    /// the Edit toolbar in the top row's right half, left of Close (measured layout, not mere presence).
+    @MainActor
+    func testCropAndRotateIsAPressedStateToggleOnTheToolbarTopRight() {
+        let app = Self.review()
+        // A toggle-trait button is looked up by identifier, like View once.
+        let crop = CameraUITests.element("camera-edit-crop-rotate", in: app)
+        XCTAssertTrue(crop.waitForExistence(timeout: UIWait.standard), "Crop and rotate is missing on a photo")
+        XCTAssertEqual(crop.label, "Crop and rotate")
+        XCTAssertFalse(crop.isSelected)
+        XCTAssertGreaterThanOrEqual(crop.frame.width, 44 - 0.001, "Crop and rotate is narrower than 44 pt")
+        XCTAssertGreaterThanOrEqual(crop.frame.height, 44 - 0.001, "Crop and rotate is shorter than 44 pt")
+
+        let toolbar = CameraUITests.element("camera-edit-toolbar", in: app)
+        let close = app.buttons["camera-review-close"]
+        let screen = app.windows.firstMatch.frame
+        XCTAssertTrue(toolbar.frame.insetBy(dx: -0.5, dy: -0.5).contains(crop.frame), "not on the Edit toolbar")
+        XCTAssertGreaterThan(crop.frame.minX, screen.midX, "Crop and rotate is not on the right")
+        XCTAssertLessThan(crop.frame.maxY, screen.midY, "Crop and rotate is not at the top")
+        XCTAssertLessThanOrEqual(crop.frame.maxX, close.frame.minX + 0.5, "Crop and rotate is not left of Close")
+        XCTAssertEqual(crop.frame.midY, close.frame.midY, accuracy: 1, "Crop and rotate is not in the top row")
+
+        crop.tap()
+
+        XCTAssertTrue(crop.isSelected, "Crop and rotate does not read pressed while active")
+        XCTAssertTrue(CameraUITests.element("camera-edit-ratio-square", in: app).exists, "no ratio pills")
+        XCTAssertTrue(CameraUITests.element("camera-edit-rotate", in: app).exists, "no rotate button")
+
+        crop.tap()
+
+        XCTAssertFalse(crop.isSelected, "a second tap left Crop and rotate pressed")
+    }
+
+    /// AC4 (video): a clip's review shows no Crop and rotate (nor the toolbar).
+    @MainActor
+    func testCropAndRotateIsNotShownForAClip() {
+        let app = Self.review(extra: ["-msgr-ui-test-camera-capture", "video"])
+        XCTAssertTrue(CameraUITests.element("camera-review-video", in: app).waitForExistence(timeout: UIWait.standard))
+
+        XCTAssertFalse(CameraUITests.element("camera-edit-crop-rotate", in: app).exists, "Crop and rotate on a clip")
+        XCTAssertFalse(CameraUITests.element("camera-edit-toolbar", in: app).exists)
+    }
+
+    /// AC2: Square + one turn (the review then shows the 30 × 40 fixture as 30 × 30), then Retake: the camera is shown
+    /// and the capture directory (the DEBUG `ui-test-camera-store` probe's live file count) reads 0.
+    @MainActor
+    func testEditsThenRetakeShowTheCameraWithAnEmptyTemporaryDirectory() {
+        let app = Self.review()
+        let store = CameraUITests.element("ui-test-camera-store", in: app)
+        XCTAssertTrue(store.waitForExistence(timeout: UIWait.standard), "the camera store probe is missing")
+        Self.wait(for: store, value: "1", "the capture is not in the temporary directory")
+
+        let crop = CameraUITests.element("camera-edit-crop-rotate", in: app)
+        crop.tap()
+        CameraUITests.element("camera-edit-ratio-square", in: app).tap()
+        CameraUITests.element("camera-edit-rotate", in: app).tap()
+        crop.tap()
+        Self.wait(
+            for: CameraUITests.element("camera-review-image", in: app), value: "30×30", "the edits were not applied"
+        )
+
+        app.buttons["camera-review-back"].tap()
+
+        let shutter = app.buttons["camera-shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: UIWait.standard), "the camera is not shown")
+        Self.wait(for: store, value: "0", "the temporary directory is not empty after Retake")
+    }
+
+    /// Waits (bounded) until `element`'s accessibility value reads `value`.
+    @MainActor
+    private static func wait(for element: XCUIElement, value: String, _ message: String) {
+        let predicate = NSPredicate(format: "value == %@", value)
+        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: element)
+        let result = XCTWaiter.wait(for: [expectation], timeout: UIWait.standard)
+        XCTAssertEqual(result, .completed, "\(message) (reads \(String(describing: element.value)))")
+    }
 }
