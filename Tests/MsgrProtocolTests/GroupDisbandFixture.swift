@@ -57,9 +57,9 @@ struct GroupDisbandFixture {
     }
 
     /// Alice's `groupDisband` for the group, as the relay delivers it to Bob (1:1, envelope type ciphertext).
-    func disbandEnvelope() async throws -> IncomingEnvelope {
+    func disbandEnvelope(groupID: String = Self.groupID) async throws -> IncomingEnvelope {
         try await alice.sender.submit(
-            .groupDisband(groupId: Self.groupID, timestamp: alice.sender.nextTimestamp()),
+            .groupDisband(groupId: groupID, timestamp: alice.sender.nextTimestamp()),
             timestamp: alice.sender.nextTimestamp(),
             to: bob.aci
         )
@@ -77,6 +77,16 @@ struct GroupDisbandFixture {
             inviteLinkApproval: false
         )
         try bob.server.on(Self.groupRoute, RouteResponse(status: status, body: MsgrWire.makeEncoder().encode(served)))
+    }
+
+    /// Drops `aci` from Bob's stored roster of the group (a removed member, as far as Bob knows).
+    func removeFromRoster(_ aci: String) throws {
+        try bob.database.queue.write { db in
+            try db.execute(
+                sql: "DELETE FROM group_members WHERE group_id = ? AND aci = ?",
+                arguments: [Self.groupID, aci]
+            )
+        }
     }
 
     func count(_ sql: String, _ arguments: StatementArguments = []) throws -> Int {

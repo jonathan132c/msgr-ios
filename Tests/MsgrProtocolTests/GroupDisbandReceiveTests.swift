@@ -122,6 +122,59 @@ final class GroupDisbandReceiveTests: XCTestCase {
         XCTAssertEqual(retried, [GroupDisbandFixture.groupID: .wiped])
     }
 
+    /// A retry pass that runs while a received disband's confirmation is still in flight (the drain's `afterDrain`
+    /// retry) shares that confirmation instead of sending a second `GET /groups/{id}`.
+    func testARetryDuringAnInFlightConfirmationSendsOneGet() async throws {
+        let fixture = try await fixture()
+        try fixture.serveGroup()
+        let envelope = try await fixture.disbandEnvelope()
+
+        _ = try await fixture.bob.processor.process(envelope)
+        let retried = await fixture.wiper.retryPending()
+        await fixture.wiper.settle()
+
+        XCTAssertEqual(fixture.bob.server.requests(GroupDisbandFixture.groupRoute).count, 1, "confirmed twice")
+        XCTAssertTrue(retried.values.allSatisfy { $0 == .dropped }, "\(retried)")
+        XCTAssertEqual(try fixture.bob.messages.pendingGroupDisbands(), [])
+        try fixture.assertGroupKept()
+    }
+
+    /// A disband naming a group this device does not hold is dropped guid-only: no GET, no pending row, no tombstone.
+    func testADisbandForAnUnheldGroupIsDroppedWithoutAConfirmation() async throws {
+        let fixture = try await fixture()
+        let unheld = "00000000-0000-4000-8000-0000000000bb"
+        fixture.bob.server.on("GET /v1/groups/\(unheld)", .json(404, "{}"))
+        let envelope = try await fixture.disbandEnvelope(groupID: unheld)
+
+        let outcome = try await fixture.bob.processor.process(envelope)
+        await fixture.wiper.settle()
+
+        XCTAssertEqual(outcome, .applied(.droppedForWipedGroup))
+        XCTAssertFalse(DeliveryCoordinator.isUnannounced(outcome))
+        XCTAssertTrue(try fixture.bob.messages.isProcessed(guid: envelope.guid))
+        XCTAssertTrue(fixture.bob.server.requests("GET /v1/groups/\(unheld)").isEmpty, "a stranger's hint was asked")
+        XCTAssertEqual(try fixture.bob.messages.pendingGroupDisbands(), [])
+        XCTAssertFalse(try fixture.bob.messages.isGroupWiped(unheld), "an unheld group was tombstoned")
+        try fixture.assertNoDirectChatWithAlice()
+        try fixture.assertGroupKept()
+    }
+
+    /// A disband from a sender who is not an active member of the held group is dropped the same way.
+    func testADisbandFromANonMemberIsDroppedWithoutAConfirmation() async throws {
+        let fixture = try await fixture()
+        fixture.bob.server.on(GroupDisbandFixture.groupRoute, .json(404, "{}"))
+        try fixture.removeFromRoster(fixture.alice.aci)
+
+        let outcome = try await receiveDisband(fixture)
+
+        XCTAssertEqual(outcome, .applied(.droppedForWipedGroup))
+        XCTAssertTrue(
+            fixture.bob.server.requests(GroupDisbandFixture.groupRoute).isEmpty, "a non-member's hint was asked"
+        )
+        XCTAssertEqual(try fixture.bob.messages.pendingGroupDisbands(), [])
+        try fixture.assertGroupKept()
+    }
+
     /// A second disband for a group already wiped is recorded guid-only, with no confirmation.
     func testADisbandForAWipedGroupIsDroppedWithoutAConfirmation() async throws {
         let fixture = try await fixture()

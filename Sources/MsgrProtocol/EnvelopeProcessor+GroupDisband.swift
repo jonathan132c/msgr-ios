@@ -39,6 +39,11 @@ extension EnvelopeProcessor {
         if try messages.isGroupWiped(groupID, context: context) {
             return .wipedGroup
         }
+        // Only an active member of a group this device holds may start a confirmation; any other hint is dropped
+        // guid-only and announce-free (no GET, no pending row, no tombstone).
+        guard try messages.isActiveGroupMember(envelope.sourceAci, groupID: groupID, context: context) else {
+            return .wipedGroup
+        }
         try messages.recordGroupDisbandPending(groupID, receivedAt: receivedAt, context: context)
         return .handOff(.groupDisbandConfirm(groupID: groupID))
     }

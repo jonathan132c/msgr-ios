@@ -61,6 +61,13 @@ final class WipedGroupExtensionTests: XCTestCase {
         let harness = try NotificationServiceHarness(fixture: fixture)
         try harness.storeSettings(previews: true, appLock: false)
         let groupID = UUID().uuidString.lowercased()
+        // Bob holds the group with Alice as its admin: only an active member's disband is recorded.
+        try GroupStore(database: fixture.bob.database).save(
+            GroupRecord(
+                id: groupID, key: Data(repeating: 7, count: 32), revision: 1, name: "Tenants",
+                members: [GroupMember(aci: fixture.aliceAci, role: .admin)]
+            )
+        )
         let conversationsBefore = try count(fixture, "conversations")
         let disband = try await fixture.sealedDocument(
             .groupDisband(groupId: groupID, timestamp: fixture.clock.milliseconds)

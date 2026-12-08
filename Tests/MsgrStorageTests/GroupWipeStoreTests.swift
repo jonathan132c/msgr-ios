@@ -168,6 +168,35 @@ final class GroupWipeStoreTests: XCTestCase {
         XCTAssertEqual(try count("SELECT COUNT(*) FROM conversations"), 1, "the 1:1 chat went")
     }
 
+    /// A group holding more messages than the connection's bound-variable limit is still wiped: the file read, the
+    /// account-state prune and the extension-marker delete are conversation-scoped, never one bound variable per
+    /// message. The limit is lowered to SQLite's historical 999 on this test's one connection so the group stays small.
+    func testAGroupLongerThanTheBoundVariableLimitIsWiped() throws {
+        let seeded = try seed()
+        let fillerCount = 1000
+        try XCTUnwrap(database).queue.write { db in
+            sqlite3_limit(db.sqliteConnection, SQLITE_LIMIT_VARIABLE_NUMBER, 999)
+            try db.execute(
+                sql: """
+                WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+                INSERT INTO messages (id, conversation_id, timestamp, body, kind)
+                SELECT 'filler-' || i, ?, 100 + i, 'filler', 'text' FROM n
+                """,
+                arguments: [fillerCount, seeded.conversation]
+            )
+            try db.execute(sql: "INSERT INTO extension_notified (message_id) VALUES ('filler-1')")
+        }
+
+        let wipe = try XCTUnwrap(store).wipeGroup(id: Self.groupID)
+
+        XCTAssertEqual(wipe.messageIDs.count, fillerCount + 2)
+        XCTAssertEqual(try count("SELECT COUNT(*) FROM messages WHERE conversation_id = ?", [seeded.conversation]), 0)
+        XCTAssertEqual(try count("SELECT COUNT(*) FROM extension_notified"), 0, "an extension marker survived")
+        XCTAssertEqual(attachments.removed, [seeded.attachment])
+        XCTAssertTrue(try XCTUnwrap(store).isGroupWiped(Self.groupID))
+        XCTAssertEqual(try store?.pendingGroupDisbands(), [])
+    }
+
     /// All or none: a failure at the wipe's LAST statement (the tombstone insert, aborted by a temporary trigger) rolls
     /// back every delete before it — the conversation, messages, sender keys and files all survive.
     func testAFailedWipeDeletesNothing() throws {

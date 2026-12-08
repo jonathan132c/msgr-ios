@@ -48,13 +48,17 @@ public extension MessageStore {
                     arguments: [conversationID]
                 )
                 if !messageIDs.isEmpty {
-                    // Read before the delete: the cascade takes the rows that name the files.
-                    files = try Self.localFiles(of: messageIDs, db: db)
-                    try AccountStateVersions.prune(db, messageIDs: messageIDs)
-                    let list = Self.placeholders(messageIDs.count)
+                    // Read before the delete: the cascade takes the rows that name the files. Every statement here is
+                    // conversation-scoped (one bound argument), never one variable per message, so a group longer
+                    // than SQLite's bound-variable limit is still wiped (MSGR-11.32-IOS / MSGR-11.73-IOS).
+                    files = try ConversationStore.localFiles(conversationID: conversationID, db: db)
+                    try AccountStateVersions.prune(db, conversationID: conversationID)
                     try db.execute(
-                        sql: "DELETE FROM extension_notified WHERE message_id IN (\(list))",
-                        arguments: StatementArguments(messageIDs)
+                        sql: """
+                        DELETE FROM extension_notified
+                        WHERE message_id IN (SELECT id FROM messages WHERE conversation_id = ?)
+                        """,
+                        arguments: [conversationID]
                     )
                 }
                 try db.execute(sql: "DELETE FROM conversations WHERE id = ?", arguments: [conversationID])
@@ -82,6 +86,31 @@ public extension MessageStore {
         do {
             return try database.withProtocolDatabase(context: context) { db in
                 try Self.isGroupWiped(db, groupID: groupID)
+            }
+        } catch {
+            throw .readFailed
+        }
+    }
+
+    /// Whether this device holds `groupID` AND `aci` is an active member (`admin` / `member`) of it — the only sender
+    /// whose `groupDisband` is recorded (a stranger, a pending joiner, a removed member or a group this device does not
+    /// hold is dropped, so no hint can make the device ask about, or tombstone, a group it never held). Inside an
+    /// envelope's protocol transaction pass its `context`.
+    func isActiveGroupMember(
+        _ aci: String,
+        groupID: String,
+        context: StoreContext = NullContext()
+    ) throws(MsgrStorageError) -> Bool {
+        do {
+            return try database.withProtocolDatabase(context: context) { db in
+                let id = groupID.lowercased()
+                guard try GroupStore.conversationID(db, groupID: id) != nil else { return false }
+                let role = try String.fetchOne(
+                    db,
+                    sql: "SELECT role FROM group_members WHERE group_id = ? AND aci = ?",
+                    arguments: [id, aci.lowercased()]
+                )
+                return role == GroupRole.admin.rawValue || role == GroupRole.member.rawValue
             }
         } catch {
             throw .readFailed

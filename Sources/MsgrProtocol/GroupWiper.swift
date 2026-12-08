@@ -43,7 +43,7 @@ public actor GroupWiper: GroupDisbandHandling {
     let groups: GroupStore
     let client: MsgrClient
     let notifications: any GroupNotificationCancelling
-    /// The confirmations started by `disbandReceived`, per group, until they finish.
+    /// The running confirmation per group (`disbandReceived` / `retryPending`), until it finishes: at most one each.
     private var inFlight: [String: Task<GroupDisbandConfirmation, Never>] = [:]
     /// The `retryPending` pass `scheduleRetry` started, until it finishes.
     private var retrying: Task<Void, Never>?
@@ -96,13 +96,15 @@ public actor GroupWiper: GroupDisbandHandling {
     }
 
     /// Confirms every disband still pending (the next connect after a network error, or one the Notification Service
-    /// Extension recorded), oldest first. Returns each group's result.
+    /// Extension recorded), oldest first. A group whose confirmation `disbandReceived` already started shares that one
+    /// (`confirmation(of:)`), so a disband received during a drain is never confirmed twice. Returns each group's
+    /// result.
     @discardableResult
     public func retryPending() async -> [String: GroupDisbandConfirmation] {
         guard let pending = try? messages.pendingGroupDisbands() else { return [:] }
         var results: [String: GroupDisbandConfirmation] = [:]
         for groupID in pending {
-            results[groupID] = await confirm(groupID: groupID)
+            results[groupID] = await confirmation(of: groupID).value
         }
         return results
     }
@@ -135,9 +137,19 @@ public actor GroupWiper: GroupDisbandHandling {
     /// Starts the confirmation on its own task (the delivery gate must not wait on the network); one per group at a
     /// time. `settle()` waits for every one started.
     public func disbandReceived(groupID: String) async {
+        _ = confirmation(of: groupID)
+    }
+
+    /// The ONE in-flight confirmation of `groupID`, started here unless one already runs (shared by
+    /// `disbandReceived` and `retryPending`).
+    private func confirmation(of groupID: String) -> Task<GroupDisbandConfirmation, Never> {
         let id = groupID.lowercased()
-        guard inFlight[id] == nil else { return }
-        inFlight[id] = Task { await self.confirmed(id) }
+        if let running = inFlight[id] {
+            return running
+        }
+        let task = Task { await self.confirmed(id) }
+        inFlight[id] = task
+        return task
     }
 
     /// Waits until every confirmation `disbandReceived` started, and any `scheduleRetry` pass, has finished.

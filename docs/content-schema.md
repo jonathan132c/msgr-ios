@@ -228,7 +228,9 @@ keys — to every device of every member on its last-known roster except the sen
 included). `groupId` is the group's lowercase UUID; anything else (or a missing field) makes the document
 Unsupported. The keys are already in sorted order, so the canonical encoder writes the vector below byte for byte.
 
-A receiver never acts on the document alone. It records the group as pending confirmation (no message row, no
+A receiver never acts on the document alone. A document for a group it does not hold, or from a sender who is not an
+active member (`admin` / `member`) of its stored roster, is acked and dropped (no request, no record). Otherwise it
+records the group as pending confirmation (no message row, no
 conversation, no message request, no notification — the document never touches the sender's 1:1 chat), acks the
 envelope, and then calls `GET /v1/groups/{id}`:
 

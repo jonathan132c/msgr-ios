@@ -248,7 +248,8 @@ public actor EnvelopeProcessor {
         /// A call step (MSGR-8.3-IOS), own linked-state request (MSGR-7.4-IOS) or a group disband to confirm
         /// (MSGR-33.15-IOS); guid alone recorded (plus the pending disband), no message row.
         case handOff(HandOff)
-        /// MSGR-33.15-IOS: an envelope of (or naming) a wiped group; guid alone recorded, nothing recreated.
+        /// MSGR-33.15-IOS: an envelope of (or naming) a wiped group, or a `groupDisband` that is not from an active
+        /// member of a held group; guid alone recorded, nothing recreated.
         case wipedGroup
         /// A typing document (MSGR-22.4-IOS): `content` to apply (a 1:1 signal's conversation typing row; nil for a
         /// group signal, whose guid alone is recorded) and the chat list's map `update` (nil: no conversation).
