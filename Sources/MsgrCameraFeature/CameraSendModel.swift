@@ -40,6 +40,10 @@ public final class CameraSendModel {
     /// How many times the discard question was raised (each close attempt asks once).
     public private(set) var discardPrompts = 0
     public private(set) var isSending = false
+    /// MSGR-31.16-IOS: the non-destructive edits over the photo (CameraSendModel+Edit.swift), flattened only on Send.
+    public internal(set) var editList = CameraEditList()
+    /// The edit toolbar's active tool, if any (photo captures only).
+    public internal(set) var activeTool: CameraEditTool?
 
     @ObservationIgnored private let seams: CameraSendSeams
     @ObservationIgnored private let store: CameraCaptureStore
@@ -171,6 +175,8 @@ public final class CameraSendModel {
     /// keeps the file the same way: the failed story post stores no row and is not retried automatically, so the kept
     /// capture is never silently deleted with it. Until the send returns, the file is marked in flight
     /// (`CameraCaptureStore.beginSending`), so no camera session's close sweep deletes it while the send reads it.
+    /// MSGR-31.16-IOS: the edit list is flattened into the photo inside the send, off the main actor, before the
+    /// request reaches the seam; a photo that cannot be flattened sends nothing and keeps the capture's file.
     public func send() {
         guard canSend else { return }
         isSending = true
@@ -186,12 +192,13 @@ public final class CameraSendModel {
         let seams = seams
         let store = store
         let capture = capture
+        let edits = editList
         // While the send reads the capture (a clip is sent from its file), no camera session's close deletes it.
         store.beginSending(capture)
         sendTask = Task.detached {
             let result: CameraSendResult
             do {
-                result = try await seams.send(request)
+                result = try await seams.send(Self.flattenedRequest(request, edits: edits))
             } catch {
                 store.endSending(capture)
                 return
