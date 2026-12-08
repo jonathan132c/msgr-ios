@@ -76,9 +76,9 @@ public extension MessageSender {
     ///   session or distribution message — that member simply misses this ephemeral signal. The one exception is the
     ///   batch's single 409 / 410 retry, which, exactly as for a text, gives the devices the relay named a session and
     ///   this device's distribution message, since the relay has just confirmed them as members' devices.
-    /// - The batch items are envelope type `ciphertext`, like every group batch: it is the one type a receiver's group
-    ///   decrypt admits (iOS's `decryptGroup`, msgr-android's `GroupSender`), so a `typing` tag here would make the
-    ///   signal undeliverable to every member.
+    /// - The batch items are envelope type `ciphertext`, like every group batch: msgr-android's `GroupSender` admits
+    ///   only that, so a `typing` tag here would make the signal undeliverable to its members (iOS's `decryptGroup`
+    ///   also admits msgr-desktop's `typing` items since MSGR-6.18-IOS).
     @discardableResult
     func sendGroupTyping(
         _ action: TypingAction,
