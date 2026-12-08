@@ -6,13 +6,14 @@ import XCTest
 /// The cross-client contract: every JSON vector in docs/content-schema.md decodes, re-encodes to the identical bytes
 /// (canonical form) and pads to the length the doc states; the unknown-kind vector decodes to `.unsupported`.
 final class ContentDocumentVectorTests: XCTestCase {
-    private struct Vector {
+    /// Internal (not private) so the group attachment suite (MSGR-6.12-IOS) reads the same doc vectors.
+    struct Vector {
         let name: String
         let paddedLength: Int
         let json: Data
     }
 
-    private static func vectors() throws -> [Vector] {
+    static func vectors() throws -> [Vector] {
         let doc = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -35,8 +36,8 @@ final class ContentDocumentVectorTests: XCTestCase {
 
     func testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented() throws {
         let vectors = try Self.vectors()
-        // MSGR-23.6-IOS added Story reply and Story reaction.
-        XCTAssertEqual(vectors.count, 33, "docs/content-schema.md lost a vector")
+        // MSGR-23.6-IOS added Story reply and Story reaction; MSGR-6.12-IOS the group photo attachment.
+        XCTAssertEqual(vectors.count, 34, "docs/content-schema.md lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
             XCTAssertEqual(ContentPadding.pad(vector.json).count, vector.paddedLength, vector.name)
@@ -163,7 +164,7 @@ final class ContentDocumentVectorTests: XCTestCase {
     func testTheAttachmentVectorsDecodeToTheirFiles() throws {
         let vectors = try Self.vectors()
         let photo = try XCTUnwrap(vectors.first { $0.name.hasPrefix("Photo attachment") })
-        guard case let .attachment(timestamp, body, files, _) = ContentDocument.decode(photo.json) else {
+        guard case let .attachment(timestamp, body, files, _, nil) = ContentDocument.decode(photo.json) else {
             return XCTFail("the photo vector did not decode as an attachment")
         }
         XCTAssertEqual(timestamp, 1_800_000_420_000)
@@ -176,7 +177,7 @@ final class ContentDocumentVectorTests: XCTestCase {
         XCTAssertEqual(files.first?.width, 2048)
 
         let voice = try XCTUnwrap(vectors.first { $0.name.hasPrefix("Voice message") })
-        guard case let .attachment(_, caption, voiceFiles, _) = ContentDocument.decode(voice.json) else {
+        guard case let .attachment(_, caption, voiceFiles, _, nil) = ContentDocument.decode(voice.json) else {
             return XCTFail("the voice vector did not decode as an attachment")
         }
         XCTAssertEqual(caption, "Listen to this")

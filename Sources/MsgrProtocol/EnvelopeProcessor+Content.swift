@@ -29,7 +29,11 @@ extension EnvelopeProcessor {
                 linkPreview: incomingLinkPreview(preview, body: body),
                 story: ownStory(storyContext, localAci: localAci)
             )
-        case let .attachment(timestamp, body, attachments, timer):
+        case .attachment(_, _, _, _, .some):
+            // MSGR-6.12-IOS: an attachment naming a group belongs to that group's fan-out; it is never filed in a 1:1
+            // conversation (the group typing rule), so 1:1 it is Unsupported.
+            .unsupported(timestamp: envelope.timestamp)
+        case let .attachment(timestamp, body, attachments, timer, nil):
             .attachment(
                 timestamp: timestamp,
                 body: body,
@@ -130,7 +134,7 @@ extension EnvelopeProcessor {
     }
 
     /// One received attachment as a `pending` row: downloaded only after the ack (`AttachmentDownloader`).
-    private static func pendingAttachment(_ file: ContentDocument.Attachment) -> NewAttachment {
+    static func pendingAttachment(_ file: ContentDocument.Attachment) -> NewAttachment {
         NewAttachment(
             remoteID: file.attachmentId,
             contentType: file.contentType,

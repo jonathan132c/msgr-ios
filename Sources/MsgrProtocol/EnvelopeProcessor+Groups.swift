@@ -84,9 +84,10 @@ extension EnvelopeProcessor {
         return .senderKeyDistribution(groupID: groupID)
     }
 
-    /// What a decrypted group document means for storage: a text goes to the group's conversation; anything else a
-    /// group fan-out cannot carry is Unsupported. A group text's link preview (MSGR-5.13-IOS) is not stored: group
-    /// sends carry none, so the text alone is kept.
+    /// What a decrypted group document means for storage: a text or (MSGR-6.12-IOS) an attachment goes to the group's
+    /// conversation — an attachment with the `groupId` its document names, which storage re-checks against the tag —
+    /// and anything else a group fan-out cannot carry is Unsupported. A group text's link preview (MSGR-5.13-IOS) is
+    /// not stored: group sends carry none, so the text alone is kept.
     static func groupContent(
         _ document: ContentDocument,
         groupID: String,
@@ -99,6 +100,15 @@ extension EnvelopeProcessor {
                 timestamp: timestamp,
                 body: body,
                 quote: quote.map { QuoteReference(timestamp: $0.timestamp, authorAci: $0.authorAci, text: $0.text) },
+                expireTimerSeconds: timer
+            )
+        case let .attachment(timestamp, body, files, timer, documentGroup):
+            .groupAttachment(
+                groupID: groupID.lowercased(),
+                documentGroupID: documentGroup,
+                timestamp: timestamp,
+                body: body,
+                attachments: files.map(pendingAttachment),
                 expireTimerSeconds: timer
             )
         case let .unsupported(timestamp):

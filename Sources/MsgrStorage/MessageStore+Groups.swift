@@ -2,7 +2,8 @@ import Foundation
 import GRDB
 import MsgrCore
 
-/// Groups (MSGR-6.3-IOS) inside `MessageStore.apply`'s one transaction: group texts and incoming group keys.
+/// Groups (MSGR-6.3-IOS) inside `MessageStore.apply`'s one transaction: group texts, group attachments
+/// (MSGR-6.12-IOS) and incoming group keys.
 extension MessageStore {
     /// SQL columns for an incoming group text's sender-name SOURCES (the conversation screen's bubble label,
     /// MSGR-6.10-IOS): `group_sender` (1 on an incoming group text, else 0), the sender's peer_profiles fields
@@ -64,6 +65,16 @@ extension MessageStore {
                 from: source,
                 db: db
             )
+        case let .groupAttachment(groupID, documentGroupID, timestamp, body, attachments, timer):
+            try applyGroupAttachment(
+                groupID: groupID,
+                documentGroupID: documentGroupID,
+                IncomingAttachment(
+                    timestamp: timestamp, body: body, attachments: attachments, expireTimerSeconds: timer
+                ),
+                from: source,
+                db: db
+            )
         case let .groupKey(groupID, key, revision):
             try applyGroupKey(groupID: groupID, key: key, revision: revision, from: source, db: db)
         case let .senderKeyDistribution(groupID):
@@ -83,14 +94,7 @@ extension MessageStore {
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
-        if try GroupStore.conversationID(db, groupID: groupID) != nil {
-            let role = try String.fetchOne(
-                db,
-                sql: "SELECT role FROM group_members WHERE group_id = ? AND aci = ?",
-                arguments: [groupID.lowercased(), source.aci]
-            )
-            guard role == GroupRole.admin.rawValue || role == GroupRole.member.rawValue else { return .ignored }
-        }
+        guard try admitsGroupSender(db, groupID: groupID, aci: source.aci) else { return .ignored }
         let conversationID = try groupConversation(db, groupID: groupID, creatingWith: source.aci)
         let id = UUID().uuidString.lowercased()
         try insert(
@@ -117,6 +121,61 @@ extension MessageStore {
             arguments: [conversationID]
         )
         return .storedText(messageID: id, conversationID: conversationID)
+    }
+
+    /// MSGR-6.12-IOS: stores a group attachment message in the group's conversation exactly where `applyGroupText`
+    /// would store a text from the same sender (same roster rule, same placeholder for an unknown group), its files
+    /// `pending` with their transport keys like a 1:1 attachment's, so the caller downloads them after the ack. The
+    /// document must name the group whose sender key decrypted it (the envelope's tag, which `decryptGroup` already
+    /// matched against the sender-key message's distribution id): one naming another group — or none — is ignored
+    /// (only the guid is recorded), re-derived here rather than trusted from the caller.
+    static func applyGroupAttachment(
+        groupID: String,
+        documentGroupID: String?,
+        _ message: IncomingAttachment,
+        from source: EnvelopeSource,
+        db: Database
+    ) throws -> IncomingApplyOutcome {
+        guard let documentGroupID, documentGroupID.lowercased() == groupID.lowercased(),
+              try admitsGroupSender(db, groupID: groupID, aci: source.aci)
+        else { return .ignored }
+        let conversationID = try groupConversation(db, groupID: groupID, creatingWith: source.aci)
+        let id = UUID().uuidString.lowercased()
+        try insert(
+            db,
+            NewMessage(
+                id: id,
+                conversationID: conversationID,
+                timestamp: message.timestamp,
+                body: message.body,
+                senderAci: source.aci,
+                direction: .incoming,
+                guid: source.guid,
+                expireTimerSeconds: DisappearingTimer.isOn(message.expireTimerSeconds)
+                    ? DisappearingTimer.normalized(message.expireTimerSeconds) : nil,
+                expiresAt: nil
+            ),
+            senderDeviceId: source.deviceId
+        )
+        try insertAttachments(db, messageID: id, message.attachments)
+        try db.execute(
+            sql: "UPDATE conversations SET unread_count = unread_count + 1 WHERE id = ?",
+            arguments: [conversationID]
+        )
+        return .storedAttachment(messageID: id, conversationID: conversationID)
+    }
+
+    /// Whether `aci` may add to `groupID`'s transcript: a known group admits only its active roster (`admin` /
+    /// `member`) — a stranger, a pending joiner or a removed member is not — and an unknown group admits the sender
+    /// (it becomes an untitled placeholder holding them, `groupConversation`).
+    private static func admitsGroupSender(_ db: Database, groupID: String, aci: String) throws -> Bool {
+        guard try GroupStore.conversationID(db, groupID: groupID) != nil else { return true }
+        let role = try String.fetchOne(
+            db,
+            sql: "SELECT role FROM group_members WHERE group_id = ? AND aci = ?",
+            arguments: [groupID.lowercased(), aci]
+        )
+        return role == GroupRole.admin.rawValue || role == GroupRole.member.rawValue
     }
 
     /// Stores a member's `groupKey`. A key that is not 32 bytes is ignored (only the guid is recorded). An unknown

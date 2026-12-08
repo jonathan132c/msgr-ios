@@ -45,7 +45,7 @@ extension MessageStore {
             try applyInteraction(content, from: source, db: db)
         case let .timerUpdate(timestamp, seconds):
             try applyTimerUpdate(timestamp: timestamp, seconds: seconds, from: source, db: db)
-        case .groupText, .groupKey, .senderKeyDistribution:
+        case .groupText, .groupAttachment, .groupKey, .senderKeyDistribution:
             try applyGroupContent(content, from: source, db: db)
         case let .sentText(destinationAci, timestamp, body, quote, timer, preview):
             try applySentText(

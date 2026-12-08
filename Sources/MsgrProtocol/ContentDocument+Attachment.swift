@@ -1,5 +1,29 @@
 import Foundation
 
+extension ContentDocument.Wire {
+    /// The `attachment` kind's decode, kept beside its files for ContentDocument.swift's length limit; nil (so
+    /// `.unsupported`) unless there is a timestamp and at least one file, every file is well formed and the timer is
+    /// not negative. MSGR-6.12-IOS: a present `groupId` must be one UUID (the typing rule), kept lowercased; absent, it
+    /// is a 1:1 attachment.
+    var attachmentDocument: ContentDocument? {
+        guard let timestamp, let wires = attachments, !wires.isEmpty else { return nil }
+        let parsed = wires.compactMap(\.attachment)
+        guard parsed.count == wires.count else { return nil }
+        if let expireTimerSeconds, expireTimerSeconds < 0 {
+            return nil
+        }
+        let group = groupId.flatMap(UUID.init(uuidString:))?.uuidString.lowercased()
+        guard groupId == nil || group != nil else { return nil }
+        return .attachment(
+            timestamp: timestamp,
+            body: body,
+            attachments: parsed,
+            expireTimerSeconds: expireTimerSeconds,
+            groupId: group
+        )
+    }
+}
+
 public extension ContentDocument {
     /// One file of an attachment document (MSGR-5.5-IOS; docs/content-schema.md). The `key` and base `nonce` are the
     /// chunked-AEAD key material (`AttachmentCipher`) the object-store ciphertext was sealed under: they travel ONLY

@@ -23,7 +23,10 @@ extension EnvelopeProcessor {
             )
             return .storedText(messageID: messageID, deliveryReceipt: receipt)
         case let .storedAttachment(messageID, conversationID):
-            guard let timestamp else { return .applied(applied) }
+            // MSGR-6.12-IOS: a group attachment carries no 1:1 content timestamp either, so no delivery receipt goes to
+            // its sender — but it is still reported as a stored attachment, which is what makes the coordinator
+            // announce it and download its files after the ack.
+            guard let timestamp else { return .storedAttachment(messageID: messageID, deliveryReceipt: .failed) }
             let receipt = try await deliveryReceipt(
                 messageID: messageID, conversationID: conversationID, timestamp: timestamp, to: envelope.sourceAci
             )

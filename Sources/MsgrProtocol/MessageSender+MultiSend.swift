@@ -182,8 +182,10 @@ extension MessageSender {
         try storage {
             try messages.setUploadedRemoteID(messageID: pending.messageID, position: 0, remoteID: file.attachmentId)
         }
+        // MSGR-6.12-IOS: a group's copy names its group (`groupId`), which a receiver requires before filing it there.
         let document = ContentDocument.attachment(
-            timestamp: pending.timestamp, body: pending.body, attachments: [file], expireTimerSeconds: pending.timer
+            timestamp: pending.timestamp, body: pending.body, attachments: [file], expireTimerSeconds: pending.timer,
+            groupId: pending.group?.id.lowercased()
         )
         if let group = pending.group, let groups {
             try await submitGroup(

@@ -175,7 +175,7 @@ final class CameraSendHDTests: XCTestCase {
             kyberPreKeyStore: mara.party.store,
             context: NullContext()
         )
-        guard case let .attachment(_, _, attachments, _) = try ContentDocument.decode(ContentPadding.unpad(padded)),
+        guard case let .attachment(_, _, attachments, _, _) = try ContentDocument.decode(ContentPadding.unpad(padded)),
               let file = attachments.first
         else { throw MessageSendFailure.attachmentUploadFailed }
         return file

@@ -28,7 +28,7 @@ in this document keeps its bytes.
 | `pin` | `v`, `kind`, `timestamp`, `targetTimestamp`, `targetAuthorAci`, `unpin` | The sender pinned (`unpin: false`) or unpinned (`unpin: true`) the message (`targetTimestamp`, `targetAuthorAci`) for both sides of the 1:1 chat. At most 3 messages are pinned per chat: a fourth pin releases the oldest. |
 | `groupKey` | `v`, `kind`, `groupId`, `key`, `revision` | MSGR-6.3-IOS, always sent **1:1** (never in a group fan-out): the group key of `groupId` (the server's lowercase UUID) at server `revision`. `key` is the 32-byte key, standard base64 with padding. A creator or admin sends it to each member device when the member is added or approved, and a new one to every remaining member whenever an active member is removed (the state is re-sealed under it in the same `PATCH`). A receiver stores it when it does not know the group yet or the sender is an active member and `revision` is not older than its own; a different key forgets every sender key of the group. A key that is not 32 bytes, a negative `revision` or an empty `groupId` makes it Unsupported. |
 | `senderKeyDistribution` | `v`, `kind`, `groupId`, `distributionMessage` | MSGR-6.3-IOS, always sent **1:1**: the sender's LibSignalClient `SenderKeyDistributionMessage` (`serialize()`, standard base64) for distribution id = `groupId`. Sent to every member before the sender's first group message and again after every key rotation. A receiver processes it into its sender-key store (`processSenderKeyDistributionMessage`); one whose distribution id is not `groupId` is Unsupported. |
-| `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds` | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
+| `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds`, optional `groupId` (MSGR-6.12-IOS, see "Group messages") | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
 | `call` | `v`, `kind`, `callId`, `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"` \| `"busy"`, `video`, optional `sdp`, optional `candidates` = `[{candidate, sdpMLineIndex, sdpMid}]`, optional `reason` | MSGR-8.3-IOS / MSGR-8.2-ANDROID call signaling (see "Calls" below). `callId` is a lowercase UUID that correlates every step of one call. `offer` / `answer` carry a non-empty `sdp` (the full session description, its DTLS fingerprint included) and no `candidates`; `ice` carries one or more trickled `candidates` and no `sdp`; `hangup` / `busy` carry neither. `reason` is written only on a `hangup` that is not a plain hang-up (`"timeout"`). `video` is always written. Anything else is Unsupported. |
 | `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
 | `snapshotRequest` | `v`, `kind`, `timestamp` | MSGR-7.4-IOS: a linked device of this account asks the primary (device 1) for the initial linked-device state. Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else it is Unsupported. See `docs/linked-initial-state.md`. |
@@ -167,7 +167,23 @@ to <Name>'s story". Anything naming another author is kept as a plain text / mes
 A group message is an ordinary `text` document, padded as below and encrypted ONCE with LibSignalClient's
 `groupEncrypt` (sender key, distribution id = the group id). `PUT /groups/{id}/messages` carries those same bytes for
 every member device with envelope type `ciphertext`; the relay delivers each copy with a `groupId` tag, and a receiver
-runs `groupDecrypt` for any envelope carrying one. Anything but a `text` arriving that way is Unsupported.
+runs `groupDecrypt` for any envelope carrying one. Anything but a `text` or an `attachment` (below) arriving that way is
+Unsupported (group typing and group stories have their own sections).
+
+Group attachments (MSGR-6.12-IOS): an `attachment` document — the same pointer files (`attachmentId`, `key`, `nonce`,
+`digest`, `size`, `contentType`, …) and optional caption `body` — that also carries `groupId`, the group's lowercase
+UUID, is a valid group fan-out document. The sender uploads the sealed file ONCE, then group-encrypts the document
+ONCE and sends it in ONE `PUT /groups/{id}/messages` with envelope type `ciphertext`, exactly like a group text; every
+member gets the same pointer. A receiver group-decrypts it and stores it in that group's conversation, its files
+pending and downloaded after the ack like a 1:1 attachment, only when the document's `groupId` names the same group
+as the envelope's tag (one naming another group, or none, is ignored: only the guid is recorded) and the sender is an
+active member (`admin` / `member`) of a group it holds — the same roster rule as a group text, so a stranger, a pending
+joiner or a removed member writes nothing. Like a group text, it earns no 1:1 delivery receipt. `groupId` is an
+OPTIONAL field: a 1:1 attachment omits it and keeps its bytes (the two attachment vectors are unchanged); one that is
+present but not one UUID string makes the document Unsupported, and an attachment WITH `groupId` arriving 1:1 is
+Unsupported — it is never filed in a 1:1 conversation. A camera capture sent to a group (MSGR-31.14-IOS) is this same
+document. The canonical encoding stays sorted (`groupId` between `expireTimerSeconds` and `kind`); see the "Group
+photo attachment" vector.
 
 ### Group state (`stateCiphertext`, MSGR-6.3-IOS)
 
@@ -490,6 +506,16 @@ Padded length: 480 bytes.
 ```
 
 (359 bytes before padding.)
+
+### Group photo attachment (MSGR-6.12-IOS)
+
+Padded length: 480 bytes.
+
+```json
+{"attachments":[{"attachmentId":"0f8e2a64-5b3c-4d1e-9a7f-2c6b8d4e1a35","contentType":"image/jpeg","digest":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=","height":1536,"key":"ERERERERERERERERERERERERERERERERERERERERERE=","nonce":"MzMzMzMzMzMzMzMz","size":412337,"viewOnce":false,"width":2048}],"body":"Meeting notes","groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","kind":"attachment","timestamp":1800000720000,"v":1}
+```
+
+(418 bytes before padding.) Sent through the group send path only; the group is the "Group key" vector's.
 
 ### Text with a disappearing-message timer
 
