@@ -54,6 +54,31 @@ public enum CameraSendStyle {
         .custom(MsgrFont.monoMedium, fixedSize: MsgrMetric.cameraSendOnceTextSize).weight(.bold)
     }
 
+    // MARK: HD (MSGR-31.6-IOS)
+
+    /// The HD option: a 44 pt capsule (`height: 44px; padding: 0 12px; border-radius: 22px`).
+    public static let hdHeight = MsgrMetric.cameraSendHDHeight
+    public static let hdPadding = MsgrMetric.cameraSendHDPadding
+    public static let hdCornerRadius = MsgrMetric.cameraSendHDCornerRadius
+    /// The capsule's narrowest width: the two-letter label plus its padding comes to about 41 pt, so the tap target is
+    /// held at the 44 pt minimum on both axes.
+    public static let hdMinWidth = MsgrMetric.minHitTarget
+
+    /// The option's fill (`hdBg`, the same `onPill(on)` as View once): white when on, the dark chip when off.
+    public static func hdFill(on: Bool) -> Color {
+        on ? MsgrColor.cameraPillSelected : MsgrColor.cameraChip
+    }
+
+    /// The option's ink (`hdInk`): dark when on, white when off.
+    public static func hdInk(on: Bool) -> Color {
+        on ? MsgrColor.cameraPillSelectedInk : MsgrColor.cameraInk
+    }
+
+    /// The option's "HD" (Hanken Grotesk 700, 12 pt), fixed inside its 44 pt capsule like View once's "1".
+    static var hdFont: Font {
+        .custom(MsgrFont.bodySemiBold, fixedSize: MsgrMetric.cameraSendHDTextSize).weight(.bold)
+    }
+
     // MARK: Sheet
 
     public static let sheetHeight = MsgrMetric.cameraSendSheetHeight

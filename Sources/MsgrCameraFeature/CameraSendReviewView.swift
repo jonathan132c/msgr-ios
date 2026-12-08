@@ -6,9 +6,9 @@ import SwiftUI
 /// The review-and-send screen (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html), replacing MSGR-31.2-IOS's placeholder
 /// through `CameraScreenView`'s `review` slot: the capture fills the top of the screen above the 330 pt Send to sheet
 /// (26 pt top corners); the top row has Back ("Retake") on the left and the edit toolbar's slot (MSGR-31.8-IOS) with
-/// Close on the right; the options row above the sheet holds the "Add a message…" field and View once (MSGR-31.15-IOS:
-/// while on, My story is greyed out and the sheet note reads "View once: not available for stories"). A clip plays
-/// muted in a loop.
+/// Close on the right; the options row above the sheet holds the "Add a message…" field, View once (MSGR-31.15-IOS:
+/// while on, My story is greyed out and the sheet note reads "View once: not available for stories") and HD
+/// (MSGR-31.6-IOS). A clip plays muted in a loop.
 ///
 /// It is the sensitive `.cameraReview` screen (the unsent capture). Every visual value goes through `CameraSendStyle`
 /// (the top row through `CameraStyle`), every string through `CameraSendPresenter`; the sheet's text scales with
@@ -120,12 +120,37 @@ public struct CameraSendReviewView: View {
         .foregroundStyle(CameraStyle.ink)
     }
 
-    /// The options row above the sheet: the message field, then View once (MSGR-31.15-IOS).
+    /// The options row above the sheet: the message field, then View once (MSGR-31.15-IOS) and HD (MSGR-31.6-IOS).
     private var optionsRow: some View {
         HStack(spacing: CameraSendStyle.optionsRowGap) {
             messageField
             viewOnceButton
+            hdButton
         }
+    }
+
+    /// HD (`camera-send-hd`): a 44 pt capsule reading "HD", white with dark ink while on; exposed as a toggle labelled
+    /// "High quality on" / "High quality off".
+    private var hdButton: some View {
+        let on = model.hd
+        return Button { model.toggleHD() } label: {
+            Text(CameraSendPresenter.hdGlyph)
+                .font(CameraSendStyle.hdFont)
+                .foregroundStyle(CameraSendStyle.hdInk(on: on))
+                .padding(.horizontal, CameraSendStyle.hdPadding)
+                .frame(minWidth: CameraSendStyle.hdMinWidth)
+                .frame(height: CameraSendStyle.hdHeight)
+                .background(
+                    CameraSendStyle.hdFill(on: on),
+                    in: RoundedRectangle(cornerRadius: CameraSendStyle.hdCornerRadius)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .fixedSize()
+        .accessibilityLabel(CameraSendPresenter.hdLabel(on: on))
+        .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
+        .accessibilityIdentifier("camera-send-hd")
     }
 
     /// View once (`camera-send-once`): a 44 pt circle reading "1", white with dark ink while on; exposed as a toggle

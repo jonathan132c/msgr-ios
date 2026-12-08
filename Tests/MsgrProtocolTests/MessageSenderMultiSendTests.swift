@@ -114,7 +114,7 @@ final class MessageSenderMultiSendTests: XCTestCase {
         let id = try scriptUpload(scene.rose, source)
 
         let outcome = try await scene.sender.sendCaptureToMany(
-            source, caption: " hi ", conversationIDs: scene.chats, myStory: false, groups: nil
+            source, caption: " hi ", conversationIDs: scene.chats, myStory: false, hd: false, groups: nil
         )
 
         XCTAssertEqual(scene.rose.server.requests(AttachmentFixture.uploadURLRoute).count, 1, "one upload-url")
@@ -158,7 +158,7 @@ final class MessageSenderMultiSendTests: XCTestCase {
         _ = try scriptUpload(scene.rose, source)
 
         let outcome = try await scene.sender.sendCaptureToMany(
-            source, caption: "hi", conversationIDs: scene.chats, myStory: false, groups: nil
+            source, caption: "hi", conversationIDs: scene.chats, myStory: false, hd: false, groups: nil
         )
 
         XCTAssertEqual(outcome.failedConversationIDs, [scene.chats[1]])
@@ -189,7 +189,7 @@ final class MessageSenderMultiSendTests: XCTestCase {
         let chats = scene.chats
         let sending = Task {
             try await sender.sendCaptureToMany(
-                source, caption: "hi", conversationIDs: chats, myStory: false, groups: nil
+                source, caption: "hi", conversationIDs: chats, myStory: false, hd: false, groups: nil
             )
         }
 
@@ -215,7 +215,7 @@ final class MessageSenderMultiSendTests: XCTestCase {
         let id = try scriptUpload(scene.rose, source)
 
         let outcome = try await scene.sender.sendCaptureToMany(
-            source, caption: "hi", conversationIDs: [scene.chats[0]], myStory: true, groups: nil
+            source, caption: "hi", conversationIDs: [scene.chats[0]], myStory: true, hd: false, groups: nil
         )
 
         XCTAssertFalse(outcome.storyFailed)
@@ -241,7 +241,7 @@ final class MessageSenderMultiSendTests: XCTestCase {
 
         do throws(MessageSendFailure) {
             try await scene.sender.sendCaptureToMany(
-                photo, caption: "hi", conversationIDs: scene.chats, myStory: true, groups: nil
+                photo, caption: "hi", conversationIDs: scene.chats, myStory: true, hd: false, groups: nil
             )
             XCTFail("a capture whose upload failed was reported sent")
         } catch {
@@ -277,7 +277,8 @@ final class MessageSenderMultiSendTests: XCTestCase {
         let batchesBefore = alice.server.requests(group.putGroupMessages).count
 
         let outcome = try await sender.sendCaptureToMany(
-            source, caption: "hi", conversationIDs: [conversation], myStory: false, groups: group.alice.groups
+            source, caption: "hi", conversationIDs: [conversation], myStory: false, hd: false,
+            groups: group.alice.groups
         )
 
         XCTAssertEqual(outcome.failedConversationIDs, [])
@@ -291,7 +292,7 @@ final class MessageSenderMultiSendTests: XCTestCase {
     func testNothingPickedUploadsNothing() async throws {
         let scene = try await scene()
         let outcome = try await scene.sender.sendCaptureToMany(
-            Self.photo(), caption: nil, conversationIDs: [], myStory: false, groups: nil
+            Self.photo(), caption: nil, conversationIDs: [], myStory: false, hd: false, groups: nil
         )
         XCTAssertEqual(outcome.messageIDs, [:])
         XCTAssertTrue(scene.rose.server.requests(AttachmentFixture.uploadURLRoute).isEmpty)

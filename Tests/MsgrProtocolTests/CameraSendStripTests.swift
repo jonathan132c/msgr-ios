@@ -62,7 +62,7 @@ final class CameraSendStripTests: XCTestCase {
         )
 
         try await scene.sender.sendCaptureToMany(
-            source, caption: nil, conversationIDs: [scene.chat], myStory: false, groups: nil
+            source, caption: nil, conversationIDs: [scene.chat], myStory: false, hd: false, groups: nil
         )
 
         let put = try XCTUnwrap(scene.rose.server.requests("PUT \(AttachmentFixture.objectPath(id))").first)
