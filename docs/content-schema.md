@@ -228,6 +228,12 @@ keys — to every device of every member on its last-known roster except the sen
 included). `groupId` is the group's lowercase UUID; anything else (or a missing field) makes the document
 Unsupported. The keys are already in sorted order, so the canonical encoder writes the vector below byte for byte.
 
+iOS sends it from Group info's Disband group (MSGR-33.4-IOS, `GroupManager.disband` → `MessageSender+GroupDisband`):
+DELETE first, then the documents to the roster read before the DELETE (other members through the ordinary 1:1 fan-out,
+its own other devices through the own-device path without the `sync` retype), then the ONE local wipe. Like every 1:1
+send, an entry is `prekey` while the session is unacknowledged and `ciphertext` after it — never `sync` — and an account
+with no other device sends no own-aci batch. A 403 or a network failure sends and deletes nothing; a 404 wipes only.
+
 A receiver never acts on the document alone. A document for a group it does not hold, or from a sender who is not an
 active member (`admin` / `member`) of its stored roster, is acked and dropped (no request, no record). Otherwise it
 records the group as pending confirmation (no message row, no

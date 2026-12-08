@@ -59,6 +59,34 @@ final class GroupEndpointTests: XCTestCase {
         )
     }
 
+    /// MSGR-33.4-IOS: `DELETE /groups/{id}` with device auth; 204 returns, a 403 / 404 surfaces as `.http` with its
+    /// status (the disband tells "Only admins" from "already gone" by it).
+    func testDeleteGroupUsesDeleteWithDeviceAuthAndSurfacesItsStatus() async throws {
+        let (client, host) = StubURLProtocol.makeClient(
+            responding: StubResponse(status: 204, body: Data()),
+            credential: credential
+        )
+        try await client.deleteGroup(id: groupID)
+        let request = try XCTUnwrap(StubURLProtocol.requests(host: host).first)
+        XCTAssertEqual(request.httpMethod, "DELETE")
+        XCTAssertEqual(request.url?.path(), "/v1/groups/\(groupID)")
+        XCTAssertNotNil(request.value(forHTTPHeaderField: "Authorization"))
+
+        for status in [403, 404] {
+            let (refusing, _) = StubURLProtocol.makeClient(
+                responding: StubResponse(status: status, body: Data("{}".utf8)),
+                credential: credential
+            )
+            do throws(MsgrAPIError) {
+                try await refusing.deleteGroup(id: groupID)
+                XCTFail("a \(status) succeeded")
+            } catch {
+                guard case let .http(got, _) = error else { return XCTFail("\(status): \(error)") }
+                XCTAssertEqual(got, status)
+            }
+        }
+    }
+
     func testTheRemainingRoutesHitTheirPaths() async throws {
         try await assertRoute("GET", "/v1/groups/\(groupID)") { _ = try? await $0.fetchGroup(id: self.groupID) }
         try await assertRoute("PUT", "/v1/groups/\(groupID)/messages") {

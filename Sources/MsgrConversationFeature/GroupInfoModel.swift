@@ -39,17 +39,23 @@ public final class GroupInfoModel {
     public private(set) var phase: Phase = .loading
     public private(set) var info: GroupInfo?
     /// Shown under the screen's content after an action threw; cleared by the next action.
-    public private(set) var failureText: String?
+    public internal(set) var failureText: String?
     public var isEditing = false
     public var isShowingInviteLink = false
     public var isConfirmingLeave = false
+    /// MSGR-33.4-IOS: the "Disband <name>?" alert is up (GroupInfoModel+Disband.swift).
+    public var isConfirmingDisband = false
+    /// MSGR-33.4-IOS: the disband is running (the screen shows progress).
+    public internal(set) var isDisbanding = false
+    /// MSGR-33.4-IOS: set once Disband succeeded: the group is gone and the screen returns to the chat list.
+    public internal(set) var didDisband = false
     public var matchList: MatchList?
     public var searchQuery = ""
     public private(set) var matches: [GroupMessageMatch] = []
     /// Set once Leave group succeeded: the screen pops.
     public private(set) var didLeave = false
 
-    @ObservationIgnored private let groups: any GroupManaging
+    @ObservationIgnored let groups: any GroupManaging
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let calendar: Calendar
 

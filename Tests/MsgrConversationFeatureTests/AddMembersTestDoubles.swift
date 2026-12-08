@@ -177,6 +177,7 @@ final class ScriptedAddGroups: GroupManaging, @unchecked Sendable {
     func setTimer(seconds _: Int, conversationID _: String) async throws {}
     func rename(name _: String, description _: String, conversationID _: String) async throws {}
     func leave(conversationID _: String) async throws {}
+    func disband(conversationID _: String) async throws {}
 
     func memberNames(conversationID _: String) async throws -> [String] {
         []

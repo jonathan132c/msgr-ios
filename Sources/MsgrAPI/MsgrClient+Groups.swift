@@ -22,6 +22,12 @@ public extension MsgrClient {
         try await send(.patch, ["groups", id], auth: .device, body: request)
     }
 
+    /// `DELETE /groups/{id}` (MSGR-33.4-IOS): disbands the group — 204 for an admin, 403 for a member or pending
+    /// caller, 404 for an unknown id (every later group route answers 404 for it).
+    func deleteGroup(id: String) async throws(MsgrAPIError) {
+        let _: EmptyBody = try await send(.delete, ["groups", id], auth: .device)
+    }
+
     /// `PUT /groups/{id}/messages`: one sender-key ciphertext fanned out to every member device.
     func submitGroupMessages(groupID: String, batch: GroupMessageBatch) async throws(MsgrAPIError) {
         let _: EmptyBody = try await send(.put, ["groups", groupID, "messages"], auth: .device, body: batch)

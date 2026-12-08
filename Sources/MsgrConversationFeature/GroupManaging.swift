@@ -148,6 +148,10 @@ public protocol GroupManaging: Sendable {
     func rename(name: String, description: String, conversationID: String) async throws
     /// Leave group.
     func leave(conversationID: String) async throws
+    /// Disband group (MSGR-33.4-IOS, admins only): deletes the group on the server, sends every member's devices the
+    /// disband and wipes it from this device. Throws `GroupActionError.notAllowed` on a 403 and `.failed` otherwise;
+    /// after a throw nothing was sent and nothing deleted.
+    func disband(conversationID: String) async throws
     /// The roster's display names (this account excluded), for @mention autocomplete.
     func memberNames(conversationID: String) async throws -> [String]
     /// Messages in the group whose text contains `query` (case-insensitive), newest first.
@@ -199,6 +203,10 @@ public struct NoopGroupManaging: GroupManaging {
     public func rename(name _: String, description _: String, conversationID _: String) async throws {}
 
     public func leave(conversationID _: String) async throws {}
+
+    public func disband(conversationID _: String) async throws {
+        throw GroupActionError.failed
+    }
 
     public func memberNames(conversationID _: String) async throws -> [String] {
         []

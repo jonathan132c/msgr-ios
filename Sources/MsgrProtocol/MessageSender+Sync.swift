@@ -47,8 +47,13 @@ extension MessageSender {
     }
 
     /// Encrypts `encoded` for every other device of this account and submits it as one `sync` batch, with the single
-    /// 409 / 410 retry; false when there is no other device to send to.
-    func submitSync(encoded: Data, timestamp: Int64) async throws(MessageSendFailure) -> Bool {
+    /// 409 / 410 retry; false when there is no other device to send to. `envelopeType` types every entry (`sync`);
+    /// nil keeps each device's own `prekey` / `ciphertext` type (MSGR-33.4-IOS's `groupDisband` own-device copy).
+    func submitSync(
+        encoded: Data,
+        timestamp: Int64,
+        envelopeType: String? = EnvelopeProcessor.syncType
+    ) async throws(MessageSendFailure) -> Bool {
         let local = try localAddress()
         let own = local.name
         var targets = await otherOwnDevices(forceRefresh: false)
@@ -57,7 +62,9 @@ extension MessageSender {
         var retried = false
         while true {
             try await ensureSessions(own, devices: targets, local: local)
-            let batch = try syncBatch(plaintext, to: own, devices: targets, timestamp: timestamp, local: local)
+            let batch = try syncBatch(
+                plaintext, devices: targets, timestamp: timestamp, local: local, type: envelopeType
+            )
             guard let error = await rejection(of: batch, to: own) else { return true }
             guard !retried else { throw Self.finalFailure(error) }
             retried = true
@@ -145,27 +152,18 @@ extension MessageSender {
         }
     }
 
-    /// The own-aci batch: the peer path's per-device encryption, every entry typed `sync`.
+    /// The own-aci (`local.name`) batch: the peer path's per-device encryption, every entry typed `type` (nil keeps
+    /// its own).
     private func syncBatch(
         _ plaintext: Data,
-        to own: String,
         devices: [Int],
         timestamp: Int64,
-        local: ProtocolAddress
+        local: ProtocolAddress,
+        type: String?
     ) throws(MessageSendFailure) -> OutgoingMessageBatch {
         let ids = devices.compactMap { UInt32(exactly: $0) }
-        let batch = try encrypt(plaintext, to: own, devices: ids, timestamp: timestamp, local: local)
-        return OutgoingMessageBatch(
-            timestamp: batch.timestamp,
-            messages: batch.messages.map { message in
-                OutgoingMessageBatch.Message(
-                    destinationDeviceId: message.destinationDeviceId,
-                    destinationRegistrationId: message.destinationRegistrationId,
-                    type: EnvelopeProcessor.syncType,
-                    content: message.content
-                )
-            }
-        )
+        let batch = try encrypt(plaintext, to: local.name, devices: ids, timestamp: timestamp, local: local)
+        return type.map { batch.retyped($0) } ?? batch
     }
 }
 

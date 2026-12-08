@@ -56,6 +56,14 @@ public enum GroupInfoPresenter {
     public static let failedText = "Could not update the group. Try again."
     public static let conflictText = "The group changed while you were editing. Try again."
     public static let loadFailedText = "This group could not be loaded."
+    /// MSGR-33.4-IOS: the admins' destructive row below Leave group, and its alert.
+    public static let disband = "Disband group"
+    public static let disbandConfirm = "Disband"
+    public static let disbandMessage =
+        "This deletes the group and all of its messages and media from every member's devices. This can't be undone."
+    public static let disbandingLabel = "Disbanding group"
+    public static let disbandNotAllowedText = "Only admins can disband this group"
+    public static let disbandFailedText = "Couldn't disband the group. Try again."
 
     /// The action row, in the artboard's order.
     public static let actions: [GroupAction] = [
@@ -148,6 +156,17 @@ public enum GroupInfoPresenter {
     /// The text for a failed action.
     public static func failureText(_ error: any Error) -> String {
         (error as? GroupActionError) == .conflict ? conflictText : failedText
+    }
+
+    /// MSGR-33.4-IOS: the Disband alert's title, "Disband Tenants Union?".
+    public static func disbandTitle(_ name: String) -> String {
+        "Disband \(name)?"
+    }
+
+    /// MSGR-33.4-IOS: the text for a failed disband — a 403 (`.notAllowed`) says only admins may, anything else
+    /// (offline included) asks to try again. Never the generic `failureText`.
+    public static func disbandFailureText(_ error: any Error) -> String {
+        (error as? GroupActionError) == .notAllowed ? disbandNotAllowedText : disbandFailedText
     }
 
     /// The @mention candidates for `draft`: when its last word starts with "@", the roster names whose words start with

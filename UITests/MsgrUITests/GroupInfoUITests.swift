@@ -97,9 +97,72 @@ final class GroupInfoUITests: XCTestCase {
         )
     }
 
+    /// MSGR-33.4-IOS AC1: an admin's Group info carries the destructive Disband group row below Leave group.
     @MainActor
-    private static func openGroupInfo() -> XCUIApplication {
-        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "group"])
+    func testAnAdminSeesTheDisbandGroupRow() {
+        let app = Self.openGroupInfo(extra: ["-msgr-ui-test-group-role", "admin"])
+
+        let leave = app.buttons["group-leave"]
+        let disband = app.buttons["group-disband"]
+        if !disband.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(disband.waitForExistence(timeout: UIWait.standard), "an admin sees no Disband group row")
+        XCTAssertEqual(disband.label, "Disband group")
+        XCTAssertGreaterThanOrEqual(disband.frame.height, 44)
+        XCTAssertGreaterThan(disband.frame.minY, leave.frame.minY, "Disband group is not below Leave group")
+    }
+
+    /// MSGR-33.4-IOS AC1: a plain member's Group info has no Disband group row at all (Leave group still shows).
+    @MainActor
+    func testAPlainMemberSeesNoDisbandGroupRow() {
+        let app = Self.openGroupInfo(extra: ["-msgr-ui-test-group-role", "member"])
+
+        let leave = app.buttons["group-leave"]
+        if !leave.isHittable {
+            app.swipeUp()
+        }
+        XCTAssertTrue(leave.waitForExistence(timeout: UIWait.standard), "no Leave group row to compare against")
+        XCTAssertFalse(app.buttons["group-disband"].exists, "a plain member is offered Disband group")
+        XCTAssertFalse(Self.element("group-disband", in: app).exists, "a plain member is offered Disband group")
+    }
+
+    /// MSGR-33.4-IOS AC3: a confirmed disband leaves Group info AND the wiped group's conversation — the screen is back
+    /// on the chat list, not on the conversation Group info was pushed from.
+    @MainActor
+    func testAConfirmedDisbandReturnsToTheChatList() {
+        let app = Self.openGroupInfo(extra: ["-msgr-ui-test-group-role", "admin"])
+
+        let disband = app.buttons["group-disband"]
+        XCTAssertTrue(disband.waitForExistence(timeout: UIWait.standard), "an admin sees no Disband group row")
+        // At rest the row's centre sits on the home indicator (it still reads "hittable"), where the system gesture
+        // eats a tap; scroll until its centre is clear of that strip.
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0 ..< 3 where disband.frame.midY > scroll.frame.maxY - 34 {
+            scroll.swipeUp()
+        }
+        XCTAssertLessThanOrEqual(disband.frame.midY, scroll.frame.maxY - 34, "the row never scrolled into reach")
+        disband.tap()
+        let alert = app.alerts["Disband Tenants Union?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: UIWait.standard), "no Disband confirmation")
+        alert.buttons["Disband"].tap()
+
+        XCTAssertTrue(
+            app.buttons["chat-row-tenants-union-group"].waitForExistence(timeout: UIWait.standard),
+            "a confirmed disband did not return to the chat list"
+        )
+        XCTAssertFalse(Self.element("group-name", in: app).exists, "Group info is still on screen")
+        XCTAssertFalse(
+            Self.element("conversation-group-info", in: app).exists,
+            "the disbanded group's conversation is still on screen"
+        )
+    }
+
+    @MainActor
+    private static func openGroupInfo(extra: [String] = []) -> XCUIApplication {
+        let app = MsgrLaunch.app(
+            arguments: ["-msgr-ui-test-keychain", "registered", "-msgr-ui-test-chats", "group"] + extra
+        )
         let row = app.buttons["chat-row-tenants-union-group"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the group's chat row never appeared")
         row.tap()
