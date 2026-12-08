@@ -26,15 +26,32 @@ extension ContentDocument {
 
 /// Moved here unchanged from ContentDocument.swift for its length limit (MSGR-23.6-IOS).
 extension ContentDocument.Wire {
+    /// MSGR-6.19-IOS (docs/content-schema.md "Group sent sync"): the group copy's fields. No `destinationAci`, so a
+    /// receiver predating the group copy only records it instead of filing a 1:1 chat.
+    mutating func setGroupSentSync(groupId: String, timestamp: Int64, content: ContentDocument) {
+        kind = "sentSync"
+        self.groupId = groupId
+        self.timestamp = timestamp
+        self.content = ContentDocument.Nested(ContentDocument.Wire(content))
+    }
+
     /// A `sentSync` (MSGR-7.3-IOS) with its timestamp, destination and a readable nested document that is not
     /// itself a `sentSync`; nil otherwise, so the whole document is Unsupported.
+    /// MSGR-6.19-IOS: a present `groupId` makes it a group copy (`groupSentSync`, routed on the group, any
+    /// `destinationAci` ignored); a `groupId` that is not one UUID is nil — never re-read as a 1:1 copy.
     var sentSync: ContentDocument? {
-        guard let timestamp, let destinationAci, let inner = content?.wire.document else { return nil }
+        guard let timestamp, let inner = content?.wire.document else { return nil }
         switch inner {
-        case .unsupported, .sentSync:
+        case .unsupported, .sentSync, .groupSentSync:
             return nil
         default:
-            return .sentSync(destinationAci: destinationAci, timestamp: timestamp, content: inner)
+            break
         }
+        if let groupId {
+            guard let group = UUID(uuidString: groupId) else { return nil }
+            return .groupSentSync(groupId: group.uuidString.lowercased(), timestamp: timestamp, content: inner)
+        }
+        guard let destinationAci else { return nil }
+        return .sentSync(destinationAci: destinationAci, timestamp: timestamp, content: inner)
     }
 }

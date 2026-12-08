@@ -36,8 +36,9 @@ final class ContentDocumentVectorTests: XCTestCase {
 
     func testEveryVectorRoundTripsCanonicallyAndPadsAsDocumented() throws {
         let vectors = try Self.vectors()
-        // MSGR-23.6-IOS added Story reply and Story reaction; MSGR-6.12-IOS the group photo attachment.
-        XCTAssertEqual(vectors.count, 34, "docs/content-schema.md lost a vector")
+        // MSGR-23.6-IOS added Story reply and Story reaction; MSGR-6.12-IOS the group photo attachment; MSGR-6.19-IOS
+        // the group sent sync.
+        XCTAssertEqual(vectors.count, 35, "docs/content-schema.md lost a vector")
         for vector in vectors {
             let document = ContentDocument.decode(vector.json)
             XCTAssertEqual(ContentPadding.pad(vector.json).count, vector.paddedLength, vector.name)

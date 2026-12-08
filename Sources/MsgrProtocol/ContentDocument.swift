@@ -106,6 +106,9 @@ public enum ContentDocument: Equatable, Sendable {
     /// This account's own copy of `content`, which it sent to `destinationAci` at `timestamp` (MSGR-7.3-IOS own-device
     /// fan-out). Only ever accepted from the account's own aci.
     indirect case sentSync(destinationAci: String, timestamp: Int64, content: ContentDocument)
+    /// MSGR-6.19-IOS: the own copy of group message `content` sent to `groupId` (lowercased) at `timestamp`: wire kind
+    /// `sentSync`, `groupId` instead of `destinationAci` (ContentDocument+Nested.swift). Only from the own aci.
+    indirect case groupSentSync(groupId: String, timestamp: Int64, content: ContentDocument)
     /// One call-signaling step (MSGR-8.3-IOS): handed to the call coordinator, never stored as a message.
     case call(CallContent)
     /// A receive-only story, never applied as a conversation message.
@@ -241,7 +244,8 @@ extension ContentDocument {
                 kind = "timerUpdate"
                 self.timestamp = timestamp
                 expireTimerSeconds = seconds
-            case .reaction, .edit, .pin, .sentSync, .snapshotRequest, .snapshotChunk, .accountState, .story:
+            case .reaction, .edit, .pin, .sentSync, .groupSentSync, .snapshotRequest, .snapshotChunk, .accountState,
+                 .story:
                 setInteraction(document)
             case let .groupKey(groupId, key, revision):
                 kind = "groupKey"
@@ -268,6 +272,8 @@ extension ContentDocument {
                 self.destinationAci = destinationAci
                 self.timestamp = timestamp
                 self.content = Nested(Wire(content))
+            case let .groupSentSync(groupId, timestamp, content):
+                setGroupSentSync(groupId: groupId, timestamp: timestamp, content: content)
             case let .reaction(timestamp, target, emoji, remove, story):
                 kind = "reaction"
                 self.timestamp = timestamp
