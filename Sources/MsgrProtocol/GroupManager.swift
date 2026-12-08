@@ -26,6 +26,10 @@ public actor GroupManager {
     let client: MsgrClient
     let clock: PreKeyClock
     let makeKey: @Sendable () -> Data
+    /// MSGR-6.16-IOS: the group photo pass running per group id, off `refresh`'s path (`GroupManager+Avatar`).
+    var avatarTasks: [String: Task<GroupAvatarOutcome, Never>] = [:]
+    /// MSGR-6.16-IOS: per group id, the photo id whose last pass failed and when it may be tried again.
+    var avatarBackoff: [String: GroupAvatarBackoff] = [:]
 
     /// `client` must carry this device's credential (the routes are device-auth and its aci marks "You").
     public init(
@@ -104,8 +108,9 @@ public actor GroupManager {
     /// - An active member who is gone from the server's roster (a voluntary leave, which rotates nothing) makes this
     ///   device forget every sender key of the group and clear `senderKeyDistributed`, so the next send redistributes a
     ///   chain the leaver never received; the leaver is no longer owed the key.
-    /// - MSGR-6.16-IOS: a state that opened then drives the group photo (`GroupManager+Avatar`): downloaded when its
-    ///   `avatarAttachmentId` is new, cleared when it names none, kept when the download or the blob fails.
+    /// - MSGR-6.16-IOS: a state that opened then schedules the group photo pass (`GroupManager+Avatar`) and returns
+    ///   without waiting for it, so a send never waits on a photo download: downloaded when its `avatarAttachmentId`
+    ///   is new, cleared when it names none, kept (and retried only after a backoff) when the download or blob fails.
     @discardableResult
     public func refresh(groupID: String) async throws(GroupFailure) -> GroupRecord {
         let own = try ownAci()
@@ -130,19 +135,8 @@ public actor GroupManager {
         default: .member
         }
         let departed = Self.departed(from: previous, to: record.members, own: own)
-        var forget = !departed.isEmpty
-        if let key = record.key {
-            if let state = try? GroupStateCipher.open(response.stateCiphertext, key: key) {
-                record.name = state.name
-                record.description = state.description
-                record.avatarAttachmentId = state.avatarAttachmentId
-                record.timerSeconds = state.timerSeconds
-                record.serverConfirmed = true
-            } else if !record.serverConfirmed {
-                record.key = nil
-                forget = true
-            }
-        }
+        let applied = Self.applyState(response.stateCiphertext, to: &record)
+        let forget = !departed.isEmpty || applied.forgotKey
         if forget {
             record.senderKeyDistributed = false
         }
@@ -156,9 +150,32 @@ public actor GroupManager {
                 try groups.removePendingKeyRecipients(groupID: saved.id, departed)
             }
         }
-        // MSGR-6.16-IOS: the group photo, only when the server's state opens under the stored key.
-        await refreshAvatar(of: saved, state: response.stateCiphertext)
+        // MSGR-6.16-IOS: the group photo, only when the server's state opened under the stored key; never awaited here.
+        if let opened = applied.avatar {
+            scheduleAvatar(groupID: saved.id, opened)
+        }
         return saved
+    }
+
+    /// `refresh`'s state step: the server's `ciphertext` opened under `record`'s key fills in the name, description,
+    /// photo id and timer and confirms the group, and yields the photo pass's input; a placeholder's key it does not
+    /// open under is dropped (`forgotKey`); a confirmed group, or one with no key, keeps everything.
+    private static func applyState(
+        _ ciphertext: Data,
+        to record: inout GroupRecord
+    ) -> (avatar: GroupAvatarRequest?, forgotKey: Bool) {
+        guard let key = record.key else { return (nil, false) }
+        guard let state = try? GroupStateCipher.open(ciphertext, key: key) else {
+            guard !record.serverConfirmed else { return (nil, false) }
+            record.key = nil
+            return (nil, true)
+        }
+        record.name = state.name
+        record.description = state.description
+        record.avatarAttachmentId = state.avatarAttachmentId
+        record.timerSeconds = state.timerSeconds
+        record.serverConfirmed = true
+        return (GroupAvatarRequest(key: key, attachmentId: state.avatarAttachmentId), false)
     }
 
     // MARK: - Send

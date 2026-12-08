@@ -213,6 +213,9 @@ every member already holds:
 - **Reading**: on a group refresh whose state opened, a reader fetches `GET /v1/attachments/{id}/download-url` and the
   presigned object (no `Authorization`) only when the id differs from the photo it already holds; a state with no id
   clears the held photo (initials again); a failed download or a blob that does not open keeps the previous photo.
+  iOS runs this pass off the refresh's path (a send never waits on it), at most one per group, refuses a blob over
+  `12 + 32 MiB + 16 × 32` bytes (the sealed form of msgr-desktop's 32 MiB picker limit) before reading or opening it,
+  and retries a failed id only after a backoff (60 s, doubling, at most 6 h).
 - The photo is sealed under the group key current at upload; a later key rotation keeps the id, so a member who joins
   after a rotation cannot open it until someone sets the photo again (named limitation, shared with desktop).
 

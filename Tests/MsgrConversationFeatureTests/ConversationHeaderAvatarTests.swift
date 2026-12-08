@@ -64,6 +64,14 @@ final class ConversationHeaderAvatarTests: XCTestCase {
         XCTAssertEqual(Self.tile(bare).state.identifier(prefix: "conversation"), "conversation-avatar-initials")
     }
 
+    /// A group header reads its picture as the group photo, as Group info's hero does — never a profile picture.
+    func testAGroupHeaderReadsItsPictureAsTheGroupPhoto() {
+        let header = presenter.header(for: snapshot(peerAvatar: Data([0xFF, 0xD8, 0xFF]), isGroup: true))
+        XCTAssertEqual(header.pictureLabel, "Mara Okafor, group photo")
+        XCTAssertEqual(header.placeholderLabel, "Mara Okafor, no group photo")
+        XCTAssertEqual(header.avatarLabel, "Mara Okafor, group photo")
+    }
+
     /// The tile `ConversationHeader` draws for `content` (the same inputs).
     @MainActor
     private static func tile(_ content: ConversationHeaderContent) -> MsgrAvatarView<EmptyView> {

@@ -17,6 +17,14 @@ public enum GroupAvatarCipher {
     /// The HKDF info prefix (msgr-desktop `groupAvatarInfo`).
     public static let info = "msgr-group-avatar-v1"
 
+    /// The largest group photo a reader accepts: 32 MiB, msgr-desktop's own picker limit for the JPEG it seals
+    /// (`maxImageBytes`), so every photo a desktop can set still opens while a larger blob is refused.
+    public static let maxJPEGLength = 32 * 1_048_576
+
+    /// The largest blob a reader downloads or opens: the nonce plus the chunked AEAD of a `maxJPEGLength` photo.
+    public static let maxBlobLength = AttachmentCipher.nonceSize + maxJPEGLength
+        + AttachmentCipher.tagSize * ((maxJPEGLength + AttachmentCipher.chunkSize - 1) / AttachmentCipher.chunkSize)
+
     /// The file key of the photo stored under `attachmentId` for a group keyed `groupKey`. Throws `.invalidKey` for a
     /// key that is not 32 bytes or an id that is not a lowercase UUID (desktop refuses both).
     public static func avatarKey(groupKey: Data, attachmentId: String) throws(AttachmentCipherError) -> Data {
@@ -42,14 +50,16 @@ public enum GroupAvatarCipher {
         return try nonce + AttachmentCipher.seal(jpeg, key: key, nonce: nonce)
     }
 
-    /// The JPEG `blob` holds; `.authenticationFailed` when it is shorter than a nonce, altered, or sealed under another
-    /// key or id.
+    /// The JPEG `blob` holds; `.authenticationFailed` when it is shorter than a nonce, longer than `maxBlobLength`
+    /// (refused before anything is copied or decrypted), altered, or sealed under another key or id.
     public static func openAvatar(
         _ blob: Data,
         groupKey: Data,
         attachmentId: String
     ) throws(AttachmentCipherError) -> Data {
-        guard blob.count >= AttachmentCipher.nonceSize else { throw .authenticationFailed }
+        guard blob.count >= AttachmentCipher.nonceSize, blob.count <= maxBlobLength else {
+            throw .authenticationFailed
+        }
         let key = try avatarKey(groupKey: groupKey, attachmentId: attachmentId)
         let split = blob.index(blob.startIndex, offsetBy: AttachmentCipher.nonceSize)
         return try AttachmentCipher.open(Data(blob[split...]), key: key, nonce: Data(blob[..<split]))

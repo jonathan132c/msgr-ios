@@ -102,9 +102,19 @@ final class ChatRowAvatarTests: XCTestCase {
             size: ChatListStyle.avatarSize,
             cornerRadius: ChatListStyle.avatarCornerRadius,
             identifierPrefix: "chat-row-\(row.id)",
-            pictureLabel: ChatRowPresenter.avatarLabel(for: row.name),
+            pictureLabel: ChatRowPresenter.avatarLabel(for: row),
             placeholderLabel: ChatRowPresenter.placeholderLabel(for: row)
         ) { EmptyView() }
+    }
+
+    /// A group row reads its picture as the group photo (Group info's wording), never a profile picture.
+    func testAGroupRowReadsItsPictureAsTheGroupPhoto() throws {
+        let row = try presenter.row(for: entry(kind: .group, avatar: Self.jpeg()))
+        XCTAssertEqual(ChatRowPresenter.avatarLabel(for: row), "Mara Okafor, group photo")
+        XCTAssertEqual(ChatRowPresenter.placeholderLabel(for: row), "Mara Okafor, no group photo")
+        XCTAssertEqual(ChatRowPresenter.rowAccessibilityLabel(for: row, avatar: .image), "Mara Okafor, group photo")
+        let direct = try presenter.row(for: entry(avatar: Self.jpeg()))
+        XCTAssertEqual(ChatRowPresenter.avatarLabel(for: direct), "Mara Okafor, profile picture")
     }
 
     func testTheDecoderReadsARealJPEGAndRefusesAnythingElse() throws {

@@ -29,6 +29,19 @@ public extension GroupStore {
         }
     }
 
+    /// The attachment id the stored photo of `groupID` was opened from, or nil (none stored, or an unknown group).
+    /// Reads only `avatar_loaded_id`, never the photo BLOB: the refresh's equality check runs before every group send.
+    /// The two writers below set or clear both columns together, so an id here always has its bytes.
+    func avatarLoadedID(groupID: String) throws(MsgrStorageError) -> String? {
+        try read { db in
+            try String.fetchOne(
+                db,
+                sql: "SELECT avatar_loaded_id FROM groups WHERE id = ?",
+                arguments: [groupID.lowercased()]
+            )
+        }
+    }
+
     /// Stores `jpeg` as the photo of `groupID`, opened from `attachmentId`, replacing any older one.
     func setAvatar(groupID: String, jpeg: Data, attachmentId: String) throws(MsgrStorageError) {
         try writeAvatar(groupID: groupID, jpeg: jpeg, attachmentId: attachmentId)

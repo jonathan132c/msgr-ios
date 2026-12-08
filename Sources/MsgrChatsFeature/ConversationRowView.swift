@@ -143,7 +143,7 @@ struct ConversationRowView: View {
             size: ChatListStyle.avatarSize,
             cornerRadius: ChatListStyle.avatarCornerRadius,
             identifierPrefix: "chat-row-\(row.id)",
-            pictureLabel: ChatRowPresenter.avatarLabel(for: row.name),
+            pictureLabel: ChatRowPresenter.avatarLabel(for: row),
             placeholderLabel: ChatRowPresenter.placeholderLabel(for: row),
             accessibilityHidden: true
         ) {

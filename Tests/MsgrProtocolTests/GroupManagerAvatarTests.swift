@@ -23,12 +23,26 @@ final class GroupManagerAvatarTests: XCTestCase {
     }
 
     /// One device holding the vector's group (key 0x66…), this account its only admin.
-    private struct Rig {
+    struct Rig {
         let party: MessagingParty
         let groups: GroupStore
         let manager: GroupManager
         let vector: GroupAvatarCipherTests.Vector
+        /// The manager's clock, which the photo pass's retry backoff reads.
+        let now: Locked<Date>
         let groupID = "4f0d2a6c-8b3e-4c71-a95d-6e1f2b3c4d5a"
+
+        /// `refresh`, then every photo pass it scheduled (it never waits for one itself).
+        @discardableResult
+        func refreshAndSettle() async throws -> GroupRecord {
+            let refreshed = try await manager.refresh(groupID: groupID)
+            await manager.settleAvatars()
+            return refreshed
+        }
+
+        func advance(by seconds: TimeInterval) {
+            now.mutate { $0 = $0.addingTimeInterval(seconds) }
+        }
 
         var conversationID: String {
             get throws {
@@ -62,15 +76,22 @@ final class GroupManagerAvatarTests: XCTestCase {
         }
     }
 
-    private func makeRig(storedAvatarId: String? = nil) throws -> Rig {
+    func makeRig(storedAvatarId: String? = nil) throws -> Rig {
         let party = try MessagingFixture.party("alice", in: XCTUnwrap(directory))
         let groups = GroupStore(database: party.database)
         let vector = try GroupAvatarCipherTests.Vector.load()
+        let now = Locked(Date(timeIntervalSince1970: 1_800_000_000))
         let rig = Rig(
             party: party,
             groups: groups,
-            manager: GroupManager(groups: groups, sender: party.sender, client: party.server.client),
-            vector: vector
+            manager: GroupManager(
+                groups: groups,
+                sender: party.sender,
+                client: party.server.client,
+                clock: PreKeyClock { now.value }
+            ),
+            vector: vector,
+            now: now
         )
         try groups.save(GroupRecord(
             id: rig.groupID,
@@ -92,7 +113,7 @@ final class GroupManagerAvatarTests: XCTestCase {
         try rig.serve(state: rig.vector.stateWithAvatar)
         rig.serveBlob(RouteResponse(status: 200, body: rig.vector.blob))
 
-        let refreshed = try await rig.manager.refresh(groupID: rig.groupID)
+        let refreshed = try await rig.refreshAndSettle()
 
         XCTAssertEqual(refreshed.avatarAttachmentId, rig.vector.attachmentId)
         XCTAssertEqual(try rig.groups.avatar(groupID: rig.groupID)?.jpeg, rig.vector.jpeg, "not desktop's bytes")
@@ -122,9 +143,9 @@ final class GroupManagerAvatarTests: XCTestCase {
         let rig = try makeRig()
         try rig.serve(state: rig.vector.stateWithAvatar)
         rig.serveBlob(RouteResponse(status: 200, body: rig.vector.blob))
-        try await rig.manager.refresh(groupID: rig.groupID)
+        try await rig.refreshAndSettle()
 
-        try await rig.manager.refresh(groupID: rig.groupID)
+        try await rig.refreshAndSettle()
 
         XCTAssertEqual(rig.downloads, 1)
         XCTAssertEqual(try rig.groups.avatar(groupID: rig.groupID)?.jpeg, rig.vector.jpeg)
@@ -132,7 +153,7 @@ final class GroupManagerAvatarTests: XCTestCase {
 
     // MARK: - Failures keep the previous photo, each on its own path
 
-    func testAFailedDownloadKeepsThePreviousPhotoAndRetriesNextRefresh() async throws {
+    func testAFailedDownloadKeepsThePreviousPhotoAndRetriesAfterTheBackoff() async throws {
         let rig = try makeRig()
         let previous = GroupAvatar(jpeg: Data([0xFF, 0xD8, 0x01]), attachmentId: Self.previousId)
         try rig.groups.setAvatar(groupID: rig.groupID, jpeg: previous.jpeg, attachmentId: previous.attachmentId)
@@ -150,6 +171,14 @@ final class GroupManagerAvatarTests: XCTestCase {
             "GET \(AttachmentFixture.objectPath(rig.vector.attachmentId))",
             RouteResponse(status: 200, body: rig.vector.blob)
         )
+        let early = await rig.manager.refreshAvatar(
+            groupID: rig.groupID,
+            key: rig.vector.groupKey,
+            attachmentId: rig.vector.attachmentId
+        )
+        XCTAssertEqual(early, .backingOff, "a failed id was fetched again before its backoff")
+        XCTAssertEqual(rig.downloads, 1)
+        rig.advance(by: GroupManager.avatarRetryBase)
         let retried = await rig.manager.refreshAvatar(
             groupID: rig.groupID,
             key: rig.vector.groupKey,
@@ -186,7 +215,7 @@ final class GroupManagerAvatarTests: XCTestCase {
         garbage[garbage.index(garbage.startIndex, offsetBy: 20)] ^= 0x01
         try rig.serve(state: garbage)
 
-        try await rig.manager.refresh(groupID: rig.groupID)
+        try await rig.refreshAndSettle()
 
         XCTAssertEqual(try rig.groups.avatar(groupID: rig.groupID)?.jpeg, rig.vector.jpeg)
         XCTAssertFalse(rig.party.server.requests.contains { $0.url?.path().contains("attachments") == true })
@@ -199,11 +228,11 @@ final class GroupManagerAvatarTests: XCTestCase {
         let rig = try makeRig()
         try rig.serve(state: rig.vector.stateWithAvatar)
         rig.serveBlob(RouteResponse(status: 200, body: rig.vector.blob))
-        try await rig.manager.refresh(groupID: rig.groupID)
+        try await rig.refreshAndSettle()
         XCTAssertNotNil(try rig.groups.avatar(groupID: rig.groupID))
         try rig.serve(state: rig.vector.stateRemoved, revision: 3)
 
-        let refreshed = try await rig.manager.refresh(groupID: rig.groupID)
+        let refreshed = try await rig.refreshAndSettle()
 
         XCTAssertNil(refreshed.avatarAttachmentId)
         XCTAssertNil(try rig.groups.avatar(groupID: rig.groupID), "the removed photo stayed")
@@ -224,7 +253,7 @@ final class GroupManagerAvatarTests: XCTestCase {
         let rig = try makeRig()
         try rig.serve(state: rig.vector.stateWithAvatar)
         rig.serveBlob(RouteResponse(status: 200, body: rig.vector.blob))
-        try await rig.manager.refresh(groupID: rig.groupID)
+        try await rig.refreshAndSettle()
         rig.party.server.on("PATCH /v1/groups/\(rig.groupID)", .json(200, #"{"revision":3}"#))
 
         let renamed = try await rig.manager.update(groupID: rig.groupID, GroupChange(name: "Tenants Union West"))
@@ -257,5 +286,5 @@ final class GroupManagerAvatarTests: XCTestCase {
     /// The vector's attachment id, for a group stored with its photo already loaded.
     private let loadedId = "6a3f0c2e-91b4-4d7a-8e15-2f9c0b7d4e61"
     /// An earlier photo's id, stored before the state named the vector's.
-    private static let previousId = "1d2c3b4a-0000-4000-8000-000000000001"
+    static let previousId = "1d2c3b4a-0000-4000-8000-000000000001"
 }

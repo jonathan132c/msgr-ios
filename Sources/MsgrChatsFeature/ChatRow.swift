@@ -49,6 +49,8 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// The tick drawn before the preview when this account sent the newest message (MSGR-31.14-IOS): `sending` while
     /// the row is pending, so a chat a send just moved to the top shows it; nil for an incoming or absent message.
     public internal(set) var tick: ChatListTick?
+    /// A group conversation (MSGR-6.16-IOS): its picture is the group photo, read as such by VoiceOver.
+    public internal(set) var isGroup = false
 
     /// Whether the row shows the unread treatment (accent time, badge).
     public var isUnread: Bool {
@@ -123,6 +125,7 @@ public struct ChatRowPresenter: Sendable {
             avatar: entry.kind == .noteToSelf ? nil : entry.avatar
         )
         row.tick = entry.outgoingTick
+        row.isGroup = entry.kind == .group
         return row
     }
 
@@ -151,9 +154,22 @@ public struct ChatRowPresenter: Sendable {
         "\(name), profile picture"
     }
 
+    /// What VoiceOver reads for `row`'s picture: a group's is its group photo (MSGR-6.16-IOS, Group info's wording).
+    public static func avatarLabel(for row: ChatRow) -> String {
+        row.isGroup ? "\(row.name), group photo" : avatarLabel(for: row.name)
+    }
+
     /// What VoiceOver reads for a row's placeholder tile: the initials it shows.
     public static func placeholderLabel(for row: ChatRow) -> String {
-        row.isNoteToSelf ? "Note to self" : "\(row.name), no profile picture"
+        if row.isNoteToSelf {
+            return "Note to self"
+        }
+        return row.isGroup ? "\(row.name), no group photo" : "\(row.name), no profile picture"
+    }
+
+    /// The picture phrase the row's one label appends while its tile draws the picture.
+    private static func picturePhrase(for row: ChatRow) -> String {
+        row.isGroup ? "group photo" : "profile picture"
     }
 
     /// The row speaks the peer's safety-number verification after the avatar it drew, including the initials fallback
@@ -163,7 +179,7 @@ public struct ChatRowPresenter: Sendable {
     public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
         var label = row.accessibilityLabel
         if avatar == .image {
-            label += ", profile picture"
+            label += ", \(picturePhrase(for: row))"
         } else if row.isVerified {
             label += ", initials"
         }

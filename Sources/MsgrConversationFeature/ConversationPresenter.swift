@@ -121,15 +121,16 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     /// What the contact profile shows beyond the name, check and picture (MSGR-18.2-IOS), from the same snapshot.
     public var contact = ContactProfileDetails()
 
-    /// What VoiceOver reads for the header's tile when it draws the picture.
+    /// What VoiceOver reads for the header's tile when it draws the picture. A group's reads "group photo", as Group
+    /// info's hero does (MSGR-6.16-IOS).
     public var pictureLabel: String {
-        "\(name), profile picture"
+        isGroup ? "\(name), group photo" : "\(name), profile picture"
     }
 
     /// What VoiceOver reads for the header's tile when it draws the initials placeholder — also when stored bytes do
     /// not decode, so VoiceOver never announces a picture that is not on screen.
     public var placeholderLabel: String {
-        "\(name), no profile picture"
+        isGroup ? "\(name), no group photo" : "\(name), no profile picture"
     }
 
     /// What VoiceOver reads for the header's tile given the stored picture alone: `pictureLabel` with bytes,
