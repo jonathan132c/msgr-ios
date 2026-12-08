@@ -197,6 +197,13 @@ private struct CameraSheet: View {
             qrOpening: opener.isOpening,
             review: session.review
         )
+        #if DEBUG
+        .overlay(alignment: .topLeading) {
+            if let directory = session.storeProbeDirectory {
+                UITestCameraStoreProbe(directory: directory)
+            }
+        }
+        #endif
         .onDisappear {
             Task { await session.model.close() }
         }

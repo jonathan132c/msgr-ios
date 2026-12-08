@@ -79,6 +79,44 @@ public enum CameraSendStyle {
         .custom(MsgrFont.bodySemiBold, fixedSize: MsgrMetric.cameraSendHDTextSize).weight(.bold)
     }
 
+    // MARK: Edit toolbar (MSGR-31.16-IOS)
+
+    /// The toolbar top right (`gap: 6px`) and each tool's 44 pt button (`border-radius: 15px`).
+    public static let editGap = MsgrMetric.cameraSendEditGap
+    public static let editButtonSize = MsgrMetric.cameraSendEditButtonSize
+    public static let editCornerRadius = MsgrMetric.cameraSendEditCornerRadius
+
+    /// A tool's fill (`t.bg`, the artboard's `onPill(on)`): white when active, the dark chip otherwise.
+    public static func toolFill(active: Bool) -> Color {
+        active ? MsgrColor.cameraPillSelected : MsgrColor.cameraChip
+    }
+
+    /// A tool's ink (`t.ink`): dark when active, white otherwise.
+    public static func toolInk(active: Bool) -> Color {
+        active ? MsgrColor.cameraPillSelectedInk : MsgrColor.cameraInk
+    }
+
+    /// A tool's glyph (Bricolage Grotesque 700, 15 pt), fixed inside its 44 pt button like the options row's.
+    static var toolFont: Font {
+        .custom(MsgrFont.displayBold, fixedSize: MsgrMetric.cameraSendEditGlyphTextSize)
+    }
+
+    /// The active tool's panel under the top row and its 44 pt pills (the HD capsule's values; white when picked).
+    public static let editPanelTop = MsgrMetric.cameraSendEditPanelTop
+    public static let editPillHeight = MsgrMetric.cameraSendEditPillHeight
+    public static let editPillPadding = MsgrMetric.cameraSendEditPillPadding
+    public static let editPillCornerRadius = MsgrMetric.cameraSendEditPillCornerRadius
+    public static let editPillMinWidth = MsgrMetric.minHitTarget
+
+    static var editPillFont: Font {
+        .custom(MsgrFont.bodySemiBold, fixedSize: MsgrMetric.cameraSendEditPillTextSize).weight(.bold)
+    }
+
+    /// The crop frame while Crop and rotate is active: a white outline over the photo, the rest veiled by the chip.
+    public static let cropFrameStroke = MsgrColor.cameraInk
+    public static let cropFrameWidth = MsgrMetric.cameraSendEditCropStrokeWidth
+    public static let cropVeil = MsgrColor.cameraChip
+
     // MARK: Sheet
 
     public static let sheetHeight = MsgrMetric.cameraSendSheetHeight

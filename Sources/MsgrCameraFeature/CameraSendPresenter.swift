@@ -6,7 +6,7 @@ public enum CameraSendPresenter {
     /// Back's label: it discards the capture and returns to the camera (`aria-label="Retake"`).
     public static let backLabel = "Retake"
     public static let closeLabel = "Close camera"
-    /// The edit toolbar's slot (MSGR-31.8-IOS fills it).
+    /// The edit toolbar top right (`role="toolbar" aria-label="Edit"`, MSGR-31.16-IOS).
     public static let editToolbarLabel = "Edit"
     public static let messagePlaceholder = "Add a message…"
     public static let messageLabel = "Message"
@@ -24,6 +24,40 @@ public enum CameraSendPresenter {
     public static func hdLabel(on: Bool) -> String {
         on ? "High quality on" : "High quality off"
     }
+
+    // MARK: Edit tools (MSGR-31.16-IOS)
+
+    /// A tool's accessibility label (`t.label`); its pressed state is the button's selected trait.
+    public static func toolLabel(_ tool: CameraEditTool) -> String {
+        switch tool {
+        case .cropRotate: "Crop and rotate"
+        }
+    }
+
+    /// A tool's glyph on its 44 pt button (`t.glyph`).
+    public static func toolGlyph(_ tool: CameraEditTool) -> String {
+        switch tool {
+        case .cropRotate: "⌗"
+        }
+    }
+
+    /// A crop preset's pill label (also its accessibility label); nil for a free crop, which has no pill.
+    public static func cropLabel(_ crop: CameraCrop) -> String? {
+        switch crop {
+        case .original: "Original"
+        case .square: "Square"
+        case .fourThree: "4:3"
+        case .sixteenNine: "16:9"
+        case .free: nil
+        }
+    }
+
+    /// The rotate button's label: one 90° step clockwise.
+    public static let rotateLabel = "Rotate 90 degrees"
+    /// The crop frame over the photo while Crop and rotate is active, and its value for a free crop.
+    public static let cropAreaLabel = "Crop area"
+    public static let cropAreaHint = "Drag across the photo to crop it freely"
+    public static let freeCropValue = "Free crop"
 
     // MARK: Sheet
 

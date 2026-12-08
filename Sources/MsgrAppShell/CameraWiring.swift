@@ -64,6 +64,10 @@ struct CameraSession: Identifiable {
     /// The review slot: MSGR-31.14-IOS's review-and-send screen over this launch's send seams.
     var review: @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
         = CameraScreenView.placeholderReview
+    #if DEBUG
+        /// MSGR-31.16-IOS: the capture directory a `-msgr-ui-test-camera` launch's `UITestCameraStoreProbe` counts.
+        var storeProbeDirectory: URL?
+    #endif
 }
 
 /// The camera's composition (MSGR-31.2-IOS): the chat list's Camera button builds one `CameraSession` here. Production
@@ -89,6 +93,7 @@ enum CameraWiring {
         let review = CameraScreenView.sendReview(seams: sendSeams())
         #if DEBUG
             if let fixture = UITestCameraFixture.requested(arguments: arguments) {
+                UITestCameraFixture.launchPurge
                 return CameraSession(
                     model: CameraModel(
                         capture: fixture.capture,
@@ -101,7 +106,8 @@ enum CameraWiring {
                         captureKind: UITestCameraFixture.captureKind(arguments: arguments)
                     ),
                     preview: fixture.preview,
-                    review: review
+                    review: review,
+                    storeProbeDirectory: store.directory
                 )
             }
         #endif
