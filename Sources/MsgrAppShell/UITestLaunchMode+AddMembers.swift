@@ -13,6 +13,8 @@
     ///   chats: Mara, Dad, Jonas, Priya — already in the group — Sofia, and a blocked chat that must never show).
     /// - `-msgr-ui-test-group-role admin|member`: this account's role (default admin); MSGR-33.4-IOS: also honoured
     ///   without `-msgr-ui-test-add-members`, so Group info's admin-only Disband group row can be checked both ways.
+    /// - `-msgr-ui-test-group-disband-hold <seconds>` (MSGR-11.232-IOS): Disband group stays in flight that long before
+    ///   it succeeds, so Group info can be checked while the disband runs (default: it succeeds at once).
     /// - `-msgr-ui-test-add-outcome success|forbidden|offline`: how Add to group ends (default success).
     /// - `-msgr-ui-test-contacts fixture|denied` (MSGR-2.9-IOS's argument): Contacts starts not determined and Continue
     ///   grants the artboard's contacts, or is denied; without it the contacts are already matched.
@@ -20,6 +22,7 @@
         static let addMembersArgument = "-msgr-ui-test-add-members"
         static let groupRoleArgument = "-msgr-ui-test-group-role"
         static let addOutcomeArgument = "-msgr-ui-test-add-outcome"
+        static let disbandHoldArgument = "-msgr-ui-test-group-disband-hold"
 
         /// The `addMembers` permission the launch asks for, or nil (no Add members launch).
         static func addMembersPermission(arguments: [String] = ProcessInfo.processInfo.arguments) -> GroupAccess? {
@@ -51,8 +54,9 @@
         ) -> FixtureGroupManaging {
             var info = GroupInfoFixture.info
             info.isAdmin = value(groupRoleArgument, arguments) != "member"
+            let disbandHold = value(disbandHoldArgument, arguments).flatMap(Int.init).map { Duration.seconds($0) }
             guard let permission = addMembersPermission(arguments: arguments) else {
-                return FixtureGroupManaging(info: info)
+                return FixtureGroupManaging(info: info, disbandHold: disbandHold)
             }
             info.permissions.addMembers = permission
             let contacts: AddMemberContacts = switch value(contactsArgument, arguments) {
@@ -71,7 +75,7 @@
                         .insertSystemRow(groupID: GroupInfoFixture.groupID, text: text, timestamp: timestamp)
                 }
             )
-            return FixtureGroupManaging(info: info, addMembers: fixture)
+            return FixtureGroupManaging(info: info, addMembers: fixture, disbandHold: disbandHold)
         }
 
         /// The Add members launch's clock: the group fixture's own "now", so "Messaged today" never races midnight.

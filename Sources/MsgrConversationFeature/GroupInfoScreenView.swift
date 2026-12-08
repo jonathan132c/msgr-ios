@@ -193,6 +193,7 @@ public struct GroupInfoScreenView: View {
                 .contentShape(cardShape)
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .disabled(model.isDisbanding)
         .padding(.horizontal, GroupInfoStyle.screenPadding)
         .accessibilityIdentifier("group-leave")
         if model.canDisband {
@@ -216,6 +217,8 @@ public struct GroupInfoScreenView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(MsgrPressStyle())
+            // MSGR-11.232-IOS: leaving mid-disband would drop the model and with it the pop to the chat list.
+            .disabled(model.isDisbanding)
             .accessibilityLabel(GroupInfoPresenter.backLabel)
             .accessibilityIdentifier("group-back")
             Spacer(minLength: 0)

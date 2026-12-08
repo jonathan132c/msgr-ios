@@ -27,6 +27,11 @@ public extension GroupManager {
             guard failure == .notFound, (try? groups.group(id: record.id)) == nil else { throw failure }
             return
         }
+        // MSGR-11.232-IOS review nit, declined in part: the wipe (and so the return to the chat list) keeps waiting for
+        // every copy. DELETE -> send -> ONE wipe is the normative order (docs/content-schema.md "Group disband",
+        // pinned by GroupDisbandSendTests' wipe-after-the-last-send check). A time limit on the send would cut off
+        // copies a slow network would still deliver. The part of the nit that is addressed: the own-device copy now
+        // runs alongside the member fan-out (MessageSender+GroupDisband), so the two no longer wait for each other.
         await sender.sendGroupDisband(groupID: record.id, roster: roster)
         do throws(MsgrStorageError) {
             try await wiper.wipe(groupID: record.id)
