@@ -57,6 +57,8 @@ public extension MessageSender {
         guard rosterConfirmed || record.senderKeyDistributed else { throw .network }
         try await submitGroup(document, timestamp: timestamp, record: record, groups: groups, keys: .distribute)
         try storage { try messages.markSent(messageID: id) }
+        // MSGR-6.19-IOS: the own other devices' copy, best effort (MessageSender+GroupSync.swift).
+        await syncGroupSent(document, groupID: record.id, timestamp: timestamp)
         return id
     }
 

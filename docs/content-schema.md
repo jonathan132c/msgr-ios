@@ -30,7 +30,7 @@ in this document keeps its bytes.
 | `senderKeyDistribution` | `v`, `kind`, `groupId`, `distributionMessage` | MSGR-6.3-IOS, always sent **1:1**: the sender's LibSignalClient `SenderKeyDistributionMessage` (`serialize()`, standard base64) for distribution id = `groupId`. Sent to every member before the sender's first group message and again after every key rotation. A receiver processes it into its sender-key store (`processSenderKeyDistributionMessage`); one whose distribution id is not `groupId` is Unsupported. |
 | `attachment` | `v`, `kind`, `timestamp`, `attachments` (a non-empty array of files, below), optional `body`, optional `expireTimerSeconds`, optional `groupId` (MSGR-6.12-IOS, see "Group messages") | Files sent as one message (MSGR-5.5-IOS / MSGR-5.4-ANDROID), with an optional caption in `body`. `timestamp` is the message's identity, exactly as for `text`: receipts name it. `expireTimerSeconds` is the sender's disappearing-message timer exactly as for `text` (absent without one, so an untimed attachment keeps its bytes): the sender's copy expires that long after send, the receiver's that long after it is read, and the stored files go with the row. A negative value makes the document Unsupported. |
 | `call` | `v`, `kind`, `callId`, `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"` \| `"busy"`, `video`, optional `sdp`, optional `candidates` = `[{candidate, sdpMLineIndex, sdpMid}]`, optional `reason` | MSGR-8.3-IOS / MSGR-8.2-ANDROID call signaling (see "Calls" below). `callId` is a lowercase UUID that correlates every step of one call. `offer` / `answer` carry a non-empty `sdp` (the full session description, its DTLS fingerprint included) and no `candidates`; `ice` carries one or more trickled `candidates` and no `sdp`; `hangup` / `busy` carry neither. `reason` is written only on a `hangup` that is not a plain hang-up (`"timeout"`). `video` is always written. Anything else is Unsupported. |
-| `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
+| `sentSync` | `v`, `kind`, `destinationAci`, `timestamp`, `content` = the original document as a nested object; for a GROUP copy `groupId` in place of `destinationAci` (MSGR-6.19-IOS, see "Group sent sync") | MSGR-7.3-IOS (MSGR-7.2-ANDROID writes the same): this account's own copy of a document it sent to `destinationAci`, for its OTHER devices, so a linked desktop or tablet shows what the phone sent. The nested `content` is canonical like any document (its keys sorted too) and may be any kind except `sentSync`; an unreadable one makes the whole document Unsupported. iOS sends one for every text, to the account's own aci in envelope type `sync` (the ciphertext is a PreKeySignalMessage or a SignalMessage; a receiver reads it as the former when it parses as one). A receiver applies it ONLY when the envelope's source is its own aci, storing the wrapped text as an outgoing (sent) message to `destinationAci`; from any other aci it is never applied as the account's own. |
 | `snapshotRequest` | `v`, `kind`, `timestamp` | MSGR-7.4-IOS: a linked device of this account asks the primary (device 1) for the initial linked-device state. Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else it is Unsupported. See `docs/linked-initial-state.md`. |
 | `snapshotChunk` | `v`, `kind`, `timestamp`, `snapshotId`, `index`, `total`, `data` | MSGR-7.4-IOS: one consecutive byte range (`data`, standard base64, 1 – 32768 bytes) of the canonical `msgr-linked-initial-state-v1` document, sent by the primary in envelope type `sync` to the requesting device only. `snapshotId` is a lowercase UUID naming one response; `index` is 0-based and `total` (1 – 1024) is the bounded completion marker. Anything out of range is Unsupported. See `docs/linked-initial-state.md`. |
 | `readSync`, `deleteSync`, `blockSync`, `folderSync`, `privacySync` | see `docs/linked-account-state.md` | MSGR-7.5-IOS (`msgr-linked-account-state-v1`): the linked-device account-state changes (delivered / read state, account-scoped deletion, blocks, folders, privacy toggles). Honoured ONLY inside an envelope of type `sync` from the account's own aci whose sender identity key is the account's; anywhere else they are Unsupported. MSGR-7.5-IOS also APPLIES a `sentSync` whose nested document is a `reaction`, `edit`, `pin` or `timerUpdate` as this account's own change; the `sentSync` bytes are unchanged. |
@@ -184,6 +184,36 @@ present but not one UUID string makes the document Unsupported, and an attachmen
 Unsupported — it is never filed in a 1:1 conversation. A camera capture sent to a group (MSGR-31.14-IOS) is this same
 document. The canonical encoding stays sorted (`groupId` between `expireTimerSeconds` and `kind`); see the "Group
 photo attachment" vector.
+
+### Group sent sync (MSGR-6.19-IOS)
+
+The relay delivers a group batch to the sender's own other devices too, but they cannot read it (no sender key or
+group key ever goes to the own aci). So after every ACCEPTED group `text` and group `attachment` (the
+`PUT /groups/{id}/messages` answered 2xx), the sending device also sends its other devices a `sentSync` — exactly the
+1:1 own-device copy above (the same `submitSync` fan-out: `GET /devices`, ONE `PUT /messages/{own aci}` of envelope
+type `sync` entries for the own aci's other devices only, one 409 / 410 retry) — that names the group instead of a
+peer:
+
+- `groupId` is the group's lowercase UUID and `destinationAci` is ABSENT (a group has no 1:1 destination). Leaving
+  it out is deliberate: a receiver that predates this section finds no destination and only records the copy, where
+  any aci there (even the own one) would have been filed as a bogus 1:1 chat. A writer MUST omit it; a reader that
+  finds a valid `groupId` routes on it and ignores any `destinationAci`.
+- `timestamp` and the nested `content` are the group message's own: the nested document is the exact group `text`
+  or `attachment` (the attachment keeps its own `groupId`). Keys stay sorted (`content`, `groupId`, `kind`,
+  `timestamp`, `v`).
+- A `groupId` that is present but not one UUID string makes the document Unsupported — never re-read as a 1:1 copy.
+- It is best effort: a refused or failed copy never fails the group send, and a group send that was not accepted
+  sends no copy. iOS sends it from the composer's group text and group attachment paths (so the share inbox's image
+  too); Note to Self, typing, stories and the camera's multi-chat send (which sends no 1:1 copy either) send none.
+
+A receiver applies a group `sentSync` ONLY from an envelope of type `sync` whose source is its own aci (and whose
+sender identity key is the account's); from any other aci the envelope is refused before decrypting. A copy of a
+`text` naming a group the receiver holds is stored as ONE outgoing message, status sent, in THAT group's
+conversation, never unread; a copy already held at that timestamp in that conversation (a replay under a new guid)
+adds nothing. A copy naming a group the receiver does not hold writes nothing — no row, no placeholder group, no
+conversation — and only its guid is recorded. iOS stores only the `text` copy; the copy of a group `attachment` is
+recorded guid-only (as the 1:1 attachment copy is), so a desktop must not expect an attachment row from an iOS
+linked device. See the "Group sent sync" vector.
 
 ### Group state (`stateCiphertext`, MSGR-6.3-IOS)
 
@@ -538,6 +568,17 @@ Padded length: 320 bytes.
 ```
 
 (180 bytes before padding.)
+
+### Group sent sync (MSGR-6.19-IOS)
+
+Padded length: 320 bytes.
+
+```json
+{"content":{"body":"see you at 7","kind":"text","timestamp":1800000780000,"v":1},"groupId":"0f7a2b8e-6c1d-4f3a-9b2e-5d4c3b2a1f00","kind":"sentSync","timestamp":1800000780000,"v":1}
+```
+
+(180 bytes before padding.) The own-device copy of a group text; the group is the "Group key" vector's. No
+`destinationAci`.
 
 ### Call offer (voice)
 
