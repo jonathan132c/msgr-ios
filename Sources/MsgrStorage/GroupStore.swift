@@ -186,7 +186,11 @@ public final class GroupStore: Sendable {
                 inviteLinkApproval: record.inviteLinkApproval,
                 membership: record.membership,
                 members: members.filter(\.isSelf) + members.filter { !$0.isSelf },
-                avatar: Data.fetchOne(db, sql: "SELECT avatar FROM groups WHERE id = ?", arguments: [record.id])
+                avatar: Data.fetchOne(
+                    db,
+                    sql: "SELECT avatar FROM group_avatars WHERE group_id = ?",
+                    arguments: [record.id]
+                )
             )
         }
         guard let snapshot else { throw .conversationNotFound }

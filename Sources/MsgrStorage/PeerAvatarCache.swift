@@ -57,8 +57,8 @@ final class PeerAvatarCache: @unchecked Sendable {
         return avatar
     }
 
-    /// A group's photo: `groups.avatar_loaded_id` is its version token, and `GroupStore.setAvatar` writes it with the
-    /// bytes in one statement, so a new photo always arrives with a new token.
+    /// A group's photo (`group_avatars`): `groups.avatar_loaded_id` is its version token, and `GroupStore.setAvatar`
+    /// writes it with the bytes in one transaction, so a new photo always arrives with a new token.
     private func resolveGroup(_ db: Database, group: String, row: Row) throws -> Data? {
         guard let version: String = row["group_avatar_version"], let length: Int = row["group_avatar_length"] else {
             return nil
@@ -68,7 +68,11 @@ final class PeerAvatarCache: @unchecked Sendable {
         if let cached = avatar(aci: key, token: token) {
             return cached
         }
-        let avatar = try Data.fetchOne(db, sql: "SELECT avatar FROM groups WHERE id = ?", arguments: [group])
+        let avatar = try Data.fetchOne(
+            db,
+            sql: "SELECT avatar FROM group_avatars WHERE group_id = ?",
+            arguments: [group]
+        )
         if let avatar {
             store(avatar, aci: key, token: Token(version: version, length: avatar.count))
         }

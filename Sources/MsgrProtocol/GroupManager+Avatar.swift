@@ -39,8 +39,9 @@ struct GroupAvatarBackoff: Equatable, Sendable {
 /// The group photo step of `GroupManager.refresh` (MSGR-6.16-IOS), modeled on `ProfileRefresher`'s avatar step.
 ///
 /// - Runs only after the server's state opened under the group key (a state that did not open touches nothing), and
-///   off `refresh`'s path: `refresh` schedules it and returns, so no send or Group info open waits on a download. At
-///   most one pass runs per group; a refresh while one runs schedules nothing (the next refresh sees the result).
+///   off `refresh`'s path: `refresh` schedules it and returns, so no send waits on a download; only Group info's open
+///   (`refreshSettlingAvatar`) waits for it, because it reads its snapshot once. At most one pass runs per group; a
+///   refresh while one runs schedules nothing (the next refresh sees the result).
 /// - The state's `avatarAttachmentId` equal to the stored photo's id costs no request and no BLOB read
 ///   (`groups.avatar_loaded_id`, an equality token); a new id is fetched (`GET /attachments/{id}/download-url`, then
 ///   the presigned GET with no Authorization header, holding at most `GroupAvatarCipher.maxBlobLength`), opened with
@@ -67,6 +68,19 @@ extension GroupManager {
         }
         avatarTasks[id] = task
         return task
+    }
+
+    /// `refresh`, then the photo pass it scheduled for `groupID`, so a read right after it carries the photo the state
+    /// names (Group info's open: it reads its snapshot once and never observes the photo token). The wait is bounded
+    /// by the pass itself: the download is capped at `GroupAvatarCipher.maxBlobLength` and every failure is an outcome,
+    /// never a throw. Sends keep calling `refresh`, which never waits for a download.
+    @discardableResult
+    public func refreshSettlingAvatar(groupID: String) async throws(GroupFailure) -> GroupRecord {
+        let refreshed = try await refresh(groupID: groupID)
+        if let pass = avatarTasks[refreshed.id.lowercased()] {
+            _ = await pass.value
+        }
+        return refreshed
     }
 
     /// Waits for every photo pass running now (tests, and anything that must observe the stored photo).
