@@ -134,7 +134,8 @@ struct ConversationRowView: View {
         )
     }
 
-    /// The peer's picture when it has one that decodes (MSGR-2.15-IOS), else the initials / Note-to-Self tile on the
+    /// The peer's picture (MSGR-2.15-IOS) or the group photo (MSGR-6.16-IOS) when it decodes, else the initials /
+    /// Note-to-Self tile on the
     /// conversation's tint; hidden from VoiceOver (the row's label carries its state).
     private var avatar: MsgrAvatarView<some View> {
         MsgrAvatarView(
@@ -142,7 +143,7 @@ struct ConversationRowView: View {
             size: ChatListStyle.avatarSize,
             cornerRadius: ChatListStyle.avatarCornerRadius,
             identifierPrefix: "chat-row-\(row.id)",
-            pictureLabel: ChatRowPresenter.avatarLabel(for: row.name),
+            pictureLabel: ChatRowPresenter.avatarLabel(for: row),
             placeholderLabel: ChatRowPresenter.placeholderLabel(for: row),
             accessibilityHidden: true
         ) {

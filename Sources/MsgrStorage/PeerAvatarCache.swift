@@ -40,7 +40,11 @@ final class PeerAvatarCache: @unchecked Sendable {
 
     /// The picture of a row selected with `MessageStore.peerAvatarTokenSQL`: nil without a peer or a picture, the
     /// cached bytes when the token is unchanged, else the BLOB read once (and cached when the row has a version token).
+    /// MSGR-6.16-IOS: a group row resolves its group's photo the same way, cached under `group:<id>` (never an aci).
     func resolve(_ db: Database, _ row: Row) throws -> Data? {
+        if let group: String = row["group_avatar_group"] {
+            return try resolveGroup(db, group: group, row: row)
+        }
         guard let aci: String = row["peer_aci"], let length: Int = row["peer_avatar_length"] else { return nil }
         let version: String? = row["peer_profile_version"]
         if let version, let cached = avatar(aci: aci, token: Token(version: version, length: length)) {
@@ -49,6 +53,28 @@ final class PeerAvatarCache: @unchecked Sendable {
         let avatar = try Data.fetchOne(db, sql: "SELECT avatar FROM peer_profiles WHERE aci = ?", arguments: [aci])
         if let avatar, let version {
             store(avatar, aci: aci, token: Token(version: version, length: avatar.count))
+        }
+        return avatar
+    }
+
+    /// A group's photo (`group_avatars`): `groups.avatar_loaded_id` is its version token, and `GroupStore.setAvatar`
+    /// writes it with the bytes in one transaction, so a new photo always arrives with a new token.
+    private func resolveGroup(_ db: Database, group: String, row: Row) throws -> Data? {
+        guard let version: String = row["group_avatar_version"], let length: Int = row["group_avatar_length"] else {
+            return nil
+        }
+        let key = "group:\(group)"
+        let token = Token(version: version, length: length)
+        if let cached = avatar(aci: key, token: token) {
+            return cached
+        }
+        let avatar = try Data.fetchOne(
+            db,
+            sql: "SELECT avatar FROM group_avatars WHERE group_id = ?",
+            arguments: [group]
+        )
+        if let avatar {
+            store(avatar, aci: key, token: Token(version: version, length: avatar.count))
         }
         return avatar
     }

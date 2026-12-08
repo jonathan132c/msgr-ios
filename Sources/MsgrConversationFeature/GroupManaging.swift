@@ -48,6 +48,8 @@ public struct GroupInfo: Equatable, Sendable {
     public var isAdmin: Bool
     /// Whether this account is itself waiting for an admin's approval.
     public var isPending: Bool
+    /// MSGR-6.16-IOS: the group photo's decrypted JPEG, drawn in the header instead of the initials; nil = initials.
+    public var picture: Data?
 
     public init(
         name: String,
@@ -60,8 +62,10 @@ public struct GroupInfo: Equatable, Sendable {
         members: [GroupInfoMember],
         requests: [GroupInfoMember],
         isAdmin: Bool,
-        isPending: Bool
+        isPending: Bool,
+        picture: Data? = nil
     ) {
+        self.picture = picture
         self.name = name
         self.description = description
         self.memberCount = memberCount

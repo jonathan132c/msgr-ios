@@ -103,6 +103,39 @@ final class ProfileRoutesTests: XCTestCase {
         XCTAssertEqual(server.requests("PUT /obj/k").first?.value(forHTTPHeaderField: "content-length"), "3")
     }
 
+    /// MSGR-6.16-IOS: a capped object GET returns a body at the cap, and refuses one that streams past it (no
+    /// Content-Length declared) or declares more than it, never handing the bytes back; a non-2xx maps as usual.
+    func testACappedObjectDownloadRefusesABodyOverTheCap() async throws {
+        let server = RouteStubURLProtocol.makeServer(credential: Self.credential)
+        server.on("GET /obj/fits", RouteResponse(status: 200, body: Data(repeating: 7, count: 16)))
+        server.on("GET /obj/streams", RouteResponse(status: 200, body: Data(repeating: 7, count: 17)))
+        server.on("GET /obj/declares", RouteResponse(status: 200, body: Data([1]), headers: ["Content-Length": "4096"]))
+        server.on("GET /obj/gone", RouteResponse(status: 404, body: Data()))
+        func url(_ name: String) throws -> URL {
+            try XCTUnwrap(URL(string: "https://\(server.host)/obj/\(name)"))
+        }
+
+        let fits = try await server.client.downloadAvatar(from: url("fits"), maxBytes: 16)
+        XCTAssertEqual(fits, Data(repeating: 7, count: 16))
+        for name in ["streams", "declares"] {
+            let target = try url(name)
+            do {
+                _ = try await server.client.downloadAvatar(from: target, maxBytes: 16)
+                XCTFail("an object over the cap was returned (\(name))")
+            } catch {
+                XCTAssertEqual(error, .transport(URLError(.dataLengthExceedsMaximum)), name)
+            }
+        }
+        let gone = try url("gone")
+        do {
+            _ = try await server.client.downloadAvatar(from: gone, maxBytes: 16)
+            XCTFail("a 404 was returned")
+        } catch {
+            XCTAssertEqual(error, .http(status: 404, body: Data()))
+        }
+        XCTAssertNil(server.requests("GET /obj/fits").first?.value(forHTTPHeaderField: "Authorization"))
+    }
+
     func testAnObjectStoreURLThatIsNotHTTPSIsRefusedBeforeAnyRequest() async throws {
         let server = RouteStubURLProtocol.makeServer(credential: Self.credential)
         let url = try XCTUnwrap(URL(string: "http://\(server.host)/obj/k"))

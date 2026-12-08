@@ -14,8 +14,9 @@ extension LiveConversationMessaging: GroupManaging {
             throw GroupActionError.failed
         }
         if record.membership != .left {
-            // Best effort: offline (or still pending, 403) shows the stored copy.
-            _ = try? await parts.manager.refresh(groupID: record.id)
+            // Best effort: offline (or still pending, 403) shows the stored copy. MSGR-6.16-IOS: the screen reads this
+            // snapshot once, so it waits for the photo pass the refresh started (a new photo, or a removal).
+            _ = try? await parts.manager.refreshSettlingAvatar(groupID: record.id)
         }
         let snapshot = try parts.groups.info(conversationID: conversationID, localAci: credential.aci)
         return Self.info(snapshot, baseURL: baseURL)
@@ -177,7 +178,8 @@ extension LiveConversationMessaging: GroupManaging {
             members: members.filter { !pending.contains($0.id) },
             requests: members.filter { pending.contains($0.id) && !$0.isSelf },
             isAdmin: own?.role == .admin,
-            isPending: snapshot.membership == .pending || own?.role == .pending
+            isPending: snapshot.membership == .pending || own?.role == .pending,
+            picture: snapshot.avatar
         )
     }
 }

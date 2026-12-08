@@ -313,6 +313,11 @@ public struct MsgrClient: Sendable {
         return (data, http)
     }
 
+    /// The response head and a body stream for `request`, so a caller can stop reading (MsgrClient+BoundedDownload).
+    func streamRaw(_ request: URLRequest) async throws -> (URLSession.AsyncBytes, URLResponse) {
+        try await session.bytes(for: request)
+    }
+
     /// Maps a non-2xx response to its `MsgrAPIError` case. A payload-bearing status whose body does not match
     /// the contract falls back to `.http` instead of inventing a payload.
     static func error(status: Int, body: Data, retryAfterHeader: String?) -> MsgrAPIError {

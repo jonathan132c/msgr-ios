@@ -75,9 +75,46 @@ final class ChatRowAvatarTests: XCTestCase {
         XCTAssertEqual(ChatRowPresenter.placeholderLabel(for: row), "Mara Okafor, no profile picture")
     }
 
-    func testGroupsAndNoteToSelfNeverDrawAPicture() {
-        XCTAssertNil(presenter.row(for: entry(kind: .group, avatar: Data([1]))).avatar)
+    func testNoteToSelfNeverDrawsAPicture() {
         XCTAssertNil(presenter.row(for: entry(kind: .noteToSelf, avatar: Data([1]))).avatar)
+    }
+
+    /// MSGR-6.16-IOS (replacing MSGR-2.15-IOS's "a group never draws a picture"): a group row draws its group photo,
+    /// and falls back to the initials without one. Red before the ticket: the presenter dropped a group's bytes.
+    @MainActor
+    func testAGroupRowDrawsItsGroupPhotoAndInitialsWithoutOne() throws {
+        let picture = try Self.jpeg()
+        let row = presenter.row(for: entry(kind: .group, avatar: picture))
+        XCTAssertEqual(row.avatar, picture)
+        XCTAssertTrue(row.hasAvatarPicture)
+        XCTAssertEqual(Self.tile(for: row).state.identifier(prefix: "chat-row-c"), "chat-row-c-avatar-image")
+
+        let bare = presenter.row(for: entry(kind: .group, avatar: nil))
+        XCTAssertFalse(bare.hasAvatarPicture)
+        XCTAssertEqual(Self.tile(for: bare).state.identifier(prefix: "chat-row-c"), "chat-row-c-avatar-initials")
+    }
+
+    /// The tile `ConversationRowView` draws for `row` (the same inputs).
+    @MainActor
+    private static func tile(for row: ChatRow) -> MsgrAvatarView<EmptyView> {
+        MsgrAvatarView(
+            picture: row.hasAvatarPicture ? row.avatar : nil,
+            size: ChatListStyle.avatarSize,
+            cornerRadius: ChatListStyle.avatarCornerRadius,
+            identifierPrefix: "chat-row-\(row.id)",
+            pictureLabel: ChatRowPresenter.avatarLabel(for: row),
+            placeholderLabel: ChatRowPresenter.placeholderLabel(for: row)
+        ) { EmptyView() }
+    }
+
+    /// A group row reads its picture as the group photo (Group info's wording), never a profile picture.
+    func testAGroupRowReadsItsPictureAsTheGroupPhoto() throws {
+        let row = try presenter.row(for: entry(kind: .group, avatar: Self.jpeg()))
+        XCTAssertEqual(ChatRowPresenter.avatarLabel(for: row), "Mara Okafor, group photo")
+        XCTAssertEqual(ChatRowPresenter.placeholderLabel(for: row), "Mara Okafor, no group photo")
+        XCTAssertEqual(ChatRowPresenter.rowAccessibilityLabel(for: row, avatar: .image), "Mara Okafor, group photo")
+        let direct = try presenter.row(for: entry(avatar: Self.jpeg()))
+        XCTAssertEqual(ChatRowPresenter.avatarLabel(for: direct), "Mara Okafor, profile picture")
     }
 
     func testTheDecoderReadsARealJPEGAndRefusesAnythingElse() throws {

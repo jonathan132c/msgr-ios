@@ -38,8 +38,9 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// The peer's safety number was verified (MSGR-2.7-IOS): the avatar carries the seal. False
     /// for an unverified, changed or key-less contact, a group and note to self.
     public let isVerified: Bool
-    /// The peer's decrypted profile picture (MSGR-2.15-IOS), drawn instead of the initials when it decodes; nil (the
-    /// initials placeholder) when the peer has none, its key is not shared yet, a group or note to self.
+    /// The peer's decrypted profile picture (MSGR-2.15-IOS) — or, for a group, the group photo (MSGR-6.16-IOS) — drawn
+    /// instead of the initials when it decodes; nil (the initials placeholder) when there is none, the peer's key is
+    /// not shared yet, or note to self.
     public let avatar: Data?
     /// While someone types in the conversation (MSGR-22.4-IOS): "typing" for a direct row, "<First> is typing" /
     /// "<First> and <First> are typing" / "N people are typing" for a group. It replaces the preview line; nil while
@@ -48,6 +49,8 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// The tick drawn before the preview when this account sent the newest message (MSGR-31.14-IOS): `sending` while
     /// the row is pending, so a chat a send just moved to the top shows it; nil for an incoming or absent message.
     public internal(set) var tick: ChatListTick?
+    /// A group conversation (MSGR-6.16-IOS): its picture is the group photo, read as such by VoiceOver.
+    public internal(set) var isGroup = false
 
     /// Whether the row shows the unread treatment (accent time, badge).
     public var isUnread: Bool {
@@ -119,9 +122,10 @@ public struct ChatRowPresenter: Sendable {
             accessibilityLabel: label,
             folderID: entry.folderID,
             isVerified: entry.kind == .direct && entry.isVerified,
-            avatar: entry.kind == .direct ? entry.avatar : nil
+            avatar: entry.kind == .noteToSelf ? nil : entry.avatar
         )
         row.tick = entry.outgoingTick
+        row.isGroup = entry.kind == .group
         return row
     }
 
@@ -150,9 +154,22 @@ public struct ChatRowPresenter: Sendable {
         "\(name), profile picture"
     }
 
+    /// What VoiceOver reads for `row`'s picture: a group's is its group photo (MSGR-6.16-IOS, Group info's wording).
+    public static func avatarLabel(for row: ChatRow) -> String {
+        row.isGroup ? "\(row.name), group photo" : avatarLabel(for: row.name)
+    }
+
     /// What VoiceOver reads for a row's placeholder tile: the initials it shows.
     public static func placeholderLabel(for row: ChatRow) -> String {
-        row.isNoteToSelf ? "Note to self" : "\(row.name), no profile picture"
+        if row.isNoteToSelf {
+            return "Note to self"
+        }
+        return row.isGroup ? "\(row.name), no group photo" : "\(row.name), no profile picture"
+    }
+
+    /// The picture phrase the row's one label appends while its tile draws the picture.
+    private static func picturePhrase(for row: ChatRow) -> String {
+        row.isGroup ? "group photo" : "profile picture"
     }
 
     /// The row speaks the peer's safety-number verification after the avatar it drew, including the initials fallback
@@ -162,7 +179,7 @@ public struct ChatRowPresenter: Sendable {
     public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
         var label = row.accessibilityLabel
         if avatar == .image {
-            label += ", profile picture"
+            label += ", \(picturePhrase(for: row))"
         } else if row.isVerified {
             label += ", initials"
         }

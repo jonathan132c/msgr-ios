@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "msgr-group-state-v1",
+  "title": "msgr group state (the plaintext sealed as stateCiphertext)",
+  "description": "docs/content-schema.md \"Group state\" (MSGR-6.3-IOS) with MSGR-6.16-IOS's \"Group photo\": canonical JSON (sorted keys, no whitespace, '/' unescaped) sealed AES-256-GCM under the 32-byte group key as nonce (12) || ciphertext || tag (16), no padding, no associated data. avatarAttachmentId is omitted when the group has no photo, never null; every re-seal carries it unchanged and a removal re-seals WITHOUT it. Producer: Sources/MsgrProtocol/GroupStateCipher.swift; reader of the photo: Sources/MsgrProtocol/GroupManager+Avatar.swift.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["description", "name", "timerSeconds"],
+  "properties": {
+    "avatarAttachmentId": {
+      "description": "The group photo's attachment id (lowercase UUID). The blob at that id is a random 12-byte nonce then the chunked AEAD of the JPEG under HKDF-SHA256(group key, empty salt, 'msgr-group-avatar-v1' 0x00 id, 32 bytes).",
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "description": {"type": "string"},
+    "name": {"type": "string"},
+    "timerSeconds": {"description": "0 = off.", "type": "integer", "minimum": 0}
+  }
+}

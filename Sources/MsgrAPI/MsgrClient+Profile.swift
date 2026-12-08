@@ -51,6 +51,15 @@ public extension MsgrClient {
         return try await performRaw(request).0
     }
 
+    /// GETs an object from the presigned `url` (no `Authorization` header), holding at most `maxBytes`: a larger body
+    /// is refused as `.transport(.dataLengthExceedsMaximum)` before or while it streams (MSGR-6.16-IOS, the group
+    /// photo, whose blob any group editor or the relay picks).
+    func downloadAvatar(from url: URL, maxBytes: Int) async throws(MsgrAPIError) -> Data {
+        var request = try Self.objectStoreRequest(url)
+        request.httpMethod = "GET"
+        return try await performRaw(request, maxBytes: maxBytes)
+    }
+
     // MARK: - Discovery
 
     /// `PUT /accounts/discoverability {byNumber}` (204).
