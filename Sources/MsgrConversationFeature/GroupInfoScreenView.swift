@@ -4,7 +4,8 @@ import MsgrStorage
 import SwiftUI
 
 /// The Group info screen (MSGR-6.3-IOS), laid out as design/msgr/Group.dc.html top to bottom: Back to chats and Edit
-/// (only while `canEditInfo`), the 72 pt initials avatar with the name and member line, the action row (Call — disabled
+/// (only while `canEditInfo`), the 72 pt avatar (the group photo, MSGR-6.16-IOS, else the initials) with the name and
+/// member line, the action row (Call — disabled
 /// until group calls, MSGR-10.4-XREPO —, Mentions, Search, Poll — disabled, future), the Permissions card (four rows,
 /// "Admins only" / "All members", a picker for admins), the Invite link and Disappearing messages card, the admins'
 /// Requests (Approve / Reject), the Members list (You first, role lines, Admin badges) and the destructive Leave group.
@@ -211,17 +212,14 @@ public struct GroupInfoScreenView: View {
     }
 
     private var hero: some View {
-        let tint = GroupInfoStyle.tint(index: model.tintIndex)
-        return HStack(spacing: GroupInfoStyle.heroGap) {
-            Text(model.initials)
-                .font(GroupInfoStyle.avatarFont)
-                .foregroundStyle(tint.foreground)
-                .frame(width: GroupInfoStyle.avatarSize, height: GroupInfoStyle.avatarSize)
-                .background(
-                    tint.background,
-                    in: RoundedRectangle(cornerRadius: GroupInfoStyle.avatarCornerRadius, style: .continuous)
-                )
-                .accessibilityHidden(true)
+        HStack(spacing: GroupInfoStyle.heroGap) {
+            // MSGR-6.16-IOS: the group photo when it decodes, else the initials.
+            GroupInfoHeroAvatar(
+                picture: model.picture,
+                initials: model.initials,
+                tintIndex: model.tintIndex,
+                name: model.name
+            )
             VStack(alignment: .leading, spacing: GroupInfoStyle.heroLineGap) {
                 Text(model.name)
                     .font(GroupInfoStyle.nameFont)

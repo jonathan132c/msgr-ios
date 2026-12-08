@@ -125,6 +125,11 @@ public enum GroupInfoPresenter {
         DisappearingTimer.label(seconds: info.timerSeconds)
     }
 
+    /// The header tile's label while it draws the group photo (MSGR-6.16-IOS): "Tenants Union, group photo".
+    public static func photoLabel(for name: String) -> String {
+        "\(name), group photo"
+    }
+
     /// A member tile's text: "You" for this account (as the artboard draws it), the initials otherwise.
     public static func avatarText(_ member: GroupInfoMember) -> String {
         member.isSelf ? you : AvatarMonogram.initials(for: member.name)

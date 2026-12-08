@@ -47,5 +47,6 @@ extension MsgrMigrations {
         "v29_chat_background_photos",
         "v30_pending_shares",
         "v31_pending_shares_conversation",
+        "v32_group_avatar",
     ]
 }

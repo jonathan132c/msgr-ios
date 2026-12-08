@@ -86,6 +86,7 @@ final class PeerProfileAvatarTests: XCTestCase {
         XCTAssertEqual(try messages().snapshot(conversationID: id).peerAvatar, Self.jpeg)
     }
 
+    /// A group never carries a PEER's picture; its own photo (MSGR-6.16-IOS) comes only from its `groups` row.
     func testAGroupAndNoteToSelfNeverCarryAPicture() throws {
         let conversations = try conversations()
         try conversations.insertConversation(NewConversation(id: "g1", kind: .group, title: "Tenants"))
@@ -269,7 +270,7 @@ final class MsgrMigrationV16Tests: XCTestCase {
         // v17_onboarding, then MSGR-4.21-IOS's v18_extension_notified, MSGR-18.2-IOS's v19_muted and MSGR-9.4-IOS's
         // v19_backup_last_success, are appended after it.
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(23)),
+            Array(MsgrMigrations.identifiers.suffix(24)),
             [
                 "v15_folder_index", "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
                 "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
@@ -281,6 +282,7 @@ final class MsgrMigrationV16Tests: XCTestCase {
                 "v29_chat_background_photos",
                 "v30_pending_shares",
                 "v31_pending_shares_conversation",
+                "v32_group_avatar",
             ]
         )
     }

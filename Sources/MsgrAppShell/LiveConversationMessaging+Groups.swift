@@ -177,7 +177,8 @@ extension LiveConversationMessaging: GroupManaging {
             members: members.filter { !pending.contains($0.id) },
             requests: members.filter { pending.contains($0.id) && !$0.isSelf },
             isAdmin: own?.role == .admin,
-            isPending: snapshot.membership == .pending || own?.role == .pending
+            isPending: snapshot.membership == .pending || own?.role == .pending,
+            picture: snapshot.avatar
         )
     }
 }

@@ -178,6 +178,44 @@ key and send CryptoKit's combined form: a fresh random 12-byte nonce, then the c
 padding, no associated data. For example the artboard group's state is
 `{"description":"Building updates and meeting notes","name":"Tenants Union","timerSeconds":2419200}` before sealing.
 
+Every re-seal (a rename, a description or timer change, a key rotation) carries `avatarAttachmentId` over unchanged;
+only setting or removing the photo changes it, and a removal re-seals WITHOUT the field.
+
+#### Group photo (`avatarAttachmentId`, MSGR-6.16-IOS; adopted from msgr-desktop `groups-codec.ts`)
+
+The state names the photo only by its attachment id; no document carries a file key. So the key is derived from what
+every member already holds:
+
+- **Key** = HKDF-SHA256(IKM = the 32-byte group key, salt = empty, info = the UTF-8 bytes `msgr-group-avatar-v1`,
+  one `0x00` byte, then the attachment id as a lowercase UUID string), 32 bytes. A key that is not 32 bytes or an id
+  that is not a lowercase UUID is refused.
+- **Blob** (what the uploader PUTs through `POST /v1/attachments/upload-url`) = a fresh random 12-byte base nonce, then
+  the [chunked AEAD](#chunked-aead-attachment-blobs) of the JPEG under that key and nonce. A fresh nonce per upload
+  means a relay that repeats an attachment id never gets two photos under one key and nonce.
+- **Integrity** is the AEAD tags: the state carries no digest, so "digest-checked" for a group photo means every chunk
+  verified (an altered, truncated or misaddressed blob fails to open).
+- **Reading**: on a group refresh whose state opened, a reader fetches `GET /v1/attachments/{id}/download-url` and the
+  presigned object (no `Authorization`) only when the id differs from the photo it already holds; a state with no id
+  clears the held photo (initials again); a failed download or a blob that does not open keeps the previous photo.
+- The photo is sealed under the group key current at upload; a later key rotation keeps the id, so a member who joins
+  after a rotation cannot open it until someone sets the photo again (named limitation, shared with desktop).
+
+Cross-client vector (written by msgr-desktop's production `groupAvatarKey` / `sealGroupAvatar` / `sealGroupState`
+through `scripts/group-avatar-vector.mjs`; committed as `Tests/Fixtures/group-avatar-vector-v1.json`, pinned by
+`Tests/MsgrProtocolTests/GroupAvatarCipherTests.swift` and driven end to end by `GroupManagerAvatarTests`):
+
+| Field | Value |
+| --- | --- |
+| group key | 32 bytes of `0x66` |
+| attachment id | `6a3f0c2e-91b4-4d7a-8e15-2f9c0b7d4e61` |
+| base nonce | 12 bytes of `0x77` |
+| derived key | `65a425f81006c2c23766a16072a7f8c06711d8bfee3a85918922cd941cccad70` |
+| JPEG (desktop-sanitized `Tests/Fixtures/gps-exif.jpg`), SHA-256 | `d447bf7c5045e0bebd631f68bbc58b8343374c76da0c86cc8f3d10067be17e7a` |
+| blob (nonce ‖ chunked AEAD), SHA-256 | `40381bd0a11f8eb0ce5babf755884f350a918ebb42600896c61728ada3854809` |
+
+The fixture also holds the state desktop seals with the photo (`stateWithAvatar`) and after removing it
+(`stateRemoved`), both under state nonce 12 bytes of `0x88`.
+
 ### Attachment files
 
 Each element of `attachments` describes one file whose bytes live, sealed, in the object store (MSGR-5.1-SERVER). The

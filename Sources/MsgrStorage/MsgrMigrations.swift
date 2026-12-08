@@ -363,5 +363,8 @@ extension MsgrMigrations {
         registerPendingShares(&migrator)
         // MSGR-11.207-IOS: the index the pending shares' ON DELETE CASCADE searches, appended after v30_pending_shares.
         registerPendingSharesConversationIndex(&migrator)
+        // MSGR-6.16-IOS: the group's decrypted photo, appended after every shipped migration (so after
+        // v31_pending_shares_conversation).
+        registerGroupAvatar(&migrator)
     }
 }

@@ -72,6 +72,8 @@ final class MsgrMigrationV10Tests: XCTestCase {
             "id", "conversation_id", "group_key", "revision", "description", "avatar_attachment_id", "add_members",
             "send_messages", "edit_info", "pin_messages", "invite_link_id", "invite_link_approval", "membership",
             "sender_key_distributed", "server_confirmed",
+            // MSGR-6.16-IOS (v32_group_avatar): the decrypted group photo and its attachment id.
+            "avatar", "avatar_loaded_id",
         ])
         let memberColumns = try queue.read { db in try db.columns(in: "group_members").map(\.name) }
         XCTAssertEqual(memberColumns, ["group_id", "aci", "member_id", "role", "position", "display_name", "label"])

@@ -78,6 +78,11 @@ public final class GroupInfoModel {
         AvatarMonogram.initials(for: name)
     }
 
+    /// MSGR-6.16-IOS: the group photo the header draws (nil = the initials).
+    public var picture: Data? {
+        info?.picture
+    }
+
     public var memberLine: String {
         info.map { GroupInfoPresenter.memberLine(count: $0.memberCount, description: $0.description) } ?? ""
     }

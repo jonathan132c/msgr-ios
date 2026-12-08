@@ -175,7 +175,7 @@ public final class GroupStore: Sendable {
                 return nil
             }
             let members = try Self.rosterMembers(db, groupID: record.id, own: localAci.lowercased())
-            return GroupInfoSnapshot(
+            return try GroupInfoSnapshot(
                 groupID: record.id,
                 conversationID: conversationID,
                 name: record.name,
@@ -185,7 +185,8 @@ public final class GroupStore: Sendable {
                 inviteLinkId: record.inviteLinkId,
                 inviteLinkApproval: record.inviteLinkApproval,
                 membership: record.membership,
-                members: members.filter(\.isSelf) + members.filter { !$0.isSelf }
+                members: members.filter(\.isSelf) + members.filter { !$0.isSelf },
+                avatar: Data.fetchOne(db, sql: "SELECT avatar FROM groups WHERE id = ?", arguments: [record.id])
             )
         }
         guard let snapshot else { throw .conversationNotFound }

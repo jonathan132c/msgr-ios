@@ -178,6 +178,8 @@ public struct GroupInfoSnapshot: Equatable, Sendable {
     public let membership: GroupMembership
     /// The roster, this account first, then in roster order; pending rows included (the screen splits them out).
     public let members: [GroupMemberSnapshot]
+    /// MSGR-6.16-IOS: the group's decrypted photo (JPEG), or nil — the header then draws the initials.
+    public let avatar: Data?
 
     public init(
         groupID: String,
@@ -189,8 +191,10 @@ public struct GroupInfoSnapshot: Equatable, Sendable {
         inviteLinkId: String?,
         inviteLinkApproval: Bool,
         membership: GroupMembership,
-        members: [GroupMemberSnapshot]
+        members: [GroupMemberSnapshot],
+        avatar: Data? = nil
     ) {
+        self.avatar = avatar
         self.groupID = groupID
         self.conversationID = conversationID
         self.name = name

@@ -115,7 +115,8 @@ public struct ConversationHeaderContent: Equatable, Sendable {
     /// A group conversation (MSGR-6.3-IOS): the name block opens Group info instead of Verify safety number.
     public var isGroup = false
     /// The peer's decrypted profile picture (MSGR-2.15-IOS), drawn instead of the initials when it decodes; nil (the
-    /// initials placeholder) when the peer has none or its key is not shared yet, and always nil in a group.
+    /// initials placeholder) when the peer has none or its key is not shared yet. MSGR-6.16-IOS: in a group, the group
+    /// photo (nil while the group has none).
     public var peerAvatar: Data?
     /// What the contact profile shows beyond the name, check and picture (MSGR-18.2-IOS), from the same snapshot.
     public var contact = ContactProfileDetails()
@@ -258,7 +259,7 @@ public struct ConversationPresenter: Sendable {
             isVerified: snapshot.isVerified,
             subtitle: DisappearingTimer.subtitle(seconds: snapshot.timerSeconds),
             isGroup: snapshot.isGroup,
-            peerAvatar: snapshot.isGroup ? nil : snapshot.peerAvatar,
+            peerAvatar: snapshot.peerAvatar,
             contact: ContactProfileDetails(snapshot: snapshot)
         )
     }

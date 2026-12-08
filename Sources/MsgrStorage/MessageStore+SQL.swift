@@ -300,20 +300,6 @@ extension MessageStore {
         AND NOT EXISTS (SELECT 1 FROM identity_keys k WHERE k.address = c.recipient_aci AND k.trust != 1))
     """
 
-    /// SQL columns for "the token of conversation `c`'s peer's profile picture" (MSGR-2.15-IOS): the peer's aci, its
-    /// `profile_version` and the picture's byte length (NULL without a picture) for a direct conversation, NULL for
-    /// groups and note to self — never the BLOB itself, which `PeerAvatarCache.resolve` loads only when the token
-    /// changed. Shared by the conversation snapshot and the chat list, so the header and the row can never show
-    /// different pictures; reading `peer_profiles.avatar` (through `length`) here also makes both live observations
-    /// track it, so a fetched (or changed) picture redraws both without a relaunch.
-    static let peerAvatarTokenSQL = """
-    (SELECT p.aci FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci) AS peer_aci,
-        (SELECT p.profile_version FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
-            AS peer_profile_version,
-        (SELECT length(p.avatar) FROM peer_profiles p WHERE c.kind = 'direct' AND p.aci = c.recipient_aci)
-            AS peer_avatar_length
-    """
-
     /// The conversation row, typing state and newest `limit` messages, oldest first by timestamp and insertion.
     /// Also resolves quote authors and reads the pictures through their caches.
     static func fetchSnapshot(

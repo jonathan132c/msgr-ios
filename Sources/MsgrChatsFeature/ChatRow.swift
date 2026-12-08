@@ -38,8 +38,9 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// The peer's safety number was verified (MSGR-2.7-IOS): the avatar carries the seal. False
     /// for an unverified, changed or key-less contact, a group and note to self.
     public let isVerified: Bool
-    /// The peer's decrypted profile picture (MSGR-2.15-IOS), drawn instead of the initials when it decodes; nil (the
-    /// initials placeholder) when the peer has none, its key is not shared yet, a group or note to self.
+    /// The peer's decrypted profile picture (MSGR-2.15-IOS) — or, for a group, the group photo (MSGR-6.16-IOS) — drawn
+    /// instead of the initials when it decodes; nil (the initials placeholder) when there is none, the peer's key is
+    /// not shared yet, or note to self.
     public let avatar: Data?
     /// While someone types in the conversation (MSGR-22.4-IOS): "typing" for a direct row, "<First> is typing" /
     /// "<First> and <First> are typing" / "N people are typing" for a group. It replaces the preview line; nil while
@@ -119,7 +120,7 @@ public struct ChatRowPresenter: Sendable {
             accessibilityLabel: label,
             folderID: entry.folderID,
             isVerified: entry.kind == .direct && entry.isVerified,
-            avatar: entry.kind == .direct ? entry.avatar : nil
+            avatar: entry.kind == .noteToSelf ? nil : entry.avatar
         )
         row.tick = entry.outgoingTick
         return row

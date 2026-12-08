@@ -6,7 +6,7 @@ import SwiftUI
 import XCTest
 
 /// MSGR-2.15-IOS: the header draws the peer's profile picture from the snapshot, the initials placeholder without one,
-/// and never a picture in a group; each state reads differently to VoiceOver.
+/// and (MSGR-6.16-IOS) the group photo in a group; each state reads differently to VoiceOver.
 final class ConversationHeaderAvatarTests: XCTestCase {
     private let presenter = ConversationPresenter(
         calendar: Calendar(identifier: .gregorian),
@@ -50,9 +50,31 @@ final class ConversationHeaderAvatarTests: XCTestCase {
         XCTAssertEqual(header.placeholderLabel, "Mara Okafor, no profile picture")
     }
 
-    func testAGroupNeverDrawsAPeerPicture() {
-        let header = presenter.header(for: snapshot(peerAvatar: Data([1]), isGroup: true))
-        XCTAssertNil(header.peerAvatar)
+    /// MSGR-6.16-IOS (replacing MSGR-2.15-IOS's "a group never draws a picture"): a group's header draws the group
+    /// photo the snapshot carries, the initials without one. Red before the ticket: the presenter dropped the bytes.
+    @MainActor
+    func testAGroupHeaderDrawsTheGroupPhotoAndInitialsWithoutOne() throws {
+        let picture = try ChatRowFixtureJPEG.make()
+        let header = presenter.header(for: snapshot(peerAvatar: picture, isGroup: true))
+        XCTAssertEqual(header.peerAvatar, picture)
+        XCTAssertEqual(Self.tile(header).state.identifier(prefix: "conversation"), "conversation-avatar-image")
+
+        let bare = presenter.header(for: snapshot(peerAvatar: nil, isGroup: true))
+        XCTAssertNil(bare.peerAvatar)
+        XCTAssertEqual(Self.tile(bare).state.identifier(prefix: "conversation"), "conversation-avatar-initials")
+    }
+
+    /// The tile `ConversationHeader` draws for `content` (the same inputs).
+    @MainActor
+    private static func tile(_ content: ConversationHeaderContent) -> MsgrAvatarView<EmptyView> {
+        MsgrAvatarView(
+            picture: content.peerAvatar,
+            size: ConversationStyle.avatarSize,
+            cornerRadius: ConversationStyle.avatarCornerRadius,
+            identifierPrefix: "conversation",
+            pictureLabel: content.pictureLabel,
+            placeholderLabel: content.placeholderLabel
+        ) { EmptyView() }
     }
 
     /// The tile's state is what the UI tests assert; nil and undecodable bytes are the placeholder, never a crash.

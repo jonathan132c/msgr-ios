@@ -89,8 +89,8 @@ final class LinkPreviewStorageTests: XCTestCase {
             + ["v21_stories", "v22_story_replies", "v23_story_lists", "v21_notification_lookup", "v24_own_stories"]
             + ["v25_reaction_notifications", "v26_chat_background"]
             + ["v27_chat_background_revision", "v28_chat_background_index", "v29_chat_background_photos"]
-            + ["v30_pending_shares", "v31_pending_shares_conversation"]
-        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(25)), expected, "it must follow every shipped one")
+            + ["v30_pending_shares", "v31_pending_shares_conversation", "v32_group_avatar"]
+        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(26)), expected, "it must follow every shipped one")
     }
 
     func testV14PreservesAlreadyConfiguredBackups() throws {

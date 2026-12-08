@@ -104,6 +104,8 @@ public actor GroupManager {
     /// - An active member who is gone from the server's roster (a voluntary leave, which rotates nothing) makes this
     ///   device forget every sender key of the group and clear `senderKeyDistributed`, so the next send redistributes a
     ///   chain the leaver never received; the leaver is no longer owed the key.
+    /// - MSGR-6.16-IOS: a state that opened then drives the group photo (`GroupManager+Avatar`): downloaded when its
+    ///   `avatarAttachmentId` is new, cleared when it names none, kept when the download or the blob fails.
     @discardableResult
     public func refresh(groupID: String) async throws(GroupFailure) -> GroupRecord {
         let own = try ownAci()
@@ -154,6 +156,8 @@ public actor GroupManager {
                 try groups.removePendingKeyRecipients(groupID: saved.id, departed)
             }
         }
+        // MSGR-6.16-IOS: the group photo, only when the server's state opens under the stored key.
+        await refreshAvatar(of: saved, state: response.stateCiphertext)
         return saved
     }
 
