@@ -145,6 +145,38 @@
       ],
       "cwd": ".",
       "resource": "build"
+    },
+    {
+      "name": "built-plist-check",
+      "kind": "test",
+      "argv": [
+        "make",
+        "built-plist-check"
+      ],
+      "cwd": ".",
+      "resource": "build"
+    },
+    {
+      "name": "uitest-ipad",
+      "kind": "test",
+      "argv": [
+        "make",
+        "uitest-ipad"
+      ],
+      "cwd": ".",
+      "suite": "ui",
+      "paths": [
+        "UITests/MsgrUITests/IPadShellUITests.swift",
+        "UITests/MsgrUITests/MsgrLaunch.swift",
+        "App/*",
+        "project.yml",
+        "xcode/*",
+        "Sources/MsgrAppShell/*",
+        "Sources/MsgrDesign/*",
+        "Sources/Msgr*Feature/*",
+        "scripts/ci/ui-tests.py",
+        "scripts/ci/ui-policy-ipad.json"
+      ]
     }
   ],
   "dependencies": {
@@ -156,6 +188,8 @@
     "coverage-check": ["test"],
     "uitest": ["uitest-build"],
     "framework-check": ["uitest-build"],
-    "extension-check": ["uitest-build"]
+    "extension-check": ["uitest-build"],
+    "built-plist-check": ["uitest-build"],
+    "uitest-ipad": ["uitest-build"]
   }
 }

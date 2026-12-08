@@ -421,6 +421,28 @@
       "tests": [
         "MsgrUITests/ShareInboxUITests"
       ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/ShellState.swift",
+        "Sources/MsgrAppShell/ShellRouting.swift",
+        "Sources/MsgrAppShell/ShellView+Adaptive.swift",
+        "Sources/MsgrAppShell/SplitShellView.swift",
+        "Sources/MsgrAppShell/SidebarStyle.swift",
+        "Sources/MsgrAppShell/MainTabView.swift",
+        "Sources/MsgrAppShell/TabScreens.swift",
+        "Sources/MsgrAppShell/ShellView.swift",
+        "Sources/MsgrDesign/Tokens+Sidebar.swift",
+        "Sources/MsgrConversationFeature/ConversationModel+Draft.swift",
+        "UITests/MsgrUITests/IPadShellUITests.swift"
+      ],
+      "tests": [
+        "MsgrUITests/IPadShellUITests",
+        "MsgrUITests/TabBarUITests",
+        "MsgrUITests/NotificationTapUITests",
+        "MsgrUITests/ShareInboxUITests",
+        "MsgrUITests/ConversationDraftUITests"
+      ]
     }
   ],
   "safePaths": [
@@ -432,6 +454,10 @@
     "scripts/ci/fixtures/**",
     "scripts/ci/format-portability.py",
     "scripts/ci/no-direct-launch.py",
+    "scripts/ci/layout_idiom.py",
+    "scripts/ci/ui-policy-ipad.json",
+    "scripts/check_built_plist.sh",
+    "scripts/check_plist_orientations.sh",
     "scripts/log-volume-evidence.sh",
     "scripts/log_volume_evidence.py",
     "scripts/appearance-evidence.sh",

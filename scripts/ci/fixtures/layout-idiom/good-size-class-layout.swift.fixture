@@ -1,0 +1,15 @@
+import SwiftUI
+
+/// The MSGR-32.1-IOS rule: the horizontal size class decides, never `UIDevice.current.userInterfaceIdiom` (prose may
+/// name it; only code is checked).
+struct SizeClassRoot: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    var body: some View {
+        if horizontalSizeClass == .regular { // not userInterfaceIdiom == .pad
+            Text("sidebar")
+        } else {
+            Text("tabs")
+        }
+    }
+}

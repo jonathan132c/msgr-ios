@@ -14,8 +14,10 @@ class GatePlan(unittest.TestCase):
         rows = json.loads((ROOT / '.claude/gate-plan.json').read_text())['phases']
         self.assertEqual([p['name'] for p in rows], [
             'build', 'gate-checks', 'uitest-prepare', 'uitest-build', 'test',
-            'coverage-check', 'uitest', 'framework-check', 'extension-check'])
-        self.assertEqual([p['kind'] for p in rows], ['check'] * 4 + ['test'] * 5)
+            'coverage-check', 'uitest', 'framework-check', 'extension-check',
+            # MSGR-32.1-IOS: UIDeviceFamily on the built product, then the iPad UI pass.
+            'built-plist-check', 'uitest-ipad'])
+        self.assertEqual([p['kind'] for p in rows], ['check'] * 4 + ['test'] * 7)
         commands = subprocess.check_output(['make', '-n', 'gate', 'UI_TEST_MODE=narrow'], cwd=ROOT, text=True).replace('\\\n', ' ')
         for row in rows:
             argv = row['argv']
@@ -29,6 +31,9 @@ class GatePlan(unittest.TestCase):
                          'scripts/ci/format-portability.py\n', 'scripts/check_info_plist.sh App/Info.plist',
                          # MSGR-24.2-IOS: a direct XCUIApplication launch fails the gate.
                          'scripts/ci/no-direct-launch.py --self-test', 'scripts/ci/no-direct-launch.py\n',
+                         # MSGR-32.1-IOS: an idiom-based layout fails the gate; the iPad pass runs from the build.
+                         'scripts/ci/layout_idiom.py --self-test', 'scripts/ci/layout_idiom.py\n',
+                         'scripts/check_built_plist.sh', 'ui-policy-ipad.json',
                          'scripts/ci/coverage.py --report', 'scripts/ci/coverage.py --self-test']:
             self.assertIn(required, commands)
         self.assertLess(commands.index('rm -rf'), commands.index('xcodebuild build-for-testing'))

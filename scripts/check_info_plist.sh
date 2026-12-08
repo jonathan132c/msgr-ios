@@ -6,7 +6,9 @@
 #
 # Fails (exit 1) when the plist has NSAllowsArbitraryLoads (any variant) or NSExceptionDomains anywhere, or when
 # MSGR_BASE_URL is missing or does not begin with https://, or when UISupportedInterfaceOrientations is absent
-# or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when
+# or CFBundleVersion is not $(CURRENT_PROJECT_VERSION) (both break the TestFlight upload), or when the iPhone list is not
+# portrait only / the ~ipad list lacks an orientation / UIRequiresFullScreen is set (MSGR-32.1-IOS,
+# check_plist_orientations.sh; UIDeviceFamily exists only on the built product: check_built_plist.sh), or when
 # Face ID, camera, microphone or Contacts usage strings are missing or empty (first use would fail), or when
 # UIBackgroundModes lacks remote-notification or voip (MSGR-8.5-IOS: the push would never wake the app), or lacks
 # processing / BGTaskSchedulerPermittedIdentifiers lacks app.msgr.backup (MSGR-9.7-IOS: the daily backup never runs).
@@ -51,6 +53,8 @@ esac
 # orientations, and a literal build number makes every upload after the first a duplicate.
 plutil -extract UISupportedInterfaceOrientations.0 raw -o - "$plist" >/dev/null 2>&1 ||
     fail "$plist has no UISupportedInterfaceOrientations; TestFlight upload validation rejects the bundle"
+# MSGR-32.1-IOS: iPhone portrait only, all four iPad orientations, no UIRequiresFullScreen.
+sh "$(dirname "$0")/check_plist_orientations.sh" "$plist"
 version=$(plutil -extract CFBundleVersion raw -o - "$plist" 2>/dev/null) || fail "$plist has no CFBundleVersion"
 [ "$version" = '$(CURRENT_PROJECT_VERSION)' ] ||
     fail "CFBundleVersion must be \$(CURRENT_PROJECT_VERSION) so each TestFlight build number rises (got '$version')"

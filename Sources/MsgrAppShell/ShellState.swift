@@ -1,0 +1,111 @@
+import Observation
+import SwiftUI
+
+/// The registered shell's navigation state, ONE instance shared by both layouts (MSGR-32.1-IOS).
+///
+/// A horizontal size-class change (an iPad entering Split View, an iPhone Duo folding or unfolding) is a trait change,
+/// not a relaunch: `AdaptiveShellView` swaps the compact `MainTabView` for the regular `SplitShellView` and back, and
+/// both read and write THIS object, so the same destination, the same open conversation and the same draft are shown
+/// after the flip. `ShellView` holds it in `@State`, so it outlives each layout's view tree and `MainTabView`'s
+/// `.id(visibleTabs)` rebuild (MSGR-23.3-IOS).
+///
+/// Invariants:
+/// - `selection` is always one of the visible destinations: `repairSelection(visible:)` applies the tab bar's own
+///   `MsgrTab.repairedSelection` rule, so the tabs and the sidebar list the same destinations.
+/// - `openConversationID` is the conversation whose screen is on screen. During a flip the new layout's screen can
+///   appear before the old one disappears, so appearances are counted per conversation, never a single slot.
+/// - `drafts` is an in-memory session mirror of each open conversation screen's composer, never persisted here: the
+///   store (`MessageStore.setDraft`, written by the screen's own `stop()`) stays the only persisted copy. A new screen
+///   of the same conversation starts from the mirror (`ConversationModel.restoreSessionDraft`); a conversation that
+///   leaves `chatPath` (Back, a share pass, a notification route) drops its entry, so the store is the truth again.
+@MainActor @Observable
+final class ShellState {
+    /// The selected destination (tab or sidebar row); Chats at launch.
+    var selection: MsgrTab = .chats
+    /// The Chats destination's navigation path (conversation, Message requests, Chat folders).
+    var chatPath: [ChatsRoute] = [] {
+        didSet { dropClosedDrafts() }
+    }
+
+    /// The Settings destination's navigation path.
+    var settingsPath: [SettingsRoute] = []
+    /// The regular layout's columns: `.all` shows the sidebar, `.doubleColumn` hides it (Hide sidebar).
+    var columnVisibility: NavigationSplitViewVisibility = .all
+    /// The open conversation screens' composer text, by conversation id (see the type's invariants).
+    private(set) var drafts: [String: String] = [:]
+    private var appearances: [String: Int] = [:]
+
+    /// The conversation whose screen is currently on screen, if any.
+    var openConversationID: String? {
+        appearances.first { $0.value > 0 }?.key
+    }
+
+    /// The conversation the user is looking at: the Chats destination's top screen while it is on screen. The in-app
+    /// banner never announces it (MSGR-19.2-IOS).
+    var visibleConversationID: String? {
+        guard selection == .chats, case let .conversation(id) = chatPath.last, id == openConversationID else {
+            return nil
+        }
+        return id
+    }
+
+    /// Whether the regular layout shows its sidebar.
+    var isSidebarVisible: Bool {
+        columnVisibility != .doubleColumn && columnVisibility != .detailOnly
+    }
+
+    /// The sidebar toggle's label (design/msgr/iPadMain.dc.html `sidebarLabel`).
+    var sidebarToggleLabel: String {
+        isSidebarVisible ? "Hide sidebar" : "Show sidebar"
+    }
+
+    /// Hide sidebar collapses to the two-column layout; Show sidebar brings the three columns back.
+    func toggleSidebar() {
+        columnVisibility = isSidebarVisible ? .doubleColumn : .all
+    }
+
+    /// Keeps `selection` among `visible` (the Stories switch can remove the selected destination).
+    func repairSelection(visible: [MsgrTab]) {
+        selection = MsgrTab.repairedSelection(selection, visible: visible)
+    }
+
+    /// Opens `conversationID` on the Chats destination (a notification tap, a share, Go to chat).
+    func openConversation(_ conversationID: String) {
+        selection = .chats
+        chatPath = [.conversation(conversationID)]
+    }
+
+    /// Shows the chat list on the Chats destination (the Inbox notification).
+    func showChatList() {
+        selection = .chats
+        chatPath = []
+    }
+
+    /// A conversation screen appeared (`true`) or disappeared (`false`).
+    func conversationVisibility(_ conversationID: String, visible: Bool) {
+        let count = (appearances[conversationID] ?? 0) + (visible ? 1 : -1)
+        appearances[conversationID] = count > 0 ? count : nil
+    }
+
+    /// Mirrors an open conversation screen's composer (never persisted here).
+    func recordDraft(_ text: String, conversationID: String) {
+        guard isOpenInPath(conversationID) else { return }
+        drafts[conversationID] = text.isEmpty ? nil : text
+    }
+
+    /// The composer text a new screen of `conversationID` starts from, if one is mirrored.
+    func draft(for conversationID: String) -> String? {
+        drafts[conversationID]
+    }
+
+    private func isOpenInPath(_ conversationID: String) -> Bool {
+        chatPath.contains(.conversation(conversationID))
+    }
+
+    private func dropClosedDrafts() {
+        let closed = drafts.keys.filter { !isOpenInPath($0) }
+        for id in closed {
+            drafts[id] = nil
+        }
+    }
+}
