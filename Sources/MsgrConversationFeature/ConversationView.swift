@@ -116,7 +116,7 @@ public struct ConversationView: View {
         .contactProfileDestination($contactProfile)
         .navigationDestination(isPresented: isShowingGroupInfo) {
             if let groupInfo {
-                GroupInfoScreenView(model: groupInfo) { self.groupInfo = nil }
+                GroupInfoScreenView(model: groupInfo, onBack: { self.groupInfo = nil }, onDisband: onBack)
                 #if os(iOS)
                     .toolbar(.hidden, for: .navigationBar)
                     .toolbar(.hidden, for: .tabBar)

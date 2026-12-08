@@ -76,6 +76,17 @@ extension LiveConversationMessaging: GroupManaging {
         }
     }
 
+    /// MSGR-33.4-IOS: `GroupManager.disband` (DELETE, then the documents, then the ONE wipe); a 403 reaches the screen
+    /// as `.notAllowed`, anything else as `.failed`.
+    func disband(conversationID: String) async throws {
+        let record = try group(conversationID)
+        do {
+            try await resolve().manager.disband(groupID: record.id)
+        } catch {
+            throw Self.actionError(error)
+        }
+    }
+
     func memberNames(conversationID: String) async throws -> [String] {
         let snapshot = try resolve().groups.info(conversationID: conversationID, localAci: credential.aci)
         return snapshot.members.filter { !$0.isSelf && $0.role != .pending }.compactMap(\.name)

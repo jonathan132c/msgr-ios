@@ -231,6 +231,15 @@ final class RecordingGroups: GroupManaging, @unchecked Sendable {
         try record("leave \(conversationID)")
     }
 
+    /// MSGR-33.4-IOS: held at `disbandGate` (when set) so a test can watch the progress state, then recorded.
+    var disbandGate: DisbandGate?
+
+    func disband(conversationID: String) async throws {
+        let gate = lock.withLock { disbandGate }
+        await gate?.arrive()
+        try record("disband \(conversationID)")
+    }
+
     func memberNames(conversationID _: String) async throws -> [String] {
         lock.withLock { info.members.filter { !$0.isSelf }.map(\.name) }
     }

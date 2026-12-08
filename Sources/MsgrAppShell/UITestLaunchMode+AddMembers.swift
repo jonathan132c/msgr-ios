@@ -11,7 +11,8 @@
     ///
     /// - `-msgr-ui-test-add-members members|admins`: the group's `addMembers` permission (and seeds the artboard's 1:1
     ///   chats: Mara, Dad, Jonas, Priya — already in the group — Sofia, and a blocked chat that must never show).
-    /// - `-msgr-ui-test-group-role admin|member`: this account's role (default admin).
+    /// - `-msgr-ui-test-group-role admin|member`: this account's role (default admin); MSGR-33.4-IOS: also honoured
+    ///   without `-msgr-ui-test-add-members`, so Group info's admin-only Disband group row can be checked both ways.
     /// - `-msgr-ui-test-add-outcome success|forbidden|offline`: how Add to group ends (default success).
     /// - `-msgr-ui-test-contacts fixture|denied` (MSGR-2.9-IOS's argument): Contacts starts not determined and Continue
     ///   grants the artboard's contacts, or is denied; without it the contacts are already matched.
@@ -48,10 +49,12 @@
             database: LaunchDatabase,
             arguments: [String] = ProcessInfo.processInfo.arguments
         ) -> FixtureGroupManaging {
-            guard let permission = addMembersPermission(arguments: arguments) else { return FixtureGroupManaging() }
             var info = GroupInfoFixture.info
-            info.permissions.addMembers = permission
             info.isAdmin = value(groupRoleArgument, arguments) != "member"
+            guard let permission = addMembersPermission(arguments: arguments) else {
+                return FixtureGroupManaging(info: info)
+            }
+            info.permissions.addMembers = permission
             let contacts: AddMemberContacts = switch value(contactsArgument, arguments) {
             case "fixture": .notDetermined
             case "denied": .denied

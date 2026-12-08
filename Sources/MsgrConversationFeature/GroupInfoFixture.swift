@@ -181,6 +181,9 @@
 
         public func leave(conversationID _: String) {}
 
+        /// MSGR-33.4-IOS: succeeds without a server (the UI-test launch never reaches one).
+        public func disband(conversationID _: String) {}
+
         public func memberNames(conversationID _: String) -> [String] {
             info.members.filter { !$0.isSelf }.map(\.name)
         }

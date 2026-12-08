@@ -2619,3 +2619,61 @@ What only this check shows: the width the real iOS toolbar proposes on a device.
 | Step 3: Cancel dismisses the sheet | |
 | Step 4: Cancel and Find whole on one line at the largest size | |
 | Step 5: New folder sheet's Cancel / Create / Save on one line | |
+
+## MSGR-33.4-IOS — Disband a group across devices
+
+**Status: PENDING.** Live check of an admin disbanding a group from Group info, on a real msgr-server with MSGR-33.1-SERVER's
+`DELETE /v1/groups/{id}`. A blank field means not observed, never passed.
+
+What is automated: `GroupDisbandSendTests` (the real store over the route stub: ONE `DELETE /v1/groups/{id}`, then one
+`groupDisband` per other device as an ordinary 1:1 envelope — the admin's linked device included, the sending device
+never — then the ONE wipe removing the conversation, messages, attachment file and keys; a 403 or a network failure sends
+and deletes nothing; a 404 wipes and sends nothing), `GroupInfoDisbandTests` (the alert's copy, Cancel calling nothing,
+progress, the two failure texts), `GroupEndpointTests` and `GroupInfoUITests` (the row for an admin, none for a member).
+What only this check shows: the relay's answers and the wipe arriving on other real devices.
+
+**Actions**
+
+1. Do steps 1–7 of "MSGR-4.2-IOS — register against a local server" on two simulators, **A** and **B**, both against the
+   same live local server, each registered with its own test number. Optionally link a third device **C** to A's account
+   (Settings › Linked devices, "MSGR-7.3-IOS — link via the desktop-link mock", or a msgr-desktop build).
+2. On **A**: create the group `Disband check` and add **B** (the invite link of "MSGR-6.3-IOS — invite link with
+   approval", Admin approval off, works). Send `before disband` in it from A and from B, and send one photo from B.
+3. On **B**: open the group, tap the header (Group info) and scroll to the bottom.
+4. On **A**: open Group info and scroll to the bottom. Tap **Disband group**.
+5. On **A**: in the alert, tap **Cancel**. Then tap **Disband group** again and tap **Disband**.
+6. Bring **B** (and **C**) to the foreground; wait for its connection (the socket reconnects within a minute).
+7. On **B**: open Group info's bottom again (if B's screen is still open) and look at B's chat list. Read the server's
+   request log and both Xcode consoles.
+8. Repeat steps 2 and 4 with a new group, then stop the server and tap **Disband** in the alert.
+
+**Expected observation**
+
+- Step 3: B (a plain member) sees **Leave group** and NO **Disband group** row.
+- Step 4: A (an admin) sees the destructive **Disband group** row below **Leave group**; the tap raises an alert titled
+  **Disband Disband check?** with the message "This deletes the group and all of its messages and media from every
+  member's devices. This can't be undone." and the buttons **Cancel** and a red **Disband**.
+- Step 5: after Cancel nothing changes and the server log shows no request. After Disband a spinner shows on the row, then
+  A returns to the chat list and the group (its messages and the photo) is gone from A's chat list; no 1:1 chat with B
+  and no message request appears.
+- Step 6/7: B's chat list loses the group — its messages, the photo and any notification of it — with no system row
+  and no new 1:1 chat or message request from A; C (when linked) loses it too. A's device itself received no copy.
+- The server log shows, in order: one `DELETE /v1/groups/<id>` answered 204, then `PUT /v1/messages/<B's aci>` (and
+  `PUT /v1/messages/<A's aci>` only when C is linked), then B's `GET /v1/groups/<id>` answered 404. Neither console nor
+  the log shows the group name, `before disband` or the photo.
+- Step 8: A shows "Couldn't disband the group. Try again." under the screen's content and keeps the group with every
+  message; no `PUT /v1/messages` follows. (A 403 — a non-admin — shows "Only admins can disband this group"; only the
+  automated tests can reach it, since the row is admin-only.)
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS version | |
+| Build (commit SHA) / server commit | |
+| Step 3: no Disband group row for the member | |
+| Step 4: row and exact alert copy for the admin | |
+| Step 5: Cancel sent nothing; Disband returned to the chat list, group gone on A | |
+| Step 6/7: group wiped on B (and C), no 1:1 chat or request | |
+| Server log order: DELETE 204 → PUT /messages → B's GET 404 | |
+| Step 8: offline failure text, nothing deleted | |

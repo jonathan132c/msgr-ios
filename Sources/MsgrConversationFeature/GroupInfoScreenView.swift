@@ -15,6 +15,9 @@ import SwiftUI
 public struct GroupInfoScreenView: View {
     @Bindable private var model: GroupInfoModel
     private let onBack: @MainActor () -> Void
+    /// MSGR-33.4-IOS: called once the group is disbanded and wiped. ConversationView passes its own Back, so the
+    /// wiped group's conversation is popped together with this screen, back to the chat list.
+    private let onDisband: @MainActor () -> Void
     @State private var timer: TimerModel?
     @State private var addMembers: AddMembersModel?
     @State private var permissionPicker: GroupPermissionRow?
@@ -22,9 +25,14 @@ public struct GroupInfoScreenView: View {
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    public init(model: GroupInfoModel, onBack: @escaping @MainActor () -> Void) {
+    public init(
+        model: GroupInfoModel,
+        onBack: @escaping @MainActor () -> Void,
+        onDisband: @escaping @MainActor () -> Void
+    ) {
         self.model = model
         self.onBack = onBack
+        self.onDisband = onDisband
     }
 
     public var body: some View {
@@ -53,6 +61,20 @@ public struct GroupInfoScreenView: View {
             if left {
                 onBack()
             }
+        }
+        .onChange(of: model.didDisband) { _, disbanded in
+            // MSGR-33.4-IOS: the group is wiped; the host pops its conversation too, back to the chat list.
+            if disbanded {
+                onDisband()
+            }
+        }
+        .alert(model.disbandTitle, isPresented: $model.isConfirmingDisband) {
+            Button(GroupInfoPresenter.cancel, role: .cancel) { model.cancelDisband() }
+                .accessibilityIdentifier("msgr-alert-cancel")
+            Button(GroupInfoPresenter.disbandConfirm, role: .destructive) { model.disband() }
+                .accessibilityIdentifier("msgr-alert-disband-group")
+        } message: {
+            Text(GroupInfoPresenter.disbandMessage)
         }
         .sheet(isPresented: $model.isEditing) { GroupEditSheet(model: model) }
         .sheet(isPresented: $model.isShowingInviteLink) { InviteLinkSheet(model: model) }
@@ -173,6 +195,9 @@ public struct GroupInfoScreenView: View {
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .padding(.horizontal, GroupInfoStyle.screenPadding)
         .accessibilityIdentifier("group-leave")
+        if model.canDisband {
+            disbandRow
+        }
     }
 
     private var cardShape: RoundedRectangle {
@@ -267,6 +292,30 @@ extension GroupInfoScreenView {
         }
         .padding(.top, GroupInfoStyle.actionTopPadding)
         .padding(.horizontal, GroupInfoStyle.screenPadding)
+    }
+
+    /// MSGR-33.4-IOS: the admins' destructive Disband group row (below Leave group), a spinner while it runs.
+    private var disbandRow: some View {
+        Button { model.requestDisband() } label: {
+            HStack(spacing: GroupInfoStyle.heroLineGap) {
+                if model.isDisbanding {
+                    ProgressView()
+                        .tint(GroupInfoStyle.leaveForeground)
+                        .accessibilityLabel(GroupInfoPresenter.disbandingLabel)
+                        .accessibilityIdentifier("group-disband-progress")
+                }
+                Text(GroupInfoPresenter.disband)
+                    .font(GroupInfoStyle.strongFont)
+                    .foregroundStyle(GroupInfoStyle.leaveForeground)
+            }
+            .frame(maxWidth: .infinity, minHeight: GroupInfoStyle.leaveHeight)
+            .msgrPressFill(GroupInfoStyle.leaveFill, in: cardShape)
+            .contentShape(cardShape)
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .disabled(model.isDisbanding)
+        .padding(.horizontal, GroupInfoStyle.screenPadding)
+        .accessibilityIdentifier("group-disband")
     }
 
     private func perform(_ identifier: String) {
