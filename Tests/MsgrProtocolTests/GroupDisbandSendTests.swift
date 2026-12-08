@@ -277,3 +277,45 @@ final class GroupDisbandSendTests: XCTestCase {
         XCTAssertNil(scene.files.requestsAtWipe, "the wipe ran", line: line)
     }
 }
+
+extension GroupDisbandSendTests {
+    /// MSGR-11.232-IOS (nit 2): the own-device copy runs alongside the member fan-out, never behind it — with Bob's
+    /// copy parked on the relay, Alice's own PUT still arrives; the order invariants above hold once both answer.
+    func testTheOwnCopyIsNotSerializedBehindTheFanOut() async throws {
+        let scene = try await scene()
+        let alice = scene.alice
+        let toBob = alice.putMessages(to: scene.group.bob.party.aci)
+        let toOwn = alice.putMessages(to: alice.aci)
+        let bobParked = expectation(description: "Bob's groupDisband PUT is parked at the relay")
+        let ownArrived = expectation(description: "the own-device PUT arrived while Bob's copy is parked")
+        alice.server.hold(toBob) { bobParked.fulfill() }
+        // The own PUT is held only to signal its arrival, then answered at once — so a serialized send (the own copy
+        // starting after Bob's answer) still finishes once Bob is released, and this case fails instead of hanging.
+        let server = alice.server
+        server.hold(toOwn) {
+            ownArrived.fulfill()
+            server.release(toOwn)
+        }
+        let manager = scene.manager
+        let groupID = scene.group.id
+        let disband = Task { try await manager.disband(groupID: groupID) }
+
+        await fulfillment(of: [bobParked], timeout: 10)
+        await fulfillment(of: [ownArrived], timeout: 10)
+        XCTAssertNil(scene.files.requestsAtWipe, "the wipe ran while a copy was still in flight")
+        alice.server.release(toBob)
+        try await disband.value
+
+        let routes = scene.routesSince
+        let deleteIndex = try XCTUnwrap(routes.firstIndex(of: scene.deleteRoute))
+        for route in [toBob, toOwn] {
+            let puts = routes.indices.filter { routes[$0] == route }
+            XCTAssertEqual(puts.count, 1, "expected one \(route)")
+            XCTAssertTrue(puts.allSatisfy { $0 > deleteIndex }, "a groupDisband left before the DELETE answered")
+        }
+        XCTAssertEqual(scene.files.requestsAtWipe, alice.server.requests.count, "the wipe ran before the last send")
+        let own = try XCTUnwrap(alice.batches(to: alice.aci).last)
+        XCTAssertEqual(own.messages.map(\.destinationDeviceId), [2], "the sending device was addressed")
+        XCTAssertNil(try scene.group.alice.groups.group(id: scene.group.id), "the group was kept")
+    }
+}

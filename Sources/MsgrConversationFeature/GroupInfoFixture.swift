@@ -133,10 +133,18 @@
         var addedIDs: Set<String> = []
         /// What Find contacts' Continue granted.
         var grantedContacts: AddMemberContacts?
+        /// MSGR-11.232-IOS: how long `disband` stays in flight (nil = it returns at once), so a UI test can act on the
+        /// screen while the disband runs.
+        let disbandHold: Duration?
 
-        public init(info: GroupInfo = GroupInfoFixture.info, addMembers: AddMembersFixture = AddMembersFixture()) {
+        public init(
+            info: GroupInfo = GroupInfoFixture.info,
+            addMembers: AddMembersFixture = AddMembersFixture(),
+            disbandHold: Duration? = nil
+        ) {
             self.info = info
             addFixture = addMembers
+            self.disbandHold = disbandHold
         }
 
         public func groupInfo(conversationID _: String) async throws -> GroupInfo {
@@ -181,8 +189,12 @@
 
         public func leave(conversationID _: String) {}
 
-        /// MSGR-33.4-IOS: succeeds without a server (the UI-test launch never reaches one).
-        public func disband(conversationID _: String) {}
+        /// MSGR-33.4-IOS: succeeds without a server (the UI-test launch never reaches one), after `disbandHold` if set.
+        public func disband(conversationID _: String) async {
+            if let disbandHold {
+                try? await Task.sleep(for: disbandHold)
+            }
+        }
 
         public func memberNames(conversationID _: String) -> [String] {
             info.members.filter { !$0.isSelf }.map(\.name)

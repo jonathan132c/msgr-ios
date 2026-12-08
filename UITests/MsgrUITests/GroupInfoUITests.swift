@@ -158,6 +158,43 @@ final class GroupInfoUITests: XCTestCase {
         )
     }
 
+    /// MSGR-11.232-IOS (nit 1): while a disband runs, Back and Leave group are disabled, so the screen cannot be left
+    /// mid-disband and the pop to the chat list it ends with is never lost. The fixture's disband is held in flight
+    /// (`-msgr-ui-test-group-disband-hold`); its spinner is the signal that it runs.
+    @MainActor
+    func testBackIsDisabledWhileADisbandRunsAndThePopStillHappens() {
+        let hold: TimeInterval = 10
+        let app = Self.openGroupInfo(
+            extra: ["-msgr-ui-test-group-role", "admin", "-msgr-ui-test-group-disband-hold", "\(Int(hold))"]
+        )
+
+        let disband = app.buttons["group-disband"]
+        XCTAssertTrue(disband.waitForExistence(timeout: UIWait.standard), "an admin sees no Disband group row")
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0 ..< 3 where disband.frame.midY > scroll.frame.maxY - 34 {
+            scroll.swipeUp()
+        }
+        disband.tap()
+        let alert = app.alerts["Disband Tenants Union?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: UIWait.standard), "no Disband confirmation")
+        alert.buttons["Disband"].tap()
+        let progress = Self.element("group-disband-progress", in: app)
+        XCTAssertTrue(progress.waitForExistence(timeout: UIWait.standard), "the disband never showed progress")
+
+        let back = app.buttons["group-back"]
+        XCTAssertFalse(back.isEnabled, "Back is enabled while the disband runs")
+        XCTAssertFalse(app.buttons["group-leave"].isEnabled, "Leave group is enabled while the disband runs")
+        back.tap()
+        XCTAssertTrue(progress.exists, "the disband ended before Back was tried; raise the hold")
+        XCTAssertTrue(Self.element("group-name", in: app).exists, "Back left Group info mid-disband")
+
+        XCTAssertTrue(
+            app.buttons["chat-row-tenants-union-group"].waitForExistence(timeout: hold + UIWait.standard),
+            "the finished disband did not return to the chat list"
+        )
+        XCTAssertFalse(Self.element("group-name", in: app).exists, "Group info is still on screen")
+    }
+
     @MainActor
     private static func openGroupInfo(extra: [String] = []) -> XCUIApplication {
         let app = MsgrLaunch.app(

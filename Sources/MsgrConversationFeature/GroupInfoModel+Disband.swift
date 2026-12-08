@@ -4,7 +4,8 @@ import Foundation
 /// calls nothing; Disband shows progress while the seam deletes the group, sends the documents and wipes it, then
 /// `didDisband` returns the screen to the chat list. A failure keeps the group and shows the disband-specific text
 /// (`GroupInfoPresenter.disbandFailureText`: a 403 "Only admins can disband this group", anything else "Couldn't
-/// disband the group. Try again."). Only an admin can start it, and only one runs at a time.
+/// disband the group. Try again."). Only an admin can start it, and only one runs at a time; while it runs the screen's
+/// Back and Leave group are disabled (MSGR-11.232-IOS).
 public extension GroupInfoModel {
     /// The alert's title, "Disband Tenants Union?".
     var disbandTitle: String {
@@ -36,6 +37,11 @@ public extension GroupInfoModel {
         failureText = nil
         let groups = groups
         let id = conversationID
+        // MSGR-11.232-IOS review nit: if the screen were left mid-disband, this weak `self` would be gone and the pop
+        // (`didDisband`) lost. Addressed by disabling Back and Leave group while `isDisbanding` (GroupInfoScreenView),
+        // so it cannot be left. The other suggested fix, a pop that outlives this model, is declined: the conversation
+        // builds a NEW GroupInfoModel per push, so nothing could read a flag kept here, and routing the pop through
+        // the shell would change behaviour beyond the nit.
         return Task { [weak self] in
             do {
                 try await groups.disband(conversationID: id)
