@@ -147,6 +147,36 @@ final class GroupSentSyncSendTests: XCTestCase {
         XCTAssertEqual(files.compactMap { $0["attachmentId"] as? String }, [attachmentID])
     }
 
+    /// MSGR-11.229-IOS: a VIEW-ONCE group attachment is still sent to the group, but no own-device copy follows — the
+    /// copy would hand the account's other devices the per-file key of a photo meant to be opened once, by the
+    /// recipient only. Before the fix `sendGroupAttachment` synced every attachment, so one sync batch went out.
+    func testAViewOnceGroupAttachmentSendsNoSentSync() async throws {
+        let root = try XCTUnwrap(directory)
+        let scene = try await scene()
+        let group = scene.group
+        let alice = group.alice.party
+        let source = try OutgoingAttachmentSource(
+            content: .data(AttachmentFixture.photo()), contentType: "image/jpeg", fileName: "IMG_0043.HEIC",
+            durationMs: nil, viewOnce: true
+        )
+        let attachmentID = UUID().uuidString.lowercased()
+        let prepared = try MessageSender.prepare(source)
+        AttachmentFixture.scriptUpload(
+            alice, id: attachmentID, contentLength: AttachmentLimits.sealedSize(plaintextCount: prepared.size)
+        )
+        let sender = AttachmentFixture.sender(for: alice, root: root)
+
+        let id = try await sender.sendGroupAttachment(
+            conversationID: scene.conversationID, source: source, groups: group.alice.groups
+        )
+
+        XCTAssertFalse(id.isEmpty, "the accepted view-once send returns its message id")
+        XCTAssertEqual(alice.server.requests(group.putGroupMessages).count, 1, "the group batch went once")
+        XCTAssertTrue(
+            try alice.batches(to: alice.aci).isEmpty, "a view-once attachment's key was copied to the own devices"
+        )
+    }
+
     /// Best effort: the relay refusing the own-aci batch twice (the one retry spent) never fails the group send.
     func testARefusedSyncNeverFailsTheGroupSend() async throws {
         let scene = try await scene(ownBatch: .json(410, #"{"staleDevices":[2]}"#))

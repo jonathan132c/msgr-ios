@@ -11,7 +11,8 @@ import MsgrStorage
 /// (docs/content-schema.md "Group messages"), group-encrypted once through `submitGroup` (`.distribute`, one
 /// `PUT /groups/{id}/messages` of `ciphertext` items, one 409 / 410 retry); then `sent`. A failure after the row was
 /// stored leaves it pending. No 1:1 envelope carries the attachment, and nothing logs. MSGR-6.19-IOS: once `sent`, the
-/// account's other devices get their best-effort `groupSentSync` copy (MessageSender+GroupSync.swift).
+/// account's other devices get their best-effort `groupSentSync` copy (MessageSender+GroupSync.swift) — except for a
+/// view-once attachment, whose key never goes to the own devices (MSGR-11.229-IOS).
 public extension MessageSender {
     @discardableResult
     func sendGroupAttachment(
@@ -33,7 +34,7 @@ public extension MessageSender {
             stored.document, timestamp: stored.timestamp, record: record, groups: groups, keys: .distribute
         )
         try storage { try messages.markSent(messageID: stored.messageID) }
-        // MSGR-6.19-IOS: the own other devices' copy, best effort (MessageSender+GroupSync.swift).
+        // MSGR-6.19-IOS: the own other devices' copy, best effort; skipped for view-once (MSGR-11.229-IOS).
         await syncGroupSent(stored.document, groupID: record.id, timestamp: stored.timestamp)
         return stored.messageID
     }
