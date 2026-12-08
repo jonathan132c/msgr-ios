@@ -119,6 +119,9 @@ struct CameraEditedPhoto: View {
         let editing = model.isActive(.cropRotate)
         let key = RenderKey(turns: model.editList.quarterTurns, crop: editing ? nil : model.editList.crop)
         // Until the new render lands, the previous one (or the decode) stays up, never a blank frame.
+        // MSGR-11.236-IOS: deliberately NOT gated on `rendered?.key == key` — that would flash the unedited decode
+        // on every rotate or ratio tap while the next render is in flight. Staleness is stopped where `rendered` is
+        // assigned (`.task(id:)` below), so it is only ever the current key's render or the one it replaces.
         let shown = key.isIdentity ? image : rendered?.image ?? image
         GeometryReader { proxy in
             let picture = CGSize(width: shown.width, height: shown.height)
@@ -133,7 +136,9 @@ struct CameraEditedPhoto: View {
             .gesture(freeCropDrag(fitted: fitted), including: editing ? .all : .subviews)
         }
         .task(id: key) {
-            rendered = await Self.render(image, key: key)
+            // A superseded (cancelled) render, or one for another key, is never applied, nor does it blank the frame.
+            guard let next = await Self.render(image, key: key), !Task.isCancelled, next.key == key else { return }
+            rendered = next
         }
     }
 
@@ -190,20 +195,41 @@ struct CameraEditedPhoto: View {
         }
     }
 
-    private struct Rendered: @unchecked Sendable {
+    struct Rendered: @unchecked Sendable {
         let key: RenderKey
         let image: CGImage
     }
 
-    /// Renders `image` for `key` off the main actor; the display decode itself when nothing changes it.
-    private static func render(_ image: CGImage, key: RenderKey) async -> Rendered? {
+    /// Renders `image` for `key` off the main actor; the display decode itself when nothing changes it, or when the
+    /// flatten fails. `renderer` is the production `CameraEditFlattener.render` (the one Send flattens with); tests
+    /// inject another to order a render against its cancellation.
+    ///
+    /// MSGR-11.236-IOS: cancelling the calling task (`.task(id:)` does when the key changes) reaches the detached
+    /// render, so one that has not started is skipped, and a superseded render is never handed back (nil). A render
+    /// that has already started still runs to its end, because the flattener is synchronous CoreGraphics; only its
+    /// result is dropped.
+    static func render(
+        _ image: CGImage,
+        key: RenderKey,
+        renderer: @escaping @Sendable (CGImage, CameraEditList) throws -> CGImage = { image, edits in
+            try CameraEditFlattener.render(image, edits: edits)
+        }
+    ) async -> Rendered? {
         let source = Rendered(key: key, image: image)
         let list = CameraEditList(quarterTurns: key.turns, crop: key.crop ?? .original)
-        return await Task.detached {
-            guard !list.isIdentity, let drawn = try? CameraEditFlattener.render(source.image, edits: list) else {
+        let work = Task.detached { () -> Rendered? in
+            guard !Task.isCancelled else { return nil }
+            guard !list.isIdentity, let drawn = try? renderer(source.image, list) else {
                 return source
             }
             return Rendered(key: source.key, image: drawn)
-        }.value
+        }
+        let result = await withTaskCancellationHandler {
+            await work.value
+        } onCancel: {
+            work.cancel()
+        }
+        guard !Task.isCancelled else { return nil }
+        return result
     }
 }
