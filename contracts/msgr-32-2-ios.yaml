@@ -1,0 +1,81 @@
+# MSGR-32.2-IOS: the iPad's new-device side of the device-linking contract (docs/provisioning.md "New device").
+# It exposes nothing; it CONSUMES three records MSGR-7.2-ANDROID publishes (the iOS phone, MSGR-7.3-IOS, produces the
+# same bytes). Each field below is decoded by this production code, strictly (an unknown or missing key refuses):
+#   link-qr                 address -> MsgrAPI ProvisioningSocket.decodeAddress (the socket's first frame, 22 base64url)
+#                           key     -> MsgrProtocol ProvisioningCode.qrText (LinkingQRPayload.text: unpadded base64url
+#                                      of the 33-byte 0x05 key; the phone parses it back with LinkingQRPayload)
+#   provisioning-put        ephemeralPublicKey, nonce, ciphertext -> MsgrAPI ProvisioningSocket.decodeEnvelope
+#                                      (exact keys, canonical padded base64), then ProvisioningEnvelope.decrypt
+#                                      (33 bytes / 0x05 checked first; X25519 + HKDF msgr-provisioning + AES-256-GCM)
+#   provisioning-plaintext  v, aci, identityKeyPair, linkCode, profileKey (optional, never null)
+#                                   -> MsgrProtocol ProvisioningPlaintextValidator.validate
+# contract_gate.py checks a consumer only when its PRODUCER is gated against a store holding this record, so
+# scripts/device_link_contract_receipts.py gates MSGR-7.2-ANDROID on isolated store copies (compatible pairs,
+# deliberate wire-name breaks, a --publish rehearsal) into docs/evidence/msgr-32-2-ios/contract-receipts.json, pinned by
+# Tests/MsgrProtocolTests/DeviceLinkContractReceiptsTests.swift. Every field is pinned on the production path by
+# NewDeviceProvisionerTests and DeviceLinkRouteTests.
+key: MSGR-32.2-IOS
+exposes: []
+dependsOn:
+- name: link-qr
+  requires:
+    fields:
+    - address
+    - key
+    wire:
+      address:
+        name: address
+        nullable: false
+        optional: false
+      key:
+        name: key
+        nullable: false
+        optional: false
+- name: provisioning-put
+  requires:
+    fields:
+    - ephemeralPublicKey
+    - nonce
+    - ciphertext
+    wire:
+      ephemeralPublicKey:
+        name: ephemeralPublicKey
+        nullable: false
+        optional: false
+      nonce:
+        name: nonce
+        nullable: false
+        optional: false
+      ciphertext:
+        name: ciphertext
+        nullable: false
+        optional: false
+- name: provisioning-plaintext
+  requires:
+    fields:
+    - v
+    - aci
+    - identityKeyPair
+    - linkCode
+    - profileKey
+    wire:
+      v:
+        name: v
+        nullable: false
+        optional: false
+      aci:
+        name: aci
+        nullable: false
+        optional: false
+      identityKeyPair:
+        name: identityKeyPair
+        nullable: false
+        optional: false
+      linkCode:
+        name: linkCode
+        nullable: false
+        optional: false
+      profileKey:
+        name: profileKey
+        nullable: false
+        optional: true

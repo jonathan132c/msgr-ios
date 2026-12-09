@@ -78,6 +78,29 @@ public final class ProfileStore: Sendable {
         }
     }
 
+    /// A linked device adopts the phone's profile key (MSGR-32.2-IOS): `key` (exactly 32 bytes, else
+    /// `.couldNotGenerateKey` and nothing written) becomes `local_profile.profile_key`, inserted or replacing a stale
+    /// one, so `ensureLocalProfileKey` later finds it and never mints a divergent key. Written only after the server
+    /// accepted the link and before the credential commit.
+    public func adoptLinkedProfileKey(_ key: Data) throws(MsgrStorageError) {
+        guard key.count == PeerProfileStore.keyLength else { throw .couldNotGenerateKey }
+        try write { db in
+            try db.execute(
+                sql: """
+                INSERT INTO local_profile (id, profile_key) VALUES (1, ?)
+                ON CONFLICT(id) DO UPDATE SET profile_key = excluded.profile_key
+                """,
+                arguments: [key]
+            )
+        }
+    }
+
+    /// Rolls back `adoptLinkedProfileKey` when the linked credential could not be committed (MSGR-32.2-IOS): the
+    /// `local_profile` row is removed, so the failed link leaves no partial store.
+    public func clearLinkedProfileKey() throws(MsgrStorageError) {
+        try write { db in try db.execute(sql: "DELETE FROM local_profile WHERE id = 1") }
+    }
+
     /// The account's profile key, or nil before `ensureLocalProfileKey` ran.
     public func localProfileKey() throws(MsgrStorageError) -> Data? {
         try read { db in try Data.fetchOne(db, sql: "SELECT profile_key FROM local_profile WHERE id = 1") }

@@ -335,6 +335,31 @@
     },
     {
       "paths": [
+        "Sources/MsgrAppShell/AccountMode.swift",
+        "Sources/MsgrAppShell/Registration/DeviceLink*.swift",
+        "Sources/MsgrAppShell/DeviceLinkWiring.swift",
+        "Sources/MsgrAppShell/ShellView+AccountMode.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+DeviceLink.swift",
+        "Sources/MsgrAppShell/OnboardingWiring.swift",
+        "Sources/MsgrDesign/Tokens+DeviceLink.swift",
+        "Sources/MsgrAPI/ProvisioningSocket.swift",
+        "Sources/MsgrAPI/MsgrClient+Devices.swift",
+        "Sources/MsgrAPI/MsgrClient.swift",
+        "Sources/MsgrAPI/WireTypes+Devices.swift",
+        "Sources/MsgrProtocol/ProvisioningEnvelope*.swift",
+        "Sources/MsgrStorage/ProfileStore.swift",
+        "UITests/MsgrUITests/RegistrationUITests.swift",
+        "UITests/MsgrUITests/IPadLinkUITests.swift"
+      ],
+      "tests": [
+        "MsgrUITests/RegistrationUITests",
+        "MsgrUITests/RegistrationRestoreUITests",
+        "MsgrUITests/LinkedDevicesUITests",
+        "MsgrUITests/IPadLinkUITests"
+      ]
+    },
+    {
+      "paths": [
         "Sources/MsgrRegistration/**"
       ],
       "tests": [
@@ -461,6 +486,8 @@
     "scripts/log-volume-evidence.sh",
     "scripts/log_volume_evidence.py",
     "scripts/appearance-evidence.sh",
+    "scripts/device_link_contract_receipts.py",
+    "scripts/device-link-red-proof.sh",
     ".gitignore",
     ".github/testflight/test_*.py"
   ],

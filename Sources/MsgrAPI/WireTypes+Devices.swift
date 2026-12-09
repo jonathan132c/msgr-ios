@@ -55,3 +55,46 @@ public struct ProvisioningEnvelopeBody: Codable, Equatable, Sendable {
         self.ciphertext = ciphertext
     }
 }
+
+/// `PUT /devices/link` request (MSGR-32.2-IOS, the new device's side of MSGR-7.1-SERVER): the one-time link code the
+/// phone sealed into the provisioning envelope, this device's registration id and its own name / password. Field names
+/// mirror `POST /registration` and the server's `LinkBody` exactly. `description` is redacted: the code and the
+/// password are secrets.
+public struct LinkDeviceRequest: Codable, Equatable, Sendable, CustomStringConvertible {
+    /// This device's name (the `DeviceNameCipher` envelope) and password.
+    public struct Device: Codable, Equatable, Sendable {
+        public let name: String
+        public let password: String
+
+        public init(name: String, password: String) {
+            self.name = name
+            self.password = password
+        }
+    }
+
+    public let linkCode: String
+    public let registrationId: Int
+    public let device: Device
+
+    public init(linkCode: String, registrationId: Int, device: Device) {
+        self.linkCode = linkCode
+        self.registrationId = registrationId
+        self.device = device
+    }
+
+    public var description: String {
+        "LinkDeviceRequest(<redacted>)"
+    }
+}
+
+/// `PUT /devices/link` 200 response: the account the code belonged to and the device id the server assigned (2-5; the
+/// primary is 1). The caller validates both before storing anything.
+public struct LinkDeviceResponse: Codable, Equatable, Sendable {
+    public let aci: String
+    public let deviceId: Int
+
+    public init(aci: String, deviceId: Int) {
+        self.aci = aci
+        self.deviceId = deviceId
+    }
+}

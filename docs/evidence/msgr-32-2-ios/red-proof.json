@@ -1,0 +1,164 @@
+{
+  "ticket": "MSGR-32.2-IOS",
+  "generatedBy": "scripts/device-link-red-proof.sh",
+  "generator": {
+    "sha256": "8d526a6c47b926cbed462e7ae01bfa5a25db66066b95f12e8d864c937106dfed"
+  },
+  "sources": [
+    {
+      "file": "Sources/MsgrAppShell/ShellView+AccountMode.swift",
+      "sha256": "9a76f164860cdad0285bfd4df4e74381cdfc0bb15baebc155c1a668d00ab5d97"
+    },
+    {
+      "file": "Sources/MsgrAppShell/SidebarStyle.swift",
+      "sha256": "f8abcf0c3c1e703245880f8364dede81ed0a612000c406806939ef261f602a38"
+    },
+    {
+      "file": "Sources/MsgrProtocol/ProvisioningEnvelope+NewDevice.swift",
+      "sha256": "e6649599222f78aa236fc68c2b33edea7df822b59681c66b77166a86cba6c35f"
+    },
+    {
+      "file": "Sources/MsgrProtocol/ProvisioningEnvelope.swift",
+      "sha256": "2974edd47206520d34bbd50cb49c2517b4dc8536b1dbb1120cca0fddcd53ae98"
+    },
+    {
+      "file": "Sources/MsgrRegistration/DeviceLinkExchange.swift",
+      "sha256": "1ac95ded4c2461a8e0f2c478f83dec953b50a0af647b7c717ffb0dddb08fe3e8"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": ".pad routed to registration",
+      "file": "Sources/MsgrAppShell/ShellView+AccountMode.swift",
+      "suite": "MsgrAppShellTests.AccountModeTests",
+      "exit": 1,
+      "failedTests": [
+        "testAnIPadLinksAndAPhoneRegisters"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "aci comparison removed",
+      "file": "Sources/MsgrRegistration/DeviceLinkExchange.swift",
+      "suite": "MsgrAppShellTests.DeviceLinkFlowTests",
+      "exit": 1,
+      "failedTests": [
+        "testAnAnswerForAnotherAccountFailsAndTheKeychainHoldsNoLinkedCredential"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "expiry check removed",
+      "file": "Sources/MsgrProtocol/ProvisioningEnvelope+NewDevice.swift",
+      "suite": "MsgrProtocolTests.NewDeviceProvisionerTests",
+      "exit": 1,
+      "failedTests": [
+        "testAnExpiredAddressIsRefused"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "consumed flag removed",
+      "file": "Sources/MsgrProtocol/ProvisioningEnvelope+NewDevice.swift",
+      "suite": "MsgrProtocolTests.NewDeviceProvisionerTests",
+      "exit": 1,
+      "failedTests": [
+        "testAReplayedEnvelopeIsRefusedAfterTheFirstDelivery"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "address check removed",
+      "file": "Sources/MsgrProtocol/ProvisioningEnvelope+NewDevice.swift",
+      "suite": "MsgrProtocolTests.NewDeviceProvisionerTests",
+      "exit": 1,
+      "failedTests": [
+        "testANewCodeRefusesTheOldAddressAndTheOldKey"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "profile key written before the PUT",
+      "file": "Sources/MsgrRegistration/DeviceLinkExchange.swift",
+      "suite": "MsgrAppShellTests.DeviceLinkFlowTests",
+      "exit": 1,
+      "failedTests": [
+        "testAnAnswerForAnotherAccountFailsAndTheKeychainHoldsNoLinkedCredential",
+        "testDeviceOneIsRefusedWithNothingStored",
+        "testTheDeviceLimitShowsItsCopyAndLeavesNoPartialStore"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "0x05 / 33-byte key check removed",
+      "file": "Sources/MsgrProtocol/ProvisioningEnvelope.swift",
+      "suite": "MsgrProtocolTests.NewDeviceProvisionerTests",
+      "exit": 1,
+      "failedTests": [
+        "testAKeyThatDoesNotStartWith0x05IsRefused",
+        "testAKeyThatIsNot33BytesIsRefused"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "deviceId >= 2 check removed",
+      "file": "Sources/MsgrRegistration/DeviceLinkExchange.swift",
+      "suite": "MsgrRegistrationTests.DeviceLinkExchangeTests",
+      "exit": 1,
+      "failedTests": [
+        "testDeviceOneIsNotALinkedDevice"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "footer shown on .phone",
+      "file": "Sources/MsgrAppShell/SidebarStyle.swift",
+      "suite": "MsgrAppShellTests.AccountModeTests",
+      "exit": 1,
+      "failedTests": [
+        "testOnlyAnIPadDrawsTheLinkedDeviceFooter"
+      ],
+      "expected": "red",
+      "holds": true
+    }
+  ],
+  "realTree": [
+    {
+      "suite": "MsgrAppShellTests.AccountModeTests",
+      "exit": 0,
+      "passed": 4,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrAppShellTests.DeviceLinkFlowTests",
+      "exit": 0,
+      "passed": 4,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrProtocolTests.NewDeviceProvisionerTests",
+      "exit": 0,
+      "passed": 11,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrRegistrationTests.DeviceLinkExchangeTests",
+      "exit": 0,
+      "passed": 9,
+      "expected": "green",
+      "holds": true
+    }
+  ],
+  "allHold": true
+}

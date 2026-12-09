@@ -143,9 +143,10 @@ uitest-run:
 ui-full:
 	@$(MAKE) --no-print-directory uitest UI_TEST_MODE=full
 
-# MSGR-32.1-IOS: the iPad UI pass — IPadShellUITests on IPAD_SIMULATOR / IPAD_IOS_VERSION from the products
-# `uitest-build` built, through `uitest-run` (the same runner, flags and DESTINATION scheme as the iPhone pass). Its own
-# policy (scripts/ci/ui-policy-ipad.json, narrow mode) only ever selects IPadShellUITests, its own receipt and result
+# MSGR-32.1-IOS: the iPad UI pass — IPadShellUITests (and MSGR-32.2-IOS's IPadLinkUITests) on IPAD_SIMULATOR /
+# IPAD_IOS_VERSION from the products `uitest-build` built, through `uitest-run` (the same runner, flags and DESTINATION
+# scheme as the iPhone pass). Its own policy (scripts/ci/ui-policy-ipad.json, narrow mode) only ever selects those
+# iPad suites, its own receipt and result
 # bundle leave the iPhone pass's alone. The iPhone pass is unchanged.
 uitest-ipad:
 	rm -rf '$(IPAD_UITEST_RESULT)'
