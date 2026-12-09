@@ -101,7 +101,8 @@ final class CameraSendDrawRoundTripTests: XCTestCase {
         ) { credential }
         let captures = CameraCaptureStore(base: rose.fixture.directory.appendingPathComponent("camera"))
         let review = try CameraSendModel(
-            capture: captures.write(photo), seams: seams, store: captures, onBack: {}, onClose: {}, onSend: {}
+            destination: .chatList, capture: captures.write(photo), seams: seams, store: captures,
+            onBack: {}, onClose: {}, onSend: {}
         )
         await review.start()
         try review.toggle(XCTUnwrap(review.recipients.first { $0.id == chat }))
