@@ -6,7 +6,6 @@ import MsgrAPI
 @testable import MsgrCameraFeature
 @testable import MsgrProtocol
 @testable import MsgrStorage
-import UniformTypeIdentifiers
 import XCTest
 
 /// MSGR-31.16-IOS AC3, end to end over the production pieces: Rose crops a photo to Square and turns it once in the
@@ -27,7 +26,7 @@ final class CameraSendEditRoundTripTests: XCTestCase {
         defer { mara.remove() }
         let maraStore = MsgrSignalProtocolStore(database: mara.database, keychain: mara.keychain)
         try await CameraSendRoundTrip.serveKeys(of: mara, store: maraStore, on: rose.fixture.server)
-        let photo = try Self.photoWithMetadata()
+        let photo = try CameraEditPhotoFixture.photoWithMetadata()
 
         let objectID = try await send(photo, from: rose, to: mara)
 
@@ -57,7 +56,10 @@ final class CameraSendEditRoundTripTests: XCTestCase {
         let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
         XCTAssertEqual(image.width, 80)
         XCTAssertEqual(image.height, 80, "the sent photo is not square")
-        XCTAssertEqual(try Self.corners(of: image), ["blue", "red", "green", "yellow"], "the sent photo is not turned")
+        XCTAssertEqual(
+            try CameraEditPhotoFixture.corners(of: image), ["blue", "red", "green", "yellow"],
+            "the sent photo is not turned"
+        )
         let properties = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
         XCTAssertNil(properties[kCGImagePropertyGPSDictionary], "GPS survived the edited send")
         XCTAssertNil(properties[kCGImagePropertyExifDictionary], "EXIF survived the edited send")
@@ -96,67 +98,5 @@ final class CameraSendEditRoundTripTests: XCTestCase {
         review.send()
         await review.sendTask?.value
         return objectID
-    }
-
-    /// A 120 × 80 JPEG of four solid quadrants (top-left red, top-right green, bottom-left blue, bottom-right yellow)
-    /// carrying GPS, EXIF and TIFF metadata, so the no-metadata assertions cannot pass vacuously.
-    private static func photoWithMetadata() throws -> Data {
-        let context = try XCTUnwrap(CGContext(
-            data: nil, width: 120, height: 80, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ))
-        // CoreGraphics' origin is bottom-left: the top half is y ≥ 40.
-        let quadrants: [(CGRect, [CGFloat])] = [
-            (CGRect(x: 0, y: 40, width: 60, height: 40), [1, 0, 0]),
-            (CGRect(x: 60, y: 40, width: 60, height: 40), [0, 1, 0]),
-            (CGRect(x: 0, y: 0, width: 60, height: 40), [0, 0, 1]),
-            (CGRect(x: 60, y: 0, width: 60, height: 40), [1, 1, 0]),
-        ]
-        for (rect, color) in quadrants {
-            context.setFillColor(red: color[0], green: color[1], blue: color[2], alpha: 1)
-            context.fill(rect)
-        }
-        let properties: [CFString: Any] = [
-            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 52.5, kCGImagePropertyGPSLatitudeRef: "N"],
-            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2026:01:02 03:04:05"],
-            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFModel: "Test Phone"],
-        ]
-        let output = NSMutableData()
-        let destination = try XCTUnwrap(
-            CGImageDestinationCreateWithData(output as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil)
-        )
-        try CGImageDestinationAddImage(destination, XCTUnwrap(context.makeImage()), properties as CFDictionary)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
-        let data = output as Data
-        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
-        let before = try XCTUnwrap(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
-        XCTAssertNotNil(before[kCGImagePropertyGPSDictionary], "the fixture must carry GPS, or this passes vacuously")
-        XCTAssertNotNil(before[kCGImagePropertyTIFFDictionary], "the fixture must carry TIFF")
-        return data
-    }
-
-    /// The quadrant colour 4 px inside each corner: top-left, top-right, bottom-right, bottom-left.
-    private static func corners(of image: CGImage) throws -> [String] {
-        let width = image.width
-        let height = image.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        pixels.withUnsafeMutableBytes { buffer in
-            CGContext(
-                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-            )?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        }
-        let points = [(4, 4), (width - 5, 4), (width - 5, height - 5), (4, height - 5)]
-        return points.map { x, y in
-            let index = (y * width + x) * 4
-            let rgb = [pixels[index], pixels[index + 1], pixels[index + 2]].map { $0 > 128 }
-            switch rgb {
-            case [true, false, false]: return "red"
-            case [false, true, false]: return "green"
-            case [false, false, true]: return "blue"
-            case [true, true, false]: return "yellow"
-            default: return "other"
-            }
-        }
     }
 }

@@ -49,3 +49,42 @@ public extension MsgrColor {
     /// The status line's recording dot (`background: var(--warn-1)`).
     static let cameraRecordingDot = MsgrColor.warn1
 }
+
+/// The review's Draw pen inks (MSGR-31.17-IOS, design/msgr/CameraSend.dc.html): white and the palette's `--ink-blue`,
+/// `--ink-purple`, `--warn-1` and `--tint-green`. The camera is a dark stage in both appearances, so each ink is the
+/// artboard's dark `:root` value, ONE sRGB hex, never re-resolved by the appearance. `cgColor` spells the same hex as
+/// raw sRGB components, so the off-main flattener draws a stroke without ever resolving a SwiftUI colour.
+public enum MsgrCameraPenInk: String, CaseIterable, Sendable {
+    case white
+    case inkBlue
+    case inkPurple
+    case warn1
+    case tintGreen
+
+    /// The ink's `0xRRGGBB` (white `#FFFFFF`, `--ink-blue` `#9BD3F5`, `--ink-purple` `#D8B4F5`, `--warn-1` `#DE2D35` —
+    /// `MsgrColor.warn1`'s value — and `--tint-green` `#2B3A1C`).
+    public var hex: UInt32 {
+        switch self {
+        case .white: 0xFFFFFF
+        case .inkBlue: 0x9BD3F5
+        case .inkPurple: 0xD8B4F5
+        case .warn1: 0xDE2D35
+        case .tintGreen: 0x2B3A1C
+        }
+    }
+
+    /// The ink as a SwiftUI colour (the review's swatches and live stroke).
+    public var color: Color {
+        Color(hex: hex)
+    }
+
+    /// The ink as an sRGB CoreGraphics colour (the flattener's stroke), the same hex as `color`.
+    public var cgColor: CGColor {
+        CGColor(
+            srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}
