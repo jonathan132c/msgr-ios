@@ -51,6 +51,11 @@ struct DeviceLinkView: View {
         .accessibilityIdentifier("device-link-screen")
         .msgrSensitiveScreen(.deviceLinking)
         .onDisappear { model.stop() }
+        .onChange(of: DeviceLinkPresenter.failureLine(model.state)) { previous, current in
+            if let announcement = RegistrationAnnouncement.failure(previous: previous, current: current) {
+                AccessibilityNotification.Announcement(announcement).post()
+            }
+        }
     }
 
     @ViewBuilder
@@ -100,7 +105,7 @@ struct DeviceLinkView: View {
             Text(String(number))
                 .font(DeviceLinkStyle.stepBadgeFont)
                 .foregroundStyle(DeviceLinkStyle.stepBadgeInk)
-                .frame(width: DeviceLinkStyle.stepBadgeSize, height: DeviceLinkStyle.stepBadgeSize)
+                .frame(minWidth: DeviceLinkStyle.stepBadgeSize, minHeight: DeviceLinkStyle.stepBadgeSize)
                 .background(DeviceLinkStyle.stepBadgeFill, in: DeviceLinkStyle.stepBadgeShape)
                 .accessibilityHidden(true)
             Text(text)

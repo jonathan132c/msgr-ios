@@ -27,6 +27,13 @@ enum DeviceLinkPresenter {
         }
     }
 
+    /// The failure line `state` shows, or nil while it is not a failure — what VoiceOver is told when linking fails
+    /// (through `RegistrationAnnouncement.failure`, so only a newly shown line is announced).
+    static func failureLine(_ state: DeviceLinkState) -> String? {
+        guard case let .failed(reason) = state else { return nil }
+        return failure(reason)
+    }
+
     /// The failure line (shown under `device-link-error`).
     static func failure(_ reason: DeviceLinkFailureReason) -> String {
         switch reason {

@@ -40,6 +40,16 @@ public extension MsgrMetric {
     static let deviceLinkButtonBorderWidth: CGFloat = 1
 }
 
+/// The link QR's plate and modules (MSGR-32.2-IOS): dark modules on a light plate in BOTH appearances, because the
+/// producer phone's scanner (msgr-android's plain ZXing `QRCodeReader`, no inverted-luminance pass) decodes only the
+/// normal polarity — an adaptive pair would invert the symbol in one theme and make it unscannable there.
+public extension MsgrColor {
+    /// The QR plate and its quiet zone: white in both appearances.
+    static let deviceLinkQRPlate = Color(hex: 0xFFFFFF)
+    /// The QR modules: near-black ink in both appearances.
+    static let deviceLinkQRModules = Color(hex: 0x0F1315)
+}
+
 /// The linked-device line pinned to the bottom of the iPad sidebar (MSGR-32.2-IOS, design/msgr/iPadMain.dc.html:
 /// `margin-top: auto; gap: 10px; padding: 0 8px; font-size: 13px; line-height: 18px`, a 16 pt lock).
 public extension MsgrMetric {

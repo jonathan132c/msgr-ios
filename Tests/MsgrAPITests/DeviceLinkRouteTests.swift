@@ -37,6 +37,21 @@ final class DeviceLinkRouteTests: XCTestCase {
         XCTAssertEqual(String(describing: request), "LinkDeviceRequest(<redacted>)")
     }
 
+    /// The nested device carries the long-lived password, so it is redacted like its parent — and `dump`, which walks
+    /// the mirror rather than `description`, prints neither the password nor the link code.
+    func testTheLinkRequestAndItsDeviceNeverPrintTheirSecrets() {
+        let secret = "s3cr3t-basic-auth-password-44-characters-long"
+        let device = LinkDeviceRequest.Device(name: "N", password: secret)
+        let request = LinkDeviceRequest(linkCode: "LINK-CODE-SECRET", registrationId: 42, device: device)
+        XCTAssertEqual(String(describing: device), "Device(<redacted>)")
+        XCTAssertEqual(String(reflecting: device), "Device(<redacted>)")
+        var dumped = ""
+        dump(request, to: &dumped)
+        dump(device, to: &dumped)
+        XCTAssertFalse(dumped.contains(secret), dumped)
+        XCTAssertFalse(dumped.contains("LINK-CODE-SECRET"), dumped)
+    }
+
     func testTheDeviceLimitAndASpentCodeStayHTTPErrorsForTheCaller() async {
         for (status, code) in [(409, "DEVICE_LIMIT"), (410, "LINK_CODE_USED"), (410, "LINK_CODE_EXPIRED")] {
             let body = Data(#"{"error":{"code":"\#(code)","message":"m","requestId":"r"}}"#.utf8)
@@ -129,7 +144,10 @@ final class DeviceLinkRouteTests: XCTestCase {
             } catch {
                 XCTAssertEqual(error, failure, "\(frame)")
             }
-            await assertOpenFails(FrameConnection([frame]), with: failure, "\(frame) before the address")
+            let early = FrameConnection([frame])
+            await assertOpenFails(early, with: failure, "\(frame) before the address")
+            // No socket is built on this path, so `open` itself must release the per-attempt URLSession.
+            XCTAssertEqual(early.cancelCodes, [1000], "\(frame) before the address cancels the connection")
         }
     }
 

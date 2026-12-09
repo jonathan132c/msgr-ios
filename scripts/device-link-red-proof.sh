@@ -44,7 +44,7 @@ MUTATIONS = [
     ("address check removed", NEW_DEVICE, "guard var current = session, current.address == address else",
      "guard var current = session else", "MsgrProtocolTests.NewDeviceProvisionerTests"),
     ("profile key written before the PUT", EXCHANGE, "        let response: LinkDeviceResponse\n",
-     "        if let early = account.profileKey { try? saveProfileKey(early) }\n        let response: LinkDeviceResponse\n",
+     "        if let early = account.profileKey { _ = try? saveProfileKey(early) }\n        let response: LinkDeviceResponse\n",
      "MsgrAppShellTests.DeviceLinkFlowTests"),
     ("0x05 / 33-byte key check removed", ENVELOPE,
      "        guard body.ephemeralPublicKey.count == LinkingQRPayload.publicKeyLength,\n"

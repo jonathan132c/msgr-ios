@@ -134,11 +134,14 @@ public final class ProvisioningSocket: Sendable {
         }
     }
 
-    /// The failure a non-text frame stands for; anything but a close is a malformed frame (the socket is cancelled).
+    /// The failure a non-text frame stands for; anything but a close is a malformed frame. The connection is cancelled
+    /// in EVERY case — after a close too (harmless on an ended task) — because cancelling is what invalidates the
+    /// per-attempt URLSession and releases its delegate; `open` builds no socket on this path, so nobody else would.
     private static func failure(
         for frame: WebSocketFrame,
         cancelling connection: any WebSocketConnection
     ) -> ProvisioningSocketFailure {
+        connection.cancel(code: stopCloseCode)
         switch frame {
         case .closed(code: .some(expiredCloseCode)):
             return .expired
@@ -147,7 +150,6 @@ public final class ProvisioningSocket: Sendable {
         case .closed:
             return .closed
         case .text, .data:
-            connection.cancel(code: stopCloseCode)
             return .malformed
         }
     }

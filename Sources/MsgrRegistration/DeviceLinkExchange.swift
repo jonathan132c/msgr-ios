@@ -27,7 +27,7 @@ public struct LinkedAccount: Equatable, Sendable, CustomStringConvertible {
 }
 
 /// Why spending the link code did not end in a stored linked credential. Never wraps `MsgrAPIError` (its `.http` body
-/// is server text), carries no secret, and every case means NOTHING was stored.
+/// is server text), carries no secret, and every case but `.couldNotRollBack` means NOTHING was stored.
 public enum DeviceLinkExchangeFailure: Error, Equatable, Sendable {
     /// 409 `DEVICE_LIMIT`: the account already has 5 devices.
     case deviceLimit
@@ -43,6 +43,9 @@ public enum DeviceLinkExchangeFailure: Error, Equatable, Sendable {
     case invalidIdentity
     /// The material could not be generated or the Keychain refused a write (everything was rolled back).
     case couldNotSave
+    /// The Keychain refused the credential AND restoring the profile key it replaced failed too: the one case where the
+    /// phone's profile key may remain in `local_profile` (no credential was stored). Reported, never swallowed.
+    case couldNotRollBack
 }
 
 /// The material this device sends with the link code (MSGR-32.2-IOS): a fresh registration id
@@ -78,8 +81,9 @@ struct LinkedDeviceMaterial: Sendable {
 ///   (`.invalidResponse`). 409, 410 / 404, a transport failure and both refusals leave the Keychain and the profile
 ///   store untouched.
 /// - Then, in order: the phone's profile key (when present) through `saveProfileKey`, then `CredentialStore.save` —
-///   identity key pair, registration id, device credential LAST. A failed credential save calls `clearProfileKey`
-///   and throws `.couldNotSave`, so no partial link remains.
+///   identity key pair, registration id, device credential LAST. A failed credential save hands `restoreProfileKey`
+///   the key `saveProfileKey` replaced and throws `.couldNotSave`, so no partial link remains; if that restore throws
+///   too, `.couldNotRollBack` says so instead of reporting a clean failure.
 /// - The identity private key exists only in the Keychain afterwards; nothing here logs (no_logging_of_secrets).
 public struct DeviceLinkExchange: Sendable {
     /// The server schema's smallest linked device id (the primary is 1).
@@ -96,11 +100,12 @@ public struct DeviceLinkExchange: Sendable {
         self.deviceName = deviceName
     }
 
-    /// Spends `account.linkCode` and, once the answer is validated, stores the linked registration.
+    /// Spends `account.linkCode` and, once the answer is validated, stores the linked registration. `saveProfileKey`
+    /// returns the key it replaced (nil when none), which a failed credential save hands back to `restoreProfileKey`.
     public func link(
         _ account: LinkedAccount,
-        saveProfileKey: @Sendable (Data) throws -> Void,
-        clearProfileKey: @Sendable () -> Void
+        saveProfileKey: @Sendable (Data) throws -> Data?,
+        restoreProfileKey: @Sendable (Data?) throws -> Void
     ) async throws(DeviceLinkExchangeFailure) -> DeviceCredential {
         guard let pair = try? IdentityKeyPair(bytes: account.identityKeyPair) else { throw .invalidIdentity }
         let material = try LinkedDeviceMaterial.generate(deviceName: deviceName.value, identityKeyPair: pair)
@@ -118,9 +123,10 @@ public struct DeviceLinkExchange: Sendable {
         guard response.aci.lowercased() == account.aci else { throw .aciMismatch }
         guard response.deviceId >= Self.minimumLinkedDeviceId else { throw .invalidResponse }
         let credential = DeviceCredential(aci: account.aci, deviceId: response.deviceId, password: material.password)
+        var replacedProfileKey: Data?
         if let profileKey = account.profileKey {
             do {
-                try saveProfileKey(profileKey)
+                replacedProfileKey = try saveProfileKey(profileKey)
             } catch {
                 throw .couldNotSave
             }
@@ -131,7 +137,11 @@ public struct DeviceLinkExchange: Sendable {
             )
         } catch {
             if account.profileKey != nil {
-                clearProfileKey()
+                do {
+                    try restoreProfileKey(replacedProfileKey)
+                } catch {
+                    throw .couldNotRollBack
+                }
             }
             throw .couldNotSave
         }

@@ -60,12 +60,27 @@ final class ProfileStoreLinkedTests: XCTestCase {
         XCTAssertNil(try store.localProfileKey())
     }
 
-    func testClearingRemovesTheAdoptedKey() throws {
+    func testRestoringWithNoEarlierKeyRemovesTheAdoptedRow() throws {
         let store = try store()
-        try store.adoptLinkedProfileKey(Data(repeating: 0x5A, count: 32))
+        let previous = try store.adoptLinkedProfileKey(Data(repeating: 0x5A, count: 32))
+        XCTAssertNil(previous, "there was no row before the adoption")
 
-        try store.clearLinkedProfileKey()
+        try store.restoreLinkedProfileKey(previous)
 
         XCTAssertNil(try store.localProfileKey())
+    }
+
+    /// The rollback restores the key the adoption replaced and keeps the rest of the row, never deleting it.
+    func testRestoringPutsBackTheReplacedKeyAndKeepsTheRow() throws {
+        let store = try store()
+        let earlier = Data(repeating: 0x01, count: 32)
+        try store.ensureLocalProfileKey { earlier }
+        let previous = try store.adoptLinkedProfileKey(Data(repeating: 0x5A, count: 32))
+        XCTAssertEqual(previous, earlier)
+
+        try store.restoreLinkedProfileKey(previous)
+
+        XCTAssertEqual(try store.localProfileKey(), earlier)
+        XCTAssertNotNil(try store.localProfile(), "the row is restored, not removed")
     }
 }

@@ -60,15 +60,25 @@ public struct ProvisioningEnvelopeBody: Codable, Equatable, Sendable {
 /// phone sealed into the provisioning envelope, this device's registration id and its own name / password. Field names
 /// mirror `POST /registration` and the server's `LinkBody` exactly. `description` is redacted: the code and the
 /// password are secrets.
-public struct LinkDeviceRequest: Codable, Equatable, Sendable, CustomStringConvertible {
-    /// This device's name (the `DeviceNameCipher` envelope) and password.
-    public struct Device: Codable, Equatable, Sendable {
+public struct LinkDeviceRequest: Codable, Equatable, Sendable, CustomStringConvertible, CustomReflectable {
+    /// This device's name (the `DeviceNameCipher` envelope) and password. Redacted like its parent — `description`
+    /// (which `String(reflecting:)` also uses) and the mirror `dump` walks — because the password is the device's
+    /// long-lived credential.
+    public struct Device: Codable, Equatable, Sendable, CustomStringConvertible, CustomReflectable {
         public let name: String
         public let password: String
 
         public init(name: String, password: String) {
             self.name = name
             self.password = password
+        }
+
+        public var description: String {
+            "Device(<redacted>)"
+        }
+
+        public var customMirror: Mirror {
+            Mirror(self, children: [], displayStyle: .struct)
         }
     }
 
@@ -84,6 +94,11 @@ public struct LinkDeviceRequest: Codable, Equatable, Sendable, CustomStringConve
 
     public var description: String {
         "LinkDeviceRequest(<redacted>)"
+    }
+
+    /// `dump` walks the mirror, not `description`: no children, so the code and the password never print.
+    public var customMirror: Mirror {
+        Mirror(self, children: [], displayStyle: .struct)
     }
 }
 

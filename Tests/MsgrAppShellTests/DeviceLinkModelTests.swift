@@ -182,4 +182,16 @@ final class DeviceLinkModelTests: XCTestCase {
         XCTAssertEqual(DeviceLinkPresenter.newCode, "Show a new code")
         XCTAssertEqual(DeviceLinkPresenter.steps.count, 3)
     }
+
+    /// VoiceOver is told when linking fails: the failure line is the announced value, nil in every other state, and
+    /// the same failure after a new code (which passes through a non-failure state) is announced again.
+    func testAFailureIsAnnouncedOnceWhenItAppears() {
+        XCTAssertNil(DeviceLinkPresenter.failureLine(.showing(qrText: "x")))
+        XCTAssertNil(DeviceLinkPresenter.failureLine(.connecting))
+        let expired = DeviceLinkPresenter.failureLine(.failed(.expired))
+        XCTAssertEqual(expired, DeviceLinkPresenter.failure(.expired))
+        XCTAssertEqual(RegistrationAnnouncement.failure(previous: nil, current: expired), expired)
+        XCTAssertNil(RegistrationAnnouncement.failure(previous: expired, current: expired))
+        XCTAssertNil(RegistrationAnnouncement.failure(previous: expired, current: nil))
+    }
 }

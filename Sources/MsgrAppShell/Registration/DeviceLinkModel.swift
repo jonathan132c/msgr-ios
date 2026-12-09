@@ -222,7 +222,7 @@ final class DeviceLinkModel {
         switch failure {
         case .deviceLimit: .deviceLimit
         case .network: .network
-        case .codeRefused, .aciMismatch, .invalidResponse, .invalidIdentity, .couldNotSave: .refused
+        case .codeRefused, .aciMismatch, .invalidResponse, .invalidIdentity, .couldNotSave, .couldNotRollBack: .refused
         }
     }
 }

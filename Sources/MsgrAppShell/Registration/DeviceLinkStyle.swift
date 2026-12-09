@@ -8,7 +8,7 @@ import SwiftUI
 /// card fill and the dark ink, both refused by TokensSweepTests since MSGR-27.7-IOS), so each maps to its current
 /// role: the QR card fills with the shared `accentFade` under `onAccent` ink (like the Username QR card), the step
 /// badges are `accentSoft` with `accent` digits, the body and note text `muted`, the note's outline `border`, and the
-/// QR plate is the Username QR's `text` tile with `onAccent` modules.
+/// QR plate is the appearance-independent `deviceLinkQRPlate` (white) under `deviceLinkQRModules` (near-black).
 enum DeviceLinkStyle {
     // MARK: Page
 
@@ -63,8 +63,10 @@ enum DeviceLinkStyle {
     static let qrMaxSize = MsgrMetric.deviceLinkQRMaxSize
     static let qrShape = RoundedRectangle(cornerRadius: MsgrMetric.deviceLinkQRRadius, style: .continuous)
     static let qrInset = MsgrMetric.deviceLinkQRInset
-    static let qrTile = MsgrColor.text
-    static let qrModules = MsgrColor.onAccent
+    /// Dark modules on a light plate in both appearances: the Android producer's ZXing scanner cannot decode an
+    /// inverted symbol, and the QR is the only way to link an iPad.
+    static let qrTile = MsgrColor.deviceLinkQRPlate
+    static let qrModules = MsgrColor.deviceLinkQRModules
     static let statusFont = MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.rowNameSize)
 
     static let buttonHeight = MsgrMetric.deviceLinkButtonHeight

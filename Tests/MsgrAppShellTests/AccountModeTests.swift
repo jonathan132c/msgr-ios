@@ -1,5 +1,6 @@
 @testable import MsgrAppShell
 import MsgrDesign
+import SwiftUI
 import XCTest
 
 /// MSGR-32.2-IOS: account behaviour follows the device type — only an iPad is `.pad`, so only an iPad's unregistered
@@ -38,5 +39,26 @@ final class AccountModeTests: XCTestCase {
         XCTAssertEqual(DeviceLinkStyle.qrMaxSize, 280)
         XCTAssertEqual(DeviceLinkStyle.cardPadding, 32)
         XCTAssertGreaterThanOrEqual(DeviceLinkStyle.buttonHeight, 44, "Show a new code meets the 44 pt target")
+    }
+
+    /// The link QR keeps the normal polarity in BOTH appearances — dark modules on a light plate — because the
+    /// Android producer's ZXing scanner has no inverted-luminance pass; an adaptive pair inverted it in light mode.
+    func testTheLinkQRIsDarkModulesOnALightPlateInBothAppearances() {
+        XCTAssertEqual(DeviceLinkStyle.qrTile, MsgrColor.deviceLinkQRPlate)
+        XCTAssertEqual(DeviceLinkStyle.qrModules, MsgrColor.deviceLinkQRModules)
+        for scheme in [ColorScheme.light, .dark] {
+            let plate = Self.luminance(DeviceLinkStyle.qrTile, scheme)
+            let modules = Self.luminance(DeviceLinkStyle.qrModules, scheme)
+            XCTAssertGreaterThan(plate, 0.9, "plate is light in \(scheme)")
+            XCTAssertLessThan(modules, 0.1, "modules are dark in \(scheme)")
+        }
+    }
+
+    private static func luminance(_ color: Color, _ scheme: ColorScheme) -> Double {
+        var environment = EnvironmentValues()
+        environment.colorScheme = scheme
+        let resolved = color.resolve(in: environment)
+        return 0.2126 * Double(resolved.linearRed) + 0.7152 * Double(resolved.linearGreen)
+            + 0.0722 * Double(resolved.linearBlue)
     }
 }

@@ -10,6 +10,9 @@ import XCTest
 /// is validated — the aci must be the envelope's and the device id a linked one (>= 2). 409, 410, a transport failure,
 /// another account's answer and device 1 each leave the Keychain and the profile store empty; a match stores the
 /// profile key, then identity, registration id and the credential LAST.
+/// The profile spy's scripted rollback failure.
+private struct RestoreFailedError: Error {}
+
 final class DeviceLinkExchangeTests: XCTestCase {
     private static let aci = "5f2a9c3e-0b1d-4e6f-8a7b-9c0d1e2f3a4b"
     private static let route = "PUT /v1/devices/link"
@@ -19,15 +22,19 @@ final class DeviceLinkExchangeTests: XCTestCase {
         private let lock = NSLock()
         private var events: [String] = []
         var stored: Data?
+        var failsRestore = false
 
         var log: [String] {
             lock.withLock { events }
         }
 
-        func save(_ key: Data) {
+        /// Adopts `key` and returns the key it replaced, like `ProfileStore.adoptLinkedProfileKey`.
+        func save(_ key: Data) -> Data? {
             lock.withLock {
                 events.append("profileKey")
+                let previous = stored
                 stored = key
+                return previous
             }
         }
 
@@ -35,10 +42,13 @@ final class DeviceLinkExchangeTests: XCTestCase {
             lock.withLock { events.append(event) }
         }
 
-        func clear() {
-            lock.withLock {
-                events.append("clear")
-                stored = nil
+        func restore(_ previous: Data?) throws {
+            try lock.withLock {
+                events.append("restore")
+                if failsRestore {
+                    throw RestoreFailedError()
+                }
+                stored = previous
             }
         }
     }
@@ -95,9 +105,11 @@ final class DeviceLinkExchangeTests: XCTestCase {
                 profileKey: profileKey
             )
             let profile = profile
-            return try await exchange.link(account, saveProfileKey: { profile.save($0) }, clearProfileKey: {
-                profile.clear()
-            })
+            return try await exchange.link(
+                account,
+                saveProfileKey: { profile.save($0) },
+                restoreProfileKey: { try profile.restore($0) }
+            )
         }
 
         func assertNothingStored(line: UInt = #line) {
@@ -218,9 +230,37 @@ final class DeviceLinkExchangeTests: XCTestCase {
             XCTAssertEqual(error, .couldNotSave)
         }
         XCTAssertEqual(
-            rig.profile.log, ["profileKey", "identityKeyPair", "registrationId", "deviceCredential", "clear"]
+            rig.profile.log, ["profileKey", "identityKeyPair", "registrationId", "deviceCredential", "restore"]
         )
         rig.assertNothingStored()
+    }
+
+    /// The rollback puts back the key the adoption replaced, not an empty row.
+    func testTheRollbackRestoresTheKeyTheAdoptionReplaced() async throws {
+        let rig = try rig(.json(200, #"{"aci":"\#(Self.aci)","deviceId":3}"#), failingAccount: "deviceCredential")
+        let earlier = Data(repeating: 0x01, count: 32)
+        rig.profile.stored = earlier
+        do {
+            _ = try await rig.link()
+            XCTFail("linked although the Keychain refused the credential")
+        } catch {
+            XCTAssertEqual(error, .couldNotSave)
+        }
+        XCTAssertEqual(rig.profile.stored, earlier, "the earlier key is back, not deleted")
+    }
+
+    /// A rollback that itself fails is reported as `.couldNotRollBack`, never as a clean `.couldNotSave`.
+    func testAFailedRollbackIsReportedNotSwallowed() async throws {
+        let rig = try rig(.json(200, #"{"aci":"\#(Self.aci)","deviceId":3}"#), failingAccount: "deviceCredential")
+        rig.profile.failsRestore = true
+        do {
+            _ = try await rig.link()
+            XCTFail("linked although the Keychain refused the credential")
+        } catch {
+            XCTAssertEqual(error, .couldNotRollBack)
+        }
+        XCTAssertEqual(rig.profile.log.last, "restore")
+        XCTAssertEqual(CredentialStore(keychain: rig.keychain).launchState(), .needsRegistration)
     }
 
     func testAnIdentityThatDoesNotDeserializeSendsNothing() async throws {
@@ -228,7 +268,7 @@ final class DeviceLinkExchangeTests: XCTestCase {
         do {
             _ = try await rig.exchange.link(
                 LinkedAccount(aci: Self.aci, identityKeyPair: Data([0]), linkCode: Self.linkCode, profileKey: nil),
-                saveProfileKey: { _ in }, clearProfileKey: {}
+                saveProfileKey: { _ in nil }, restoreProfileKey: { _ in }
             )
             XCTFail("linked with a broken identity")
         } catch {

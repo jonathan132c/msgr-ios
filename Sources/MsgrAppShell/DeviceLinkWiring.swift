@@ -16,7 +16,8 @@ struct LiveProvisioningConnector: ProvisioningConnecting {
 
 /// The live exchange (MSGR-32.2-IOS): MsgrRegistration's `DeviceLinkExchange` over the validated envelope, adopting
 /// the phone's profile key into the shared database's `local_profile` (the store `prepareProfiles` and the linker read
-/// it from) before the credential commit, and removing it again if that commit fails.
+/// it from) before the credential commit, and restoring the key it replaced if that commit fails (a failed restore
+/// throws, so the exchange reports `.couldNotRollBack` instead of a clean refusal).
 struct LiveDeviceLinkExchange: DeviceLinkExchanging {
     let exchange: DeviceLinkExchange
     let database: LaunchDatabase
@@ -32,7 +33,9 @@ struct LiveDeviceLinkExchange: DeviceLinkExchanging {
         return try await exchange.link(
             account,
             saveProfileKey: { key in try ProfileStore(database: launchDatabase.database()).adoptLinkedProfileKey(key) },
-            clearProfileKey: { try? ProfileStore(database: launchDatabase.database()).clearLinkedProfileKey() }
+            restoreProfileKey: { previous in
+                try ProfileStore(database: launchDatabase.database()).restoreLinkedProfileKey(previous)
+            }
         )
     }
 }
