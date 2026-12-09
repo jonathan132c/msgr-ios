@@ -31,6 +31,7 @@ public enum CameraSendPresenter {
     public static func toolLabel(_ tool: CameraEditTool) -> String {
         switch tool {
         case .cropRotate: "Crop and rotate"
+        case .draw: "Draw"
         }
     }
 
@@ -38,6 +39,7 @@ public enum CameraSendPresenter {
     public static func toolGlyph(_ tool: CameraEditTool) -> String {
         switch tool {
         case .cropRotate: "⌗"
+        case .draw: "✎"
         }
     }
 
@@ -58,6 +60,43 @@ public enum CameraSendPresenter {
     public static let cropAreaLabel = "Crop area"
     public static let cropAreaHint = "Drag across the photo to crop it freely"
     public static let freeCropValue = "Free crop"
+
+    // MARK: Draw (MSGR-31.17-IOS)
+
+    /// Undo stroke's label: it removes the last stroke.
+    public static let undoStrokeLabel = "Undo stroke"
+    /// The drawing area over the photo while Draw is active.
+    public static let drawAreaLabel = "Drawing area"
+    public static let drawAreaHint = "Drag across the photo to draw"
+
+    /// A pen width button's label.
+    public static func penWidthLabel(_ width: CameraPenWidth) -> String {
+        switch width {
+        case .thin: "Thin pen"
+        case .medium: "Medium pen"
+        case .thick: "Thick pen"
+        }
+    }
+
+    /// A pen colour swatch's label.
+    public static func penColorLabel(_ color: CameraPenColor) -> String {
+        switch color {
+        case .white: "White"
+        case .inkBlue: "Blue"
+        case .inkPurple: "Purple"
+        case .warn1: "Red"
+        case .tintGreen: "Green"
+        }
+    }
+
+    /// The drawing area's value: how many strokes the photo carries.
+    public static func strokeCountValue(_ count: Int) -> String {
+        switch count {
+        case 0: "No strokes"
+        case 1: "1 stroke"
+        default: "\(count) strokes"
+        }
+    }
 
     // MARK: Sheet
 

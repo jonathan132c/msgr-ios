@@ -18,7 +18,8 @@ public enum CameraEditFlattenError: Error, Equatable, Sendable {
 /// - The capture is decoded at its FULL resolution (never the review's 2048 px display decode), so HD (MSGR-31.6-IOS)
 ///   still sends the original resolution of what remains after the crop.
 /// - The EXIF orientation is baked into the pixels first, then the picture is turned in pixels (never by setting an
-///   orientation tag), then cropped in pixels.
+///   orientation tag), then drawn on (MSGR-31.17-IOS: Draw's strokes, CameraEditFlattener+Draw.swift), then cropped in
+///   pixels.
 /// - The result is a JPEG written with no properties dictionary (only the lossy-compression quality), so nothing of
 ///   the capture's metadata is copied; the send pipeline's metadata stripper still runs on it.
 /// - An unedited list returns the capture's bytes unchanged.
@@ -35,11 +36,11 @@ public enum CameraEditFlattener {
         return try encode(render(image, edits: edits))
     }
 
-    /// `image` turned and cropped as `edits` says. The review's preview draws its display-sized decode through this
-    /// same function, so what is shown is what is sent.
+    /// `image` turned, drawn on (MSGR-31.17-IOS's strokes, `drawStrokes`) and cropped as `edits` says. The review's
+    /// preview draws its display-sized decode through this same function, so what is shown is what is sent.
     static func render(_ image: CGImage, edits: CameraEditList) throws(CameraEditFlattenError) -> CGImage {
         let size = CGSize(width: image.width, height: image.height)
-        let rotated = try rotate(image, quarterTurns: edits.quarterTurns)
+        let rotated = try drawStrokes(on: rotate(image, quarterTurns: edits.quarterTurns), strokes: edits.strokes)
         let crop = edits.resolvedCropRect(for: size)
         guard crop != CGRect(x: 0, y: 0, width: rotated.width, height: rotated.height) else { return rotated }
         guard let cropped = rotated.cropping(to: crop) else { throw .encodeFailed }

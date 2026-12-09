@@ -117,6 +117,52 @@ public enum CameraSendStyle {
     public static let cropFrameWidth = MsgrMetric.cameraSendEditCropStrokeWidth
     public static let cropVeil = MsgrColor.cameraChip
 
+    // MARK: Draw (MSGR-31.17-IOS)
+
+    /// A pen width's line on the screen (`MsgrMetric.cameraSendDrawPenWidth*`: 4 / 8 / 14 pt).
+    public static func penWidth(_ width: CameraPenWidth) -> CGFloat {
+        switch width {
+        case .thin: MsgrMetric.cameraSendDrawPenWidthThin
+        case .medium: MsgrMetric.cameraSendDrawPenWidthMedium
+        case .thick: MsgrMetric.cameraSendDrawPenWidthThick
+        }
+    }
+
+    /// A pen colour's ink token.
+    public static func penInk(_ color: CameraPenColor) -> MsgrCameraPenInk {
+        switch color {
+        case .white: .white
+        case .inkBlue: .inkBlue
+        case .inkPurple: .inkPurple
+        case .warn1: .warn1
+        case .tintGreen: .tintGreen
+        }
+    }
+
+    /// A pen colour as drawn on the screen (the swatch, the live stroke).
+    public static func penColor(_ color: CameraPenColor) -> Color {
+        penInk(color).color
+    }
+
+    /// A pen colour as the flattener draws it: the same hex as raw sRGB, safe off the main actor.
+    public static func penCGColor(_ color: CameraPenColor) -> CGColor {
+        penInk(color).cgColor
+    }
+
+    /// The Draw panel: its row gap, each swatch's 44 pt target, dot and the ring around the picked one (white, the
+    /// selected pill's fill).
+    public static let drawPanelRowGap = MsgrMetric.cameraSendDrawPanelRowGap
+    public static let swatchSize = MsgrMetric.cameraSendDrawSwatchSize
+    public static let swatchDot = MsgrMetric.cameraSendDrawSwatchDot
+    public static let swatchRing = MsgrMetric.cameraSendDrawSwatchRing
+    public static let swatchRingWidth = MsgrMetric.cameraSendDrawSwatchRingWidth
+    public static let swatchRingInk = MsgrColor.cameraPillSelected
+
+    /// Undo stroke's opacity: dimmed (the unavailable row's 0.45) while there is no stroke to undo.
+    public static func undoOpacity(enabled: Bool) -> CGFloat {
+        enabled ? 1 : MsgrMetric.cameraSendDisabledRowOpacity
+    }
+
     // MARK: Sheet
 
     public static let sheetHeight = MsgrMetric.cameraSendSheetHeight

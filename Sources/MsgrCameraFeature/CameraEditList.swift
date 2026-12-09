@@ -37,9 +37,9 @@ public enum CameraCrop: Hashable, Sendable {
 /// (`CameraEditFlattener`), before the shell's send pipeline strips its metadata and seals it. Back discards the
 /// capture and, with its review, this list.
 ///
-/// Later tools (Draw, Add text, Blur faces) add their own entries to THIS list and their own pass to the same
-/// flattener; they never build a parallel pipeline. The geometry here is pure, so the review's preview and the flatten
-/// at Send resolve the same rectangle.
+/// Later tools (Draw — MSGR-31.17-IOS's `strokes` —, Add text, Blur faces) add their own entries to THIS list and
+/// their own pass to the same flattener; they never build a parallel pipeline. The geometry here is pure, so the
+/// review's preview and the flatten at Send resolve the same rectangle.
 public struct CameraEditList: Hashable, Sendable {
     /// Clockwise quarter turns, 0…3.
     public private(set) var quarterTurns = 0
@@ -49,22 +49,29 @@ public struct CameraEditList: Hashable, Sendable {
     /// A free crop is never smaller than this share of the picture on either side.
     public static let minimumFreeCropFraction: CGFloat = 0.05
 
-    public init(quarterTurns: Int = 0, crop: CameraCrop = .original) {
+    /// MSGR-31.17-IOS: Draw's strokes, oldest first, in unit coordinates of the ROTATED picture
+    /// (CameraEditList+Draw.swift).
+    public internal(set) var strokes: [CameraStroke] = []
+
+    public init(quarterTurns: Int = 0, crop: CameraCrop = .original, strokes: [CameraStroke] = []) {
         self.quarterTurns = Self.normalized(quarterTurns)
         self.crop = Self.clamped(crop)
+        self.strokes = strokes.compactMap(\.sanitized)
     }
 
     /// True when nothing is edited: the capture is sent exactly as captured.
     public var isIdentity: Bool {
-        quarterTurns == 0 && resolvesToWholePicture
+        quarterTurns == 0 && resolvesToWholePicture && strokes.isEmpty
     }
 
-    /// Turns the picture 90° clockwise. A free crop turns with it, so it still covers the same part of the picture.
+    /// Turns the picture 90° clockwise. A free crop and every stroke turn with it, so they still cover the same part
+    /// of the picture.
     public mutating func rotateClockwise() {
         quarterTurns = Self.normalized(quarterTurns + 1)
         if case let .free(rect) = crop {
             crop = .free(CGRect(x: 1 - rect.maxY, y: rect.minX, width: rect.height, height: rect.width))
         }
+        strokes = strokes.map(\.turnedClockwise)
     }
 
     /// Sets the crop (a free rectangle is clamped inside the picture and to the minimum size).

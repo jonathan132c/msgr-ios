@@ -6,11 +6,11 @@ import SwiftUI
 /// The review-and-send screen (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html), replacing MSGR-31.2-IOS's placeholder
 /// through `CameraScreenView`'s `review` slot: the capture fills the top of the screen above the 330 pt Send to sheet
 /// (26 pt top corners); the top row has Back ("Retake") on the left and the edit toolbar (MSGR-31.16-IOS: Crop and
-/// rotate, photos only; its panel opens below the row) with Close on the right; the options row above the sheet holds
-/// the "Add a message…" field, View once (MSGR-31.15-IOS: while on, My story is greyed out and the sheet note reads
-/// "View once: not available for stories") and HD (MSGR-31.6-IOS). A clip plays muted in a loop. MSGR-31.10-IOS:
-/// opened from a conversation (`CameraSendDestination.conversation`), the Send to sheet is not built at all — the
-/// options row stays, with the sheet's Send button ("Send") below it.
+/// rotate, MSGR-31.17-IOS: Draw; photos only; the active tool's panel opens below the row) with Close on the right;
+/// the options row above the sheet holds the "Add a message…" field, View once (MSGR-31.15-IOS: while on, My story
+/// is greyed out and the sheet note reads "View once: not available for stories") and HD (MSGR-31.6-IOS). A clip
+/// plays muted in a loop. MSGR-31.10-IOS: opened from a conversation (`CameraSendDestination.conversation`), the
+/// Send to sheet is not built at all — the options row stays, with the sheet's Send button ("Send") below it.
 ///
 /// It is the sensitive `.cameraReview` screen (the unsent capture). Every visual value goes through `CameraSendStyle`
 /// (the top row through `CameraStyle`), every string through `CameraSendPresenter`; the sheet's text scales with
@@ -45,9 +45,9 @@ public struct CameraSendReviewView: View {
                     ))
                     .contentShape(Rectangle())
                     // A swipe down on the capture asks to discard, like Close (never on the scrolling sheet), except
-                    // while Crop and rotate is active, where a drag on the photo is a free crop.
+                    // while an edit tool is active, where a drag on the photo is a free crop or a stroke.
                     .cameraDismissSwipe {
-                        if !model.isActive(.cropRotate) {
+                        if model.allowsDismissSwipe {
                             model.requestClose()
                         }
                     }
@@ -55,6 +55,8 @@ public struct CameraSendReviewView: View {
                     topRow
                     if model.isActive(.cropRotate) {
                         CameraEditPanel(model: model)
+                    } else if model.isActive(.draw) {
+                        CameraDrawPanel(model: model)
                     }
                 }
                 .padding(.horizontal, CameraStyle.edgeInset)

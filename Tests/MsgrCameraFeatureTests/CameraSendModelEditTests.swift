@@ -174,6 +174,10 @@ final class CameraSendModelEditTests: XCTestCase {
         XCTAssertEqual(CameraSendPresenter.rotateLabel, "Rotate 90 degrees")
         XCTAssertEqual(CameraCrop.presets.map(CameraEditPanel.slug), ["original", "square", "4-3", "16-9"])
         XCTAssertEqual(CameraEditTool.cropRotate.identifier, "camera-edit-crop-rotate")
+        // MSGR-31.17-IOS: Draw follows Crop and rotate on the same chip.
+        XCTAssertEqual(CameraSendPresenter.toolLabel(.draw), "Draw")
+        XCTAssertEqual(CameraSendPresenter.toolGlyph(.draw), "✎")
+        XCTAssertEqual(CameraEditTool.draw.identifier, "camera-edit-draw")
     }
 
     func testAnActiveToolIsWhiteWithDarkInkOnTheDarkChipOtherwise() {

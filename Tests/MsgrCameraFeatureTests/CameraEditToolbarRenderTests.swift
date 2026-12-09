@@ -5,9 +5,10 @@ import MsgrDesign
 import SwiftUI
 import XCTest
 
-/// MSGR-31.16-IOS AC4, the clause a UI test cannot read: Crop and rotate is DRAWN white with dark ink while active and
-/// as the dark chip with white ink otherwise. The toolbar is hosted on the camera's dark stage and sampled — the
-/// button's fill at its left edge (clear of the glyph) and the darkest / brightest ink inside it.
+/// MSGR-31.16-IOS AC4 (and MSGR-31.17-IOS's Draw), the clause a UI test cannot read: the active tool is DRAWN white
+/// with dark ink and every other tool as the dark chip with white ink. The whole toolbar is hosted on the camera's dark
+/// stage at its own width (one 44 pt button per tool, 6 pt apart) and each tool sampled in its own slot — the button's
+/// fill at its left edge (clear of the glyph) and the darkest / brightest ink inside it.
 @MainActor
 final class CameraEditToolbarRenderTests: XCTestCase {
     private var base: URL?
@@ -35,9 +36,19 @@ final class CameraEditToolbarRenderTests: XCTestCase {
         )
     }
 
-    /// The toolbar drawn on the dark stage, as a bitmap of exactly one 44 pt button.
+    /// One tool's slot: `index` × (44 + 6) pt from the toolbar's leading edge.
+    private static func slotOrigin(_ index: Int) -> CGFloat {
+        CGFloat(index) * (CameraSendStyle.editButtonSize + CameraSendStyle.editGap)
+    }
+
+    /// The whole toolbar's width: every tool's button and the gaps between them.
+    private static var toolbarWidth: CGFloat {
+        slotOrigin(CameraEditTool.allCases.count - 1) + CameraSendStyle.editButtonSize
+    }
+
+    /// The toolbar drawn on the dark stage, as a bitmap of exactly its own size.
     private func draw(_ model: CameraSendModel) throws -> NSBitmapImageRep {
-        let size = CGSize(width: CameraSendStyle.editButtonSize, height: CameraSendStyle.editButtonSize)
+        let size = CGSize(width: Self.toolbarWidth, height: CameraSendStyle.editButtonSize)
         let host = NSHostingView(rootView: CameraEditToolbar(model: model).background(CameraStyle.background))
         let window = NSWindow(
             contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered, defer: false
@@ -61,18 +72,21 @@ final class CameraEditToolbarRenderTests: XCTestCase {
         let brightest: CGFloat
     }
 
-    private func sample(_ bitmap: NSBitmapImageRep) throws -> Sample {
-        let width = bitmap.pixelsWide
+    private func sample(_ bitmap: NSBitmapImageRep, tool: CameraEditTool) throws -> Sample {
+        let index = try XCTUnwrap(CameraEditTool.allCases.firstIndex(of: tool))
+        let scale = CGFloat(bitmap.pixelsWide) / Self.toolbarWidth
+        let originX = Int((Self.slotOrigin(index) * scale).rounded())
+        let width = Int((CameraSendStyle.editButtonSize * scale).rounded())
         let height = bitmap.pixelsHigh
         func brightness(_ x: Int, _ y: Int) -> CGFloat {
             guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { return -1 }
             return (color.redComponent + color.greenComponent + color.blueComponent) / 3
         }
-        let fill = brightness(width / 10, height / 2)
+        let fill = brightness(originX + width / 10, height / 2)
         var darkest: CGFloat = 1
         var brightest: CGFloat = 0
         for y in stride(from: height / 4, to: height * 3 / 4, by: 1) {
-            for x in stride(from: width / 4, to: width * 3 / 4, by: 1) {
+            for x in stride(from: originX + width / 4, to: originX + width * 3 / 4, by: 1) {
                 let value = brightness(x, y)
                 darkest = min(darkest, value)
                 brightest = max(brightest, value)
@@ -86,16 +100,37 @@ final class CameraEditToolbarRenderTests: XCTestCase {
         let model = try model()
         model.toggleTool(.cropRotate)
 
-        let active = try sample(draw(model))
+        let active = try sample(draw(model), tool: .cropRotate)
 
         XCTAssertGreaterThan(active.fill, 0.85, "the active tool is not drawn white (\(active.fill))")
         XCTAssertLessThan(active.darkest, 0.3, "the active tool's glyph is not dark ink (\(active.darkest))")
     }
 
     func testInactiveCropAndRotateIsDrawnAsTheDarkChipWithWhiteInk() throws {
-        let inactive = try sample(draw(model()))
+        let inactive = try sample(draw(model()), tool: .cropRotate)
 
         XCTAssertLessThan(inactive.fill, 0.2, "the inactive tool is not the dark chip (\(inactive.fill))")
         XCTAssertGreaterThan(inactive.brightest, 0.7, "the inactive tool's glyph is not white (\(inactive.brightest))")
+    }
+
+    /// MSGR-31.17-IOS: Draw active is white with dark ink, and Crop and rotate beside it is drawn inactive.
+    func testActiveDrawIsDrawnWhiteWithDarkInk() throws {
+        let model = try model()
+        model.toggleTool(.draw)
+        let bitmap = try draw(model)
+
+        let active = try sample(bitmap, tool: .draw)
+        let other = try sample(bitmap, tool: .cropRotate)
+
+        XCTAssertGreaterThan(active.fill, 0.85, "the active Draw is not drawn white (\(active.fill))")
+        XCTAssertLessThan(active.darkest, 0.3, "the active Draw's glyph is not dark ink (\(active.darkest))")
+        XCTAssertLessThan(other.fill, 0.2, "Crop and rotate is drawn active beside Draw (\(other.fill))")
+    }
+
+    func testInactiveDrawIsDrawnAsTheDarkChipWithWhiteInk() throws {
+        let inactive = try sample(draw(model()), tool: .draw)
+
+        XCTAssertLessThan(inactive.fill, 0.2, "the inactive Draw is not the dark chip (\(inactive.fill))")
+        XCTAssertGreaterThan(inactive.brightest, 0.7, "the inactive Draw's glyph is not white (\(inactive.brightest))")
     }
 }

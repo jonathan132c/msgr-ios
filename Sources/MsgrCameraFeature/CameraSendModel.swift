@@ -49,6 +49,12 @@ public final class CameraSendModel {
     public internal(set) var editList = CameraEditList()
     /// The edit toolbar's active tool, if any (photo captures only).
     public internal(set) var activeTool: CameraEditTool?
+    /// MSGR-31.17-IOS: Draw's pen (CameraSendModel+Draw.swift), medium white on open.
+    public internal(set) var penWidth: CameraPenWidth = .medium
+    public internal(set) var penColor: CameraPenColor = .white
+    /// The stroke under the finger, in unit coordinates of the rotated picture; only `endStroke` adds it to the edit
+    /// list, so an unfinished stroke is never sent.
+    public internal(set) var pendingStroke: [CGPoint] = []
 
     @ObservationIgnored private let seams: CameraSendSeams
     @ObservationIgnored private let store: CameraCaptureStore

@@ -248,6 +248,23 @@ public extension MsgrMetric {
     /// `outline: 1.5px`; derived, MSGR-31.16-IOS).
     static let cameraSendEditCropStrokeWidth: CGFloat = 1.5
 
+    // MARK: Draw (MSGR-31.17-IOS)
+
+    /// The Draw pen's three on-screen widths. No artboard value — CameraSend.dc.html draws the Draw tool but no Draw
+    /// panel; derived so the thick line stays well inside the 44 pt Crop and rotate pills' scale.
+    static let cameraSendDrawPenWidthThin: CGFloat = 4
+    static let cameraSendDrawPenWidthMedium: CGFloat = 8
+    static let cameraSendDrawPenWidthThick: CGFloat = 14
+    /// A colour swatch's hit target, its dot and the ring around the picked one. No artboard value — CameraSend.dc.html
+    /// draws the Draw tool but no Draw panel; derived from the Crop and rotate panel's 44 pt pills.
+    static let cameraSendDrawSwatchSize: CGFloat = 44
+    static let cameraSendDrawSwatchDot: CGFloat = 26
+    static let cameraSendDrawSwatchRing: CGFloat = 36
+    static let cameraSendDrawSwatchRingWidth: CGFloat = 2
+    /// The gap between the Draw panel's two rows (widths + Undo stroke, then the colours): the edit toolbar's 6 pt gap.
+    /// No artboard value — derived from the Crop and rotate panel.
+    static let cameraSendDrawPanelRowGap: CGFloat = 6
+
     // MARK: Tablet (MSGR-31.2-IOS: no tablet camera artboard exists)
 
     /// The landscape sheet's share of the screen on a regular-width device: large and centred. No artboard draws the
