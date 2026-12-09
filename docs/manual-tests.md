@@ -2721,3 +2721,42 @@ the device, with a live call.
 | Step 3: split view, same conversation and draft | |
 | Step 4: tab bar, same conversation and draft | |
 | Step 5: call stays connected across fold / unfold; conversation and draft kept | |
+
+## MSGR-32.2-IOS — link a real iPad to a real phone
+
+**Status: PENDING.** A real phone ↔ real iPad link against a live msgr-server is observed only here; a blank field means
+not observed, never passed.
+
+What is automated: NewDeviceProvisionerTests (the published vector, production-sealed bytes, every refusal),
+DeviceLinkRouteTests (the socket's frames, 4408, `PUT /v1/devices/link`), DeviceLinkExchangeTests and
+DeviceLinkFlowTests (nothing stored on a refused answer, store order, ready-for-initial-sync), LinkedPreKeyUploadTests
+(prekeys under the linked device id through the shared setup) on every `swift test`; IPadLinkUITests (the iPad UI pass,
+`make uitest-ipad`) shows the link screen over the DEBUG in-process stub. What only this check shows: a real QR scanned by
+a real phone, the real relay and both devices' Keychains.
+
+**Actions**
+
+1. Start msgr-server locally (msgr-server `/run-relay-server`) and install builds of this commit, pointed at it, on a
+   registered iPhone and a FRESH iPad (or an iPad simulator with the app deleted first).
+2. On the iPad, confirm the first screen reads "Link this iPad to your phone" with a QR, three steps and the note.
+3. Tap **Show a new code** and confirm the QR changes.
+4. On the iPhone: **Settings › Privacy › Linked devices › Link new device**, and scan the iPad's QR.
+5. Repeat on an account that already has 5 devices.
+
+**Expected observation**
+
+- Step 2: no registration or Restore from backup screen is reachable on the iPad.
+- Step 4: the iPhone shows "Linked: iPad"; the iPad leaves the link screen for the split view, whose sidebar ends with
+  "This iPad is a linked device. Messages are end-to-end encrypted." The server's device list shows a device id of 2-5.
+- Step 5: the iPad shows "This account already has 5 linked devices" and a relaunch shows the link screen again.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: link screen, no registration | |
+| Step 3: new QR | |
+| Step 4: linked, split view with the footer, device id | |
+| Step 5: device-limit copy, nothing stored | |

@@ -110,9 +110,22 @@ public enum ProvisioningEnvelope {
         try seal(plaintext, to: newDevicePublicKey, ephemeral: .generate(), nonce: randomNonce())
     }
 
-    /// Opens `body` with the new device's private key: what the new-device side (and the tests) do. Nil when it does
-    /// not open.
+    /// Opens `body` with the new device's private key. Nil when it does not open (`decrypt` says why).
     public static func open(_ body: ProvisioningEnvelopeBody, with newDevicePrivateKey: PrivateKey) -> Data? {
+        try? decrypt(body, with: newDevicePrivateKey)
+    }
+
+    /// The new device's opener (MSGR-32.2-IOS): the exact inverse of `seal`. The phone's ephemeral key must be
+    /// libsignal's 33-byte serialized Curve25519 key (type byte 0x05), checked BEFORE it is parsed
+    /// (`.invalidEphemeralKey`); a key the agreement cannot use, a wrong nonce, a short ciphertext or a failed GCM tag
+    /// is `.undecryptable`. Every primitive is LibSignalClient's (agreement, HKDF) or CryptoKit's (AES-256-GCM).
+    public static func decrypt(
+        _ body: ProvisioningEnvelopeBody,
+        with newDevicePrivateKey: PrivateKey
+    ) throws(ProvisioningOpenFailure) -> Data {
+        guard body.ephemeralPublicKey.count == LinkingQRPayload.publicKeyLength,
+              body.ephemeralPublicKey.first == LinkingQRPayload.publicKeyType
+        else { throw .invalidEphemeralKey }
         guard body.ciphertext.count >= tagLength,
               let ephemeral = try? PublicKey(body.ephemeralPublicKey),
               let key = try? derivedKey(agreement: newDevicePrivateKey.keyAgreement(with: ephemeral)),
@@ -121,9 +134,10 @@ public enum ProvisioningEnvelope {
                   nonce: nonce,
                   ciphertext: body.ciphertext.dropLast(tagLength),
                   tag: body.ciphertext.suffix(tagLength)
-              )
-        else { return nil }
-        return try? AES.GCM.open(box, using: SymmetricKey(data: key))
+              ),
+              let plaintext = try? AES.GCM.open(box, using: SymmetricKey(data: key))
+        else { throw .undecryptable }
+        return plaintext
     }
 
     static func randomNonce() -> Data {

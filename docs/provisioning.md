@@ -82,6 +82,43 @@ Ciphertext followed by its tag, base64:
 TFiOLI2U4YlKXN4bv5rD44oJNdIdDlk0KtplAE8iwJRkWVOBPjbNojHw2P5B0mQzpj9rno9k6oFDps+R61t7qMOpP4mdcqgzbFmviXkIkzO+FS9+isNvb2WpL7BE5ytwQsUBCkULV7Xl3r87
 ```
 
+## New device (MSGR-32.2-IOS)
+
+msgr-ios is also a NEW device: an iPad is always a linked device of the account on the phone (`AccountMode`, the
+one file allowed to read the device idiom), so its fresh install shows "Link this iPad to your phone" instead of
+registration or backup restore. It mirrors msgr-desktop's MSGR-12.6-DESKTOP and adds no field.
+
+1. `ProvisioningSocket` (MsgrAPI) opens `WS /v1/provisioning/address` unauthenticated. The first frame must be exactly
+   `{"address": "<22 base64url chars>"}`; the second, the phone's body, exactly the three canonical padded base64 fields
+   (at most 16 KiB, a 12-byte nonce, a ciphertext longer than its tag). A 4408 close is the server's 10-minute timeout
+   (`.expired`), any other close `.closed`, a dropped connection `.network`.
+2. `NewDeviceProvisioner` (MsgrProtocol) holds ONE session: a `PrivateKey.generate()` pair in memory only, the address
+   and its start time. The QR is `LinkingQRPayload.text(address:publicKey:)`. A session lives 10 minutes
+   (`sessionLifetime`, the server's `PROVISIONING_TIMEOUT_MS`). "Show a new code" closes the socket (1000) and
+   discards the pair and the address (`renew`): no failure, and the old address is refused.
+3. `receive` refuses, in this order, with nothing delivered: an unknown or superseded address, a session at or past
+   10 minutes, a session that already delivered (replay), an ephemeral key that is not 33 bytes or does not start
+   with 0x05 (checked before libsignal parses it), a failed agreement / GCM tag, and an off-contract plaintext
+   (`ProvisioningPlaintextValidator`: exactly `v`, `aci`, `identityKeyPair`, `linkCode` and an optional, never-null
+   32-byte `profileKey`; `v` = 1, a UUID aci compared lowercased, an `identityKeyPair` LibSignalClient deserializes,
+   a 43-character base64url `linkCode`). A delivered session is consumed and its private key dropped first.
+4. `DeviceLinkExchange` (MsgrRegistration) sends `PUT /v1/devices/link` `{linkCode, registrationId, device: {name,
+   password}}` (unauthenticated; a fresh registration id, a 32-byte password, the name sealed by `DeviceNameCipher`
+   under the received identity). Nothing is stored before the answer is validated: its aci must equal the envelope's
+   and its `deviceId` must be at least 2. 409 `DEVICE_LIMIT` reads "This account already has 5 linked devices";
+   410 / 404 and a refused answer store nothing either.
+5. Store order: the phone's profile key into `local_profile` (`ProfileStore.adoptLinkedProfileKey`, so the launch never
+   mints a divergent one), then `CredentialStore.save` — identity key pair, registration id, device credential LAST. A
+   failed credential write removes the profile key again. The link then reaches ready-for-initial-sync and hands the
+   credential to the shell's ONE registration install, so prekeys (MSGR-4.4-IOS) and delivery (MSGR-4.7-IOS) run the
+   phone's own code paths under the linked device id. A linked device (deviceId >= 2) skips onboarding's username
+   claim, because the phone owns the username. MSGR-32.4-IOS applies the initial state and history.
+
+contracts/msgr-32-2-ios.yaml records the three records it consumes (link-qr, provisioning-put, provisioning-plaintext;
+producer MSGR-7.2-ANDROID); `scripts/device_link_contract_receipts.py` gates them into
+docs/evidence/msgr-32-2-ios/contract-receipts.json. Pinned by NewDeviceProvisionerTests, DeviceLinkRouteTests,
+DeviceLinkExchangeTests, DeviceLinkModelTests, DeviceLinkFlowTests, LinkedPreKeyUploadTests and IPadLinkUITests.
+
 ## After linking: own-device sync
 
 Once the account has more than one device, the phone also sends every text it sends to its OTHER devices as a

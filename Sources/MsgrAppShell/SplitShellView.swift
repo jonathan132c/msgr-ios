@@ -60,6 +60,9 @@ private struct ShellSidebar: View {
                 destinationRow(tab)
             }
             Spacer(minLength: 0)
+            if SidebarStyle.showsLinkedFooter(for: AccountMode.current) {
+                linkedFooter
+            }
         }
         .padding(SidebarStyle.padding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -142,6 +145,25 @@ private struct ShellSidebar: View {
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// MSGR-32.2-IOS: the bottom-pinned line of a linked iPad (iPadMain.dc.html's sidebar footer).
+    private var linkedFooter: some View {
+        HStack(alignment: .top, spacing: SidebarStyle.footerSpacing) {
+            Image(systemName: SidebarStyle.footerSymbol)
+                .resizable()
+                .scaledToFit()
+                .frame(width: SidebarStyle.footerIconSize, height: SidebarStyle.footerIconSize)
+                .accessibilityHidden(true)
+            Text(SidebarStyle.linkedFooter)
+                .font(SidebarStyle.footerFont)
+                .lineSpacing(SidebarStyle.footerLineSpacing)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(SidebarStyle.footerInk)
+        .padding(.horizontal, SidebarStyle.footerPadding)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sidebar-linked-footer")
     }
 
     private func openProfile() {

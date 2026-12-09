@@ -132,7 +132,7 @@ public struct ShellView: View {
         Group {
             switch route {
             case .needsRegistration:
-                registrationOrPressFixture { credential in
+                unregisteredEntry { credential in // MSGR-32.2-IOS: an iPad links, a phone registers.
                     // A new account: its onboarding row is read again, never answered by the last one's memo.
                     AppEnvironment.launch.forgetOnboardingSettled()
                     installRegistration(credential)

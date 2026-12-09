@@ -183,18 +183,7 @@ public struct MsgrClient: Sendable {
     /// `Authorization: Basic` header, on the `wss` scheme (`ws` only for an `http` base URL, which only loopback tests
     /// use). Throws `.missingCredential` without a credential, like every device-auth route.
     public func webSocketRequest() throws(MsgrAPIError) -> URLRequest {
-        var request = try makeRequest(.get, ["websocket"], auth: .device)
-        guard let url = request.url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            throw .transport(URLError(.badURL))
-        }
-        switch components.scheme?.lowercased() {
-        case "https": components.scheme = "wss"
-        case "http": components.scheme = "ws"
-        default: break
-        }
-        guard let socketURL = components.url else { throw .transport(URLError(.badURL)) }
-        request.url = socketURL
-        return request
+        try Self.socketScheme(makeRequest(.get, ["websocket"], auth: .device))
     }
 
     // MARK: - Transport

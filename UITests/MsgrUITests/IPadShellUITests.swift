@@ -27,6 +27,14 @@ final class IPadShellUITests: XCTestCase {
         XCTAssertEqual(rows.map(\.frame.minY), rows.map(\.frame.minY).sorted(), "the rows are out of design order")
         XCTAssertTrue(element(in: app, "sidebar-profile").exists, "the profile row is missing")
         XCTAssertFalse(app.tabBars.firstMatch.exists, "the compact tab bar is shown at regular width")
+        // MSGR-32.2-IOS: an iPad is a linked device; its footer is pinned below the rows at the sidebar's bottom.
+        let footer = element(in: app, "sidebar-linked-footer")
+        let sidebar = element(in: app, "sidebar")
+        XCTAssertTrue(footer.waitForExistence(timeout: UIWait.standard), "the linked-device footer is missing")
+        XCTAssertEqual(footer.label, "This iPad is a linked device. Messages are end-to-end encrypted.")
+        XCTAssertGreaterThan(footer.frame.minY, rows.map(\.frame.maxY).max() ?? 0, "the footer is not below the rows")
+        XCTAssertLessThanOrEqual(footer.frame.maxY, sidebar.frame.maxY, "the footer is outside the sidebar")
+        XCTAssertGreaterThan(footer.frame.minY, sidebar.frame.midY, "the footer is not pinned to the bottom")
 
         // Chats is selected at launch; each row then shows its own screen in the content column.
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard))
