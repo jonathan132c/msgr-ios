@@ -2011,6 +2011,46 @@ show the sound is heard. Two phones (Alice, Bob) with Stories on, Bob's ring/sil
 | Step 2: sound stopped and resumed | |
 | Step 3: held for the press | |
 
+## MSGR-23.24-IOS — Own-story viewer shows the profile picture
+
+**Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does not
+establish a live pass, and a blank field below means not observed, never passed.
+
+What is automated (not this step): `OwnStoryViewerAvatarTests` renders the production own viewer over a real encrypted
+store holding a saved profile picture and measures the header — the picture fills exactly the 36 pt tile, no initials
+over it, and the initials when there is no picture or the stored bytes do not decode; `StoriesModelOwnStoryTests`,
+`StoryViewerOwnAvatarTests` and `OwnStoryAvatarWiringTests` pin the model, the tile's state and the shell's read of
+`local_profile.avatar`; `OwnStoryAvatarUITests` samples the 36 pt tile's pixels on a simulator
+(`-msgr-ui-test-stories-own-avatar`). What only this step shows: a photo you picked yourself, through the real photo
+picker, on a physical phone.
+
+**Actions**
+
+1. On an iPhone (or simulator) on iOS 17+ with this commit's build and a registered account, open Settings → Profile
+   (`settings-row-profile`) → **Add photo** (`profile-photo`), pick a photo, and tap **Save** (`profile-save`).
+2. Open the Stories tab → **New text story**, type "Avatar check" and tap **Post**.
+3. Tap the **My story** card's image (`stories-my-image`) to open your story.
+4. Look at the 36 pt rounded-square tile at the top left, left of "My story".
+5. Close the viewer. Open Settings → Profile → **Remove** (`profile-photo-remove`) → **Save**. Switch back to the Stories
+   tab and repeat steps 3 and 4.
+6. Close the viewer and open any contact's story row.
+
+**Expected observation**
+
+- Step 4: the photo you chose, cropped to fill the rounded-square tile, with no initials drawn over it.
+- Step 5: your account's initials on the tile's tint, as before this ticket.
+- Step 6: that contact's tile still shows their initials (received stories carry no picture).
+
+**Recorded evidence** (a blank field means not observed, never passed)
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / device + iOS version | |
+| Build (commit SHA) | |
+| Step 4: the chosen photo fills the tile, no initials (yes / no) | |
+| Step 5: initials after Remove (yes / no) | |
+| Step 6: a contact's tile still shows initials (yes / no) | |
+
 ## MSGR-9.6-IOS — restore on a fresh install (the MSGR-9.3-IOS restore procedure)
 
 **Status: PENDING.** Nothing below has been observed yet; a procedure, a fixture, a focused run or a local gate does

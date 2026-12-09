@@ -25,9 +25,17 @@ final class StoriesModelOwnStoryTests: XCTestCase {
         )
         self.database = database
         try StoriesFixture.seed(into: database)
+        model = makeModel(database: database)
+    }
+
+    /// The tab's model over `database`; `loadOwnAvatar` stands in for the shell's read of the profile picture.
+    private func makeModel(
+        database: MsgrDatabase, loadOwnAvatar: @escaping @Sendable () -> Data? = { nil }
+    ) -> StoriesModel {
         let clock = clock
-        model = StoriesModel(
-            makeStore: { StoryStore(database: database, now: { clock.value }) }, ownInitials: "RO", now: { clock.value }
+        return StoriesModel(
+            makeStore: { StoryStore(database: database, now: { clock.value }) }, ownInitials: "RO",
+            now: { clock.value }, loadOwnAvatar: loadOwnAvatar
         )
     }
 
@@ -120,6 +128,68 @@ final class StoriesModelOwnStoryTests: XCTestCase {
         XCTAssertNil(model.composer, "the composer never opens over the viewer")
     }
 
+    // MARK: - MSGR-23.24-IOS: the own viewer's tile
+
+    /// The picture the shell read from the account's profile reaches the own row; the initials stay beside it.
+    func testOpenOwnViewerCarriesTheAccountsProfilePicture() async throws {
+        let picture = try StoryAvatarFixture.jpeg()
+        self.model = try makeModel(database: XCTUnwrap(database), loadOwnAvatar: { picture })
+        let model = try await started()
+        XCTAssertEqual(model.ownAvatar, picture)
+        try post("Mine", at: clock.value)
+        await waitFor("post observed") { model.ownStory != nil }
+
+        model.openOwnViewer()
+
+        let row = try XCTUnwrap(model.viewer?.row)
+        XCTAssertEqual(row.picture, picture)
+        XCTAssertEqual(row.initials, "RO")
+    }
+
+    func testOpenOwnViewerWithoutAPictureCarriesNone() async throws {
+        let model = try await started()
+        XCTAssertNil(model.ownAvatar)
+        try post("Mine", at: clock.value)
+        await waitFor("post observed") { model.ownStory != nil }
+
+        model.openOwnViewer()
+
+        XCTAssertNil(model.viewer?.row?.picture)
+    }
+
+    /// A picture removed in Settings is gone the next time the tab appears: an absent read clears, never keeps, it.
+    func testARemovedPictureIsDroppedOnTheNextAppearance() async throws {
+        let picture = try StoryAvatarFixture.jpeg()
+        let source = AvatarSource(picture)
+        self.model = try makeModel(database: XCTUnwrap(database), loadOwnAvatar: { source.current })
+        let model = try await started()
+        XCTAssertEqual(model.ownAvatar, picture)
+
+        source.current = nil
+        await model.appear()
+
+        XCTAssertNil(model.ownAvatar, "a removed picture was kept")
+        try post("Mine", at: clock.value)
+        await waitFor("post observed") { model.ownStory != nil }
+        model.openOwnViewer()
+        XCTAssertNil(model.viewer?.row?.picture, "the reopened viewer drew the removed picture")
+    }
+
+    /// The picture is the account's own: every row of a received story's viewer keeps its initials.
+    func testReceivedRowsNeverCarryTheOwnPicture() async throws {
+        let picture = try StoryAvatarFixture.jpeg()
+        self.model = try makeModel(database: XCTUnwrap(database), loadOwnAvatar: { picture })
+        let model = try await started()
+        XCTAssertEqual(model.ownAvatar, picture)
+        let first = try XCTUnwrap(model.sections.new.first)
+
+        model.openViewer(rowID: first.id)
+
+        let rows = try XCTUnwrap(model.viewer?.rows)
+        XCTAssertEqual(rows.count, 5)
+        XCTAssertTrue(rows.allSatisfy { $0.picture == nil }, "the own picture leaked into a received row")
+    }
+
     /// The own story expiring while its viewer is up: closing the cover re-reads the clock, so the card drops the
     /// story with no sweep and no database change.
     func testClosingTheViewerAfterExpiryInvalidatesTheCard() async throws {
@@ -169,5 +239,20 @@ final class StoriesModelOwnStoryTests: XCTestCase {
         let ready = XCTNSPredicateExpectation(predicate: predicate, object: nil)
         ready.expectationDescription = name
         await fulfillment(of: [ready], timeout: 3)
+    }
+}
+
+/// The profile picture the shell's read would find, changed by hand between two appearances.
+private final class AvatarSource: @unchecked Sendable {
+    private let lock = NSLock()
+    private var picture: Data?
+
+    init(_ picture: Data?) {
+        self.picture = picture
+    }
+
+    var current: Data? {
+        get { lock.withLock { picture } }
+        set { lock.withLock { picture = newValue } }
     }
 }
