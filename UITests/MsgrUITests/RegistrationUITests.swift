@@ -81,6 +81,22 @@ final class RegistrationUITests: XCTestCase {
         XCTAssertFalse(app.textFields["registration-number-field"].exists)
     }
 
+    /// MSGR-32.2-IOS AC1: a fresh iPhone install registers as before — never the iPad's link screen.
+    @MainActor
+    func testAFreshIPhoneInstallShowsRegistrationAndNoLinkScreen() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "an unregistered iPad links (IPadLinkUITests)")
+        let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "empty"])
+
+        XCTAssertTrue(app.textFields["registration-number-field"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["registration-continue"].exists)
+        for identifier in ["device-link-screen", "device-link-qr"] {
+            XCTAssertFalse(
+                app.descendants(matching: .any).matching(identifier: identifier).firstMatch.exists,
+                "\(identifier) shows on an iPhone"
+            )
+        }
+    }
+
     @MainActor
     func testContinueStaysDisabledUntilTheNumberIsValidAndTheFieldShowsItFormatted() {
         let app = MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "empty"])

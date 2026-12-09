@@ -6,8 +6,8 @@ import SwiftUI
 ///
 /// The artboard's sidebar: 248 pt wide on `--surface-2` with a 1 pt `--raised` trailing border and 8 / 12 / 20 / 12
 /// padding; the profile row ("You" / "Profile and username", a 40 pt accent-fade tile); a 10 pt gap; then one 44 pt
-/// row per destination, the selected one filled with `--surface` in the 600 weight. Its Folders list and linked-device
-/// footer belong to MSGR-32.3-IOS / MSGR-32.2-IOS and are not drawn here.
+/// row per destination, the selected one filled with `--surface` in the 600 weight. Its Folders list belongs to
+/// MSGR-32.3-IOS; the bottom-pinned linked-device footer (MSGR-32.2-IOS) is drawn on an iPad only.
 enum SidebarStyle {
     static let width = MsgrMetric.sidebarWidth
     static let padding = EdgeInsets(
@@ -55,6 +55,22 @@ enum SidebarStyle {
 
     static func rowFont(selected: Bool) -> Font {
         MsgrFont.scaled(selected ? MsgrFont.bodySemiBold : MsgrFont.bodyRegular, size: MsgrMetric.bodySize)
+    }
+
+    // MARK: Linked-device footer (MSGR-32.2-IOS)
+
+    static let linkedFooter = "This iPad is a linked device. Messages are end-to-end encrypted."
+    static let footerSymbol = "lock"
+    static let footerFont = MsgrFont.scaled(MsgrFont.bodyRegular, size: MsgrMetric.captionSize)
+    static let footerInk = MsgrColor.muted
+    static let footerSpacing = MsgrMetric.sidebarFooterSpacing
+    static let footerPadding = MsgrMetric.sidebarFooterPadding
+    static let footerIconSize = MsgrMetric.sidebarFooterIconSize
+    static let footerLineSpacing = MsgrMetric.sidebarFooterLineSpacing
+
+    /// Only a linked iPad draws the footer; a phone's regular layout (an unfolded iPhone Duo) never does.
+    static func showsLinkedFooter(for mode: AccountMode) -> Bool {
+        mode == .pad
     }
 
     // MARK: Hide / Show sidebar

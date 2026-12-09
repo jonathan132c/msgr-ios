@@ -2,6 +2,7 @@ import Foundation
 import MsgrAPI
 import MsgrChatsFeature
 import MsgrCore
+import MsgrRegistration
 import MsgrSettingsFeature
 import MsgrStorage
 import Observation
@@ -139,7 +140,10 @@ extension AppEnvironment {
         return OnboardingGate(
             memo: onboardingLaunchMemo,
             readStatus: {
-                await Task.detached(priority: .userInitiated) { OnboardingStatus.read(from: launchDatabase) }.value
+                // MSGR-32.2-IOS: a linked iPad (deviceId >= 2) never claims a username; the phone owns it.
+                guard credential.deviceId < DeviceLinkExchange.minimumLinkedDeviceId else { return .notNeeded }
+                let read = Task.detached(priority: .userInitiated) { OnboardingStatus.read(from: launchDatabase) }
+                return await read.value
             },
             makeModel: { onFinished in
                 OnboardingModel(

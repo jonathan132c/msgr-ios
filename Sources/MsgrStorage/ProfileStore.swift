@@ -78,6 +78,40 @@ public final class ProfileStore: Sendable {
         }
     }
 
+    /// A linked device adopts the phone's profile key (MSGR-32.2-IOS): `key` (exactly 32 bytes, else
+    /// `.couldNotGenerateKey` and nothing written) becomes `local_profile.profile_key`, inserted or replacing a stale
+    /// one, so `ensureLocalProfileKey` later finds it and never mints a divergent key. Written only after the server
+    /// accepted the link and before the credential commit. Returns the key it replaced (nil when there was no row), the
+    /// value `restoreLinkedProfileKey` rolls back to.
+    @discardableResult
+    public func adoptLinkedProfileKey(_ key: Data) throws(MsgrStorageError) -> Data? {
+        guard key.count == PeerProfileStore.keyLength else { throw .couldNotGenerateKey }
+        return try write { db in
+            let previous = try Data.fetchOne(db, sql: "SELECT profile_key FROM local_profile WHERE id = 1")
+            try db.execute(
+                sql: """
+                INSERT INTO local_profile (id, profile_key) VALUES (1, ?)
+                ON CONFLICT(id) DO UPDATE SET profile_key = excluded.profile_key
+                """,
+                arguments: [key]
+            )
+            return previous
+        }
+    }
+
+    /// Rolls back `adoptLinkedProfileKey` when the linked credential could not be committed (MSGR-32.2-IOS):
+    /// `previous` (what `adoptLinkedProfileKey` returned) is put back over the adopted key and the rest of the row is
+    /// kept; with no previous key the row the adoption inserted is removed. Throws: a failed rollback is never silent.
+    public func restoreLinkedProfileKey(_ previous: Data?) throws(MsgrStorageError) {
+        try write { db in
+            if let previous {
+                try db.execute(sql: "UPDATE local_profile SET profile_key = ? WHERE id = 1", arguments: [previous])
+            } else {
+                try db.execute(sql: "DELETE FROM local_profile WHERE id = 1")
+            }
+        }
+    }
+
     /// The account's profile key, or nil before `ensureLocalProfileKey` ran.
     public func localProfileKey() throws(MsgrStorageError) -> Data? {
         try read { db in try Data.fetchOne(db, sql: "SELECT profile_key FROM local_profile WHERE id = 1") }
