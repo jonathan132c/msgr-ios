@@ -169,13 +169,7 @@ struct StoryViewerHeader: View {
     var body: some View {
         HStack(spacing: StoryViewerStyle.headerGap) {
             if let row = model.row {
-                let tint = StoryViewerStyle.tint(row.tintIndex)
-                Text(row.initials)
-                    .font(StoryViewerStyle.avatarFont)
-                    .foregroundStyle(tint.foreground)
-                    .frame(width: StoryViewerStyle.avatarSize, height: StoryViewerStyle.avatarSize)
-                    .background(tint.background, in: RoundedRectangle(cornerRadius: StoryViewerStyle.avatarRadius))
-                    .accessibilityHidden(true)
+                Self.avatarTile(for: row)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(row.name).font(StoryViewerStyle.nameFont)
                         .accessibilityIdentifier("story-viewer-name")
@@ -211,6 +205,28 @@ struct StoryViewerHeader: View {
         .padding(.trailing, StoryViewerStyle.headerTrailing)
         .frame(height: StoryViewerStyle.headerHeight)
         .padding(.top, StoryViewerStyle.headerTop - StoryViewerStyle.barsTop - StoryViewerStyle.barHeight)
+    }
+
+    /// MSGR-23.24-IOS: the author's tile — the row's profile picture (`Row.picture`, the own row's) cropped to fill the
+    /// 36 pt rounded square, or, with none or bytes that do not decode, the initials on the row's tint. The shared
+    /// `MsgrAvatarView` draws it (`story-viewer-avatar-image` / `-initials`); hidden from VoiceOver as before.
+    static func avatarTile(for row: StoryViewerModel.Row) -> MsgrAvatarView<some View> {
+        let tint = StoryViewerStyle.tint(row.tintIndex)
+        return MsgrAvatarView(
+            picture: row.picture,
+            size: StoryViewerStyle.avatarSize,
+            cornerRadius: StoryViewerStyle.avatarRadius,
+            identifierPrefix: "story-viewer",
+            pictureLabel: StoryViewerPresenter.avatarPictureLabel(name: row.name),
+            placeholderLabel: StoryViewerPresenter.avatarPlaceholderLabel(name: row.name),
+            accessibilityHidden: true
+        ) {
+            Text(row.initials)
+                .font(StoryViewerStyle.avatarFont)
+                .foregroundStyle(tint.foreground)
+                .frame(width: StoryViewerStyle.avatarSize, height: StoryViewerStyle.avatarSize)
+                .background(tint.background, in: RoundedRectangle(cornerRadius: StoryViewerStyle.avatarRadius))
+        }
     }
 
     private func button(

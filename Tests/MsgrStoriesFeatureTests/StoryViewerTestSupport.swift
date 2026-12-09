@@ -1,8 +1,32 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import MsgrSecurity
 @testable import MsgrStorage
 @testable import MsgrStoriesFeature
+import UniformTypeIdentifiers
 import XCTest
+
+/// MSGR-23.24-IOS: the account's profile picture as the own viewer's tests hand it over — a real 64 x 64 solid red
+/// JPEG, generated (ImageIO, so it decodes on macOS too), never a binary fixture.
+enum StoryAvatarFixture {
+    static func jpeg() throws -> Data {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+        ))
+        context.setFillColor(red: 0.88, green: 0.08, blue: 0.08, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        let image = try XCTUnwrap(context.makeImage())
+        let output = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(
+            output as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil
+        ))
+        CGImageDestinationAddImage(destination, image, nil)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+        return output as Data
+    }
+}
 
 /// A real encrypted temp database seeded with `StoriesFixture`, a manual story clock and a recording seam set.
 @MainActor

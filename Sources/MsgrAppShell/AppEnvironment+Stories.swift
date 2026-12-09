@@ -18,6 +18,13 @@ extension AppEnvironment {
         return Int64(Date().timeIntervalSince1970 * 1000)
     }
 
+    /// MSGR-23.24-IOS: the account's profile-picture JPEG for the own story viewer's tile — what Settings saved into
+    /// `local_profile.avatar` — or nil with no profile row, no picture or an unreadable store (the tile then draws the
+    /// initials). The shell reads it so `MsgrStoriesFeature` never touches `ProfileStore`.
+    static func ownStoryAvatar(in database: LaunchDatabase) -> Data? {
+        try? ProfileStore(database: database.database()).localProfile()?.avatar
+    }
+
     /// The Stories tab, its viewer and its story composer (MSGR-23.14-IOS; photo / video, MSGR-23.9-IOS); `credential`
     /// authenticates the viewer's photo / video downloads, its replies and the composer's posts and uploads. A DEBUG
     /// UI-test launch with `-msgr-ui-test-story-media` replaces the composer's PhotosPicker (`UITestStoryPickedMedia`).
@@ -39,6 +46,14 @@ extension AppEnvironment {
                 guard let profile = try? ProfileStore(database: database.database()).localProfile(),
                       let name = profile.name else { return nil }
                 return AvatarMonogram.initials(for: name)
+            },
+            loadOwnAvatar: {
+                #if DEBUG
+                    if UITestLaunchMode.storiesRequested {
+                        return UITestStoryOwnAvatar.picture()
+                    }
+                #endif
+                return Self.ownStoryAvatar(in: database)
             },
             observe: { store in
                 #if DEBUG

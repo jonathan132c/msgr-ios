@@ -11,10 +11,14 @@ public final class StoriesModel {
     public private(set) var phase: Phase = .loading
     public private(set) var rows: [StoryListRow] = []
     public private(set) var ownInitials: String
+    /// MSGR-23.24-IOS: the account's profile-picture JPEG as of the last appearance (nil: none, so the own viewer's
+    /// tile draws `ownInitials`). The shell reads it from the local profile; this module never touches `ProfileStore`.
+    public private(set) var ownAvatar: Data?
     public private(set) var revision = 0
     @ObservationIgnored private let makeStore: @Sendable () throws -> StoryStore
     @ObservationIgnored private let now: @Sendable () -> Int64
     @ObservationIgnored private let loadOwnInitials: @Sendable () -> String?
+    @ObservationIgnored private let loadOwnAvatar: @Sendable () -> Data?
     @ObservationIgnored private let observe: @MainActor (StoryStore) -> AsyncThrowingStream<[StoryListRow], any Error>
     @ObservationIgnored private var observation: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
@@ -37,6 +41,7 @@ public final class StoriesModel {
         ownInitials: String = "ME",
         now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
         loadOwnInitials: @escaping @Sendable () -> String? = { nil },
+        loadOwnAvatar: @escaping @Sendable () -> Data? = { nil },
         observe: @escaping @MainActor (StoryStore) -> AsyncThrowingStream<[StoryListRow], any Error> = { $0.updates() },
         observeOwn: @escaping @MainActor (StoryStore) -> AsyncThrowingStream<[OwnStory], any Error> = {
             $0.ownUpdates()
@@ -48,6 +53,7 @@ public final class StoriesModel {
         self.ownInitials = ownInitials
         self.now = now
         self.loadOwnInitials = loadOwnInitials
+        self.loadOwnAvatar = loadOwnAvatar
         self.observe = observe
         self.observeOwn = observeOwn
         self.viewerSeams = viewerSeams
@@ -113,7 +119,9 @@ public final class StoriesModel {
     /// Once, like `openViewer`; nothing when no own story is active.
     public func openOwnViewer() {
         guard viewer == nil, composer == nil, ownStory != nil else { return }
-        let row = StoryViewerModel.Row(id: StoryStore.ownRowID, name: "My story", initials: ownInitials, tintIndex: 0)
+        let row = StoryViewerModel.Row(
+            id: StoryStore.ownRowID, name: "My story", initials: ownInitials, tintIndex: 0, picture: ownAvatar
+        )
         isViewerOnScreen = true
         viewer = StoryViewerModel(
             rows: [row], startRow: 0, makeStore: makeStore, now: now, seams: viewerSeams,
@@ -156,7 +164,7 @@ public final class StoriesModel {
         guard !Task.isCancelled, generation == token else { return }
         applyPurged(opened)
         guard !reusesObservation else { return }
-        guard let store = opened.0 else { phase = .failed; return }
+        guard let store = opened.store else { phase = .failed; return }
         observeOwnStories(store, token: token)
         let stream = observe(store)
         observation = Task { [weak self] in
@@ -191,23 +199,36 @@ public final class StoriesModel {
         }
     }
 
-    /// Opens a store and purges expired stories off the main actor, reading the own initials alongside.
-    private func openAndPurge() async -> (StoryStore?, String?) {
+    /// What `openAndPurge` hands back: the store (nil when it did not open) and the own profile reads taken with it.
+    private struct Opened: Sendable {
+        let store: StoryStore?
+        let initials: String?
+        let avatar: Data?
+    }
+
+    /// Opens a store and purges expired stories off the main actor, reading the own initials and picture alongside.
+    private func openAndPurge() async -> Opened {
         let makeStore = makeStore
         let now = now
         let loadOwnInitials = loadOwnInitials
-        return await Task.detached { () -> (StoryStore?, String?) in
-            guard let store = try? makeStore() else { return (nil, nil) }
+        let loadOwnAvatar = loadOwnAvatar
+        return await Task.detached { () -> Opened in
+            guard let store = try? makeStore() else { return Opened(store: nil, initials: nil, avatar: nil) }
             _ = try? store.deleteExpired(now: now())
-            return (store, loadOwnInitials())
+            return Opened(store: store, initials: loadOwnInitials(), avatar: loadOwnAvatar())
         }.value
     }
 
     /// A purge invalidates presentation even when SQLite emitted no change.
-    private func applyPurged(_ opened: (StoryStore?, String?)) {
+    private func applyPurged(_ opened: Opened) {
         revision += 1
-        if let initials = opened.1, !initials.isEmpty {
+        if let initials = opened.initials, !initials.isEmpty {
             ownInitials = initials
+        }
+        // MSGR-23.24-IOS: with the store open, no picture CLEARS one removed in Settings; a store that did not open
+        // read nothing, so the last picture stays (the initials rule above).
+        if opened.store != nil {
+            ownAvatar = opened.avatar
         }
     }
 

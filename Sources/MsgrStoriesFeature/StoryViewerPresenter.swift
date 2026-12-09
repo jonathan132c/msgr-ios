@@ -33,6 +33,17 @@ public enum StoryViewerPresenter {
         "React \(emoji)"
     }
 
+    /// MSGR-23.24-IOS: what the header's tile is when it draws a picture / the initials — the chat row's wording. The
+    /// tile is hidden from VoiceOver (the name and subtitle carry the header), so these are the shared tile's required
+    /// labels and are never read out.
+    public static func avatarPictureLabel(name: String) -> String {
+        "\(name), profile picture"
+    }
+
+    public static func avatarPlaceholderLabel(name: String) -> String {
+        "\(name), no profile picture"
+    }
+
     /// `<age> · <i> of <n>` (the artboard's "2 h ago · 2 of 3").
     public static func subtitle(timestamp: Int64, now: Int64, index: Int, count: Int) -> String {
         "\(StoriesPresenter.age(timestamp: timestamp, now: now)) · \(index + 1) of \(count)"

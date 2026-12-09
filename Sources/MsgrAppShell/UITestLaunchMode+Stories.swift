@@ -1,8 +1,11 @@
 #if DEBUG
+    import CoreGraphics
     import Foundation
+    import ImageIO
     import MsgrCore
     import MsgrStorage
     import MsgrStoriesFeature
+    import UniformTypeIdentifiers
 
     extension UITestLaunchMode {
         static var storiesRequested: Bool {
@@ -130,6 +133,43 @@
                     kind: .video, content: .file(url), contentType: "video/quicktime", durationMilliseconds: length
                 )
             }
+        }
+    }
+
+    /// DEBUG builds only (MSGR-23.24-IOS): `-msgr-ui-test-stories-own-avatar` gives the Stories launch's account a
+    /// profile picture — a generated solid red JPEG — for the own story viewer's tile, whose pixels the UI test reads.
+    /// Without the argument the account has none, so the tile draws the initials. (The UI-test store seeds no
+    /// `local_profile` row; the Stories launch's initials are the same kind of stand-in, `"RO"`.)
+    enum UITestStoryOwnAvatar {
+        static let argument = "-msgr-ui-test-stories-own-avatar"
+
+        /// A 96 x 96 solid red JPEG when `arguments` carry `argument`, else nil.
+        static func picture(arguments: [String] = ProcessInfo.processInfo.arguments) -> Data? {
+            guard arguments.contains(argument),
+                  let context = CGContext(
+                      data: nil,
+                      width: 96,
+                      height: 96,
+                      bitsPerComponent: 8,
+                      bytesPerRow: 0,
+                      space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+                  )
+            else { return nil }
+            context.setFillColor(red: 0.88, green: 0.08, blue: 0.08, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: 96, height: 96))
+            let output = NSMutableData()
+            guard let image = context.makeImage(),
+                  let destination = CGImageDestinationCreateWithData(
+                      output as CFMutableData,
+                      UTType.jpeg.identifier as CFString,
+                      1,
+                      nil
+                  )
+            else { return nil }
+            CGImageDestinationAddImage(destination, image, nil)
+            guard CGImageDestinationFinalize(destination) else { return nil }
+            return output as Data
         }
     }
 

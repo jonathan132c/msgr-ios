@@ -369,21 +369,6 @@ public extension StoryViewerModel {
 // MARK: - Values
 
 public extension StoryViewerModel {
-    /// One row of the snapshotted tab order.
-    struct Row: Equatable, Sendable {
-        public let id: String
-        public let name: String
-        public let initials: String
-        public let tintIndex: Int
-
-        public init(id: String, name: String, initials: String, tintIndex: Int) {
-            self.id = id
-            self.name = name
-            self.initials = initials
-            self.tintIndex = tintIndex
-        }
-    }
-
     /// A photo or video story's file.
     enum Media: Equatable, Sendable {
         case none
