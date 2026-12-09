@@ -20,6 +20,8 @@ public struct CameraSendReviewView: View {
     @ScaledMetric(relativeTo: .body) private var scaledSheetHeight: CGFloat = CameraSendStyle.sheetHeight
     /// The photo decoded once per capture (off the main actor), never per `body` evaluation.
     @State private var image: CGImage?
+    /// MSGR-31.10-IOS: the measured height of the sheetless review's Send button with its bottom inset.
+    @State private var sendAreaHeight: CGFloat = 0
 
     public init(model: CameraSendModel) {
         self.model = model
@@ -27,11 +29,12 @@ public struct CameraSendReviewView: View {
 
     public var body: some View {
         GeometryReader { proxy in
-            // MSGR-31.10-IOS: a conversation entry has no Send to sheet; the capture fills the screen above the
-            // options row and its Send button.
+            // MSGR-31.10-IOS: a conversation entry has no Send to sheet; the capture ends above its Send button (the
+            // measured button and bottom inset take the sheet's place), with the options row over its bottom edge as
+            // it sits over the sheet's top.
             let showsSheet = model.destination.showsSendToSheet
             let sheetHeight = showsSheet
-                ? min(scaledSheetHeight, proxy.size.height * CameraSendStyle.sheetMaxFraction) : 0
+                ? min(scaledSheetHeight, proxy.size.height * CameraSendStyle.sheetMaxFraction) : sendAreaHeight
             ZStack(alignment: .top) {
                 CameraStyle.background
                 capture
@@ -69,6 +72,7 @@ public struct CameraSendReviewView: View {
                         CameraSendButton(model: model)
                             .padding(.horizontal, CameraSendStyle.sheetSidePadding)
                             .padding(.bottom, CameraSendStyle.sheetBottomPadding)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sendAreaHeight = $0 }
                     }
                 }
             }

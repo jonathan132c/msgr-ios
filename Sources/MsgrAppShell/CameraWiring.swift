@@ -91,15 +91,17 @@ enum CameraWiring {
     /// MSGR-31.10-IOS: the ONE camera entry for the chat list, a conversation and the Stories tab — `destination` (no
     /// default) only decides the review's recipients (`CameraScreenView.sendReview(seams:destination:)`), so the three
     /// entries share the capture, edit and privacy code; `pickerOverride` replaces the photo picker button's action.
-    /// `seams` is the review's send seams, nil for this launch's (`sendSeams()`; tests pass their own).
+    /// `seams` is the review's send seams, nil for this launch's (`sendSeams()`; tests pass their own). `detectsQR`
+    /// false reads no QR code, so an entry with no chip actions draws no chip.
     static func makeSession(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         qrClassifier: (any CameraQRClassifying)? = nil,
+        detectsQR: Bool = true,
         destination: CameraSendDestination,
         pickerOverride: (@MainActor () -> Void)? = nil,
         seams: CameraSendSeams? = nil
     ) -> CameraSession {
-        let parts = makeModel(arguments: arguments, qrClassifier: qrClassifier)
+        let parts = makeModel(arguments: arguments, qrClassifier: qrClassifier, detectsQR: detectsQR)
         var session = CameraSession(
             model: parts.model,
             preview: parts.preview,
@@ -126,7 +128,8 @@ enum CameraWiring {
 
     private static func makeModel(
         arguments: [String],
-        qrClassifier: (any CameraQRClassifying)?
+        qrClassifier: (any CameraQRClassifying)?,
+        detectsQR: Bool
     ) -> ModelParts {
         let store = CameraCaptureStore()
         let settings = settingsStore(arguments: arguments)
@@ -139,6 +142,7 @@ enum CameraWiring {
                     settings: settings,
                     store: store,
                     qrClassifier: qrClassifier,
+                    detectsQR: detectsQR,
                     microphone: fixture.microphone,
                     tick: UITestCameraClock.requested(arguments: arguments),
                     captureKind: UITestCameraFixture.captureKind(arguments: arguments)
@@ -153,13 +157,14 @@ enum CameraWiring {
                 settings: settings,
                 store: store,
                 qrClassifier: qrClassifier,
+                detectsQR: detectsQR,
                 microphone: LiveMicrophoneAuthorization()
             )
             return ModelParts(model: model, preview: liveCapture.preview, probeDirectory: nil)
         #else
             let model = CameraModel(
                 capture: NoCameraCapture(), authorization: NoCameraAuthorization(), settings: settings,
-                store: store, qrClassifier: qrClassifier
+                store: store, qrClassifier: qrClassifier, detectsQR: detectsQR
             )
             return ModelParts(model: model, preview: nil, probeDirectory: nil)
         #endif

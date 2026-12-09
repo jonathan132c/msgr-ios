@@ -7,7 +7,8 @@ import SwiftUI
 /// Stories tab's New photo story. Both open the SAME camera through the one entry factory
 /// (`CameraWiring.makeSession(destination:)`) and present it with the chat list's `CameraSheet`, so capture, edit and
 /// privacy (the sensitive `.camera` / `.cameraReview` screens, the capture store and its sweep) are shared; only the
-/// destination differs. The camera's QR chips are not acted on from these entries (no chip action is wired).
+/// destination differs. These entries wire no QR chip action, so they read no QR code and draw no chip
+/// (`detectsQR: false`) — never a chip whose control does nothing.
 @MainActor
 enum CameraEntry {
     /// A conversation's camera: its review has no Send to sheet and Send posts to `conversationID` only. `seams` nil
@@ -17,7 +18,9 @@ enum CameraEntry {
         arguments: [String] = ProcessInfo.processInfo.arguments,
         seams: CameraSendSeams? = nil
     ) -> CameraSession {
-        CameraWiring.makeSession(arguments: arguments, destination: .conversation(id: conversationID), seams: seams)
+        CameraWiring.makeSession(
+            arguments: arguments, detectsQR: false, destination: .conversation(id: conversationID), seams: seams
+        )
     }
 
     /// The Stories tab's camera: My story preselected; `onPicker` replaces the photo picker button (it hands over to
@@ -27,7 +30,9 @@ enum CameraEntry {
         seams: CameraSendSeams? = nil,
         onPicker: @escaping @MainActor () -> Void
     ) -> CameraSession {
-        CameraWiring.makeSession(arguments: arguments, destination: .stories, pickerOverride: onPicker, seams: seams)
+        CameraWiring.makeSession(
+            arguments: arguments, detectsQR: false, destination: .stories, pickerOverride: onPicker, seams: seams
+        )
     }
 }
 

@@ -133,30 +133,22 @@ final class CameraEntryWiringTests: XCTestCase {
         XCTAssertEqual(stories.destination, .stories)
         stories.pickerOverride?()
         XCTAssertEqual(picked.count, 1, "the Stories camera's picker does not hand over to the story composer")
+        // The two entries wire no QR chip action, so they read no code (no chip with a dead Copy).
+        XCTAssertTrue(chatList.model.detectsQR, "the chat list's camera stopped reading QR codes")
+        XCTAssertFalse(conversation.model.detectsQR, "a conversation's camera reads QR codes it cannot act on")
+        XCTAssertFalse(stories.model.detectsQR, "the Stories camera reads QR codes it cannot act on")
     }
 
-    /// Serves real prekeys as Mara's and Dad's bundles on `shell`'s relay, and accepts their messages.
+    /// Serves real prekeys as Mara's and Dad's bundles on `shell`'s relay (the shared `CameraSendRoundTrip` helper),
+    /// and accepts their messages.
     private func serveKeys(on shell: StoryViewerShell) async throws {
         let keys = try ShellFixture()
         authorKeys = keys
-        keys.server.on("PUT /v1/keys", RouteResponse(status: 204, body: Data()))
         let store = MsgrSignalProtocolStore(database: keys.database, keychain: keys.keychain)
-        try await PreKeyManager(store: store, client: keys.server.client).generateInitialBatch()
-        let upload = try MsgrWire.makeDecoder().decode(
-            PreKeyUpload.self, from: XCTUnwrap(keys.server.requests("PUT /v1/keys").last?.httpBody)
+        try await CameraSendRoundTrip.serveKeys(
+            of: keys, store: store, on: shell.fixture.server, as: [Self.mara, Self.dad]
         )
-        let bundle = PreKeyBundle(identityKey: upload.identityKey, devices: [
-            PreKeyBundle.Device(
-                deviceId: 1,
-                registrationId: 4711,
-                signedPreKey: upload.signedPreKey,
-                preKey: upload.oneTimePreKeys.first,
-                pqPreKey: upload.pqOneTimePreKeys.first ?? upload.pqLastResortPreKey
-            ),
-        ])
-        let body = try MsgrWire.makeEncoder().encode(bundle)
         for aci in [Self.mara, Self.dad] {
-            shell.fixture.server.on("GET /v1/keys/\(aci)/*", RouteResponse(status: 200, body: body))
             shell.fixture.server.on("PUT /v1/messages/\(aci)", RouteResponse(status: 200, body: Data("{}".utf8)))
         }
     }
