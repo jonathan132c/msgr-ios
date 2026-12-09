@@ -1,9 +1,11 @@
 import Foundation
 
 /// A tool of the review's edit toolbar (MSGR-31.16-IOS, design/msgr/CameraSend.dc.html: the dark chip top right).
-/// This slice ships Crop and rotate; Draw, Add text and Blur faces add their cases to the same chip.
+/// Crop and rotate, then Draw (MSGR-31.17-IOS), in the design's `tools` order; Add text and Blur faces add their cases
+/// to the same chip.
 public enum CameraEditTool: String, CaseIterable, Sendable {
     case cropRotate
+    case draw
 }
 
 /// MSGR-31.16-IOS: the review's edit tools over its ONE `CameraEditList`. Edits apply to photos only — a clip's review
@@ -24,6 +26,8 @@ public extension CameraSendModel {
     func toggleTool(_ tool: CameraEditTool) {
         guard showsEditTools else { return }
         activeTool = activeTool == tool ? nil : tool
+        // MSGR-31.17-IOS: a stroke still under the finger is never committed by switching tools.
+        pendingStroke = []
     }
 
     /// Crop and rotate's ratio pills and free crop: sets the crop. Ignored for a clip.

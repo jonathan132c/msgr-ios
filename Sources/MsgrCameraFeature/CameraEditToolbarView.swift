@@ -44,6 +44,7 @@ extension CameraEditTool {
     var identifier: String {
         switch self {
         case .cropRotate: "camera-edit-crop-rotate"
+        case .draw: "camera-edit-draw"
         }
     }
 }
@@ -117,7 +118,12 @@ struct CameraEditedPhoto: View {
 
     var body: some View {
         let editing = model.isActive(.cropRotate)
-        let key = RenderKey(turns: model.editList.quarterTurns, crop: editing ? nil : model.editList.crop)
+        let drawing = model.isActive(.draw)
+        let pixelSize = CGSize(width: image.width, height: image.height)
+        let key = RenderKey(
+            turns: model.editList.quarterTurns, crop: editing ? nil : model.editList.crop,
+            strokes: model.editList.strokes
+        )
         // Until the new render lands, the previous one (or the decode) stays up, never a blank frame.
         // MSGR-11.236-IOS: deliberately NOT gated on `rendered?.key == key` — that would flash the unedited decode
         // on every rotate or ratio tap while the next render is in flight. Staleness is stopped where `rendered` is
@@ -131,9 +137,17 @@ struct CameraEditedPhoto: View {
                 if editing {
                     cropFrame(fitted: fitted, picture: picture)
                 }
+                if drawing {
+                    // MSGR-31.17-IOS: the stroke under the finger, and any committed stroke whose render is still in
+                    // flight, drawn live over the photo until the flattener's render shows it.
+                    CameraDrawStrokes(
+                        model: model, fitted: fitted, pixelSize: pixelSize, rendered: rendered?.key.strokes ?? []
+                    )
+                }
             }
             .contentShape(Rectangle())
             .gesture(freeCropDrag(fitted: fitted), including: editing ? .all : .subviews)
+            .gesture(drawDrag(fitted: fitted, pixelSize: pixelSize), including: drawing ? .all : .subviews)
         }
         .task(id: key) {
             // A superseded (cancelled) render, or one for another key, is never applied, nor does it blank the frame.
@@ -185,13 +199,26 @@ struct CameraEditedPhoto: View {
         }
     }
 
-    /// What is drawn: the turns, and the crop unless the crop frame is being edited (nil).
+    /// MSGR-31.17-IOS: Draw's stroke, from the first touch (no minimum distance, so a tap leaves a dot) to the lift.
+    private func drawDrag(fitted: CGRect, pixelSize: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { drag in
+                model.continueStroke(at: drag.location, fitted: fitted, pixelSize: pixelSize)
+            }
+            .onEnded { _ in
+                model.endStroke(fitted: fitted, pixelSize: pixelSize)
+            }
+    }
+
+    /// What is drawn: the turns, the crop unless the crop frame is being edited (nil), and (MSGR-31.17-IOS) the
+    /// committed strokes.
     struct RenderKey: Hashable {
         let turns: Int
         let crop: CameraCrop?
+        var strokes: [CameraStroke] = []
 
         var isIdentity: Bool {
-            turns == 0 && (crop == nil || crop == .original)
+            turns == 0 && (crop == nil || crop == .original) && strokes.isEmpty
         }
     }
 
@@ -216,7 +243,7 @@ struct CameraEditedPhoto: View {
         }
     ) async -> Rendered? {
         let source = Rendered(key: key, image: image)
-        let list = CameraEditList(quarterTurns: key.turns, crop: key.crop ?? .original)
+        let list = CameraEditList(quarterTurns: key.turns, crop: key.crop ?? .original, strokes: key.strokes)
         let work = Task.detached { () -> Rendered? in
             guard !Task.isCancelled else { return nil }
             guard !list.isIdentity, let drawn = try? renderer(source.image, list) else {
