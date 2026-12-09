@@ -99,6 +99,8 @@ public final class CameraModel {
     public internal(set) var qrChip: CameraQRChip?
     /// The shell's classifier; nil shows every code as `.text` (its text with Copy only).
     @ObservationIgnored let qrClassifier: (any CameraQRClassifying)?
+    /// MSGR-31.10-IOS: false never reads the session's QR codes, so no chip is drawn (an entry with no chip actions).
+    @ObservationIgnored let detectsQR: Bool
     /// The task reading the session's decoded codes, from a granted open until close.
     @ObservationIgnored var qrTask: Task<Void, Never>?
     /// The code being classified now, so the same code decoded on every frame is classified once.
@@ -112,7 +114,8 @@ public final class CameraModel {
     @ObservationIgnored var qrChipHeld = false
 
     /// `settings` nil keeps the choices for this session only; `sleep` is the focus square's clock (tests inject one).
-    /// `qrClassifier` names decoded QR codes (MSGR-31.12-IOS; the shell's, nil in previews).
+    /// `qrClassifier` names decoded QR codes (MSGR-31.12-IOS; the shell's, nil in previews); `detectsQR` false reads
+    /// none (MSGR-31.10-IOS).
     /// MSGR-31.4-IOS: `microphone` is asked on the first clip (none wired records silently), `tick` is the recording
     /// clock, `announce` posts the live region's announcements, and `interruptionNames` posted on `notifications`
     /// (the app resigning active, the capture session interrupted) stop a clip and keep it.
@@ -122,6 +125,7 @@ public final class CameraModel {
         settings: (any CameraSettingsStoring)?,
         store: CameraCaptureStore,
         qrClassifier: (any CameraQRClassifying)? = nil,
+        detectsQR: Bool = true,
         sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
         microphone: any MicrophoneAuthorizing = NoMicrophone(),
         tick: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
@@ -136,6 +140,7 @@ public final class CameraModel {
         self.settings = settings
         self.store = store
         self.qrClassifier = qrClassifier
+        self.detectsQR = detectsQR
         self.sleep = sleep
         self.microphone = microphone
         self.tick = tick
@@ -177,7 +182,7 @@ public final class CameraModel {
         zoomFactor = 1
         await reconfigure(token)
         // MSGR-31.12-IOS: QR codes are read while the camera is open; there is no separate mode.
-        if permission == .authorized, isCurrent(token) {
+        if detectsQR, permission == .authorized, isCurrent(token) {
             startQRDetection(token)
         }
     }

@@ -19,6 +19,7 @@ public struct CameraScreenView: View {
     private let onQRChip: @MainActor (CameraQRChip) -> Void
     private let onQRCopy: @MainActor (String) -> Void
     private let qrOpening: Bool
+    private let pickerOverride: (@MainActor () -> Void)?
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
@@ -26,7 +27,9 @@ public struct CameraScreenView: View {
     /// `review` builds the review screen for a capture (`CameraReviewView` by default); its close action closes the
     /// sheet. MSGR-31.12-IOS: `onQRChip` is a msgr code chip's tap, `onQRCopy` a `.text` chip's Copy (both the shell's;
     /// by default they do nothing). MSGR-11.218-IOS: `qrOpening` is the shell's "still answering the chip's tap"
-    /// (the chip is drawn disabled with a spinner meanwhile).
+    /// (the chip is drawn disabled with a spinner meanwhile). MSGR-31.10-IOS: `pickerOverride`, when set, is what the
+    /// photo picker button does instead of opening the system picker into this camera's review (the Stories entry
+    /// hands it to the story composer's own picker); nil keeps the picker.
     public init(
         model: CameraModel,
         preview: CameraPreviewSurface?,
@@ -35,6 +38,7 @@ public struct CameraScreenView: View {
         onQRChip: @escaping @MainActor (CameraQRChip) -> Void = { _ in },
         onQRCopy: @escaping @MainActor (String) -> Void = { _ in },
         qrOpening: Bool = false,
+        pickerOverride: (@MainActor () -> Void)? = nil,
         review: @escaping @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
             = CameraScreenView.placeholderReview
     ) {
@@ -45,6 +49,7 @@ public struct CameraScreenView: View {
         self.onQRChip = onQRChip
         self.onQRCopy = onQRCopy
         self.qrOpening = qrOpening
+        self.pickerOverride = pickerOverride
         self.review = review
     }
 
@@ -58,14 +63,19 @@ public struct CameraScreenView: View {
     }
 
     /// MSGR-31.14-IOS's review-and-send screen for the `review` slot: Back ("Retake") returns to the camera through
-    /// `backFromReview()`, Discard and Send close the sheet. One `CameraSendModel` per capture.
+    /// `backFromReview()`, Discard and Send close the sheet. One `CameraSendModel` per capture. MSGR-31.10-IOS:
+    /// `destination` (no default) is where the camera was opened from — the chat list, a conversation or the Stories
+    /// tab — and decides the review's recipients; the camera itself is the same for all three.
     public static func sendReview(
-        seams: CameraSendSeams
+        seams: CameraSendSeams,
+        destination: CameraSendDestination
     ) -> @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView {
         { capture, model, close in
             AnyView(
-                CameraSendReviewHost(capture: capture, camera: model, seams: seams, close: close)
-                    .id(capture.fileURL)
+                CameraSendReviewHost(
+                    capture: capture, camera: model, seams: seams, destination: destination, close: close
+                )
+                .id(capture.fileURL)
             )
         }
     }
@@ -131,7 +141,7 @@ public struct CameraScreenView: View {
             }
             qrChip(maxWidth: size.width)
                 .padding(.bottom, CameraStyle.qrChipBottom)
-            CameraControlArea(model: model, vertical: false)
+            CameraControlArea(model: model, vertical: false, pickerOverride: pickerOverride)
                 .frame(width: size.width, height: CameraStyle.controlAreaHeight)
                 .frame(maxHeight: .infinity, alignment: .bottom)
         }
@@ -157,7 +167,7 @@ public struct CameraScreenView: View {
                 qrChip(maxWidth: sheetSize.width - CameraStyle.controlAreaHeight)
                     .padding(.bottom, CameraStyle.qrChipTabletBottom)
             }
-            CameraControlArea(model: model, vertical: true)
+            CameraControlArea(model: model, vertical: true, pickerOverride: pickerOverride)
                 .frame(width: CameraStyle.controlAreaHeight)
         }
         .frame(width: sheetSize.width, height: sheetSize.height)
@@ -227,10 +237,11 @@ struct CameraSendReviewHost: View {
         capture: CameraCapture,
         camera: CameraModel,
         seams: CameraSendSeams,
+        destination: CameraSendDestination,
         close: @escaping @MainActor () -> Void
     ) {
         _model = State(initialValue: CameraSendModel(
-            capture: capture, seams: seams, store: camera.store,
+            destination: destination, capture: capture, seams: seams, store: camera.store,
             onBack: { camera.backFromReview() }, onClose: close, onSend: { camera.handOffReview() }
         ))
     }

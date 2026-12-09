@@ -146,6 +146,9 @@ public enum CameraSendPresenter {
         count == 0 ? "Choose who to send to" : "Send to \(count)"
     }
 
+    /// MSGR-31.10-IOS: the Send button of a review opened from a conversation (no Send to sheet, one fixed chat).
+    public static let sendOnlyLabel = "Send"
+
     // MARK: Discard
 
     /// Close / swipe down with an unsent capture asks this once.

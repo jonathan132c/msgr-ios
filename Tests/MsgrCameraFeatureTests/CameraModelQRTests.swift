@@ -82,6 +82,24 @@ final class CameraModelQRTests: XCTestCase {
         XCTAssertEqual(model.qrChip?.opens, false, "a non-msgr code's chip opens something")
     }
 
+    /// MSGR-31.10-IOS: a camera built with `detectsQR: false` (an entry with no chip actions) never takes the QR
+    /// stream on open, so no code can ever become a chip there.
+    func testACameraThatDetectsNoQRTakesNoQRStream() async throws {
+        let capture = RecordingCapture()
+        let model = try CameraModel(
+            capture: capture,
+            authorization: StubAuthorization(.authorized, grants: false),
+            settings: nil,
+            store: CameraCaptureStore(base: XCTUnwrap(base)),
+            detectsQR: false
+        )
+        await model.open()
+
+        XCTAssertEqual(model.permission, .authorized)
+        XCTAssertEqual(capture.qrStreamCount, 0, "a camera that detects no QR took the QR stream")
+        XCTAssertNil(model.qrChip)
+    }
+
     /// The same code decoded on every frame is classified once; a new code replaces the chip.
     func testTheSameCodeOnEveryFrameIsClassifiedOnce() async throws {
         let capture = RecordingCapture()

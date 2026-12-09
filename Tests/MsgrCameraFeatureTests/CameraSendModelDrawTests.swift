@@ -34,7 +34,7 @@ final class CameraSendModelDrawTests: XCTestCase {
         let bytes = try kind == .photo ? CameraEditFixture.encoded(width: 30, height: 40) : Data("clip".utf8)
         let seams = seams ?? RecordingSendSeams(recipients: Self.recipients)
         let model = try CameraSendModel(
-            capture: store.write(bytes, kind: kind), seams: seams.seams, store: store,
+            destination: .chatList, capture: store.write(bytes, kind: kind), seams: seams.seams, store: store,
             onBack: {}, onClose: {}, onSend: {}
         )
         await model.start()

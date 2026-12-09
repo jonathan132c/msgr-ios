@@ -29,6 +29,7 @@ final class CameraEditToolbarRenderTests: XCTestCase {
     private func model() throws -> CameraSendModel {
         let store = try CameraCaptureStore(base: XCTUnwrap(base))
         return try CameraSendModel(
+            destination: .chatList,
             capture: store.write(CameraEditFixture.encoded(width: 30, height: 40)),
             seams: CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult() }, hdDefault: { false }),
             store: store, onBack: {}, onClose: {}, onSend: {}

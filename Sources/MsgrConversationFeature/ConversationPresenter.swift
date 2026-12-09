@@ -232,6 +232,9 @@ public struct ConversationPresenter: Sendable {
     /// The header's way into the Verify screen, and the Verify screen's title.
     public static let verifySafetyNumberTitle = "Verify safety number"
 
+    /// MSGR-31.10-IOS: the composer's Camera button (the app's camera, sending to this conversation only).
+    public static let cameraLabel = "Camera"
+
     public let calendar: Calendar
     public let locale: Locale
     public let tintCount: Int

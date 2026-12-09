@@ -64,6 +64,10 @@ struct CameraSession: Identifiable {
     /// The review slot: MSGR-31.14-IOS's review-and-send screen over this launch's send seams.
     var review: @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
         = CameraScreenView.placeholderReview
+    /// MSGR-31.10-IOS: where this open sends (`CameraSendDestination`), as the review slot was built with.
+    let destination: CameraSendDestination
+    /// MSGR-31.10-IOS: the photo picker button's replacement (the Stories entry's story composer), nil to keep it.
+    var pickerOverride: (@MainActor () -> Void)?
     #if DEBUG
         /// MSGR-31.16-IOS: the capture directory a `-msgr-ui-test-camera` launch's `UITestCameraStoreProbe` counts.
         var storeProbeDirectory: URL?
@@ -84,55 +88,85 @@ enum CameraWiring {
     #endif
 
     /// MSGR-31.12-IOS: `qrClassifier` names the QR codes the session decodes (`CameraQRActions.classifier`).
+    /// MSGR-31.10-IOS: the ONE camera entry for the chat list, a conversation and the Stories tab — `destination` (no
+    /// default) only decides the review's recipients (`CameraScreenView.sendReview(seams:destination:)`), so the three
+    /// entries share the capture, edit and privacy code; `pickerOverride` replaces the photo picker button's action.
+    /// `seams` is the review's send seams, nil for this launch's (`sendSeams()`; tests pass their own). `detectsQR`
+    /// false reads no QR code, so an entry with no chip actions draws no chip.
     static func makeSession(
         arguments: [String] = ProcessInfo.processInfo.arguments,
-        qrClassifier: (any CameraQRClassifying)? = nil
+        qrClassifier: (any CameraQRClassifying)? = nil,
+        detectsQR: Bool = true,
+        destination: CameraSendDestination,
+        pickerOverride: (@MainActor () -> Void)? = nil,
+        seams: CameraSendSeams? = nil
     ) -> CameraSession {
+        let parts = makeModel(arguments: arguments, qrClassifier: qrClassifier, detectsQR: detectsQR)
+        var session = CameraSession(
+            model: parts.model,
+            preview: parts.preview,
+            review: CameraScreenView.sendReview(seams: seams ?? sendSeams(), destination: destination),
+            destination: destination,
+            pickerOverride: pickerOverride
+        )
+        #if DEBUG
+            session.storeProbeDirectory = parts.probeDirectory
+        #else
+            _ = parts.probeDirectory
+        #endif
+        return session
+    }
+
+    /// The camera model, preview slot and (MSGR-31.16-IOS) store-probe directory for this launch: the scripted fixture
+    /// in a DEBUG UI-test launch with `-msgr-ui-test-camera` (after the launch's one capture purge), else the live
+    /// capture (none on macOS) and no probe directory.
+    private struct ModelParts {
+        let model: CameraModel
+        let preview: CameraPreviewSurface?
+        let probeDirectory: URL?
+    }
+
+    private static func makeModel(
+        arguments: [String],
+        qrClassifier: (any CameraQRClassifying)?,
+        detectsQR: Bool
+    ) -> ModelParts {
         let store = CameraCaptureStore()
         let settings = settingsStore(arguments: arguments)
-        let review = CameraScreenView.sendReview(seams: sendSeams())
         #if DEBUG
             if let fixture = UITestCameraFixture.requested(arguments: arguments) {
                 UITestCameraFixture.launchPurge
-                return CameraSession(
-                    model: CameraModel(
-                        capture: fixture.capture,
-                        authorization: fixture.authorization,
-                        settings: settings,
-                        store: store,
-                        qrClassifier: qrClassifier,
-                        microphone: fixture.microphone,
-                        tick: UITestCameraClock.requested(arguments: arguments),
-                        captureKind: UITestCameraFixture.captureKind(arguments: arguments)
-                    ),
-                    preview: fixture.preview,
-                    review: review,
-                    storeProbeDirectory: store.directory
-                )
-            }
-        #endif
-        #if os(iOS)
-            return CameraSession(
-                model: CameraModel(
-                    capture: liveCapture,
-                    authorization: LiveCameraAuthorization(),
+                let model = CameraModel(
+                    capture: fixture.capture,
+                    authorization: fixture.authorization,
                     settings: settings,
                     store: store,
                     qrClassifier: qrClassifier,
-                    microphone: LiveMicrophoneAuthorization()
-                ),
-                preview: liveCapture.preview,
-                review: review
+                    detectsQR: detectsQR,
+                    microphone: fixture.microphone,
+                    tick: UITestCameraClock.requested(arguments: arguments),
+                    captureKind: UITestCameraFixture.captureKind(arguments: arguments)
+                )
+                return ModelParts(model: model, preview: fixture.preview, probeDirectory: store.directory)
+            }
+        #endif
+        #if os(iOS)
+            let model = CameraModel(
+                capture: liveCapture,
+                authorization: LiveCameraAuthorization(),
+                settings: settings,
+                store: store,
+                qrClassifier: qrClassifier,
+                detectsQR: detectsQR,
+                microphone: LiveMicrophoneAuthorization()
             )
+            return ModelParts(model: model, preview: liveCapture.preview, probeDirectory: nil)
         #else
-            return CameraSession(
-                model: CameraModel(
-                    capture: NoCameraCapture(), authorization: NoCameraAuthorization(), settings: settings,
-                    store: store, qrClassifier: qrClassifier
-                ),
-                preview: nil,
-                review: review
+            let model = CameraModel(
+                capture: NoCameraCapture(), authorization: NoCameraAuthorization(), settings: settings,
+                store: store, qrClassifier: qrClassifier, detectsQR: detectsQR
             )
+            return ModelParts(model: model, preview: nil, probeDirectory: nil)
         #endif
     }
 

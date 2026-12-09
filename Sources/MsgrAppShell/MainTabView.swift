@@ -125,7 +125,8 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
                 onConversationVisibility: onConversationVisibility
             )
         case .calls: CallsView(model: callHistory)
-        case .stories: StoriesView(model: stories)
+        // MSGR-31.10-IOS: New photo story opens the camera.
+        case .stories: StoriesView(model: stories, opensCamera: true)
         case .settings:
             SettingsView(
                 privacy: privacy,

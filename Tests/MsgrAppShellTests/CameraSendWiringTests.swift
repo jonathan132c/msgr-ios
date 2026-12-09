@@ -133,7 +133,7 @@ final class CameraSendWiringTests: XCTestCase {
         )
         XCTAssertTrue(result.storyFailed, "the seam dropped the failed My story post")
         let model = CameraSendModel(
-            capture: capture, seams: seams, store: store, onBack: {}, onClose: {}, onSend: {}
+            destination: .chatList, capture: capture, seams: seams, store: store, onBack: {}, onClose: {}, onSend: {}
         )
         await model.start()
         model.toggleMyStory()

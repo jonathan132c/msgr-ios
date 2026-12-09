@@ -38,6 +38,7 @@ final class CameraSendCloseTests: XCTestCase {
         let capture = try XCTUnwrap(camera.review, "the shutter opened no review")
         let recipients = [CameraSendRecipient(id: "c-mara", title: "Mara Okafor")]
         let send = CameraSendModel(
+            destination: .chatList,
             capture: capture,
             seams: CameraSendSeams(
                 recipients: { recipients },

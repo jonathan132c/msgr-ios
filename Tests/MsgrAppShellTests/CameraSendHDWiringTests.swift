@@ -41,7 +41,7 @@ final class CameraSendHDWiringTests: XCTestCase {
         func review(_ memo: MemoryHDDefaultMemo) throws -> CameraSendModel {
             let seams = shell.environment.makeCameraSendSeams(hdDefaults: memo) { nil }
             return try CameraSendModel(
-                capture: store.write(UITestCameraFixture.photo), seams: seams, store: store,
+                destination: .chatList, capture: store.write(UITestCameraFixture.photo), seams: seams, store: store,
                 onBack: {}, onClose: {}, onSend: {}
             )
         }

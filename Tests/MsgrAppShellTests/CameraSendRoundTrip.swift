@@ -10,9 +10,11 @@ import XCTest
 /// `EnvelopeProcessor` stores from the envelope Rose's relay holds for her.
 @MainActor
 enum CameraSendRoundTrip {
-    /// Publishes `party`'s real prekeys and serves them as its bundle on `server`.
+    /// Publishes `party`'s real prekeys and serves them as its bundle on `server` — under `party`'s own aci, or under
+    /// each of `acis` when given (MSGR-31.10-IOS: one key set standing in for several peers).
     static func serveKeys(
-        of party: ShellFixture, store: MsgrSignalProtocolStore, on server: RouteStubURLProtocol.Server
+        of party: ShellFixture, store: MsgrSignalProtocolStore, on server: RouteStubURLProtocol.Server,
+        as acis: [String]? = nil
     ) async throws {
         party.server.on("PUT /v1/keys", RouteResponse(status: 204, body: Data()))
         try await PreKeyManager(store: store, client: party.server.client).generateInitialBatch()
@@ -29,7 +31,9 @@ enum CameraSendRoundTrip {
             ),
         ])
         let body = try MsgrWire.makeEncoder().encode(bundle)
-        server.on("GET /v1/keys/\(party.credential.aci)/*", RouteResponse(status: 200, body: body))
+        for aci in acis ?? [party.credential.aci] {
+            server.on("GET /v1/keys/\(aci)/*", RouteResponse(status: 200, body: body))
+        }
     }
 
     /// Mara's processor applies Rose's last 1:1 envelope to her; returns the stored (pending) attachment pointer, which

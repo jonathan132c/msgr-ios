@@ -14,9 +14,14 @@ import Observation
 /// - Send hands ONE `CameraSendRequest` to the seam (the shell's single send pipeline) and closes at once; the
 ///   capture's file is deleted once the send finished. Nothing here logs; nothing is ever written to the photo
 ///   library.
+/// - The destination (MSGR-31.10-IOS) decides the recipients: a conversation entry is fixed to that one chat (no
+///   recipients read, no sheet, the button reads "Send"), a Stories entry starts with My story picked, the chat list
+///   starts with nothing picked.
 @MainActor
 @Observable
 public final class CameraSendModel {
+    /// Where the camera was opened from (MSGR-31.10-IOS); fixed for this review.
+    public let destination: CameraSendDestination
     public let capture: CameraCapture
     /// Every recipient the seam returned (the chats; My story is its own row).
     public private(set) var recipients: [CameraSendRecipient] = []
@@ -61,8 +66,10 @@ public final class CameraSendModel {
 
     /// `onBack` returns to the camera (it discards the capture); `onClose` closes the camera sheet; `onSend` runs on
     /// Send before the sheet closes and hands the capture to the send (`CameraModel.handOffReview`), so closing the
-    /// camera never deletes the file the send still reads, or keeps after a failed upload.
+    /// camera never deletes the file the send still reads, or keeps after a failed upload. `destination` has no
+    /// default: every entry names where its capture goes.
     public init(
+        destination: CameraSendDestination,
         capture: CameraCapture,
         seams: CameraSendSeams,
         store: CameraCaptureStore,
@@ -70,6 +77,7 @@ public final class CameraSendModel {
         onClose: @escaping @MainActor () -> Void,
         onSend: @escaping @MainActor () -> Void
     ) {
+        self.destination = destination
         self.capture = capture
         self.seams = seams
         self.store = store
@@ -77,11 +85,20 @@ public final class CameraSendModel {
         self.onClose = onClose
         self.onSend = onSend
         hd = seams.hdDefault()
+        switch destination {
+        case .chatList:
+            break
+        case let .conversation(id):
+            selection = [id]
+        case .stories:
+            myStorySelected = true
+        }
     }
 
     /// Reads the recipients once. A failed read lists none and sets `recipientsFailed` (My story stays usable), so it
-    /// never looks like having no chats (MSGR-11.223-IOS).
+    /// never looks like having no chats (MSGR-11.223-IOS). A conversation entry reads none: its one chat is fixed.
     public func start() async {
+        guard destination.showsSendToSheet else { return }
         await loadRecipients()
     }
 
@@ -164,8 +181,18 @@ public final class CameraSendModel {
         selection.count + (myStoryChecked ? 1 : 0)
     }
 
+    /// "Send" for a conversation entry (no sheet, one fixed chat); "Choose who to send to" / "Send to N" otherwise.
     public var sendLabel: String {
-        CameraSendPresenter.sendLabel(count: pickedCount)
+        destination.showsSendToSheet ? CameraSendPresenter.sendLabel(count: pickedCount)
+            : CameraSendPresenter.sendOnlyLabel
+    }
+
+    /// The chats Send posts to: the conversation entry's one chat, else the picked recipients in list order.
+    var pickedConversationIDs: [String] {
+        if case let .conversation(id) = destination {
+            return [id]
+        }
+        return recipients.map(\.id).filter(selection.contains)
     }
 
     public var canSend: Bool {
@@ -190,7 +217,7 @@ public final class CameraSendModel {
         let request = CameraSendRequest(
             capture: capture,
             caption: trimmed.isEmpty ? nil : trimmed,
-            conversationIDs: recipients.map(\.id).filter(selection.contains),
+            conversationIDs: pickedConversationIDs,
             myStory: myStoryChecked,
             viewOnce: viewOnce,
             hd: hd

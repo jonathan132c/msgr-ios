@@ -30,7 +30,8 @@ final class CameraSendViewOnceModelTests: XCTestCase {
         let capture = try store.write(Data("capture".utf8))
         let seams = RecordingSendSeams(recipients: Self.recipients)
         let model = CameraSendModel(
-            capture: capture, seams: seams.seams, store: store, onBack: {}, onClose: {}, onSend: {}
+            destination: .chatList, capture: capture, seams: seams.seams, store: store,
+            onBack: {}, onClose: {}, onSend: {}
         )
         await model.start()
         return (model, seams)

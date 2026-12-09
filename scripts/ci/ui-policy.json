@@ -298,6 +298,7 @@
         "Sources/MsgrDesign/Tokens+Camera.swift",
         "Sources/MsgrAppShell/CameraWiring.swift",
         "Sources/MsgrAppShell/CameraSendWiring.swift",
+        "Sources/MsgrAppShell/CameraEntryHosts.swift",
         "Sources/MsgrAppShell/UITestLaunchMode+Camera.swift",
         "Sources/MsgrAppShell/UITestLaunchMode+CameraQR.swift",
         "Sources/MsgrAppShell/UITestCameraQRFrame.swift",
@@ -308,6 +309,7 @@
         "Sources/MsgrCore/UsernameLinkPayload.swift",
         "UITests/MsgrUITests/CameraUITests.swift",
         "UITests/MsgrUITests/CameraSendUITests.swift",
+        "UITests/MsgrUITests/CameraEntryUITests.swift",
         "UITests/MsgrUITests/CameraRecordingUITests.swift",
         "UITests/MsgrUITests/CameraQRUITests.swift"
       ],

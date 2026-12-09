@@ -82,7 +82,7 @@ final class CameraSendViewOnceRoundTripTests: XCTestCase {
         ) { credential }
         let captures = CameraCaptureStore(base: rose.fixture.directory.appendingPathComponent("camera"))
         let review = try CameraSendModel(
-            capture: captures.write(UITestCameraFixture.photo), seams: seams, store: captures,
+            destination: .chatList, capture: captures.write(UITestCameraFixture.photo), seams: seams, store: captures,
             onBack: {}, onClose: {}, onSend: {}
         )
         await review.start()
