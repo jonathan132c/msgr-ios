@@ -33,16 +33,16 @@ public enum ImageViewerContent: Equatable, Sendable {
 /// - Nothing here reaches the network or logs.
 public extension ConversationModel {
     /// A transient download failure remains pending with its transport key; failed integrity checks do not.
-    func isRetryableImageDownload(messageID: String, position: Int) -> Bool {
+    func isRetryableMediaDownload(messageID: String, position: Int) -> Bool {
         guard let message = snapshot?.messages.first(where: { $0.id == messageID }),
               message.direction == .incoming,
               let file = message.attachments.first(where: { $0.position == position })
         else { return false }
-        return file.presentation == .image && !file.viewOnce && file.state == .pending
+        return (file.presentation == .image || file.presentation == .video) && !file.viewOnce && file.state == .pending
     }
 
-    func retryImageDownload(messageID: String, position: Int) async {
-        guard isRetryableImageDownload(messageID: messageID, position: position) else { return }
+    func retryMediaDownload(messageID: String, position: Int) async {
+        guard isRetryableMediaDownload(messageID: messageID, position: position) else { return }
         await messaging.retryAttachment(conversationID: conversationID, messageID: messageID, position: position)
     }
 

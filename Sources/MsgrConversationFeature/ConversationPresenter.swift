@@ -310,7 +310,7 @@ public struct ConversationPresenter: Sendable {
             quoteText: message.quote.map { $0.text ?? "" },
             action: nil,
             isSafetyNumberChange: false,
-            attachments: message.attachments.map { attachment($0, outgoing: outgoing) }
+            attachments: message.attachments.map { attachment($0, outgoing: outgoing, expiresAt: message.expiresAt) }
         )
         row.timestamp = message.timestamp
         row.isEdited = edited

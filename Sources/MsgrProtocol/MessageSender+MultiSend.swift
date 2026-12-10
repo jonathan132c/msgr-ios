@@ -61,7 +61,8 @@ public extension MessageSender {
         conversationIDs: [String],
         myStory: Bool,
         hd: Bool,
-        groups: GroupStore?
+        groups: GroupStore?,
+        onPostedVideo: PostedStoryVideo? = nil
     ) async throws(MessageSendFailure) -> CaptureSendOutcome {
         if source.viewOnce, myStory {
             throw .invalidStory
@@ -73,6 +74,9 @@ public extension MessageSender {
         let chats = conversationIDs.filter { seen.insert($0).inserted }
         let audience = myStory ? try storage { try messages.storyAudience(excludingAci: local.name) } : []
         guard !chats.isEmpty || !audience.isEmpty else {
+            if myStory {
+                try await retainLocalOnlyVideo(source, standardSize: !hd, onPostedVideo: onPostedVideo)
+            }
             return CaptureSendOutcome(messageIDs: [:], failedConversationIDs: [], storyFailed: false)
         }
         var temporaries: [URL] = []
@@ -95,8 +99,7 @@ public extension MessageSender {
                 failed.insert(conversationID)
             }
         }
-        let target = try await uploadSealed(media.sealed, from: media.outbox)
-        let file = media.file(attachmentId: target.attachmentId)
+        let file = try await media.file(attachmentId: uploadSealed(media.sealed, from: media.outbox).attachmentId)
         for (conversationID, pending) in pendings {
             do throws(MessageSendFailure) {
                 try await submitCapture(pending, file: file, groups: groups)
@@ -104,13 +107,10 @@ public extension MessageSender {
                 failed.insert(conversationID)
             }
         }
-        var storyFailed = false
-        if !audience.isEmpty {
-            do throws(MessageSendFailure) {
-                try await postCaptureStory(file, caption: body, to: audience)
-            } catch {
-                storyFailed = true
-            }
+        let storyFailed = if myStory {
+            await !postCaptureStory(file, media: media, caption: body, to: audience, onPostedVideo: onPostedVideo)
+        } else {
+            false
         }
         return CaptureSendOutcome(messageIDs: sent, failedConversationIDs: failed, storyFailed: storyFailed)
     }
@@ -198,24 +198,37 @@ extension MessageSender {
     }
 
     /// The My story leg: the same pointer wrapped in one story document (the caption only when it fits a story, a
-    /// video only within the story length), posted through the MSGR-23.9-IOS story send path. A clip's length is the
-    /// uploaded pointer's — the one the strip measured when the capture carried none.
+    /// video only within the story length), posted through the MSGR-23.9-IOS story send path. A local-only video
+    /// succeeds when its playable copy is saved. Once the relay accepts a post, a local playback failure cannot retry
+    /// it.
     private func postCaptureStory(
         _ file: ContentDocument.Attachment,
+        media: SealedMedia,
         caption: String?,
-        to audience: [String]
-    ) async throws(MessageSendFailure) {
+        to audience: [String],
+        onPostedVideo: PostedStoryVideo?
+    ) async -> Bool {
+        let isVideo = file.contentType.lowercased().hasPrefix("video/")
+        guard !audience.isEmpty || (isVideo && onPostedVideo != nil) else { return true }
         if let caption, caption.count > StoryRules.maxCaptionLength {
-            throw .invalidStory
+            return false
         }
-        if file.contentType.lowercased().hasPrefix("video/") {
+        if isVideo {
             guard let length = file.duration, StoryRules.isAcceptedVideo(milliseconds: length) else {
-                throw .invalidStory
+                return false
             }
         }
         guard let story = ContentDocument.Story(
             timestamp: nextTimestamp(), attachment: file, caption: caption, groupId: nil
-        ) else { throw .invalidStory }
-        try await postStory(story, to: audience)
+        ) else { return false }
+        do {
+            try await postStory(story, to: audience)
+        } catch {
+            return false
+        }
+        let saved = await Self.reportPostedVideo(
+            media.prepared.content, type: file.contentType, localOnly: audience.isEmpty, to: onPostedVideo
+        )
+        return !audience.isEmpty || saved
     }
 }

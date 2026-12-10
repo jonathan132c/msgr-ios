@@ -21,17 +21,7 @@ struct AttachmentContentView: View {
     var body: some View {
         switch content.kind {
         case .photo:
-            // MSGR-5.9-IOS: a tap opens the photo in the full-screen image viewer (the model re-checks it is a
-            // stored, non-view-once photo). A plain button, so the bubble's long-press menu and swipe still work.
-            Button {
-                model.openImage(messageID: messageID, position: content.position)
-            } label: {
-                AttachmentImageView(messageID: messageID, position: content.position, model: model)
-            }
-            .buttonStyle(MsgrPressStyle())
-            .accessibilityLabel(content.label)
-            .accessibilityHint(ConversationPresenter.openPhotoHint)
-            .accessibilityIdentifier("attachment-photo")
+            AttachmentImageView(messageID: messageID, position: content.position, model: model)
         case .gif:
             // MSGR-5.15-IOS: the animated GIF component (it falls back to the file row on undecodable bytes).
             AnimatedGIFView(messageID: messageID, content: content, outgoing: outgoing, model: model)
@@ -44,6 +34,11 @@ struct AttachmentContentView: View {
                 label: content.label,
                 model: model
             )
+        case let .video(durationMs, expiresAt):
+            VideoAttachmentView(
+                messageID: messageID, position: content.position, durationMs: durationMs, expiresAt: expiresAt,
+                access: model.attachmentAccess
+            )
         case let .file(name, size):
             FileAttachmentRow(
                 messageID: messageID,
@@ -55,18 +50,22 @@ struct AttachmentContentView: View {
             )
         case .downloading:
             VStack {
-                statusLine(content.label, systemName: "arrow.down.circle")
-                if model.isRetryableImageDownload(messageID: messageID, position: content.position) {
-                    if retrying {
-                        ProgressView(ConversationPresenter.imageLoadingText)
-                            .accessibilityIdentifier("attachment-download-loading")
+                if model.isRetryableMediaDownload(messageID: messageID, position: content.position) {
+                    if retrying || model.attachmentActivity.isFetchingPendingDownloads {
+                        PhotoLoadingTile(
+                            label: content.label == ConversationPresenter.videoText
+                                ? ConversationPresenter.preparingVideoText : ConversationPresenter.imageLoadingText,
+                            tint: ConversationStyle.accentTint
+                        )
+                        .accessibilityIdentifier("attachment-download-loading")
                     } else {
+                        statusLine(content.label, systemName: "arrow.down.circle")
                         Button {
                             guard !retrying else { return }
                             retrying = true
                             Task {
                                 defer { retrying = false }
-                                await model.retryImageDownload(messageID: messageID, position: content.position)
+                                await model.retryMediaDownload(messageID: messageID, position: content.position)
                             }
                         } label: {
                             Text(ConversationPresenter.retryTitle)
@@ -76,6 +75,8 @@ struct AttachmentContentView: View {
                         .foregroundStyle(ConversationStyle.accentTint)
                         .accessibilityIdentifier("attachment-download-retry")
                     }
+                } else {
+                    statusLine(content.label, systemName: "arrow.down.circle")
                 }
             }
             .accessibilityIdentifier("attachment-downloading")
@@ -103,31 +104,50 @@ struct AttachmentImageView: View {
     let position: Int
     let model: ConversationModel
 
-    @State private var image: Image?
+    private enum Thumbnail {
+        case loading
+        case loaded(Image)
+        case unavailable
+    }
+
+    @State private var thumbnail = Thumbnail.loading
 
     var body: some View {
         Group {
-            if let image {
-                image
-                    .resizable()
-                    .scaledToFit()
-            } else {
-                Image(systemName: "photo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: ConversationStyle.fileIconSize, height: ConversationStyle.fileIconSize)
-                    .foregroundStyle(ConversationStyle.noticeText)
-                    .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
+            switch thumbnail {
+            case .loading:
+                PhotoLoadingTile(label: ConversationPresenter.imageLoadingText, tint: ConversationStyle.accentTint)
+                    .accessibilityIdentifier("attachment-thumbnail-loading")
+            case let .loaded(image):
+                openButton { image.resizable().scaledToFit() }
+            case .unavailable:
+                openButton {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(ConversationStyle.noticeText)
+                        .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
+                }
             }
         }
         .frame(maxHeight: ConversationStyle.attachmentImageMaxHeight)
         .clipShape(RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous))
-        .task(id: messageID) {
-            guard image == nil, let data = await model.imageData(messageID: messageID, position: position) else {
-                return
-            }
-            image = Self.image(from: data)
+        .task {
+            guard case .loading = thumbnail else { return }
+            let data = await model.imageData(messageID: messageID, position: position)
+            guard !Task.isCancelled else { return }
+            thumbnail = data.flatMap(Self.image(from:)).map(Thumbnail.loaded) ?? .unavailable
         }
+    }
+
+    private func openButton(@ViewBuilder label: () -> some View) -> some View {
+        Button {
+            model.openImage(messageID: messageID, position: position)
+        } label: {
+            label()
+        }
+        .buttonStyle(MsgrPressStyle())
+        .accessibilityLabel(ConversationPresenter.photoText)
+        .accessibilityHint(ConversationPresenter.openPhotoHint)
+        .accessibilityIdentifier("attachment-photo")
     }
 
     static func image(from data: Data) -> Image? {

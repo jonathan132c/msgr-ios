@@ -26,7 +26,8 @@ extension AppEnvironment {
             ownAci: ownAci,
             recorder: OwnStoryRecorder(
                 makeStore: { try StoryStore(database: database.database(), now: Self.storyNow) },
-                now: Self.storyNow
+                now: Self.storyNow,
+                attachmentStore: attachmentStore
             )
         )
         let people = StoryListPeople(ownAci: ownAci, makeLists: makeLists)
@@ -110,11 +111,17 @@ actor StoryPostSender {
     /// Sends `payload`, then — MSGR-23.17-IOS — records it as the account's own story (`OwnStoryRecorder`) for the My
     /// story card. A thrown send records nothing.
     func post(_ payload: StoryComposePayload) async throws {
+        if let media = payload.media, media.kind == .video, let recorder {
+            try await send(payload) { url, localOnly in
+                await recorder.recordVideo(at: url, caption: payload.caption, localOnly: localOnly)
+            }
+            return
+        }
         try await send(payload)
         recorder?.record(payload)
     }
 
-    private func send(_ payload: StoryComposePayload) async throws {
+    private func send(_ payload: StoryComposePayload, onPostedVideo: PostedStoryVideo? = nil) async throws {
         #if DEBUG
             if resolve == nil, UITestLaunchMode.isActive() {
                 var recipients: [String]?
@@ -123,11 +130,17 @@ actor StoryPostSender {
                     recipients = resolved
                 }
                 try UITestStoryPosts.post(payload, listRecipients: recipients)
+                if let onPostedVideo, let media = payload.media, case let .file(url) = media.content {
+                    guard await onPostedVideo(url, true) else { throw StoryPostFailure.unavailable }
+                }
                 return
             }
         #endif
         if let media = payload.media {
-            try await postMedia(Self.attachmentSource(media), caption: payload.caption, audience: payload.audience)
+            try await postMedia(
+                Self.attachmentSource(media), caption: payload.caption, audience: payload.audience,
+                onPostedVideo: onPostedVideo
+            )
             return
         }
         let text = ContentDocument.StoryText(body: payload.body, background: payload.background, font: payload.font)
@@ -146,16 +159,20 @@ actor StoryPostSender {
     /// MSGR-23.9-IOS: a photo / video story — uploaded ONCE by MsgrProtocol (metadata stripped there) and the same
     /// pointer routed by audience exactly as a text story is.
     private func postMedia(
-        _ source: OutgoingAttachmentSource, caption: String?, audience: StoryAudience
+        _ source: OutgoingAttachmentSource, caption: String?, audience: StoryAudience, onPostedVideo: PostedStoryVideo?
     ) async throws {
         let sender = try current()
         switch audience {
         case .myStory:
-            try await sender.sendMediaStory(source, caption: caption)
+            try await sender.sendMediaStory(source, caption: caption, onPostedVideo: onPostedVideo)
         case let .group(id):
-            try await sender.sendGroupMediaStory(source, caption: caption, groupID: id, groups: makeGroups())
+            try await sender.sendGroupMediaStory(
+                source, caption: caption, groupID: id, groups: makeGroups(), onPostedVideo: onPostedVideo
+            )
         case let .list(id):
-            try await sender.sendListMediaStory(source, caption: caption, listID: id, lists: makeLists())
+            try await sender.sendListMediaStory(
+                source, caption: caption, listID: id, lists: makeLists(), onPostedVideo: onPostedVideo
+            )
         }
     }
 

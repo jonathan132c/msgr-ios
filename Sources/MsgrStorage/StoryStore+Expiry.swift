@@ -22,10 +22,11 @@ public extension StoryStore {
             result = try database.queue.write { db in
                 let files = try String.fetchAll(db, sql: """
                 SELECT f.fileId FROM story_files f JOIN stories s USING (authorAci, timestamp) WHERE s.expiresAt <= ?
-                """, arguments: [now])
+                UNION ALL
+                SELECT v.file_id FROM own_story_videos v JOIN own_stories s ON s.id = v.story_id WHERE s.expires_at <= ?
+                """, arguments: [now, now])
                 try db.execute(sql: "DELETE FROM stories WHERE expiresAt <= ?", arguments: [now])
                 let deleted = db.changesCount
-                // MSGR-23.17-IOS: the account's own stories expire on the same sweep; they hold no file.
                 try db.execute(sql: "DELETE FROM own_stories WHERE expires_at <= ?", arguments: [now])
                 return (deleted + db.changesCount, files)
             }
@@ -76,14 +77,16 @@ public extension StoryStore {
     }
 
     func referencedLocalFileIDs() throws(MsgrStorageError) -> Set<String> {
-        try Set(read { try String.fetchAll($0, sql: "SELECT fileId FROM story_files") })
+        try Set(read { db in try String.fetchAll(db, sql: Self.localFileIDsSQL) })
     }
 }
 
 extension StoryStore {
+    private static let localFileIDsSQL = "SELECT fileId FROM story_files UNION ALL SELECT file_id FROM own_story_videos"
+
     /// Used in the preference write, on its existing connection. The caller removes files after commit.
     static func clear(_ db: Database) throws -> [String] {
-        let files = try String.fetchAll(db, sql: "SELECT fileId FROM story_files")
+        let files = try String.fetchAll(db, sql: localFileIDsSQL)
         try db.execute(sql: "DELETE FROM stories")
         // MSGR-23.17-IOS: turning Stories off drops the account's own posted stories too.
         try db.execute(sql: "DELETE FROM own_stories")

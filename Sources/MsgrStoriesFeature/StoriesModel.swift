@@ -64,13 +64,18 @@ public final class StoriesModel {
     /// Photo tab. Once: a second tap is ignored.
     public func openComposer(on tab: StoryComposerTab = .text) {
         guard composer == nil, viewer == nil else { return }
-        let opened = StoryComposerModel(
-            seams: composerSeams, initialTab: tab, onClose: { [weak self] in self?.composer = nil }
-        )
+        composer = makeComposer(on: tab) { [weak self] in self?.composer = nil }
+    }
+
+    /// Builds a composer with this account's Stories settings and destinations.
+    public func makeComposer(
+        on tab: StoryComposerTab, onClose: @escaping @MainActor () -> Void
+    ) -> StoryComposerModel {
+        let opened = StoryComposerModel(seams: composerSeams, initialTab: tab, onClose: onClose)
         #if DEBUG
             opened.uiTestMediaSource = composerMediaSource
         #endif
-        composer = opened
+        return opened
     }
 
     #if DEBUG

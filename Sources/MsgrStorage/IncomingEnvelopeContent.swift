@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 
 /// Where one envelope came from, as `MessageStore.apply` records it.
 struct EnvelopeSource {
@@ -33,6 +34,25 @@ struct IncomingAttachment {
     let attachments: [NewAttachment]
     /// The sender's timer (MSGR-5.3-IOS), or nil.
     let expireTimerSeconds: Int?
+
+    /// A picked video expires from send even before a read. A sender clock ahead of ours cannot extend its lifetime.
+    func expiry(receivedAt: Int64) -> Int64? {
+        guard let seconds = attachments.expireAfterSendSeconds else { return nil }
+        let shorter = DisappearingTimer.isOn(expireTimerSeconds) ? min(expireTimerSeconds ?? seconds, seconds) : seconds
+        let deadline = min(timestamp, receivedAt).addingReportingOverflow(Int64(shorter) * 1000)
+        return deadline.overflow ? Int64.max : deadline.partialValue
+    }
+}
+
+extension [NewAttachment] {
+    var expireAfterSendSeconds: Int? {
+        compactMap { attachment in
+            guard attachment.contentType.lowercased().hasPrefix("video/"), !attachment.viewOnce,
+                  let seconds = attachment.expireAfterSendSeconds, (1 ... DisappearingTimer.day).contains(seconds)
+            else { return nil }
+            return seconds
+        }.min()
+    }
 }
 
 /// Thrown inside `MessageStore.apply`'s transaction to roll it back when the guid is taken.

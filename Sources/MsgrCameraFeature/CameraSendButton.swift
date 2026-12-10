@@ -6,9 +6,10 @@ import SwiftUI
 /// which has no sheet (MSGR-31.10-IOS) — the bottom of the review, reading "Send".
 struct CameraSendButton: View {
     let model: CameraSendModel
+    var photoReady = true
 
     var body: some View {
-        let enabled = model.canSend
+        let enabled = model.canSend && photoReady
         return Button { model.send() } label: {
             HStack(spacing: CameraSendStyle.buttonGap) {
                 Text(model.sendLabel).font(CameraSendStyle.buttonFont)

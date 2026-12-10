@@ -191,6 +191,42 @@ final class GroupAttachmentReceiveTests: XCTestCase {
         XCTAssertEqual(messages.first?.attachments.count, 1)
     }
 
+    func testSelectedGroupVideoExpiresUnreadAndStillDownloadsAsVideo() async throws {
+        let scene = try await scene()
+        let original = try await StoryMovieFixture.movie(in: scene.root, location: nil)
+        let id = UUID().uuidString.lowercased()
+        let alice = scene.group.alice.party
+        AttachmentFixture.scriptUpload(alice, id: id, contentLength: Int64(original.count))
+        try await scene.sender.sendGroupAttachment(
+            conversationID: scene.conversationID, source: OutgoingAttachmentSource(
+                content: .data(original), contentType: "video/quicktime", fileName: nil, durationMs: nil,
+                viewOnce: false, isExpiringVideo: true
+            ), groups: scene.group.alice.groups
+        )
+
+        guard case let .storedAttachment(messageID, _) = try await deliverToBob(scene) else {
+            return XCTFail("The group member did not receive a video")
+        }
+        let row = try XCTUnwrap(bobsGroupMessages(scene).first)
+        let deadline = row.timestamp + 86_400_000
+        XCTAssertEqual(row.expiresAt, deadline)
+        XCTAssertEqual(row.attachments.first?.presentation, .video)
+        let put = try XCTUnwrap(alice.server.requests("PUT \(AttachmentFixture.objectPath(id))").first)
+        let bob = scene.bob.party
+        try AttachmentFixture.scriptDownload(
+            bob,
+            id: id,
+            serving: RouteResponse(status: 200, body: XCTUnwrap(put.httpBody))
+        )
+        let report = await downloader(scene).downloadPending()
+        XCTAssertEqual(report, AttachmentDownloadReport(stored: 1))
+        XCTAssertEqual(
+            try bob.messages.deleteExpired(now: Date(timeIntervalSince1970: Double(deadline) / 1000)),
+            [messageID]
+        )
+        XCTAssertTrue(try bobsGroupMessages(scene).isEmpty)
+    }
+
     // MARK: - AC3: no row
 
     /// Bob's confirmed roster no longer lists Alice: her group attachment writes nothing (only the guid is recorded).

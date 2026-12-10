@@ -44,8 +44,7 @@ struct ImageViewer: View {
     private var state: some View {
         switch content {
         case .loading:
-            ProgressView()
-                .accessibilityLabel(ConversationPresenter.imageLoadingText)
+            PhotoProgress(label: ConversationPresenter.imageLoadingText, tint: ConversationStyle.accentTint)
                 .accessibilityIdentifier("image-viewer-loading")
         case let .loaded(data):
             if let image = AttachmentImageView.image(from: data) {

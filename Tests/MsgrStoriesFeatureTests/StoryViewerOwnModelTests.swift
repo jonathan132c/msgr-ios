@@ -59,6 +59,32 @@ final class StoryViewerOwnModelTests: XCTestCase {
         XCTAssertTrue(dismissed, "after the last own story the viewer closes; no received row follows")
     }
 
+    func testSixthOwnStoryPlaysItsStoredPhoto() async throws {
+        let rig = try XCTUnwrap(rig)
+        let now = rig.clock.value
+        for index in 1 ... 5 {
+            try post(rig, "Story \(index)", at: now)
+        }
+        let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Fixtures/gps-exif.jpg")
+        let preview = try Data(contentsOf: fixture)
+        try rig.store.recordOwnPost(NewOwnStory(kind: .photo, caption: "Beach", preview: preview), at: now)
+
+        let model = await ownViewer(rig)
+        XCTAssertEqual(model.items.count, 6)
+        for _ in 1 ... 5 {
+            model.next()
+        }
+        await model.mediaLoad?.value
+
+        let photo = try XCTUnwrap(model.current)
+        XCTAssertEqual(model.kind(of: photo), .photo)
+        XCTAssertEqual(model.media, .localPhoto(preview))
+        XCTAssertNotNil(StoryPhotoDecoder.decode(preview))
+        XCTAssertEqual(photo.caption, "Beach")
+        XCTAssertNil(photo.body, "An own photo must not display its caption as a text story")
+    }
+
     func testOwnPlaybackOffersNoReplyReactionOrChatAndWritesNoViewedState() async throws {
         let rig = try XCTUnwrap(rig)
         try post(rig, "Mine", at: rig.clock.value)

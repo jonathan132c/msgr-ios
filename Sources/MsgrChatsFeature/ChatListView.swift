@@ -32,6 +32,7 @@ public struct ChatListView: View {
     private let onOpenRequests: @MainActor () -> Void
     let onEditFolders: @MainActor () -> Void
     private let onCamera: @MainActor () -> Void
+    private let onPhotos: (@MainActor () -> Void)?
 
     @State private var showsNewMessage = false
     @State private var showsNewFolder = false
@@ -46,13 +47,15 @@ public struct ChatListView: View {
         onOpen: @escaping @MainActor (String) -> Void = { _ in },
         onOpenRequests: @escaping @MainActor () -> Void = {},
         onEditFolders: @escaping @MainActor () -> Void = {},
-        onCamera: @escaping @MainActor () -> Void = {}
+        onCamera: @escaping @MainActor () -> Void = {},
+        onPhotos: (@MainActor () -> Void)? = nil
     ) {
         self.model = model
         self.onOpen = onOpen
         self.onOpenRequests = onOpenRequests
         self.onEditFolders = onEditFolders
         self.onCamera = onCamera
+        self.onPhotos = onPhotos
     }
 
     public var body: some View {
@@ -107,10 +110,9 @@ public struct ChatListView: View {
             MsgrScreenTitle(text: "Chats", identifier: "title-chats")
             Spacer(minLength: ChatListStyle.headerButtonSpacing)
             HStack(spacing: ChatListStyle.headerButtonSpacing) {
-                Button(action: onCamera) {
+                CameraSourceButton(onCamera: onCamera, onPhotos: onPhotos) {
                     HeaderIcon(systemName: "camera")
                 }
-                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityLabel("Camera")
                 .accessibilityIdentifier("chats-camera")
                 MsgrPressMenu(paintsLabel: false) {

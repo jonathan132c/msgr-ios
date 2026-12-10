@@ -96,6 +96,34 @@ final class MessageStoreAttachmentTimerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path), "the attachment file is gone")
     }
 
+    func testAnUnreadVideoExpiresFromSendAndIsExcludedFromBackups() throws {
+        let store = try requireStore()
+        let receivedAt = Self.start + 3000
+        let deadline = Self.start + 86_400_000
+        var video = Self.storedPhoto()
+        video.contentType = "video/quicktime"
+        video.expireAfterSendSeconds = 86400
+        let content = IncomingContent.attachment(
+            timestamp: Self.start, body: nil, attachments: [video], expireTimerSeconds: 86400
+        )
+        guard case let .storedAttachment(id, conversationID) = try store.apply(
+            content, guid: UUID().uuidString, sourceAci: Self.peer, sourceDeviceId: 1, receivedAt: receivedAt
+        ) else { return XCTFail("video not stored") }
+
+        XCTAssertEqual(try column("expires_at", of: id) as Int64?, deadline)
+        XCTAssertEqual(try column("exclude_from_backup", of: id) as Int?, 1)
+        try store.markRead(conversationID: conversationID, messageIDs: [id], readAt: receivedAt)
+        XCTAssertEqual(try column("expires_at", of: id) as Int64?, deadline)
+        XCTAssertEqual(try store.deleteExpired(now: MessageStore.date(deadline)), [id])
+
+        let guid = UUID().uuidString
+        let expired = try store.apply(
+            content, guid: guid, sourceAci: Self.peer, sourceDeviceId: 1, receivedAt: deadline
+        )
+        XCTAssertEqual(expired, .ignored)
+        XCTAssertTrue(try store.isProcessed(guid: guid))
+    }
+
     func testAnIncomingTimedAttachmentHasNoExpiryUntilReadThenCountsDown() throws {
         let store = try requireStore()
         var photo = Self.storedPhoto()

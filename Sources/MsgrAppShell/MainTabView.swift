@@ -122,10 +122,11 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         case .chats:
             ChatsView(
                 model: chatList, makeConversation: makeConversation, path: chatPath, cameraQR: cameraQR,
+                stories: privacy?.preferences.stories == false ? nil : stories,
                 onConversationVisibility: onConversationVisibility
             )
         case .calls: CallsView(model: callHistory)
-        // MSGR-31.10-IOS: New photo story opens the camera.
+        // The Stories header offers the same camera and Photos menu as Chats.
         case .stories: StoriesView(model: stories, opensCamera: true)
         case .settings:
             SettingsView(

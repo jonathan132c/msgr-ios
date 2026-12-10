@@ -109,8 +109,7 @@ public final class ConversationModel {
     public internal(set) var attachmentDraft: AttachmentDraft?
     /// The preview sheet's View once toggle (images only).
     public var attachmentViewOnce = false
-    /// "This file is too large", a rate-limit line or "Couldn't open attachment"; cleared by the next send.
-    public internal(set) var attachmentNotice: String?
+    var attachmentActivity = AttachmentActivity()
     /// The voice recorder's state.
     public internal(set) var recording: RecordingState = .idle
     /// Each voice message's chosen speed (1x until its chip is tapped).

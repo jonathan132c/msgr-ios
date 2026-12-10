@@ -10,6 +10,10 @@ struct AttachmentPreviewSheet: View {
     @State private var sendPressed = false
     @State private var cancelPressed = false
 
+    private var isSending: Bool {
+        model.attachmentActivity.showsSendingPhoto
+    }
+
     private var presenter: ConversationPresenter {
         ConversationPresenter(calendar: .autoupdatingCurrent, locale: .autoupdatingCurrent)
     }
@@ -28,6 +32,15 @@ struct AttachmentPreviewSheet: View {
                     .scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: ConversationStyle.attachmentImageMaxHeight)
                     .clipShape(RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous))
+                    .overlay {
+                        if isSending {
+                            PhotoProgress(label: ConversationPresenter.sendingPhotoText, tint: .white)
+                                .frame(width: PhotoProgress.badgeSize, height: PhotoProgress.badgeSize)
+                                .background(.black.opacity(0.65), in: Circle())
+                        }
+                    }
+            } else if isSending {
+                PhotoLoadingTile(label: ConversationPresenter.sendingPhotoText, tint: ConversationStyle.accentTint)
             }
             Text(ConversationPresenter
                 .fileName(draft.fileName ?? (draft.isImage ? ConversationPresenter.photoText : nil)))
@@ -36,7 +49,13 @@ struct AttachmentPreviewSheet: View {
             Text(presenter.fileSize(draft.byteCount))
                 .font(ConversationStyle.captionFont)
                 .foregroundStyle(ConversationStyle.noticeText)
-            if draft.isImage {
+            if isSending {
+                Text(ConversationPresenter.sendingPhotoText)
+                    .font(ConversationStyle.captionFont)
+                    .foregroundStyle(ConversationStyle.headerForeground)
+                    .accessibilityHidden(true)
+            }
+            if draft.isImage, !isSending {
                 Toggle("View once", isOn: $model.attachmentViewOnce)
                     .font(ConversationStyle.bodyFont)
                     .foregroundStyle(ConversationStyle.headerForeground)
@@ -46,7 +65,7 @@ struct AttachmentPreviewSheet: View {
             }
             HStack(spacing: ConversationStyle.composerGap) {
                 // The fill is painted on the whole cell, as for Send, while only the label takes taps.
-                Button("Cancel", action: model.cancelAttachment)
+                Button(isSending ? "Back to chat" : "Cancel", action: model.cancelAttachment)
                     .font(ConversationStyle.bodyFont)
                     .foregroundStyle(ConversationStyle.headerForeground)
                     .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { cancelPressed = $0 }))
@@ -59,20 +78,22 @@ struct AttachmentPreviewSheet: View {
                     )
                     .contentShape(Rectangle())
                     .accessibilityIdentifier("attachment-cancel")
-                Button("Send", action: model.sendAttachment)
-                    .font(ConversationStyle.nameFont)
-                    .foregroundStyle(ConversationStyle.sendForeground)
-                    .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { sendPressed = $0 }))
-                    .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
-                    .msgrPressFill(
-                        ConversationStyle.sendFill,
-                        in: RoundedRectangle(
-                            cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous
-                        ),
-                        isPressed: sendPressed
-                    )
-                    .contentShape(Rectangle())
-                    .accessibilityIdentifier("attachment-send")
+                if !isSending {
+                    Button("Send", action: model.sendAttachment)
+                        .font(ConversationStyle.nameFont)
+                        .foregroundStyle(ConversationStyle.sendForeground)
+                        .buttonStyle(MsgrPressStyle(paintsLabel: false, onPressChange: { sendPressed = $0 }))
+                        .frame(maxWidth: .infinity, minHeight: ConversationStyle.minHitTarget)
+                        .msgrPressFill(
+                            ConversationStyle.sendFill,
+                            in: RoundedRectangle(
+                                cornerRadius: ConversationStyle.composerCornerRadius, style: .continuous
+                            ),
+                            isPressed: sendPressed
+                        )
+                        .contentShape(Rectangle())
+                        .accessibilityIdentifier("attachment-send")
+                }
             }
         }
         .padding(ConversationStyle.composerHorizontalPadding * 2)

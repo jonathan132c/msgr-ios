@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import MsgrAPI
 @testable import MsgrAppShell
@@ -122,6 +123,23 @@ final class StoryMediaPostWiringTests: XCTestCase {
         XCTAssertEqual(shell.fixture.server.requests(objectRoute).count, 1, "one object PUT")
         XCTAssertEqual(try oneToOneTypes(shell), ["story"])
         XCTAssertTrue(shell.fixture.server.requests(groupRoute).isEmpty)
+        let store = StoryStore(database: shell.fixture.database)
+        let posted = try XCTUnwrap(store.ownStories().last)
+        XCTAssertEqual(posted.kind, .video)
+        XCTAssertNotNil(posted.preview, "Your story card needs a frame from the actual posted video")
+        let item = try XCTUnwrap(store.viewerItems(rowID: StoryStore.ownRowID).last)
+        XCTAssertEqual(StoryViewerPresenter.kind(of: item), .video, "The viewer must play the video as media")
+        let viewer = shell.environment.makeStoryViewerSeams(credential: shell.fixture.credential)
+        let url = try await viewer.loadOwnVideo(posted.id)
+        defer { viewer.releaseMedia(url) }
+        let tracks = try await AVURLAsset(url: url).loadTracks(withMediaType: .video)
+        XCTAssertEqual(tracks.count, 1)
+        XCTAssertTrue(shell.fixture.server.requests("GET /v1/attachments/\(Self.objectID)/download-url").isEmpty)
+        let saved = try XCTUnwrap(store.ownVideo(id: posted.id))
+        XCTAssertTrue(try store.referencedLocalFileIDs().contains(saved.file.fileID))
+        try store.deleteExpired(now: posted.expiresAt)
+        XCTAssertNil(try store.ownVideo(id: posted.id))
+        XCTAssertFalse(try store.referencedLocalFileIDs().contains(saved.file.fileID))
     }
 
     func testACustomListMediaPostReachesItsMember() async throws {
@@ -139,6 +157,47 @@ final class StoryMediaPostWiringTests: XCTestCase {
         XCTAssertFalse(model.postFailed)
         XCTAssertEqual(shell.fixture.server.requests(uploadRoute).count, 1)
         XCTAssertEqual(try oneToOneTypes(shell), ["story"])
+    }
+
+    func testALocalOnlyVideoCannotSucceedWhenItsStoryCannotBeSaved() async throws {
+        let shell = try StoryViewerShell { _ in }
+        defer { shell.remove() }
+        var closed = false
+        let model = composer(shell) { closed = true }
+        try await pickClip(model)
+        try disableStories(in: shell)
+
+        await model.post()
+
+        XCTAssertTrue(model.postFailed)
+        XCTAssertFalse(closed)
+        XCTAssertNotNil(model.pickedMedia)
+        XCTAssertTrue(shell.fixture.server.requests(uploadRoute).isEmpty)
+        XCTAssertTrue(try shell.store.ownStories().isEmpty)
+    }
+
+    func testAnAlreadyDeliveredVideoDoesNotRetryWhenItsLocalCopyCannotBeSaved() async throws {
+        let shell = try shell()
+        defer { shell.remove() }
+        try await serve(shell)
+        var closed = false
+        let model = composer(shell) { closed = true }
+        try await pickClip(model)
+        try disableStories(in: shell)
+
+        await model.post()
+
+        XCTAssertTrue(closed)
+        XCTAssertFalse(model.postFailed)
+        XCTAssertEqual(try oneToOneTypes(shell), ["story"])
+        XCTAssertTrue(try shell.store.ownStories().isEmpty)
+    }
+
+    private func disableStories(in shell: StoryViewerShell) throws {
+        let preferences = PreferencesStore(database: shell.fixture.database)
+        var settings = try preferences.read()
+        settings.stories = false
+        try preferences.write(settings)
     }
 
     func testAGroupMediaPostIsOneUploadAndOneStoryGroupSend() async throws {

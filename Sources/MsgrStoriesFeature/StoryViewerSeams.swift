@@ -18,6 +18,8 @@ public struct StoryMediaRequest: Equatable, Sendable {
 public enum StoryMediaFailure: Error, Equatable, Sendable {
     case download
     case decrypt
+    case localPhoto
+    case localVideo
 }
 
 /// Why a story reply or reaction was not sent (MSGR-23.6-IOS): the viewer keeps the typed reply in that case.
@@ -32,6 +34,8 @@ public struct StoryViewerSeams: Sendable {
     /// Downloads, digest-checks and decrypts `request`'s file through the attachment path, returning a protected temp
     /// file the viewer later hands to `releaseMedia`. Throws `StoryMediaFailure`.
     public var loadMedia: @Sendable (StoryMediaRequest) async throws -> URL
+    /// Opens an own video's encrypted local copy for playback. Its temporary file uses the same release path.
+    public var loadOwnVideo: @Sendable (String) async throws -> URL
     /// Deletes a temp file `loadMedia` returned.
     public var releaseMedia: @Sendable (URL) -> Void
     /// Opens the 1:1 conversation with the author (More options › Go to chat).
@@ -55,9 +59,11 @@ public struct StoryViewerSeams: Sendable {
         },
         sendReaction: @escaping @Sendable (String, Int64, String) async throws -> Void = { _, _, _ in
             throw StoryReplyFailure.unavailable
-        }
+        },
+        loadOwnVideo: @escaping @Sendable (String) async throws -> URL = { _ in throw StoryMediaFailure.localVideo }
     ) {
         self.loadMedia = loadMedia
+        self.loadOwnVideo = loadOwnVideo
         self.releaseMedia = releaseMedia
         self.goToChat = goToChat
         self.openExternalURL = openExternalURL

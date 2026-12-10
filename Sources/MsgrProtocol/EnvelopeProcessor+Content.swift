@@ -160,7 +160,8 @@ extension EnvelopeProcessor {
             digest: file.digest,
             transportKey: file.key,
             transportNonce: file.nonce,
-            state: .pending
+            state: .pending,
+            expireAfterSendSeconds: file.expireAfterSendSeconds
         )
     }
 }

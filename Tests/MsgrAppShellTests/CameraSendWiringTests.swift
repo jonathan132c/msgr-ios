@@ -150,6 +150,48 @@ final class CameraSendWiringTests: XCTestCase {
         )
     }
 
+    func testCameraPostsAfterFiveStoriesAppearInMyStory() async throws {
+        let (shell, _) = try shell()
+        defer { shell.remove() }
+        try await serveMaraKeys(on: shell)
+        let route = "PUT /v1/messages/\(Self.mara)"
+        shell.fixture.server.on(route, RouteResponse(status: 200, body: Data("{}".utf8)))
+        let store = StoryStore(database: shell.fixture.database)
+        for index in 1 ... 5 {
+            try store.recordOwnPost(NewOwnStory(kind: .text, body: "Story \(index)"), at: AppEnvironment.storyNow())
+        }
+        let objectID = UUID().uuidString.lowercased()
+        let host = try XCTUnwrap(shell.fixture.server.client.baseURL.host())
+        let target = "https://\(host)/objects/\(objectID)?X-Amz-Signature=a"
+        shell.fixture.server.on(
+            "POST /v1/attachments/upload-url",
+            RouteResponse(
+                status: 200,
+                body: Data(#"{"attachmentId":"\#(objectID)","uploadUrl":"\#(target)","uploadHeaders":{}}"#.utf8)
+            )
+        )
+        shell.fixture.server.on("PUT /objects/\(objectID)", RouteResponse(status: 200, body: Data()))
+        let credential = shell.fixture.credential
+        let seams = shell.environment.makeCameraSendSeams(
+            client: shell.fixture.server.client, hdDefaults: MemoryHDDefaultMemo()
+        ) { credential }
+        let capture = CameraCapture(fileURL: shell.fixture.directory, data: UITestCameraFixture.photo)
+
+        let result = try await seams.send(
+            CameraSendRequest(
+                capture: capture, caption: "Photo six", conversationIDs: [], myStory: true, viewOnce: false, hd: false
+            )
+        )
+
+        XCTAssertFalse(result.storyFailed)
+        XCTAssertEqual(shell.fixture.server.requests(route).count, 1)
+        let stories = try store.ownStories()
+        XCTAssertEqual(stories.count, 6)
+        XCTAssertEqual(stories.last?.kind, .photo)
+        XCTAssertEqual(stories.last?.caption, "Photo six")
+        XCTAssertNotNil(stories.last?.preview)
+    }
+
     func testTheAccountIsReadOnlyWhenSendBuildsTheSender() async throws {
         let (shell, _) = try shell()
         defer { shell.remove() }
@@ -171,6 +213,7 @@ final class CameraSendWiringTests: XCTestCase {
             XCTAssertEqual(error as? CameraSendFailure, .unavailable)
         }
         XCTAssertEqual(reads.count, 1, "Send did not read the account")
+        XCTAssertFalse(reads.readOnMain, "Resolving the account must not block camera dismissal on the main thread")
     }
 
     func testWithoutAnAccountSendRefuses() async throws {
@@ -240,13 +283,21 @@ final class CameraSendWiringTests: XCTestCase {
 private final class CredentialReads: @unchecked Sendable {
     private let lock = NSLock()
     private var reads = 0
+    private var mainThreadRead = false
+
+    var readOnMain: Bool {
+        lock.withLock { mainThreadRead }
+    }
 
     var count: Int {
         lock.withLock { reads }
     }
 
     func read() -> DeviceCredential? {
-        lock.withLock { reads += 1 }
+        lock.withLock {
+            reads += 1
+            mainThreadRead = Thread.isMainThread
+        }
         return nil
     }
 }

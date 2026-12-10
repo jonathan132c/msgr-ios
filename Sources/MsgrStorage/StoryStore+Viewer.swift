@@ -17,13 +17,18 @@ public struct StoryViewerItem: Equatable, Sendable {
     /// The author's display name (MSGR-23.6-IOS: the reply field's "Reply to <First name>…"), as a group member's
     /// row names them (`GroupStore.memberName`); nil when none is known.
     public let authorName: String?
+    /// A local post's identity and kind. Its photo bytes are read separately when playback reaches it.
+    public let ownStoryID: String?
+    public let ownKind: OwnStory.Kind?
 
     public init(
         authorAci: String, timestamp: Int64, body: String? = nil, background: String? = nil, font: String? = nil,
         attachmentJSON: String? = nil, caption: String? = nil, linkURL: String? = nil, expiresAt: Int64,
-        viewed: Bool = false, authorName: String? = nil
+        viewed: Bool = false, authorName: String? = nil, ownStoryID: String? = nil, ownKind: OwnStory.Kind? = nil
     ) {
         self.authorName = authorName
+        self.ownStoryID = ownStoryID
+        self.ownKind = ownKind
         self.authorAci = authorAci
         self.timestamp = timestamp
         self.body = body

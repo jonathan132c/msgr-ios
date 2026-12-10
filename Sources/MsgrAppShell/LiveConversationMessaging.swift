@@ -261,21 +261,6 @@ actor LiveConversationMessaging: ConversationMessaging {
         await parts.downloader.retryPending(messageID: messageID, position: position)
     }
 
-    /// The protocol layer's source for a screen draft.
-    static func source(_ draft: AttachmentDraft) -> OutgoingAttachmentSource {
-        let content: OutgoingAttachmentSource.Content = switch draft.content {
-        case let .data(data): .data(data)
-        case let .file(url): .file(url)
-        }
-        return OutgoingAttachmentSource(
-            content: content,
-            contentType: draft.contentType,
-            fileName: draft.fileName,
-            durationMs: draft.durationMs,
-            viewOnce: draft.viewOnce
-        )
-    }
-
     func setTimer(conversationID: String, seconds: Int) async throws {
         let parts = try resolve()
         if try parts.groups.group(conversationID: conversationID) != nil {
@@ -388,5 +373,23 @@ extension LiveConversationMessaging {
         case let .rateLimited(retryAfter): .rateLimited(retryAfter: retryAfter)
         default: .failed
         }
+    }
+}
+
+extension LiveConversationMessaging {
+    /// The protocol layer's source for a screen draft.
+    static func source(_ draft: AttachmentDraft) -> OutgoingAttachmentSource {
+        let content: OutgoingAttachmentSource.Content = switch draft.content {
+        case let .data(data): .data(data)
+        case let .file(url): .file(url)
+        }
+        return OutgoingAttachmentSource(
+            content: content,
+            contentType: draft.contentType,
+            fileName: draft.fileName,
+            durationMs: draft.durationMs,
+            viewOnce: draft.viewOnce,
+            isExpiringVideo: draft.isExpiringVideo
+        )
     }
 }

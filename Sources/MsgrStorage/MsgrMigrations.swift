@@ -369,5 +369,6 @@ extension MsgrMigrations {
         // MSGR-33.15-IOS: wiped-group tombstones + unconfirmed disbands, appended after every shipped migration (so
         // after v32_group_avatar).
         registerGroupWipe(&migrator)
+        registerOwnStoryVideos(&migrator)
     }
 }

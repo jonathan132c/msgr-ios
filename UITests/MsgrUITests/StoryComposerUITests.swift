@@ -212,21 +212,17 @@ struct StoryComposerScreen {
         return screen
     }
 
-    /// MSGR-31.10-IOS: New photo story opens the camera; its photo picker button closes it and opens the composer on
-    /// Photo (the composer's own picker stays reachable that way).
+    /// Opens the Photos branch of the Stories camera menu.
     static func openPhotoComposer(in app: XCUIApplication) -> StoryComposerScreen {
         let button = app.buttons["New photo story"]
         XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard))
         XCTAssertTrue(button.isEnabled, "New photo story is disabled")
         button.tap()
-        let picker = app.buttons["camera-picker"]
-        XCTAssertTrue(picker.waitForExistence(timeout: UIWait.standard), "New photo story did not open the camera")
-        picker.tap()
+        let photos = CameraUITests.element("media-source-photos", in: app)
+        XCTAssertTrue(photos.waitForExistence(timeout: UIWait.standard))
+        photos.tap()
         let screen = StoryComposerScreen(app: app)
-        XCTAssertTrue(
-            screen.post.waitForExistence(timeout: UIWait.standard),
-            "the camera's photo picker did not open the story composer"
-        )
+        XCTAssertTrue(screen.post.waitForExistence(timeout: UIWait.standard))
         return screen
     }
 
@@ -268,7 +264,7 @@ struct StoryComposerScreen {
         let entry = alert.textFields.firstMatch
         entry.tap()
         entry.typeText(url)
-        alert.buttons["Add"].tap()
+        alert.buttons["msgr-alert-story-link-add"].firstMatch.tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: UIWait.standard))
     }
 

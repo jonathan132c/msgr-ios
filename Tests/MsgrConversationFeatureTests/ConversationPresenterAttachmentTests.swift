@@ -92,6 +92,19 @@ final class ConversationPresenterAttachmentTests: XCTestCase {
         XCTAssertEqual(presenter.attachment(descriptor("application/zip"), outgoing: false).label.prefix(4), "File")
     }
 
+    func testOnlySupportedVideoMediaUsesInlinePlayback() {
+        let size = presenter.fileSize(1_234_567)
+        let oldFile = descriptor("video/x-msvideo", durationMs: 3000, fileName: "archive.avi")
+        XCTAssertEqual(presenter.attachment(oldFile, outgoing: false).kind, .file(name: "archive.avi", size: size))
+        let namedMovie = descriptor("video/mp4", durationMs: 3000, fileName: "original.mp4")
+        XCTAssertEqual(presenter.attachment(namedMovie, outgoing: false).kind, .file(name: "original.mp4", size: size))
+        let pickedVideo = descriptor("video/quicktime", durationMs: 3000)
+        XCTAssertEqual(
+            presenter.attachment(pickedVideo, outgoing: false, expiresAt: 10000).kind,
+            .video(durationMs: 3000, expiresAt: 10000)
+        )
+    }
+
     func testFailedAndPendingFiles() {
         let failed = presenter.attachment(descriptor("image/jpeg", state: .failed), outgoing: false)
         XCTAssertEqual(failed.label, "Couldn't open attachment")

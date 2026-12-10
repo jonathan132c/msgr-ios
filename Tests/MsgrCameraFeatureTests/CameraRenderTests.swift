@@ -117,6 +117,26 @@ final class CameraRenderTests: XCTestCase {
         XCTAssertEqual(published.screen, .cameraReview)
     }
 
+    func testPickedPhotoShowsSendReviewBeforeItsBytesArrive() async throws {
+        let published = PublishedScreen()
+        let model = try model()
+        await model.open()
+        _ = try XCTUnwrap(model.preparePhotoImport())
+        defer { model.backFromReview() }
+        let seams = CameraSendSeams(recipients: { [] }, send: { _ in CameraSendResult() }, hdDefault: { false })
+        try host(
+            CameraScreenView(
+                model: model, preview: nil, onClose: {}, onOpenSettings: {},
+                review: CameraScreenView.sendReview(seams: seams, destination: .chatList)
+            ),
+            published: published
+        )
+        await fulfillment(of: [published.arrived], timeout: 5)
+        XCTAssertNil(model.photoImportTask, "The picker has not finished dismissing")
+        XCTAssertNil(model.review, "The provider has not been read")
+        XCTAssertEqual(published.screen, .cameraReview, "Send to must replace the viewfinder during transfer")
+    }
+
     func testTheSameStateDrawsTheSamePixelsAndTheGridAndDeniedStatesRedraw() async throws {
         let plain = try model()
         await plain.open()
@@ -156,11 +176,11 @@ final class CameraRenderTests: XCTestCase {
         let denied = try model(permission: .denied)
         await denied.open()
 
-        let grantedPixels = try host(CameraControlArea(model: granted, vertical: false))
-        XCTAssertEqual(grantedPixels, try host(CameraControlArea(model: granted, vertical: false)))
+        let grantedPixels = try host(CameraControlArea(model: granted, vertical: false, onPickPhoto: {}))
+        XCTAssertEqual(grantedPixels, try host(CameraControlArea(model: granted, vertical: false, onPickPhoto: {})))
         XCTAssertNotEqual(
             grantedPixels,
-            try host(CameraControlArea(model: denied, vertical: false)),
+            try host(CameraControlArea(model: denied, vertical: false, onPickPhoto: {})),
             "denied drew the shutter and Flip as live controls"
         )
         XCTAssertFalse(CameraStyle.capturesEnabled(permission: .denied))
@@ -182,7 +202,7 @@ final class CameraRenderTests: XCTestCase {
         await recording.shutterTapped()
         XCTAssertTrue(recording.isRecording)
 
-        let area = { (model: CameraModel) in CameraControlArea(model: model, vertical: false) }
+        let area = { (model: CameraModel) in CameraControlArea(model: model, vertical: false, onPickPhoto: {}) }
         let photoPixels = try host(area(photo))
         let videoPixels = try host(area(video))
         XCTAssertNotEqual(photoPixels, videoPixels, "Video mode drew Photo's white shutter")

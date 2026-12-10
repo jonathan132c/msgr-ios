@@ -58,6 +58,8 @@ public enum CameraPresenter {
     public static let recordingStarted = "Recording started"
     /// What it announces as recording stops (a tap, a release, the limit or an interruption).
     public static let recordingStopped = "Recording stopped"
+    static let preparingVideo = "Preparing video…"
+    static let loadingVideo = "Loading video…"
     /// What it announces at `CameraRecording.warningSeconds` (00:50).
     public static let tenSecondsLeft = "10 seconds left"
 

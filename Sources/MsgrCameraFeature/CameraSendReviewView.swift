@@ -1,37 +1,38 @@
-import CoreGraphics
 import MsgrCore
 import MsgrDesign
 import SwiftUI
 
-/// The review-and-send screen (MSGR-31.14-IOS, design/msgr/CameraSend.dc.html), replacing MSGR-31.2-IOS's placeholder
-/// through `CameraScreenView`'s `review` slot: the capture fills the top of the screen above the 330 pt Send to sheet
-/// (26 pt top corners); the top row has Back ("Retake") on the left and the edit toolbar (MSGR-31.16-IOS: Crop and
-/// rotate, MSGR-31.17-IOS: Draw; photos only; the active tool's panel opens below the row) with Close on the right;
-/// the options row above the sheet holds the "Add a message…" field, View once (MSGR-31.15-IOS: while on, My story
-/// is greyed out and the sheet note reads "View once: not available for stories") and HD (MSGR-31.6-IOS). A clip
-/// plays muted in a loop. MSGR-31.10-IOS: opened from a conversation (`CameraSendDestination.conversation`), the
-/// Send to sheet is not built at all — the options row stays, with the sheet's Send button ("Send") below it.
-///
-/// It is the sensitive `.cameraReview` screen (the unsent capture). Every visual value goes through `CameraSendStyle`
-/// (the top row through `CameraStyle`), every string through `CameraSendPresenter`; the sheet's text scales with
-/// Dynamic Type, and the sheet grows with it up to `CameraSendStyle.sheetMaxFraction` of the screen.
+/// Shows the camera capture and its tools above the recipient sheet. Conversation entries use an inline Send button.
 public struct CameraSendReviewView: View {
     @Bindable private var model: CameraSendModel
+    private let importPhase: CameraPhotoImport
+    private let importedImage: CGImage?
     @ScaledMetric(relativeTo: .body) private var scaledSheetHeight: CGFloat = CameraSendStyle.sheetHeight
     /// The photo decoded once per capture (off the main actor), never per `body` evaluation.
-    @State private var image: CGImage?
+    @State private var capturedPhoto = CameraPhotoPreview.loading
+    private var photo: CameraPhotoPreview {
+        importedImage.map(CameraPhotoPreview.image) ?? capturedPhoto
+    }
+
     /// MSGR-31.10-IOS: the measured height of the sheetless review's Send button with its bottom inset.
     @State private var sendAreaHeight: CGFloat = 0
+    private var canSendCapture: Bool {
+        importPhase != .loading && model.capture != nil && (model.capture?.kind != .photo || photo.isReady)
+    }
 
-    public init(model: CameraSendModel) {
+    public init(model: CameraSendModel, importFailed: Bool = false) {
+        self.init(model: model, importPhase: importFailed ? .failed : .idle, importedImage: nil)
+    }
+
+    init(model: CameraSendModel, importPhase: CameraPhotoImport, importedImage: CGImage?) {
         self.model = model
+        self.importPhase = importPhase
+        self.importedImage = importedImage
     }
 
     public var body: some View {
         GeometryReader { proxy in
-            // MSGR-31.10-IOS: a conversation entry has no Send to sheet; the capture ends above its Send button (the
-            // measured button and bottom inset take the sheet's place), with the options row over its bottom edge as
-            // it sits over the sheet's top.
+            // A conversation entry uses the measured Send button area in place of the recipient sheet.
             let showsSheet = model.destination.showsSendToSheet
             let sheetHeight = showsSheet
                 ? min(scaledSheetHeight, proxy.size.height * CameraSendStyle.sheetMaxFraction) : sendAreaHeight
@@ -44,8 +45,7 @@ public struct CameraSendReviewView: View {
                         bottomTrailingRadius: CameraSendStyle.captureCornerRadius
                     ))
                     .contentShape(Rectangle())
-                    // A swipe down on the capture asks to discard, like Close (never on the scrolling sheet), except
-                    // while an edit tool is active, where a drag on the photo is a free crop or a stroke.
+                    // Swipes over the capture ask to discard unless an editing tool owns the gesture.
                     .cameraDismissSwipe {
                         if model.allowsDismissSwipe {
                             model.requestClose()
@@ -67,11 +67,10 @@ public struct CameraSendReviewView: View {
                         .padding(.horizontal, CameraStyle.edgeInset)
                         .padding(.bottom, CameraSendStyle.optionsGap)
                     if showsSheet {
-                        CameraSendSheet(model: model)
+                        CameraSendSheet(model: model, photoReady: canSendCapture)
                             .frame(height: sheetHeight)
                     } else {
-                        // The sheet's own Send button, at the sheet's side and bottom insets.
-                        CameraSendButton(model: model)
+                        CameraSendButton(model: model, photoReady: canSendCapture)
                             .padding(.horizontal, CameraSendStyle.sheetSidePadding)
                             .padding(.bottom, CameraSendStyle.sheetBottomPadding)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sendAreaHeight = $0 }
@@ -79,9 +78,14 @@ public struct CameraSendReviewView: View {
                 }
             }
         }
+        .modifier(CameraPhotoLoadingCover(
+            isLoading: importPhase == .loading ||
+                (photo.isLoading && importPhase != .failed && model.capture?.kind == .photo),
+            title: importPhase == .loading ? CameraPresenter.removingPhotoMetadata : CameraPresenter.preparingPhoto
+        ))
         .ignoresSafeArea(.container)
         .confirmationDialog(
-            CameraSendPresenter.discardTitle(kind: model.capture.kind.media),
+            CameraSendPresenter.discardTitle(kind: model.capture?.kind.media ?? .photo),
             isPresented: $model.isDiscardDialogPresented,
             titleVisibility: .visible
         ) {
@@ -91,9 +95,11 @@ public struct CameraSendReviewView: View {
             Button(CameraSendPresenter.keepEditing, role: .cancel) { model.keepEditing() }
         }
         .task { await model.start() }
-        .task(id: model.capture.fileURL) {
-            guard model.capture.kind == .photo else { return }
-            image = await CameraReviewImage.decodeOffMain(model.capture.data)
+        .task(id: model.capture?.fileURL) {
+            guard importedImage == nil, let capture = model.capture, capture.kind == .photo else { return }
+            let image = await CameraReviewImage.decodeOffMain(capture.data)
+            guard !Task.isCancelled else { return }
+            capturedPhoto = image.map(CameraPhotoPreview.image) ?? .failed
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera-review")
@@ -102,20 +108,18 @@ public struct CameraSendReviewView: View {
 
     @ViewBuilder
     private var capture: some View {
-        switch model.capture.kind {
-        case .photo:
-            if let image {
-                // MSGR-31.16-IOS: the photo with its edits drawn over it (`camera-review-image`, value `width×height`).
-                CameraEditedPhoto(model: model, image: image)
-            } else {
-                Color.clear
-            }
-        case .video:
-            CameraReviewPlayer(url: model.capture.fileURL)
+        if let capture = model.capture, case .video = capture.kind {
+            CameraVideoPreview(url: capture.fileURL)
                 .accessibilityElement()
                 .accessibilityLabel(CameraSendPresenter.captureLabel(kind: .video))
                 .accessibilityValue(CameraReviewPlayback.review.accessibilityValue)
                 .accessibilityIdentifier("camera-review-video")
+        } else if case let .image(image) = photo {
+            CameraEditedPhoto(model: model, image: image)
+        } else if importPhase == .failed || photo.isFailed {
+            CameraPhotoPreviewStatus(phase: .failed)
+        } else {
+            Color.clear
         }
     }
 
@@ -131,7 +135,7 @@ public struct CameraSendReviewView: View {
             Spacer(minLength: 0)
             // MSGR-31.16-IOS: the edit toolbar, for a photo only.
             if model.showsEditTools {
-                CameraEditToolbar(model: model)
+                CameraEditToolbar(model: model).disabled(!photo.isReady)
             }
             Button { model.requestClose() } label: {
                 CameraIcon(systemName: "xmark", size: CameraStyle.closeIconSize)
@@ -218,6 +222,7 @@ public struct CameraSendReviewView: View {
 /// The Send to sheet: title and note, the local search, My story and the chats as checkboxes, and Send.
 struct CameraSendSheet: View {
     @Bindable var model: CameraSendModel
+    var photoReady = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -266,7 +271,7 @@ struct CameraSendSheet: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .padding(.top, CameraSendStyle.listTop)
-            CameraSendButton(model: model)
+            CameraSendButton(model: model, photoReady: photoReady)
         }
         .foregroundStyle(CameraSendStyle.text)
         .padding(.top, CameraSendStyle.sheetTopPadding)

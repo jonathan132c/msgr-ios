@@ -118,8 +118,8 @@ final class ConversationModelImageViewerTests: XCTestCase {
             return XCTFail("the pending image was not stored")
         }
         await waitUntil("the pending photo reaches the model") { model.rows.contains { $0.id == messageID } }
-        XCTAssertTrue(model.isRetryableImageDownload(messageID: messageID, position: 0))
-        await model.retryImageDownload(messageID: messageID, position: 0)
+        XCTAssertTrue(model.isRetryableMediaDownload(messageID: messageID, position: 0))
+        await model.retryMediaDownload(messageID: messageID, position: 0)
         XCTAssertEqual(messaging.calls.filter {
             if case .retryAttachment = $0 {
                 return true
@@ -127,14 +127,14 @@ final class ConversationModelImageViewerTests: XCTestCase {
             return false
         }, [.retryAttachment(messageID: messageID, position: 0)])
         let ids = try XCTUnwrap(ids)
-        await model.retryImageDownload(messageID: ids.photo, position: 0)
-        await model.retryImageDownload(messageID: ids.viewOnce, position: 0)
+        await model.retryMediaDownload(messageID: ids.photo, position: 0)
+        await model.retryMediaDownload(messageID: ids.viewOnce, position: 0)
         try messages.markFailed(messageID: messageID, position: 0)
         await waitUntil("the failed photo reaches the model") {
             model.rows.first(where: { $0.id == messageID })?.attachments.first?.kind == .unavailable
-                && !model.isRetryableImageDownload(messageID: messageID, position: 0)
+                && !model.isRetryableMediaDownload(messageID: messageID, position: 0)
         }
-        await model.retryImageDownload(messageID: messageID, position: 0)
+        await model.retryMediaDownload(messageID: messageID, position: 0)
         XCTAssertEqual(messaging.calls.filter {
             if case .retryAttachment = $0 {
                 return true

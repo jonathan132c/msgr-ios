@@ -102,6 +102,49 @@ final class CameraEntryUITests: XCTestCase {
         XCTAssertEqual(send.label, "Send to 1")
     }
 
+    @MainActor
+    func testBothTabsOfferCameraAndPhotosAndUseTheSamePhotoComposer() {
+        let app = StoryComposerScreen.openStoriesTab()
+        for (tab, trigger, title) in [
+            ("tab-stories", "New photo story", "title-stories"),
+            ("tab-chats", "chats-camera", "title-chats"),
+        ] {
+            app.tabBars.buttons[tab].tap()
+            let button = app.buttons[trigger]
+            XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard))
+            button.tap()
+
+            let camera = CameraUITests.element("media-source-camera", in: app)
+            let photos = CameraUITests.element("media-source-photos", in: app)
+            XCTAssertTrue(camera.waitForExistence(timeout: UIWait.standard))
+            XCTAssertTrue(photos.exists)
+            photos.tap()
+            expectPhotoComposer(in: app)
+            app.buttons["story-composer-cancel"].tap()
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: UIWait.standard))
+
+            button.tap()
+            XCTAssertTrue(camera.waitForExistence(timeout: UIWait.standard))
+            camera.tap()
+            let picker = app.buttons["camera-picker"]
+            XCTAssertTrue(picker.waitForExistence(timeout: UIWait.standard))
+            picker.tap()
+            expectPhotoComposer(in: app)
+            app.buttons["story-composer-cancel"].tap()
+            XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: UIWait.standard))
+        }
+    }
+
+    @MainActor
+    private func expectPhotoComposer(in app: XCUIApplication) {
+        let photo = app.buttons["story-composer-tab-photo"]
+        XCTAssertTrue(photo.waitForExistence(timeout: UIWait.standard))
+        XCTAssertTrue(photo.isSelected)
+        XCTAssertTrue(CameraUITests.element("story-composer-pick", in: app).exists)
+        XCTAssertTrue(app.buttons["story-composer-post"].exists)
+        XCTAssertFalse(app.buttons["camera-picker"].exists)
+    }
+
     // MARK: Helpers
 
     /// The Stories tab, New photo story, then a photo: waits for the Send to sheet.
@@ -111,6 +154,7 @@ final class CameraEntryUITests: XCTestCase {
         let button = app.buttons["New photo story"]
         XCTAssertTrue(button.waitForExistence(timeout: UIWait.standard))
         button.tap()
+        CameraUITests.chooseCamera(in: app)
         takePhoto(in: app)
         XCTAssertTrue(
             CameraUITests.element("camera-send-sheet", in: app).waitForExistence(timeout: UIWait.standard),

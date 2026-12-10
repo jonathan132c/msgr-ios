@@ -1,8 +1,5 @@
 import MsgrDesign
 import SwiftUI
-#if os(iOS)
-    import PhotosUI
-#endif
 
 /// The top row (design/msgr/Camera.dc.html, `top: 54px`): Close (44 pt) on the left, then Flash (glyph + word) and
 /// Grid (44 pt) on the right, 8 pt apart, each on the translucent dark chip.
@@ -67,12 +64,17 @@ struct CameraStatusLine: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let text = CameraPresenter.status(captureFailed: model.captureFailed, video: model.failureWasRecording)
+        let preparingVideo = model.recordingPhase == .stopping
+        let text = preparingVideo ? CameraPresenter.preparingVideo : CameraPresenter.status(
+            captureFailed: model.captureFailed, video: model.failureWasRecording
+        )
         HStack(spacing: CameraStyle.statusGap) {
             if model.isRecording {
                 recording
             } else {
-                if CameraPresenter.showsPrivacyLock(captureFailed: model.captureFailed) {
+                if preparingVideo {
+                    ProgressView().controlSize(.small).tint(CameraStyle.ink).accessibilityHidden(true)
+                } else if CameraPresenter.showsPrivacyLock(captureFailed: model.captureFailed) {
                     CameraIcon(systemName: "lock", size: CameraStyle.statusIconSize)
                 }
                 Text(text)
@@ -167,12 +169,11 @@ struct CameraZoomPills: View {
 }
 
 /// The control area (`height: 188px`): the Photo / Video switch, then the photo picker, the shutter and Flip, then the
-/// hint. `vertical` stacks the capture row top to bottom for the tablet's right-edge control area. `pickerOverride`
-/// (MSGR-31.10-IOS, the Stories entry) replaces the system photo picker with the shell's action; nil keeps it.
+/// hint. `vertical` stacks the capture row top to bottom for the tablet's right-edge control area.
 struct CameraControlArea: View {
     let model: CameraModel
     let vertical: Bool
-    var pickerOverride: (@MainActor () -> Void)?
+    let onPickPhoto: @MainActor () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -253,27 +254,15 @@ struct CameraControlArea: View {
 
     /// The shutter and Flip act only with camera access (MSGR-11.216-IOS: denied drew them live and silent).
     private var capturesEnabled: Bool {
-        CameraStyle.capturesEnabled(permission: model.permission)
+        CameraStyle.capturesEnabled(permission: model.permission) && model.photoImport != .loading
     }
 
-    @ViewBuilder private var picker: some View {
-        if let pickerOverride {
-            pickerButton(action: pickerOverride)
-        } else {
-            #if os(iOS)
-                CameraPhotoPicker(model: model)
-            #else
-                pickerButton {}
-            #endif
-        }
-    }
-
-    /// The picker tile as a plain button (same tile, label and identifier as the system picker's).
-    private func pickerButton(action: @escaping @MainActor () -> Void) -> some View {
-        Button(action: action) { CameraPickerTile() }
+    private var picker: some View {
+        Button(action: onPickPhoto) { CameraPickerTile() }
             .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .accessibilityLabel(CameraPresenter.pickerLabel)
             .accessibilityIdentifier("camera-picker")
+            .disabled(model.isRecording || model.isCapturing)
     }
 }
 
@@ -306,30 +295,3 @@ struct CameraPickerTile: View {
             .cameraPressFill(in: RoundedRectangle(cornerRadius: CameraStyle.pickerCornerRadius))
     }
 }
-
-#if os(iOS)
-    /// Choose from your photos: the system's out-of-process PhotosPicker (images only). The picked photo's bytes go to
-    /// review through `CameraModel.picked` — the picker grants read access to that one item, never the library.
-    struct CameraPhotoPicker: View {
-        let model: CameraModel
-        @State private var item: PhotosPickerItem?
-
-        var body: some View {
-            PhotosPicker(selection: $item, matching: .images) {
-                CameraPickerTile()
-            }
-            .buttonStyle(MsgrPressStyle(paintsLabel: false))
-            .accessibilityLabel(CameraPresenter.pickerLabel)
-            .accessibilityIdentifier("camera-picker")
-            .onChange(of: item) { _, picked in
-                guard let picked else { return }
-                item = nil
-                Task {
-                    if let data = try? await picked.loadTransferable(type: Data.self) {
-                        await model.picked(data)
-                    }
-                }
-            }
-        }
-    }
-#endif

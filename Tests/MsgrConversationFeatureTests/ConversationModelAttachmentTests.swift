@@ -175,7 +175,10 @@ final class ConversationModelAttachmentTests: XCTestCase {
         messaging.failNextAttachment(with: AttachmentSendRefusal.failed)
         model.pickAttachment(Self.draft(bytes: 10))
         model.sendAttachment()
-        await waitUntil("message not sent") { model.sendFailed }
+        await waitUntil("message not sent and photo progress clears") {
+            model.sendFailed && model.attachmentActivity.sendingPhoto == nil && !model.attachmentActivity
+                .showsSendingPhoto
+        }
     }
 
     // MARK: - Voice
@@ -292,5 +295,26 @@ final class ConversationModelAttachmentTests: XCTestCase {
         try model.openViewOnce(messageID: XCTUnwrap(seeded).voice)
         model.openViewOnce(messageID: "unknown")
         XCTAssertNil(model.viewOnce)
+    }
+}
+
+extension ConversationModelAttachmentTests {
+    func testPhotoSendRetainsProgressWhenItsPreviewIsDismissed() async throws {
+        let model = try await started()
+        let draft = Self.draft(bytes: 10)
+
+        model.pickAttachment(draft)
+        model.sendAttachment()
+        XCTAssertEqual(model.attachmentPreviewDraft, draft)
+
+        // Nothing suspends the main actor here: the send task cannot have completed yet.
+        model.cancelAttachment()
+        model.sendAttachment()
+        XCTAssertNil(model.attachmentPreviewDraft)
+        XCTAssertEqual(model.attachmentActivity.sendingPhoto, draft)
+
+        await waitUntil("photo send progress clears") { model.attachmentActivity.sendingPhoto == nil }
+        XCTAssertEqual(messaging.calls.filter { $0 == .attachment(draft) }.count, 1)
+        XCTAssertFalse(model.sendFailed)
     }
 }

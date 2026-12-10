@@ -53,10 +53,21 @@ public struct CameraSendResult: Equatable, Sendable {
     /// True when My story was picked and its post failed.
     public let storyFailed: Bool
 
-    public init(storyFailed: Bool = false) {
+    public let chatFailed: Bool
+
+    public init(storyFailed: Bool = false, chatFailed: Bool = false) {
         self.storyFailed = storyFailed
+        self.chatFailed = chatFailed
     }
 }
+
+public enum CameraMediaSendUpdate: Equatable, Sendable {
+    case sending(kind: CameraCaptureKind, to: String?)
+    case finished
+    case failed
+}
+
+public typealias CameraMediaSendObserver = @MainActor @Sendable (CameraMediaSendUpdate) -> Void
 
 /// The review's data-only seams (MSGR-31.14-IOS): MsgrCameraFeature links only MsgrCore and MsgrDesign, so the shell
 /// fills these with the stored conversation picker data and MsgrProtocol's ONE capture send pipeline
@@ -73,14 +84,17 @@ public struct CameraSendSeams: Sendable {
     /// failed fetch the cached value, with none off). Read synchronously once per review, when the model is built, so
     /// HD shows its state from the first frame; a tap overrides it for that send only and is never written back.
     public let hdDefault: @Sendable () -> Bool
+    public let mediaSendUpdate: CameraMediaSendObserver?
 
     public init(
         recipients: @escaping @Sendable () async throws -> [CameraSendRecipient],
         send: @escaping @Sendable (CameraSendRequest) async throws -> CameraSendResult,
-        hdDefault: @escaping @Sendable () -> Bool
+        hdDefault: @escaping @Sendable () -> Bool,
+        mediaSendUpdate: CameraMediaSendObserver? = nil
     ) {
         self.recipients = recipients
         self.send = send
         self.hdDefault = hdDefault
+        self.mediaSendUpdate = mediaSendUpdate
     }
 }

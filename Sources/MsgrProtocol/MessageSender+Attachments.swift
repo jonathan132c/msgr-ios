@@ -17,13 +17,18 @@ public struct OutgoingAttachmentSource: Equatable, Sendable {
     /// A voice message's length in milliseconds.
     public let durationMs: Int64?
     public let viewOnce: Bool
+    public let isExpiringVideo: Bool
 
-    public init(content: Content, contentType: String, fileName: String?, durationMs: Int64?, viewOnce: Bool) {
+    public init(
+        content: Content, contentType: String, fileName: String?, durationMs: Int64?, viewOnce: Bool,
+        isExpiringVideo: Bool = false
+    ) {
         self.content = content
         self.contentType = contentType
         self.fileName = fileName
         self.durationMs = durationMs
         self.viewOnce = viewOnce
+        self.isExpiringVideo = isExpiringVideo
     }
 }
 
@@ -73,30 +78,21 @@ extension MessageSender {
         source: OutgoingAttachmentSource,
         groupId: String?
     ) async throws(MessageSendFailure) -> StoredOutgoingAttachment {
-        let prepared = try Self.prepare(source)
-        guard AttachmentLimits.fits(plaintextCount: prepared.size) else { throw .attachmentTooLarge }
-
-        let key = AttachmentCipher.generateKey()
-        let nonce = AttachmentCipher.generateNonce()
-        let outbox = attachmentStore.outbox.appendingPathComponent(UUID().uuidString.lowercased(), isDirectory: false)
-        defer { try? FileManager.default.removeItem(at: outbox) }
-        let upload = try await upload(prepared.content, through: outbox, key: key, nonce: nonce)
-
-        let local = source.viewOnce ? nil : keepLocalCopy(of: prepared.content)
-        let file = ContentDocument.Attachment(
-            attachmentId: upload.target.attachmentId,
-            contentType: prepared.contentType,
-            digest: upload.sealed.digest,
-            duration: source.durationMs,
-            fileName: prepared.fileName,
-            height: prepared.height,
-            key: key,
-            nonce: nonce,
-            size: upload.sealed.plaintextSize,
-            viewOnce: source.viewOnce,
-            width: prepared.width
+        if source.isExpiringVideo, source.viewOnce || !source.contentType.lowercased().hasPrefix("video/") {
+            throw .attachmentUploadFailed
+        }
+        var temporaries: [URL] = []
+        defer { Self.removeTemporaries(temporaries) }
+        let media = try await sealMedia(
+            source, standardVideoSize: source.isExpiringVideo, originalImageSize: false, temporaries: &temporaries,
+            sanitizeVideo: source.isExpiringVideo
         )
+        let target = try await uploadSealed(media.sealed, from: media.outbox)
+
         let timer = try storage { try messages.timerSeconds(conversationID: conversationID) }
+        let expiry = source.isExpiringVideo ? min(timer ?? DisappearingTimer.day, DisappearingTimer.day) : nil
+        let file = media.file(attachmentId: target.attachmentId, expireAfterSendSeconds: expiry)
+        let local = source.viewOnce ? nil : keepLocalCopy(of: media.prepared.content)
         let timestamp = nextTimestamp()
         let id: String
         do {
@@ -118,7 +114,7 @@ extension MessageSender {
             timestamp: timestamp,
             body: body,
             attachments: [file],
-            expireTimerSeconds: timer,
+            expireTimerSeconds: expiry ?? timer,
             groupId: groupId
         )
         return StoredOutgoingAttachment(messageID: id, timestamp: timestamp, document: document)
@@ -188,7 +184,8 @@ extension MessageSender {
             viewOnce: file.viewOnce,
             digest: file.digest,
             localFile: local,
-            state: file.viewOnce ? .consumed : (local == nil ? .failed : .stored)
+            state: file.viewOnce ? .consumed : (local == nil ? .failed : .stored),
+            expireAfterSendSeconds: file.expireAfterSendSeconds
         )
     }
 

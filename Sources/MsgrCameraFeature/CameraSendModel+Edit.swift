@@ -14,7 +14,7 @@ public enum CameraEditTool: String, CaseIterable, Sendable {
 public extension CameraSendModel {
     /// Whether the edit toolbar is shown: a photo capture only.
     var showsEditTools: Bool {
-        capture.kind == .photo
+        capture?.kind == .photo
     }
 
     /// Whether `tool` is the active one (drawn white with dark ink, read as selected).

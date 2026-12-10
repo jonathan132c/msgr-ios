@@ -62,12 +62,13 @@ struct CameraSession: Identifiable {
     let model: CameraModel
     let preview: CameraPreviewSurface?
     /// The review slot: MSGR-31.14-IOS's review-and-send screen over this launch's send seams.
-    var review: @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
+    var review: @MainActor (CameraModel, @escaping @MainActor () -> Void) -> AnyView
         = CameraScreenView.placeholderReview
     /// MSGR-31.10-IOS: where this open sends (`CameraSendDestination`), as the review slot was built with.
     let destination: CameraSendDestination
     /// MSGR-31.10-IOS: the photo picker button's replacement (the Stories entry's story composer), nil to keep it.
     var pickerOverride: (@MainActor () -> Void)?
+    var photoLibraryOnly = false
     #if DEBUG
         /// MSGR-31.16-IOS: the capture directory a `-msgr-ui-test-camera` launch's `UITestCameraStoreProbe` counts.
         var storeProbeDirectory: URL?

@@ -27,13 +27,13 @@ enum StoryPhotoDecoder {
     }
 
     /// The same bounded decode over in-memory bytes: the composer's picked photo (MSGR-23.9-IOS).
-    static func decode(_ data: Data) -> Decoded? {
+    static func decode(_ data: Data, maxPixelSize: Int = maxPixelSize) -> Decoded? {
         let noCache: [CFString: Any] = [kCGImageSourceShouldCache: false]
         guard let source = CGImageSourceCreateWithData(data as CFData, noCache as CFDictionary) else { return nil }
-        return decode(source)
+        return decode(source, maxPixelSize: maxPixelSize)
     }
 
-    private static func decode(_ source: CGImageSource) -> Decoded? {
+    private static func decode(_ source: CGImageSource, maxPixelSize: Int = maxPixelSize) -> Decoded? {
         let noCache: [CFString: Any] = [kCGImageSourceShouldCache: false]
         guard CGImageSourceGetCount(source) > 0,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, noCache as CFDictionary)

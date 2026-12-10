@@ -161,6 +161,42 @@ final class AttachmentSendTests: XCTestCase {
         XCTAssertEqual(outbox, [], "the outbox ciphertext was not deleted")
     }
 
+    func testSelectedVideoUsesTheEncryptedDirectSendAndExpiresFromSend() async throws {
+        let root = try XCTUnwrap(directory)
+        let alice = try MessagingFixture.party("alice", in: root)
+        let bob = try MessagingFixture.party("bob", in: root)
+        try await MessagingFixture.connect(alice, to: bob, upload: MessagingFixture.publish(bob))
+        bob.server.on(bob.putMessages(to: alice.aci), ProtocolFixture.accepted)
+        let bobChat = try bob.conversations.openOrCreateDirectConversation(aci: alice.aci)
+        let aliceChat = try alice.conversations.openOrCreateDirectConversation(aci: bob.aci)
+        let original = try await StoryMovieFixture.movie(in: root)
+        let id = UUID().uuidString.lowercased()
+        AttachmentFixture.scriptUpload(alice, id: id, contentLength: Int64(original.count))
+        let sender = AttachmentFixture.sender(for: alice, root: root)
+
+        let sent = try await sender.sendAttachment(conversationID: aliceChat, source: OutgoingAttachmentSource(
+            content: .data(original), contentType: "video/quicktime", fileName: nil, durationMs: nil,
+            viewOnce: false, isExpiringVideo: true
+        ))
+        guard case let .storedAttachment(received, _) = try await bob.processor.process(
+            MessagingFixture.lastEnvelope(from: alice, to: bob)
+        ) else { return XCTFail("The recipient did not get a video") }
+
+        let persisted = try XCTUnwrap(alice.messages.snapshot(conversationID: aliceChat).messages.first)
+        let deadline = persisted.timestamp + 86_400_000
+        XCTAssertEqual(try MessagingFixture.column(alice.database, "expires_at", messageID: sent) as Int64?, deadline)
+        XCTAssertEqual(try MessagingFixture.column(bob.database, "expires_at", messageID: received) as Int64?, deadline)
+        XCTAssertEqual(
+            try bob.messages.snapshot(conversationID: bobChat).messages.first?.attachments.first?.presentation,
+            .video
+        )
+        XCTAssertNil(try bob.messages.timerSeconds(conversationID: bobChat))
+        let attachment = try XCTUnwrap(alice.messages.attachments(messageID: sent).first)
+        let file = try XCTUnwrap(attachment.localFile)
+        let clip = try AttachmentFixture.store(for: alice, root: root).read(file)
+        XCTAssertNil(clip.range(of: Data(StoryMovieFixture.location.utf8)))
+    }
+
     func testAFileOverTheCapIsRefusedBeforeAnyRequest() async throws {
         let root = try XCTUnwrap(directory)
         let alice = try MessagingFixture.party("alice", in: root)
