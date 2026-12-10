@@ -13,6 +13,9 @@ struct ConversationRowView: View {
     let folders: [ChatFolder]
     let onOpen: () -> Void
     let onAssign: (String?) -> Void
+    var onDelete: (() -> Void)?
+    var disband: (() -> Void)?
+    var canDisband: () -> Bool = { false }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -50,7 +53,7 @@ struct ConversationRowView: View {
         .accessibilityValue(row.typingText == nil ? row.preview : "")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("chat-row-\(row.id)")
-        .msgrPressContextMenu(isEnabled: row.folderID != nil || !folders.isEmpty) {
+        .msgrPressContextMenu(isEnabled: row.folderID != nil || !folders.isEmpty || onDelete != nil || disband != nil) {
             ForEach(folders) { folder in
                 if folder.id != row.folderID {
                     Button("Move to \(folder.name)") { onAssign(folder.id) }
@@ -60,6 +63,14 @@ struct ConversationRowView: View {
             if row.folderID != nil {
                 Button("Remove from folder") { onAssign(nil) }
                     .accessibilityIdentifier("msgr-menu-remove-folder")
+            }
+            if let onDelete {
+                Button("Delete for me", role: .destructive, action: onDelete)
+                    .accessibilityIdentifier("msgr-menu-delete-chat")
+            }
+            if let disband, canDisband() {
+                Button("Disband", role: .destructive, action: disband)
+                    .accessibilityIdentifier("msgr-menu-disband-chat")
             }
         }
     }

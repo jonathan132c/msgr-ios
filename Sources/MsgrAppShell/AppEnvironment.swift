@@ -186,7 +186,7 @@ struct AppEnvironment: Sendable {
             usernameResolver: resolver,
             contactDiscovery: makeContactDiscovery(credential: credential),
             openSystemSettings: { Self.openSystemSettings() },
-            groupCreator: groups, typing: makeChatListTyping()
+            groupCreator: groups, typing: makeChatListTyping(), removal: makeChatRemoval(credential: credential)
         )
     }
 

@@ -370,5 +370,8 @@ extension MsgrMigrations {
         // after v32_group_avatar).
         registerGroupWipe(&migrator)
         registerOwnStoryVideos(&migrator)
+        migrator.registerMigration("v35_direct_disbands") { db in
+            try db.execute(sql: "CREATE TABLE direct_disbands (peer TEXT PRIMARY KEY, cutoff INTEGER NOT NULL)")
+        }
     }
 }

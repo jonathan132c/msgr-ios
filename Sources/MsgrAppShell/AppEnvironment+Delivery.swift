@@ -104,14 +104,7 @@ extension AppEnvironment {
             transport: attachmentTransport,
             attachmentStore: attachmentStore
         )
-        // MSGR-33.15-IOS: a received groupDisband is confirmed (GET /groups/{id}) and the group wiped on 404 by the
-        // ONE wipe; a confirmation a network error left pending is retried after every connect's drain.
-        let wiper = GroupWiper(
-            messages: messages,
-            groups: GroupStore(database: database),
-            client: client,
-            notifications: GroupNotificationRemover.live()
-        )
+        let (wiper, disbandSync) = Self.makeDisbandSync(client: client, messages: messages, database: database)
         let snapshots = LinkedStateSnapshotCoordinator(
             sender: sender, inventory: LinkedStateInventoryStore(database: database), client: client
         )
@@ -125,6 +118,7 @@ extension AppEnvironment {
             messages: messages,
             client: client,
             makeSocket: { onEvent in MessageSocket(request: request, onEvent: onEvent) },
+            beforeDrain: disbandSync,
             afterDrain: Self.afterDrain(hooks.afterDrain, retryingDisbandsWith: wiper),
             onNewText: hooks.onNewText,
             onReplaced: hooks.onReplaced,
