@@ -1,4 +1,5 @@
 #if os(iOS)
+    import MsgrDesign
     import PhotosUI
     import SwiftUI
     import UniformTypeIdentifiers
@@ -20,6 +21,10 @@
                                 .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
                                 .contentShape(Rectangle())
                         }
+                        // Gate fix carried by MSGR-11.238-IOS: unstyled at the fork point, this Button
+                        // failed `make press-style-check` (scripts/press_style_audit.py, MSGR-27.1-IOS);
+                        // the shared press style is the only style that audit admits.
+                        .buttonStyle(MsgrPressStyle(paintsLabel: false))
                         .accessibilityIdentifier("camera-library-cancel")
                     }
                     .padding(.horizontal, CameraStyle.edgeInset)
