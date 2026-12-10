@@ -46,9 +46,6 @@ public struct ChatRow: Equatable, Sendable, Identifiable {
     /// "<First> and <First> are typing" / "N people are typing" for a group. It replaces the preview line; nil while
     /// nobody types or the row never shows typing (muted, blocked, note to self).
     public internal(set) var typingText: String?
-    /// The tick drawn before the preview when this account sent the newest message (MSGR-31.14-IOS): `sending` while
-    /// the row is pending, so a chat a send just moved to the top shows it; nil for an incoming or absent message.
-    public internal(set) var tick: ChatListTick?
     /// A group conversation (MSGR-6.16-IOS): its picture is the group photo, read as such by VoiceOver.
     public internal(set) var isGroup = false
 
@@ -124,29 +121,8 @@ public struct ChatRowPresenter: Sendable {
             isVerified: entry.kind == .direct && entry.isVerified,
             avatar: entry.kind == .noteToSelf ? nil : entry.avatar
         )
-        row.tick = entry.outgoingTick
         row.isGroup = entry.kind == .group
         return row
-    }
-
-    /// The tick's glyph (MSGR-31.14-IOS): a clock while sending, then one check, a ringed check, a filled ring.
-    public static func tickSymbol(_ tick: ChatListTick) -> String {
-        switch tick {
-        case .sending: "clock"
-        case .sent: "checkmark"
-        case .delivered: "checkmark.circle"
-        case .read: "checkmark.circle.fill"
-        }
-    }
-
-    /// What VoiceOver reads for the tick, after the row's name and time.
-    public static func tickLabel(_ tick: ChatListTick) -> String {
-        switch tick {
-        case .sending: "Sending"
-        case .sent: "Sent"
-        case .delivered: "Delivered"
-        case .read: "Read"
-        }
     }
 
     /// What VoiceOver reads for a row's profile picture (MSGR-2.15-IOS).
@@ -174,8 +150,6 @@ public struct ChatRowPresenter: Sendable {
 
     /// The row speaks the peer's safety-number verification after the avatar it drew, including the initials fallback
     /// when picture bytes do not decode. Typing stays the trailing phrase. The tile itself is hidden from VoiceOver.
-    /// The tick is read only when it is drawn: `ConversationRowView` hides it while somebody is typing, so a typing row
-    /// reads the typing text instead (MSGR-11.223-IOS).
     public static func rowAccessibilityLabel(for row: ChatRow, avatar: MsgrAvatarState) -> String {
         var label = row.accessibilityLabel
         if avatar == .image {
@@ -188,9 +162,6 @@ public struct ChatRowPresenter: Sendable {
         }
         if let typingText = row.typingText {
             return "\(label), \(typingText)"
-        }
-        if let tick = row.tick {
-            label += ", \(tickLabel(tick))"
         }
         return label
     }

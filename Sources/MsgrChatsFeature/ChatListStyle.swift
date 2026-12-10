@@ -78,10 +78,6 @@ enum ChatListStyle {
     static let preview = MsgrColor.muted
     static let time = MsgrColor.muted
     static let unreadTime = MsgrColor.accent
-    /// MSGR-31.14-IOS: the outgoing tick before the preview — muted while sending, sent or delivered, accent once read.
-    static let tick = MsgrColor.muted
-    static let readTick = MsgrColor.accent
-    static let tickSize = MsgrMetric.smallIconSize
     /// MSGR-27.7-IOS: the unread badge is filled with the shared accent fade.
     static let badgeFill = MsgrColor.accentFade
     static let badgeText = MsgrColor.onAccent
