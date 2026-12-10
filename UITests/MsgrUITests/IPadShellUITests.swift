@@ -70,7 +70,11 @@ final class IPadShellUITests: XCTestCase {
 
     @MainActor
     func testOpeningAndDeletingAConversationRestoresTheDetailPrompt() throws {
-        let app = try Self.registeredPadApp(extraArguments: ["-msgr-ui-test-chats", "conversation"])
+        let app = try Self.registeredPadApp(extraArguments: [
+            "-msgr-ui-test-chats",
+            "conversation",
+            "-msgr-ui-test-local-chat-deletion",
+        ])
         let prompt = app.staticTexts["split-detail-placeholder"]
         let chat = app.buttons["chat-row-mara-okafor"]
         XCTAssertTrue(prompt.waitForExistence(timeout: UIWait.standard))
@@ -83,7 +87,7 @@ final class IPadShellUITests: XCTestCase {
         XCTAssertFalse(prompt.exists)
 
         chat.press(forDuration: 1)
-        let delete = app.buttons["Delete for me"].firstMatch
+        let delete = element(in: app, "msgr-menu-delete-chat")
         XCTAssertTrue(delete.waitForExistence(timeout: UIWait.standard))
         delete.tap()
         let confirm = app.alerts.buttons["Delete for me"].firstMatch

@@ -176,7 +176,9 @@ struct AppEnvironment: Sendable {
                     usernameResolver: resolver,
                     contactDiscovery: UITestLaunchMode.contactDiscovery(),
                     openSystemSettings: {},
-                    typing: UITestChatListTyping.seam(environment: self)
+                    typing: UITestChatListTyping.seam(environment: self),
+                    removal: ProcessInfo.processInfo.arguments.contains("-msgr-ui-test-local-chat-deletion")
+                        ? makeChatRemoval(credential: credential) : nil
                 )
             }
         #endif
