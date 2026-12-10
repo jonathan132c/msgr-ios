@@ -3,6 +3,7 @@ import MsgrChatsFeature
 import MsgrConversationFeature
 import MsgrDesign
 import MsgrSettingsFeature
+import MsgrStoriesFeature
 import SwiftUI
 
 /// Builds the conversation screen's model for a conversation id (`AppEnvironment.makeConversation`).
@@ -43,6 +44,10 @@ public struct ChatsView: View {
     private let cameraQR: CameraQRActions?
     /// MSGR-31.12-IOS: the conversation a scanned username's profile asked for, pushed once the camera has gone.
     @State private var conversationAfterCamera: String?
+    @State private var cameraMediaSends = CameraMediaSends()
+    private let stories: StoriesModel?
+    @State private var photoComposer: StoryComposerModel?
+    @State private var openPhotosAfterCamera = false
 
     public init() {
         model = nil
@@ -50,17 +55,19 @@ public struct ChatsView: View {
         onConversationVisibility = { _, _ in }
         _path = .constant([])
         cameraQR = nil
+        stories = nil
     }
 
     init(
         model: ChatListModel?, makeConversation: ConversationFactory?, path: Binding<[ChatsRoute]> = .constant([]),
-        cameraQR: CameraQRActions? = nil,
+        cameraQR: CameraQRActions? = nil, stories: StoriesModel? = nil,
         onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
     ) {
         self.model = model
         self.makeConversation = makeConversation
         self.onConversationVisibility = onConversationVisibility
         self.cameraQR = cameraQR
+        self.stories = stories
         _path = path
     }
 
@@ -68,8 +75,11 @@ public struct ChatsView: View {
         NavigationStack(path: $path) {
             ChatListView(
                 model: model, onOpen: open, onOpenRequests: openRequests, onEditFolders: openFolders,
-                onCamera: openCamera
+                onCamera: { openCamera() }, onPhotos: openPhotos
             )
+            .overlay(alignment: .bottom) {
+                CameraMediaSendStatus(sends: cameraMediaSends)
+            }
             .task {
                 model?.start()
             }
@@ -103,14 +113,20 @@ public struct ChatsView: View {
             }
         }
         #endif
+        .storyComposerPresentation(Binding(get: { photoComposer }, set: { composer in
+            if composer == nil {
+                photoComposer?.closedFromOutside()
+            }
+            photoComposer = composer
+        }))
         #if os(iOS)
-        .fullScreenCover(item: $camera, onDismiss: openConversationAfterCamera) { session in
+        .fullScreenCover(item: $camera, onDismiss: finishCameraPresentation) { session in
             CameraSheet(session: session, actions: cameraQR, onOpenConversation: closeCameraForConversation) {
                 camera = nil
             }
         }
         #else
-        .sheet(item: $camera, onDismiss: openConversationAfterCamera) { session in
+        .sheet(item: $camera, onDismiss: finishCameraPresentation) { session in
             CameraSheet(session: session, actions: cameraQR, onOpenConversation: closeCameraForConversation) {
                 camera = nil
             }
@@ -121,9 +137,40 @@ public struct ChatsView: View {
     /// MSGR-31.2-IOS: the header's Camera button opens the full-screen camera (a fresh model per open; the capture
     /// session itself is the process's one `LiveCameraCapture`). MSGR-31.12-IOS: its QR chips are named by the
     /// shell's classifier.
-    private func openCamera() {
-        guard camera == nil else { return }
-        camera = CameraWiring.makeSession(qrClassifier: cameraQR?.classifier, destination: .chatList)
+    private func openCamera(photoLibraryOnly: Bool = false) {
+        guard camera == nil, photoComposer == nil else { return }
+        let seams = CameraWiring.sendSeams(mediaSendUpdate: cameraMediaSends.observer())
+        var session = CameraWiring.makeSession(qrClassifier: cameraQR?.classifier, destination: .chatList, seams: seams)
+        session.photoLibraryOnly = photoLibraryOnly
+        if stories != nil {
+            session.pickerOverride = {
+                openPhotosAfterCamera = true
+                camera = nil
+            }
+        }
+        camera = session
+    }
+
+    private func openPhotos() {
+        guard camera == nil, photoComposer == nil else { return }
+        if let stories {
+            photoComposer = stories.makeComposer(on: .photo) { photoComposer = nil }
+        } else {
+            #if os(iOS)
+                openCamera(photoLibraryOnly: true)
+            #else
+                openCamera()
+            #endif
+        }
+    }
+
+    private func finishCameraPresentation() {
+        if openPhotosAfterCamera {
+            openPhotosAfterCamera = false
+            openPhotos()
+        } else {
+            openConversationAfterCamera()
+        }
     }
 
     /// MSGR-31.12-IOS: a scanned contact's Message closes the camera, then opens the conversation.
@@ -169,55 +216,6 @@ enum ChatsRoute: Hashable {
     case requests
     /// The Chat folders screen (MSGR-4.18-IOS), from the chip row's Edit folders button.
     case folders
-}
-
-/// The camera sheet (MSGR-31.2-IOS): Close, a swipe down and Back-then-Close all end in `onDismiss`; however the sheet
-/// goes away, its disappearance closes the model too, which deletes any capture not handed to a send
-/// (`CameraModel.handOffReview`, MSGR-31.14-IOS) and stops the session.
-///
-/// MSGR-31.12-IOS: a msgr chip's tap opens its screen over the camera (`CameraQRActions.destination`); a `.text`
-/// chip's Copy only copies. MSGR-11.218-IOS: `CameraQROpener` answers the tap; while it is answering, the chip (and
-/// the "Add …?" sheet's Add) shows it is working and a second tap starts nothing. MSGR-31.10-IOS: the conversation and
-/// Stories entries present it too (`CameraEntryCover`); the session's `pickerOverride` reaches the photo picker button.
-struct CameraSheet: View {
-    let session: CameraSession
-    let actions: CameraQRActions?
-    let onOpenConversation: @MainActor (String) -> Void
-    let onDismiss: @MainActor () -> Void
-    @State private var opener = CameraQROpener()
-
-    var body: some View {
-        CameraScreenView(
-            model: session.model,
-            preview: session.preview,
-            onClose: onDismiss,
-            onOpenSettings: CameraWiring.openSettings,
-            onQRChip: { opener.open($0, with: actions) },
-            onQRCopy: { actions?.copy($0) },
-            qrOpening: opener.isOpening,
-            pickerOverride: session.pickerOverride,
-            review: session.review
-        )
-        #if DEBUG
-        .overlay(alignment: .topLeading) {
-            if let directory = session.storeProbeDirectory {
-                UITestCameraStoreProbe(directory: directory)
-            }
-        }
-        #endif
-        .onDisappear {
-            Task { await session.model.close() }
-        }
-        .sheet(item: $opener.destination) { destination in
-            CameraQRDestinationView(
-                destination: destination,
-                isOpening: opener.isOpening,
-                onDone: { opener.destination = nil },
-                onConfirmContact: { opener.confirmContact($0, with: actions) },
-                onOpenConversation: onOpenConversation
-            )
-        }
-    }
 }
 
 /// The pushed Chat folders screen (MSGR-4.18-IOS): it works on the chat list's own model, so its renames, creates and
@@ -274,6 +272,7 @@ private struct ConversationScreen: View {
     @Environment(ShellState.self) private var shell: ShellState?
     /// MSGR-31.10-IOS: the composer's camera (Send posts to this conversation only, then lands back here).
     @State private var camera: CameraSession?
+    @State private var cameraMediaSends = CameraMediaSends()
     private let onBack: @MainActor () -> Void
     private let conversationID: String
     private let onVisibility: @MainActor (String, Bool) -> Void
@@ -290,6 +289,7 @@ private struct ConversationScreen: View {
 
     var body: some View {
         ConversationView(model: model, onBack: onBack, onCamera: openCamera)
+            .overlay(alignment: .bottom) { CameraMediaSendStatus(sends: cameraMediaSends) }
             .modifier(CameraEntryCover(session: $camera))
             .onAppear {
                 if let draft = shell?.draft(for: conversationID) {
@@ -322,7 +322,8 @@ private struct ConversationScreen: View {
 
     private func openCamera() {
         guard camera == nil else { return }
-        camera = CameraEntry.conversation(conversationID)
+        let seams = CameraWiring.sendSeams(mediaSendUpdate: cameraMediaSends.observer())
+        camera = CameraEntry.conversation(conversationID, seams: seams)
     }
 }
 

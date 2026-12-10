@@ -156,9 +156,9 @@ struct StoryProgressBars: View {
     /// Each bar's x and width: `count` equal bars `barGap` apart across `width`.
     static func bars(count: Int, width: CGFloat) -> [(minX: CGFloat, width: CGFloat)] {
         guard count > 0 else { return [] }
-        let gaps = StoryViewerStyle.barGap * CGFloat(count - 1)
-        let each = max(0, (width - gaps) / CGFloat(count))
-        return (0 ..< count).map { (CGFloat($0) * (each + StoryViewerStyle.barGap), each) }
+        let gap = min(StoryViewerStyle.barGap, width / (2 * CGFloat(count)))
+        let each = max(0, (width - gap * CGFloat(count - 1)) / CGFloat(count))
+        return (0 ..< count).map { (CGFloat($0) * (each + gap), each) }
     }
 }
 

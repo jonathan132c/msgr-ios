@@ -208,10 +208,18 @@ final class CameraUITests: XCTestCase {
         let camera = app.buttons["chats-camera"]
         XCTAssertTrue(camera.waitForExistence(timeout: UIWait.standard), "the chat list's Camera button is missing")
         camera.tap()
+        chooseCamera(in: app)
         XCTAssertTrue(
             app.buttons["camera-close"].waitForExistence(timeout: UIWait.standard),
             "Camera did not open the camera sheet"
         )
+    }
+
+    @MainActor
+    static func chooseCamera(in app: XCUIApplication) {
+        let camera = element("media-source-camera", in: app)
+        XCTAssertTrue(camera.waitForExistence(timeout: UIWait.standard))
+        camera.tap()
     }
 }
 

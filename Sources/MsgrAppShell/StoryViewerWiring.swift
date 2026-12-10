@@ -90,6 +90,7 @@ extension AppEnvironment {
         let media = makeStoryMedia(credential: credential, client: client)
         let replies = makeStoryReplies(credential: credential, client: client)
         let database = database
+        let attachmentStore = attachmentStore
         return StoryViewerSeams(
             loadMedia: { request in try await media.load(request) },
             releaseMedia: { media.release($0) },
@@ -109,6 +110,13 @@ extension AppEnvironment {
             },
             sendReaction: { author, timestamp, emoji in
                 try await replies.react(authorAci: author, storyTimestamp: timestamp, emoji: emoji)
+            },
+            loadOwnVideo: { id in
+                try await Task.detached {
+                    let store = try StoryStore(database: database.database(), now: Self.storyNow)
+                    guard let video = try store.ownVideo(id: id) else { throw StoryMediaFailure.localVideo }
+                    return try attachmentStore.exportProtectedTemp(video.file, fileName: video.fileName)
+                }.value
             }
         )
     }

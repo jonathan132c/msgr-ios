@@ -15,12 +15,15 @@ public struct CameraScreenView: View {
     private let preview: CameraPreviewSurface?
     private let onClose: @MainActor () -> Void
     private let onOpenSettings: @MainActor () -> Void
-    private let review: @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
+    private let review: @MainActor (CameraModel, @escaping @MainActor () -> Void) -> AnyView
     private let onQRChip: @MainActor (CameraQRChip) -> Void
     private let onQRCopy: @MainActor (String) -> Void
     private let qrOpening: Bool
     private let pickerOverride: (@MainActor () -> Void)?
+    private let photoLibraryOnly: Bool
     #if os(iOS)
+        @State private var showsPhotoPicker = false
+        @State private var pendingPickerPhoto: (UUID, CameraLibraryPhoto)?
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
 
@@ -39,7 +42,8 @@ public struct CameraScreenView: View {
         onQRCopy: @escaping @MainActor (String) -> Void = { _ in },
         qrOpening: Bool = false,
         pickerOverride: (@MainActor () -> Void)? = nil,
-        review: @escaping @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView
+        photoLibraryOnly: Bool = false,
+        review: @escaping @MainActor (CameraModel, @escaping @MainActor () -> Void) -> AnyView
             = CameraScreenView.placeholderReview
     ) {
         self.model = model
@@ -50,16 +54,19 @@ public struct CameraScreenView: View {
         self.onQRCopy = onQRCopy
         self.qrOpening = qrOpening
         self.pickerOverride = pickerOverride
+        self.photoLibraryOnly = photoLibraryOnly
         self.review = review
     }
 
     /// MSGR-31.2-IOS's placeholder review: the capture with Back (discard) and Close.
     public static func placeholderReview(
-        _ capture: CameraCapture,
         _ model: CameraModel,
         _ close: @escaping @MainActor () -> Void
     ) -> AnyView {
-        AnyView(CameraReviewView(capture: capture, onBack: { model.backFromReview() }, onClose: close))
+        AnyView(CameraReviewView(
+            capture: model.review, importFailed: model.photoImport == .failed,
+            onBack: { model.backFromReview() }, onClose: close
+        ))
     }
 
     /// MSGR-31.14-IOS's review-and-send screen for the `review` slot: Back ("Retake") returns to the camera through
@@ -69,33 +76,62 @@ public struct CameraScreenView: View {
     public static func sendReview(
         seams: CameraSendSeams,
         destination: CameraSendDestination
-    ) -> @MainActor (CameraCapture, CameraModel, @escaping @MainActor () -> Void) -> AnyView {
-        { capture, model, close in
-            AnyView(
-                CameraSendReviewHost(
-                    capture: capture, camera: model, seams: seams, destination: destination, close: close
-                )
-                .id(capture.fileURL)
-            )
+    ) -> @MainActor (CameraModel, @escaping @MainActor () -> Void) -> AnyView {
+        { model, close in
+            AnyView(CameraSendReviewHost(camera: model, seams: seams, destination: destination, close: close))
         }
     }
 
     public var body: some View {
-        Group {
-            if let capture = model.review {
-                review(capture, model, close)
-            } else {
-                stage.msgrSensitiveScreen(.camera)
+        cameraOrReview
+            .environment(\.colorScheme, .dark)
+            // The environment above darkens only SwiftUI's content; the status bar and the presentation behind the
+            // secure container take the presentation's trait collection, set dark here in either system appearance, as
+            // the call screen and the story viewer do.
+            .preferredColorScheme(.dark)
+            .task { await model.open(usingCamera: !photoLibraryOnly) }
+            .onDisappear {
+                Task { await model.close() }
             }
+            // MSGR-11.218-IOS: the chip (and its spinner) outlives its linger while the shell is answering its tap.
+            .onChange(of: qrOpening, initial: true) { _, opening in model.holdQRChip(opening) }
+    }
+
+    @ViewBuilder
+    private var cameraOrReview: some View {
+        if let identity = model.reviewIdentity {
+            review(model, onClose)
+                .id(identity)
+            #if os(iOS)
+                .task(id: pendingPickerPhoto?.0) { loadPickerPhoto() }
+            #endif
+        } else {
+            camera.msgrSensitiveScreen(.camera)
         }
-        .environment(\.colorScheme, .dark)
-        // The environment above darkens only SwiftUI's content; the status bar and the presentation behind the
-        // secure container take the presentation's trait collection, set dark here in either system appearance, as
-        // the call screen and the story viewer do.
-        .preferredColorScheme(.dark)
-        .task { await model.open() }
-        // MSGR-11.218-IOS: the chip (and its spinner) outlives its linger while the shell is answering its tap.
-        .onChange(of: qrOpening, initial: true) { _, opening in model.holdQRChip(opening) }
+    }
+
+    @ViewBuilder
+    private var camera: some View {
+        #if os(iOS)
+            if photoLibraryOnly {
+                CameraLibraryScreen(isPresented: true, onSelection: receivePickerPhoto)
+            } else {
+                stage
+                    .allowsHitTesting(!showsPhotoPicker)
+                    .accessibilityHidden(showsPhotoPicker)
+                    .overlay {
+                        if pickerOverride == nil {
+                            // Mount the grid before the library button is tapped.
+                            CameraLibraryScreen(isPresented: showsPhotoPicker, onSelection: receivePickerPhoto)
+                                .opacity(showsPhotoPicker ? 1 : 0)
+                                .allowsHitTesting(showsPhotoPicker)
+                                .accessibilityHidden(!showsPhotoPicker)
+                        }
+                    }
+            }
+        #else
+            stage
+        #endif
     }
 
     private var stage: some View {
@@ -116,7 +152,7 @@ public struct CameraScreenView: View {
             }
         }
         .ignoresSafeArea()
-        .cameraDismissSwipe(close)
+        .cameraDismissSwipe(onClose)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera-screen")
     }
@@ -141,7 +177,7 @@ public struct CameraScreenView: View {
             }
             qrChip(maxWidth: size.width)
                 .padding(.bottom, CameraStyle.qrChipBottom)
-            CameraControlArea(model: model, vertical: false, pickerOverride: pickerOverride)
+            CameraControlArea(model: model, vertical: false, onPickPhoto: pickPhoto)
                 .frame(width: size.width, height: CameraStyle.controlAreaHeight)
                 .frame(maxHeight: .infinity, alignment: .bottom)
         }
@@ -167,7 +203,7 @@ public struct CameraScreenView: View {
                 qrChip(maxWidth: sheetSize.width - CameraStyle.controlAreaHeight)
                     .padding(.bottom, CameraStyle.qrChipTabletBottom)
             }
-            CameraControlArea(model: model, vertical: true, pickerOverride: pickerOverride)
+            CameraControlArea(model: model, vertical: true, onPickPhoto: pickPhoto)
                 .frame(width: CameraStyle.controlAreaHeight)
         }
         .frame(width: sheetSize.width, height: sheetSize.height)
@@ -204,7 +240,7 @@ public struct CameraScreenView: View {
     /// The top row (54 pt from the top, 12 pt from the sides) and the status chip (110 pt from the top, centred).
     private func overlays(width: CGFloat) -> some View {
         ZStack(alignment: .top) {
-            CameraTopRow(model: model, onClose: close)
+            CameraTopRow(model: model, onClose: onClose)
                 .padding(.horizontal, CameraStyle.edgeInset)
                 .padding(.top, CameraStyle.topOffset)
             CameraStatusLine(model: model)
@@ -213,6 +249,34 @@ public struct CameraScreenView: View {
         .frame(width: width)
     }
 
+    private func pickPhoto() {
+        if let pickerOverride {
+            pickerOverride()
+        } else {
+            #if os(iOS)
+                showsPhotoPicker = true
+            #endif
+        }
+    }
+
+    #if os(iOS)
+        private func receivePickerPhoto(_ selection: CameraLibraryPhoto?) {
+            guard showsPhotoPicker || photoLibraryOnly else { return }
+            if let selection, let id = model.preparePhotoImport() {
+                pendingPickerPhoto = (id, selection)
+            } else if photoLibraryOnly {
+                onClose()
+            }
+            showsPhotoPicker = false
+        }
+
+        private func loadPickerPhoto() {
+            guard let (id, selection) = pendingPickerPhoto else { return }
+            pendingPickerPhoto = nil
+            model.loadPhotoImport(id: id) { try await selection.loadImage() }
+        }
+    #endif
+
     private var isRegularWidth: Bool {
         #if os(iOS)
             horizontalSizeClass == .regular
@@ -220,34 +284,31 @@ public struct CameraScreenView: View {
             false
         #endif
     }
-
-    private func close() {
-        Task {
-            await model.close()
-            onClose()
-        }
-    }
 }
 
 /// Holds one capture's `CameraSendModel` across the camera screen's re-renders.
 struct CameraSendReviewHost: View {
     @State private var model: CameraSendModel
+    private let camera: CameraModel
 
     init(
-        capture: CameraCapture,
         camera: CameraModel,
         seams: CameraSendSeams,
         destination: CameraSendDestination,
         close: @escaping @MainActor () -> Void
     ) {
+        self.camera = camera
         _model = State(initialValue: CameraSendModel(
-            destination: destination, capture: capture, seams: seams, store: camera.store,
+            destination: destination, capture: camera.review, seams: seams, store: camera.store,
             onBack: { camera.backFromReview() }, onClose: close, onSend: { camera.handOffReview() }
         ))
     }
 
     var body: some View {
-        CameraSendReviewView(model: model)
+        CameraSendReviewView(model: model, importPhase: camera.photoImport, importedImage: camera.photoImportPreview)
+            .onChange(of: camera.review?.fileURL, initial: true) { _, _ in
+                model.capture = camera.review
+            }
     }
 }
 

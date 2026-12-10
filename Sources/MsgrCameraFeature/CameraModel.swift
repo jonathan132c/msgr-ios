@@ -34,6 +34,10 @@ public final class CameraModel {
     public private(set) var isCapturing = false
     /// Whether the last capture failed (the camera stays open; nothing is written).
     public private(set) var captureFailed = false
+    var photoImport = CameraPhotoImport.idle
+    var photoImportID: UUID?
+    var photoImportPreview: CGImage?
+    @ObservationIgnored var photoImportTask: Task<Void, Never>?
     /// Whether the front camera's full-screen white screen flash is up.
     public private(set) var isScreenFlashing = false
     /// The focus square, or nil (CameraModel+Focus.swift).
@@ -64,7 +68,7 @@ public final class CameraModel {
     @ObservationIgnored let announce: @MainActor (String) -> Void
     @ObservationIgnored let notifications: NotificationCenter
     @ObservationIgnored let interruptionNames: [Notification.Name]
-    @ObservationIgnored var recordingPhase: RecordingPhase = .idle
+    var recordingPhase: RecordingPhase = .idle
     /// A stop asked for while the clip was still starting (a hold released at once): applied once it started.
     @ObservationIgnored var stopRequested = false
     /// The microphone prompt is up: the app resigning active for it is not an interruption.
@@ -162,10 +166,11 @@ public final class CameraModel {
     /// Opens the camera: asks for access the first time, then configures the session rear / 1× / Photo. Denied or
     /// restricted access configures nothing. A close that lands while this waits (on the prompt or the lens query)
     /// wins: nothing is configured afterwards, so no session runs without the sheet.
-    public func open() async {
+    public func open(usingCamera: Bool = true) async {
         guard !isOpen else { return }
         isOpen = true
         session += 1
+        guard usingCamera else { return }
         let token = session
         observeInterruptions()
         switch authorization.status() {
@@ -200,6 +205,7 @@ public final class CameraModel {
         let wasOpen = isOpen
         isOpen = false
         session += 1
+        cancelPhotoImport()
         stopObservingInterruptions()
         // A clip still recording is stopped and deleted with the rest (closing discards every capture).
         await abandonRecording()
@@ -286,6 +292,7 @@ public final class CameraModel {
     /// (CameraModel+Recording.swift) and Photo mode takes one photo, writes it to the protected store and opens review.
     /// A failed capture (or write) opens nothing and writes nothing.
     public func shutterTapped() async {
+        guard photoImport != .loading else { return }
         if recordingPhase != .idle {
             await stopRecording()
             return
@@ -331,6 +338,7 @@ public final class CameraModel {
     /// other store call here (MSGR-11.216-IOS: the delete ran synchronously on the main actor). The delete names only
     /// this capture's file, so a new capture written meanwhile is never touched.
     public func backFromReview() {
+        cancelPhotoImport()
         guard let review else { return }
         self.review = nil
         let store = store

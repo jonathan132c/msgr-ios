@@ -16,6 +16,7 @@ public struct AttachmentRowContent: Equatable, Sendable {
         case viewOnce(openable: Bool)
         /// A voice message: play button, 24 bars, and the chip ("0:42 · 1x").
         case voice(durationMs: Int64, waveform: [UInt8]?)
+        case video(durationMs: Int64?, expiresAt: Int64?)
         /// Any other file: its icon, name and size; opens in Quick Look.
         case file(name: String, size: String)
         /// An incoming file still downloading.
@@ -74,6 +75,15 @@ public extension ConversationPresenter {
 
     /// The image viewer (MSGR-5.9-IOS) while the photo decrypts (what VoiceOver reads for the spinner).
     static let imageLoadingText = "Loading photo"
+    static let preparingPhotoText = "Preparing photo"
+    static let sendingPhotoText = "Sending photo"
+    static let videoText = "Video"
+    static let sendVideoTitle = "Send video"
+    static let preparingVideoText = "Preparing video"
+    static let sendingVideoText = "Sending video"
+    static let videoLoadFailedText = "Couldn't load video"
+    static let playVideoTitle = "Play video"
+    static let expandVideoTitle = "Full screen"
     /// The image viewer when the decrypt failed but the file is still stored; Try again re-reads it.
     static let imageLoadFailedText = "Couldn't load photo"
     /// The image viewer's retry button.
@@ -128,7 +138,9 @@ public extension ConversationPresenter {
     }
 
     /// One file of a message, formatted.
-    func attachment(_ descriptor: AttachmentDescriptor, outgoing: Bool) -> AttachmentRowContent {
+    func attachment(
+        _ descriptor: AttachmentDescriptor, outgoing: Bool, expiresAt: Int64? = nil
+    ) -> AttachmentRowContent {
         let position = descriptor.position
         if descriptor.presentation == .image, descriptor.viewOnce {
             return viewOnce(descriptor, outgoing: outgoing)
@@ -158,7 +170,12 @@ public extension ConversationPresenter {
                 kind: .voice(durationMs: duration, waveform: descriptor.waveform),
                 label: "\(Self.voiceText), \(VoiceDuration.text(milliseconds: duration))"
             )
-        case .file:
+        case .video where !descriptor.viewOnce:
+            return AttachmentRowContent(
+                position: position, kind: .video(durationMs: descriptor.durationMs, expiresAt: expiresAt),
+                label: Self.videoText
+            )
+        case .file, .video:
             let name = Self.fileName(descriptor.fileName)
             let size = fileSize(descriptor.size)
             return AttachmentRowContent(
@@ -221,6 +238,7 @@ public extension ConversationPresenter {
         case .image where Self.isGIF(descriptor): Self.gifText
         case .image: Self.photoText
         case .voice: Self.voiceText
+        case .video: Self.videoText
         case .file: Self.fileName(descriptor.fileName)
         }
     }

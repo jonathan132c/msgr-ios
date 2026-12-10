@@ -51,7 +51,7 @@ struct StoryComposerMediaCanvas: View {
                 onUndecodable: { model.photoUndecodable(media) }
             )
         case let (.photo, .file(url)):
-            StoryPhotoStage(url: url).accessibilityIdentifier("story-composer-photo")
+            StoryPhotoStage(source: .file(url)).accessibilityIdentifier("story-composer-photo")
         case let (.video, .file(url)):
             StoryComposerVideoPreview(url: url, isMuted: model.isPreviewMuted)
         case (.video, .data):
@@ -97,7 +97,7 @@ struct StoryComposerMediaCanvas: View {
 
     /// A picked item still loading (a movie being measured and copied).
     private var loadingIndicator: some View {
-        ProgressView()
+        ProgressView(model.tab == .video ? StoryViewerPresenter.loadingVideo : "")
             .tint(Style.canvasText)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityLabel(StoryComposerPresenter.mediaLoading)
@@ -182,15 +182,22 @@ private struct StoryComposerVideoPreview: View {
     let isMuted: Bool
     @State private var player: AVQueuePlayer?
     @State private var looper: AVPlayerLooper?
+    @State private var hasFrame = false
 
     var body: some View {
-        StoryPlayerLayer(player: player)
+        StoryPlayerLayer(player: player) { hasFrame = $0 }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement()
             .accessibilityLabel(StoryComposerPresenter.videoPreview)
             .accessibilityValue(isMuted ? StoryComposerPresenter.videoMuted : "")
             .accessibilityIdentifier("story-composer-video-preview")
+            .overlay {
+                if !hasFrame {
+                    ProgressView(StoryViewerPresenter.loadingVideo).tint(Style.canvasText)
+                }
+            }
             .task(id: url) {
+                hasFrame = false
                 let queue = AVQueuePlayer()
                 queue.isMuted = isMuted
                 looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))

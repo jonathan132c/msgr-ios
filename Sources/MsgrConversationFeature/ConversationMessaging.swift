@@ -152,6 +152,7 @@ public struct AttachmentDraft: Hashable, Sendable {
     public var viewOnce: Bool
     /// Whether `.file` is a private copy the screen made (a picked document): deleted once sent or cancelled.
     public let ownsFile: Bool
+    public let isExpiringVideo: Bool
 
     public init(
         content: Content,
@@ -160,7 +161,8 @@ public struct AttachmentDraft: Hashable, Sendable {
         byteCount: Int64,
         durationMs: Int64? = nil,
         viewOnce: Bool = false,
-        ownsFile: Bool = false
+        ownsFile: Bool = false,
+        isExpiringVideo: Bool = false
     ) {
         self.content = content
         self.contentType = contentType
@@ -169,6 +171,7 @@ public struct AttachmentDraft: Hashable, Sendable {
         self.durationMs = durationMs
         self.viewOnce = viewOnce
         self.ownsFile = ownsFile
+        self.isExpiringVideo = isExpiringVideo
     }
 
     /// Deletes the private copy, when this draft owns one.

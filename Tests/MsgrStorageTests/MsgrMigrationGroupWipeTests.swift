@@ -19,7 +19,10 @@ final class MsgrMigrationGroupWipeTests: XCTestCase {
     }
 
     func testItFollowsEveryShippedMigration() {
-        XCTAssertEqual(Array(MsgrMigrations.identifiers.suffix(2)), ["v32_group_avatar", "v33_group_wipe"])
+        XCTAssertEqual(
+            Array(MsgrMigrations.identifiers.suffix(3)),
+            ["v32_group_avatar", "v33_group_wipe", "v34_own_story_videos"]
+        )
     }
 
     /// Red before the migration exists: `upTo: "v33_group_wipe"` names no migration and the tables are missing.

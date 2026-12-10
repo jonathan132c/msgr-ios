@@ -51,6 +51,44 @@ final class MyStoryUITests: XCTestCase {
         viewer.expectStageLabel("Second story")
     }
 
+    @MainActor
+    func testPostedPhotoRendersInMyStory() {
+        let app = StoryComposerScreen.openStoriesTab(
+            media: "photo", arguments: ["-msgr-ui-test-stories-screenshots-off"]
+        )
+        let composer = StoryComposerScreen.openPhotoComposer(in: app)
+        let pick = composer.element("story-composer-pick")
+        XCTAssertTrue(pick.waitForExistence(timeout: UIWait.standard))
+        pick.tap()
+        composer.expectValue(composer.element("story-composer-photo"), "shown")
+        composer.expectEnabled(composer.post)
+        composer.post.tap()
+        composer.expectClosed()
+
+        let card = MyStoryCardScreen(app: app)
+        card.expectActive(preview: "Photo")
+        card.image.tap()
+        let viewer = StoryViewerScreen(app: app)
+        viewer.expectName("My story")
+        viewer.expectStageLabel("Photo")
+
+        let frame = app.windows.firstMatch.frame
+        let photoRendered = NSPredicate { _, _ in
+            guard let screen = CallScreenshot(XCUIScreen.main.screenshot().image),
+                  let left = screen.pixel(at: CGPoint(x: frame.width * 0.25, y: frame.height * 0.48)),
+                  let right = screen.pixel(at: CGPoint(x: frame.width * 0.75, y: frame.height * 0.48))
+            else { return false }
+            // The fixture's red channel rises left to right while green stays at 60%.
+            return left[1] > 100 && right[1] > 100 && Int(right[0]) - Int(left[0]) > 80
+        }
+        let drawn = XCTNSPredicateExpectation(predicate: photoRendered, object: nil)
+        wait(for: [drawn], timeout: UIWait.standard)
+        let receipt = XCTAttachment(screenshot: app.screenshot())
+        receipt.name = "Posted photo playing in My story"
+        receipt.lifetime = .keepAlways
+        add(receipt)
+    }
+
     // MARK: - AC4
 
     @MainActor

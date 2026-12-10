@@ -6,17 +6,15 @@
     import UIKit
     import UniformTypeIdentifiers
 
-    /// Add attachment (MSGR-5.5-IOS): a menu of Photo Library (`PhotosPicker`, out of process, so no photo-library
-    /// permission), Camera (`UIImagePickerController`, offered only where a camera exists) and File (`.fileImporter`,
-    /// any
-    /// `UTType.item`). Every pick becomes an `AttachmentDraft` for the preview sheet. Photos and camera shots stay in
-    /// memory (they are re-encoded without metadata by the send path anyway); a document is copied into a protected
-    /// temp directory the draft owns and deletes once sent or cancelled.
+    /// Picks photos, camera captures and files for the attachment preview, or sends a selected video directly.
+    /// Video and file drafts own protected temporary copies. Photo drafts stay in memory.
     struct AttachmentMenu<Label: View>: View {
         @Bindable var model: ConversationModel
         @ViewBuilder let label: () -> Label
 
         @State private var showsLibrary = false
+        @State private var showsVideos = false
+        @State private var videoItem: PhotosPickerItem?
         @State private var showsCamera = false
         @State private var showsFiles = false
         @State private var libraryItem: PhotosPickerItem?
@@ -25,6 +23,8 @@
             MsgrPressMenu(paintsLabel: false) {
                 Button("Photo Library", systemImage: "photo.on.rectangle") { showsLibrary = true }
                     .accessibilityIdentifier("msgr-menu-library")
+                Button(ConversationPresenter.sendVideoTitle, systemImage: "video") { showsVideos = true }
+                    .accessibilityIdentifier("msgr-menu-video")
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
                     Button("Camera", systemImage: "camera") { showsCamera = true }
                         .accessibilityIdentifier("msgr-menu-camera")
@@ -34,11 +34,31 @@
             } label: {
                 label()
             }
+            .photosPicker(
+                isPresented: $showsVideos,
+                selection: $videoItem,
+                matching: .videos,
+                preferredItemEncoding: .current
+            )
+            .task(id: videoItem) {
+                guard let item = videoItem else { return }
+                model.attachmentActivity.isPreparingVideo = true
+                model.attachmentNotice = nil
+                await pickVideo(item)
+                if videoItem == item {
+                    model.attachmentActivity.isPreparingVideo = false
+                    videoItem = nil
+                }
+            }
             .photosPicker(isPresented: $showsLibrary, selection: $libraryItem, matching: .images)
-            .onChange(of: libraryItem) { _, item in
-                guard let item else { return }
-                libraryItem = nil
-                Task { await pickLibrary(item) }
+            .task(id: libraryItem) {
+                guard let item = libraryItem else { return }
+                model.attachmentActivity.isPreparingPhoto = true
+                await pickLibrary(item)
+                if libraryItem == item {
+                    model.attachmentActivity.isPreparingPhoto = false
+                    libraryItem = nil
+                }
             }
             .fullScreenCover(isPresented: $showsCamera) {
                 CameraPicker { image in
@@ -73,8 +93,34 @@
             showsFiles = true
         }
 
+        private func pickVideo(_ item: PhotosPickerItem) async {
+            do {
+                guard let picked = try await item.loadTransferable(type: PickedConversationVideo.self) else {
+                    if !Task.isCancelled {
+                        model.attachmentNotice = ConversationPresenter.videoLoadFailedText
+                    }
+                    return
+                }
+                guard !Task.isCancelled, item == videoItem else {
+                    picked.draft.discardOwnedFile()
+                    return
+                }
+                model.sendPickedVideo(picked.draft)
+            } catch {
+                guard !Task.isCancelled, item == videoItem else { return }
+                model.attachmentNotice = error as? AttachmentSendRefusal == .tooLarge
+                    ? ConversationPresenter.tooLargeText : ConversationPresenter.videoLoadFailedText
+            }
+        }
+
         private func pickLibrary(_ item: PhotosPickerItem) async {
-            guard let data = try? await item.loadTransferable(type: Data.self) else { return }
+            model.attachmentNotice = nil
+            let data = try? await item.loadTransferable(type: Data.self)
+            guard !Task.isCancelled else { return }
+            guard let data else {
+                model.attachmentNotice = ConversationPresenter.imageLoadFailedText
+                return
+            }
             // MSGR-5.15-IOS: an animated GIF is offered as image/gif when Photos has it, so it is sent as a GIF (the
             // send path also recognises a GIF by its bytes, whatever the declared type).
             let type = item.supportedContentTypes.first { $0.conforms(to: .gif) }

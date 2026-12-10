@@ -311,7 +311,8 @@ key that opens them travels **only here**, inside the Signal-encrypted envelope;
 | `attachmentId` | string | The server-minted id from `POST /v1/attachments/upload-url` (a lowercase UUID). The receiver fetches `GET /v1/attachments/{attachmentId}/download-url`. |
 | `contentType` | string | The MIME type. Images are always `image/jpeg` (re-encoded without metadata), except a GIF (recognised by its bytes), which is `image/gif`: re-encoded as a GIF keeping only its frames, delays and loop count (MSGR-5.15-IOS); a voice message is `audio/mp4` (AAC in `.m4a`). This field travels only inside the encrypted document — the relay and the object store never see a content type. |
 | `digest` | base64 | SHA-256 of the **ciphertext** (32 bytes). The receiver verifies it before decrypting anything. |
-| `duration` | integer, optional | A voice message's length in **milliseconds**. |
+| `duration` | integer, optional | A voice message's or video's length in **milliseconds**. |
+| `expireAfterSendSeconds` | integer, optional | A video selected with Send video expires this many seconds after the message's `timestamp`, whether opened or not. Valid only on a non-view-once `video/*` file, from 1 through 86,400 seconds. |
 | `fileName` | string, optional | The original name, for files (images carry `.jpg`). |
 | `height`, `width` | integers, optional | An image's pixel size, after downscaling and orientation. |
 | `key` | base64 | The 32-byte AES-256 key of the chunked AEAD below. |
@@ -322,7 +323,12 @@ key that opens them travels **only here**, inside the Signal-encrypted envelope;
 Binary fields are standard base64 (RFC 4648 §4, `+` and `/`, with `=` padding). A receiver treats the whole document
 as **Unsupported** when `attachments` is missing or empty, or any file lacks (or mistypes) a required field, has an
 `attachmentId` that is not a UUID, a `key` that is not 32 bytes, a `nonce` that is not 12 bytes, a `digest` that is not
-32 bytes, or a negative `size` / `duration`.
+32 bytes, or a negative `size` / `duration`. An invalid `expireAfterSendSeconds` also makes the file unsupported.
+
+Send video uses 86,400 seconds, or the conversation's shorter timer, without changing that setting. The sender also
+writes that duration in the attachment document's `expireTimerSeconds` for clients that still count from the first
+read. A receiving iOS client computes the expiry when it stores the message, drops an already expired video before
+downloading it, and excludes the timed video from backups.
 
 ## Chunked AEAD (attachment blobs)
 

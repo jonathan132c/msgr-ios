@@ -18,13 +18,18 @@ public enum AttachmentPresentation: Equatable, Sendable {
     case image
     /// `audio/*` carrying a duration: a recorded voice message.
     case voice
+    /// A video playable in the conversation.
+    case video
     /// Anything else: an icon, the file name and its size.
     case file
 
-    public init(contentType: String, durationMs: Int64?) {
+    public init(contentType: String, durationMs: Int64?, fileName: String? = nil) {
         let type = contentType.lowercased()
+        let isNativeVideo = type == "video/mp4" || type == "video/quicktime"
         if type.hasPrefix("image/") {
             self = .image
+        } else if isNativeVideo, durationMs != nil, fileName?.isEmpty != false {
+            self = .video
         } else if type.hasPrefix("audio/"), durationMs != nil {
             self = .voice
         } else {
@@ -53,6 +58,8 @@ public struct NewAttachment: Equatable, Sendable {
     public var transportNonce: Data?
     public var localFile: AttachmentLocalFile?
     public var state: AttachmentState
+    /// A video's lifetime measured from send. The message row stores its resulting absolute expiry.
+    public var expireAfterSendSeconds: Int?
 
     public init(
         remoteID: String?,
@@ -67,7 +74,8 @@ public struct NewAttachment: Equatable, Sendable {
         transportKey: Data? = nil,
         transportNonce: Data? = nil,
         localFile: AttachmentLocalFile? = nil,
-        state: AttachmentState
+        state: AttachmentState,
+        expireAfterSendSeconds: Int? = nil
     ) {
         self.remoteID = remoteID
         self.contentType = contentType
@@ -82,6 +90,7 @@ public struct NewAttachment: Equatable, Sendable {
         self.transportNonce = transportNonce
         self.localFile = localFile
         self.state = state
+        self.expireAfterSendSeconds = expireAfterSendSeconds
     }
 }
 
@@ -135,7 +144,7 @@ public struct AttachmentDescriptor: Equatable, Sendable {
     public let waveform: [UInt8]?
 
     public var presentation: AttachmentPresentation {
-        AttachmentPresentation(contentType: contentType, durationMs: durationMs)
+        AttachmentPresentation(contentType: contentType, durationMs: durationMs, fileName: fileName)
     }
 
     public init(
@@ -168,12 +177,14 @@ public enum AttachmentSummary: Equatable, Sendable {
     case photo
     case viewOncePhoto
     case voiceMessage
+    case video
     case file(name: String?)
 
     public init(contentType: String, durationMs: Int64?, viewOnce: Bool, fileName: String?) {
-        switch AttachmentPresentation(contentType: contentType, durationMs: durationMs) {
+        switch AttachmentPresentation(contentType: contentType, durationMs: durationMs, fileName: fileName) {
         case .image: self = viewOnce ? .viewOncePhoto : .photo
         case .voice: self = .voiceMessage
+        case .video: self = .video
         case .file: self = .file(name: fileName)
         }
     }

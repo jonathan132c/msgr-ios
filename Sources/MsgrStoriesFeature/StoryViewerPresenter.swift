@@ -13,6 +13,7 @@ public enum StoryViewerPresenter {
 
     /// Shown in place of a photo or video whose download or digest / decrypt failed.
     public static let loadFailed = "Couldn't load this story"
+    static let loadingVideo = "Loading video…"
     public static let goToChat = "Go to chat"
     public static let moreOptions = "More options"
     public static let close = "Close"
@@ -54,8 +55,14 @@ public enum StoryViewerPresenter {
         isPaused ? "Play" : "Pause"
     }
 
-    /// A pointer whose content type starts `video/` is a video; any other pointer a photo; no pointer a text story.
+    /// Own photos use local storage. Received media is classified by its attachment type.
     public static func kind(of item: StoryViewerItem) -> Kind {
+        if item.ownKind == .photo {
+            return .photo
+        }
+        if item.ownKind == .video {
+            return .video
+        }
         guard let pointer = item.attachmentJSON else { return .text }
         return contentType(pointer)?.lowercased().hasPrefix("video/") == true ? .video : .photo
     }

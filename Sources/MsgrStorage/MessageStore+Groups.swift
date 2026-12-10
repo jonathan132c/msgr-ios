@@ -155,6 +155,10 @@ extension MessageStore {
         guard let documentGroupID, documentGroupID.lowercased() == groupID.lowercased(),
               try admitsGroupSender(db, groupID: groupID, aci: source.aci)
         else { return .ignored }
+        let expiry = message.expiry(receivedAt: source.receivedAt)
+        if let expiry, expiry <= source.receivedAt {
+            return .ignored
+        }
         let conversationID = try groupConversation(db, groupID: groupID, creatingWith: source.aci)
         let id = UUID().uuidString.lowercased()
         try insert(
@@ -169,9 +173,10 @@ extension MessageStore {
                 guid: source.guid,
                 expireTimerSeconds: DisappearingTimer.isOn(message.expireTimerSeconds)
                     ? DisappearingTimer.normalized(message.expireTimerSeconds) : nil,
-                expiresAt: nil
+                expiresAt: expiry
             ),
-            senderDeviceId: source.deviceId
+            senderDeviceId: source.deviceId,
+            alwaysExcludeFromBackup: expiry != nil
         )
         try insertAttachments(db, messageID: id, message.attachments)
         try db.execute(

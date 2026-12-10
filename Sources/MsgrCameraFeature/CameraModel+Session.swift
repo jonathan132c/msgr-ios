@@ -7,14 +7,20 @@ import Foundation
 extension CameraModel {
     /// Writes `bytes` to the protected store OFF the main actor (multi-MB file I/O never blocks the shutter → review
     /// path), then opens review — unless the sheet closed meanwhile, which deletes the file instead.
-    func toReview(_ bytes: Data) async throws {
-        isWriting = true
-        defer { isWriting = false }
+    func toReview(_ bytes: Data, pickedPhoto: Bool = false) async throws {
+        if !pickedPhoto {
+            isWriting = true
+        }
+        defer {
+            if !pickedPhoto {
+                isWriting = false
+            }
+        }
         let token = session
         let store = store
-        let kind = captureKind
+        let kind = pickedPhoto ? CameraCaptureKind.photo : captureKind
         let written = try await Task.detached { try store.write(bytes, kind: kind) }.value
-        guard isCurrent(token) else {
+        guard isCurrent(token), !Task.isCancelled else {
             await Task.detached { store.discard(written) }.value
             return
         }

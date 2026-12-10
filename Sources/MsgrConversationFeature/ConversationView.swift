@@ -101,7 +101,7 @@ public struct ConversationView: View {
             }
         }
         .sheet(isPresented: previewingAttachment) {
-            if let draft = model.attachmentDraft {
+            if let draft = model.attachmentPreviewDraft {
                 AttachmentPreviewSheet(model: model, draft: draft)
                     .presentationDetents([.medium, .large])
             }
@@ -147,12 +147,12 @@ public struct ConversationView: View {
         )
     }
 
-    /// The preview sheet is up while a picked file waits; swiping it away cancels the pick.
+    /// Swiping away cancels a pick or dismisses an in-flight send's preview.
     private var previewingAttachment: Binding<Bool> {
         Binding(
-            get: { model.attachmentDraft != nil },
+            get: { model.attachmentPreviewDraft != nil },
             set: { presented in
-                if !presented, model.attachmentDraft != nil {
+                if !presented, model.attachmentPreviewDraft != nil {
                     model.cancelAttachment()
                 }
             }

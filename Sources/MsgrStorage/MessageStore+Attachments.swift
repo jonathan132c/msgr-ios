@@ -27,7 +27,8 @@ public extension MessageStore {
         let id = UUID().uuidString.lowercased()
         try write { db in
             guard try Self.conversationExists(db, conversationID) else { throw MsgrStorageError.conversationNotFound }
-            let timer = try Self.timerSeconds(db, conversationID)
+            let videoLifetime = attachments.expireAfterSendSeconds
+            let timer = try videoLifetime ?? Self.timerSeconds(db, conversationID)
             try Self.insert(
                 db,
                 NewMessage(
@@ -39,7 +40,8 @@ public extension MessageStore {
                     expireTimerSeconds: timer,
                     expiresAt: ExpiryRule.outgoingExpiry(sentAt: Self.date(timestamp), timerSeconds: timer)
                         .map(Self.milliseconds)
-                )
+                ),
+                alwaysExcludeFromBackup: videoLifetime != nil
             )
             try Self.insertAttachments(db, messageID: id, attachments)
         }
@@ -166,12 +168,16 @@ extension MessageStore {
 
     /// Inserts an incoming attachment message (the caption as its body) with its `pending` files, bumps the unread
     /// count and clears the peer's typing state — inside `apply`'s transaction. As for a text, the sender's timer is
-    /// kept on the row with NO expiry: the countdown starts when this device reads it (`markRead`, MSGR-5.3-IOS).
+    /// kept on the row and starts on read. A picked video carries a deadline that starts at send time.
     static func applyAttachment(
         _ message: IncomingAttachment,
         from source: EnvelopeSource,
         db: Database
     ) throws -> IncomingApplyOutcome {
+        let expiry = message.expiry(receivedAt: source.receivedAt)
+        if let expiry, expiry <= source.receivedAt {
+            return .ignored
+        }
         let conversationID = try directConversation(db, creatingFor: source.aci)
         let id = UUID().uuidString.lowercased()
         try insert(
@@ -186,9 +192,10 @@ extension MessageStore {
                 guid: source.guid,
                 expireTimerSeconds: DisappearingTimer.isOn(message.expireTimerSeconds)
                     ? DisappearingTimer.normalized(message.expireTimerSeconds) : nil,
-                expiresAt: nil
+                expiresAt: expiry
             ),
-            senderDeviceId: source.deviceId
+            senderDeviceId: source.deviceId,
+            alwaysExcludeFromBackup: expiry != nil
         )
         try insertAttachments(db, messageID: id, message.attachments)
         try db.execute(

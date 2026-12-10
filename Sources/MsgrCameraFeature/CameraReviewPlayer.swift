@@ -19,11 +19,26 @@ struct CameraReviewPlayback: Equatable, Sendable {
 }
 
 #if os(iOS)
+    struct CameraVideoPreview: View {
+        let url: URL
+        @State private var hasFrame = false
+
+        var body: some View {
+            CameraReviewPlayer(url: url) { hasFrame = $0 }
+                .overlay {
+                    if !hasFrame {
+                        ProgressView(CameraPresenter.loadingVideo).tint(CameraStyle.ink)
+                    }
+                }
+        }
+    }
+
     /// The clip under review: one `AVQueuePlayer` looped by an `AVPlayerLooper`, muted, drawn by an `AVPlayerLayer`
     /// that fills the capture area. It reads only the capture's own protected file; nothing is written or logged.
     struct CameraReviewPlayer: UIViewRepresentable {
         let url: URL
         var playback: CameraReviewPlayback = .review
+        let onFirstFrame: @MainActor @Sendable (Bool) -> Void
 
         func makeUIView(context _: Context) -> PlayerView {
             let view = PlayerView()
@@ -36,6 +51,10 @@ struct CameraReviewPlayback: Equatable, Sendable {
             } else {
                 player.insert(item, after: nil)
             }
+            view.readiness = view.playerLayer.observe(\.isReadyForDisplay, options: [.new]) { _, change in
+                guard let ready = change.newValue else { return }
+                Task { @MainActor in onFirstFrame(ready) }
+            }
             view.playerLayer.player = player
             view.playerLayer.videoGravity = .resizeAspect
             player.play()
@@ -47,12 +66,14 @@ struct CameraReviewPlayback: Equatable, Sendable {
         static func dismantleUIView(_ view: PlayerView, coordinator _: ()) {
             view.playerLayer.player?.pause()
             view.looper?.disableLooping()
+            view.readiness = nil
             view.looper = nil
             view.playerLayer.player = nil
         }
 
         final class PlayerView: UIView {
             var looper: AVPlayerLooper?
+            var readiness: NSKeyValueObservation?
 
             override static var layerClass: AnyClass {
                 AVPlayerLayer.self
@@ -66,7 +87,7 @@ struct CameraReviewPlayback: Equatable, Sendable {
     }
 #else
     /// macOS draws no clip (`swift build` / `swift test` only).
-    struct CameraReviewPlayer: View {
+    struct CameraVideoPreview: View {
         let url: URL
 
         var body: some View {

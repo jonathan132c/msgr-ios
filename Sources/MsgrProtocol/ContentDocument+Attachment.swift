@@ -1,4 +1,5 @@
 import Foundation
+import MsgrCore
 
 extension ContentDocument.Wire {
     /// The `attachment` kind's decode, kept beside its files for ContentDocument.swift's length limit; nil (so
@@ -44,6 +45,8 @@ public extension ContentDocument {
         public let size: Int64
         public let viewOnce: Bool
         public let width: Int?
+        /// A picked video's lifetime in seconds, measured from the attachment message's send timestamp.
+        public let expireAfterSendSeconds: Int?
 
         public init(
             attachmentId: String,
@@ -56,7 +59,8 @@ public extension ContentDocument {
             nonce: Data,
             size: Int64,
             viewOnce: Bool,
-            width: Int? = nil
+            width: Int? = nil,
+            expireAfterSendSeconds: Int? = nil
         ) {
             self.attachmentId = attachmentId
             self.contentType = contentType
@@ -69,6 +73,7 @@ public extension ContentDocument {
             self.size = size
             self.viewOnce = viewOnce
             self.width = width
+            self.expireAfterSendSeconds = expireAfterSendSeconds
         }
     }
 }
@@ -81,6 +86,7 @@ struct AttachmentWire: Codable {
     var contentType: String?
     var digest: String?
     var duration: Int64?
+    var expireAfterSendSeconds: Int?
     var fileName: String?
     var height: Int?
     var key: String?
@@ -94,6 +100,7 @@ struct AttachmentWire: Codable {
         contentType = attachment.contentType
         digest = attachment.digest.base64EncodedString()
         duration = attachment.duration
+        expireAfterSendSeconds = attachment.expireAfterSendSeconds
         fileName = attachment.fileName
         height = attachment.height
         key = attachment.key.base64EncodedString()
@@ -116,6 +123,11 @@ struct AttachmentWire: Codable {
         if let duration, duration < 0 {
             return nil
         }
+        if let expiry = expireAfterSendSeconds {
+            guard contentType.lowercased().hasPrefix("video/"), !viewOnce,
+                  (1 ... DisappearingTimer.day).contains(expiry)
+            else { return nil }
+        }
         return ContentDocument.Attachment(
             attachmentId: id.uuidString.lowercased(),
             contentType: contentType,
@@ -127,7 +139,8 @@ struct AttachmentWire: Codable {
             nonce: nonce,
             size: size,
             viewOnce: viewOnce,
-            width: width
+            width: width,
+            expireAfterSendSeconds: expireAfterSendSeconds
         )
     }
 }

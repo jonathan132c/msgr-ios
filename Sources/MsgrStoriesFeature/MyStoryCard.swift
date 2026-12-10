@@ -13,7 +13,7 @@ struct MyStoryCard: View {
     var story: OwnStory?
     var action: () -> Void = {}
     var play: () -> Void = {}
-    @State private var photo: StoryPhotoDecoder.Decoded?
+    @State private var thumbnail: StoryPhotoDecoder.Decoded?
 
     var body: some View {
         Button(action: action) {
@@ -50,7 +50,7 @@ struct MyStoryCard: View {
         .padding(.horizontal, StoriesStyle.cardInset)
         .padding(.top, StoriesStyle.cardTop)
         .padding(.bottom, StoriesStyle.cardBottom)
-        .task(id: story?.id) { await decodePhoto() }
+        .task(id: story?.id) { await decodeThumbnail() }
     }
 
     /// No active story: the own avatar with its dashed ring and the plus badge at its bottom-left corner.
@@ -117,8 +117,8 @@ struct MyStoryCard: View {
                     .lineLimit(StoriesStyle.previewTextLines)
                     .minimumScaleFactor(StoriesStyle.previewMinimumScale)
                     .padding(StoriesStyle.previewTextPadding)
-            } else if story.kind == .photo, let photo {
-                Image(decorative: photo.image, scale: 1).resizable().scaledToFill()
+            } else if let thumbnail {
+                Image(decorative: thumbnail.image, scale: 1).resizable().scaledToFill()
             } else {
                 Image(systemName: story.kind == .video ? "video.fill" : "photo")
                     .resizable().scaledToFit()
@@ -128,15 +128,14 @@ struct MyStoryCard: View {
         }
     }
 
-    /// The photo thumbnail recorded at post time, decoded off the main actor with the viewer's bounded decoder.
-    private func decodePhoto() async {
-        guard let story, story.kind == .photo, let data = story.preview else {
-            photo = nil
-            return
-        }
-        let decoded = await Task.detached { StoryPhotoDecoder.decode(data) }.value
+    /// Decodes the photo or the frame recorded for a video at post time.
+    private func decodeThumbnail() async {
+        thumbnail = nil
+        guard let data = story?.preview else { return }
+        let pixels = Int(StoriesStyle.avatarSize * 3)
+        let decoded = await Task.detached { StoryPhotoDecoder.decode(data, maxPixelSize: pixels) }.value
         guard !Task.isCancelled else { return }
-        photo = decoded
+        thumbnail = decoded
     }
 
     /// What the preview reads as: a text story's text, or Photo / Video (plus the caption).

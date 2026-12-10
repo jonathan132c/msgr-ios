@@ -10,18 +10,22 @@ import SwiftUI
 /// (`CameraScreenView.sendReview(seams:)`) through `CameraScreenView`'s `review` slot; it stays only as the slot's
 /// default for a host without send seams.
 public struct CameraReviewView: View {
-    private let capture: CameraCapture
+    private let capture: CameraCapture?
+    private let importFailed: Bool
     private let onBack: @MainActor () -> Void
     private let onClose: @MainActor () -> Void
     /// The capture decoded once per capture (off the main actor), never per `body` evaluation.
     @State private var image: CGImage?
+    @State private var decodeFailed = false
 
     public init(
-        capture: CameraCapture,
+        capture: CameraCapture?,
+        importFailed: Bool = false,
         onBack: @escaping @MainActor () -> Void,
         onClose: @escaping @MainActor () -> Void
     ) {
         self.capture = capture
+        self.importFailed = importFailed
         self.onBack = onBack
         self.onClose = onClose
     }
@@ -29,7 +33,7 @@ public struct CameraReviewView: View {
     public var body: some View {
         ZStack(alignment: .top) {
             CameraStyle.background
-            if case let .video(seconds) = capture.kind {
+            if case let .video(seconds)? = capture?.kind {
                 // MSGR-31.4-IOS: the recorded clip, named with its length (MSGR-31.6-IOS plays it).
                 VStack(spacing: CameraStyle.statusGap) {
                     CameraIcon(systemName: "video", size: CameraStyle.flipIconSize)
@@ -52,6 +56,9 @@ public struct CameraReviewView: View {
                     .accessibilityAddTraits(.isImage)
                     .accessibilityValue("\(image.width)×\(image.height)")
                     .accessibilityIdentifier("camera-review-image")
+            } else {
+                CameraPhotoPreviewStatus(phase: importFailed || decodeFailed ? .failed : .loading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             HStack(spacing: CameraStyle.topGap) {
                 Button(action: onBack) {
@@ -78,9 +85,12 @@ public struct CameraReviewView: View {
         .ignoresSafeArea()
         // A swipe down closes the sheet here too, as on the viewfinder (MSGR-11.216-IOS: review had no swipe).
         .cameraDismissSwipe(onClose)
-        .task(id: capture.fileURL) {
-            guard capture.kind == .photo else { return }
-            image = await CameraReviewImage.decodeOffMain(capture.data)
+        .task(id: capture?.fileURL) {
+            guard let capture, capture.kind == .photo else { return }
+            let decoded = await CameraReviewImage.decodeOffMain(capture.data)
+            guard !Task.isCancelled else { return }
+            image = decoded
+            decodeFailed = decoded == nil
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("camera-review")

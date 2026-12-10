@@ -10,10 +10,16 @@ import SwiftUI
 public struct StoriesView: View {
     private let model: StoriesModel?
     private let onPhotoStory: (@MainActor () -> Void)?
+    private let onPhotoLibrary: (@MainActor () -> Void)?
 
-    public init(model: StoriesModel? = nil, onPhotoStory: (@MainActor () -> Void)? = nil) {
+    public init(
+        model: StoriesModel? = nil,
+        onPhotoStory: (@MainActor () -> Void)? = nil,
+        onPhotoLibrary: (@MainActor () -> Void)? = nil
+    ) {
         self.model = model
         self.onPhotoStory = onPhotoStory
+        self.onPhotoLibrary = onPhotoLibrary
     }
 
     /// New photo story: the shell's camera when wired, else the composer on Photo.
@@ -95,7 +101,10 @@ public struct StoriesView: View {
             Spacer(minLength: 0)
             HStack(spacing: StoriesStyle.buttonGap) {
                 composeButton("New text story", symbol: "textformat") { model?.openComposer() }
-                composeButton("New photo story", symbol: "camera") { newPhotoStory() }
+                CameraSourceButton(onCamera: newPhotoStory, onPhotos: onPhotoLibrary) {
+                    headerIcon("camera")
+                }
+                .accessibilityLabel("New photo story")
             }
         }
         .padding(.horizontal, StoriesStyle.screenPadding)
@@ -103,19 +112,18 @@ public struct StoriesView: View {
     }
 
     private func composeButton(_ label: String, symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).resizable().scaledToFit()
-                .frame(width: StoriesStyle.iconSize, height: StoriesStyle.iconSize)
-                .foregroundStyle(StoriesStyle.foreground)
-                .frame(width: StoriesStyle.buttonSize, height: StoriesStyle.buttonSize)
-                .msgrPressFill(
-                    StoriesStyle.headerButtonFill,
-                    in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
-        }
-        .buttonStyle(MsgrPressStyle(paintsLabel: false))
-        .accessibilityLabel(label)
+        Button(action: action) { headerIcon(symbol) }
+            .buttonStyle(MsgrPressStyle(paintsLabel: false))
+            .accessibilityLabel(label)
+    }
+
+    private func headerIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol).resizable().scaledToFit()
+            .frame(width: StoriesStyle.iconSize, height: StoriesStyle.iconSize)
+            .foregroundStyle(StoriesStyle.foreground)
+            .frame(width: StoriesStyle.buttonSize, height: StoriesStyle.buttonSize)
+            .msgrPressFill(StoriesStyle.headerButtonFill, in: RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
+            .contentShape(RoundedRectangle(cornerRadius: StoriesStyle.buttonRadius))
     }
 
     @ViewBuilder private func section(_ title: String, id: String, rows: [PresentedStoryRow]) -> some View {
@@ -181,28 +189,20 @@ private struct StoryViewerPresentation: ViewModifier {
 }
 
 extension View {
-    /// Presents `model`'s text-story composer full screen (a sheet where full-screen covers do not exist).
     func storyComposerPresentation(_ model: StoriesModel?) -> some View {
-        modifier(StoryComposerPresentation(model: model))
-    }
-}
-
-private struct StoryComposerPresentation: ViewModifier {
-    let model: StoriesModel?
-
-    private var binding: Binding<StoryComposerModel?> {
-        Binding(get: { model?.composer }, set: { presented in
+        storyComposerPresentation(Binding(get: { model?.composer }, set: { presented in
             if presented == nil {
                 model?.closeComposer()
             }
-        })
+        }))
     }
 
-    func body(content: Content) -> some View {
+    /// Presents the same story composer from any supported entry point.
+    public func storyComposerPresentation(_ composer: Binding<StoryComposerModel?>) -> some View {
         #if os(iOS)
-            content.fullScreenCover(item: binding) { StoryComposerView(model: $0) }
+            fullScreenCover(item: composer) { StoryComposerView(model: $0) }
         #else
-            content.sheet(item: binding) { StoryComposerView(model: $0) }
+            sheet(item: composer) { StoryComposerView(model: $0) }
         #endif
     }
 }

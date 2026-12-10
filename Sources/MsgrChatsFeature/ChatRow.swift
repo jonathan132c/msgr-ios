@@ -257,6 +257,7 @@ public struct ChatRowPresenter: Sendable {
         case .photo: "Photo"
         case .viewOncePhoto: "View-once photo"
         case .voiceMessage: "Voice message"
+        case .video: "Video"
         case let .file(name): name.flatMap { $0.isEmpty ? nil : $0 } ?? "File"
         }
     }

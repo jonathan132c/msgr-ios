@@ -52,9 +52,9 @@ final class ImageDownloadRetryWiringTests: XCTestCase {
         defer { model.stop() }
         await observed("pending thumbnail") {
             model.rows.contains(where: { $0.id == fixture.messageID })
-                && model.isRetryableImageDownload(messageID: fixture.messageID, position: 0)
+                && model.isRetryableMediaDownload(messageID: fixture.messageID, position: 0)
         }
-        await model.retryImageDownload(messageID: fixture.messageID, position: 0)
+        await model.retryMediaDownload(messageID: fixture.messageID, position: 0)
         XCTAssertEqual(server.requests(urlRoute).count, 2, "the live witness must mint a fresh URL")
         XCTAssertEqual(server.requests(objectRoute).count, 2, "the live witness must download fresh ciphertext")
         let record = try fixture.messages.attachment(messageID: fixture.messageID, position: 0)

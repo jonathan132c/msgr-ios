@@ -7,7 +7,7 @@ import ImageIO
 import XCTest
 
 /// MSGR-23.17-IOS: what a successful post records as the account's own story — a text story's wire values, a photo's
-/// small preview re-encoded from pixels only (no GPS / EXIF / TIFF survives), a video's kind and caption — and that a
+/// stored photo re-encoded from pixels only (no GPS / EXIF / TIFF survives), a video's kind and caption — and that a
 /// sender which cannot send records nothing.
 @MainActor
 final class OwnStoryRecorderTests: XCTestCase {
@@ -36,7 +36,7 @@ final class OwnStoryRecorderTests: XCTestCase {
         )
     }
 
-    func testAPhotoPreviewIsSmallAndCarriesNoMetadata() throws {
+    func testTheStoredPhotoCarriesNoMetadata() throws {
         let original = try Data(contentsOf: Self.gpsFixture)
         XCTAssertNotNil(try Self.properties(original)[kCGImagePropertyGPSDictionary], "the fixture lost its GPS")
         let payload = StoryComposePayload(
@@ -60,7 +60,10 @@ final class OwnStoryRecorderTests: XCTestCase {
         let properties = try Self.properties(preview)
         let width = try XCTUnwrap(properties[kCGImagePropertyPixelWidth] as? Int)
         let height = try XCTUnwrap(properties[kCGImagePropertyPixelHeight] as? Int)
-        XCTAssertEqual(max(width, height), OwnStoryRecorder.previewPixelSize)
+        let source = try Self.properties(UITestFixtureMedia.photo())
+        let sourceWidth = try XCTUnwrap(source[kCGImagePropertyPixelWidth] as? Int)
+        let sourceHeight = try XCTUnwrap(source[kCGImagePropertyPixelHeight] as? Int)
+        XCTAssertEqual(max(width, height), min(max(sourceWidth, sourceHeight), OwnStoryRecorder.previewPixelSize))
     }
 
     func testAVideoRecordsItsKindAndCaptionButNoPreview() {

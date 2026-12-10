@@ -3,8 +3,7 @@ import GRDB
 import MsgrCore
 
 /// The account's own posted story as the My story card and its playback read it (MSGR-23.17-IOS). Local only and
-/// carrying no aci: `preview` is the small re-encoded photo thumbnail recorded at post time (never the posted file),
-/// nil for text and video stories. No log representation.
+/// carrying no aci. `preview` is a re-encoded photo or video frame recorded at post time. No log representation.
 public struct OwnStory: Equatable, Sendable, Identifiable {
     public enum Kind: String, Equatable, Sendable {
         case text, photo, video
@@ -39,7 +38,7 @@ public struct OwnStory: Equatable, Sendable, Identifiable {
 }
 
 /// What a successful post records (`StoryStore.recordOwnPost`): the text story's body / background / font / link, or
-/// the media story's kind, caption and optional photo thumbnail.
+/// the media story's kind, caption and optional photo preview.
 public struct NewOwnStory: Equatable, Sendable {
     public let kind: OwnStory.Kind
     public let body: String?
@@ -71,7 +70,9 @@ public extension StoryStore {
     /// Records one successful own post at `timestamp`, expiring `StoryRules.lifetimeMilliseconds` later. The shell
     /// calls this ONLY after the send returned; nothing here reaches the network.
     @discardableResult
-    func recordOwnPost(_ story: NewOwnStory, at timestamp: Int64) throws(MsgrStorageError) -> OwnStory {
+    func recordOwnPost(
+        _ story: NewOwnStory, at timestamp: Int64, video: OwnStoryVideo? = nil
+    ) throws(MsgrStorageError) -> OwnStory {
         let expiresAt = timestamp.addingReportingOverflow(StoryRules.lifetimeMilliseconds)
         guard !expiresAt.overflow else { throw .writeFailed }
         let recorded = OwnStory(
@@ -81,6 +82,9 @@ public extension StoryStore {
         )
         do {
             try database.queue.write { db in
+                guard try Bool.fetchOne(db, sql: "SELECT stories FROM preferences WHERE id = 1") == true else {
+                    throw MsgrStorageError.writeFailed
+                }
                 try db.execute(sql: """
                 INSERT INTO own_stories (id, kind, body, background, font, caption, link_url, preview, timestamp,
                                          expires_at)
@@ -89,6 +93,12 @@ public extension StoryStore {
                     recorded.id, recorded.kind.rawValue, recorded.body, recorded.background, recorded.font,
                     recorded.caption, recorded.linkURL, recorded.preview, recorded.timestamp, recorded.expiresAt,
                 ])
+                if let video {
+                    guard story.kind == .video else { throw MsgrStorageError.writeFailed }
+                    try db.execute(sql: """
+                    INSERT INTO own_story_videos (story_id, file_id, file_key, nonce, file_name) VALUES (?, ?, ?, ?, ?)
+                    """, arguments: [recorded.id, video.file.fileID, video.file.key, video.file.nonce, video.fileName])
+                }
             }
         } catch { throw .writeFailed }
         return recorded
@@ -104,7 +114,9 @@ public extension StoryStore {
     /// on every render, so an expiry with no database change still drops the story.
     func ownUpdates() -> AsyncThrowingStream<[OwnStory], any Error> {
         let now = now
-        let observation = ValueObservation.tracking { db in try Self.fetchOwn(db, now: now()) }.removeDuplicates()
+        let observation = ValueObservation.tracking { db in
+            try Self.fetchOwn(db, now: now(), previews: .latest)
+        }.removeDuplicates()
         return AsyncThrowingStream { continuation in
             let cancellable = observation.start(
                 in: database.queue, scheduling: .async(onQueue: observationQueue),
@@ -114,12 +126,39 @@ public extension StoryStore {
             continuation.onTermination = { _ in cancellable.cancel() }
         }
     }
+
+    /// Loads one active own photo for playback, including previews saved by older versions.
+    func ownPhoto(id: String) throws(MsgrStorageError) -> Data? {
+        try read { db in
+            try Data.fetchOne(db, sql: """
+            SELECT preview FROM own_stories
+            WHERE id = ? AND kind = 'photo' AND expires_at > ?
+                AND (SELECT stories FROM preferences WHERE id = 1) = 1
+            """, arguments: [id, now()])
+        }
+    }
 }
 
-extension StoryStore {
-    static func fetchOwn(_ db: Database, now: Int64) throws -> [OwnStory] {
+private extension StoryStore {
+    enum OwnPreviews {
+        case all, latest, none
+
+        var projection: String {
+            switch self {
+            case .all: "preview"
+            case .latest: """
+                CASE WHEN ROW_NUMBER() OVER (ORDER BY timestamp DESC, rowid DESC) = 1 THEN preview END
+                """
+            case .none: "NULL"
+            }
+        }
+    }
+
+    static func fetchOwn(_ db: Database, now: Int64, previews: OwnPreviews = .all) throws -> [OwnStory] {
         try Row.fetchAll(db, sql: """
-        SELECT * FROM own_stories
+        SELECT id, kind, body, background, font, caption, link_url, timestamp, expires_at,
+               \(previews.projection) AS preview
+        FROM own_stories
         WHERE expires_at > ? AND (SELECT stories FROM preferences WHERE id = 1) = 1
         ORDER BY timestamp, rowid
         """, arguments: [now]).compactMap { row in
@@ -131,21 +170,22 @@ extension StoryStore {
             )
         }
     }
+}
 
-    /// The own stories as the viewer plays them: no aci (nothing to reply to, no chat to go to) and already viewed, so
-    /// playback starts at the first story and never writes viewed state. A media story shows its caption, or its kind.
+extension StoryStore {
+    /// The viewer reads the metadata up front and fetches each photo only when shown.
     static func ownViewerItems(_ db: Database, now: Int64) throws -> [StoryViewerItem] {
-        try fetchOwn(db, now: now).map { story in
+        try fetchOwn(db, now: now, previews: .none).map { story in
             let body: String? = switch story.kind {
             case .text: story.body
-            case .photo: story.caption ?? "Photo"
-            case .video: story.caption ?? "Video"
+            case .photo, .video: nil
             }
             return StoryViewerItem(
                 authorAci: "", timestamp: story.timestamp, body: body,
                 background: story.kind == .text ? story.background : nil,
-                font: story.kind == .text ? story.font : nil, linkURL: story.linkURL, expiresAt: story.expiresAt,
-                viewed: true
+                font: story.kind == .text ? story.font : nil, caption: story.caption,
+                linkURL: story.linkURL, expiresAt: story.expiresAt, viewed: true,
+                ownStoryID: story.id, ownKind: story.kind
             )
         }
     }

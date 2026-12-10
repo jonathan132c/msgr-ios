@@ -98,7 +98,9 @@ final class StoryStoreOwnTests: XCTestCase {
             try store.recordOwnPost(NewOwnStory(kind: .photo, caption: "Beach"), at: Self.now + 60000)
 
             let items = try store.viewerItems(rowID: StoryStore.ownRowID)
-            XCTAssertEqual(items.map(\.body), ["First story", "Second story", "Beach"], "equal times keep post order")
+            XCTAssertEqual(items.map(\.body), ["First story", "Second story", nil], "equal times keep post order")
+            XCTAssertEqual(items.last?.caption, "Beach")
+            XCTAssertEqual(items.last?.ownKind, .photo)
             XCTAssertEqual(items.map(\.viewed), [true, true, true], "playback starts at the first, writes nothing")
             XCTAssertEqual(Set(items.map(\.authorAci)), [""], "nothing to reply to")
             XCTAssertEqual(items.first?.background, "#1F5F8B")

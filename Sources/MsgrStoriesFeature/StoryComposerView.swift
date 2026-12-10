@@ -202,12 +202,18 @@ public struct StoryComposerView: View {
         Button { Task { await model.post() } } label: {
             HStack(spacing: StoryComposerStyle.Metric.postGap) {
                 Text(StoryComposerPresenter.postButtonLabel(isPosting: model.isPosting))
-                Image(systemName: "arrow.right").resizable().scaledToFit()
-                    .frame(
-                        width: StoryComposerStyle.Metric.postIconSize,
-                        height: StoryComposerStyle.Metric.postIconSize
-                    )
-                    .accessibilityHidden(true)
+                Group {
+                    if model.isPosting {
+                        ProgressView().controlSize(.small).tint(StoryComposerStyle.onAccent)
+                    } else {
+                        Image(systemName: "arrow.right").resizable().scaledToFit()
+                    }
+                }
+                .frame(
+                    width: StoryComposerStyle.Metric.postIconSize,
+                    height: StoryComposerStyle.Metric.postIconSize
+                )
+                .accessibilityHidden(true)
             }
             .font(StoryComposerStyle.postFont)
             .foregroundStyle(StoryComposerStyle.onAccent)
@@ -221,7 +227,7 @@ public struct StoryComposerView: View {
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .disabled(!model.canPost)
-        .opacity(model.canPost ? 1 : StoryComposerStyle.Metric.postDisabledOpacity)
+        .opacity(model.canPost || model.isPosting ? 1 : StoryComposerStyle.Metric.postDisabledOpacity)
         .accessibilityLabel(StoryComposerPresenter.postButtonLabel(isPosting: model.isPosting))
         .accessibilityIdentifier("story-composer-post")
     }

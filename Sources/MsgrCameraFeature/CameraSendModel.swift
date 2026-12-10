@@ -22,7 +22,7 @@ import Observation
 public final class CameraSendModel {
     /// Where the camera was opened from (MSGR-31.10-IOS); fixed for this review.
     public let destination: CameraSendDestination
-    public let capture: CameraCapture
+    public internal(set) var capture: CameraCapture?
     /// Every recipient the seam returned (the chats; My story is its own row).
     public private(set) var recipients: [CameraSendRecipient] = []
     /// Whether the last recipients read THREW (MSGR-11.223-IOS) — distinct from a read that answered no chats.
@@ -70,7 +70,7 @@ public final class CameraSendModel {
     /// default: every entry names where its capture goes.
     public init(
         destination: CameraSendDestination,
-        capture: CameraCapture,
+        capture: CameraCapture?,
         seams: CameraSendSeams,
         store: CameraCaptureStore,
         onBack: @escaping @MainActor () -> Void,
@@ -196,7 +196,7 @@ public final class CameraSendModel {
     }
 
     public var canSend: Bool {
-        pickedCount > 0 && !isSending
+        capture != nil && pickedCount > 0 && !isSending
     }
 
     /// Send: one request to the seam, then the sheet closes to the chat list at once. The capture's file is deleted
@@ -211,7 +211,7 @@ public final class CameraSendModel {
     /// MSGR-31.16-IOS: the edit list is flattened into the photo inside the send, off the main actor, before the
     /// request reaches the seam; a photo that cannot be flattened sends nothing and keeps the capture's file.
     public func send() {
-        guard canSend else { return }
+        guard canSend, let capture else { return }
         isSending = true
         let trimmed = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         let request = CameraSendRequest(
@@ -224,8 +224,9 @@ public final class CameraSendModel {
         )
         let seams = seams
         let store = store
-        let capture = capture
         let edits = editList
+        let report = seams.mediaSendUpdate
+        report?(.sending(kind: capture.kind.media, to: singleDestinationName))
         // While the send reads the capture (a clip is sent from its file), no camera session's close deletes it.
         store.beginSending(capture)
         sendTask = Task.detached {
@@ -234,14 +235,25 @@ public final class CameraSendModel {
                 result = try await seams.send(Self.flattenedRequest(request, edits: edits))
             } catch {
                 store.endSending(capture)
+                await report?(.failed)
                 return
             }
             store.endSending(capture)
-            guard !result.storyFailed else { return }
-            store.discard(capture)
+            if !result.storyFailed {
+                store.discard(capture)
+            }
+            await report?(result.storyFailed || result.chatFailed ? .failed : .finished)
         }
         onSend()
         onClose()
+    }
+
+    private var singleDestinationName: String? {
+        guard pickedCount == 1 else { return nil }
+        if myStoryChecked {
+            return CameraSendPresenter.myStoryTitle
+        }
+        return recipients.first { selection.contains($0.id) }?.title
     }
 
     // MARK: Back, close and discard
@@ -268,9 +280,10 @@ public final class CameraSendModel {
     /// Discard: deletes the capture's file (off the main actor), then closes.
     public func discard() async {
         isDiscardDialogPresented = false
-        let store = store
-        let capture = capture
-        await Task.detached { store.discard(capture) }.value
+        if let capture {
+            let store = store
+            await Task.detached { store.discard(capture) }.value
+        }
         onClose()
     }
 }

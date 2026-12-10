@@ -25,8 +25,6 @@ public final class StoryViewerModel: Identifiable {
     public private(set) var isConfirmingLink = false
     public private(set) var isLoadingRow = false
     public private(set) var isDismissed = false
-    /// MSGR-23.6-IOS (StoryViewerModel+Reply): the reply field has focus (the story holds until focus ends), its
-    /// text (Send clears it once the reply went out), and whether a Send or React is in flight.
     public internal(set) var isReplyFocused = false
     public var replyText = ""
     public internal(set) var isSendingReply = false
@@ -130,7 +128,12 @@ public final class StoryViewerModel: Identifiable {
                 }
                 return
             }
-            index = alive.firstIndex { $0.timestamp == shown.timestamp && $0.authorAci == shown.authorAci } ?? 0
+            index = alive.firstIndex {
+                if let id = shown.ownStoryID {
+                    return $0.ownStoryID == id
+                }
+                return $0.timestamp == shown.timestamp && $0.authorAci == shown.authorAci
+            } ?? 0
         }
         let elapsed = accumulated + (isRunning ? max(0, time - resumedAt) : 0)
         guard let duration, duration > 0 else {
@@ -200,27 +203,33 @@ public final class StoryViewerModel: Identifiable {
         resumedAt = now()
         let item = items[position]
         markViewed(position)
-        guard let pointer = item.attachmentJSON else {
-            media = .none
-            return
+        if item.ownKind == .photo, let id = item.ownStoryID {
+            let store = store
+            loadMedia {
+                let data = try await Task.detached { try store?.ownPhoto(id: id) }.value
+                guard let data else { throw StoryMediaFailure.localPhoto }
+                return .localPhoto(data)
+            }
+        } else if item.ownKind == .video, let id = item.ownStoryID {
+            loadMedia { [seams] in try await .ready(seams.loadOwnVideo(id)) }
+        } else if let pointer = item.attachmentJSON {
+            let request = StoryMediaRequest(authorAci: item.authorAci, timestamp: item.timestamp, pointerJSON: pointer)
+            loadMedia { [seams] in try await .ready(seams.loadMedia(request)) }
         }
-        loadMedia(StoryMediaRequest(authorAci: item.authorAci, timestamp: item.timestamp, pointerJSON: pointer))
     }
 
-    private func loadMedia(_ request: StoryMediaRequest) {
+    private func loadMedia(_ load: @escaping @Sendable () async throws -> Media) {
         changeRunning { media = .loading }
         let token = generation
         let seams = seams
         mediaLoad = Task { [weak self] in
             let result: Media
             do {
-                result = try await .ready(seams.loadMedia(request))
+                result = try await load()
             } catch {
                 result = .failed(error as? StoryMediaFailure ?? .download)
             }
-            guard let self, generation == token, !isDismissed,
-                  current?.timestamp == request.timestamp, current?.authorAci == request.authorAci
-            else {
+            guard let self, generation == token, !isDismissed else {
                 if case let .ready(url) = result {
                     seams.releaseMedia(url)
                 }
@@ -313,6 +322,9 @@ public extension StoryViewerModel {
     /// What `item` shows, parsed from its pointer once per story and then remembered: the tick loop and every render
     /// ask for it, and the pointer never changes.
     func kind(of item: StoryViewerItem) -> StoryViewerPresenter.Kind {
+        if item.ownStoryID != nil {
+            return StoryViewerPresenter.kind(of: item)
+        }
         let key = StoryKindKey(authorAci: item.authorAci, timestamp: item.timestamp)
         if let known = kinds[key] {
             return known
@@ -369,11 +381,12 @@ public extension StoryViewerModel {
 // MARK: - Values
 
 public extension StoryViewerModel {
-    /// A photo or video story's file.
+    /// The current media, either an owned photo's bytes or a received file.
     enum Media: Equatable, Sendable {
         case none
         case loading
         case ready(URL)
+        case localPhoto(Data)
         case failed(StoryMediaFailure)
     }
 

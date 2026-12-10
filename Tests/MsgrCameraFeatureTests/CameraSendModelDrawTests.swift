@@ -162,8 +162,9 @@ final class CameraSendModelDrawTests: XCTestCase {
         await model.sendTask?.value
 
         let sent = try XCTUnwrap(seams.sent.first, "nothing was sent")
-        XCTAssertNotEqual(sent.capture.data, model.capture.data, "the undrawn original was sent")
-        let committedOnly = try CameraEditFlattener.flatten(model.capture.data, edits: model.editList)
+        let original = try XCTUnwrap(model.capture).data
+        XCTAssertNotEqual(sent.capture.data, original, "the undrawn original was sent")
+        let committedOnly = try CameraEditFlattener.flatten(original, edits: model.editList)
         XCTAssertEqual(model.editList.strokes.count, 1, "the pending stroke reached the edit list")
         XCTAssertEqual(sent.capture.data, committedOnly, "the seam did not get the flatten of the committed strokes")
     }

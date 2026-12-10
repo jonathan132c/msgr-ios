@@ -45,13 +45,34 @@ public struct ViewOncePresentation: Equatable, Sendable {
     public let imageData: Data
 }
 
+struct AttachmentActivity {
+    var isPreparingPhoto = false
+    var sendingPhoto: AttachmentDraft?
+    var showsSendingPhoto = false
+    var isPreparingVideo = false
+    var sendingVideos = 0
+    var isFetchingPendingDownloads = false
+    var notice: String?
+}
+
 /// The conversation screen's attachment behaviour (MSGR-5.5-IOS). Nothing here reaches the network except through
 /// `ConversationMessaging`, decrypts except through `ConversationAttachmentAccess`, or logs.
 public extension ConversationModel {
     /// The shortest recording that is sent; anything shorter is discarded (a tap, not a message).
     static let minimumRecording: Int64 = 500
 
+    /// The most recent attachment notice. A new pick or send clears it.
+    internal(set) var attachmentNotice: String? {
+        get { attachmentActivity.notice }
+        set { attachmentActivity.notice = newValue }
+    }
+
     // MARK: - Picking and sending
+
+    internal var attachmentPreviewDraft: AttachmentDraft? {
+        let activity = attachmentActivity
+        return attachmentDraft ?? (activity.showsSendingPhoto ? activity.sendingPhoto : nil)
+    }
 
     /// A file was picked: show it in the preview sheet (View once off).
     func pickAttachment(_ draft: AttachmentDraft) {
@@ -65,15 +86,36 @@ public extension ConversationModel {
         attachmentDraft?.discardOwnedFile()
         attachmentDraft = nil
         attachmentViewOnce = false
+        attachmentActivity.showsSendingPhoto = false
     }
 
-    /// Sends the picked file (View once applies to images only) and closes the preview.
+    /// Keeps a photo preview available while it sends. Leaving the preview does not cancel the send.
     func sendAttachment() {
-        guard var draft = attachmentDraft else { return }
+        guard var draft = attachmentDraft, attachmentActivity.sendingPhoto == nil else { return }
         draft.viewOnce = draft.isImage && attachmentViewOnce
+        let showsProgress = draft.isImage && AttachmentLimits.fits(plaintextCount: draft.byteCount)
+        if showsProgress {
+            attachmentActivity.sendingPhoto = draft
+            attachmentActivity.showsSendingPhoto = true
+        }
         attachmentDraft = nil
         attachmentViewOnce = false
-        send(draft) { draft.discardOwnedFile() }
+        send(draft) { [weak self] in
+            draft.discardOwnedFile()
+            if showsProgress {
+                self?.attachmentActivity.showsSendingPhoto = false
+                self?.attachmentActivity.sendingPhoto = nil
+            }
+        }
+    }
+
+    /// The videos-only picker sends as soon as a clip has been copied out of Photos.
+    func sendPickedVideo(_ draft: AttachmentDraft) {
+        attachmentActivity.sendingVideos += 1
+        send(draft) { [weak self] in
+            draft.discardOwnedFile()
+            self?.attachmentActivity.sendingVideos -= 1
+        }
     }
 
     /// Refuses a file over the cap here; otherwise hands it to the messaging layer and shows what a refusal means.
@@ -256,7 +298,12 @@ public extension ConversationModel {
     internal func fetchPendingAttachments() {
         let messaging = messaging
         let conversationID = conversationID
-        Task { await messaging.fetchPendingAttachments(conversationID: conversationID) }
+        guard !attachmentActivity.isFetchingPendingDownloads else { return }
+        attachmentActivity.isFetchingPendingDownloads = true
+        Task { [weak self] in
+            await messaging.fetchPendingAttachments(conversationID: conversationID)
+            self?.attachmentActivity.isFetchingPendingDownloads = false
+        }
     }
 }
 

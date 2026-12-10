@@ -3,16 +3,29 @@ import MsgrAPI
 import MsgrCameraFeature
 import MsgrProtocol
 import MsgrStorage
+import MsgrStoriesFeature
+#if canImport(UIKit)
+    import UIKit
+#endif
 
 extension CameraWiring {
     /// MSGR-31.14-IOS: the review's seams for the registered account of this launch's environment. The account is
     /// read (its Keychain items) only when Send first builds the sender — never when the camera opens.
-    static func sendSeams(environment: AppEnvironment = .launch) -> CameraSendSeams {
-        environment.makeCameraSendSeams(hdDefaults: environment.hdDefaultMemo) {
-            if case let .registered(registered) = environment.launchState() {
-                return registered
-            }
-            return nil
+    static func sendSeams(
+        environment: AppEnvironment = .launch,
+        mediaSendUpdate: CameraMediaSendObserver? = nil
+    ) -> CameraSendSeams {
+        environment.makeCameraSendSeams(
+            hdDefaults: environment.hdDefaultMemo, mediaSendUpdate: mediaSendUpdate
+        ) {
+            #if canImport(UIKit)
+                let protectedDataAvailable = await MainActor.run { UIApplication.shared.isProtectedDataAvailable }
+            #else
+                let protectedDataAvailable = true
+            #endif
+            let state = environment.credentialStore.inspectLaunch(protectedDataAvailable: protectedDataAvailable).state
+            guard case let .registered(credential) = state else { return nil }
+            return credential
         }
     }
 }
@@ -30,12 +43,18 @@ extension AppEnvironment {
     func makeCameraSendSeams(
         client: MsgrClient? = nil,
         hdDefaults: any HDDefaultStoring,
-        credential: @escaping @MainActor @Sendable () -> DeviceCredential?
+        mediaSendUpdate: CameraMediaSendObserver? = nil,
+        credential: @escaping @Sendable () async -> DeviceCredential?
     ) -> CameraSendSeams {
         let database = database
         let sender = CameraCaptureSender(
             resolve: cameraMessageSender(credential: credential, client: client),
-            makeGroups: { try GroupStore(database: database.database()) }
+            makeGroups: { try GroupStore(database: database.database()) },
+            recorder: OwnStoryRecorder(
+                makeStore: { try StoryStore(database: database.database(), now: Self.storyNow) },
+                now: Self.storyNow,
+                attachmentStore: attachmentStore
+            )
         )
         return CameraSendSeams(
             recipients: {
@@ -45,14 +64,15 @@ extension AppEnvironment {
                 )
             },
             send: { request in try await sender.send(request) },
-            hdDefault: { CameraHDDefault.resolve(hdDefaults) }
+            hdDefault: { CameraHDDefault.resolve(hdDefaults) },
+            mediaSendUpdate: mediaSendUpdate
         )
     }
 
     /// The camera's sender factory: nil in a DEBUG UI-test launch (the `storyMessageSender` rule), else one that reads
     /// the credential when called and throws `.unavailable` without one.
     private func cameraMessageSender(
-        credential: @escaping @MainActor @Sendable () -> DeviceCredential?,
+        credential: @escaping @Sendable () async -> DeviceCredential?,
         client: MsgrClient?
     ) -> (@Sendable () async throws -> MessageSender)? {
         #if DEBUG
@@ -85,20 +105,35 @@ enum CameraSendFailure: Error, Equatable {
 actor CameraCaptureSender {
     private let resolve: (@Sendable () async throws -> MessageSender)?
     private let makeGroups: @Sendable () throws -> GroupStore
+    private let recorder: OwnStoryRecorder?
     private var sender: MessageSender?
 
     init(
         resolve: (@Sendable () async throws -> MessageSender)?,
-        makeGroups: @escaping @Sendable () throws -> GroupStore
+        makeGroups: @escaping @Sendable () throws -> GroupStore,
+        recorder: OwnStoryRecorder? = nil
     ) {
         self.resolve = resolve
         self.makeGroups = makeGroups
+        self.recorder = recorder
     }
 
     /// Sends the capture and reports a failed My story post (`storyFailed`), so the review keeps the capture's file.
     func send(_ request: CameraSendRequest) async throws -> CameraSendResult {
+        let postsVideo = request.myStory && !request.viewOnce && request.capture.kind.media == .video
+        let onPostedVideo: PostedStoryVideo? = if postsVideo, let recorder {
+            { url, localOnly in await recorder.recordVideo(at: url, caption: request.caption, localOnly: localOnly) }
+        } else {
+            nil
+        }
         #if DEBUG
             if resolve == nil, UITestLaunchMode.isActive() {
+                if let onPostedVideo {
+                    let saved = await onPostedVideo(request.capture.fileURL, true)
+                    return CameraSendResult(storyFailed: !saved)
+                } else {
+                    recordPhotoStory(request)
+                }
                 return CameraSendResult()
             }
         #endif
@@ -109,9 +144,20 @@ actor CameraCaptureSender {
             conversationIDs: request.conversationIDs,
             myStory: request.myStory,
             hd: request.hd,
-            groups: makeGroups()
+            groups: makeGroups(),
+            onPostedVideo: onPostedVideo
         )
-        return CameraSendResult(storyFailed: outcome.storyFailed)
+        if !outcome.storyFailed {
+            recordPhotoStory(request)
+        }
+        return CameraSendResult(storyFailed: outcome.storyFailed, chatFailed: !outcome.failedConversationIDs.isEmpty)
+    }
+
+    private func recordPhotoStory(_ request: CameraSendRequest) {
+        guard request.myStory, !request.viewOnce, request.capture.kind == .photo else { return }
+        recorder?.record(OwnStoryRecorder.ownMedia(
+            kind: .photo, content: .data(request.capture.data), caption: request.caption
+        ))
     }
 
     /// The capture as the attachment path's source: view once as the review's toggle says (MSGR-31.15-IOS), no file

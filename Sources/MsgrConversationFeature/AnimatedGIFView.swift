@@ -44,7 +44,7 @@ struct AnimatedGIFView: View {
                     )
                 }
             case nil:
-                placeholder
+                PhotoLoadingTile(label: ConversationPresenter.imageLoadingText, tint: ConversationStyle.accentTint)
             }
         }
         .task(id: messageID) {
@@ -73,15 +73,5 @@ struct AnimatedGIFView: View {
         }
         .frame(maxHeight: ConversationStyle.attachmentImageMaxHeight)
         .clipShape(RoundedRectangle(cornerRadius: ConversationStyle.quoteCornerRadius, style: .continuous))
-    }
-
-    private var placeholder: some View {
-        Image(systemName: "photo")
-            .resizable()
-            .scaledToFit()
-            .frame(width: ConversationStyle.fileIconSize, height: ConversationStyle.fileIconSize)
-            .foregroundStyle(ConversationStyle.noticeText)
-            .frame(minWidth: ConversationStyle.minHitTarget, minHeight: ConversationStyle.minHitTarget)
-            .accessibilityLabel(content.label)
     }
 }

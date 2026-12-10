@@ -63,14 +63,14 @@ struct CameraEntryCover: ViewModifier {
 }
 
 /// Source-compatible shell export; the implementation lives in MsgrStoriesFeature. MSGR-31.10-IOS: built by the tab bar
-/// with `opensCamera`, New photo story opens the camera (My story preselected, back here after Send); its photo picker
-/// button closes the camera and opens the story composer on Photo, so the composer's own picker stays reachable. The
-/// public `init` keeps the composer.
+/// with `opensCamera`, New photo story offers the camera and the Photo composer. The camera's Photos control opens
+/// that same composer after dismissing the camera cover.
 public struct StoriesView: View {
     private let model: StoriesModel?
     private let opensCamera: Bool
     @State private var camera: CameraSession?
     @State private var composerAfterCamera = false
+    @State private var cameraMediaSends = CameraMediaSends()
 
     public init(model: StoriesModel? = nil) {
         self.model = model
@@ -83,13 +83,19 @@ public struct StoriesView: View {
     }
 
     public var body: some View {
-        MsgrStoriesFeature.StoriesView(model: model, onPhotoStory: opensCamera ? openCamera : nil)
-            .modifier(CameraEntryCover(session: $camera, onDismiss: openComposerAfterCamera))
+        MsgrStoriesFeature.StoriesView(
+            model: model,
+            onPhotoStory: opensCamera ? openCamera : nil,
+            onPhotoLibrary: opensCamera ? openPhotoComposer : nil
+        )
+        .overlay(alignment: .bottom) { CameraMediaSendStatus(sends: cameraMediaSends) }
+        .modifier(CameraEntryCover(session: $camera, onDismiss: openComposerAfterCamera))
     }
 
     private func openCamera() {
         guard camera == nil else { return }
-        camera = CameraEntry.stories {
+        let seams = CameraWiring.sendSeams(mediaSendUpdate: cameraMediaSends.observer())
+        camera = CameraEntry.stories(seams: seams) {
             composerAfterCamera = true
             camera = nil
         }
@@ -100,6 +106,57 @@ public struct StoriesView: View {
     private func openComposerAfterCamera() {
         guard composerAfterCamera else { return }
         composerAfterCamera = false
+        openPhotoComposer()
+    }
+
+    private func openPhotoComposer() {
         model?.openComposer(on: .photo)
+    }
+}
+
+/// The camera sheet (MSGR-31.2-IOS): Close, a swipe down and Back-then-Close all end in `onDismiss`; however the sheet
+/// goes away, its disappearance closes the model too, which deletes any capture not handed to a send
+/// (`CameraModel.handOffReview`, MSGR-31.14-IOS) and stops the session.
+///
+/// MSGR-31.12-IOS: a msgr chip's tap opens its screen over the camera (`CameraQRActions.destination`); a `.text`
+/// chip's Copy only copies. MSGR-11.218-IOS: `CameraQROpener` answers the tap; while it is answering, the chip (and
+/// the "Add …?" sheet's Add) shows it is working and a second tap starts nothing. MSGR-31.10-IOS: the conversation and
+/// Stories entries present it too (`CameraEntryCover`); the session's `pickerOverride` reaches the photo picker button.
+struct CameraSheet: View {
+    let session: CameraSession
+    let actions: CameraQRActions?
+    let onOpenConversation: @MainActor (String) -> Void
+    let onDismiss: @MainActor () -> Void
+    @State private var opener = CameraQROpener()
+
+    var body: some View {
+        CameraScreenView(
+            model: session.model,
+            preview: session.preview,
+            onClose: onDismiss,
+            onOpenSettings: CameraWiring.openSettings,
+            onQRChip: { opener.open($0, with: actions) },
+            onQRCopy: { actions?.copy($0) },
+            qrOpening: opener.isOpening,
+            pickerOverride: session.pickerOverride,
+            photoLibraryOnly: session.photoLibraryOnly,
+            review: session.review
+        )
+        #if DEBUG
+        .overlay(alignment: .topLeading) {
+            if let directory = session.storeProbeDirectory {
+                UITestCameraStoreProbe(directory: directory)
+            }
+        }
+        #endif
+        .sheet(item: $opener.destination) { destination in
+            CameraQRDestinationView(
+                destination: destination,
+                isOpening: opener.isOpening,
+                onDone: { opener.destination = nil },
+                onConfirmContact: { opener.confirmContact($0, with: actions) },
+                onOpenConversation: onOpenConversation
+            )
+        }
     }
 }

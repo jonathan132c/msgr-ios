@@ -8,7 +8,8 @@ extension MessageStore {
     static let snapshotRowsSQL = """
     SELECT * FROM (
         SELECT m.id, m.direction, m.kind, m.system_type, m.timestamp, m.body, m.status, m.quote_timestamp,
-            m.quote_text, m.edited_at, m.rowid AS row_order, m.story_kind, m.story_excerpt, m.story_expires_at,
+            m.quote_text, m.edited_at, m.expires_at, m.rowid AS row_order,
+            m.story_kind, m.story_excerpt, m.story_expires_at,
             \(groupSenderNameSQL),
             CASE
                 WHEN m.quote_timestamp IS NULL THEN NULL
@@ -61,7 +62,8 @@ extension MessageStore {
             senderName: groupSenderName(row),
             attachments: attachments,
             linkPreview: linkPreview,
-            story: storyPreview(row)
+            story: storyPreview(row),
+            expiresAt: row["expires_at"]
         )
     }
 }

@@ -49,5 +49,6 @@ extension MsgrMigrations {
         "v31_pending_shares_conversation",
         "v32_group_avatar",
         "v33_group_wipe",
+        "v34_own_story_videos",
     ]
 }

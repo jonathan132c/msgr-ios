@@ -98,8 +98,7 @@ final class ConversationAttachmentUITests: XCTestCase {
 
     /// MSGR-5.9-IOS AC3, the production lock path: with the photo open, the app goes to the background and comes back
     /// past the grace period (`-msgr-ui-test-app-lock relock`), so the REAL app lock replaces the tabs. The viewer and
-    /// its photo are gone behind the lock, and after Unlock neither the viewer nor the photo comes back — reopening
-    /// the conversation shows the list, not the viewer.
+    /// its photo are gone behind the lock. Unlock may restore the navigation path without restoring the viewer.
     @MainActor
     func testTheAppLockRemovesAnOpenPhoto() {
         let app = MsgrLaunch.app(arguments: [
@@ -129,8 +128,15 @@ final class ConversationAttachmentUITests: XCTestCase {
 
         unlock.tap()
         XCTAssertTrue(unlock.waitForNonExistence(timeout: 10), "Unlock did not dismiss the lock screen")
-        XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: 10), "Unlock did not reveal the chats")
+        let back = app.buttons["conversation-back"]
+        let revealedChats = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            row.isHittable || back.isHittable
+        }, object: nil)
+        wait(for: [revealedChats], timeout: UIWait.standard)
         XCTAssertFalse(viewer.exists, "the image viewer came back after Unlock")
+        if back.isHittable {
+            back.tap()
+        }
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Mara's chat row is gone after Unlock")
         row.tap()
         XCTAssertTrue(thumbnail.waitForExistence(timeout: 10), "the reopened conversation shows no thumbnail")

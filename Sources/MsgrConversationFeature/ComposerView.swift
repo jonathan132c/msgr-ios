@@ -116,11 +116,24 @@ struct ComposerView: View {
             if showsLinkPreviewBar {
                 linkPreviewBar
             }
+            if model.attachmentActivity.isPreparingVideo {
+                photoProgress(ConversationPresenter.preparingVideoText, id: "attachment-video-preparing")
+            } else if model.attachmentActivity.sendingVideos > 0 {
+                photoProgress(ConversationPresenter.sendingVideoText, id: "attachment-video-sending")
+            } else if model.attachmentActivity.isPreparingPhoto {
+                photoProgress(ConversationPresenter.preparingPhotoText, id: "attachment-preparing")
+            } else if model.attachmentActivity.sendingPhoto != nil, !model.attachmentActivity.showsSendingPhoto {
+                photoProgress(ConversationPresenter.sendingPhotoText, id: "attachment-sending")
+            }
             HStack(spacing: ConversationStyle.composerGap) {
                 #if os(iOS)
                     AttachmentMenu(model: model) {
                         tileLabel(systemName: "plus")
                     }
+                    .disabled(
+                        model.attachmentActivity.isPreparingPhoto || model.attachmentActivity.sendingPhoto != nil
+                            || model.attachmentActivity.isPreparingVideo
+                    )
                     .accessibilityLabel("Add attachment")
                     .accessibilityIdentifier("conversation-add-attachment")
                 #else
@@ -167,6 +180,18 @@ struct ComposerView: View {
         // prove the message list never runs under it. Only here: the request panel and the blocked line keep theirs.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("conversation-composer-bar")
+    }
+
+    private func photoProgress(_ text: String, id: String) -> some View {
+        HStack(spacing: ConversationStyle.composerGap) {
+            PhotoProgress(label: text, tint: ConversationStyle.accentTint)
+            Text(text)
+                .font(ConversationStyle.captionFont)
+                .foregroundStyle(ConversationStyle.headerForeground)
+                .accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier(id)
     }
 
     private var field: some View {

@@ -82,7 +82,7 @@ final class CameraSendModelEditTests: XCTestCase {
     func testSendHandsTheSeamTheFlattenedPhoto() async throws {
         let harness = try await harness()
         let model = harness.model
-        let original = model.capture.data
+        let original = try XCTUnwrap(model.capture).data
         model.setCrop(.square)
         model.rotate()
         model.toggle(Self.recipients[0])
@@ -96,7 +96,7 @@ final class CameraSendModelEditTests: XCTestCase {
         XCTAssertEqual(sent.capture.data, expected, "the seam did not get the flatten of this edit list")
         let image = try CameraEditFixture.decodedAsStored(sent.capture.data)
         XCTAssertEqual(image.width, image.height, "the sent photo is not square")
-        XCTAssertEqual(sent.capture.fileURL, model.capture.fileURL)
+        XCTAssertEqual(sent.capture.fileURL, model.capture?.fileURL)
     }
 
     /// A send whose story post failed keeps the capture's file (MSGR-31.14-IOS), so its bytes can be read back after.

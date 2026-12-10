@@ -246,6 +246,8 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
     public let quote: QuotePreview?
     /// When the body was last replaced by an accepted edit (ms-epoch), or nil when it never was (MSGR-5.7-IOS).
     public let editedAt: Int64?
+    /// The absolute expiry once a message's countdown has started, in ms-epoch.
+    public let expiresAt: Int64?
     /// The reactions under the bubble, one per emoji, most reacted first (ties: the earliest reaction first).
     public let reactions: [MessageReaction]
     /// The sender's name on an incoming text in a group conversation (MSGR-6.3-IOS): the sender's direct conversation
@@ -273,9 +275,11 @@ public struct ConversationMessage: Equatable, Sendable, Identifiable {
         senderName: String? = nil,
         attachments: [AttachmentDescriptor] = [],
         linkPreview: LinkPreviewDescriptor? = nil,
-        story: StoryReplyPreview? = nil
+        story: StoryReplyPreview? = nil,
+        expiresAt: Int64? = nil
     ) {
         self.story = story
+        self.expiresAt = expiresAt
         self.linkPreview = linkPreview
         self.senderName = senderName
         self.id = id

@@ -65,7 +65,9 @@ struct StoryViewerStage: View {
     @ViewBuilder private func media(_ item: StoryViewerItem) -> some View {
         switch model.media {
         case .none, .loading:
-            ProgressView().tint(StoryViewerStyle.chrome).frame(maxWidth: .infinity, maxHeight: .infinity)
+            ProgressView(model.kind(of: item) == .video ? StoryViewerPresenter.loadingVideo : "")
+                .tint(StoryViewerStyle.chrome)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .failed:
             Text(StoryViewerPresenter.loadFailed)
                 .font(StoryViewerStyle.captionFont)
@@ -75,8 +77,10 @@ struct StoryViewerStage: View {
             if model.kind(of: item) == .video {
                 StoryVideoStage(url: url, model: model)
             } else {
-                StoryPhotoStage(url: url)
+                StoryPhotoStage(source: .file(url))
             }
+        case let .localPhoto(data):
+            StoryPhotoStage(source: .data(data))
         }
     }
 
@@ -104,26 +108,35 @@ struct StoryViewerStage: View {
     }
 }
 
-/// A decrypted photo, decoded OFF the main actor from its protected temp file — bounded and downscaled by
-/// `StoryPhotoDecoder` — and drawn aspect-fit. An undecodable or oversized photo stays blank.
+/// A story photo decoded off the main actor and drawn aspect-fit.
 struct StoryPhotoStage: View {
-    let url: URL
+    let source: StoryMedia.Content
     @State private var image: Image?
+    @State private var decodeFailed = false
 
     var body: some View {
         Group {
             if let image {
                 image.resizable().scaledToFit()
+            } else if decodeFailed {
+                Text(StoryViewerPresenter.loadFailed).font(StoryViewerStyle.captionFont)
             } else {
-                Color.clear
+                ProgressView().tint(StoryViewerStyle.chrome)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: url) {
+        .task(id: source) {
             image = nil
-            let decoded = await Task.detached(priority: .userInitiated) { StoryPhotoDecoder.decode(url) }.value
+            decodeFailed = false
+            let decoded = await Task.detached(priority: .userInitiated) {
+                switch source {
+                case let .data(data): StoryPhotoDecoder.decode(data)
+                case let .file(url): StoryPhotoDecoder.decode(url)
+                }
+            }.value
             guard !Task.isCancelled else { return }
             image = decoded.map { Image(decorative: $0.image, scale: 1) }
+            decodeFailed = decoded == nil
         }
     }
 }
@@ -134,17 +147,25 @@ struct StoryVideoStage: View {
     let url: URL
     let model: StoryViewerModel
     @State private var player: AVPlayer?
+    @State private var hasFrame = false
 
     var body: some View {
-        StoryPlayerLayer(player: player)
+        StoryPlayerLayer(player: player) { hasFrame = $0 }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                if !hasFrame {
+                    ProgressView(StoryViewerPresenter.loadingVideo).tint(StoryViewerStyle.chrome)
+                }
+            }
             .task(id: url) {
+                hasFrame = false
                 let player = AVPlayer(url: url)
                 player.isMuted = false
                 self.player = player
                 sync(player)
                 let asset = AVURLAsset(url: url)
                 if let duration = try? await asset.load(.duration), duration.seconds.isFinite {
+                    guard !Task.isCancelled else { return }
                     model.reportVideoDuration(milliseconds: Int64(duration.seconds * 1000))
                 }
             }
@@ -173,17 +194,26 @@ struct StoryVideoStage: View {
     /// An `AVPlayerLayer` without playback controls: the story's bar and gestures are the controls.
     struct StoryPlayerLayer: UIViewRepresentable {
         let player: AVPlayer?
+        var onFirstFrame: @MainActor @Sendable (Bool) -> Void = { _ in }
 
         func makeUIView(context _: Context) -> PlayerView {
-            PlayerView()
+            let view = PlayerView()
+            view.playerLayer.videoGravity = .resizeAspect
+            view.readiness = view.playerLayer.observe(\.isReadyForDisplay, options: [.new]) { _, change in
+                guard let ready = change.newValue else { return }
+                Task { @MainActor in onFirstFrame(ready) }
+            }
+            return view
         }
 
         func updateUIView(_ view: PlayerView, context _: Context) {
-            view.playerLayer.player = player
-            view.playerLayer.videoGravity = .resizeAspect
+            if view.playerLayer.player !== player {
+                view.playerLayer.player = player
+            }
         }
 
         final class PlayerView: UIView {
+            var readiness: NSKeyValueObservation?
             override static var layerClass: AnyClass {
                 AVPlayerLayer.self
             }
@@ -200,6 +230,7 @@ struct StoryVideoStage: View {
     /// An `AVPlayerLayer` without playback controls (macOS hosts it for `swift test`).
     struct StoryPlayerLayer: NSViewRepresentable {
         let player: AVPlayer?
+        var onFirstFrame: @MainActor @Sendable (Bool) -> Void = { _ in }
 
         func makeNSView(context _: Context) -> NSView {
             let view = NSView()
