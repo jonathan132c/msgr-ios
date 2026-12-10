@@ -22,6 +22,7 @@
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(MsgrPressStyle(paintsLabel: false))
+                        .buttonStyle(MsgrPressStyle())
                         .accessibilityIdentifier("camera-library-cancel")
                     }
                     .padding(.horizontal, CameraStyle.edgeInset)
