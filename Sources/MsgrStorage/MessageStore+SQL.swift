@@ -6,7 +6,7 @@ import MsgrCore
 extension MessageStore {
     // MARK: - Apply
 
-    static func apply(
+    static func applyIncoming(
         _ content: IncomingContent,
         from source: EnvelopeSource,
         db: Database

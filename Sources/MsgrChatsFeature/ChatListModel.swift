@@ -82,6 +82,7 @@ public final class ChatListModel {
     @ObservationIgnored private let contactDiscovery: (any ContactDiscovering)?
     @ObservationIgnored private let openSystemSettings: @MainActor () -> Void
     @ObservationIgnored let groupCreator: (any GroupCreating)?
+    @ObservationIgnored let removal: ChatRemoval?
     /// Who is typing where (MSGR-22.4-IOS; nil: no row ever shows typing), its observation, the latest entries and
     /// typers the rows are built from (ChatListModel+Typing.swift).
     @ObservationIgnored let typing: (any ChatListTypingObserving)?
@@ -114,9 +115,11 @@ public final class ChatListModel {
         contactDiscovery: (any ContactDiscovering)? = nil,
         openSystemSettings: @escaping @MainActor () -> Void = {},
         groupCreator: (any GroupCreating)? = nil,
-        typing: (any ChatListTypingObserving)? = nil
+        typing: (any ChatListTypingObserving)? = nil,
+        removal: ChatRemoval? = nil
     ) {
         self.typing = typing
+        self.removal = removal
         self.makeStore = makeStore
         self.now = now
         self.calendar = calendar
@@ -179,19 +182,6 @@ public final class ChatListModel {
     /// Selects a chip.
     public func select(_ filter: ChatFilter) {
         self.filter = filter
-    }
-
-    /// Creates a folder (New folder sheet). Throws `.invalidFolderName` / `.folderNameTaken` for the sheet to show.
-    @discardableResult
-    public func createFolder(name: String) throws(MsgrStorageError) -> ChatFolder {
-        try requireStore().createFolder(name: name, createdAt: now())
-    }
-
-    /// Renames a folder (the Chat folders screen's Edit <name>, MSGR-4.18-IOS). Conversations are filed by the folder's
-    /// id, so every one filed under it follows. Throws `.invalidFolderName` / `.folderNameTaken` for the sheet to show.
-    @discardableResult
-    public func renameFolder(id: String, to name: String) throws(MsgrStorageError) -> ChatFolder {
-        try requireStore().renameFolder(id: id, to: name)
     }
 
     /// Moves the user folders at `source` (offsets into `folders`, as SwiftUI's `onMove` reports them) to before
@@ -366,5 +356,20 @@ public final class ChatListModel {
     private func requireStore() throws(MsgrStorageError) -> ConversationStore {
         guard let store = resolveStore() else { throw .couldNotOpenDatabase }
         return store
+    }
+}
+
+public extension ChatListModel {
+    /// Creates a folder (New folder sheet). Throws `.invalidFolderName` / `.folderNameTaken` for the sheet to show.
+    @discardableResult
+    func createFolder(name: String) throws(MsgrStorageError) -> ChatFolder {
+        try requireStore().createFolder(name: name, createdAt: now())
+    }
+
+    /// Renames a folder (the Chat folders screen's Edit <name>, MSGR-4.18-IOS). Conversations are filed by the folder's
+    /// id, so every one filed under it follows. Throws `.invalidFolderName` / `.folderNameTaken` for the sheet to show.
+    @discardableResult
+    func renameFolder(id: String, to name: String) throws(MsgrStorageError) -> ChatFolder {
+        try requireStore().renameFolder(id: id, to: name)
     }
 }

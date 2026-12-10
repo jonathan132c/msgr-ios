@@ -36,6 +36,9 @@ public struct ChatListView: View {
 
     @State private var showsNewMessage = false
     @State private var showsNewFolder = false
+    @State private var removing: ChatRemovalRequest?
+    @State private var removalFailed = false
+    @State private var removalInProgress = false
     /// The user folder whose options menu is open (MSGR-4.16-IOS), or nil.
     @State var menuFolderID: String?
     /// Whether the pending delete was raised from the chip menu, so only that one shows its sheet here.
@@ -80,6 +83,24 @@ public struct ChatListView: View {
         .overlay(alignment: .bottom) { undoToast }
         .overlayPreferenceValue(FolderChipAnchors.self) { anchors in folderMenu(anchors) }
         .overlay { deleteSheet }
+        .alert(
+            removing?.title ?? "", isPresented: Binding(
+                get: { removing != nil },
+                set: {
+                    if !$0 {
+                        removing = nil
+                    }
+                }
+            ), presenting: removing
+        ) { request in
+            Button("Cancel", role: .cancel) {}
+            Button(request.action, role: .destructive) { remove(request) }
+        } message: { request in
+            Text(request.message)
+        }
+        .alert("Couldn’t remove the conversation", isPresented: $removalFailed) {
+            Button("OK", role: .cancel) {}
+        }
         .sensoryFeedback(.impact, trigger: menuFolderID) { _, opened in opened != nil }
         .onChange(of: model?.folders) { _, folders in
             if let id = menuFolderID, folders?.contains(where: { $0.id == id }) != true {
@@ -226,37 +247,6 @@ public struct ChatListView: View {
         model?.filter ?? .all
     }
 
-    // MARK: List
-
-    private var list: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                if let model, model.showsRequestRow {
-                    MessageRequestRow(count: model.requestCount, action: onOpenRequests)
-                        .padding(.horizontal, ChatListStyle.requestRowInset)
-                        .padding(.bottom, ChatListStyle.requestRowBottomSpacing)
-                }
-                ForEach(model?.rows ?? []) { row in
-                    ConversationRowView(row: row, folders: model?.folders ?? []) {
-                        onOpen(row.id)
-                    } onAssign: { folderID in
-                        try? model?.assign(row.id, to: folderID)
-                    }
-                }
-                if model?.phase == .failed {
-                    Text("Chats could not be loaded.")
-                        .font(ChatListStyle.captionFont)
-                        .foregroundStyle(ChatListStyle.errorText)
-                        .padding(ChatListStyle.screenPadding)
-                        .accessibilityIdentifier("chats-load-failed")
-                }
-            }
-            // Clear the floating button so it never covers the last row's text.
-            .padding(.bottom, ChatListStyle.fabSize + ChatListStyle.fabBottomInset)
-        }
-        .scrollDismissesKeyboard(.immediately)
-    }
-
     // MARK: New message
 
     private var newMessageButton: some View {
@@ -297,6 +287,62 @@ struct HeaderIcon: View {
                 in: RoundedRectangle(cornerRadius: ChatListStyle.headerButtonCornerRadius, style: .continuous)
             )
             .contentShape(Rectangle())
+    }
+}
+
+extension ChatListView {
+    // MARK: List
+
+    private var list: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                if let model, model.showsRequestRow {
+                    MessageRequestRow(count: model.requestCount, action: onOpenRequests)
+                        .padding(.horizontal, ChatListStyle.requestRowInset)
+                        .padding(.bottom, ChatListStyle.requestRowBottomSpacing)
+                }
+                ForEach(model?.rows ?? []) { row in
+                    let removalAvailable = !removalInProgress && model?.removal != nil
+                    let canDelete = removalAvailable && !row.isGroup && !row.isNoteToSelf
+                    ConversationRowView(
+                        row: row, folders: model?.folders ?? [], onOpen: { onOpen(row.id) },
+                        onAssign: { try? model?.assign(row.id, to: $0) },
+                        onDelete: canDelete ? {
+                            removing = ChatRemovalRequest(row: row, disband: false)
+                        } : nil,
+                        disband: removalAvailable ? {
+                            removing = ChatRemovalRequest(row: row, disband: true)
+                        } : nil,
+                        canDisband: {
+                            !row.isNoteToSelf && (!row.isGroup || model?.removal?.canDisbandGroup(row.id) == true)
+                        }
+                    )
+                }
+                if model?.phase == .failed {
+                    Text("Chats could not be loaded.")
+                        .font(ChatListStyle.captionFont)
+                        .foregroundStyle(ChatListStyle.errorText)
+                        .padding(ChatListStyle.screenPadding)
+                        .accessibilityIdentifier("chats-load-failed")
+                }
+            }
+            // Clear the floating button so it never covers the last row's text.
+            .padding(.bottom, ChatListStyle.fabSize + ChatListStyle.fabBottomInset)
+        }
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+    private func remove(_ request: ChatRemovalRequest) {
+        guard !removalInProgress, let service = model?.removal else { return }
+        removalInProgress = true
+        Task {
+            defer { removalInProgress = false }
+            do {
+                try await service.perform(request.row.id, request.disband, request.row.isGroup)
+            } catch {
+                removalFailed = true
+            }
+        }
     }
 }
 

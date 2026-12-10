@@ -69,9 +69,9 @@ final class MsgrMigrationContactNamesTests: XCTestCase {
         // MSGR-23.17-IOS's v24_own_stories follows it.
         // MSGR-19.5-IOS's v25_reaction_notifications follows that.
         // MSGR-29.2-IOS's chat background migrations follow that.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v34_own_story_videos")
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v35_direct_disbands")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(26)),
+            Array(MsgrMigrations.identifiers.suffix(27)),
             [
                 "v15_folder_index", "v16_profile_versions", "v16_account_state", "v16_contact_names", "v17_onboarding",
                 "v18_extension_notified", "v19_muted", "v19_backup_last_success", "v20_nicknames",
@@ -85,6 +85,7 @@ final class MsgrMigrationContactNamesTests: XCTestCase {
                 "v32_group_avatar",
                 "v33_group_wipe",
                 "v34_own_story_videos",
+                "v35_direct_disbands",
             ]
         )
     }

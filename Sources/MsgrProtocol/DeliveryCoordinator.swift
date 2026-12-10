@@ -59,6 +59,7 @@ public actor DeliveryCoordinator {
     let clock: PreKeyClock
     private let makeSocket: SocketFactory
     private let sleep: UploadBackoff.Sleeper
+    private let beforeDrain: @Sendable () async -> Void
     private let afterDrain: @Sendable () async -> Void
     private let onNewText: @Sendable (String) async -> Void
     private let onReaction: @Sendable (ReactionNotice) async -> Void
@@ -94,6 +95,7 @@ public actor DeliveryCoordinator {
         makeSocket: @escaping SocketFactory = { _ in nil },
         sleep: @escaping UploadBackoff.Sleeper = UploadBackoff.taskSleep,
         clock: PreKeyClock = .system,
+        beforeDrain: @escaping @Sendable () async -> Void = {},
         afterDrain: @escaping @Sendable () async -> Void = {},
         onNewText: @escaping @Sendable (String) async -> Void = { _ in },
         onReplaced: @escaping @Sendable () async -> Void = {},
@@ -115,6 +117,7 @@ public actor DeliveryCoordinator {
         self.makeSocket = makeSocket
         self.sleep = sleep
         self.clock = clock
+        self.beforeDrain = beforeDrain
         self.afterDrain = afterDrain
         self.onNewText = onNewText
         self.onReplaced = onReplaced
@@ -164,6 +167,9 @@ public actor DeliveryCoordinator {
         graceGeneration = UUID()
         grace?.cancel()
         grace = nil
+        if connected {
+            await beforeDrain()
+        }
         await connect()
     }
 
@@ -255,6 +261,9 @@ public actor DeliveryCoordinator {
     }
 
     private func runDrain() async -> Result<DrainResult, DeliveryFailure> {
+        if drainDeadline == nil {
+            await beforeDrain()
+        }
         var newTexts: [String] = []
         var deferredAny = false
         var unannounced = false

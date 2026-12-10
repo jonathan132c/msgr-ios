@@ -79,6 +79,27 @@ final class MessageStoreDeletionFileTests: XCTestCase {
         return StoredIncoming(message: messageID, conversation: conversationID, file: file)
     }
 
+    func testDirectDisbandRemovesHistoryAndFilesThroughCutoffAndIgnoresOldMail() throws {
+        let old = try storedIncoming(fileID: "older", timestamp: 5)
+        let newer = try storedIncoming(fileID: "newer", timestamp: 15)
+        let store = try XCTUnwrap(store)
+
+        XCTAssertEqual(try store.applyDirectDisband(peer: Self.peer, cutoff: 10), [old.message])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.file.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: newer.file.path))
+        XCTAssertEqual(try store.snapshot(conversationID: newer.conversation).messages.map(\.id), [newer.message])
+        XCTAssertEqual(try store.applyDirectDisband(peer: Self.peer, cutoff: 10), [])
+
+        let outcome = try store.apply(
+            .text(timestamp: 8, body: "queued before disband", quote: nil, profileKey: nil, expireTimerSeconds: nil),
+            guid: "late-mail", sourceAci: Self.peer, sourceDeviceId: 1, receivedAt: 20
+        )
+        XCTAssertEqual(outcome, .ignored)
+        XCTAssertEqual(try store.snapshot(conversationID: newer.conversation).messages.map(\.id), [newer.message])
+        XCTAssertEqual(try store.applyDirectDisband(peer: Self.peer, cutoff: 20), [newer.message])
+        XCTAssertThrowsError(try store.recipientAci(conversationID: newer.conversation))
+    }
+
     func testDeleteForMeRemovesTheStoredAttachmentFile() throws {
         let fileID = "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d"
         let stored = try storedIncoming(fileID: fileID, timestamp: 5)

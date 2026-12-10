@@ -145,7 +145,7 @@ final class GroupInfoUITests: XCTestCase {
         disband.tap()
         let alert = app.alerts["Disband Tenants Union?"]
         XCTAssertTrue(alert.waitForExistence(timeout: UIWait.standard), "no Disband confirmation")
-        alert.buttons["Disband"].tap()
+        alert.buttons.matching(identifier: "msgr-alert-disband-group").firstMatch.tap()
 
         XCTAssertTrue(
             app.buttons["chat-row-tenants-union-group"].waitForExistence(timeout: UIWait.standard),
@@ -177,7 +177,7 @@ final class GroupInfoUITests: XCTestCase {
         disband.tap()
         let alert = app.alerts["Disband Tenants Union?"]
         XCTAssertTrue(alert.waitForExistence(timeout: UIWait.standard), "no Disband confirmation")
-        alert.buttons["Disband"].tap()
+        alert.buttons.matching(identifier: "msgr-alert-disband-group").firstMatch.tap()
         let progress = Self.element("group-disband-progress", in: app)
         XCTAssertTrue(progress.waitForExistence(timeout: UIWait.standard), "the disband never showed progress")
 
@@ -189,10 +189,13 @@ final class GroupInfoUITests: XCTestCase {
         XCTAssertTrue(Self.element("group-name", in: app).exists, "Back left Group info mid-disband")
 
         XCTAssertTrue(
-            app.buttons["chat-row-tenants-union-group"].waitForExistence(timeout: hold + UIWait.standard),
+            Self.element("group-name", in: app).waitForNonExistence(timeout: hold + UIWait.standard),
+            "Group info is still on screen"
+        )
+        XCTAssertTrue(
+            app.buttons["chat-row-tenants-union-group"].waitForExistence(timeout: UIWait.standard),
             "the finished disband did not return to the chat list"
         )
-        XCTAssertFalse(Self.element("group-name", in: app).exists, "Group info is still on screen")
     }
 
     @MainActor

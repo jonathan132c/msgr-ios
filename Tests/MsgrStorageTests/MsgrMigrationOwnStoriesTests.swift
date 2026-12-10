@@ -22,9 +22,9 @@ final class MsgrMigrationOwnStoriesTests: XCTestCase {
     func testItFollowsEveryShippedMigration() {
         // MSGR-19.5-IOS's v25_reaction_notifications follows it.
         // MSGR-29.2-IOS's chat background migrations follow that.
-        XCTAssertEqual(MsgrMigrations.identifiers.last, "v34_own_story_videos")
+        XCTAssertEqual(MsgrMigrations.identifiers.last, "v35_direct_disbands")
         XCTAssertEqual(
-            Array(MsgrMigrations.identifiers.suffix(12)),
+            Array(MsgrMigrations.identifiers.suffix(13)),
             [
                 "v21_notification_lookup", "v24_own_stories", "v25_reaction_notifications", "v26_chat_background",
                 "v27_chat_background_revision",
@@ -35,6 +35,7 @@ final class MsgrMigrationOwnStoriesTests: XCTestCase {
                 "v32_group_avatar",
                 "v33_group_wipe",
                 "v34_own_story_videos",
+                "v35_direct_disbands",
             ]
         )
     }

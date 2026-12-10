@@ -235,16 +235,17 @@ public extension ConversationStore {
     /// limit (the per-id `IN (...)` list of `MessageStore.localFiles(of:db:)` did). Runs in the caller's transaction.
     internal static func localFiles(
         conversationID: String,
-        db: Database
+        db: Database,
+        through cutoff: Int64 = Int64.max
     ) throws -> [(messageID: String, fileIDs: [String])] {
         let rows = try Row.fetchAll(
             db,
             sql: """
             SELECT a.message_id, a.local_file FROM attachments a JOIN messages m ON m.id = a.message_id
-            WHERE m.conversation_id = ? AND a.local_file IS NOT NULL
+            WHERE m.conversation_id = ? AND m.timestamp <= ? AND a.local_file IS NOT NULL
             ORDER BY m.rowid, a.position
             """,
-            arguments: [conversationID]
+            arguments: [conversationID, cutoff]
         )
         var files: [(messageID: String, fileIDs: [String])] = []
         for row in rows {
