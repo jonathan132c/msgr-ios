@@ -82,7 +82,7 @@ struct ShellDestinations {
     }
 
     /// `tab`'s screen over the shared state's navigation paths.
-    func screen(_ tab: MsgrTab, state: ShellState) -> some View {
+    func screen(_ tab: MsgrTab, state: ShellState, showsConversationInDetail: Bool = false) -> some View {
         @Bindable var state = state
         return tab.screen(
             chatList: chatList,
@@ -100,6 +100,7 @@ struct ShellDestinations {
             cameraQR: cameraQR,
             // MSGR-25.1-IOS: the Settings tab's Appearance control drives the one app-wide model.
             appearance: AppearanceSettingModel.shared,
+            showsConversationInDetail: showsConversationInDetail,
             onConversationVisibility: state.conversationVisibility
         )
     }

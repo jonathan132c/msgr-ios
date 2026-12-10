@@ -4,8 +4,8 @@ import SwiftUI
 /// The REGULAR layout of `AdaptiveShellView` (MSGR-32.1-IOS, design/msgr/iPadMain.dc.html, the "Chats split view"
 /// artboard): three columns — the 248 pt sidebar listing the profile row and the same destinations the compact tab bar
 /// shows (`ShellDestinations.visibleTabs`), the 340 pt content column showing the selected destination's existing
-/// screen (each keeps its own NavigationStack), and the detail column, an empty placeholder (MSGR-32.3-IOS fills
-/// Chats, MSGR-32.7-IOS Settings). The Hide sidebar / Show sidebar button (44 pt) collapses it to the two-column
+/// screen (each keeps its own NavigationStack), and the detail column, which hosts the selected conversation.
+/// The Hide sidebar / Show sidebar button (44 pt) collapses it to the two-column
 /// layout and back.
 ///
 /// The columns are laid out directly, not by a NavigationSplitView: UIKit holds a split view's primary column at
@@ -28,21 +28,44 @@ struct SplitShellView: View {
                     .frame(width: SidebarStyle.width)
                     .transition(.move(edge: .leading))
             }
-            destinations.screen(state.selection, state: state)
+            destinations.screen(state.selection, state: state, showsConversationInDetail: true)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     SidebarToggleBar(state: state)
                 }
                 .frame(width: SidebarStyle.contentColumnWidth)
                 .overlay(alignment: .trailing) { ColumnBorder() }
-            SidebarStyle.columnBackground
-                .ignoresSafeArea()
+            detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityIdentifier("split-detail-placeholder")
+                .background(SidebarStyle.columnBackground.ignoresSafeArea())
         }
         .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
         #if DEBUG
             .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
         #endif
+    }
+
+    @ViewBuilder private var detail: some View {
+        if state.selection == .chats {
+            if case let .conversation(id) = state.chatPath.last, let makeConversation = destinations.makeConversation {
+                NavigationStack {
+                    ConversationScreen(
+                        conversationID: id,
+                        makeModel: makeConversation,
+                        onBack: {
+                            if state.chatPath.last == .conversation(id) {
+                                state.chatPath.removeLast()
+                            }
+                        },
+                        onVisibility: state.conversationVisibility
+                    )
+                }
+                .id(id)
+            } else {
+                Text("Select or start a new conversation")
+                    .foregroundStyle(MsgrColor.muted)
+                    .accessibilityIdentifier("split-detail-placeholder")
+            }
+        }
     }
 }
 

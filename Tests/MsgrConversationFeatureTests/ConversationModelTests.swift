@@ -96,6 +96,14 @@ final class ConversationModelTests: XCTestCase {
         XCTAssertFalse(model.canSend)
     }
 
+    func testAnOpenDisbandedConversationClearsItsRows() async throws {
+        let model = try await started()
+        let messages = try XCTUnwrap(messages)
+        _ = try messages.applyDirectDisband(peer: ConversationFixture.peerAci, cutoff: Int64.max)
+        await waitUntil("the removal reaches the open conversation") { model.conversationRemoved }
+        XCTAssertTrue(model.rows.isEmpty)
+    }
+
     func testABackgroundWriteReRendersTheList() async throws {
         let model = try await started()
         let messages = try XCTUnwrap(messages)

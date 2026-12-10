@@ -46,6 +46,7 @@ public final class ConversationModel {
 
     public let conversationID: String
     public private(set) var phase: Phase = .loading
+    public private(set) var conversationRemoved = false
     public private(set) var header = ConversationHeaderContent(
         name: "",
         initials: "",
@@ -230,43 +231,6 @@ public final class ConversationModel {
 
     // MARK: - Lifecycle
 
-    /// Opens the store and starts observing the conversation, and asks the shell to refresh a stale peer profile
-    /// (MSGR-2.9-IOS; the title then arrives through the same observation). Idempotent while an observation runs.
-    public func start() {
-        guard observation == nil else { return }
-        chatBackgroundChanges.attach(self)
-        // MSGR-21.2-IOS: the first snapshot of an observation is an opening, never an arrival.
-        resetMotion()
-        let store: MessageStore
-        do {
-            store = try makeStore()
-        } catch {
-            phase = .failed
-            return
-        }
-        self.store = store
-        restoreDraftIfNeeded(from: store)
-        let messaging = messaging
-        let conversationID = conversationID
-        Task { await messaging.conversationOpened(conversationID: conversationID) }
-        let stream = store.conversation(conversationID)
-        fetchPendingAttachments()
-        refreshLinkPreviewsEnabled()
-        startSharedTyping()
-        observation = Task { [weak self] in
-            do {
-                for try await snapshot in stream {
-                    guard !Task.isCancelled, let self else { return }
-                    apply(snapshot)
-                }
-            } catch {
-                guard !Task.isCancelled, let self else { return }
-                phase = .failed
-                observation = nil
-            }
-        }
-    }
-
     /// Stops observing and every pending timer (the screen went away, e.g. behind the app lock), closes the viewer and
     /// keeps the unsent draft (MSGR-4.26-IOS).
     public func stop() {
@@ -385,5 +349,48 @@ public final class ConversationModel {
         recordEntrances(previous: previousRows, typingBefore: typingBefore)
         reportViewedIfNeeded()
         loadRosterIfNeeded()
+    }
+}
+
+public extension ConversationModel {
+    /// Opens the store and starts observing the conversation, and asks the shell to refresh a stale peer profile
+    /// (MSGR-2.9-IOS; the title then arrives through the same observation). Idempotent while an observation runs.
+    func start() {
+        guard observation == nil else { return }
+        chatBackgroundChanges.attach(self)
+        // MSGR-21.2-IOS: the first snapshot of an observation is an opening, never an arrival.
+        resetMotion()
+        let store: MessageStore
+        do {
+            store = try makeStore()
+        } catch {
+            phase = .failed
+            return
+        }
+        self.store = store
+        restoreDraftIfNeeded(from: store)
+        let messaging = messaging
+        let conversationID = conversationID
+        Task { await messaging.conversationOpened(conversationID: conversationID) }
+        let stream = store.conversation(conversationID)
+        fetchPendingAttachments()
+        refreshLinkPreviewsEnabled()
+        startSharedTyping()
+        observation = Task { [weak self] in
+            do {
+                for try await snapshot in stream {
+                    guard !Task.isCancelled, let self else { return }
+                    apply(snapshot)
+                }
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                phase = .failed
+                observation = nil
+                if error as? MsgrStorageError == .conversationNotFound {
+                    rows = []
+                    conversationRemoved = true
+                }
+            }
+        }
     }
 }
