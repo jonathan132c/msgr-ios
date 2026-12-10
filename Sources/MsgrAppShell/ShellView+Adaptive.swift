@@ -75,6 +75,10 @@ struct ShellDestinations {
     var stories: StoriesModel?
     /// The camera's QR actions (MSGR-31.12-IOS, `AppEnvironment.makeCameraQR`); nil opens nothing from a chip.
     var cameraQR: CameraQRActions?
+    /// The account behaviour the sidebar's linked-device footer follows (MSGR-32.12-IOS). nil — the app, always —
+    /// means this device's own `AccountMode.current`, so `AccountMode.swift` stays the one place the idiom is read; a
+    /// hosted test injects `.pad` or `.phone` here instead of a launch argument.
+    var accountMode: AccountMode?
 
     /// The destinations in the design's order; Stories only while Privacy's Stories switch is on (MSGR-23.3-IOS).
     var visibleTabs: [MsgrTab] {

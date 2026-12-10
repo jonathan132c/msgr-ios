@@ -67,7 +67,7 @@ struct CameraMediaSendStatus: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityHint("Dismisses the notice")
             }
         }

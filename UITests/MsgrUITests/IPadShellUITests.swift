@@ -82,7 +82,8 @@ final class IPadShellUITests: XCTestCase {
         XCTAssertTrue(chat.waitForExistence(timeout: UIWait.standard))
 
         chat.tap()
-        XCTAssertTrue(app.buttons["conversation-back"].waitForExistence(timeout: UIWait.standard))
+        // MSGR-32.12-IOS: the conversation column has no Back button; the column itself is the signal.
+        XCTAssertTrue(element(in: app, "split-conversation-column").waitForExistence(timeout: UIWait.standard))
         XCTAssertTrue(chat.isHittable, "the chat list stays in its own column")
         XCTAssertFalse(prompt.exists)
 

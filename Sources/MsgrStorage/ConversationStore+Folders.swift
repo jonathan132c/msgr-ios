@@ -50,6 +50,21 @@ extension ConversationStore {
         try Row.fetchAll(db, sql: "SELECT \(folderColumnsSQL) FROM folders f ORDER BY f.position, f.id").map(folder)
     }
 
+    /// The sidebar's All chats and Unread counts (MSGR-32.12-IOS): over exactly the conversations the UNFILTERED chat
+    /// list shows — `request_state = 'accepted'`, so a message request (filed under a folder or not) is never counted
+    /// and Note to Self is — with Unread meaning `unread_count > 0`, the list's own unread filter. A blocked
+    /// conversation follows the list's rule too: it is listed (and so counted) while accepted.
+    static func fetchListCounts(_ db: Database) throws -> (all: Int, unread: Int) {
+        let row = try Row.fetchOne(
+            db,
+            sql: """
+            SELECT count(*) AS total, COALESCE(SUM(CASE WHEN unread_count > 0 THEN 1 ELSE 0 END), 0) AS unread
+            FROM conversations WHERE request_state = 'accepted'
+            """
+        )
+        return (all: row?["total"] ?? 0, unread: row?["unread"] ?? 0)
+    }
+
     /// A folder from a row selected with `folderColumnsSQL`.
     static func folder(_ row: Row) -> ChatFolder {
         ChatFolder(id: row["id"], name: row["name"], position: row["position"], chatCount: row["chat_count"])

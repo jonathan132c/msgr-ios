@@ -201,4 +201,11 @@ final class ChatRowPresenterTests: XCTestCase {
         XCTAssertEqual(ChatRowPresenter.requestTitle(count: 3), "3 message requests")
         XCTAssertEqual(ChatRowPresenter.requestSubtitle, "Accept, block or report before they see anything")
     }
+
+    /// MSGR-32.12-IOS: the iPad column's banner reads the artboard's shorter line; the compact list's stays as it was.
+    func testTheIPadBannerSubtitleIsTheArtboardsAndTheCompactOneIsUnchanged() {
+        XCTAssertEqual(ChatRowPresenter.requestBannerSubtitle, "Accept, block or report first")
+        XCTAssertEqual(ChatRowPresenter.requestSubtitle, "Accept, block or report before they see anything")
+        XCTAssertNotEqual(ChatRowPresenter.requestBannerSubtitle, ChatRowPresenter.requestSubtitle)
+    }
 }

@@ -6,8 +6,9 @@ import SwiftUI
 ///
 /// The artboard's sidebar: 248 pt wide on `--surface-2` with a 1 pt `--raised` trailing border and 8 / 12 / 20 / 12
 /// padding; the profile row ("You" / "Profile and username", a 40 pt accent-fade tile); a 10 pt gap; then one 44 pt
-/// row per destination, the selected one filled with `--surface` in the 600 weight. Its Folders list belongs to
-/// MSGR-32.3-IOS; the bottom-pinned linked-device footer (MSGR-32.2-IOS) is drawn on an iPad only.
+/// row per destination, the selected one filled with `--surface` in the 600 weight. Its Folders section is
+/// `SidebarStyle+Folders` (MSGR-32.12-IOS); the bottom-pinned linked-device footer (MSGR-32.2-IOS) is drawn on an
+/// iPad only.
 enum SidebarStyle {
     static let width = MsgrMetric.sidebarWidth
     static let padding = EdgeInsets(

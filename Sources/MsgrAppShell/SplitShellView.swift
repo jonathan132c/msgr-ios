@@ -1,12 +1,14 @@
+import MsgrChatsFeature
 import MsgrDesign
 import SwiftUI
 
 /// The REGULAR layout of `AdaptiveShellView` (MSGR-32.1-IOS, design/msgr/iPadMain.dc.html, the "Chats split view"
-/// artboard): three columns — the 248 pt sidebar listing the profile row and the same destinations the compact tab bar
-/// shows (`ShellDestinations.visibleTabs`), the 340 pt content column showing the selected destination's existing
-/// screen (each keeps its own NavigationStack), and the detail column, which hosts the selected conversation.
-/// The Hide sidebar / Show sidebar button (44 pt) collapses it to the two-column
-/// layout and back.
+/// artboard): three columns — the 248 pt sidebar listing the profile row, the same destinations the compact tab bar
+/// shows (`ShellDestinations.visibleTabs`) and, with a chat list, the Folders section (MSGR-32.12-IOS); the 340 pt
+/// content column; and the detail column. On Chats the content column is the chat list column and the detail column is
+/// the open conversation (`SplitShellView+Chats`, MSGR-32.12-IOS); every other destination shows its existing screen in
+/// the content column beside an empty placeholder (MSGR-32.7-IOS fills Settings). The Hide sidebar / Show sidebar
+/// button (44 pt) collapses the sidebar to the two-column layout and back.
 ///
 /// The columns are laid out directly, not by a NavigationSplitView: UIKit holds a split view's primary column at
 /// 320 pt whatever `navigationSplitViewColumnWidth` asks (AdaptiveShellTests measured it), and on iPadOS 26 it floats
@@ -15,7 +17,8 @@ import SwiftUI
 ///
 /// It reads and writes only the shared `ShellState`, so flipping to compact and back keeps the destination, the open
 /// conversation and its draft. Every visual value goes through `SidebarStyle`; every row and button is at least 44 pt,
-/// presses through `MsgrPressStyle` and carries a stable `sidebar-*` identifier.
+/// presses through `MsgrPressStyle` and carries a stable `sidebar-*` identifier. The New folder row and the New message
+/// button present their sheets from here (`ShellState.chatsSheet`).
 struct SplitShellView: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
@@ -28,49 +31,37 @@ struct SplitShellView: View {
                     .frame(width: SidebarStyle.width)
                     .transition(.move(edge: .leading))
             }
-            destinations.screen(state.selection, state: state, showsConversationInDetail: true)
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    SidebarToggleBar(state: state)
-                }
-                .frame(width: SidebarStyle.contentColumnWidth)
-                .overlay(alignment: .trailing) { ColumnBorder() }
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(SidebarStyle.columnBackground.ignoresSafeArea())
-        }
-        .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
-        #if DEBUG
-            .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
-        #endif
-    }
-
-    @ViewBuilder private var detail: some View {
-        if state.selection == .chats {
-            if case let .conversation(id) = state.chatPath.last, let makeConversation = destinations.makeConversation {
-                NavigationStack {
-                    ConversationScreen(
-                        conversationID: id,
-                        makeModel: makeConversation,
-                        onBack: {
-                            if state.chatPath.last == .conversation(id) {
-                                state.chatPath.removeLast()
-                            }
-                        },
-                        onVisibility: state.conversationVisibility
-                    )
-                }
-                .id(id)
+            if state.selection == .chats {
+                SplitChatsColumns(state: state, destinations: destinations)
             } else {
-                Text("Select or start a new conversation")
-                    .foregroundStyle(MsgrColor.muted)
+                destinations.screen(state.selection, state: state)
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        SidebarToggleBar(state: state)
+                    }
+                    .frame(width: SidebarStyle.contentColumnWidth)
+                    .overlay(alignment: .trailing) { ColumnBorder() }
+                SidebarStyle.columnBackground
+                    .ignoresSafeArea()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("split-detail-placeholder")
             }
         }
+        .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
+        .sheet(item: $state.chatsSheet) { sheet in
+            ChatListSheetView(sheet: sheet, model: destinations.chatList) { conversationID in
+                state.chatsSheet = nil
+                state.selectConversation(conversationID)
+            }
+        }
+        #if DEBUG
+        .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
+        #endif
     }
 }
 
-/// The sidebar column: the profile row, a gap, then one row per visible destination (the artboard's `aside`).
-private struct ShellSidebar: View {
+/// The sidebar column: the profile row, a gap, one row per visible destination (the artboard's `aside`), then the
+/// Folders section and the bottom-pinned linked-device footer.
+struct ShellSidebar: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
 
@@ -82,8 +73,16 @@ private struct ShellSidebar: View {
             ForEach(destinations.visibleTabs) { tab in
                 destinationRow(tab)
             }
+            // MSGR-32.12-IOS: scrolls on its own, so the footer below stays pinned however many folders there are.
+            if let chatList = destinations.chatList {
+                ScrollView {
+                    SidebarFoldersSection(state: state, chatList: chatList)
+                }
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+            }
             Spacer(minLength: 0)
-            if SidebarStyle.showsLinkedFooter(for: AccountMode.current) {
+            if SidebarStyle.showsLinkedFooter(for: destinations.accountMode ?? AccountMode.current) {
                 linkedFooter
             }
         }
@@ -93,6 +92,7 @@ private struct ShellSidebar: View {
         .overlay(alignment: .trailing) { ColumnBorder() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sidebar")
+        .msgrTestFrame("sidebar")
         #if DEBUG
             .onGeometryChange(for: CGRect.self) { geometry in
                 geometry.frame(in: .global)
@@ -158,6 +158,7 @@ private struct ShellSidebar: View {
             .contentShape(Rectangle())
             // The Label carries the identifier itself (the TabBarIdentifiers lesson: SwiftUI can re-stamp a wrapper).
             .accessibilityIdentifier(tab.sidebarIdentifier)
+            .msgrTestFrame(tab.sidebarIdentifier)
             #if DEBUG
                 .onGeometryChange(for: CGRect.self) { geometry in
                     geometry.frame(in: .global)
@@ -187,6 +188,7 @@ private struct ShellSidebar: View {
         .padding(.horizontal, SidebarStyle.footerPadding)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("sidebar-linked-footer")
+        .msgrTestFrame("sidebar-linked-footer")
     }
 
     private func openProfile() {
@@ -197,7 +199,7 @@ private struct ShellSidebar: View {
 }
 
 /// A column's 1 pt `raised` trailing border (the artboard's `border-right: 1px solid var(--raised)`).
-private struct ColumnBorder: View {
+struct ColumnBorder: View {
     var body: some View {
         SidebarStyle.border
             .frame(width: SidebarStyle.borderWidth)
@@ -217,26 +219,37 @@ private struct SidebarRowLabelStyle: LabelStyle {
     }
 }
 
-/// The content column's top bar holding the Hide sidebar / Show sidebar button (the artboard's chat-list header row,
-/// whose first control it is). It stays while the sidebar is hidden, so the sidebar can always be shown again.
+/// The Hide sidebar / Show sidebar button (44 pt, `sidebar-toggle`): the first control of the artboard's chat list
+/// header row. The chat list column holds it in its header's leading slot (MSGR-32.12-IOS); every other destination
+/// shows it in `SidebarToggleBar`.
+struct SidebarToggleButton: View {
+    let state: ShellState
+
+    var body: some View {
+        Button(action: state.toggleSidebar) {
+            Image(systemName: SidebarStyle.toggleSymbol)
+                .resizable()
+                .scaledToFit()
+                .frame(width: SidebarStyle.toggleIconSize, height: SidebarStyle.toggleIconSize)
+                .foregroundStyle(SidebarStyle.toggleInk)
+                .frame(width: SidebarStyle.toggleSize, height: SidebarStyle.toggleSize)
+                .msgrPressFill(in: SidebarStyle.toggleShape, traceID: "sidebar-toggle")
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(MsgrPressStyle(paintsLabel: false))
+        .accessibilityLabel(state.sidebarToggleLabel)
+        .accessibilityIdentifier("sidebar-toggle")
+    }
+}
+
+/// The content column's top bar holding the toggle button, for the destinations other than Chats (whose header holds
+/// it). It stays while the sidebar is hidden, so the sidebar can always be shown again.
 private struct SidebarToggleBar: View {
     let state: ShellState
 
     var body: some View {
         HStack(spacing: 0) {
-            Button(action: state.toggleSidebar) {
-                Image(systemName: SidebarStyle.toggleSymbol)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: SidebarStyle.toggleIconSize, height: SidebarStyle.toggleIconSize)
-                    .foregroundStyle(SidebarStyle.toggleInk)
-                    .frame(width: SidebarStyle.toggleSize, height: SidebarStyle.toggleSize)
-                    .msgrPressFill(in: SidebarStyle.toggleShape, traceID: "sidebar-toggle")
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(MsgrPressStyle(paintsLabel: false))
-            .accessibilityLabel(state.sidebarToggleLabel)
-            .accessibilityIdentifier("sidebar-toggle")
+            SidebarToggleButton(state: state)
             Spacer(minLength: 0)
         }
         .padding(.leading, SidebarStyle.toggleBarLeading)

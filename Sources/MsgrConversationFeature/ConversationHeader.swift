@@ -27,9 +27,24 @@ struct ConversationHeader: View {
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// MSGR-32.12-IOS: `.screen` (the default) draws the header below; `.column` the iPad column's.
+    @Environment(\.conversationChrome) private var chrome
     @GestureState private var profilePressed = false
 
     var body: some View {
+        switch chrome.layout {
+        case .screen:
+            screenHeader
+        case .column:
+            ConversationColumnHeader(
+                content: content, onVerify: onVerify, onVoiceCall: onVoiceCall, onVideoCall: onVideoCall,
+                chatInfo: chrome.chatInfo
+            )
+        }
+    }
+
+    /// The compact screen's header, exactly as it was before the split view.
+    private var screenHeader: some View {
         HStack(spacing: ConversationStyle.headerGap) {
             HeaderButton(
                 systemName: "chevron.left",

@@ -1,3 +1,4 @@
+import MsgrChatsFeature
 import Observation
 import SwiftUI
 
@@ -18,6 +19,13 @@ import SwiftUI
 ///   store (`MessageStore.setDraft`, written by the screen's own `stop()`) stays the only persisted copy. A new screen
 ///   of the same conversation starts from the mirror (`ConversationModel.restoreSessionDraft`); a conversation that
 ///   leaves `chatPath` (Back, a share pass, a notification route) drops its entry, so the store is the truth again.
+/// - MSGR-32.12-IOS: the regular layout's Chats split view reads the SAME `chatPath` (ShellState+Split): its open
+///   conversation is the path's last `.conversation`, its chat list column's own stack is the other routes. Choosing
+///   another chat there replaces only the conversation, so the old one leaves the path and its mirrored draft is
+///   dropped here the same way — its screen's `stop()` has already written the truth to the store, which the next
+///   screen of that chat starts from. `chatInfoConversationID` is the chat whose info screen the column shows (the
+///   Chat info switch) and always names a conversation that is still open; `chatsSheet` is the New folder / New
+///   message sheet the split view presents.
 @MainActor @Observable
 final class ShellState {
     /// The selected destination (tab or sidebar row); Chats at launch.
@@ -31,6 +39,10 @@ final class ShellState {
     var settingsPath: [SettingsRoute] = []
     /// The regular layout's columns: `.all` shows the sidebar, `.doubleColumn` hides it (Hide sidebar).
     var columnVisibility: NavigationSplitViewVisibility = .all
+    /// The chat whose info screen the regular layout's conversation column shows, if any (MSGR-32.12-IOS).
+    var chatInfoConversationID: String?
+    /// The sheet the regular layout's Chats split view presents over the chat list column (MSGR-32.12-IOS).
+    var chatsSheet: ChatListSheet?
     /// The open conversation screens' composer text, by conversation id (see the type's invariants).
     private(set) var drafts: [String: String] = [:]
     private var appearances: [String: Int] = [:]
@@ -98,7 +110,7 @@ final class ShellState {
         drafts[conversationID]
     }
 
-    private func isOpenInPath(_ conversationID: String) -> Bool {
+    func isOpenInPath(_ conversationID: String) -> Bool {
         chatPath.contains(.conversation(conversationID))
     }
 
@@ -106,6 +118,10 @@ final class ShellState {
         let closed = drafts.keys.filter { !isOpenInPath($0) }
         for id in closed {
             drafts[id] = nil
+        }
+        // MSGR-32.12-IOS: a closed chat has no info screen.
+        if let info = chatInfoConversationID, !isOpenInPath(info) {
+            chatInfoConversationID = nil
         }
     }
 }
