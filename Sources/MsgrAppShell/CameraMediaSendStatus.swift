@@ -67,9 +67,6 @@ struct CameraMediaSendStatus: View {
                             .accessibilityHidden(true)
                     }
                 }
-                // Gate fix carried by MSGR-11.238-IOS: the fork point's `.plain` style fails
-                // `make press-style-check` (scripts/press_style_audit.py, MSGR-27.1-IOS), which every
-                // Button must pass; the shared press style is the only style that audit admits.
                 .buttonStyle(MsgrPressStyle(paintsLabel: false))
                 .accessibilityHint("Dismisses the notice")
             }
@@ -96,7 +93,8 @@ struct CameraMediaSendStatus: View {
         .foregroundStyle(MsgrColor.text)
         .padding(.horizontal)
         .frame(minHeight: MsgrMetric.minHitTarget)
-        .background(MsgrColor.surface, in: Capsule())
+        .msgrPressFill(MsgrColor.surface, in: Capsule())
+        .contentShape(Capsule())
         .overlay(Capsule().strokeBorder(MsgrColor.border))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("camera-media-send-status")

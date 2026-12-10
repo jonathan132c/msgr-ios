@@ -25,6 +25,7 @@
                         // failed `make press-style-check` (scripts/press_style_audit.py, MSGR-27.1-IOS);
                         // the shared press style is the only style that audit admits.
                         .buttonStyle(MsgrPressStyle(paintsLabel: false))
+                        .buttonStyle(MsgrPressStyle())
                         .accessibilityIdentifier("camera-library-cancel")
                     }
                     .padding(.horizontal, CameraStyle.edgeInset)
