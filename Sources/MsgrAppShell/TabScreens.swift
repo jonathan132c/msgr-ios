@@ -38,6 +38,7 @@ public struct ChatsView: View {
     private let onConversationVisibility: @MainActor (String, Bool) -> Void
     /// Owned by `MainTabView`, so a notification tap (MSGR-2.9-IOS `NotificationRoute`) can open a conversation.
     @Binding private var path: [ChatsRoute]
+    private let showsConversationInDetail: Bool
     /// MSGR-31.2-IOS: the open camera sheet, or nil.
     @State private var camera: CameraSession?
     /// MSGR-31.12-IOS: the camera's QR actions (nil: chips show, but a tap opens nothing).
@@ -54,13 +55,14 @@ public struct ChatsView: View {
         makeConversation = nil
         onConversationVisibility = { _, _ in }
         _path = .constant([])
+        showsConversationInDetail = false
         cameraQR = nil
         stories = nil
     }
 
     init(
         model: ChatListModel?, makeConversation: ConversationFactory?, path: Binding<[ChatsRoute]> = .constant([]),
-        cameraQR: CameraQRActions? = nil, stories: StoriesModel? = nil,
+        cameraQR: CameraQRActions? = nil, stories: StoriesModel? = nil, showsConversationInDetail: Bool = false,
         onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
     ) {
         self.model = model
@@ -69,10 +71,11 @@ public struct ChatsView: View {
         self.cameraQR = cameraQR
         self.stories = stories
         _path = path
+        self.showsConversationInDetail = showsConversationInDetail
     }
 
     public var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: contentPath) {
             ChatListView(
                 model: model, onOpen: open, onOpenRequests: openRequests, onEditFolders: openFolders,
                 onCamera: { openCamera() }, onPhotos: openPhotos
@@ -91,7 +94,8 @@ public struct ChatsView: View {
                 case let .conversation(conversationID):
                     if let makeConversation {
                         ConversationScreen(
-                            conversationID: conversationID, makeModel: makeConversation, onBack: pop,
+                            conversationID: conversationID, makeModel: makeConversation,
+                            onBack: { closeConversation(conversationID) },
                             onVisibility: onConversationVisibility
                         )
                     }
@@ -187,8 +191,23 @@ public struct ChatsView: View {
         open(conversationID)
     }
 
+    /// The regular detail reads the trailing conversation from the same path used by the compact stack.
+    private var contentPath: Binding<[ChatsRoute]> {
+        guard showsConversationInDetail else { return $path }
+        return Binding {
+            ChatsRoute.contentPath(path)
+        } set: { routes in
+            if routes != ChatsRoute.contentPath(path) {
+                path = routes
+            }
+        }
+    }
+
     private func open(_ conversationID: String) {
         guard makeConversation != nil else { return }
+        if showsConversationInDetail {
+            path = ChatsRoute.contentPath(path)
+        }
         path.append(.conversation(conversationID))
     }
 
@@ -200,6 +219,11 @@ public struct ChatsView: View {
     private func openFolders() {
         guard model != nil else { return }
         path.append(.folders)
+    }
+
+    private func closeConversation(_ id: String) {
+        guard path.last == .conversation(id) else { return }
+        pop()
     }
 
     private func pop() {
@@ -216,6 +240,13 @@ enum ChatsRoute: Hashable {
     case requests
     /// The Chat folders screen (MSGR-4.18-IOS), from the chip row's Edit folders button.
     case folders
+
+    static func contentPath(_ path: [Self]) -> [Self] {
+        if case .conversation = path.last {
+            return Array(path.dropLast())
+        }
+        return path
+    }
 }
 
 /// The pushed Chat folders screen (MSGR-4.18-IOS): it works on the chat list's own model, so its renames, creates and
@@ -266,7 +297,7 @@ private struct RequestsScreen: View {
 /// MSGR-32.1-IOS: a size-class flip rebuilds this screen in the other layout without a back-out, so its composer is
 /// mirrored into the shared `ShellState` while it is open and a new screen of the same conversation starts from it
 /// (`ConversationModel.restoreSessionDraft`) — the same draft, byte for byte, before any store round trip.
-private struct ConversationScreen: View {
+struct ConversationScreen: View {
     @State private var model: ConversationModel
     @State private var sharedImageTake: Task<Void, Never>?
     @Environment(ShellState.self) private var shell: ShellState?
@@ -309,6 +340,11 @@ private struct ConversationScreen: View {
                 sharedImageTake?.cancel()
                 sharedImageTake = nil
                 onVisibility(conversationID, false)
+            }
+            .onChange(of: model.conversationRemoved) { _, removed in
+                if removed {
+                    onBack()
+                }
             }
             .onChange(of: model.draft) { _, draft in
                 shell?.recordDraft(draft, conversationID: conversationID)

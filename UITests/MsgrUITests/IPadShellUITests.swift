@@ -68,14 +68,44 @@ final class IPadShellUITests: XCTestCase {
         XCTAssertEqual(toggle.label, "Hide sidebar")
     }
 
+    @MainActor
+    func testOpeningAndDeletingAConversationRestoresTheDetailPrompt() throws {
+        let app = try Self.registeredPadApp(extraArguments: [
+            "-msgr-ui-test-chats",
+            "conversation",
+            "-msgr-ui-test-local-chat-deletion",
+        ])
+        let prompt = app.staticTexts["split-detail-placeholder"]
+        let chat = app.buttons["chat-row-mara-okafor"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: UIWait.standard))
+        XCTAssertEqual(prompt.label, "Select or start a new conversation")
+        XCTAssertTrue(chat.waitForExistence(timeout: UIWait.standard))
+
+        chat.tap()
+        XCTAssertTrue(app.buttons["conversation-back"].waitForExistence(timeout: UIWait.standard))
+        XCTAssertTrue(chat.isHittable, "the chat list stays in its own column")
+        XCTAssertFalse(prompt.exists)
+
+        chat.press(forDuration: 1)
+        let delete = element(in: app, "msgr-menu-delete-chat")
+        XCTAssertTrue(delete.waitForExistence(timeout: UIWait.standard))
+        delete.tap()
+        let confirm = app.alerts.buttons["Delete for me"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: UIWait.standard))
+        confirm.tap()
+
+        XCTAssertTrue(prompt.waitForExistence(timeout: UIWait.standard))
+        XCTAssertFalse(chat.exists)
+    }
+
     /// The signed-in launch, on an iPad destination only (skipped before launching anywhere else).
     @MainActor
-    private static func registeredPadApp() throws -> XCUIApplication {
+    private static func registeredPadApp(extraArguments: [String] = []) throws -> XCUIApplication {
         try XCTSkipUnless(
             UIDevice.current.userInterfaceIdiom == .pad,
             "the regular sidebar layout is asserted on the iPad pass only"
         )
-        return MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered"])
+        return MsgrLaunch.app(arguments: ["-msgr-ui-test-keychain", "registered"] + extraArguments)
     }
 
     @MainActor

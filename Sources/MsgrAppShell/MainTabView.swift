@@ -116,6 +116,7 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
         stories: StoriesModel? = nil,
         cameraQR: CameraQRActions? = nil,
         appearance: AppearanceSettingModel? = nil,
+        showsConversationInDetail: Bool = false,
         onConversationVisibility: @escaping @MainActor (String, Bool) -> Void = { _, _ in }
     ) -> some View {
         switch self {
@@ -123,6 +124,7 @@ enum MsgrTab: String, CaseIterable, Identifiable, Sendable {
             ChatsView(
                 model: chatList, makeConversation: makeConversation, path: chatPath, cameraQR: cameraQR,
                 stories: privacy?.preferences.stories == false ? nil : stories,
+                showsConversationInDetail: showsConversationInDetail,
                 onConversationVisibility: onConversationVisibility
             )
         case .calls: CallsView(model: callHistory)
