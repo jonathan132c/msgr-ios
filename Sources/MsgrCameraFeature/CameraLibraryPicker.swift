@@ -1,4 +1,5 @@
 #if os(iOS)
+    import MsgrDesign
     import PhotosUI
     import SwiftUI
     import UniformTypeIdentifiers
@@ -20,6 +21,7 @@
                                 .frame(minWidth: CameraStyle.minHitTarget, minHeight: CameraStyle.minHitTarget)
                                 .contentShape(Rectangle())
                         }
+                        .buttonStyle(MsgrPressStyle(paintsLabel: false))
                         .accessibilityIdentifier("camera-library-cancel")
                     }
                     .padding(.horizontal, CameraStyle.edgeInset)
