@@ -9,7 +9,8 @@
   ],
   "smoke": [
     "MsgrUITests/IPadShellUITests",
-    "MsgrUITests/IPadLinkUITests"
+    "MsgrUITests/IPadLinkUITests",
+    "MsgrUITests/IPadSettingsSplitUITests"
   ],
   "always": [],
   "features": [
@@ -22,13 +23,15 @@
         "project.yml",
         "UITests/MsgrUITests/IPadShellUITests.swift",
         "UITests/MsgrUITests/IPadLinkUITests.swift",
+        "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
         "UITests/MsgrUITests/MsgrLaunch.swift",
         "UITests/MsgrUITests/UIWait.swift",
         "scripts/ci/ui-policy-ipad.json"
       ],
       "tests": [
         "MsgrUITests/IPadShellUITests",
-        "MsgrUITests/IPadLinkUITests"
+        "MsgrUITests/IPadLinkUITests",
+        "MsgrUITests/IPadSettingsSplitUITests"
       ]
     }
   ],
@@ -40,6 +43,7 @@
     "project.yml",
     "UITests/MsgrUITests/IPadShellUITests.swift",
     "UITests/MsgrUITests/IPadLinkUITests.swift",
+    "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
     "UITests/MsgrUITests/MsgrLaunch.swift",
     "UITests/MsgrUITests/UIWait.swift",
     "scripts/ci/ui-policy-ipad.json"

@@ -470,6 +470,20 @@
         "MsgrUITests/ShareInboxUITests",
         "MsgrUITests/ConversationDraftUITests"
       ]
+    },
+    {
+      "paths": [
+        "Sources/MsgrAppShell/SettingsSplit*.swift",
+        "Sources/MsgrAppShell/SettingsTab.swift",
+        "Sources/MsgrDesign/Tokens+SettingsSplit.swift",
+        "UITests/MsgrUITests/IPadSettingsSplitUITests.swift"
+      ],
+      "tests": [
+        "MsgrUITests/PrivacyUITests",
+        "MsgrUITests/AppearanceSettingUITests",
+        "MsgrUITests/IPadSettingsSplitUITests",
+        "MsgrUITests/IPadShellUITests"
+      ]
     }
   ],
   "safePaths": [

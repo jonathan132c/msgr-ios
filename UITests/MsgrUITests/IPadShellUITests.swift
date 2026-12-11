@@ -38,13 +38,20 @@ final class IPadShellUITests: XCTestCase {
 
         // Chats is selected at launch; each row then shows its own screen in the content column.
         XCTAssertTrue(app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard))
-        for destination in ["calls", "stories", "settings", "chats"] {
+        for destination in ["calls", "stories", "settings"] {
             element(in: app, "sidebar-\(destination)").tap()
             XCTAssertTrue(
                 app.staticTexts["title-\(destination)"].waitForExistence(timeout: UIWait.standard),
                 "tapping \(destination) did not show its screen"
             )
         }
+        // MSGR-32.7-IOS: Settings takes the whole window (no sidebar), and "< Chats" brings the columns back.
+        element(in: app, "settings-split-back").tap()
+        XCTAssertTrue(
+            app.staticTexts["title-chats"].waitForExistence(timeout: UIWait.standard),
+            "leaving Settings did not show Chats"
+        )
+        XCTAssertTrue(element(in: app, "sidebar-chats").isHittable, "leaving Settings did not bring the sidebar back")
     }
 
     @MainActor
