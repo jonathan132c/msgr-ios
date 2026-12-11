@@ -2727,9 +2727,9 @@ What is automated: AdaptiveShellTests (app-hosted, `MsgrAppTests`) hosts the she
 size-class trait override and measures the 248 pt sidebar at regular and the tab bar at compact, then drives ONE hosted
 shell compact → regular → compact with an open conversation and a draft and checks the same conversation, the
 byte-identical draft and the same `ShellState` instance; DuoShellLayoutTests (MSGR-32.11-IOS, `swift test`) hosts the
-shell at the unfolded Duo's 669 x 951 pt with a regular size class and measures the three columns, every sidebar row
-and the Hide sidebar button (each at least 44 pt, all inside 669 pt), collapses and restores the sidebar with a real
-click, and shows the tab layout at the folded 466 x 678 pt compact; IPadShellUITests (the iPad UI pass, `make uitest-ipad`) taps
+shell at the unfolded Duo's 669 x 951 pt with a regular size class and measures the sidebar and the one 421 pt
+content column, every sidebar row and the Hide sidebar button (each at least 44 pt, all inside 669 pt), collapses
+and restores the sidebar with a real click, and shows the tab layout at the folded 466 x 678 pt compact; IPadShellUITests (the iPad UI pass, `make uitest-ipad`) taps
 each sidebar destination on an iPad simulator; ShellStateTests and ConversationSessionDraftTests pin the state and
 the session-draft rules on every `swift test`. What only this check shows: the system's own fold / unfold trait change on
 the device, with a live call.
@@ -2739,7 +2739,9 @@ the device, with a live call.
 1. Use a real iPhone Duo, or the iPhone Duo simulator on iOS 27.2, with a build of this commit and a registered
    account that has at least one accepted 1:1 conversation. The simulator boots folded, on its 466 x 678 pt cover
    display; unfold it first with the Simulator's fold control, confirm the split view (the
-   248 pt sidebar beside the content column and the detail column), then fold it again before step 2. No UI test
+   248 pt sidebar beside ONE content column filling the rest, about 421 pt; there is no detail column at this width
+   while the sidebar is shown), tap Hide sidebar (`sidebar-toggle`) and confirm the content column plus the detail
+   placeholder, tap Show sidebar, then fold it again before step 2. No UI test
    unfolds it: `simctl` cannot, which is why the Duo is not a UI-test destination.
 2. Folded (the outer display): open that conversation from **Chats** and type a draft, for example
    `Meet at 7  — bring the keys` (two spaces after 7); do not send it.
@@ -2751,8 +2753,8 @@ the device, with a live call.
 **Expected observation**
 
 - Step 3: the split view — the 248 pt sidebar ("You" / "Profile and username", then Chats, Calls, Stories, Settings,
-  Chats selected) beside the content column — showing the SAME conversation with the SAME draft, character for
-  character (both spaces kept).
+  Chats selected) beside the content column, which fills the remaining width — showing the SAME conversation with
+  the SAME draft, character for character (both spaces kept).
 - Step 4: the phone layout with the four-tab bar, Chats selected, the SAME conversation and the SAME draft.
 - Step 5: the call stays connected through both flips (the duration keeps counting, audio never drops, the green
   active-call banner or the call screen stays up), and the conversation and draft are kept as in steps 3–4.
