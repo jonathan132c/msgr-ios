@@ -285,10 +285,13 @@
     },
     {
       "paths": [
-        "Sources/MsgrCallFeature/**"
+        "Sources/MsgrCallFeature/**",
+        "Sources/MsgrDesign/CallMetrics.swift",
+        "UITests/MsgrUITests/IPadCallUITests.swift"
       ],
       "tests": [
-        "MsgrUITests/Call*"
+        "MsgrUITests/Call*",
+        "MsgrUITests/IPadCallUITests"
       ]
     },
     {

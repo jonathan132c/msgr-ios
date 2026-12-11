@@ -11,6 +11,10 @@ import SwiftUI
 /// hand, "+7 View everyone" — are not drawn; its 44 pt chevron-down Minimize call (MSGR-8.6-IOS) leads the header.
 /// Every value comes from `CallStyle`; every control is at least 44 pt.
 ///
+/// MSGR-32.9-IOS: at regular horizontal width (an iPad, an unfolded iPhone Duo) it draws `CallRegularScreen`
+/// (design/msgr/iPadCall.dc.html) over the same model instead; the size class is the only input, and a flip never
+/// touches the call session.
+///
 /// Registered as the sensitive `.call` screen, so it is hosted in a SecureContainer while Block screenshots is on.
 /// Always drawn in the dark appearance (MSGR-25.4-IOS), like the story viewer.
 public struct CallScreenView: View {
@@ -19,6 +23,10 @@ public struct CallScreenView: View {
 
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    #if os(iOS)
+        /// MSGR-32.9-IOS: the one input that picks the layout.
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
 
     /// `onMinimize` is the header's Minimize call (MSGR-8.6-IOS). It is required, so no host can draw the control
     /// without wiring it to the presenter that keeps the call up behind the banner.
@@ -28,6 +36,47 @@ public struct CallScreenView: View {
     }
 
     public var body: some View {
+        layout
+            .background(CallStyle.screenBackground.ignoresSafeArea())
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("call-screen")
+            // MSGR-25.4-IOS: the call screen is a dark stage (Call.dc.html) in both appearances, so its palette tokens
+            // resolve their dark variants over `callBackground` even while the app follows a light device.
+            .environment(\.colorScheme, .dark)
+            .msgrSensitiveScreen(.call)
+            // The environment above darkens only SwiftUI's content; the presentation behind the secure container
+            // (what a screenshot shows in its place) and the status bar take the presentation's trait collection,
+            // set dark here in either system appearance, as the story viewer does.
+            .preferredColorScheme(.dark)
+    }
+
+    /// MSGR-32.9-IOS: the layout follows the horizontal size class ONLY (never the device idiom): regular draws
+    /// `CallRegularScreen`, compact (and macOS) the screen below. Both read the same `CallModel`, so a flip re-renders
+    /// over the same call and neither layout touches the session.
+    @ViewBuilder
+    private var layout: some View {
+        // Each layout is its own identity, swapped at once: a flip arrives inside UIKit's trait-change animation, and a
+        // cross-fade would keep the old layout alive (and drawn) under the new one while it ran.
+        if usesRegularLayout {
+            CallRegularScreen(model: model, onBackToChat: onMinimize)
+                .id(CallScreenLayout.regular)
+                .transition(.identity)
+        } else {
+            compactScreen
+                .id(CallScreenLayout.compact)
+                .transition(.identity)
+        }
+    }
+
+    private var usesRegularLayout: Bool {
+        #if os(iOS)
+            horizontalSizeClass == .regular
+        #else
+            false
+        #endif
+    }
+
+    private var compactScreen: some View {
         VStack(spacing: CallStyle.screenGap) {
             header
             tiles
@@ -36,17 +85,7 @@ public struct CallScreenView: View {
         .padding(.horizontal, CallStyle.screenInset)
         .padding(.bottom, CallStyle.screenBottomInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(CallStyle.screenBackground.ignoresSafeArea())
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("call-screen")
-        // MSGR-25.4-IOS: the call screen is a dark stage (Call.dc.html) in both appearances, so its palette tokens
-        // resolve their dark variants over `callBackground` even while the app follows a light device.
-        .environment(\.colorScheme, .dark)
-        .msgrSensitiveScreen(.call)
-        // The environment above darkens only SwiftUI's content; the presentation behind the secure container (what a
-        // screenshot shows in its place) and the status bar take the presentation's trait collection, set dark here
-        // in either system appearance, as the story viewer does.
-        .preferredColorScheme(.dark)
+        .callScreenLayoutProbe(.compact, model: model)
     }
 
     // MARK: Header
@@ -75,6 +114,7 @@ public struct CallScreenView: View {
         .disabled(model.phase == .ended)
         .accessibilityLabel(CallPresenter.minimizeLabel)
         .accessibilityIdentifier("call-minimize")
+        .callScreenProbe(id: "call-minimize", label: CallPresenter.minimizeLabel)
     }
 
     private var headerText: some View {
@@ -135,6 +175,7 @@ public struct CallScreenView: View {
             caption: model.peerName
         )
         .accessibilityIdentifier("call-peer-tile")
+        .callScreenProbe(id: "call-peer-tile", label: model.peerName)
     }
 
     private var selfTile: some View {
@@ -145,6 +186,7 @@ public struct CallScreenView: View {
             caption: model.selfCaption
         )
         .accessibilityIdentifier("call-self-tile")
+        .callScreenProbe(id: "call-self-tile", label: model.selfCaption)
     }
 
     // MARK: Control bar
@@ -161,6 +203,11 @@ public struct CallScreenView: View {
             }
             .accessibilityValue(model.isMuted ? CallPresenter.microphoneOff : CallPresenter.microphoneOn)
             .disabled(model.canAccept || model.phase == .ended)
+            .callScreenProbe(
+                id: "call-mute",
+                label: model.isMuted ? CallPresenter.unmuteLabel : CallPresenter.muteLabel,
+                selected: model.isMuted
+            )
             if model.isVideo, !model.canAccept {
                 videoControls
             }
@@ -192,6 +239,10 @@ public struct CallScreenView: View {
             .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .disabled(model.phase == .ended)
             .accessibilityIdentifier("call-end")
+            .callScreenProbe(
+                id: "call-end",
+                label: model.canAccept ? CallPresenter.declineLabel : CallPresenter.endLabel
+            )
         }
         .padding(CallStyle.barPadding)
         .background(
