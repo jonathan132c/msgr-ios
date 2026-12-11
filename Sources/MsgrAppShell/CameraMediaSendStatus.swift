@@ -94,6 +94,7 @@ struct CameraMediaSendStatus: View {
         .padding(.horizontal)
         .frame(minHeight: MsgrMetric.minHitTarget)
         .msgrPressFill(MsgrColor.surface, in: Capsule())
+        .contentShape(Capsule())
         .overlay(Capsule().strokeBorder(MsgrColor.border))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("camera-media-send-status")
