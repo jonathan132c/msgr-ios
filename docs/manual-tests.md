@@ -2726,27 +2726,35 @@ never passed.
 What is automated: AdaptiveShellTests (app-hosted, `MsgrAppTests`) hosts the shell's adaptive root with a horizontal
 size-class trait override and measures the 248 pt sidebar at regular and the tab bar at compact, then drives ONE hosted
 shell compact → regular → compact with an open conversation and a draft and checks the same conversation, the
-byte-identical draft and the same `ShellState` instance; IPadShellUITests (the iPad UI pass, `make uitest-ipad`) taps
+byte-identical draft and the same `ShellState` instance; DuoShellLayoutTests (MSGR-32.11-IOS, `swift test`) hosts the
+shell at the unfolded Duo's 669 x 951 pt with a regular size class and measures the sidebar and the one 421 pt
+content column, every sidebar row and the Hide sidebar button (each at least 44 pt, all inside 669 pt), collapses
+and restores the sidebar with a real click, and shows the tab layout at the folded 466 x 678 pt compact; IPadShellUITests (the iPad UI pass, `make uitest-ipad`) taps
 each sidebar destination on an iPad simulator; ShellStateTests and ConversationSessionDraftTests pin the state and
 the session-draft rules on every `swift test`. What only this check shows: the system's own fold / unfold trait change on
 the device, with a live call.
 
 **Actions**
 
-1. Use a real iPhone Duo, or the iPhone Duo simulator on an iOS 27 runtime (the iOS 27.2 iPhone Duo simulator), with a
-   build of this commit and a registered account that has at least one accepted 1:1 conversation.
+1. Use a real iPhone Duo, or the iPhone Duo simulator on iOS 27.2, with a build of this commit and a registered
+   account that has at least one accepted 1:1 conversation. The simulator boots folded, on its 466 x 678 pt cover
+   display; unfold it first with the Simulator's fold control, confirm the split view (the
+   248 pt sidebar beside ONE content column filling the rest, about 421 pt; there is no detail column at this width
+   while the sidebar is shown), tap Hide sidebar (`sidebar-toggle`) and confirm the content column plus the detail
+   placeholder, tap Show sidebar, then fold it again before step 2. No UI test
+   unfolds it: `simctl` cannot, which is why the Duo is not a UI-test destination.
 2. Folded (the outer display): open that conversation from **Chats** and type a draft, for example
    `Meet at 7  — bring the keys` (two spaces after 7); do not send it.
-3. Unfold the device.
-4. Fold it again.
+3. Unfold the device (on the simulator, the Simulator's fold control again).
+4. Fold it again (the same control).
 5. Start a **Voice call** from that conversation and, once connected, repeat steps 2–4 with the call running (return
    to the conversation behind the call, type a draft, unfold, fold).
 
 **Expected observation**
 
 - Step 3: the split view — the 248 pt sidebar ("You" / "Profile and username", then Chats, Calls, Stories, Settings,
-  Chats selected) beside the content column — showing the SAME conversation with the SAME draft, character for
-  character (both spaces kept).
+  Chats selected) beside the content column, which fills the remaining width — showing the SAME conversation with
+  the SAME draft, character for character (both spaces kept).
 - Step 4: the phone layout with the four-tab bar, Chats selected, the SAME conversation and the SAME draft.
 - Step 5: the call stays connected through both flips (the duration keeps counting, audio never drops, the green
   active-call banner or the call screen stays up), and the conversation and draft are kept as in steps 3–4.
@@ -2840,3 +2848,109 @@ the real phone answering, both Keychains and databases, and the real relay's 409
 | Step 2: overlay over the split view, then the imported chats | |
 | Step 3: phone offline, re-request, background / foreground | |
 | Step 4: privacy toggles imported, per-device settings kept, no echo | |
+
+## MSGR-32.12-IOS — the Chats split view on an iPad and an unfolded iPhone Duo
+
+**Status: PENDING.** The split view on a physical iPad and an unfolded Duo is observed only here; a blank field means
+not observed, never passed.
+
+What is automated: ChatListCountsTests, ChatListSidebarFoldersTests, ShellStateSplitTests, ConversationStyleColumnTests
+and the style / token suites on every `swift test`; SplitChatsHostTests (the production `SplitShellView` hosted in an
+AppKit window over a seeded store: per-chat drafts, the request banner, the Folders rows, Chat info); SplitChatsShellTests
+(app-hosted at a literal regular trait: folders, the New folder and New message sheets, Chat info, the linked footer);
+IPadChatSelectionUITests (the iPad UI pass, `make uitest-ipad`: real taps select a chat in the conversation column and
+set the row's selected trait); ChatListUITests and ConversationUITests (compact, unchanged). What only this check shows:
+real touch, the system keyboard and the physical fold on devices.
+
+**Actions**
+
+1. Use a real iPad (or the iPad Pro 11-inch simulator on iOS 26.0) and an unfolded iPhone Duo (or its iOS 27 simulator),
+   each with a build of this commit and an account holding at least three folders (for example Work, Family, Friends),
+   a pending message request and chats in more than one folder.
+2. Sidebar: below Chats, Calls, Stories and Settings read the **Folders** section — All chats, each folder, Unread, each
+   with its count — then the dashed **New folder** row, and (iPad only) the linked-device line pinned at the bottom.
+3. Tap **Work**: the list's title becomes "Work" and only Work's chats are listed; tap **All chats** to return.
+4. Tap a chat row: that chat opens in the column beside the list and its row is highlighted. Type a draft in it, for
+   example `I can cover Thursday if`, without sending; tap a second chat, read the first chat's row, then tap the first
+   chat again.
+5. Tap the 44 pt **Chat info** button in the conversation header, then go back from the info screen.
+6. Tap **New message** (the pencil in the list header) and **New folder** (the sidebar's dashed row): each opens its
+   existing sheet. Cancel both.
+7. With a pending request: the "1 message request / Accept, block or report first" banner sits above the rows; tap it
+   and open the request.
+8. Fold the Duo (or rotate / Split View an iPad into a compact width): the phone layout shows the chat list and the
+   conversation exactly as before this change (tab bar, Camera and More options in the list header, the Back button in
+   the conversation).
+
+**Expected observation**
+
+- Step 2: counts match what each folder lists; the footer appears on the iPad only, not on the unfolded Duo.
+- Step 3: the title reads the folder's name, truncating with an ellipsis for a long one; the request banner is gone
+  from a folder's list.
+- Step 4: the open chat's header shows the avatar, name and subtitle with Video call, Voice call and Chat info (no Back
+  button); bubbles are no wider than 460 pt; the first chat's row reads "Draft: I can cover Thursday if" while the second
+  chat is open, and the draft is back, character for character, when the first chat is chosen again.
+- Step 5: the chat's contact profile (Group info for a group) opens in the conversation column — not inside the list
+  column — and Back returns to the chat.
+- Step 6: the New message and New folder sheets are the same ones the phone layout opens.
+- Step 7: the Message requests list opens inside the chat list column; opening the request shows its Accept / Block /
+  Report panel in the conversation column.
+- Step 8: nothing in the compact layout changed.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: Folders section, counts, footer on iPad only | |
+| Step 3: Work retitles and filters the list | |
+| Step 4: selected row, column placement, draft kept per chat, "Draft: …" preview | |
+| Step 5: Chat info in the conversation column | |
+| Step 6: New message and New folder sheets | |
+| Step 7: request banner above the rows, request opens | |
+| Step 8: compact layout unchanged | |
+
+## MSGR-32.9-IOS — resize a live call between regular and compact width
+
+**Status: PENDING.** A real Split View, Stage Manager or foldable size-class flip during a call is observed only here
+(XCUITest cannot script one on a full-screen iPad Pro); a blank field means not observed, never passed.
+
+What is automated: CallScreenRegularTests (app-hosted, `MsgrAppTests`) hosts the call screen with a horizontal size-class
+trait override and measures the header, the two equal tiles and the floating bar at regular width, and
+CallScreenFlipTests drives ONE hosted call regular → compact → regular over a counting fake session and checks the same
+`CallModel` and zero session calls (no reconnect, no renegotiation, no camera restart); IPadCallUITests (the iPad UI pass, `make uitest-ipad`) taps
+Back to chat into the return-to-call bar inside the split view; CallStyleTests and CallRegularScreenRenderTests pin
+the values on every `swift test`. What only this check shows: the system's own resize with a live relayed call, real
+audio and real video renderers (a flip re-creates the renderer views, so a one-frame flash is possible).
+
+**Actions**
+
+1. Use an iPad (or the iPad simulator) with a build of this commit, a registered account with an accepted 1:1
+   conversation, and a second device to answer.
+2. Start a **Video call**, answer it, and confirm the regular call screen at full screen (step 3 below).
+3. Drag the app into **Split View** (or narrow its window in **Stage Manager**) until the call screen shows the
+   phone layout; widen it back to full screen. Repeat twice.
+4. Tap **Back to chat**, then the green bar, then **Leave call**.
+5. On an iPhone Duo (or its iOS 27 simulator), repeat step 3 by folding and unfolding during the call.
+
+**Expected observation**
+
+- Step 2: the header (**Back to chat**, the name, "End-to-end encrypted · <duration>"), two equal tiles side by side
+  (the peer's video, my camera), and the floating "Call controls" bar with Mute, Camera, More and **Leave call**.
+- Step 3: the phone call screen at the narrow size and the regular one at the wide size; throughout, the duration keeps
+  counting, audio never drops, the camera stays on and the other device sees no reconnect, mute change or camera restart.
+- Step 4: Back to chat shows the return-to-call bar above the split view; the bar returns to the same call; Leave call
+  ends it on both devices.
+- Step 5: the same as step 3.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: regular layout and labels | |
+| Step 3: flips, duration / audio / camera uninterrupted | |
+| Step 4: Back to chat, bar, return, Leave call | |
+| Step 5: fold / unfold | |

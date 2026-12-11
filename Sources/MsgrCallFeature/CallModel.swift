@@ -18,6 +18,9 @@ public final class CallModel: Identifiable {
     public let peerName: String
     public let initials: String
     public let tintIndex: Int
+    /// MSGR-11.249-IOS: the initials the regular-width own tile draws with the camera off — the account's profile
+    /// name's, or "Y" without one. The model only stores them; the shell reads the profile.
+    public let selfInitials: String
     public let direction: CallDirection
     /// MSGR-8.4-IOS: whether this is a video call (camera and Flip controls, the remote video tile and self-view).
     public let isVideo: Bool
@@ -41,6 +44,7 @@ public final class CallModel: Identifiable {
         callId: String,
         peerName: String,
         tintIndex: Int,
+        selfInitials: String = CallPresenter.selfInitials,
         direction: CallDirection,
         isVideo: Bool = false,
         videoSurface: CallVideoSurface? = nil,
@@ -51,6 +55,7 @@ public final class CallModel: Identifiable {
         self.peerName = peerName
         initials = AvatarMonogram.initials(for: peerName)
         self.tintIndex = tintIndex
+        self.selfInitials = selfInitials
         self.direction = direction
         self.isVideo = isVideo
         self.videoSurface = isVideo ? videoSurface : nil

@@ -71,6 +71,9 @@ public struct ChatRowPresenter: Sendable {
     public static let unknownName = "Unknown"
     /// The request row's second line (design/msgr/Main.dc.html).
     public static let requestSubtitle = "Accept, block or report before they see anything"
+    /// The request banner's second line in the iPad chat list column (MSGR-32.12-IOS, design/msgr/iPadMain.dc.html);
+    /// the compact `requestSubtitle` is unchanged.
+    public static let requestBannerSubtitle = "Accept, block or report first"
 
     public let now: Date
     public let calendar: Calendar

@@ -341,6 +341,12 @@ extension AppEnvironment {
         return CallHistoryModel(makeStore: { try MessageStore(database: launchDatabase.database()) })
     }
 
+    /// The account's own profile name for the call screen's own tile (MSGR-11.249-IOS): the same local profile the
+    /// Stories tab's own initials read; nil without a saved name or when the store cannot be read.
+    static func ownProfileName(in database: LaunchDatabase) -> String? {
+        try? ProfileStore(database: database.database()).localProfile()?.name
+    }
+
     /// The registered device's call presentation (also `CallPresentation.current`). A DEBUG UI-test launch gets the
     /// fixture's scripted signaling and media instead (`UITestCallFixture`: no network, no WebRTC).
     @MainActor
@@ -354,10 +360,12 @@ extension AppEnvironment {
         #endif
         let stack = callStack(credential: credential)
         let signaling = stack.signaling
+        let launchDatabase = database
         let presentation = CallPresentation(
             coordinator: stack.coordinator,
             resolvePeer: { conversationID in try await signaling.callPeer(conversationID: conversationID) },
             describePeer: { aci in signaling.describe(aci: aci) },
+            ownProfileName: { Self.ownProfileName(in: launchDatabase) },
             videoSurface: CallMedia.videoSurface
         )
         CallPresentation.current = presentation

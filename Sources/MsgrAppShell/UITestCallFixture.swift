@@ -100,7 +100,9 @@
                             count: MsgrColor.avatarTints.count
                         )
                     )
-                }
+                },
+                // The launch database holds no profile name, so the own tile keeps its "Y" fallback.
+                ownProfileName: { AppEnvironment.ownProfileName(in: database) }
             )
         }
     }

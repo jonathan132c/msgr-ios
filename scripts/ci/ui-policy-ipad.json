@@ -11,7 +11,9 @@
     "MsgrUITests/IPadShellUITests",
     "MsgrUITests/IPadLinkUITests",
     "MsgrUITests/IPadInitialSyncUITests",
-    "MsgrUITests/IPadSettingsSplitUITests"
+    "MsgrUITests/IPadChatSelectionUITests",
+    "MsgrUITests/IPadSettingsSplitUITests",
+    "MsgrUITests/IPadCallUITests"
   ],
   "always": [],
   "features": [
@@ -25,7 +27,9 @@
         "UITests/MsgrUITests/IPadShellUITests.swift",
         "UITests/MsgrUITests/IPadLinkUITests.swift",
         "UITests/MsgrUITests/IPadInitialSyncUITests.swift",
+        "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
         "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
+        "UITests/MsgrUITests/IPadCallUITests.swift",
         "UITests/MsgrUITests/MsgrLaunch.swift",
         "UITests/MsgrUITests/UIWait.swift",
         "Sources/MsgrProtocol/Linked*",
@@ -39,7 +43,9 @@
         "MsgrUITests/IPadShellUITests",
         "MsgrUITests/IPadLinkUITests",
         "MsgrUITests/IPadInitialSyncUITests",
-        "MsgrUITests/IPadSettingsSplitUITests"
+        "MsgrUITests/IPadChatSelectionUITests",
+        "MsgrUITests/IPadSettingsSplitUITests",
+        "MsgrUITests/IPadCallUITests"
       ]
     }
   ],
@@ -52,7 +58,9 @@
     "UITests/MsgrUITests/IPadShellUITests.swift",
     "UITests/MsgrUITests/IPadLinkUITests.swift",
     "UITests/MsgrUITests/IPadInitialSyncUITests.swift",
+    "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
     "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
+    "UITests/MsgrUITests/IPadCallUITests.swift",
     "UITests/MsgrUITests/MsgrLaunch.swift",
     "UITests/MsgrUITests/UIWait.swift",
     "scripts/ci/ui-policy-ipad.json"

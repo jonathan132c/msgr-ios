@@ -1,5 +1,21 @@
+import MsgrCore
 import MsgrDesign
 import SwiftUI
+
+/// MSGR-32.9-IOS: a regular-width bar control's fill — the shared accent fade while toggled (muted, camera off,
+/// Accept), the shared neutral fade (flat `surface2` while disabled) otherwise. Comparable, so `CallStyleTests` pins
+/// both branches.
+public enum CallRegularControlFill: ShapeStyle, Hashable, Sendable {
+    case toggled(MsgrAccentFade)
+    case rest(MsgrNeutralFill)
+
+    public func resolve(in environment: EnvironmentValues) -> LinearGradient {
+        switch self {
+        case let .toggled(fade): fade.resolve(in: environment)
+        case let .rest(fill): fill.resolve(in: environment)
+        }
+    }
+}
 
 /// Every visual value the call screen draws with (design/msgr/Call.dc.html's audio state, MSGR-8.3-IOS), mapped to
 /// MsgrDesign tokens only — no literal color or size is spelled here, so a design-system swap is a change to this file
@@ -182,5 +198,112 @@ public enum CallStyle {
     /// The End button's label (Hanken 600, 15 pt).
     static var endFont: Font {
         MsgrFont.scaled(MsgrFont.bodySemiBold, size: MsgrMetric.bodySize)
+    }
+
+    // MARK: Regular width (MSGR-32.9-IOS)
+
+    /// The regular-width call screen (design/msgr/iPadCall.dc.html): the same call over a header, two equal tiles and a
+    /// floating control bar. Maps only to tokens; the compact values above stay as they are.
+    public enum Regular {
+        // Screen
+        public static let screenBackground = MsgrColor.callBackground
+        public static let screenTop = MsgrMetric.callRegularScreenTop
+        public static let screenSide = MsgrMetric.callRegularScreenSide
+        public static let screenBottom = MsgrMetric.callRegularScreenBottom
+        public static let screenGap = MsgrMetric.callRegularScreenGap
+
+        // Header
+        public static let headerHeight = MsgrMetric.callRegularHeaderHeight
+        public static let headerGap = MsgrMetric.callRegularHeaderGap
+        public static let backSize = MsgrMetric.callRegularBackSize
+        public static let backCornerRadius = MsgrMetric.callRegularBackCornerRadius
+        public static let backIconSize = MsgrMetric.callRegularBackIconSize
+        public static let backFill = MsgrNeutralFill(disabled: MsgrColor.surface2)
+        public static let backForeground = MsgrColor.text
+        public static let titleSize = MsgrMetric.callRegularTitleSize
+        public static let titleGap = MsgrMetric.callRegularTitleGap
+        public static let titleForeground = MsgrColor.text
+        public static let statusSize = MsgrMetric.callRegularStatusSize
+        public static let statusGap = MsgrMetric.callRegularStatusGap
+        public static let statusForeground = MsgrColor.muted
+        public static let lockSize = MsgrMetric.callRegularLockSize
+
+        // Tiles
+        public static let tileGap = MsgrMetric.callRegularTileGap
+        public static let tileCornerRadius = MsgrMetric.callRegularTileCornerRadius
+        public static let initialsBoxSize = MsgrMetric.callRegularInitialsBoxSize
+        public static let initialsBoxCornerRadius = MsgrMetric.callRegularInitialsBoxCornerRadius
+        public static let initialsBoxFill = MsgrColor.background
+        public static let initialsSize = MsgrMetric.callRegularInitialsSize
+        public static let selfTileFill = MsgrColor.surface
+        public static let selfTileForeground = MsgrColor.text
+        public static let captionInset = MsgrMetric.callRegularCaptionInset
+        public static let captionHeight = MsgrMetric.callRegularCaptionHeight
+        public static let captionPadding = MsgrMetric.callRegularCaptionPadding
+        public static let captionCornerRadius = MsgrMetric.callRegularCaptionCornerRadius
+        public static let captionGap = MsgrMetric.callRegularCaptionGap
+        public static let captionIconSize = MsgrMetric.callRegularCaptionIconSize
+        public static let captionFill = MsgrColor.background
+        public static let captionForeground = MsgrColor.text
+        public static let captionSize = MsgrMetric.callRegularStatusSize
+
+        // Control bar
+        public static let barFill = MsgrColor.surface
+        public static let barBorder = MsgrColor.border
+        public static let barBorderWidth = MsgrMetric.callRegularBarBorderWidth
+        public static let barPadding = MsgrMetric.callRegularBarPadding
+        public static let barGap = MsgrMetric.callRegularBarGap
+        public static let barCornerRadius = MsgrMetric.callRegularBarCornerRadius
+        public static let controlSize = MsgrMetric.callRegularControlSize
+        public static let controlCornerRadius = MsgrMetric.callRegularControlCornerRadius
+        public static let controlIconSize = MsgrMetric.callRegularControlIconSize
+        public static let toggledForeground = MsgrColor.onAccent
+        public static let restForeground = MsgrColor.text
+        public static let dividerColor = MsgrColor.border
+        public static let dividerWidth = MsgrMetric.callRegularDividerWidth
+        public static let dividerHeight = MsgrMetric.callRegularDividerHeight
+        public static let dividerMargin = MsgrMetric.callRegularDividerMargin
+        public static let leaveWidth = MsgrMetric.callRegularLeaveWidth
+        public static let leaveHeight = MsgrMetric.callRegularLeaveHeight
+        public static let leaveIconSize = MsgrMetric.callRegularLeaveIconSize
+        public static let leaveFill = MsgrColor.warnFade
+        public static let leaveForeground = MsgrColor.onWarn
+
+        public static func controlFill(toggled: Bool) -> CallRegularControlFill {
+            toggled
+                ? .toggled(MsgrColor.accentFade)
+                : .rest(MsgrNeutralFill(disabled: MsgrColor.surface2))
+        }
+
+        public static func controlForeground(toggled: Bool) -> Color {
+            toggled ? toggledForeground : restForeground
+        }
+
+        /// Type
+        static var titleFont: Font {
+            MsgrFont.scaled(MsgrFont.displayBold, size: titleSize)
+        }
+
+        static var statusFont: Font {
+            MsgrFont.scaled(MsgrFont.bodyRegular, size: statusSize)
+        }
+
+        static var durationFont: Font {
+            MsgrFont.scaled(MsgrFont.monoMedium, size: statusSize)
+        }
+
+        /// The face the header status sets the call's state in: only the running duration is mono (MSGR-11.249-IOS);
+        /// "Calling…", "Incoming … call", "Connecting…" and "Call ended" are prose in the body face.
+        static func stateFont(for phase: CallPhase) -> Font {
+            phase == .connected ? durationFont : statusFont
+        }
+
+        static var captionFont: Font {
+            MsgrFont.scaled(MsgrFont.bodySemiBold, size: captionSize)
+        }
+
+        static var initialsFont: Font {
+            MsgrFont.scaled(MsgrFont.bodySemiBold, size: initialsSize)
+        }
     }
 }

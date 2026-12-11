@@ -250,8 +250,8 @@ enum ChatsRoute: Hashable {
 }
 
 /// The pushed Chat folders screen (MSGR-4.18-IOS): it works on the chat list's own model, so its renames, creates and
-/// reorders reach the chip row through the one observation; the system bars are hidden.
-private struct FoldersScreen: View {
+/// reorders reach the chip row through the one observation; the system bars are hidden. Also pushed by the split view.
+struct FoldersScreen: View {
     let model: ChatListModel
     let onBack: @MainActor () -> Void
 
@@ -265,8 +265,8 @@ private struct FoldersScreen: View {
     }
 }
 
-/// The pushed Message requests list (MSGR-5.7-IOS): its model is built once per push, the system bars are hidden.
-private struct RequestsScreen: View {
+/// The pushed Message requests list (MSGR-5.7-IOS, also the split view's): built once per push, system bars hidden.
+struct RequestsScreen: View {
     @State private var model: MessageRequestsModel
     private let onBack: @MainActor () -> Void
     private let onOpen: @MainActor (String) -> Void
@@ -296,7 +296,7 @@ private struct RequestsScreen: View {
 ///
 /// MSGR-32.1-IOS: a size-class flip rebuilds this screen in the other layout without a back-out, so its composer is
 /// mirrored into the shared `ShellState` while it is open and a new screen of the same conversation starts from it
-/// (`ConversationModel.restoreSessionDraft`) — the same draft, byte for byte, before any store round trip.
+/// (`ConversationModel.restoreSessionDraft`) — the same draft, byte for byte. MSGR-32.12-IOS's column builds it too.
 struct ConversationScreen: View {
     @State private var model: ConversationModel
     @State private var sharedImageTake: Task<Void, Never>?
@@ -320,7 +320,7 @@ struct ConversationScreen: View {
 
     var body: some View {
         ConversationView(model: model, onBack: onBack, onCamera: openCamera)
-            .overlay(alignment: .bottom) { CameraMediaSendStatus(sends: cameraMediaSends) }
+            .overlay(alignment: .bottom) { CameraMediaSendStatus(sends: cameraMediaSends) }.conversationFrameProbe()
             .modifier(CameraEntryCover(session: $camera))
             .onAppear {
                 if let draft = shell?.draft(for: conversationID) {

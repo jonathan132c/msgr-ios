@@ -285,10 +285,13 @@
     },
     {
       "paths": [
-        "Sources/MsgrCallFeature/**"
+        "Sources/MsgrCallFeature/**",
+        "Sources/MsgrDesign/CallMetrics.swift",
+        "UITests/MsgrUITests/IPadCallUITests.swift"
       ],
       "tests": [
-        "MsgrUITests/Call*"
+        "MsgrUITests/Call*",
+        "MsgrUITests/IPadCallUITests"
       ]
     },
     {
@@ -472,12 +475,29 @@
         "Sources/MsgrAppShell/TabScreens.swift",
         "Sources/MsgrAppShell/ShellView.swift",
         "Sources/MsgrAppShell/ShellView+Factories.swift",
+        "Sources/MsgrAppShell/ShellState+Split.swift",
+        "Sources/MsgrAppShell/SplitShellView+Chats.swift",
+        "Sources/MsgrAppShell/Sidebar*.swift",
+        "Sources/MsgrAppShell/UITestLaunchMode+SplitView.swift",
         "Sources/MsgrDesign/Tokens+Sidebar.swift",
+        "Sources/MsgrDesign/Tokens+SplitChats.swift",
+        "Sources/MsgrDesign/MsgrTestProbe.swift",
         "Sources/MsgrConversationFeature/ConversationModel+Draft.swift",
-        "UITests/MsgrUITests/IPadShellUITests.swift"
+        "Sources/MsgrConversationFeature/ConversationChrome.swift",
+        "Sources/MsgrConversationFeature/ConversationView*.swift",
+        "Sources/MsgrConversationFeature/ConversationHeader+Column.swift",
+        "Sources/MsgrConversationFeature/ConversationStyle+Column.swift",
+        "Sources/MsgrConversationFeature/MessageBubbleView.swift",
+        "UITests/MsgrUITests/IPadShellUITests.swift",
+        "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
+        "AppTests/MsgrAppTests/Split*.swift"
       ],
       "tests": [
         "MsgrUITests/IPadShellUITests",
+        "MsgrUITests/IPadChatSelectionUITests",
+        "MsgrUITests/ChatListUITests",
+        "MsgrUITests/ConversationUITests",
+        "MsgrAppTests/AdaptiveShellTests",
         "MsgrUITests/TabBarUITests",
         "MsgrUITests/NotificationTapUITests",
         "MsgrUITests/ShareInboxUITests",
@@ -519,6 +539,7 @@
     "scripts/device-link-red-proof.sh",
     "scripts/linked_state_contract_receipts.py",
     "scripts/initial-sync-red-proof.sh",
+    "scripts/split-view-red-proof.sh",
     ".gitignore",
     ".github/testflight/test_*.py"
   ],

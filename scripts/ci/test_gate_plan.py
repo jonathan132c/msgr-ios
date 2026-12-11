@@ -1,5 +1,6 @@
 """Pin the lane's actual commands to the complete Makefile gate, including native isolation."""
 import json
+import re
 import runpy
 import shlex
 import subprocess
@@ -82,6 +83,63 @@ class UIPolicySelectionTests(unittest.TestCase):
 
     def test_appearance_settings_keeps_appearance_selection(self):
         self.assert_appearance_selection('Sources/MsgrAppShell/SettingsTab+Appearance.swift')
+
+
+class UIDestinations(unittest.TestCase):
+    """MSGR-32.11-IOS: no UI destination is an iPhone Duo (the simulator boots folded and simctl cannot unfold it), and
+    the iPad pass runs IPad*UITests on the iPad Pro 11-inch (M4) only. The Duo's two window sizes are measured by
+    DuoShellLayoutTests under `swift test`; the unfolded-Duo run on a simulator is a manual check."""
+
+    IPAD = 'platform=iOS Simulator,name=iPad Pro 11-inch (M4),OS=26.0'
+    # A DESTINATION-shaped Duo: a destination argument, a `name=` specifier or a simulator variable. A comment that
+    # says an iPhone Duo is compact folded is prose, not a destination.
+    DUO_DESTINATION = re.compile(
+        r"-destination[^\n]*Duo|name=[^,'\"\n]*Duo|SIMULATOR\s*\??=[^\n]*Duo", re.IGNORECASE)
+
+    @staticmethod
+    def make_n(*args):
+        out = subprocess.check_output(['make', '-n', *args], cwd=ROOT, text=True)
+        return out.replace('\\\n', ' ')
+
+    @staticmethod
+    def destinations(commands):
+        found = []
+        for line in commands.splitlines():
+            if 'xcodebuild' not in line:
+                continue
+            argv = shlex.split(line)
+            found += [argv[i + 1] for i, arg in enumerate(argv[:-1]) if arg == '-destination']
+        return found
+
+    def test_ipad_pass_runs_only_on_the_ipad_pro_m4(self):
+        commands = self.make_n('uitest-ipad')
+        self.assertEqual(self.destinations(commands), [self.IPAD])
+        self.assertIn('--policy scripts/ci/ui-policy-ipad.json', commands)
+        policy = json.loads((ROOT / 'scripts/ci/ui-policy-ipad.json').read_text())
+        tests = policy['smoke'] + policy['always'] + [t for f in policy['features'] for t in f['tests']]
+        self.assertTrue(tests)
+        self.assertTrue(all(t.startswith('MsgrUITests/IPad') for t in tests), tests)
+
+    def test_no_ui_destination_names_an_iphone_duo(self):
+        for commands in (self.make_n('gate', 'UI_TEST_MODE=narrow'), self.make_n('uitest-ipad')):
+            self.assertTrue(self.destinations(commands))
+            self.assertEqual([d for d in self.destinations(commands) if 'Duo' in d], [])
+            self.assertIsNone(self.DUO_DESTINATION.search(commands))
+        scanned = [ROOT / 'Makefile'] + sorted(
+            p for p in (ROOT / 'scripts/ci').rglob('*')
+            if p.is_file() and 'fixtures' not in p.parts and '__pycache__' not in p.parts
+            and p.name != Path(__file__).name)
+        for path in scanned:
+            match = self.DUO_DESTINATION.search(path.read_text(errors='replace'))
+            self.assertIsNone(match, f'{path.relative_to(ROOT)}: {match and match.group(0)}')
+
+    def test_the_duo_check_can_go_red(self):
+        """The same detectors flag a Duo destination, so the two tests above cannot pass vacuously."""
+        commands = self.make_n('uitest-ipad', 'IPAD_SIMULATOR=iPhone Duo')
+        self.assertTrue(any('Duo' in d for d in self.destinations(commands)))
+        self.assertIsNotNone(self.DUO_DESTINATION.search(commands))
+        self.assertIsNotNone(self.DUO_DESTINATION.search("IPAD_SIMULATOR ?= iPhone Duo"))
+        self.assertNotEqual(self.destinations(commands), [self.IPAD])
 
 
 if __name__ == '__main__':

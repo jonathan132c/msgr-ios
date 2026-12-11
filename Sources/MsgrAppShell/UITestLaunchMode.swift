@@ -15,7 +15,7 @@
     /// (`-msgr-ui-test-keychain empty`) or the tab shell (`-msgr-ui-test-keychain registered`) without a server and
     /// without touching the simulator's real Keychain, and seed the chat list (`-msgr-ui-test-chats artboard`,
     /// `artboard-no-request`, `conversation`, `conversation-pinned`, `conversation-attachments`, `conversation-links`,
-    /// `conversation-avatar` (MSGR-2.15-IOS), `group`, `folders` (MSGR-4.18-IOS) or `empty`)
+    /// `conversation-avatar` (MSGR-2.15-IOS), `group`, `folders` (MSGR-4.18-IOS), `split` (MSGR-32.12-IOS) or `empty`)
     /// in a throwaway database (and, for attachments, a throwaway encrypted attachment store); `-msgr-ui-test-scroll`
     /// adds the scrolling regressions' 84 mixed-height history messages (`UITestConversationMessaging`), and
     /// `-msgr-ui-test-scroll mixed` the relayout regressions' 84 mixed-content rows instead (MSGR-4.13-IOS,
@@ -182,6 +182,8 @@
             /// The Group artboard's "Tenants Union" (`GroupInfoFixture`, MSGR-6.3-IOS), besides Note to Self; its info
             /// screen is the in-memory `FixtureGroupManaging`.
             case group
+            /// The iPad split view artboard (`ChatListFixture.seedSplitView`, MSGR-32.12-IOS): three folders.
+            case split
         }
 
         /// The calendar the chat fixture is seeded and formatted in: Gregorian in the simulator's time zone.
@@ -358,6 +360,8 @@
                 if UITestConversationMessaging.linkPreviewMode != nil {
                     try ConversationFixture.seedLinkPreview(messages: messages, calendar: fixtureCalendar)
                 }
+            case .split:
+                try seedSplitView(into: database)
             case .artboard, .artboardNoRequest, .empty, .folders, .group:
                 break
             }

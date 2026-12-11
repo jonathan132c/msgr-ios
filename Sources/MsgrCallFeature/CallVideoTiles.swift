@@ -92,6 +92,7 @@ struct CallVideoTiles: View {
             video: model.videoSurface?.view(for: .remote)
         )
         .accessibilityIdentifier("call-peer-tile")
+        .callScreenProbe(id: "call-peer-tile", label: model.peerName)
     }
 
     private var selfView: some View {
@@ -105,5 +106,6 @@ struct CallVideoTiles: View {
             captionLayout: CallStyle.selfViewCaption
         )
         .accessibilityIdentifier("call-self-tile")
+        .callScreenProbe(id: "call-self-tile", label: model.selfCaption)
     }
 }

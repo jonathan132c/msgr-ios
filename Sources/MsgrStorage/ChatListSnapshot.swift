@@ -154,11 +154,24 @@ public struct ChatListSnapshot: Equatable, Sendable {
     public let folders: [ChatFolder]
     /// How many conversations are pending message requests (never in `entries`).
     public let requestCount: Int
+    /// How many conversations the UNFILTERED list shows (accepted ones, a message request never; Note to Self counted)
+    /// — the iPad sidebar's All chats count (MSGR-32.12-IOS), read in the same transaction as `entries`.
+    public let allChatsCount: Int
+    /// How many of those have `unread_count > 0` — the sidebar's Unread count (MSGR-32.12-IOS).
+    public let unreadChatsCount: Int
 
-    public init(entries: [ChatListEntry], folders: [ChatFolder], requestCount: Int) {
+    public init(
+        entries: [ChatListEntry],
+        folders: [ChatFolder],
+        requestCount: Int,
+        allChatsCount: Int = 0,
+        unreadChatsCount: Int = 0
+    ) {
         self.entries = entries
         self.folders = folders
         self.requestCount = requestCount
+        self.allChatsCount = allChatsCount
+        self.unreadChatsCount = unreadChatsCount
     }
 }
 

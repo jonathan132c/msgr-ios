@@ -49,6 +49,7 @@ struct MainTabView: View {
         .tint(Self.selectedTabTint)
         #if DEBUG
             .onAppear { AdaptiveShellProbe.record(.compact, state: state) }
+            .adaptiveFrameProbe(.tabView)
         #endif
     }
 

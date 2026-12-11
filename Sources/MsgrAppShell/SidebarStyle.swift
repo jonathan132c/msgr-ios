@@ -6,8 +6,9 @@ import SwiftUI
 ///
 /// The artboard's sidebar: 248 pt wide on `--surface-2` with a 1 pt `--raised` trailing border and 8 / 12 / 20 / 12
 /// padding; the profile row ("You" / "Profile and username", a 40 pt accent-fade tile); a 10 pt gap; then one 44 pt
-/// row per destination, the selected one filled with `--surface` in the 600 weight. Its Folders list belongs to
-/// MSGR-32.3-IOS; the bottom-pinned linked-device footer (MSGR-32.2-IOS) is drawn on an iPad only.
+/// row per destination, the selected one filled with `--surface` in the 600 weight. Its Folders section is
+/// `SidebarStyle+Folders` (MSGR-32.12-IOS); the bottom-pinned linked-device footer (MSGR-32.2-IOS) is drawn on an
+/// iPad only.
 enum SidebarStyle {
     static let width = MsgrMetric.sidebarWidth
     static let padding = EdgeInsets(
@@ -86,6 +87,30 @@ enum SidebarStyle {
     /// The content and detail columns' background (the artboard's `--bg`).
     static let columnBackground = MsgrColor.background
     static let contentColumnWidth = MsgrMetric.splitContentColumnWidth
+    /// The narrowest detail column laid out (MSGR-32.11-IOS); see `MsgrMetric.splitDetailMinWidth`.
+    static let detailMinWidth = MsgrMetric.splitDetailMinWidth
+    /// The detail column's text while no conversation is open.
+    static let detailPlaceholder = "Select or start a new conversation"
+
+    /// How the regular layout splits `width` (MSGR-32.11-IOS).
+    struct Columns: Equatable {
+        /// Whether the detail column is laid out beside the content column.
+        let showsDetail: Bool
+        /// The content column's width: the artboard's 340 pt beside a detail column, else everything the sidebar
+        /// leaves.
+        let contentWidth: CGFloat
+    }
+
+    /// Three columns while the detail column keeps at least `detailMinWidth`; otherwise the sidebar (when shown) and a
+    /// content column filling the rest. Decided from the width the regular layout is given, never the device.
+    static func columns(width: CGFloat, sidebarVisible: Bool) -> Columns {
+        let besideSidebar = max(0, width - (sidebarVisible ? self.width : 0))
+        if besideSidebar - contentColumnWidth >= detailMinWidth {
+            return Columns(showsDetail: true, contentWidth: contentColumnWidth)
+        }
+        return Columns(showsDetail: false, contentWidth: besideSidebar)
+    }
+
     /// The toggle bar above the content column's screen: the artboard's header row padding (`0 16px 0 12px`), mapped
     /// to the existing screen and row insets.
     static let toggleBarLeading = MsgrMetric.sidebarRowPadding

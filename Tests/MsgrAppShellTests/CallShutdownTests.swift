@@ -18,7 +18,8 @@ final class CallShutdownTests: XCTestCase {
         let originalStack = CallStack.shared(key: key) { CallStack(coordinator: coordinator, signaling: signaling) }
         let presentation = CallPresentation(
             coordinator: coordinator, resolvePeer: { _ in UUID().uuidString.lowercased() },
-            describePeer: { _ in CallPresentation.Peer(name: "Mara", tintIndex: 0) }
+            describePeer: { _ in CallPresentation.Peer(name: "Mara", tintIndex: 0) },
+            ownProfileName: { nil }
         )
         CallPresentation.current = presentation
         defer { CallPresentation.current = nil }
@@ -57,7 +58,8 @@ final class CallShutdownTests: XCTestCase {
         }, camera: camera)
         let presentation = CallPresentation(
             coordinator: coordinator, resolvePeer: { _ in UUID().uuidString.lowercased() },
-            describePeer: { _ in CallPresentation.Peer(name: "Mara", tintIndex: 0) }
+            describePeer: { _ in CallPresentation.Peer(name: "Mara", tintIndex: 0) },
+            ownProfileName: { nil }
         )
         return (coordinator, presentation)
     }

@@ -55,6 +55,8 @@ public final class CallPresentation {
     @ObservationIgnored let coordinator: CallCoordinator
     @ObservationIgnored private let resolvePeer: @Sendable (_ conversationID: String) async throws -> String
     @ObservationIgnored private let describePeer: @Sendable (_ aci: String) -> Peer
+    /// The account's own profile name, read per call (internal so the wiring tests can read the production closure).
+    @ObservationIgnored let ownProfileName: @Sendable () -> String?
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let videoSurface: CallVideoSurface?
     @ObservationIgnored private var subscription: Task<Void, Never>?
@@ -62,17 +64,21 @@ public final class CallPresentation {
 
     /// `resolvePeer` maps a conversation to the peer a call may be placed to (throwing when none may be);
     /// `describePeer` an aci to its on-screen name and tint; `videoSurface` draws a video call's tiles (MSGR-8.4-IOS,
-    /// the app target's WebRTC renderers; nil draws initials only).
+    /// the app target's WebRTC renderers; nil draws initials only). MSGR-11.249-IOS: `ownProfileName` is the account's
+    /// own profile name (nil without one), read at every call so a name edited in Settings shows on the next call; it
+    /// has no default, so a presenter built without the profile read does not compile.
     public init(
         coordinator: CallCoordinator,
         resolvePeer: @escaping @Sendable (String) async throws -> String,
         describePeer: @escaping @Sendable (String) -> Peer,
+        ownProfileName: @escaping @Sendable () -> String?,
         videoSurface: CallVideoSurface? = nil,
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.coordinator = coordinator
         self.resolvePeer = resolvePeer
         self.describePeer = describePeer
+        self.ownProfileName = ownProfileName
         self.videoSurface = videoSurface
         self.now = now
     }
@@ -185,6 +191,7 @@ public final class CallPresentation {
             callId: session.callId,
             peerName: peer.name,
             tintIndex: peer.tintIndex,
+            selfInitials: CallPresenter.ownInitials(profileName: ownProfileName()),
             direction: session.direction,
             isVideo: session.video,
             videoSurface: videoSurface,
