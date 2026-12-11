@@ -7,8 +7,12 @@ import SwiftUI
 /// shows (`ShellDestinations.visibleTabs`) and, with a chat list, the Folders section (MSGR-32.12-IOS); the 340 pt
 /// content column; and the detail column. On Chats the content column is the chat list column and the detail column is
 /// the open conversation (`SplitShellView+Chats`, MSGR-32.12-IOS); every other destination shows its existing screen in
-/// the content column beside an empty placeholder (MSGR-32.7-IOS fills Settings). The Hide sidebar / Show sidebar
+/// the content column beside an empty placeholder (Settings takes the whole window, below). The Hide sidebar / Show sidebar
 /// button (44 pt) collapses the sidebar to the two-column layout and back.
+///
+/// Settings (MSGR-32.7-IOS, design/msgr/iPadSettings.dc.html) is the exception: that artboard has no sidebar, so while
+/// Settings is selected `SettingsSplitView` takes the whole window — a 380 pt list beside the selected page's screen —
+/// and its "< Chats" link returns to the three columns.
 ///
 /// The columns are laid out directly, not by a NavigationSplitView: UIKit holds a split view's primary column at
 /// 320 pt whatever `navigationSplitViewColumnWidth` asks (AdaptiveShellTests measured it), and on iPadOS 26 it floats
@@ -25,6 +29,21 @@ struct SplitShellView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        Group {
+            if state.selection == .settings {
+                // MSGR-32.7-IOS: Settings replaces all three columns (iPadSettings.dc.html has no sidebar).
+                SettingsSplitView(state: state, destinations: destinations)
+            } else {
+                columns
+            }
+        }
+        .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
+        #if DEBUG
+            .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
+        #endif
+    }
+
+    private var columns: some View {
         HStack(spacing: 0) {
             if state.isSidebarVisible {
                 ShellSidebar(state: state, destinations: destinations)
@@ -46,16 +65,12 @@ struct SplitShellView: View {
                     .accessibilityIdentifier("split-detail-placeholder")
             }
         }
-        .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
         .sheet(item: $state.chatsSheet) { sheet in
             ChatListSheetView(sheet: sheet, model: destinations.chatList) { conversationID in
                 state.chatsSheet = nil
                 state.selectConversation(conversationID)
             }
         }
-        #if DEBUG
-        .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
-        #endif
     }
 }
 
@@ -193,8 +208,7 @@ struct ShellSidebar: View {
 
     private func openProfile() {
         guard destinations.makeProfile != nil else { return }
-        state.selection = .settings
-        state.settingsPath = [.profile]
+        state.openProfile()
     }
 }
 
