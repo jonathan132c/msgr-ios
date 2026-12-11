@@ -29,6 +29,7 @@ public struct MessageRequestsView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(model.rows) { row in
                         ConversationRowView(row: row, folders: [], onOpen: { onOpen(row.id) }, onAssign: { _ in })
+                            .msgrTestAction("chat-row-\(row.id)") { onOpen(row.id) } // DEBUG probe (MSGR-32.12-IOS)
                     }
                     switch model.notice {
                     case .empty:

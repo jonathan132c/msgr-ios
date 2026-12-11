@@ -2809,6 +2809,68 @@ a real phone, the real relay and both devices' Keychains.
 | Step 4: linked, split view with the footer, device id | |
 | Step 5: device-limit copy, nothing stored | |
 
+## MSGR-32.12-IOS — the Chats split view on an iPad and an unfolded iPhone Duo
+
+**Status: PENDING.** The split view on a physical iPad and an unfolded Duo is observed only here; a blank field means
+not observed, never passed.
+
+What is automated: ChatListCountsTests, ChatListSidebarFoldersTests, ShellStateSplitTests, ConversationStyleColumnTests
+and the style / token suites on every `swift test`; SplitChatsHostTests (the production `SplitShellView` hosted in an
+AppKit window over a seeded store: per-chat drafts, the request banner, the Folders rows, Chat info); SplitChatsShellTests
+(app-hosted at a literal regular trait: folders, the New folder and New message sheets, Chat info, the linked footer);
+IPadChatSelectionUITests (the iPad UI pass, `make uitest-ipad`: real taps select a chat in the conversation column and
+set the row's selected trait); ChatListUITests and ConversationUITests (compact, unchanged). What only this check shows:
+real touch, the system keyboard and the physical fold on devices.
+
+**Actions**
+
+1. Use a real iPad (or the iPad Pro 11-inch simulator on iOS 26.0) and an unfolded iPhone Duo (or its iOS 27 simulator),
+   each with a build of this commit and an account holding at least three folders (for example Work, Family, Friends),
+   a pending message request and chats in more than one folder.
+2. Sidebar: below Chats, Calls, Stories and Settings read the **Folders** section — All chats, each folder, Unread, each
+   with its count — then the dashed **New folder** row, and (iPad only) the linked-device line pinned at the bottom.
+3. Tap **Work**: the list's title becomes "Work" and only Work's chats are listed; tap **All chats** to return.
+4. Tap a chat row: that chat opens in the column beside the list and its row is highlighted. Type a draft in it, for
+   example `I can cover Thursday if`, without sending; tap a second chat, read the first chat's row, then tap the first
+   chat again.
+5. Tap the 44 pt **Chat info** button in the conversation header, then go back from the info screen.
+6. Tap **New message** (the pencil in the list header) and **New folder** (the sidebar's dashed row): each opens its
+   existing sheet. Cancel both.
+7. With a pending request: the "1 message request / Accept, block or report first" banner sits above the rows; tap it
+   and open the request.
+8. Fold the Duo (or rotate / Split View an iPad into a compact width): the phone layout shows the chat list and the
+   conversation exactly as before this change (tab bar, Camera and More options in the list header, the Back button in
+   the conversation).
+
+**Expected observation**
+
+- Step 2: counts match what each folder lists; the footer appears on the iPad only, not on the unfolded Duo.
+- Step 3: the title reads the folder's name, truncating with an ellipsis for a long one; the request banner is gone
+  from a folder's list.
+- Step 4: the open chat's header shows the avatar, name and subtitle with Video call, Voice call and Chat info (no Back
+  button); bubbles are no wider than 460 pt; the first chat's row reads "Draft: I can cover Thursday if" while the second
+  chat is open, and the draft is back, character for character, when the first chat is chosen again.
+- Step 5: the chat's contact profile (Group info for a group) opens in the conversation column — not inside the list
+  column — and Back returns to the chat.
+- Step 6: the New message and New folder sheets are the same ones the phone layout opens.
+- Step 7: the Message requests list opens inside the chat list column; opening the request shows its Accept / Block /
+  Report panel in the conversation column.
+- Step 8: nothing in the compact layout changed.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: Folders section, counts, footer on iPad only | |
+| Step 3: Work retitles and filters the list | |
+| Step 4: selected row, column placement, draft kept per chat, "Draft: …" preview | |
+| Step 5: Chat info in the conversation column | |
+| Step 6: New message and New folder sheets | |
+| Step 7: request banner above the rows, request opens | |
+| Step 8: compact layout unchanged | |
+
 ## MSGR-32.9-IOS — resize a live call between regular and compact width
 
 **Status: PENDING.** A real Split View, Stage Manager or foldable size-class flip during a call is observed only here

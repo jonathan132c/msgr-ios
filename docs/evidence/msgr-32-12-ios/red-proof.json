@@ -1,0 +1,132 @@
+{
+  "ticket": "MSGR-32.12-IOS",
+  "generatedBy": "scripts/split-view-red-proof.sh",
+  "generator": {
+    "sha256": "19520f560d76e7d16707cdde55218562d603fd2cd08d514b1cad57c814dc840c"
+  },
+  "sources": [
+    {
+      "file": "Sources/MsgrAppShell/SplitShellView+Chats.swift",
+      "sha256": "95897ae4eac7874f19d11962debb2569f7d1d7c61c8347b9cc77b7252ef4935d"
+    },
+    {
+      "file": "Sources/MsgrChatsFeature/ChatListColumnView.swift",
+      "sha256": "7cb85d450663b62159b013e360431f8e46e7a549360db1447c88bc7d30781f46"
+    },
+    {
+      "file": "Sources/MsgrChatsFeature/ChatListModel+Sidebar.swift",
+      "sha256": "d1e86868028af45a3f29a75ff477beda6d3dc6cddb6518bf8add8a75777c9e6b"
+    },
+    {
+      "file": "Sources/MsgrConversationFeature/ConversationStyle+Column.swift",
+      "sha256": "ffc4a258c52a38dd578f0b327a60bb32012826cd0969132e0c8eb72e8c6b1ff1"
+    },
+    {
+      "file": "Sources/MsgrStorage/ConversationStore+Folders.swift",
+      "sha256": "6006373a3fbc2a14fd88c80f59694d9e4b97e9361df509458e8d35f476cb65ff"
+    }
+  ],
+  "mutations": [
+    {
+      "mutation": "conversation column no longer keyed by its chat",
+      "file": "Sources/MsgrAppShell/SplitShellView+Chats.swift",
+      "suite": "MsgrAppShellTests.SplitChatsHostTests",
+      "exit": 1,
+      "failedTests": [
+        "testSwitchingChatsKeepsEachDraftAndPreviewsItWhileTheOtherIsOpen"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "title pinned to All chats",
+      "file": "Sources/MsgrChatsFeature/ChatListModel+Sidebar.swift",
+      "suite": "MsgrChatsFeatureTests.ChatListSidebarFoldersTests",
+      "exit": 1,
+      "failedTests": [
+        "testARenameFollowsInTheSidebarTheTitleAndTheIdentifier",
+        "testTheTitleIsAllChatsByDefaultAndFollowsTheSelectedFilter"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "sidebar count dropped",
+      "file": "Sources/MsgrChatsFeature/ChatListModel+Sidebar.swift",
+      "suite": "MsgrChatsFeatureTests.ChatListSidebarFoldersTests",
+      "exit": 1,
+      "failedTests": [
+        "testNoRequestIsCountedInAnyRow",
+        "testTheSidebarListsAllChatsEveryFolderInStoredOrderThenUnreadEachWithItsCount",
+        "testTheUnreadCountFollowsALiveWrite"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "requests counted in All chats",
+      "file": "Sources/MsgrStorage/ConversationStore+Folders.swift",
+      "suite": "MsgrStorageTests.ChatListCountsTests",
+      "exit": 1,
+      "failedTests": [
+        "testARequestFiledUnderAFolderIsNeverCounted"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "request banner never drawn",
+      "file": "Sources/MsgrChatsFeature/ChatListColumnView.swift",
+      "suite": "MsgrAppShellTests.SplitChatsHostTests",
+      "exit": 1,
+      "failedTests": [
+        "testAFolderListHasNoRequestBannerAndAllBringsItBack",
+        "testThePendingRequestBannerSitsAboveTheRowsAndOpensTheRequest"
+      ],
+      "expected": "red",
+      "holds": true
+    },
+    {
+      "mutation": "column bubble cap 280",
+      "file": "Sources/MsgrConversationFeature/ConversationStyle+Column.swift",
+      "suite": "MsgrConversationFeatureTests.ConversationStyleColumnTests",
+      "exit": 1,
+      "failedTests": [
+        "testTheBubbleCapIs460InTheColumnAnd280OnTheScreen"
+      ],
+      "expected": "red",
+      "holds": true
+    }
+  ],
+  "realTree": [
+    {
+      "suite": "MsgrAppShellTests.SplitChatsHostTests",
+      "exit": 0,
+      "passed": 8,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrChatsFeatureTests.ChatListSidebarFoldersTests",
+      "exit": 0,
+      "passed": 9,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrConversationFeatureTests.ConversationStyleColumnTests",
+      "exit": 0,
+      "passed": 6,
+      "expected": "green",
+      "holds": true
+    },
+    {
+      "suite": "MsgrStorageTests.ChatListCountsTests",
+      "exit": 0,
+      "passed": 7,
+      "expected": "green",
+      "holds": true
+    }
+  ],
+  "allHold": true
+}

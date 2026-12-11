@@ -8,9 +8,15 @@ import SwiftUI
 /// unread badge; a verified contact (MSGR-2.7-IOS) gets a seal on the avatar. VoiceOver reads it as one
 /// element: `<name>, <time>[, <n> unread][, avatar description]`, with the preview as its value.
 /// Its context menu files it under a folder or removes it from one.
+///
+/// MSGR-32.12-IOS: `selection` is nil for the compact list (the row exactly as above). The iPad chat list column passes
+/// whether this row is the open conversation: the row then rests on `--surface` in a radius-18 shape (the artboard's
+/// selected row) through the shared press fill, and reports `.isSelected` to VoiceOver and UI tests.
 struct ConversationRowView: View {
     let row: ChatRow
     let folders: [ChatFolder]
+    /// nil: the compact list. Otherwise whether this row is the selected conversation (MSGR-32.12-IOS).
+    var selection: Bool?
     let onOpen: () -> Void
     let onAssign: (String?) -> Void
     var onDelete: (() -> Void)?
@@ -30,28 +36,36 @@ struct ConversationRowView: View {
             rowButton(label: ChatRowPresenter.rowAccessibilityLabel(for: row, avatar: tile.state))
             tile
                 .msgrVerifiedAvatar(row.isVerified, identifier: "chat-row-verified-\(row.id)")
-                .padding(.leading, ChatListStyle.screenPadding)
+                .padding(.leading, inset)
                 .allowsHitTesting(false)
         }
     }
 
+    /// The row's side padding: the compact list's, or the iPad column's 12 pt (the artboard's `padding: 0 12px`).
+    private var inset: CGFloat {
+        selection == nil ? ChatListStyle.screenPadding : ChatListColumnStyle.rowPadding
+    }
+
     private func rowButton(label: String) -> some View {
         Button(action: onOpen) {
-            HStack(spacing: ChatListStyle.rowSpacing) {
-                Color.clear
-                    .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
-                rowText
-            }
-            .padding(.horizontal, ChatListStyle.screenPadding)
-            .frame(minHeight: ChatListStyle.rowHeight)
-            .contentShape(Rectangle())
+            selectionPaint(
+                HStack(spacing: ChatListStyle.rowSpacing) {
+                    Color.clear
+                        .frame(width: ChatListStyle.avatarSize, height: ChatListStyle.avatarSize)
+                    rowText
+                }
+                .padding(.horizontal, inset)
+                .frame(minHeight: ChatListStyle.rowHeight)
+                .contentShape(Rectangle())
+            )
         }
-        .buttonStyle(MsgrPressStyle(traceID: "chat-row-\(row.id)"))
+        // The compact row paints its held fill at the label; the split row paints its own rest fill (`selectionPaint`).
+        .buttonStyle(MsgrPressStyle(paintsLabel: selection == nil, traceID: "chat-row-\(row.id)"))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
         // MSGR-22.4-IOS: while typing, the label's trailing phrase is the copy; the hidden preview is not read.
         .accessibilityValue(row.typingText == nil ? row.preview : "")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selection == true ? [.isButton, .isSelected] : [.isButton])
         .accessibilityIdentifier("chat-row-\(row.id)")
         .msgrPressContextMenu(isEnabled: row.folderID != nil || !folders.isEmpty || onDelete != nil || disband != nil) {
             ForEach(folders) { folder in
@@ -72,6 +86,21 @@ struct ConversationRowView: View {
                 Button("Disband", role: .destructive, action: disband)
                     .accessibilityIdentifier("msgr-menu-disband-chat")
             }
+        }
+    }
+
+    /// The split row's fill: `--surface` while selected, else only the held `raised` (MSGR-32.12-IOS). The compact row
+    /// (`selection == nil`) is returned untouched.
+    @ViewBuilder
+    private func selectionPaint(_ content: some View) -> some View {
+        if let selected = selection {
+            content.msgrPressFill(
+                selected ? ChatListColumnStyle.selectedRowFill : nil,
+                in: ChatListColumnStyle.rowShape,
+                traceID: "chat-row-\(row.id)"
+            )
+        } else {
+            content
         }
     }
 
