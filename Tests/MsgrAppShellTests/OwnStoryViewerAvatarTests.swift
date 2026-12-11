@@ -1,12 +1,10 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 @testable import MsgrAppShell
 import MsgrCore
 @testable import MsgrStorage
 @testable import MsgrStoriesFeature
 import SwiftUI
-import UniformTypeIdentifiers
 import XCTest
 
 /// MSGR-23.24-IOS: the own-story viewer's top-left tile draws the account's profile picture, and the initials only
@@ -26,22 +24,13 @@ final class OwnStoryViewerAvatarTests: XCTestCase {
     /// Inside the tile and clear of its edge, where the initials' glyphs sit.
     private static let glyphBox = CGRect(x: 20, y: 84, width: 20, height: 16)
 
-    /// A real 64 x 64 solid red JPEG, generated (no binary fixture).
+    /// The same 96 x 96 solid red JPEG the `-msgr-ui-test-stories-own-avatar` launch gives the account, taken from the
+    /// production generator so this render proof and OwnStoryAvatarUITests draw one picture (MSGR-11.241-IOS).
     private static func redJPEG() throws -> Data {
-        let context = try XCTUnwrap(CGContext(
-            data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-        ))
-        context.setFillColor(red: 0.88, green: 0.08, blue: 0.08, alpha: 1)
-        context.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
-        let image = try XCTUnwrap(context.makeImage())
-        let output = NSMutableData()
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(
-            output as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil
-        ))
-        CGImageDestinationAddImage(destination, image, nil)
-        XCTAssertTrue(CGImageDestinationFinalize(destination))
-        return output as Data
+        try XCTUnwrap(
+            UITestStoryOwnAvatar.picture(arguments: [UITestStoryOwnAvatar.argument]),
+            "the UI-test avatar generator gave no JPEG"
+        )
     }
 
     /// The own viewer the Stories tab opens for an account whose saved profile holds `avatar`, drawn.
