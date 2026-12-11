@@ -8,6 +8,10 @@ import SwiftUI
 /// The Hide sidebar / Show sidebar button (44 pt) collapses it to the two-column
 /// layout and back.
 ///
+/// Settings (MSGR-32.7-IOS, design/msgr/iPadSettings.dc.html) is the exception: that artboard has no sidebar, so while
+/// Settings is selected `SettingsSplitView` takes the whole window — a 380 pt list beside the selected page's screen —
+/// and its "< Chats" link returns to the three columns.
+///
 /// The columns are laid out directly, not by a NavigationSplitView: UIKit holds a split view's primary column at
 /// 320 pt whatever `navigationSplitViewColumnWidth` asks (AdaptiveShellTests measured it), and on iPadOS 26 it floats
 /// its columns as glass cards that clipped the sidebar and hid the content column (IPadShellUITests' failure
@@ -22,6 +26,21 @@ struct SplitShellView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        Group {
+            if state.selection == .settings {
+                // MSGR-32.7-IOS: Settings replaces all three columns (iPadSettings.dc.html has no sidebar).
+                SettingsSplitView(state: state, destinations: destinations)
+            } else {
+                columns
+            }
+        }
+        .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
+        #if DEBUG
+            .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
+        #endif
+    }
+
+    private var columns: some View {
         HStack(spacing: 0) {
             if state.isSidebarVisible {
                 ShellSidebar(state: state, destinations: destinations)
@@ -38,10 +57,6 @@ struct SplitShellView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(SidebarStyle.columnBackground.ignoresSafeArea())
         }
-        .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
-        #if DEBUG
-            .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
-        #endif
     }
 
     @ViewBuilder private var detail: some View {
@@ -191,8 +206,7 @@ private struct ShellSidebar: View {
 
     private func openProfile() {
         guard destinations.makeProfile != nil else { return }
-        state.selection = .settings
-        state.settingsPath = [.profile]
+        state.openProfile()
     }
 }
 
