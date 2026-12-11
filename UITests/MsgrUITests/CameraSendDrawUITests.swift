@@ -81,6 +81,10 @@ final class CameraSendDrawUITests: XCTestCase {
 
         XCTAssertFalse(draw.isSelected, "a second tap left Draw pressed")
         XCTAssertFalse(CameraUITests.element("camera-edit-draw-panel", in: app).exists, "the panel stayed open")
+        // MSGR-11.238-IOS: the live-ink overlay stays mounted, but never exposes the drawing area while Draw is off.
+        XCTAssertFalse(
+            CameraUITests.element("camera-edit-draw-area", in: app).exists, "the drawing area stayed after Draw was off"
+        )
     }
 
     // MARK: The pen
