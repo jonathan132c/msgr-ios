@@ -320,7 +320,7 @@ struct ConversationScreen: View {
 
     var body: some View {
         ConversationView(model: model, onBack: onBack, onCamera: openCamera)
-            .overlay(alignment: .bottom) { CameraMediaSendStatus(sends: cameraMediaSends) }
+            .overlay(alignment: .bottom) { CameraMediaSendStatus(sends: cameraMediaSends) }.conversationFrameProbe()
             .modifier(CameraEntryCover(session: $camera))
             .onAppear {
                 if let draft = shell?.draft(for: conversationID) {

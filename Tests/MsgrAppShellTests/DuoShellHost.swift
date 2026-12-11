@@ -60,11 +60,11 @@ final class DuoShellProbe {
         onChange = nil
     }
 
-    /// The regular layout is drawn, every column and control reported, and the sidebar rows named in `rowIDs` too.
-    func hasRegularFrames(rows rowIDs: [String]) -> Bool {
+    /// The regular layout is drawn, the sidebar, every one of `elements` and the sidebar rows named in `rowIDs` too.
+    func hasRegularFrames(rows rowIDs: [String], elements: [AdaptiveShellProbe.Element]) -> Bool {
         layouts.last?.layout == .regular
             && (sidebar?.width ?? 0) > 0
-            && [.contentColumn, .detailColumn, .detailPlaceholder, .toggle].allSatisfy { (frames[$0]?.width ?? 0) > 0 }
+            && elements.allSatisfy { (frames[$0]?.width ?? 0) > 0 }
             && rowIDs.allSatisfy { (rows[$0]?.height ?? 0) > 0 }
     }
 }

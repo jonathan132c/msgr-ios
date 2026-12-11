@@ -8,6 +8,12 @@ import SwiftUI
 /// The Hide sidebar / Show sidebar button (44 pt) collapses it to the two-column
 /// layout and back.
 ///
+/// MSGR-32.11-IOS: the detail column is laid out only where it gets at least `SidebarStyle.detailMinWidth` beside the
+/// sidebar and the 340 pt content column (`SidebarStyle.columns`). Narrower — the unfolded iPhone Duo's 669 pt with the
+/// sidebar shown would leave it 81 pt, and an open conversation overflowed the window — the content column takes the
+/// whole width beside the sidebar and shows the conversation in its own stack. The iPad Pro 11-inch keeps three columns
+/// in both orientations (834 pt portrait leaves the detail column 246 pt).
+///
 /// The columns are laid out directly, not by a NavigationSplitView: UIKit holds a split view's primary column at
 /// 320 pt whatever `navigationSplitViewColumnWidth` asks (AdaptiveShellTests measured it), and on iPadOS 26 it floats
 /// its columns as glass cards that clipped the sidebar and hid the content column (IPadShellUITests' failure
@@ -22,32 +28,47 @@ struct SplitShellView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        GeometryReader { proxy in
+            columns(SidebarStyle.columns(width: proxy.size.width, sidebarVisible: state.isSidebarVisible))
+        }
+        .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
+        #if DEBUG
+            .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
+        #endif
+    }
+
+    /// The sidebar, the content column at `layout.contentWidth`, then the detail column only while it fits.
+    /// Collapsed, the content column's own stack shows the open conversation (`showsConversationInDetail: false`), as
+    /// compact does.
+    private func columns(_ layout: SidebarStyle.Columns) -> some View {
         HStack(spacing: 0) {
             if state.isSidebarVisible {
                 ShellSidebar(state: state, destinations: destinations)
                     .frame(width: SidebarStyle.width)
                     .transition(.move(edge: .leading))
             }
-            destinations.screen(state.selection, state: state, showsConversationInDetail: true)
+            destinations.screen(state.selection, state: state, showsConversationInDetail: layout.showsDetail)
                 .safeAreaInset(edge: .top, spacing: 0) {
                     SidebarToggleBar(state: state)
                 }
-                .frame(width: SidebarStyle.contentColumnWidth)
+                .frame(width: layout.contentWidth)
             #if DEBUG
                 .adaptiveFrameProbe(.contentColumn)
             #endif
-                .overlay(alignment: .trailing) { ColumnBorder() }
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            #if DEBUG
-                .adaptiveFrameProbe(.detailColumn)
-            #endif
-                .background(SidebarStyle.columnBackground.ignoresSafeArea())
+                .overlay(alignment: .trailing) {
+                    if layout.showsDetail {
+                        ColumnBorder()
+                    }
+                }
+            if layout.showsDetail {
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                #if DEBUG
+                    .adaptiveFrameProbe(.detailColumn)
+                #endif
+                    .background(SidebarStyle.columnBackground.ignoresSafeArea())
+            }
         }
-        .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
-        #if DEBUG
-            .onAppear { AdaptiveShellProbe.record(.regular, state: state) }
-        #endif
     }
 
     @ViewBuilder private var detail: some View {
@@ -67,7 +88,7 @@ struct SplitShellView: View {
                 }
                 .id(id)
             } else {
-                Text("Select or start a new conversation")
+                Text(SidebarStyle.detailPlaceholder)
                     .foregroundStyle(MsgrColor.muted)
                     .accessibilityIdentifier("split-detail-placeholder")
                 #if DEBUG

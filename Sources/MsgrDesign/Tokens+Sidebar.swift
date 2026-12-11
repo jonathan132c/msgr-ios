@@ -39,6 +39,11 @@ public extension MsgrMetric {
     static let sidebarRowIconSize: CGFloat = 20
     /// The content column's width (the artboard's chat-list `section`, `width: 340px`).
     static let splitContentColumnWidth: CGFloat = 340
+    /// The narrowest detail column the split layout draws (MSGR-32.11-IOS; the artboard is 1180 pt wide and gives no
+    /// minimum): the conversation composer's fixed row — 12 pt padding each side, three 44 pt controls, three 8 pt
+    /// gaps — plus a 44 pt Message field. The iPad Pro 11-inch's 834 pt portrait width leaves 246 pt, so it keeps three
+    /// columns; the unfolded iPhone Duo's 669 pt with the sidebar shown leaves 81 pt, so it does not.
+    static let splitDetailMinWidth: CGFloat = 224
     /// The Hide / Show sidebar button: 44 × 44, radius 14, a 22 pt icon.
     static let sidebarToggleSize: CGFloat = 44
     static let sidebarToggleRadius: CGFloat = 14

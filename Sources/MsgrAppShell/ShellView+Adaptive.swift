@@ -126,6 +126,8 @@ struct ShellDestinations {
             case detailPlaceholder
             case toggle
             case tabView
+            /// An open conversation screen, in whichever column shows it.
+            case conversation
         }
 
         /// Called with each `Element`'s laid-out frame (window coordinates) whenever it changes.
@@ -156,6 +158,22 @@ struct ShellDestinations {
             } action: { frame in
                 AdaptiveShellProbe.recordFrame(element, frame)
             }
+        }
+    }
+#endif
+
+#if DEBUG
+    extension View {
+        /// Reports an open conversation screen's frame to `AdaptiveShellProbe` (MSGR-32.11-IOS).
+        func conversationFrameProbe() -> some View {
+            adaptiveFrameProbe(.conversation)
+        }
+    }
+#else
+    extension View {
+        /// Release: no probe.
+        func conversationFrameProbe() -> Self {
+            self
         }
     }
 #endif
