@@ -49,9 +49,18 @@ public enum CallPresenter {
     public static let regularMuteLabel = "Mute"
     public static let regularUnmuteLabel = "Unmute"
     public static let moreOptionsLabel = "More call options"
-    /// The own tile's muted glyph label and its initials (the artboard's own "Y" tile; this module has no profile).
+    /// The own tile's muted glyph label, and its initials for an account with no profile name (the artboard's own "Y"
+    /// tile); with a name the tile draws that name's initials (`ownInitials`, MSGR-11.249-IOS).
     public static let mutedLabel = "Muted"
     public static let selfInitials = "Y"
+
+    /// The own tile's initials: the monogram of the account's profile name, or `selfInitials` when there is none (nil,
+    /// blank or a name with no letters to draw). This module has no profile; the shell hands the name in.
+    public static func ownInitials(profileName: String?) -> String {
+        let initials = AvatarMonogram.initials(for: profileName ?? "")
+        return initials.isEmpty ? selfInitials : initials
+    }
+
     /// The header status's fixed lead: "End-to-end encrypted · <duration>".
     public static let encryptedPrefix = "End-to-end encrypted"
     public static let statusSeparator = " · "

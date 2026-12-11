@@ -126,6 +126,58 @@ final class CallScreenRegularTests: XCTestCase {
         XCTAssertTrue(try log.element("call-camera").selected, "an off camera is not toggled")
     }
 
+    // MARK: - MSGR-11.249-IOS: only the running duration is mono
+
+    /// The status line's measured width, per state, against the same text set in the face it should use. The real
+    /// bundled fonts are needed (on the macOS host both faces fall back), so this is the app-hosted proof: a
+    /// proportional "Connecting…" and a mono one are different widths, so a mono state shows as a width mismatch.
+    func testOnlyTheRunningDurationIsSetInTheMonoFace() async throws {
+        let lead = CallPresenter.encryptedPrefix + CallPresenter.statusSeparator
+        let extra = CallStyle.Regular.lockSize + CallStyle.Regular.statusGap
+
+        // The guard: the two faces really differ on this string here, so a font fallback cannot make the test vacuous.
+        let sample = CallPresenter.regularStatus(state: "Connecting…")
+        let proportional = width(of: Text(sample).font(CallStyle.Regular.statusFont))
+        let monoState = Text("Connecting…").font(CallStyle.Regular.durationFont)
+        let mixed = width(of: Text("\(lead)\(monoState)").font(CallStyle.Regular.statusFont))
+        XCTAssertGreaterThan(abs(proportional - mixed), 1, "the body and mono faces measure alike: a vacuous proof")
+
+        let phases: [(name: String, apply: (CallModel) -> Void)] = [
+            ("outgoing ringing", { _ in }),
+            ("connecting", { $0.apply(.phase(.connecting)) }),
+            ("ended", { $0.apply(.ended) }),
+            ("connected", { $0.apply(.phase(.connected)) }),
+        ]
+        for phase in phases {
+            let log = CallScreenProbeLog()
+            let model = makeModel(renderers: CallScreenFakeRenderers())
+            phase.apply(model)
+            _ = host(model, sizeClass: .regular)
+            await waitUntil("the \(phase.name) status laid out", log) { log.has(["call-status"]) }
+            let status = try log.element("call-status")
+            XCTAssertTrue(status.label.hasPrefix(lead), "unexpected status line: \(status.label)")
+            let state = String(status.label.dropFirst(lead.count))
+
+            let text = if phase.name == "connected" {
+                Text("\(lead)\(Text(state).font(CallStyle.Regular.durationFont))")
+            } else {
+                Text(status.label)
+            }
+            let expected = extra + width(of: text.font(CallStyle.Regular.statusFont))
+            XCTAssertEqual(
+                status.frame.width,
+                expected,
+                accuracy: 1,
+                "\(phase.name): the status line is set in the wrong face"
+            )
+        }
+    }
+
+    private func width(of text: Text) -> CGFloat {
+        UIHostingController(rootView: text.lineLimit(1))
+            .sizeThatFits(in: CGSize(width: 4000, height: 200)).width
+    }
+
     // MARK: - AC4 control case
 
     func testCompactWidthDrawsTheExistingCallScreen() async throws {

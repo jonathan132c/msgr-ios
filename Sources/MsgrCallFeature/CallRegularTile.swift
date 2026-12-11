@@ -28,11 +28,11 @@ struct CallRegularTiles: View {
         .callScreenProbe(id: "call-peer-tile", label: model.peerName)
     }
 
-    /// The local renderer only while the camera is on; with it off the artboard's own "Y" initials box.
+    /// The local renderer only while the camera is on; with it off my own initials (the profile name's, "Y" without).
     private var selfTile: some View {
         CallRegularTile(
             fill: CallStyle.Regular.selfTileFill,
-            initials: CallPresenter.selfInitials,
+            initials: model.selfInitials,
             foreground: CallStyle.Regular.selfTileForeground,
             caption: CallPresenter.you,
             showsMutedGlyph: model.isMuted,
@@ -45,7 +45,7 @@ struct CallRegularTiles: View {
             if model.showsLocalVideo {
                 Color.clear.callScreenProbe(id: "call-self-video", label: CallPresenter.cameraActiveValue)
             } else {
-                Color.clear.callScreenProbe(id: "call-self-initials", label: CallPresenter.selfInitials)
+                Color.clear.callScreenProbe(id: "call-self-initials", label: model.selfInitials)
             }
         }
     }

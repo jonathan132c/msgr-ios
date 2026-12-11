@@ -194,4 +194,25 @@ final class CallStyleTests: XCTestCase {
         XCTAssertEqual(CallPresenter.muteLabel, "Mute microphone")
         XCTAssertEqual(CallPresenter.endLabel, "End")
     }
+
+    /// MSGR-11.249-IOS: the mono face is the running duration's alone; "Calling…", "Connecting…" and "Call ended" are
+    /// prose in the body face. (The measured widths with the real fonts are CallScreenRegularTests, app-hosted.)
+    func testOnlyTheRunningDurationTakesTheMonoFace() {
+        typealias Regular = CallStyle.Regular
+        XCTAssertNotEqual(Regular.durationFont, Regular.statusFont, "the two faces are the same font")
+        XCTAssertEqual(Regular.stateFont(for: .connected), Regular.durationFont)
+        for phase in [CallPhase.outgoingRinging, .incomingRinging, .connecting, .ended] {
+            XCTAssertEqual(Regular.stateFont(for: phase), Regular.statusFont, "\(phase) is not set in the body face")
+        }
+    }
+
+    /// MSGR-11.249-IOS: the own tile's initials are the profile name's, and "Y" only without a usable one.
+    func testMyInitialsComeFromMyProfileName() {
+        XCTAssertEqual(CallPresenter.ownInitials(profileName: "Jonas Berg"), "JB")
+        XCTAssertEqual(CallPresenter.ownInitials(profileName: "Jonas"), "JO")
+        XCTAssertEqual(CallPresenter.ownInitials(profileName: "  jonas   berg "), "JB")
+        XCTAssertEqual(CallPresenter.ownInitials(profileName: "  "), "Y")
+        XCTAssertEqual(CallPresenter.ownInitials(profileName: ""), "Y")
+        XCTAssertEqual(CallPresenter.ownInitials(profileName: nil), "Y")
+    }
 }

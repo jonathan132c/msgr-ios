@@ -64,19 +64,20 @@ struct CallRegularScreen: View {
         .callScreenProbe(id: "call-back-to-chat", label: CallPresenter.backToChatLabel)
     }
 
-    /// The lock and "End-to-end encrypted · <duration>" (the duration in the mono face), one accessibility element
-    /// whose value stays the candidate pair's "Encrypted · relayed" / "direct" line.
+    /// The lock and "End-to-end encrypted · <state>" (the running duration in the mono face; every other state in the
+    /// body face), one accessibility element whose value stays the candidate pair's "Encrypted · relayed" / "direct"
+    /// line.
     private var status: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let state = model.stateText(at: context.date)
             let lead = CallPresenter.encryptedPrefix + CallPresenter.statusSeparator
-            let duration = Text(state).font(CallStyle.Regular.durationFont)
+            let stateLine = Text(state).font(CallStyle.Regular.stateFont(for: model.phase))
             HStack(spacing: CallStyle.Regular.statusGap) {
                 Image(systemName: "lock")
                     .resizable()
                     .scaledToFit()
                     .frame(width: CallStyle.Regular.lockSize, height: CallStyle.Regular.lockSize)
-                Text("\(lead)\(duration)")
+                Text("\(lead)\(stateLine)")
                     .font(CallStyle.Regular.statusFont)
                     .lineLimit(1)
             }

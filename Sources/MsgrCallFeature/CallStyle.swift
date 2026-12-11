@@ -1,3 +1,4 @@
+import MsgrCore
 import MsgrDesign
 import SwiftUI
 
@@ -289,6 +290,12 @@ public enum CallStyle {
 
         static var durationFont: Font {
             MsgrFont.scaled(MsgrFont.monoMedium, size: statusSize)
+        }
+
+        /// The face the header status sets the call's state in: only the running duration is mono (MSGR-11.249-IOS);
+        /// "Calling…", "Incoming … call", "Connecting…" and "Call ended" are prose in the body face.
+        static func stateFont(for phase: CallPhase) -> Font {
+            phase == .connected ? durationFont : statusFont
         }
 
         static var captionFont: Font {
