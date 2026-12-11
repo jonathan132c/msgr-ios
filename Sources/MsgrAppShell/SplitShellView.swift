@@ -7,8 +7,8 @@ import SwiftUI
 /// shows (`ShellDestinations.visibleTabs`) and, with a chat list, the Folders section (MSGR-32.12-IOS); the 340 pt
 /// content column; and the detail column. On Chats the content column is the chat list column and the detail column is
 /// the open conversation (`SplitShellView+Chats`, MSGR-32.12-IOS); every other destination shows its existing screen in
-/// the content column beside an empty placeholder (Settings takes the whole window, below). The Hide sidebar / Show sidebar
-/// button (44 pt) collapses the sidebar to the two-column layout and back.
+/// the content column beside an empty placeholder (Settings takes the whole window, below). The Hide sidebar /
+/// Show sidebar button (44 pt) collapses the sidebar to the two-column layout and back.
 ///
 /// Settings (MSGR-32.7-IOS, design/msgr/iPadSettings.dc.html) is the exception: that artboard has no sidebar, so while
 /// Settings is selected `SettingsSplitView` takes the whole window — a 380 pt list beside the selected page's screen —
