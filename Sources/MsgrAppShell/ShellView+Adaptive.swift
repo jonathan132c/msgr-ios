@@ -9,7 +9,9 @@ import SwiftUI
 /// One rule for layout everywhere: regular vs compact is decided ONLY by `@Environment(\.horizontalSizeClass)` — never
 /// by `UIDevice.current.userInterfaceIdiom`, the model name or the screen size (`scripts/ci/layout_idiom.py` fails the
 /// gate on the idiom). An iPad in Split View or Slide Over can be compact; an iPhone Duo is compact folded and regular
-/// unfolded. The size class exists only on iOS: macOS (where the SwiftPM modules also build) keeps the compact layout.
+/// unfolded. The layout follows the environment's size class on every platform, macOS included (where the SwiftPM
+/// modules also build and `swift test` hosts the shell at the Duo's sizes with the size class overridden in the
+/// environment; its default there is regular).
 ///
 /// `ShellRouting` is applied here, outside the switch, so every external route is handled once whichever layout shows;
 /// the state is published in the environment for the conversation screen's draft mirror.
@@ -20,9 +22,7 @@ struct AdaptiveShellView: View {
     /// Whether external routes (notification taps, shares, Go to chat) drive the state; the app always passes true,
     /// the app-hosted layout tests false, so they never reach the host app's store.
     var routesExternalEvents = true
-    #if os(iOS)
-        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    #endif
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
         if routesExternalEvents {
@@ -43,15 +43,11 @@ struct AdaptiveShellView: View {
 
     @ViewBuilder
     private var layout: some View {
-        #if os(iOS)
-            if horizontalSizeClass == .regular {
-                SplitShellView(state: state, destinations: destinations)
-            } else {
-                MainTabView(state: state, destinations: destinations)
-            }
-        #else
+        if horizontalSizeClass == .regular {
+            SplitShellView(state: state, destinations: destinations)
+        } else {
             MainTabView(state: state, destinations: destinations)
-        #endif
+        }
     }
 }
 
@@ -123,6 +119,22 @@ struct ShellDestinations {
         /// Called with each sidebar destination row's identifier and laid-out frame whenever it changes.
         static var onSidebarRow: ((String, CGRect) -> Void)?
 
+        /// The regular layout's other measured parts (MSGR-32.11-IOS), plus the compact layout's tab view.
+        enum Element: Hashable {
+            case contentColumn
+            case detailColumn
+            case detailPlaceholder
+            case toggle
+            case tabView
+        }
+
+        /// Called with each `Element`'s laid-out frame (window coordinates) whenever it changes.
+        static var onFrame: ((Element, CGRect) -> Void)?
+
+        static func recordFrame(_ element: Element, _ frame: CGRect) {
+            onFrame?(element, frame)
+        }
+
         static func record(_ layout: Layout, state: ShellState) {
             onLayout?(layout, state)
         }
@@ -133,6 +145,17 @@ struct ShellDestinations {
 
         static func recordRow(_ identifier: String, frame: CGRect) {
             onSidebarRow?(identifier, frame)
+        }
+    }
+
+    extension View {
+        /// Reports this view's laid-out frame (window coordinates) to `AdaptiveShellProbe` (MSGR-32.11-IOS).
+        func adaptiveFrameProbe(_ element: AdaptiveShellProbe.Element) -> some View {
+            onGeometryChange(for: CGRect.self) { geometry in
+                geometry.frame(in: .global)
+            } action: { frame in
+                AdaptiveShellProbe.recordFrame(element, frame)
+            }
         }
     }
 #endif

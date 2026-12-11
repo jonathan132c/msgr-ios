@@ -33,9 +33,15 @@ struct SplitShellView: View {
                     SidebarToggleBar(state: state)
                 }
                 .frame(width: SidebarStyle.contentColumnWidth)
+            #if DEBUG
+                .adaptiveFrameProbe(.contentColumn)
+            #endif
                 .overlay(alignment: .trailing) { ColumnBorder() }
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #if DEBUG
+                .adaptiveFrameProbe(.detailColumn)
+            #endif
                 .background(SidebarStyle.columnBackground.ignoresSafeArea())
         }
         .animation(reduceMotion ? nil : .default, value: state.isSidebarVisible)
@@ -64,6 +70,9 @@ struct SplitShellView: View {
                 Text("Select or start a new conversation")
                     .foregroundStyle(MsgrColor.muted)
                     .accessibilityIdentifier("split-detail-placeholder")
+                #if DEBUG
+                    .adaptiveFrameProbe(.detailPlaceholder)
+                #endif
             }
         }
     }
@@ -127,6 +136,13 @@ private struct ShellSidebar: View {
             .frame(minHeight: SidebarStyle.profileRowHeight)
             .msgrPressFill(in: SidebarStyle.profileRowShape, traceID: "sidebar-profile")
             .contentShape(Rectangle())
+            #if DEBUG
+                .onGeometryChange(for: CGRect.self) { geometry in
+                    geometry.frame(in: .global)
+                } action: { frame in
+                    AdaptiveShellProbe.recordRow("sidebar-profile", frame: frame)
+                }
+            #endif
         }
         .buttonStyle(MsgrPressStyle(paintsLabel: false))
         .accessibilityElement(children: .combine)
@@ -233,6 +249,9 @@ private struct SidebarToggleBar: View {
                     .frame(width: SidebarStyle.toggleSize, height: SidebarStyle.toggleSize)
                     .msgrPressFill(in: SidebarStyle.toggleShape, traceID: "sidebar-toggle")
                     .contentShape(Rectangle())
+                #if DEBUG
+                    .adaptiveFrameProbe(.toggle)
+                #endif
             }
             .buttonStyle(MsgrPressStyle(paintsLabel: false))
             .accessibilityLabel(state.sidebarToggleLabel)
