@@ -63,12 +63,14 @@ final class CallModelTests: XCTestCase {
         direction: CallDirection = .outgoing,
         isVideo: Bool = false,
         controls: RecordingControls = RecordingControls(),
-        clock: ManualClock = ManualClock()
+        clock: ManualClock = ManualClock(),
+        selfInitials: String? = nil
     ) -> CallModel {
         CallModel(
             callId: "call-1",
             peerName: "Ines Varga",
             tintIndex: 0,
+            selfInitials: selfInitials ?? CallPresenter.selfInitials,
             direction: direction,
             isVideo: isVideo,
             controls: controls,
@@ -90,6 +92,16 @@ final class CallModelTests: XCTestCase {
         XCTAssertEqual(call.stateText, "0:00")
         clock.advance(75)
         XCTAssertEqual(call.stateText, "1:15")
+    }
+
+    /// MSGR-11.249-IOS: the own tile's initials are stored as given and default to "Y" (no profile read here).
+    func testMyInitialsArePassedThroughAndDefaultToTheFallback() {
+        XCTAssertEqual(model(selfInitials: "JB").selfInitials, "JB")
+        let defaulted = CallModel(
+            callId: "call-2", peerName: "Ines Varga", tintIndex: 0, direction: .outgoing, controls: RecordingControls()
+        )
+        XCTAssertEqual(defaulted.selfInitials, "Y")
+        XCTAssertEqual(defaulted.initials, "IV", "the peer's initials followed the own ones")
     }
 
     func testTheRelayLineFollowsTheSelectedPairOnly() {

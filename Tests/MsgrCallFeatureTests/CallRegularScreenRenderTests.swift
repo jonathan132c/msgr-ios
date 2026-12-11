@@ -86,13 +86,15 @@ private final class FakeRenderers: @unchecked Sendable {
         private func model(
             direction: CallDirection = .outgoing,
             isVideo: Bool = false,
-            videoSurface: CallVideoSurface? = nil
+            videoSurface: CallVideoSurface? = nil,
+            selfInitials: String = CallPresenter.selfInitials
         ) -> CallModel {
             let fixedNow = Date(timeIntervalSince1970: 1_800_000_000)
             return CallModel(
                 callId: "call-1",
                 peerName: "Mara Okafor",
                 tintIndex: 3,
+                selfInitials: selfInitials,
                 direction: direction,
                 isVideo: isVideo,
                 videoSurface: videoSurface,
@@ -195,10 +197,10 @@ private final class FakeRenderers: @unchecked Sendable {
         func testCameraOffDrawsMyInitialsAndAsksNoLocalRenderer() async {
             let off = FakeRenderers()
             let log = ElementLog()
-            let video = model(isVideo: true, videoSurface: off.surface)
+            let video = model(isVideo: true, videoSurface: off.surface, selfInitials: "JB")
             _ = host(video)
             await log.reported(["call-self-initials"], in: self)
-            XCTAssertEqual(log.labels["call-self-initials"], CallPresenter.selfInitials)
+            XCTAssertEqual(log.labels["call-self-initials"], "JB")
             XCTAssertNil(log.frames["call-self-video"], "a live self video drew with the camera off")
             XCTAssertEqual(off.feeds, [.remote], "a local renderer was asked for while the camera is off")
 
@@ -208,6 +210,14 @@ private final class FakeRenderers: @unchecked Sendable {
             _ = host(live)
             await log.reported(["call-self-video"], in: self)
             XCTAssertEqual(on.feeds, [.remote, .local])
+        }
+
+        /// MSGR-11.249-IOS: the initials reach the drawn tile, not only the probe's label: with the camera off the
+        /// same call with "JB" and with "Y" draws different pixels (and the same initials draw the same ones).
+        func testMyInitialsAreDrawnInTheSelfTileWithTheCameraOff() throws {
+            let named = try draw(model(isVideo: true, selfInitials: "JB"))
+            XCTAssertEqual(named, try draw(model(isVideo: true, selfInitials: "JB")))
+            XCTAssertNotEqual(named, try draw(model(isVideo: true, selfInitials: "Y")), "the initials were not drawn")
         }
 
         func testARingingCallDrawsAcceptAndDeclineInTheBar() async {

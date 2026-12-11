@@ -254,7 +254,8 @@ final class CallMinimizeTests: XCTestCase {
         let presentation = CallPresentation(
             coordinator: fixture.coordinator,
             resolvePeer: { _ in aliceAci },
-            describePeer: { aci in signaling.describe(aci: aci) }
+            describePeer: { aci in signaling.describe(aci: aci) },
+            ownProfileName: { nil }
         )
         XCTAssertEqual(fixture.peers.connections, 0, "a stale offer built a peer connection")
         return (fixture, presentation)
