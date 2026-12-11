@@ -10,6 +10,7 @@
   "smoke": [
     "MsgrUITests/IPadShellUITests",
     "MsgrUITests/IPadLinkUITests",
+    "MsgrUITests/IPadChatSelectionUITests",
     "MsgrUITests/IPadSettingsSplitUITests",
     "MsgrUITests/IPadCallUITests"
   ],
@@ -24,6 +25,7 @@
         "project.yml",
         "UITests/MsgrUITests/IPadShellUITests.swift",
         "UITests/MsgrUITests/IPadLinkUITests.swift",
+        "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
         "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
         "UITests/MsgrUITests/IPadCallUITests.swift",
         "UITests/MsgrUITests/MsgrLaunch.swift",
@@ -33,6 +35,7 @@
       "tests": [
         "MsgrUITests/IPadShellUITests",
         "MsgrUITests/IPadLinkUITests",
+        "MsgrUITests/IPadChatSelectionUITests",
         "MsgrUITests/IPadSettingsSplitUITests",
         "MsgrUITests/IPadCallUITests"
       ]
@@ -46,6 +49,7 @@
     "project.yml",
     "UITests/MsgrUITests/IPadShellUITests.swift",
     "UITests/MsgrUITests/IPadLinkUITests.swift",
+    "UITests/MsgrUITests/IPadChatSelectionUITests.swift",
     "UITests/MsgrUITests/IPadSettingsSplitUITests.swift",
     "UITests/MsgrUITests/IPadCallUITests.swift",
     "UITests/MsgrUITests/MsgrLaunch.swift",

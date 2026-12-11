@@ -36,6 +36,10 @@ public final class ChatListModel {
     public private(set) var folders: [ChatFolder] = []
     /// Pending message requests (never in `rows`).
     public private(set) var requestCount = 0
+    /// How many chats the unfiltered list shows, and how many of them are unread: the iPad sidebar's All chats and
+    /// Unread counts (MSGR-32.12-IOS, `ChatListModel+Sidebar`), read in the snapshot's own transaction.
+    public private(set) var allChatsCount = 0
+    public private(set) var unreadChatsCount = 0
     public private(set) var phase: Phase = .loading
     /// Whether the Chat folders screen's last reorder (a drag or a Move up / Move down action) was refused by the
     /// store, so the screen tells the user instead of silently snapping back (MSGR-11.50-IOS). Set by
@@ -205,15 +209,6 @@ public final class ChatListModel {
         }
     }
 
-    /// Moves one folder up (`by: -1`) or down (`by: 1`): the reorder handle's accessibility actions (MSGR-4.18-IOS),
-    /// for anyone who cannot drag. A move past either end does nothing.
-    public func moveFolder(id: String, by step: Int) throws(MsgrStorageError) {
-        guard let index = folders.firstIndex(where: { $0.id == id }) else { return }
-        let target = index + step
-        guard folders.indices.contains(target), target != index else { return }
-        try moveFolders(fromOffsets: IndexSet(integer: index), toOffset: step > 0 ? target + 1 : target)
-    }
-
     /// A folder was deleted (`folderStore`, MSGR-4.15-IOS): its row and chip go at once, and when it was the selected
     /// chip the list selects All (which restarts the observation). The observation then republishes the same folders.
     private func folderDeleted(_ id: String) {
@@ -340,6 +335,8 @@ public final class ChatListModel {
         rebuildRows()
         folders = snapshot.folders
         requestCount = snapshot.requestCount
+        allChatsCount = snapshot.allChatsCount
+        unreadChatsCount = snapshot.unreadChatsCount
         phase = .ready
     }
 

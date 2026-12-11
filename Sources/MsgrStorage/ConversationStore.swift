@@ -233,10 +233,14 @@ public final class ConversationStore: Sendable {
             db,
             sql: "SELECT count(*) FROM conversations WHERE request_state = 'pending' AND blocked = 0"
         ) ?? 0
+        // MSGR-32.12-IOS: the sidebar's All chats / Unread counts, in this same read (ConversationStore+Folders).
+        let counts = try fetchListCounts(db)
         return try ChatListSnapshot(
             entries: fetchEntries(db, query, avatars: avatars),
             folders: folders,
-            requestCount: requestCount
+            requestCount: requestCount,
+            allChatsCount: counts.all,
+            unreadChatsCount: counts.unread
         )
     }
 
