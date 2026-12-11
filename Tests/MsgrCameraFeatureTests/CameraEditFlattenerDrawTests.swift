@@ -22,7 +22,8 @@ final class CameraEditFlattenerDrawTests: XCTestCase {
 
     /// Whether the pixel at (`x`, `y`) (origin top-left) is the purple ink, within JPEG tolerance.
     private func isInk(_ image: CGImage, x: Int, y: Int) throws -> Bool {
-        let pixel = try Self.rgb(of: image, x: x, y: y)
+        let srgb = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let pixel = try CameraEditFixture.rgb(of: image, x: x, y: y, space: srgb)
         return zip(pixel, Self.ink).allSatisfy { abs($0 - $1) < 40 }
     }
 
@@ -112,24 +113,5 @@ final class CameraEditFlattenerDrawTests: XCTestCase {
             try CameraEditFlattener.flatten(data, edits: CameraEditList(quarterTurns: 1, crop: .square)),
             "an undone stroke changed the crop-and-rotate flatten"
         )
-    }
-
-    /// The 8-bit red, green and blue of `image`'s pixel at (`x`, `y`), origin top-left.
-    static func rgb(of image: CGImage, x: Int, y: Int) throws -> [Int] {
-        let width = image.width
-        let height = image.height
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(
-                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-            ) else { return false }
-            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-            return true
-        }
-        XCTAssertTrue(drawn, "could not read the picture's pixels")
-        let index = (y * width + x) * 4
-        return [Int(pixels[index]), Int(pixels[index + 1]), Int(pixels[index + 2])]
     }
 }
