@@ -12,32 +12,52 @@ import SwiftUI
 /// draft to the store, and the chat list's own observation shows "Draft: …" on its row while another chat is open —
 /// and the new chat's screen starts from the store. No chat is opened by itself: opening one would mark it read, so
 /// the column shows its placeholder until the user chooses.
+///
+/// MSGR-32.11-IOS: the conversation column is laid out only while `layout.showsDetail`; narrower (the unfolded iPhone
+/// Duo with the sidebar shown) the chat list column takes `layout.contentWidth` and pushes the open conversation in its
+/// own stack over the whole `chatPath`, as compact does.
 struct SplitChatsColumns: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
+    let layout: SidebarStyle.Columns
 
     var body: some View {
         HStack(spacing: 0) {
-            SplitChatListColumn(state: state, destinations: destinations)
-                .frame(width: SidebarStyle.contentColumnWidth)
-                .overlay(alignment: .trailing) { ColumnBorder() }
+            SplitChatListColumn(state: state, destinations: destinations, showsConversation: !layout.showsDetail)
+                .frame(width: layout.contentWidth)
+            #if DEBUG
+                .adaptiveFrameProbe(.contentColumn)
+            #endif
+                .overlay(alignment: .trailing) {
+                    if layout.showsDetail {
+                        ColumnBorder()
+                    }
+                }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("split-chat-list-column")
                 .msgrTestFrame("split-chat-list-column")
-            SplitConversationColumn(state: state, destinations: destinations)
+            if layout.showsDetail {
+                SplitConversationColumn(state: state, destinations: destinations)
+                #if DEBUG
+                    .adaptiveFrameProbe(.detailColumn)
+                #endif
+            }
         }
     }
 }
 
 /// The chat list column: a navigation stack over `ShellState.chatsColumnPath` rooted at `ChatListColumnView`, so the
 /// banner's Message requests list (and the Chat folders screen) push INSIDE this column while the conversation column
-/// keeps its chat. The Hide / Show sidebar button sits in the header's leading slot.
+/// keeps its chat. The Hide / Show sidebar button sits in the header's leading slot. With no conversation column
+/// (`showsConversation`, MSGR-32.11-IOS) the stack runs over the whole `chatPath`, so the open conversation pushes
+/// here.
 private struct SplitChatListColumn: View {
     @Bindable var state: ShellState
     let destinations: ShellDestinations
+    let showsConversation: Bool
 
     var body: some View {
-        NavigationStack(path: $state.chatsColumnPath) {
+        NavigationStack(path: showsConversation ? $state.chatPath : $state.chatsColumnPath) {
             ChatListColumnView(
                 model: destinations.chatList,
                 selectedConversationID: state.selectedConversationID,
@@ -71,9 +91,15 @@ private struct SplitChatListColumn: View {
             if let chatList = destinations.chatList {
                 FoldersScreen(model: chatList, onBack: { state.chatsColumnPath.removeLast() })
             }
-        case .conversation:
-            // Conversations are never in the column's own path (`chatsColumnPath`); they open in the next column.
-            EmptyView()
+        case let .conversation(conversationID):
+            // Beside a conversation column, conversations are never in this column's path (`chatsColumnPath`); without
+            // one (MSGR-32.11-IOS) the open conversation pushes here, with its own Back.
+            if showsConversation, let makeConversation = destinations.makeConversation {
+                ConversationScreen(
+                    conversationID: conversationID, makeModel: makeConversation, onBack: state.closeConversation,
+                    onVisibility: state.conversationVisibility
+                )
+            }
         }
     }
 
@@ -107,9 +133,12 @@ private struct SplitConversationColumn: View {
                 .accessibilityIdentifier("split-conversation-column")
                 .msgrTestFrame("split-conversation-column")
             } else {
-                Text("Select or start a new conversation")
+                Text(SidebarStyle.detailPlaceholder)
                     .foregroundStyle(MsgrColor.muted)
                     .accessibilityIdentifier("split-detail-placeholder")
+                #if DEBUG
+                    .adaptiveFrameProbe(.detailPlaceholder)
+                #endif
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
