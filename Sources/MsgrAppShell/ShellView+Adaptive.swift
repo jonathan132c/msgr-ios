@@ -5,6 +5,8 @@ import SwiftUI
 
 /// The registered shell's adaptive root (MSGR-32.1-IOS): the compact `MainTabView` (four tabs) or the regular
 /// `SplitShellView` (the 248 pt sidebar, the content column and the detail column), both over the ONE `ShellState`.
+/// While Settings is selected the regular layout is instead the full-window two-column `SettingsSplitView`
+/// (MSGR-32.7-IOS, design/msgr/iPadSettings.dc.html); the compact layout is unchanged.
 ///
 /// One rule for layout everywhere: regular vs compact is decided ONLY by `@Environment(\.horizontalSizeClass)` — never
 /// by `UIDevice.current.userInterfaceIdiom`, the model name or the screen size (`scripts/ci/layout_idiom.py` fails the

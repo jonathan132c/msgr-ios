@@ -79,7 +79,19 @@ public struct SettingsView: View {
             #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
             #endif
-                .navigationDestination(for: SettingsRoute.self, destination: destination)
+                .navigationDestination(for: SettingsRoute.self) { route in
+                    SettingsRouteScreen(
+                        route: route,
+                        privacy: privacy,
+                        makeUsername: makeUsername,
+                        makeProfile: makeProfile,
+                        makeNotifications: makeNotifications,
+                        makeLinkedDevices: makeLinkedDevices,
+                        makeSecureBackups: makeSecureBackups,
+                        push: { path.append($0) },
+                        pop: pop
+                    )
+                }
         }
     }
 
@@ -114,43 +126,41 @@ public struct SettingsView: View {
         .padding(.horizontal, MsgrMetric.requestRowInset)
     }
 
-    /// Privacy (MSGR-4.8-IOS), whose Username row pushes Username (MSGR-4.9-IOS), whose Default timer for new
-    /// chats row pushes the Disappearing messages list (MSGR-5.3-IOS) and whose Linked devices row pushes Linked
-    /// devices (MSGR-7.3-IOS).
-    @ViewBuilder
-    private var privacyScreen: some View {
-        if let privacy {
-            PrivacySettingsView(
-                model: privacy,
-                onBack: pop,
-                onOpenUsername: {
-                    if makeUsername != nil {
-                        path.append(.username)
-                    }
-                },
-                onOpenDefaultTimer: { path.append(.defaultTimer) },
-                onOpenLinkedDevices: {
-                    if makeLinkedDevices != nil {
-                        path.append(.linkedDevices)
-                    }
-                },
-                onOpenSecureBackups: {
-                    if makeSecureBackups != nil {
-                        path.append(.secureBackups)
-                    }
-                }
-            )
-            .pushedEdgeToEdge()
-        }
+    /// The Privacy model this screen was built with (MSGR-32.7-IOS: the witness that the regular-width split shows the
+    /// SAME model, never a second one over the same store).
+    var privacyModel: PrivacySettingsModel? {
+        privacy
     }
 
-    @ViewBuilder
-    private func destination(_ route: SettingsRoute) -> some View {
+    private func pop() {
+        if !path.isEmpty {
+            path.removeLast()
+        }
+    }
+}
+
+/// The screen a `SettingsRoute` shows, shared by the compact Settings stack and the regular-width Settings split's
+/// detail column (MSGR-32.7-IOS): the same views over the same models, only `push` and `pop` differ. The compact stack
+/// appends to and pops its path; the split's detail does the same on its own path, or leaves the page from a root.
+/// Privacy (MSGR-4.8-IOS) pushes Username (MSGR-4.9-IOS), the Disappearing messages list (MSGR-5.3-IOS), Linked
+/// devices (MSGR-7.3-IOS) and recovery-key setup (MSGR-9.3-IOS); a row whose factory is absent opens nothing.
+struct SettingsRouteScreen: View {
+    let route: SettingsRoute
+    let privacy: PrivacySettingsModel?
+    let makeUsername: UsernameFactory?
+    let makeProfile: ProfileFactory?
+    let makeNotifications: NotificationsFactory?
+    let makeLinkedDevices: LinkedDevicesFactory?
+    let makeSecureBackups: SecureBackupsFactory?
+    let push: @MainActor (SettingsRoute) -> Void
+    let pop: @MainActor () -> Void
+
+    var body: some View {
         switch route {
         case .privacy:
             privacyScreen
         case .username, .defaultTimer, .linkedDevices, .secureBackups:
-            privacyChild(route)
+            privacyChild
         case .profile:
             if let makeProfile {
                 ProfileScreen(makeModel: makeProfile, onBack: pop)
@@ -162,10 +172,36 @@ public struct SettingsView: View {
         }
     }
 
-    /// The screens Privacy's rows push: Username (MSGR-4.9-IOS), the Disappearing messages list (MSGR-5.3-IOS) and
-    /// Linked devices (MSGR-7.3-IOS).
     @ViewBuilder
-    private func privacyChild(_ route: SettingsRoute) -> some View {
+    private var privacyScreen: some View {
+        if let privacy {
+            PrivacySettingsView(
+                model: privacy,
+                onBack: pop,
+                onOpenUsername: {
+                    if makeUsername != nil {
+                        push(.username)
+                    }
+                },
+                onOpenDefaultTimer: { push(.defaultTimer) },
+                onOpenLinkedDevices: {
+                    if makeLinkedDevices != nil {
+                        push(.linkedDevices)
+                    }
+                },
+                onOpenSecureBackups: {
+                    if makeSecureBackups != nil {
+                        push(.secureBackups)
+                    }
+                }
+            )
+            .pushedEdgeToEdge()
+        }
+    }
+
+    /// The screens Privacy's rows push, and the Linked devices / Secure backups pages' own roots in the split.
+    @ViewBuilder
+    private var privacyChild: some View {
         switch route {
         case .username:
             if let makeUsername {
@@ -185,12 +221,6 @@ public struct SettingsView: View {
             }
         default:
             EmptyView()
-        }
-    }
-
-    private func pop() {
-        if !path.isEmpty {
-            path.removeLast()
         }
     }
 }

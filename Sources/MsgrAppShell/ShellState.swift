@@ -29,6 +29,12 @@ final class ShellState {
 
     /// The Settings destination's navigation path.
     var settingsPath: [SettingsRoute] = []
+    /// The regular layout's Settings split (MSGR-32.7-IOS): the page selected in the list column, Privacy first.
+    /// Separate from `settingsPath` (the compact stack), so a flip keeps the Settings destination but not a screen
+    /// pushed on the other layout.
+    var settingsPage: SettingsPage = .privacy
+    /// The screens pushed inside the Settings split's detail column (Privacy's Username, Default timer, ...).
+    var settingsDetailPath: [SettingsRoute] = []
     /// The regular layout's columns: `.all` shows the sidebar, `.doubleColumn` hides it (Hide sidebar).
     var columnVisibility: NavigationSplitViewVisibility = .all
     /// The open conversation screens' composer text, by conversation id (see the type's invariants).
@@ -79,6 +85,25 @@ final class ShellState {
     func showChatList() {
         selection = .chats
         chatPath = []
+    }
+
+    /// Selects a page of the Settings split (MSGR-32.7-IOS); the detail starts at that page's own screen.
+    func selectSettingsPage(_ page: SettingsPage) {
+        settingsPage = page
+        settingsDetailPath = []
+    }
+
+    /// "< Chats" in the Settings split: back to the Chats destination.
+    func leaveSettings() {
+        selection = .chats
+    }
+
+    /// The sidebar's "You" row: Settings, on the Profile screen in both layouts.
+    func openProfile() {
+        selection = .settings
+        settingsPath = [.profile]
+        settingsPage = .profile
+        settingsDetailPath = []
     }
 
     /// A conversation screen appeared (`true`) or disappeared (`false`).
