@@ -19,8 +19,14 @@ import SwiftUI
 /// each bubble has the long-press menu, More opens the emoji sheet, and the header's More menu offers Block in an
 /// accepted chat. MSGR-29.2-IOS: a press held on the list's background (outside every bubble) and the More menu's
 /// Change chat background open `ChatBackgroundFlow`; the stored photo is drawn behind the list.
+///
+/// MSGR-32.12-IOS: `EnvironmentValues.conversationChrome` dresses the screen — `.screen` (the default) is everything
+/// above, `.column` the iPad conversation column (`ConversationColumnHeader`, 460 pt bubbles, the column's list
+/// paddings, and Chat info opening the info screen in this column, `ConversationChatInfoSync`).
 public struct ConversationView: View {
-    @Bindable private var model: ConversationModel
+    // `model`, `chrome`, `scrolling` and `menu(for:)` are internal for the message list extension
+    // (ConversationView+MessageList).
+    @Bindable var model: ConversationModel
     private let onBack: @MainActor () -> Void
     private let onCamera: (@MainActor () -> Void)? // MSGR-31.10-IOS: the shell's camera; nil draws no Camera button
     /// The message More reactions is open for.
@@ -32,7 +38,7 @@ public struct ConversationView: View {
     /// The pushed contact profile's model (MSGR-18.2-IOS), built once per push.
     @State private var contactProfile: ContactProfileModel?
     /// The message list's keyboard / composer scroll policy (MSGR-4.12-IOS); a reference, so samples never re-render.
-    @State private var scrolling = ConversationScrollCoordinator()
+    @State var scrolling = ConversationScrollCoordinator()
     /// Counts the coordinator's re-pin requests; each one restarts the list's follow task.
     @State private var followRequest = 0
 
@@ -42,6 +48,8 @@ public struct ConversationView: View {
     @Environment(\.msgrBlockScreenshots) private var blockScreenshots
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// MSGR-32.12-IOS: the screen's look (the compact screen, or the iPad conversation column).
+    @Environment(\.conversationChrome) var chrome
 
     public init(model: ConversationModel, onBack: @escaping @MainActor () -> Void, onCamera: (@MainActor () -> Void)?) {
         self.model = model
@@ -117,6 +125,7 @@ public struct ConversationView: View {
         .navigationDestination(isPresented: isShowingGroupInfo) {
             if let groupInfo {
                 GroupInfoScreenView(model: groupInfo, onBack: { self.groupInfo = nil }, onDisband: onBack)
+                    .msgrTestFrame("group-info-screen")
                 #if os(iOS)
                     .toolbar(.hidden, for: .navigationBar)
                     .toolbar(.hidden, for: .tabBar)
@@ -134,6 +143,19 @@ public struct ConversationView: View {
                     .navigationBarBackButtonHidden(true)
             }
         }
+        .modifier(ConversationChatInfoSync(
+            chatInfo: chrome.chatInfo,
+            isShowingInfo: contactProfile != nil || groupInfo != nil,
+            open: openHeaderDestination,
+            close: closeHeaderDestination
+        ))
+        // DEBUG probe (MSGR-32.12-IOS): which info screen THIS conversation's stack has pushed.
+        .msgrTestValue("conversation-info-screen", infoScreen)
+    }
+
+    /// Which info screen this conversation's stack has pushed, for the DEBUG probe above.
+    private var infoScreen: String {
+        groupInfo != nil ? "group" : contactProfile != nil ? "contact" : "none"
     }
 
     private var isShowingTimer: Binding<Bool> {
@@ -220,6 +242,12 @@ public struct ConversationView: View {
         }
     }
 
+    /// Pops the info screen (the column's Chat info switch turned off).
+    private func closeHeaderDestination() {
+        contactProfile = nil
+        groupInfo = nil
+    }
+
     /// The header's Block, offered only in an accepted, unblocked 1:1 chat (a group, MSGR-6.3-IOS, has no peer to
     /// block).
     private var blockAction: (() -> Void)? {
@@ -263,7 +291,7 @@ public struct ConversationView: View {
     }
 
     /// The long-press menu's actions for `row`; nil for a system row and while the chat is a request or blocked.
-    private func menu(for row: ConversationRow) -> MessageMenuActions? {
+    func menu(for row: ConversationRow) -> MessageMenuActions? {
         guard row.kind != .system, model.composerMode != .messageRequest, model.composerMode != .blocked else {
             return nil
         }
@@ -302,98 +330,4 @@ public struct ConversationView: View {
         }
         .chatBackgroundPhoto(model.chatBackground)
     }
-}
-
-/// The message list's content: the bubbles, then the one-line notices under them (`ConversationListNotices`). Kept
-/// apart from the view's body so `ConversationView` stays within the type length limit.
-///
-/// MSGR-4.14-IOS: the stack has no spacing of its own; each element carries the gap above it — `bubbleGap` (3 pt)
-/// between two bubbles, `messageSpacing` (10 pt) around system rows, the notices and the sentinel, whose gap sits
-/// outside its observed 1 pt frame, so the geometry MSGR-4.12/4.13-IOS read is unchanged. The bubbles' gaps are
-/// published by the model once per snapshot (`ConversationModel.rowTopGaps`, MSGR-11.47-IOS), never rebuilt here.
-private extension ConversationView {
-    var messageScrollView: some View {
-        ScrollView {
-            LazyVStack(spacing: 0) {
-                ForEach(model.rows) { row in
-                    MessageBubbleView(
-                        row: row,
-                        model: model,
-                        onQuote: { model.quote(messageID: row.id) },
-                        onResetSession: { model.resetSecureSession() },
-                        menu: menu(for: row)
-                    )
-                    .id(row.id)
-                    .padding(.top, model.rowTopGaps[row.id] ?? 0)
-                    // MSGR-21.2-IOS: a new row's send / receive entrance; a row at rest has no timeline.
-                    .modifier(MessageEntranceModifier(
-                        entrance: model.rowEntrances[row.id],
-                        rowID: row.id,
-                        coordinator: scrolling
-                    ))
-                }
-                ConversationListNotices(model: model) { scrolling.trailingRowMeasured(overhang: $0) }
-                Color.clear
-                    .frame(height: 1)
-                    .id(ConversationScrollCoordinator.bottomID)
-                    .accessibilityHidden(true)
-                    .conversationSentinelObservation(scrolling)
-                    .padding(.top, ConversationListSlot.sentinel.gap(in: model))
-            }
-            .padding(.top, ConversationStyle.listTopPadding)
-            .padding(.horizontal, ConversationStyle.listHorizontalPadding)
-            .padding(.bottom, ConversationStyle.listBottomPadding)
-            .conversationScrollSignals(scrolling, onBackgroundPress: model.presentChatBackgroundFlow)
-        }
-        .conversationSentinelViewport(scrolling)
-        .conversationShortContentAlignment()
-        .scrollDismissesKeyboard(.interactively)
-        // MSGR-5.11-IOS: a tapped message link opens only through `MessageLinkOpening`, which re-checks it.
-        .environment(\.openURL, MessageLinkOpening.action)
-        .accessibilityIdentifier("conversation-messages")
-        // MSGR-11.32-IOS: the one-line notices are inserted text, which VoiceOver does not read by itself.
-        .onChange(of: model.requestNotice) { previous, current in
-            if let announcement = ConversationPresenter.requestNoticeAnnouncement(
-                previous: previous,
-                current: current
-            ) {
-                AccessibilityNotification.Announcement(announcement).post()
-            }
-        }
-        .onChange(of: model.interactionFailed) { previous, current in
-            if let announcement = ConversationPresenter.interactionFailedAnnouncement(
-                previous: previous,
-                current: current
-            ) {
-                AccessibilityNotification.Announcement(announcement).post()
-            }
-        }
-        // MSGR-11.202-IOS: the inserted background failure line (`ChatBackgroundStatus`) is announced here.
-        .onChange(of: model.chatBackgroundFailed) { previous, current in
-            if let announcement = ConversationPresenter.chatBackgroundFailedAnnouncement(
-                previous: previous,
-                current: current
-            ) {
-                AccessibilityNotification.Announcement(announcement).post()
-            }
-        }
-        // MSGR-4.17-IOS: the typing row announces itself once, when it appears.
-        .onChange(of: model.typingText) { previous, current in
-            if let announcement = ConversationPresenter.typingAnnouncement(previous: previous, current: current) {
-                AccessibilityNotification.Announcement(announcement).post()
-            }
-            // MSGR-4.30-IOS: its growth is no resize, so at the newest message the list re-pins to show it whole; its
-            // removal closes that follow, since a removed row is never measured again.
-            if current != nil {
-                scrolling.trailingRowChanged()
-            } else {
-                scrolling.trailingRowEnded()
-            }
-        }
-    }
-}
-
-/// The message More reactions is open for.
-private struct ReactionTarget: Identifiable {
-    let id: String
 }

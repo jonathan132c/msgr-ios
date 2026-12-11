@@ -33,6 +33,7 @@ struct MessageBubbleView: View {
     @State private var linkMemo = MessageLinkMemo()
     /// Not read: declared so the view re-renders on a Dynamic Type change (MsgrFont.scaled, Tokens.swift).
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.conversationChrome) private var chrome // MSGR-32.12-IOS: the 460 pt column / 280 pt screen cap
     /// MSGR-21.2-IOS: while a sent bubble lifts out of the composer, the fill, body ink and corners it cross-fades
     /// through (`MessageEntranceModifier`); nil at rest.
     @Environment(\.messageEntranceLook) private var entranceLook
@@ -196,7 +197,10 @@ struct MessageBubbleView: View {
             }
         }
         .chatBackgroundBubbleShape(shape)
-        .frame(maxWidth: ConversationStyle.bubbleMaxWidth, alignment: outgoing ? .trailing : .leading)
+        .frame(
+            maxWidth: ConversationStyle.bubbleMaxWidth(for: chrome.layout),
+            alignment: outgoing ? .trailing : .leading
+        )
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("message-bubble-\(row.id)")
         .accessibilityAction(named: "Reply") {
