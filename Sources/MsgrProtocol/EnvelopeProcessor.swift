@@ -83,6 +83,8 @@ public actor EnvelopeProcessor {
     var callHandler: (any CallEnvelopeHandling)?
     /// Where an own device's linked-state request goes after its envelope committed (MSGR-7.4-IOS).
     var snapshotHandler: (any SnapshotRequestHandling)?
+    /// Where the primary's linked-state chunks go on a linked device (MSGR-32.13-IOS); nil on the phone.
+    var snapshotChunkHandler: (any SnapshotChunkHandling)?
     /// Where a recorded `groupDisband` goes after its envelope committed (MSGR-33.15-IOS: the shell's `GroupWiper`).
     /// Nil (the Notification Service Extension): the pending row alone stays, and the app confirms it on next connect.
     var disbandHandler: (any GroupDisbandHandling)?
@@ -103,8 +105,10 @@ public actor EnvelopeProcessor {
         typing: TypingState? = nil,
         stories: StoryStore? = nil,
         disbandHandler: (any GroupDisbandHandling)? = nil,
+        snapshotChunkHandler: (any SnapshotChunkHandling)? = nil,
         onStoryDiscard: @escaping @Sendable (StoryDiscardReason) -> Void = { _ in }
     ) {
+        self.snapshotChunkHandler = snapshotChunkHandler
         self.disbandHandler = disbandHandler
         self.store = store
         self.messages = messages

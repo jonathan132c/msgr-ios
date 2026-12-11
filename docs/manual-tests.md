@@ -2800,3 +2800,43 @@ a real phone, the real relay and both devices' Keychains.
 | Step 3: new QR | |
 | Step 4: linked, split view with the footer, device id | |
 | Step 5: device-limit copy, nothing stored | |
+
+## MSGR-32.13-IOS — a linked iPad imports its phone's chats (real phone, real iPad)
+
+**Status: PENDING.** The real two-device import against a live msgr-server is observed only here; a blank field means
+not observed, never passed. Nothing in the automated proof is a real phone or a real iPad.
+
+What is automated: LinkedStateImportFlowTests (both processors, real LibSignalClient sessions, stubbed relay),
+LinkedStateImporterOrderTests / LinkedStateImportStoreTests (shuffled, duplicated, interrupted, merged, rolled back),
+LinkedStateImportPrivacyTests, InitialSyncModelTests / InitialSyncWiringTests (request, timer, stop, completion) on every
+`swift test`; IPadInitialSyncUITests (`make uitest-ipad`) over the DEBUG in-process phone. What only this check shows:
+the real phone answering, both Keychains and databases, and the real relay's 409 for the iPad's request.
+
+**Actions**
+
+1. Link a FRESH iPad to a registered iPhone that has contacts, a group, a pinned chat, a blocked message request and a
+   non-default Privacy setting (e.g. Read receipts off), as in MSGR-32.2-IOS.
+2. Keep the iPhone unlocked, online and in the foreground. On the iPad, watch the first screen after linking.
+3. Repeat from a fresh link with the iPhone in airplane mode for two minutes, then back online; then once more with the
+   iPad sent to the background during the wait.
+4. After completion, open the iPad's Privacy screen, then change one toggle on the iPhone.
+
+**Expected observation**
+
+- Step 2: "Syncing with your phone" covers the whole split view (sidebar included) until the import finishes, then the
+  chats, group and Note to Self are listed; the blocked request is not. Names and avatars fill in shortly afterwards.
+- Step 3: the overlay stays up while the phone is unreachable and the import completes after it returns (a re-request
+  goes out after about 60 s); backgrounding and returning continues the wait rather than restarting a finished import.
+- Step 4: the iPad's Privacy toggles equal the iPhone's (Read receipts off), the iPad's per-device settings (App lock,
+  Block screenshots) are unchanged, and the later change on the iPhone reaches the iPad through MSGR-7.5-IOS account
+  state. The iPad sends no discoverability change to the server.
+
+**Recorded evidence**
+
+| Field | Recorded value |
+|---|---|
+| Date / operator / devices + iOS versions | |
+| Build (commit SHA) | |
+| Step 2: overlay over the split view, then the imported chats | |
+| Step 3: phone offline, re-request, background / foreground | |
+| Step 4: privacy toggles imported, per-device settings kept, no echo | |

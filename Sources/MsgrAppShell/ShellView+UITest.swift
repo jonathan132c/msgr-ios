@@ -26,6 +26,9 @@ extension ShellView {
             if UITestPressProbe.isRequested {
                 UITestPressTraceView()
             }
+            if UITestInitialSync.isHold { // MSGR-32.13-IOS: drawn above the overlay, delivers the withheld chunk.
+                UITestInitialSyncReleaseButton()
+            }
         #endif
     }
 
