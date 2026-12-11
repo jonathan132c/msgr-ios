@@ -9,7 +9,7 @@ import MsgrSecurity
 import XCTest
 
 /// Sends nothing; every peer may be called.
-private struct SilentSignaling: CallSignaling {
+struct SilentSignaling: CallSignaling {
     func sendCall(_: CallContent, to _: String) async throws(MessageSendFailure) {}
 
     func allowsCall(with _: String) async -> Bool {
@@ -18,14 +18,14 @@ private struct SilentSignaling: CallSignaling {
 }
 
 /// Camera access always granted (MSGR-8.4-IOS).
-private struct GrantedCamera: CameraAuthorizing {
+struct GrantedCamera: CameraAuthorizing {
     func requestCameraAccess() async -> Bool {
         true
     }
 }
 
 /// A peer connection that does nothing and reports only what the test scripts.
-private final class ScriptablePeers: PeerConnectionFactory, @unchecked Sendable {
+final class ScriptablePeers: PeerConnectionFactory, @unchecked Sendable {
     private let lock = NSLock()
     private var streams: [AsyncStream<PeerConnectionEvent>.Continuation] = []
     let peer = InertPeer()
@@ -43,7 +43,7 @@ private final class ScriptablePeers: PeerConnectionFactory, @unchecked Sendable 
     }
 }
 
-private final class InertPeer: PeerConnecting, @unchecked Sendable {
+final class InertPeer: PeerConnecting, @unchecked Sendable {
     private let lock = NSLock()
     private var audio: [Bool] = []
     private var video: [Bool] = []
@@ -347,7 +347,8 @@ final class CallWiringTests: XCTestCase {
         let presentation = CallPresentation(
             coordinator: coordinator,
             resolvePeer: { _ in "5c1d7c4e-2b7a-4f1e-9a43-3c0b6a1d8e21" },
-            describePeer: { _ in CallPresentation.Peer(name: "Mara Okafor", tintIndex: 3) }
+            describePeer: { _ in CallPresentation.Peer(name: "Mara Okafor", tintIndex: 3) },
+            ownProfileName: { nil }
         )
 
         return (coordinator, presentation)
