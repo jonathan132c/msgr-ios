@@ -38,6 +38,33 @@ public enum CallPresenter {
         "Active call with " + peerName
     }
 
+    // MARK: Regular width (MSGR-32.9-IOS, design/msgr/iPadCall.dc.html)
+
+    /// The header's leading control: it minimizes the call into the return-to-call bar (the compact Minimize call).
+    public static let backToChatLabel = "Back to chat"
+    /// The floating bar's accessibility label.
+    public static let callControlsLabel = "Call controls"
+    /// The artboard's "Leave call", and the Mute / Unmute pair (the compact bar says "Mute microphone").
+    public static let leaveCallLabel = "Leave call"
+    public static let regularMuteLabel = "Mute"
+    public static let regularUnmuteLabel = "Unmute"
+    public static let moreOptionsLabel = "More call options"
+    /// The own tile's muted glyph label and its initials (the artboard's own "Y" tile; this module has no profile).
+    public static let mutedLabel = "Muted"
+    public static let selfInitials = "Y"
+    /// The header status's fixed lead: "End-to-end encrypted · <duration>".
+    public static let encryptedPrefix = "End-to-end encrypted"
+    public static let statusSeparator = " · "
+
+    /// The header status line: the encryption lead, then the call state.
+    public static func regularStatus(state: String) -> String {
+        encryptedPrefix + statusSeparator + state
+    }
+
+    public static func regularStatusText(phase: CallPhase, elapsedSeconds: Int?, isVideo: Bool = false) -> String {
+        regularStatus(state: stateText(phase: phase, elapsedSeconds: elapsedSeconds, isVideo: isVideo))
+    }
+
     /// The line under the status: the phase, or the running duration once connected.
     public static func stateText(phase: CallPhase, elapsedSeconds: Int?, isVideo: Bool = false) -> String {
         switch phase {
